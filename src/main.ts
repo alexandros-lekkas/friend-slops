@@ -823,7 +823,7 @@ function signs(): void {
     hangSigns([$('self')], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden && stage.onPlaza) {
-    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !raising;
+    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !manual.isOpen && !whatsNew.isOpen && !emotes.open && !raising;
     hangOnPlaza([...$('members').children] as HTMLElement[], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden) {
@@ -1347,7 +1347,11 @@ $('again').onclick = () => {
   else if (lobby.duel && lobby.mayDuel) void duel();
   else toRoom(lobby);
 };
-controls.onMenu = (pad, now) => { if (!emotes.pad(pad)) padMenu(pad, now); };
+controls.onMenu = (pad, now, dt) => {
+  const hands = stage.plaza?.hands, wheel = emotes.pad(pad);
+  if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;
+  if (!wheel) padMenu(pad, now, hands?.on ? hands.down : undefined);
+};
 const settingsBoard = new SettingsBoard(controls.touch, whole);
 $('gear').innerHTML = icon('gear');
 $('gear').onclick = $('tune').onclick = () => settingsBoard.open();

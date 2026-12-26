@@ -2,6 +2,7 @@
 import { idleInput, type Input } from './sim/game';
 import { clamp } from './sim/island';
 import { choose, meant, settings, usable } from './settings';
+import { Steering } from './steering';
 import { Touch } from './touch';
 
 /** Q let go sooner than this, in ms, was a tap. */
@@ -11,16 +12,8 @@ const PAD: [button: number, key: string][] = [
   [0, 'Space'], [1, 'KeyG'], [2, 'KeyE'], [3, 'KeyF'], [4, 'KeyQ'], [6, 'Grab'], [5, 'Click'], [7, 'Click'],
   [10, 'ShiftLeft'], [11, 'KeyV'], [12, 'KeyL'], [13, 'KeyB'], [15, 'KeyR'], [8, 'Tab'], [9, 'Escape'],
 ];
-/** Nothing until the stick has really moved, then a gentle start. */
-const bend = (x: number, y: number) => {
-  const size = Math.hypot(x, y);
-  const pull = clamp((size - 0.16) / 0.78, 0, 1);
-  return size ? { x: (x / size) * pull, y: (y / size) * pull } : { x: 0, y: 0 };
-};
 
-export class Controls {
-  yaw = 0;
-  pitch = 0.05;
+export class Controls extends Steering {
   /** From behind, your body aims a little beside the camera, so that the dot is true: render/camera.ts. */
   lead = { yaw: 0, pitch: 0 };
   /** Through your own eyes. V switches. */
@@ -44,7 +37,6 @@ export class Controls {
   }
   private lastMove = 0;
   private lastTime = 0;
-  private down = new Set<string>();
   private taps = new Set<string>();
   /** What the mouse holds down. */
   private clicked = new Set<string>();
@@ -75,6 +67,7 @@ export class Controls {
   pocketed = false;
 
   constructor(private canvas: HTMLCanvasElement, private onLock: (locked: boolean) => void) {
+    super();
     addEventListener('keydown', (e) => {
       if (!this.active || e.metaKey) return;
       // Many crouch with Control out of habit. That must not swallow the other keys.
@@ -103,7 +96,7 @@ export class Controls {
       // As when a lock is lost.
       if (this.loose) this.pause();
       this.down.clear();
-      this.padWalk = { x: 0, y: 0 };
+      this.pad(undefined, 0, 0);
     });
     addEventListener('mousedown', (e) => {
       if (!this.active || this.touch) return;
@@ -142,8 +135,7 @@ export class Controls {
       this.lastTime = e.timeStamp;
       if (jumped) return;
       if (this.wheel?.open) return this.wheel.steer(e.movementX, e.movementY);
-      this.yaw -= e.movementX * 0.0022 * this.sense;
-      this.tilt(e.movementY * 0.0022 * this.sense);
+      this.mouse(e.movementX, e.movementY);
     });
     addEventListener('gamepadconnected', () => {
       cancelAnimationFrame(this.padLoop);
@@ -163,17 +155,6 @@ export class Controls {
       this.onLock(this.active);
     });
     if (this.touch) this.fingers = new Touch(canvas, this);
-  }
-
-  tilt(by: number): void {
-    this.pitch = clamp(this.pitch + (settings.flip ? -by : by), this.first ? -1.35 : -0.6, this.first ? 1.4 : 1.1);
-  }
-
-  /** Of two opposite keys, the one pressed last counts. */
-  private axis(plus: string[], minus: string[]): number {
-    let way = 0;
-    for (const key of this.down) way = plus.includes(key) ? 1 : minus.includes(key) ? -1 : way;
-    return way;
   }
 
   private holding = false;
@@ -280,14 +261,10 @@ export class Controls {
   }
 
   /** What a gamepad does while nobody plays: padmenu.ts. */
-  onMenu?: (pad: Gamepad | undefined, now: number) => void;
+  onMenu?: (pad: Gamepad | undefined, now: number, dt: number) => void;
 
   private padLoop = 0;
   private padDown = new Set<number>();
-  private padRun = false;
-  private padMoved = 0;
-  private padWalk = { x: 0, y: 0 };
-
   /** Gamepads have to be asked, once for every picture so that looking round is smooth. Their buttons press the same keys as everything else. */
   private readPad(now: number, before: number): void {
     const pad = navigator.getGamepads().filter((g) => g?.connected && g.mapping === 'standard')
@@ -306,13 +283,9 @@ export class Controls {
     }
     this.padDown = pressed;
     // The pages before a match are pressed like a menu, though the mouse is already caught.
-    if (!this.active || !document.getElementById('card')?.hidden) this.onMenu?.(pad ?? undefined, now);
-    this.padWalk = pad && this.active ? bend(pad.axes[0], pad.axes[1]) : { x: 0, y: 0 };
-    // Click the stick once to run until you stop.
-    if (pressed.has(10)) this.padRun = true;
-    // Flicking the stick right round passes the middle for a moment.
-    if (Math.hypot(this.padWalk.x, this.padWalk.y) >= 0.3) this.padMoved = now;
-    else if (now - this.padMoved > 150) this.padRun = false;
+    const dt = (now - before) / 1000;
+    if (!this.active || !document.getElementById('card')?.hidden) this.onMenu?.(pad ?? undefined, now, dt);
+    this.pad(this.active ? pad ?? undefined : undefined, now, dt, !this.wheel?.open);
     if (!pad) {
       // Unplugged in the middle of a match.
       if (this.padded) this.pause();
@@ -320,12 +293,6 @@ export class Controls {
     }
     if (this.active && this.wheel?.open) {
       if (Math.hypot(pad.axes[2], pad.axes[3]) > 0.5) this.wheel.aim(pad.axes[2] * 74, pad.axes[3] * 74);
-    } else if (this.active) {
-      const look = bend(pad.axes[2], pad.axes[3]);
-      // Slow near the middle for aiming, quick at the rim for turning round.
-      const turn = (0.7 + 4.5 * Math.hypot(look.x, look.y) ** 2) * this.sense * Math.min(0.05, (now - before) / 1000);
-      this.yaw -= look.x * turn;
-      this.tilt(look.y * turn * 0.7);
     }
     this.padLoop = requestAnimationFrame((next) => this.readPad(next, now));
   }
@@ -341,22 +308,18 @@ export class Controls {
   }
 
   read(): Input {
-    const pad = this.padWalk;
     const on = (...codes: string[]) => codes.some((c) => this.down.has(c));
     const tapped = (code: string) => this.taps.has(code);
     const input = idleInput(this.yaw + (this.first ? 0 : this.lead.yaw));
     // Paused too: a musket that is lit still goes off where it was aimed.
     input.pitch = this.pitch + (this.first ? 0 : this.lead.pitch);
     this.pushes = false;
-    const stick = this.fingers?.stick ?? { x: 0, y: 0, run: false };
     if (this.active) {
-      const ahead = this.axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) - stick.y - pad.y;
-      const side = this.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) + stick.x + pad.x;
-      const size = Math.max(1, Math.hypot(ahead, side));
-      this.pushes = !!(ahead || side);
-      input.mx = (Math.sin(this.yaw) * ahead - Math.cos(this.yaw) * side) / size;
-      input.mz = (Math.cos(this.yaw) * ahead + Math.sin(this.yaw) * side) / size;
-      input.sprint = on('ShiftLeft', 'ShiftRight') || this.padRun || stick.run;
+      const { mx, mz, sprint } = this.direction(this.fingers?.stick);
+      this.pushes = !!(mx || mz);
+      input.mx = mx;
+      input.mz = mz;
+      input.sprint = sprint;
       // A tap can start and end between two reads.
       input.jump = !this.twice && (on('Space') || tapped('Space'));
       input.use = on('KeyE');
