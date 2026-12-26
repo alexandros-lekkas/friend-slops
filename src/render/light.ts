@@ -2,6 +2,11 @@
 import * as THREE from 'three';
 import { MOON_WAY } from './mist';
 import { PLAIN, quality } from './quality';
+import { folk } from './shade';
+import { veil } from './sky';
+import { FACED, HEARTH, NEST, PRONE, SEEN } from './surface';
+import { TREADS } from './tread';
+import { HOLE, VEIL } from './skin';
 
 type Color = THREE.ColorRepresentation;
 export interface Mood {
@@ -39,6 +44,22 @@ export class LitScene extends THREE.Scene {
     // Keep the number of lamps fixed, even when some go out, so the shaders stay the same.
     if (mood.lamps) for (let i = 0; i < (PLAIN ? 3 : 6); i++) this.lights.push(new THREE.PointLight(WARM, 0, ...mood.lamps));
     this.add(this.ambient, moon, moon.target, ...this.lights);
+  }
+
+  /** Props and models can stay warm between visits. The large shadow targets are needed only on screen. */
+  leave(): void {
+    // Shared material uniforms describe only the picture about to be drawn.
+    folk.fill(0);
+    veil.deep.value = null;
+    veil.reach.value.z = PRONE.value = FACED.value.z = NEST.eye.value.w = HOLE.value.w = VEIL.value = 0;
+    SEEN.value.set(0, 0);
+    NEST.at.value.set(0, 0, 0);
+    HEARTH.value.set(0, -999, 0, 0);
+    for (const v of TREADS.value) v.w = 0;
+    for (const { shadow } of [this.moon, ...this.lights]) {
+      shadow.dispose();
+      shadow.map = shadow.mapPass = null;
+    }
   }
 
   aim(x: number, y: number, z: number): void {

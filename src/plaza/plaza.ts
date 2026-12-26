@@ -11,12 +11,10 @@ import { Fires } from '../render/effects';
 import { LitScene, WARM, type Mood } from '../render/light';
 import { cleanLook } from '../safe';
 import type { Glow } from '../render/post';
-import { quality } from '../render/quality';
-import { FOLK, folk } from '../render/shade';
-import { onScreen } from '../render/smooth';
+import { shadeUnder } from '../render/shade';
 import { Actor, Place } from '../render/stage';
 import { PRONE, SEEN, WIND } from '../render/surface';
-import type { View } from '../render/view';
+import type { Drawing } from '../render/drawing';
 import { warm } from '../render/warm';
 import { Hands } from './hands';
 import { GATES, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
@@ -52,7 +50,6 @@ export class Plaza {
   private built?: Built;
   private bodies: Body[] = [];
   private me = 0;
-  private beat = 0;
   private told = 0;
   private lastTold = '';
   private from = new THREE.Vector3();
@@ -68,7 +65,7 @@ export class Plaza {
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
   ready: (gate: Gate) => boolean = () => false;
 
-  constructor(private view: View) {
+  constructor(private view: Drawing) {
     this.scene.add(this.sky, this.place.root, this.slop.root, ...this.slop.loose);
     addEventListener('pointerup', (e) => this.touched(e));
   }
@@ -81,7 +78,7 @@ export class Plaza {
     this.move(0.016, 0);
     this.look(0.016, true);
     this.light(0);
-    const { renderer, post } = this.view.tools;
+    const { renderer, post } = this.view;
     await warm(renderer, this.scene, this.camera, post?.scene);
   }
 
@@ -358,17 +355,14 @@ export class Plaza {
   private gaze = 0;
 
   private shadeUnder(): void {
-    const at = new THREE.Vector3(), { camera } = this;
+    const { camera } = this;
     const list = this.bodies.map((b) => b.actor).filter((a) => a.person.root.visible).sort((a, b) => a.spot.distanceTo(camera.position) - b.spot.distanceTo(camera.position));
-    for (let i = 0; i < FOLK; i++) {
-      const a = list[i];
-      if (a) at.set(a.p.x, a.p.y, a.p.z).applyMatrix4(camera.matrixWorldInverse).toArray(folk, i * 4);
-      folk[i * 4 + 3] = a ? 1.65 : 0;
-    }
+    shadeUnder(camera, list);
   }
 
   render(dt: number, time: number): void {
-    const { renderer, post } = this.view.tools, { scene, camera } = this;
+    const { scene, camera } = this;
+    this.view.fit.update(scene, dt, 0, this.title);
     WIND.value = time;
     PRONE.value = 0;
     const step = min(0.1, dt);
@@ -382,18 +376,7 @@ export class Plaza {
     this.light(time);
     this.shadeUnder();
     this.view.redress(scene, camera, this.view.tuning);
-    const exposure = renderer.toneMappingExposure;
-    renderer.toneMappingExposure = day.exposure * 1.3 ** settings.light;
-    renderer.info.reset();
-    renderer.shadowMap.autoUpdate = this.beat++ % quality.now.every === 0;
-    if (!post) onScreen(renderer, () => renderer.render(scene, camera));
-    else {
-      renderer.setRenderTarget(post.scene);
-      renderer.render(scene, camera);
-      post.draw(camera, scene.moon, this.glare, { mist: scene.fog.color, time, red: 0, dread: 0, hunter: new THREE.Vector4(), fine: quality.now.fine, camp: true, clear: true });
-    }
-    renderer.shadowMap.autoUpdate = true;
-    renderer.toneMappingExposure = exposure;
+    this.view.draw(scene, camera, time, { glows: this.glare, clear: true });
   }
 
   /** Where names hang, in CSS pixels, in the order of the list. */
