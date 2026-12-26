@@ -1147,8 +1147,8 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     // As high as a body falls in that time, so nobody floats and nobody bounces.
     const up = min(0.027, 0.75 * flight * flight) + 0.007;
     const bob = m * quiet * (soar > 0 ? -cos(TAU * q2) * lerp(-0.008, up, soar) : cos(TAU * q2) * 0.008);
-    // Bend under the planted foot. The airborne part of the stride keeps its ballistic height.
-    const plant = this.killer ? 0 : m * soar * (0.5 + 0.5 * cos(TAU * q2));
+    // Ease into the extra bend at a run. On stairs and while lifting a load the legs already have to fold.
+    const plant = this.killer || p.carry >= 0 ? 0 : step(4.4, 5.8, this.pace) * (1 - this.stairs) * m * soar * (0.5 + 0.5 * cos(TAU * q2));
     // The side that carries.
     const over = cos(a - PI * duty) * m;
     const narrow = this.killer ? (key === 'fisherman' ? 0.04 : key === 'hermit' ? 0.034 : 0.024) : lerp(0.02, 0.008, soar) * 1.2;
