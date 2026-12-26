@@ -13,6 +13,18 @@ npm install
 npm run dev
 ```
 
+## Checks
+
+`npm run check` checks types, builds and runs the regular suite with up to four test workers.
+`npm run test:changed` follows imports from staged, unstaged and new files with two workers.
+Add `-- origin/main` to include changes committed on this branch. Use the full check for files read
+directly from disk, which Vitest cannot trace through imports.
+
+GitHub runs types, the bundle and six test shards in parallel. To repeat a shard, use
+`npm test -- --shard=1/6`. The estimates in `tools/test-times.json` are rounded seconds from
+GitHub's test output for files taking at least 6.5 seconds. Update them when the shards drift apart.
+Unlisted files get three seconds each and always run.
+
 ## Credits
 
 Based on *Escape! Curse of the Totem*, a game designed by [adavid05](https://github.com/adavid05), rebuilt from scratch with permission and with none of the original's models or sounds.

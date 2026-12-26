@@ -16,10 +16,10 @@ import { physicsReady } from '../src/sim/physics';
 import { LONG, moveTo, people, sameLuck } from './play';
 
 const seats = (n: number, humans = 2) => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, bot: i >= humans, look: i }));
-const find = async (tape: TapeType, only = -1) => {
+const find = async (tape: TapeType) => {
   const track = await Track.from(tape);
   const all = moments(track);
-  return { track, all, best: choose(all, 4, only) };
+  return { track, all, best: choose(all, 4) };
 };
 const told = (list: Moment[]) => list.map((m) => `${m.kind} ${m.at.toFixed(1)} ${m.who}`);
 
@@ -60,11 +60,14 @@ function together(seed: number, loss = 0) {
 
 describe('the reel', () => {
   let match: ReturnType<typeof together>;
+  let reels: Awaited<ReturnType<typeof find>>[];
   beforeAll(async () => {
     await physicsReady;
     sameLuck();
     vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout', 'Date'] });
     match = together(2);
+    // These two tapes are complete. Decode each once, then choose from the same moments for each viewer.
+    reels = await Promise.all(match.tapes.map(find));
   });
   afterAll(() => void vi.useRealTimers());
 
@@ -74,8 +77,7 @@ describe('the reel', () => {
 
   it('holds nothing secret before the end, and everybody\'s part after it', async () => {
     expect(match.secret).toMatch(/^0+$/);
-    for (const tape of match.tapes) {
-      const { track } = await find(tape);
+    for (const { track } of reels) {
       expect(track.people.map((p) => p.role)).toEqual(match.world.players.map((p) => p.role));
     }
     // Without the end there is no reel at all.
@@ -84,8 +86,8 @@ describe('the reel', () => {
     expect((await find(half)).all).toEqual([]);
   });
 
-  it('finds a few different moments, all of them whole', async () => {
-    const { best, track } = await find(match.tapes[0]);
+  it('finds a few different moments, all of them whole', () => {
+    const { best, track } = reels[0];
     expect(best.length).toBeGreaterThanOrEqual(3);
     expect(new Set(best.map((m) => m.kind)).size).toBeGreaterThan(best.length - 2);
     for (const m of best) {
@@ -97,10 +99,12 @@ describe('the reel', () => {
     }
   });
 
-  it('is the same for host and guest, and each has one of their own', async () => {
-    const [a, b] = await Promise.all(match.tapes.map((t) => find(t)));
+  it('is the same for host and guest, and each has one of their own', () => {
+    const [a, b] = reels;
     expect(told(b.best)).toEqual(told(a.best));
-    for (const tape of match.tapes) for (const m of (await find(tape, tape.me)).best) expect(m.who).toContain(tape.me);
+    for (const [i, tape] of match.tapes.entries()) {
+      for (const m of choose(reels[i].all, 4, tape.me)) expect(m.who).toContain(tape.me);
+    }
   });
 
   it('gives the show after it: awards that can be filmed, and nothing of it before the end', async () => {
@@ -136,8 +140,17 @@ describe('the reel', () => {
     expect(tape.laid()).toBeUndefined();
   });
 
+  function prefix(count: number) {
+    const shots = [];
+    for (const shot of match.tapes[0].read()) {
+      shots.push(shot);
+      if (shots.length === count) break;
+    }
+    return shots;
+  }
+
   it('forgets what did not happen when somebody else takes the match over from a moment ago', async () => {
-    const shots = [...match.tapes[0].read()].slice(0, 1200);
+    const shots = prefix(1200);
     const tape = new Tape();
     const show = (list: typeof shots) => list.forEach((s) => tape.take(packFrame(s.world, 0), packInfo(s.world), Math.round(s.time / TICK), 0));
     show(shots);
@@ -153,7 +166,7 @@ describe('the reel', () => {
   });
 
   it('shows nothing of which there is no tape any more', () => {
-    const shots = [...match.tapes[0].read()].slice(0, 400);
+    const shots = prefix(400);
     const tape = new Tape();
     for (const s of shots) tape.take(packFrame(s.world, 0), packInfo(s.world), Math.round(s.time / TICK), 0);
     tape.runs.shift();
@@ -164,7 +177,7 @@ describe('the reel', () => {
   });
 
   it('shows nothing across a gap', async () => {
-    const [m] = (await find(match.tapes[0])).best;
+    const [m] = reels[0].best;
     const tape = new Tape();
     // Away for a second just then, and back with a whole frame.
     for (const r of match.tapes[0].runs) {

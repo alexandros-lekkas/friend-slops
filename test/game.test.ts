@@ -145,10 +145,8 @@ describe('physics', () => {
 describe('match', () => {
   it('lets the killer wake slowly at the start, and holds it when it has to wait longer', () => {
     const far = (wait: number, seconds: number) => {
-      const game = new Game(people(3), 4);
+      const game = started(3, 4);
       const killer = game.killer!;
-      // The opening. Whoever starts half inside a bush is eased out of it.
-      playUntil(() => game.world.phase === 'play', () => run(game, TICK));
       game.world.killerWait = wait;
       const from = { x: killer.x, z: killer.z };
       let most = 0;
