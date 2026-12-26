@@ -171,15 +171,15 @@ export async function build(): Promise<Built> {
   let totem!: Totem;
   for (const g of GATES) {
     const spot = pad(g);
-    root.add(spot.root);
-    pads.push(spot.pad);
     if (g.game === 'broke-by-midnight') {
-      root.add((await import('./casino')).marquee(g));
+      root.add((await import('./casino')).marquee(g), spot.root);
+      pads.push(spot.pad);
       continue;
     }
     const made = await hungry(g);
     totem = made.totem;
-    root.add(made.root);
+    root.add(made.root, spot.root);
+    pads.push(spot.pad);
     for (const s of [-3.5, 3.5]) {
       const [x, z] = along(g.turn, RADIUS - 3, s);
       torches.push([x, z, 1.25, 0]);

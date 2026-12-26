@@ -28,7 +28,7 @@ it('one can walk from the arrival to every gate', () => {
 
 it('walks straight across the open middle into Hungry Totem', () => {
   expect(GATES.map((g) => g.game)).toEqual(['hungry-totem', 'broke-by-midnight']);
-  expect(BLOCKS).toHaveLength(6);
+  expect(BLOCKS).toHaveLength(3 * GATES.length);
   const w = somebody();
   for (let i = 0; i < 450; i++) walk(w, { ...still, z: -1 }, 1 / 60);
   expect(w.x).toBe(0);
