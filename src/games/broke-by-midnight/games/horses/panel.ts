@@ -53,7 +53,7 @@ export const panel = (): Panel => ({
       const on = mine.find((m) => m.pick === i);
       if (on) {
         b.classList.add('backed');
-        friends.before(el('em', '', money(on.amt)));
+        if (open || t.phase === 'done') friends.before(el('em', '', money(on.amt)));
       }
       b.classList.toggle('shut', !open && !moves);
       list.append(b);

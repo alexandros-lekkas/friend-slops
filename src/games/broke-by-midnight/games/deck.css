@@ -142,8 +142,8 @@
 @media (max-width: 640px) and (orientation: portrait) {
   :host(.seated) #hud:has(#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])) #ranks {
     top: 76px; left: auto; right: 12px;
-    & ol { display: flex; flex-direction: row-reverse; gap: 4px; }
-    & ol li { position: relative; transform: none; order: calc(-1 * var(--row)); }
+    & ol { display: flex; flex-direction: row-reverse; height: auto; gap: 4px; transition: none; }
+    & ol li { position: relative; transform: none; transition: none; order: calc(-1 * var(--row)); }
     & .face { width: 23px; height: 23px; }
   }
 }
@@ -166,4 +166,14 @@
 #panel[data-kind=craps] .pass-to button { flex-shrink: 0; }
 @media (max-height: 520px) and (orientation: landscape) {
   #panel .showdown { grid-row: 1 / -1; flex-direction: column; }
+}
+#panel[data-kind=poker] .whole small { padding-left: 10px; border-left: 1px solid #ffda8b80; color: #ffdf9a; }
+#panel[data-kind=poker] .status:not(:empty) { color: #ffdf98; font-weight: 900; }
+#panel .table-rules summary { text-decoration: underline; text-underline-offset: 3px; }
+#panel .table-rules[open] summary { font-size: 0; }
+#panel .table-rules[open] summary::after { content: 'Done'; font-size: 15px; }
+@media (max-width: 640px) {
+  #panel .table-rules[open] { flex-direction: column-reverse; gap: 3px; justify-content: center; }
+  #panel .table-rules[open] p { line-height: 1.2; font-size: 15px; }
+  #panel .table-rules[open] summary { min-height: 36px; }
 }
