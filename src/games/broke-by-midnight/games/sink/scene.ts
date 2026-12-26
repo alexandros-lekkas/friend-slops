@@ -7,7 +7,7 @@ import { board, pane, pipe } from '../../render/deco';
 import { rounded, slab, sweep } from '../../render/joinery';
 import { BRASS, fielded, fine, IVORY, panel, WALNUT } from '../../render/fittings';
 
-const TOP = 0.935, HIGH = 0.027, CLEAN = new THREE.Color(0xfdf8ee), DIRTY = new THREE.Color(0xcdb083), GOOD = new THREE.Color(0xffdf9c);
+const TOP = 0.935, HIGH = 0.027, CLEAN = new THREE.Color(0xfdf8ee), DIRTY = new THREE.Color(0x9a6b3b), GOOD = new THREE.Color(0xffdf9c);
 /** Two piles side by side, filled one after the other. */
 const spot = (i: number, side: number): [number, number, number] => [side * (i % 30 < 15 ? 1.08 : 1.42) + Math.sin(i * 3) * 0.006, TOP + (i % 15) * HIGH, i % 30 < 15 ? 0.32 : -0.2 + Math.cos(i * 2) * 0.006];
 

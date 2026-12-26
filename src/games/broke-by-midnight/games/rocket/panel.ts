@@ -25,6 +25,7 @@ export const panel = (): Panel => ({
   build({ ui, w, p, t, bet, body, head, big, place1, wait, line }) {
     if (t.bets.length > 1) head.push(riders(w, t));
     const stake = line();
+    if (bet?.pay !== undefined && stake.firstElementChild) stake.firstElementChild.textContent = `Bet ${money(bet.amt)}`;
     body.push(stake);
     if (bet && t.phase === 'run' && bet.pay === undefined) {
       const b = big('', 'grab only', () => ui.act({ k: 'grab' }));

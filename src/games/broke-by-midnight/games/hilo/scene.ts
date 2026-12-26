@@ -56,6 +56,13 @@ class Slab {
       if (say) { g.font = `${say.length > 1 ? 150 : 190}px ${DISPLAY}`; g.fillText(say, w / 2, h / 2 + 10); return; }
       g.strokeStyle = INK; g.lineWidth = 5; g.strokeRect(22, 22, w - 44, h - 44);
       if (back === NIGHT) return;
+      g.save();
+      g.beginPath(); g.rect(31, 31, w - 62, h - 62); g.clip();
+      g.strokeStyle = '#ffbd7250'; g.lineWidth = 3;
+      for (let x = -h; x < w + h; x += 38) {
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x + h, h); g.moveTo(x, 0); g.lineTo(x - h, h); g.stroke();
+      }
+      g.restore();
       g.beginPath(); g.moveTo(w / 2, h / 2 - 72); g.lineTo(w / 2 + 62, h / 2); g.lineTo(w / 2, h / 2 + 72); g.lineTo(w / 2 - 62, h / 2); g.fill();
     });
     draw(this.face, text, text ? NIGHT : WINE);
@@ -125,11 +132,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
   return {
     camera(shot) {
       const near = close() * closer(), { box, eye } = shot;
-      feltCamera({ ...shot, box: (_x, y, _z, w, h, d) => box(HILO.x + 0.04 * near, y, Z - 0.02 * near, w * (1 - near * 0.28), h, d * (1 - near * 0.2)) });
+      feltCamera({ ...shot, box: (_x, y, _z, w, h, d) => box(HILO.x + 0.04 * near, y, Z - 0.02 * near, w * (shot.portrait ? 0.9 - near * 0.18 : 1 - near * 0.28), h, d * (1 - near * 0.2)) });
       if (shot.portrait) {
         eye.x = HILO.x;
         eye.y = 3.45;
-        eye.z = Z + 0.85;
+        eye.z = Z + 0.63;
         shot.target.set(HILO.x, TOP, Z);
       }
       eye.y -= near * 0.2; eye.z -= near * 0.34;

@@ -141,7 +141,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const m = rocketHeight(k, now);
       rocket.visible = k.phase !== 'done';
       flame.visible = k.phase === 'run';
-      flame.scale.set(1, 1.1 + Math.sin(now * 47) * 0.3, 1);
+      flame.scale.set(1.15, 1.4 + Math.sin(now * 47) * 0.3, 1.15);
       const shake = k.phase === 'run' ? 0.012 : 0;
       // The height is rounded for the sign. The rocket itself climbs evenly.
       const high = k.phase === 'run' ? Math.exp(0.15 * Math.max(0, now - k.since)) : m;

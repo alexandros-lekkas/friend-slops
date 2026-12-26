@@ -56,7 +56,9 @@ export function panel(): Panel {
           const label = `${bet.pay === undefined ? 'Take' : 'Took'} ${money(takeMines(n, p.at, bet))}`;
           if (take.textContent !== label) take.textContent = label;
         });
-        body.push(status, line(), take);
+        const stake = line();
+        if (bet.pay !== undefined && stake.firstElementChild) stake.firstElementChild.textContent = `Bet ${money(bet.amt)}`;
+        body.push(status, stake, take);
       } else {
         const dig = place1(ui.amount() ? `Dig ${money(ui.amount())}` : 'No cash');
         board.can = () => true;

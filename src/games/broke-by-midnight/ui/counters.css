@@ -5,9 +5,12 @@
 }
 .toast { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .toast svg { width: 54px; height: 36px; overflow: visible; }
-.clink :is(g, use) { transform-box: fill-box; transform-origin: center bottom; animation: toast 580ms ease-out; }
-.clink use { --tilt: -13deg; }
-@keyframes toast { 28%, 42% { transform: translateY(-5px) rotate(var(--tilt, 13deg)); } }
+.clink use { transform-box: fill-box; transform-origin: center bottom; animation: toast 580ms ease-out; }
+.clink use + use { --tilt: -14deg; }
+.toast .spark { opacity: 0; }
+.clink .spark { animation: sparkle 580ms ease-out; }
+@keyframes sparkle { 20%, 72% { opacity: 0; } 30%, 43% { opacity: 1; } }
+@keyframes toast { 28%, 42% { transform: translateY(-5px) rotate(var(--tilt, 14deg)); } }
 #panel[data-kind=hilo] { width: min(460px, calc(100vw - 16px)); gap: 8px; padding-bottom: 14px; }
 #panel[data-kind=hilo] header { gap: 12px; }
 #panel[data-kind=hilo] .table-rules { width: auto; font-size: 15px; }
@@ -20,7 +23,7 @@
   #panel[data-kind=hilo] { width: var(--side); }
   #panel .hi-low .big { font-size: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .clink :is(g, use), .riders .last .who { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .clink use, .clink .spark, .riders .last .who { animation: none; } }
 
 /* The walnut cabinet runs around the controls, with a bright lip above each key. */
 #panel:is([data-kind=bar], [data-kind=shark], [data-kind=shop], [data-kind=sink], [data-kind=rocket], [data-kind=mines], [data-kind=hilo], [data-kind=plinko]) {
@@ -32,7 +35,7 @@
   & h2 { font-size: 19px; color: #ffe3a2; white-space: nowrap; text-shadow: 0 2px 1px #1a0606; }
   & header { gap: 8px; }
   & .close { display: grid; place-content: center; padding: 0; color: #f7dab0; }
-  & .close .icon { width: 30px; height: 30px; background: #21090988; border: 1px solid #e6ad6255; border-radius: 50%; font-size: 21px; }
+  & .close .icon { width: 34px; height: 34px; background: #21090988; border: 1px solid #e6ad6255; border-radius: 50%; font-size: 23px; }
   & .big {
     border: 2px solid transparent; border-radius: 16px;
     box-shadow: inset 0 0 0 1px #280c0a99, inset 0 3px 3px #ffefcf38, 0 3px 0 #734018, 0 5px 5px #15030499;
@@ -42,7 +45,7 @@
   & .gold:enabled { background: var(--cream) padding-box, var(--rim) border-box; color: var(--cocoa); }
   & .grab { background: linear-gradient(#d75a24, #ae2524) padding-box, var(--rim) border-box; }
   & .big:active:enabled { box-shadow: inset 0 2px 4px #18040499; }
-  & .line .stakes { width: 100%; gap: 7px; align-items: center; }
+  & .line .stakes { width: 100%; gap: 9px; align-items: center; }
   & .line .chip {
     min-width: 44px; padding: 0 6px; border: 4px solid transparent;
     color: #ffedd2; font-weight: 900; font-size: clamp(13px, 3.8vw, 16px);
@@ -53,7 +56,7 @@
   & .line .chip.all { padding-inline: 12px; background: var(--lacquer) padding-box, var(--rim) border-box; border-width: 2px; }
   & .line .chip.on {
     color: #34140a; background: var(--cream) padding-box, repeating-conic-gradient(from -10deg, #fff2c3 0 20deg, #c43a28 20deg 45deg) border-box;
-    transform: translateY(-2px); outline: 2px solid #ffd974; box-shadow: inset 0 0 0 1px #824222, 0 4px 0 #902615, 0 0 11px #ffa335ad;
+    transform: translateY(-2px); outline: 3px solid #ffd974; box-shadow: inset 0 0 0 1px #824222, 0 4px 0 #902615, 0 0 11px #ffa335ad;
   }
   & :is(button, summary):focus-visible { outline: 3px solid white; outline-offset: 2px; }
   & .line:has(.chip:nth-last-child(5)) .chip { padding-inline: clamp(2px, 1vw, 6px); }
@@ -68,3 +71,9 @@
 #panel[data-kind=hilo] .table-rules[open] { position: absolute; inset: 5px; z-index: 1; background: #321319; border-radius: 12px; padding: 8px 14px; max-width: none; color: var(--bone); }
 #panel[data-kind=hilo] [open] summary { color: #ffdc94; }
 #panel[data-kind=rocket] .only:disabled { font-size: 20px; }
+#panel[data-kind=shark] .big:disabled:not(.paid) {
+  color: #ffb79b; background: #210e0fcc; border-color: #3a1614; box-shadow: inset 0 2px 6px #100707b0;
+}
+#panel[data-kind=rocket] .grab { background: var(--cream) padding-box, var(--rim) border-box; color: var(--cocoa); }
+#panel[data-kind=rocket]:has(.grab) .line .money { color: #ffdf97; }
+#panel[data-kind=mines] .danger span { gap: 7px; }
