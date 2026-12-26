@@ -15,6 +15,7 @@ import {
   higher, jitter, band, thump, puff, voiced, GROUNDS, contact, step, bubble, splash, whoosh, cloth, leaves, creak, firing, CLAY, CRATE, KEG, LOG, CAN, PLATE, TIN, rattle, slosh, CHILD, grunt, breathe, tuba, xylo, bone, box, pipe, reed, strings, choir, gong, drum, pizz, play, room, type Mode, type Ground, type Note,
 } from './stuff';
 import { TUNE } from './tune';
+import { CHIRPS } from '../plaza/chirps';
 
 export interface Recipe {
   lufs: number;
@@ -76,6 +77,7 @@ export const BANK: Record<string, Recipe> = {
   ...JUNKMAN,
   ...NIGHTS,
   ...THROATS,
+  ...CHIRPS,
 
   // --- The body ---
   'boot-squelch': { lufs: -25, takes: 6, near: 8, far: 44, make: (rng) => blend(0.3, [contact('mud', rng, false)], [creak(rng, 0.14, 60, 90, 1.6), 0.02, 0.3]) },

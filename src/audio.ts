@@ -495,6 +495,9 @@ export class Sound {
     return this.mix && { voices: this.mix.count, ...this.mix.tally, danger: this.score.danger, omen: this.score.omen, around: this.ambience.now };
   }
 
+  /** One letter of what the star on the plaza says. */
+  chirp(name: string, take: number, rate: number): void { this.mix?.play(name, { bus: 'ui', take, rate }); }
+
   /** The two answers to a press: done, or not now. The same everywhere. Before either, your hand goes out. */
   sign(what: 'yes' | 'no' | 'press' | 'flowers' | 'crown'): void {
     // The flowers lie on somebody's head: two bright answers, one over the other.

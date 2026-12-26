@@ -1268,6 +1268,7 @@ $('start').onclick = async () => {
 };
 stage.onFound = (plaza) => {
   plaza.tell = (bytes) => lobby?.place(bytes);
+  plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
 };
 /** Offered to whoever hosts exactly one friend. `false` here takes the button away again. */
 const duels = true;

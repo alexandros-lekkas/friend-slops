@@ -55,3 +55,10 @@ body[data-plaza=home] {
   #self label::before { display: none; }
 }
 @media (max-aspect-ratio: 11/10) { body[data-plaza=home] #self { right: 50%; bottom: auto; top: 69%; } }
+/* What the star says. */
+#slop { position: fixed; z-index: 2; left: 0; top: 0; width: max-content; max-width: min(300px, 70vw); padding: 12px 22px 13px; border-radius: 26px; background: #fff; box-shadow: 0 0 0 3px #ffd23e, 0 8px 18px #0b3a5a40; color: #55585c; font: 800 20px/1.25 Nunito, sans-serif; text-align: center; pointer-events: none; animation: slop 0.32s cubic-bezier(0.3, 1.7, 0.5, 1); }
+#slop::after { content: ''; position: absolute; left: var(--tip, 50%); top: calc(100% - 3px); width: 22px; height: 15px; margin-left: -11px; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+#slop span + span { opacity: 0; }
+#slop[hidden], body:not([data-plaza]) #slop { display: none; }
+@keyframes slop { from { scale: 0.4; opacity: 0; } }
+@media (max-width: 720px), (max-height: 480px) { #slop { padding: 8px 16px 9px; border-radius: 20px; font-size: 16px; } }

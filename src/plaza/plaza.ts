@@ -19,6 +19,7 @@ import type { View } from '../render/view';
 import { warm } from '../render/warm';
 import { Hands } from './hands';
 import { GATES, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
+import { Slop } from './slop';
 import { MASTHEAD, TOP, build, heaven, star, type Built } from './place';
 
 export interface Friend { look: number; name: string; peer?: string }
@@ -68,6 +69,7 @@ export class Plaza {
   /** The first screen: nobody walks, and you stand there to be chosen. */
   title = false;
   readonly hands = new Hands();
+  readonly slop = new Slop();
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
@@ -88,7 +90,8 @@ export class Plaza {
     this.fog.color.set('#a8e2f5');
     this.fog.density = 0.0022;
     this.scene.fog = this.fog;
-    this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.stack, this.star);
+    this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.stack, this.star, this.slop.root, ...this.slop.loose);
+    addEventListener('pointerup', (e) => this.touched(e));
     // As many as in a match, so both use the same shaders.
     for (let i = 0; i < (PLAIN ? 3 : 6); i++) {
       const light = new THREE.PointLight(WARM, 0, 26, 1.5);
@@ -125,6 +128,7 @@ export class Plaza {
     if (this.title && !title) this.bright = 0.4;
     else this.bright = 0;
     this.title = title;
+    this.greet(back);
     // The page's own name stands there.
     const logo = this.built?.root.getObjectByName('logo');
     if (logo) logo.visible = !title;
@@ -142,8 +146,54 @@ export class Plaza {
     this.look(0, true);
   }
 
+  /** What the star says by itself: a few words when they help, and most of them only once. */
+  private greet(back: boolean): void {
+    const { slop } = this, once = (key: string, ...lines: string[]) => {
+      if (this.said.has(key)) return;
+      this.said.add(key);
+      lines.forEach((l, i) => slop.say(l, !i));
+    };
+    this.lonely = 9;
+    if (this.title) {
+      const met = localStorage.getItem('slop');
+      localStorage.setItem('slop', '1');
+      once('hello', ...(met ? ['You came back!'] : ["Hi! I'm Slop!", 'Want to play?']));
+    } else if (back) slop.say('That was fun!', true);
+    else once('gate', 'Walk into the totem to play!');
+  }
+  private said = new Set<string>();
+  private lonely = 9;
+  private closed = false;
+  private watch(dt: number): void {
+    const { slop } = this, mine = this.bodies[this.me];
+    if (this.title || !mine || mine.room) return;
+    const closed = GATES.some((g) => !g.game && onPad(g, mine.x, mine.z));
+    if (closed && !this.closed) slop.say('Not open yet. Soon!', true);
+    this.closed = closed;
+    if (this.bodies.length > 1 || this.said.has('alone')) return;
+    if ((this.lonely -= dt) > 0) return;
+    this.said.add('alone');
+    slop.say('Invite some friends!');
+  }
+  private poked = 0;
+  /** A finger on the star. */
+  private touched(e: PointerEvent): void {
+    if (!document.body.dataset.plaza || (e.target as HTMLElement | null)?.closest?.('button, input, a, #settings, #manual')) return;
+    const at = this.slop.seen(this.camera), near = max(38, pictureHeight() * 0.07);
+    if (at.z > 1 || hypot(at.x * innerWidth - e.clientX, at.y * pictureHeight() - e.clientY) > near) return;
+    this.slop.cheer();
+    this.slop.say(['Hee hee!', 'That tickles!', 'Wheee!', 'Got any snacks?'][this.poked++ % 4], true);
+  }
+
   setFriends(list: readonly Friend[], me: number): void {
     const old = [...this.bodies];
+    if (!this.title && old.length && old[this.me]?.peer === 'me') {
+      const fresh = list.find((f, i) => i !== me && f.peer && f.name && !old.some((b) => b.peer === f.peer));
+      if (fresh) {
+        this.slop.cheer();
+        this.slop.say(`Yay, ${fresh.name}!`, true);
+      }
+    }
     // The same person keeps their body, whatever their place in the list is now.
     const id = (f: Friend, i: number) => (i === me ? 'me' : f.peer || `nobody ${i}`);
     this.bodies = list.map((f, i) => {
@@ -203,6 +253,7 @@ export class Plaza {
     return this.bodies.map((b) => b.room === room);
   }
   private into(b: Body, room: number): void {
+    if (b === this.bodies[this.me]) room ? this.slop.hush() : this.slop.say('Welcome back!', true);
     const nth = this.bodies.indexOf(b), from = GATES[b.room - 1], place = room || !from ? arrival(nth) : outside(from, nth);
     Object.assign(b, place, { room, y: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, heard: undefined });
     if (b === this.bodies[this.me]) {
@@ -371,6 +422,10 @@ export class Plaza {
     const step = min(0.1, dt);
     this.move(step, time);
     this.look(step);
+    this.watch(step);
+    const mine = this.bodies[this.me] ?? { x: 0, z: 9 }, tall = innerWidth < pictureHeight();
+    this.slop.update(step, time, { x: mine.x, z: mine.z, yaw: this.hands.yaw, title: this.title, tall, camera }, (x, y, z, into) => this.place.out(x, y, z, into));
+    this.slop.place(camera, innerWidth, pictureHeight());
     this.light(time);
     this.shadeUnder();
     this.view.redress(scene, camera, this.view.tuning);
