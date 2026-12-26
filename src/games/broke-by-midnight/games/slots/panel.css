@@ -1,0 +1,15 @@
+#panel[data-kind=slots] { width: min(600px, calc(100vw - 16px)); }
+.pays { display: flex; gap: 6px; align-items: center; }
+.pays div { display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 9px; white-space: nowrap; }
+.pays img { width: 30px; }
+.pays .two { color: var(--dim); }
+.pays .skull { color: #ff9a90; }
+.pays .hit { background: var(--gold); color: #2a1408; }
+.pays .skull.hit { background: #c62a40; color: #fff; }
+@media (max-width: 640px), (max-height: 520px) {
+  .pays { gap: 2px; font-size: 13px; }
+  .pays { flex-wrap: wrap; justify-content: center; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #panel[data-kind=slots] { width: var(--side); }
+}
