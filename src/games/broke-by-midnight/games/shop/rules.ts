@@ -6,7 +6,7 @@ export const rules: TableRules = {
     if (a.k !== 'buy') return;
     const { item } = a;
     const w = g.world;
-    if (w.phase !== 'day' || !Object.hasOwn(ITEMS, item)) return;
+    if (w.phase !== 'day' || typeof item !== 'string' || !Object.hasOwn(ITEMS, item)) return;
     const cost = price(item, w.day);
     if (w.stock[item] < 1 || p.cash < cost || (item === 'coffee' && p.coffee)) return;
     p.cash -= cost;

@@ -1,6 +1,6 @@
 import { card, choosing, face, ready, type TableRules } from '../types';
 import type { Game } from '../../sim/game';
-import { LEAST, limit, type Bet, type Player, type Table } from '../../sim/world';
+import { LEAST, most, type Bet, type Player, type Table } from '../../sim/world';
 
 const worth = (c: number) => Math.min(10, face(c));
 export function count(cards: number[]): number {
@@ -28,7 +28,8 @@ export const bustPay = (up: number) => BUSTS[worth(up) - 1];
 
 /** The hand p has to decide on now. */
 export const turn = (t: Table, p: number): Bet | undefined => t.phase === 'run' ? t.bets.find((b) => b.p === p && b.cards && !b.stood) : undefined;
-export const canDouble = (g: Game['world'], b: Bet) => g.phase !== 'last' && b.cards!.length === 2 && g.players[b.p].cash >= b.amt;
+export const canDouble = (g: Game['world'], b: Bet) => (g.phase === 'day' || g.phase === 'lobby') && b.cards!.length === 2
+  && g.players[b.p].at >= 0 && most(g, g.players[b.p].at, b.p) >= b.amt;
 export const canSplit = (g: Game['world'], b: Bet) => canDouble(g, b) && !b.pick && worth(b.cards![0]) === worth(b.cards![1]);
 
 const THINK = 15, MORE = 7;
@@ -42,9 +43,9 @@ function draw(g: Game, bet: Bet): void {
 /** Only who has nothing left to decide, and only before the dealer goes on. */
 function side(g: Game, t: Table, p: Player, bets: unknown): void {
   const w = g.world, [choice, amt] = Array.isArray(bets) && bets.length === 1 && Array.isArray(bets[0]) ? bets[0] : [];
-  if ((w.phase !== 'day' && w.phase !== 'lobby') || t.phase !== 'run' || turn(t, p.id) || choice !== BUST || !Number.isInteger(amt)) return;
+  if ((w.phase !== 'day' && w.phase !== 'lobby') || t.phase !== 'run' || turn(t, p.id) || choice !== BUST || !Number.isSafeInteger(amt)) return;
   const mine = t.bets.find((b) => b.p === p.id && b.pick === BUST);
-  if (mine || amt < Math.max(1, Math.min(LEAST, p.cash)) || amt > Math.min(p.cash, limit(w))) return;
+  if (mine || amt < Math.max(1, Math.min(LEAST, p.cash)) || amt > most(w, p.at, p.id)) return;
   p.cash -= amt;
   t.bets.push({ p: p.id, amt, pick: BUST, stood: true });
   g.events.push({ k: 'bet', p: p.id, s: p.at, amt });

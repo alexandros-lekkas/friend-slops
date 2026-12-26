@@ -11,7 +11,7 @@ export const DAYS = 5;
 export const LOANS = [250, 500, 1000, 2500, 5000];
 export const INTEREST = 0.1;
 export const NIGHT = 14;
-export const GOLDEN = 25;
+export const GOLDEN = 60;
 /** The table in the light pays double: this much more on what somebody wins. In golden hour every table is lit. */
 export const BOOST = 1;
 
@@ -145,7 +145,7 @@ export interface Poker {
 /** The shark on his feet, and who he is after, or -1. */
 export interface Walker { x: number; z: number; yaw: number; to: number }
 /** Money on the floor, and whose it was. */
-export interface Pile { id: number; x: number; z: number; amt: number; of: number }
+export interface Pile { id: number; x: number; z: number; amt: number; of: number; look?: number }
 /** What belongs to one night only. */
 export interface Tonight {
   /** The lit table, or -1, and when the light wants to move on. */
@@ -200,7 +200,7 @@ export type Event =
   | { k: 'bounce'; p: number; hit: number }
   /** Money falls out of p's pockets, and p picks some up that was of somebody. -1 is a house guest. */
   | { k: 'spill'; p: number; amt: number; x: number; z: number }
-  | { k: 'pick'; p: number; amt: number; of: number }
+  | { k: 'pick'; p: number; amt: number; of: number; look?: number }
   /** p paid tonight's debt, or could not and lost everything. */
   | { k: 'paid' | 'dragged'; p: number; amt: number }
   /** A house guest won or lost. */
@@ -268,8 +268,8 @@ export function leader(w: World): number {
 /** What somebody starts with who comes in now: as much as the last one in the ranking. */
 export function newcomer(w: World): { cash: number; owes: number; paid?: boolean } {
   if (w.phase === 'lobby') return { cash: PRACTICE, owes: 0 };
-  const here = w.players.filter((p) => p.here).sort((a, b) => worth(a) - worth(b));
-  const last = here[0];
+  const here = w.players.filter((p) => p.here).map((p) => ({ cash: p.cash + riding(w, p.id), owes: p.owes, paid: p.paid }));
+  const last = here.sort((a, b) => worth(a) - worth(b))[0];
   if (!last) return { cash: loan(w.day), owes: debt(w.day) };
   return { cash: last.cash, owes: last.owes, ...(last.paid && { paid: true }) };
 }
