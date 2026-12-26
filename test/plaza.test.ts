@@ -1,7 +1,7 @@
 /** The place between the games: walking about, everybody before one gate, and what goes over the line. */
 import { expect, it } from 'vitest';
 import { hunterOf } from '../src/plaza/roles';
-import { ARRIVE, BLOCKS, GATES, RADIUS, SPRING, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
+import { ARRIVE, BLOCKS, GATES, RADIUS, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
 
 const somebody = (x = 0, z = ARRIVE): Walker => ({ x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, speed: 0, grounded: true });
 const still = { x: 0, z: 0, run: false, jump: false };
@@ -15,8 +15,8 @@ it('nobody leaves the place or stands inside anything', () => {
   }
 });
 
-it('one can walk from the arrival to every gate that has a game', () => {
-  for (const g of GATES.filter((g) => g.game)) {
+it('one can walk from the arrival to every gate', () => {
+  for (const g of GATES) {
     const w = somebody(), [x, z] = padOf(g);
     for (let i = 0; i < 900 && !onPad(g, w.x, w.z); i++) {
       const far = Math.hypot(x - w.x, z - w.z);
@@ -24,6 +24,14 @@ it('one can walk from the arrival to every gate that has a game', () => {
     }
     expect(onPad(g, w.x, w.z)).toBe(true);
   }
+});
+
+it('walks straight across the open middle into Hungry Totem', () => {
+  expect(GATES.map((g) => g.game)).toEqual(['hungry-totem', 'broke-by-midnight']);
+  const w = somebody();
+  for (let i = 0; i < 450; i++) walk(w, { ...still, z: -1 }, 1 / 60);
+  expect(w.x).toBe(0);
+  expect(throughGate(w.x, w.z)).toBe(GATES[0]);
 });
 
 it('a jump comes down again', () => {
@@ -51,7 +59,7 @@ it('one goes through a gate with a game and nowhere else, and comes out before i
       walk(w, { ...still, x, z }, 1 / 60);
       went = !!throughGate(w.x, w.z);
     }
-    expect(went).toBe(!!g.game);
+    expect(went).toBe(true);
     for (let n = 0; n < 8; n++) { const o = outside(g, n); expect(throughGate(o.x, o.z)).toBeUndefined(); }
   }
 });
@@ -74,12 +82,14 @@ it('a place in the world arrives as it was sent, and nonsense does not', () => {
   expect(got.grounded).toBe(false);
   expect(readPlace(packPlace(somebody(30, 9)))).toBeUndefined();
   expect(readPlace(packPlace(w, 1))!.room).toBe(1);
-  expect(readPlace(packPlace(w, 9))).toBeUndefined();
+  expect(got.room).toBe(0);
+  expect(readPlace(packPlace(w, 2))!.room).toBe(2);
+  for (const room of [3, 4, 255]) expect(readPlace(packPlace(w, room))).toBeUndefined();
   expect(isPlace(new Uint8Array([2, 0, 0]))).toBe(false);
 });
 
 it('the camera stays out of what is tall', () => {
-  // With the back to the fountain, close to it.
-  expect(clearBehind(0, SPRING + 3.8, 0, 5)).toBeLessThan(1.4);
+  expect(clearBehind(0, 4, 0, 8)).toBe(8);
+  expect(clearBehind(0, -16, 0, 5)).toBeLessThan(2);
   expect(clearBehind(0, 12, Math.PI, 5)).toBe(5);
 });

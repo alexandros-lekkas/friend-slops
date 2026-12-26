@@ -30,7 +30,7 @@ const { sin, cos, exp, min, max, hypot, atan2 } = Math;
 const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
 const WARM = new THREE.Color('#ffb670');
 /** From behind whoever arrives, over their left shoulder. */
-const SUN = new THREE.Vector3(-0.42, 0.78, 0.5).normalize();
+const SUN = new THREE.Vector3(0.72, 0.64, -0.5).normalize();
 /** Far outside every island, and away from the camp. */
 const [X, Z] = [3000, 1500];
 /** Times a second that others hear where I am, and when I stand still. */
@@ -65,6 +65,7 @@ export class Plaza {
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
+  approach?: (gate: Gate) => void;
   ready: (gate: Gate) => boolean = () => false;
 
   constructor(private view: View) {
@@ -72,16 +73,16 @@ export class Plaza {
     this.exposure = renderer.toneMappingExposure;
     this.moon = moon.clone();
     this.moon.shadow = moon.shadow.clone();
-    this.moon.color.set('#fff3dc');
-    this.moon.intensity = 3.1;
+    this.moon.color.set('#ffdfac');
+    this.moon.intensity = 4.2;
     this.fill = ambient.clone();
-    this.fill.color.set('#d8efff');
-    this.fill.groundColor.set('#b7d59a');
-    this.fill.intensity = 1.1;
+    this.fill.color.set('#f1effe');
+    this.fill.groundColor.set('#edc8aa');
+    this.fill.intensity = 1.05;
     this.fog = fog.clone() as THREE.FogExp2;
-    this.fog.color.set('#4d667a');
+    this.fog.color.set('#897f71');
     // The air is clear here, on phones too, where the haze would be drawn over the lawn.
-    this.fog.density = 0.007;
+    this.fog.density = 0.014;
     this.scene.fog = this.fog;
     this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.slop.root, ...this.slop.loose);
     addEventListener('pointerup', (e) => this.touched(e));
@@ -104,8 +105,6 @@ export class Plaza {
     this.title = title;
     this.greet(back);
     // The page's own name stands there.
-    const logo = this.built?.root.getObjectByName('logo');
-    if (logo) logo.visible = !title;
     if (title || !back) this.bodies.forEach((b, i) => {
       Object.assign(b, { ...arrival(i), room: 0, y: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, heard: undefined, at: -99 });
       b.actor.p.emote = 0;
@@ -115,7 +114,7 @@ export class Plaza {
     this.hands.let();
     // Keys walk from the first moment. The name is written once somebody taps it.
     if (!title) (document.activeElement as HTMLElement | null)?.blur?.();
-    Object.assign(this.hands, { yaw: !title && back && mine ? mine.yaw : Math.PI, pitch: 0.22, turned: -9 });
+    Object.assign(this.hands, { yaw: !title && back && mine ? mine.yaw : Math.PI, pitch: 0.145, turned: -9 });
     this.lastTold = '';
     this.look(0, true);
   }
@@ -136,19 +135,15 @@ export class Plaza {
       if (this.played) slop.say('That was fun!', true);
       this.played = false;
     }
-    else once('gate', 'Walk into the totem to play!');
+    else once('gate', 'Pick a gate!');
   }
   /** A match has been played since one was last here. */
   played = false;
   private said = new Set<string>();
   private lonely = 9;
-  private closed = false;
   private watch(dt: number): void {
     const { slop } = this, mine = this.bodies[this.me];
     if (this.title || !mine || mine.room) return;
-    const closed = GATES.some((g) => !g.game && onPad(g, mine.x, mine.z));
-    if (closed && !this.closed) slop.say('Not open yet. Soon!', true);
-    this.closed = closed;
     if (this.bodies.length > 1 || this.said.has('alone')) return;
     if ((this.lonely -= dt) > 0) return;
     this.said.add('alone');
@@ -237,7 +232,7 @@ export class Plaza {
     Object.assign(b, place, { room, y: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, heard: undefined });
     if (b === this.bodies[this.me]) {
       this.hands.let();
-      Object.assign(this.hands, { yaw: place.yaw, pitch: 0.22, turned: -9 });
+      Object.assign(this.hands, { yaw: place.yaw, pitch: 0.145, turned: -9 });
       this.lastTold = '';
       this.look(0, true);
     }
@@ -259,6 +254,7 @@ export class Plaza {
       if (b.room) return;
       if (i === this.me) {
         walk(b, push, dt);
+        if (!this.title && this.approach) for (const g of GATES) if (onPad(g, b.x, b.z)) this.approach(g);
         const gate = !this.title && throughGate(b.x, b.z);
         if (gate && this.ready(gate)) this.wipe.close(gate.color, () => { if (!this.title && !b.room) this.into(b, GATES.indexOf(gate) + 1); });
       }
@@ -277,6 +273,7 @@ export class Plaza {
       this.place.out(b.x, ground(b.x, b.z) + b.y, b.z, b.actor.spot);
       Object.assign(p, { x: b.actor.spot.x, y: b.actor.spot.y, z: b.actor.spot.z, vx: b.vx, vy: b.vy, vz: b.vz, yaw: b.yaw, aim: b.yaw, speed: b.speed, grounded: b.grounded });
       if (p.emote && (b.speed > 0.6 || time > b.actor.enough)) p.emote = 0;
+      b.actor.mood.look = this.title ? { x: this.camera.position.x, y: this.camera.position.y - 1.3, z: this.camera.position.z } : undefined;
       b.actor.person.update(p, dt, time, b.actor.mood);
       const ready = b.actor.ready;
       if (b.before) {
@@ -309,13 +306,13 @@ export class Plaza {
     const me = this.bodies[this.me] ?? { ...arrival(0), y: 0 };
     const [w, h] = [innerWidth, pictureHeight()];
     camera.aspect = w / h;
-    camera.fov = 58 + (settings.fov - 72) * 0.5 + (w < h ? 10 : 0);
+    camera.fov = 50 + (settings.fov - 72) * 0.5 + (w < h ? 10 : 0);
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
       const wide = w > h, off = wide ? -1.79 : -0.75, back = wide ? 4.3 : 5.4, sway = sin(performance.now() / 4000) * 0.12;
-      camera.fov = wide ? 48 : 56;
-      this.place.out(me.x + off + sway, wide ? 1.72 : 1.72, me.z + back, camera.position);
-      camera.lookAt(this.place.out(me.x + (wide ? -0.42 : 0.53), wide ? 1.68 : 0.55, me.z - 4, this.eye));
+      camera.fov = wide ? 51 : 58;
+      this.place.out(me.x + off + sway, 2.42, me.z + back, camera.position);
+      camera.lookAt(this.place.out(me.x + (wide ? -0.42 : 0.53), wide ? 2.26 : 1.21, me.z - 4, this.eye));
       this.from.copy(this.eye);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
@@ -346,7 +343,7 @@ export class Plaza {
     this.moon.position.copy(centre).addScaledVector(SUN, 60);
     this.moon.target.position.copy(centre);
     this.moon.target.updateMatrixWorld();
-    const hungry = GATES.find((g) => g.game)!, [px, pz] = padOf(hungry);
+    const hungry = GATES[0], [px, pz] = padOf(hungry);
     this.glare = built.fires.map((f) => { const p = place.out(f.x, f.y + 0.4, f.z); return { x: p.x, y: p.y, z: p.z, color: WARM, tight: 0.6, power: 0.004 }; });
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
     built.move(time);
@@ -386,7 +383,7 @@ export class Plaza {
     this.light(time);
     this.shadeUnder();
     this.view.redress(scene, camera, this.view.tuning);
-    renderer.toneMappingExposure = this.exposure * 1.12 * 1.3 ** settings.light;
+    renderer.toneMappingExposure = this.exposure * 0.94 * 1.3 ** settings.light;
     renderer.info.reset();
     renderer.shadowMap.autoUpdate = this.beat++ % quality.now.every === 0;
     if (!post) onScreen(renderer, () => renderer.render(scene, camera));
