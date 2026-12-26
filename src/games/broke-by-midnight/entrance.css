@@ -1,3 +1,6 @@
+@import "./games/tags.css";
+@import "./ui/style.css";
+@import "./ui/panels.css";
 @import './ui/parts.css';
 
 :host { position: fixed; inset: 0; z-index: 4; --head: Nunito, sans-serif; --brass: #f1bc57; font: 800 17px Nunito, sans-serif; color: #fff3d4; background: #1a0b10; user-select: none; touch-action: none; }
@@ -10,3 +13,12 @@ button { border: none; cursor: pointer; }
 #front { position: absolute; bottom: 7%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 #front .btn { --h: clamp(52px, 10vh, 80px); }
 @media (max-width: 650px) { #back { top: auto; bottom: 18px; left: 12px; --h: 40px; } #front { bottom: 12%; } }
+#pause { position: absolute; inset: 0; display: grid; place-items: center; background: #15080cc4; }
+#actions { display: grid; justify-items: center; gap: 18px; }
+#actions .btn { --h: clamp(44px, 10vh, 70px); }
+#front strong { font-size: clamp(18px, 3.1vh, 28px); text-shadow: 0 2px 4px #000; }
+#front ol { display: grid; grid-template-rows: repeat(4, auto); grid-auto-flow: column; width: fit-content; max-width: 96vw; gap: 2px 24px; list-style: none; padding: 0; }
+#front li { display: flex; justify-content: space-between; gap: 12px; font-size: clamp(12px, 2.4vh, 20px); max-width: 42vw; }
+#front li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#front li.me { color: #ffce5d; }
+@media(max-height: 520px) { #front { bottom: 4%; gap: 5px; } #front .btn { --h: 38px; } #front strong { font-size: 15px; } }

@@ -1,5 +1,5 @@
-import { screen } from '../screen';
 /** Small signs that stay beside things on a table: whose hand, its total, what it won. Off the picture they wait at its edge. */
+import { screen } from '../screen';
 import { el } from '../ui/dom';
 import { onPage } from './pins';
 
