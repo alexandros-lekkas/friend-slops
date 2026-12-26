@@ -126,11 +126,11 @@ export function plant(k: Kit, turn = 0): void {
 }
 
 export function palm(k: Kit, seed: number, tall: number): void {
-  for (let i = 0; i < 7; i++) {
-    const a = seed + i * 2.4, r = 0.1 + 0.048 * i, h = tall - 0.16 * i;
+  for (let i = 0; i < 11; i++) {
+    const a = seed + i * 2.4, r = 0.08 + 0.033 * i, h = tall - 0.095 * i;
     const x = Math.sin(a) * r, z = Math.cos(a) * r;
     k.tube('matte', 0x607632, 0.014, 0.032, Math.hypot(h, r), { x: x / 2, y: 0.46 + h / 2, z: z / 2, ry: a, rx: Math.atan2(r, h) }, 6);
-    k.add('matte', [0x759d39, 0x477938, 0x98b743, 0x679041][i % 4], frond(a).rotateX(-0.74 + 0.16 * i).rotateY(a), { x, y: 0.45 + h, z });
+    k.add('matte', [0x77a033, 0x377034, 0x88aa3b, 0x5d9238][i % 4], frond(a).rotateX(-0.66 + 0.092 * i).rotateY(a), { x, y: 0.45 + h, z });
   }
 }
 

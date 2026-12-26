@@ -9,7 +9,7 @@ export function haze(weak: boolean) {
     ...[12.3, 14.4, 16.5].map((x) => [x, 2.32, -10.9, 0.46]),
   ];
   const root = new THREE.Group(), time = { value: 0 };
-  const beam = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.94, 1.95, 1, 16, 1, true), new THREE.ShaderMaterial({
+  const beam = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.66, 1.68, 1, 16, 1, true), new THREE.ShaderMaterial({
     uniforms: { time },
     vertexShader: `
       varying vec3 eye, norm, at;
@@ -30,7 +30,7 @@ export function haze(weak: boolean) {
         float a = max(0., dot(normalize(norm), normalize(eye)));
         float wisp = sin(4.*at.x + 7.*at.y + sin(3.*at.z + time*.55) + time*.4);
         d *= a*a * smoothstep(1., 3., length(eye)) * (1. + .17*wisp);
-        gl_FragColor = vec4(1., .49, .19, .092 * d);
+        gl_FragColor = vec4(1., .41, .15, .043 * d);
         #include <colorspace_fragment>
       }`,
     blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,

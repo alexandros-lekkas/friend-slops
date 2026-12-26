@@ -22,18 +22,77 @@ function brim(rise: number, height: number, deep: number) {
   return new THREE.ExtrudeGeometry(shape, { depth: deep, bevelSize: 0.036, bevelThickness: 0.044, bevelSegments: 1 });
 }
 
+/** A little of the same deep blue water as the tank behind the shark's desk. */
+function aquarium() {
+  const panel = document.createElement('canvas');
+  panel.width = 512; panel.height = 256;
+  const g = panel.getContext('2d')!;
+  const water = g.createRadialGradient(214, -50, 20, 214, -50, 328);
+  water.addColorStop(0, '#80e7ce'); water.addColorStop(0.42, '#187e89'); water.addColorStop(1, '#052133');
+  g.fillStyle = water;
+  g.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 13; i++) {
+    const x = (i * 193) % 512;
+    g.fillStyle = '#9bfcf217';
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x + i * 3, 0); g.lineTo(x - 118, 248); g.fill();
+  }
+  for (let i = 0; i < 55; i++) {
+    const x = i * 9.8, y = 257 - (20 + 55 * Math.cos(i * 3.27) ** 2) * (1 - 0.83 * Math.sin(x / 165));
+    g.fillStyle = i % 2 ? '#0c4041' : '#08333a';
+    g.beginPath(); g.moveTo(x - 15, 256); g.quadraticCurveTo(x + 5, y + 22, x - 10, y);
+    g.quadraticCurveTo(x + 16, y + 20, x + 10, 256); g.fill();
+    g.strokeStyle = '#8ff7ff80'; g.beginPath(); g.arc((i * 113) % 512, (i * 53) % 256, (i * 27) % 4, 0, 7); g.stroke();
+  }
+  const map = new THREE.CanvasTexture(panel);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const tank = new THREE.Mesh(new THREE.PlaneGeometry(4.33, 1.96), new THREE.MeshBasicMaterial({ map }));
+  tank.position.set(0, 2.25, -5.51);
+
+  const shoal: THREE.BufferGeometry[] = [];
+  const fish = (geo: THREE.BufferGeometry, color: number) => shoal.push(shape(geo, color, 1));
+  fish(round(1).scale(0.72, 0.22, 0.19), 0x417588);
+  fish(round(1).scale(0.64, 0.134, 0.175).translate(0.08, -0.082, 0.019), 0xb5e2da);
+  fish(round(0.062).translate(0.482, 0.04, 0.142), 0xffeed0);
+  fish(round(0.04).translate(0.509, 0.041, 0.185), 0x101b23);
+  const fin = (x: number, y: number, w: number, h: number, z = 0) => {
+    const f = new THREE.Shape().moveTo(x, y).lineTo(x - w, y + h).lineTo(x - w * 0.78, y);
+    fish(new THREE.ShapeGeometry(f).translate(0, 0, z), 0x336071);
+  };
+  fin(0.15, 0.14, 0.34, 0.3); fin(-0.49, 0, 0.46, 0.31); fin(-0.49, 0, 0.46, -0.22); fin(0.16, -0.05, 0.41, -0.29, 0.192);
+  for (let i = 0; i < 9; i++) fish(round(0.035).scale(2, 1, 1).translate((i % 5 - 2) * 0.57, Math.cos(i * 3.14) * (0.44 + (i % 3) * 0.12), -0.08), i % 2 ? 0xf49b33 : 0xffd164);
+  const shark = new THREE.Mesh(mergeGeometries(shoal), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  shark.onBeforeRender = () => {
+    const t = calm.matches ? 0 : performance.now() * 0.00057;
+    shark.position.set(0.77 * Math.sin(t), 0.073 * Math.cos(3 * t), 0.4);
+    shark.rotation.y = Math.PI / 2 * (Math.tanh(4 * Math.cos(t)) - 1);
+    shark.updateMatrixWorld();
+  };
+  tank.add(shark);
+  return tank;
+}
+
 export function marquee(g: Gate): THREE.Group {
   const root = new THREE.Group(), parts: THREE.BufferGeometry[] = [], bulbs: THREE.BufferGeometry[] = [];
   const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, turn = 0, light = 0) => {
     const pattern = color === bronze || color === gold ? IRON : color === ruby || color === 0x92132f ? WORN : color === wood || color === deep ? WOOD_X : color === green ? LEAF : SMOOTH;
     const piece = shape(geo, color, pattern, { at: [x, y, z], turn: [0, 0, turn] });
-    const { position: p, color: tint } = piece.attributes;
+    const { position: p, color: tint, normal } = piece.attributes;
     for (let i = 0; i < p.count; i++) {
-      const t = light || (0.92 + 0.1 * Math.cos(p.getY(i) * 4 + p.getX(i) * 2)) * Math.min(1, 0.54 + p.getY(i));
-      tint.setXYZ(i, tint.getX(i) * t, tint.getY(i) * t, tint.getZ(i) * t);
-      if (light) tint.setW(i, 1);
+      const grain = 0.92 + 0.1 * Math.cos(p.getY(i) * 4 + p.getX(i) * 2);
+      // The room behind the threshold is already at night. Light it from its pendant.
+      if (z < -1.4 && !light) {
+        const d = 0.4 * p.getX(i) ** 2 + (p.getZ(i) + 2.7) ** 2 * 0.25;
+        const pool = (0.7 + 0.48 * normal.getY(i) + 0.21 * normal.getZ(i)) / (1 + d);
+        const t = grain * (0.26 + 1.67 * pool);
+        tint.setXYZW(i, tint.getX(i) * t, tint.getY(i) * t * 0.74, tint.getZ(i) * t * 0.54, 1);
+      } else {
+        const t = light || 0.48 * grain * Math.min(1, 0.4 + p.getY(i));
+        tint.setXYZ(i, tint.getX(i) * t, tint.getY(i) * t * (light ? 1 : 0.61), tint.getZ(i) * t * (light ? 1 : 0.66));
+        if (light) tint.setW(i, 1);
+      }
     }
-    (light ? bulbs : parts).push(piece);
+    (light || z < -1.4 ? bulbs : parts).push(piece);
   };
   const beam = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, tilt = 0) => add(new THREE.BoxGeometry(w, h, d), color, x, y, z, tilt);
 
@@ -83,32 +142,38 @@ export function marquee(g: Gate): THREE.Group {
   }
   // Under the awning a miniature version of the real room continues behind the walk-through.
   beam(7.1, 4.45, 0.3, 0x311a1c, 0, 2.2, -5.8);
-  beam(7.3, 0.12, 4.75, 0x53152d, 0, -0.02, -3.2);
+  beam(7.3, 0.12, 4.75, 0x831932, 0, -0.02, -3.2);
+  for (const [radius, color] of [[2.28, gold], [2.23, green], [2.17, gold], [2.14, ruby]]) {
+    add(new THREE.CircleGeometry(radius, 36).rotateX(-Math.PI / 2), color, 0, 0.08 - radius * 0.014, -3.34);
+  }
   beam(7.4, 0.24, 5.85, deep, 0, 3.86, -2.54);
   for (const s of [-1, 1]) {
     beam(0.35, 3.94, 4.73, deep, s * 3.17, 1.94, -3.42);
     for (let i = 0; i < 3; i++) {
       const z = -1.7 - 1.67 * i;
       beam(0.5, 3.7, 0.15, wood, s * 3.08, 1.84, z);
+      beam(0.065, 3.6, 0.07, gold, s * 2.8, 1.84, z);
+      beam(0.09, 0.085, 1.75, bronze, s * 2.9, 1.2, z - 0.6);
       add(round(0.104), 0xff9239, s * 2.75, 2.38, z, 0, 2.6);
     }
-    const x = s * 1.58;
-    add(lathe([[0.29, 0], [0.26, 0.05], [0.09, 0.11], [0.075, 0.49], [0.33, 0.51]]), bronze, x, 0, -3.44);
-    add(new THREE.CylinderGeometry(0.36, 0.36, 0.15, 16), ruby, x, 0.57, -3.44);
+    const x = s * 1.5;
+    add(lathe([[0.29, 0], [0.26, 0.05], [0.09, 0.11], [0.075, 0.49], [0.33, 0.51]]), gold, x, 0.05, -2.72);
+    add(new THREE.CylinderGeometry(0.36, 0.36, 0.15, 16), ruby, x, 0.62, -2.72);
   }
   beam(4.5, 2.14, 0.12, gold, 0, 2.25, -5.59);
-  add(new THREE.PlaneGeometry(4.33, 1.96), 0x0b7f89, 0, 2.25, -5.51, 0, 0.75);
-  const fin = new THREE.Shape().moveTo(-1.3, 0.38).lineTo(-0.88, 0.04).lineTo(-0.32, 0.14).lineTo(-0.36, 0.48)
-    .lineTo(0.06, 0.19).quadraticCurveTo(0.77, 0.19, 0.94, -0.04).quadraticCurveTo(0.32, -0.36, -0.89, -0.063).lineTo(-1.29, -0.24);
-  add(new THREE.ShapeGeometry(fin), 0x183541, 0.15, 2.2, -5.46, 0, 0.82);
-  add(round(0.025), 0xfff1b3, 0.8, 2.22, -5.41, 0, 1.4);
-  for (let i = 0; i < 13; i++) add(round(0.028).scale(1.7, 1, 1), 0xffb446, 1.78 * Math.sin(i * 2.43), 2.25 + 0.72 * Math.cos(i * 2.43), -5.4, 0.2, 1);
+  root.add(aquarium());
+  for (const s of [-1, 1]) {
+    const x = s * 1.5;
+    add(new THREE.TorusGeometry(0.22, 0.022, 5, 16).rotateX(Math.PI / 2), gold, x, 0.28, -2.72);
+    add(new THREE.CylinderGeometry(0.37, 0.37, 0.045, 16), gold, x, 0.54, -2.72);
+    for (let j = 0; j < 4; j++) add(new THREE.CylinderGeometry(0.068, 0.068, 0.044, 10), j % 2 ? 0xffe6bc : ruby, 0.71 * s, 1.065 + j * 0.044, -3.35);
+  }
   add(lathe([[0.72, 0], [0.62, 0.14], [0.75, 0.79], [1.32, 0.9], [1.34, 1.02], [1.21, 1.04]], 28), wood, 0, 0, -4.06);
-  add(new THREE.CircleGeometry(1.22, 28).rotateX(-Math.PI / 2), 0x146849, 0, 1.03, -4.06, 0, 0.75);
+  add(new THREE.CircleGeometry(1.22, 28).rotateX(-Math.PI / 2), 0x1b7049, 0, 1.03, -4.06, 0, 1.22);
   add(new THREE.TorusGeometry(1.28, 0.068, 6, 32).rotateX(Math.PI / 2), gold, 0, 1.012, -4.06);
   beam(0.04, 0.92, 0.04, gold, 0, 3.34, -2.7);
-  add(lathe([[0.43, 0], [0.32, 0.18], [0.05, 0.28], [0, 0.33]]), 0xffac41, 0, 2.82, -2.7, 0, 2);
-  add(round(0.136), 0xffdc98, 0, 2.82, -2.7, 0, 3);
+  add(lathe([[0.43, 0], [0.32, 0.18], [0.05, 0.28], [0, 0.33]]), 0xffac41, 0, 3.04, -2.7, 0, 2);
+  add(round(0.136), 0xffdc98, 0, 3.04, -2.7, 0, 3);
 
   beam(5.8, 0.68, 0.92, deep, 0, 4.12, 0.19);
   add(brim(3.69, 0.8, 1.75), wood, 0, 0, -1.02);
@@ -123,7 +188,7 @@ export function marquee(g: Gate): THREE.Group {
     for (let i = -1; i < 3; i++) add(new THREE.CylinderGeometry(0.145, 0.056, 1, 5).scale(1, 1, 0.45), gold, s * (1.45 + i * 0.084), 4.54 + 0.175 * i, 0.9, s * (-1.88 + 0.34 * i));
   }
   // Two aces tucked behind the fascia.
-  for (const [x, y, z, tilt, suit] of [[-2.35, 5.25, 0.29, 0.45, 0x281622], [-1.68, 5.64, 0.12, 0.14, ruby]]) {
+  for (const [x, y, z, tilt, suit] of [[-2.44, 5.56, 0.29, 0.45, 0x160b12], [-1.65, 5.88, 0.12, 0.14, ruby]]) {
     add(new RoundedBoxGeometry(1.06, 1.41, 0.13, 2, 0.12), 0xffe6be, x, y, z, tilt);
     const pip = new THREE.Shape().moveTo(0, 0.33).bezierCurveTo(0.04, 0.22, 0.3, 0.05, 0.3, -0.075)
       .bezierCurveTo(0.3, -0.26, 0.08, -0.276, 0, -0.124).bezierCurveTo(-0.08, -0.276, -0.3, -0.26, -0.3, -0.075)
@@ -134,7 +199,7 @@ export function marquee(g: Gate): THREE.Group {
     }
     add(new THREE.ShapeGeometry(pip, 6), suit, x, y, z + 0.069, tilt + (suit === ruby ? Math.PI : 0));
   }
-  for (const [x, y, size, rz] of [[1.87, 5.28, 0.96, -0.32], [2.67, 4.85, 0.69, 0.28]]) {
+  for (const [x, y, size, rz] of [[1.87, 5.61, 1.08, -0.32], [2.74, 5.21, 0.86, 0.28]]) {
     const turn = (part: THREE.BufferGeometry) => part.scale(size, size, size).rotateY(-0.37).rotateX(0.16).rotateZ(rz);
     add(turn(new RoundedBoxGeometry(1, 1, 1, 2, 0.14)), 0xffe2b6, x, y, 0.19);
     for (const [u, v] of [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]) {

@@ -1,6 +1,7 @@
 /** Every picture in the casino, drawn in code. */
 import * as THREE from 'three';
 import { SEAT_ANGLES } from '../sim/room';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint } from '../party/kit';
 
 export const DISPLAY = '"Arial Black", Nunito, sans-serif';
@@ -248,32 +249,43 @@ export const pool = () => paint(128, 128, (g) => {
   g.fillRect(0, 0, 128, 128);
 });
 
-export function neon(text: string, color: number, tall: number): THREE.Mesh {
+/** The neon names occupy one strip of glass, one line per machine. */
+export interface Sign { text: string; color: number; tall: number; x: number; y: number; z: number; ry: number }
+export function neon(signs: Sign[]): THREE.Mesh {
   const g0 = document.createElement('canvas').getContext('2d')!;
   g0.font = `120px ${DISPLAY}`;
-  const wide = Math.ceil(g0.measureText(text).width) + 120;
-  const map = paint(wide, 220, (g, w, h) => {
+  const widths = signs.map(({ text }) => Math.ceil(g0.measureText(text).width) + 120);
+  const width = Math.max(...widths), height = 220;
+  const map = paint(width, height * signs.length, (g) => {
     g.font = `120px ${DISPLAY}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
-    g.shadowColor = css(color);
-    g.strokeStyle = css(color);
-    for (const [blur, width] of [[38, 14], [14, 11]]) {
-      g.shadowBlur = blur;
-      g.lineWidth = width;
-      g.strokeText(text, w / 2, h / 2 + 6);
-    }
-    g.shadowBlur = 0;
-    g.fillStyle = css(color) + '88';
-    g.fillText(text, w / 2, h / 2 + 6);
-    g.strokeStyle = '#ffffffdd';
-    g.lineWidth = 5;
-    g.strokeText(text, w / 2, h / 2 + 6);
+    signs.forEach(({ text, color }, i) => {
+      const x = width / 2, y = height * (i + 0.5) + 6;
+      g.shadowColor = g.strokeStyle = css(color);
+      for (const [blur, weight] of [[38, 14], [14, 11]]) {
+        g.shadowBlur = blur;
+        g.lineWidth = weight;
+        g.strokeText(text, x, y);
+      }
+      g.shadowBlur = 0;
+      g.fillStyle = css(color) + '88';
+      g.fillText(text, x, y);
+      g.strokeStyle = '#ffffffdd';
+      g.lineWidth = 5;
+      g.strokeText(text, x, y);
+    });
+  });
+  const panels = signs.map(({ tall, x, y, z, ry }, i) => {
+    const panel = new THREE.PlaneGeometry(tall * widths[i] / height, tall);
+    const uv = panel.attributes.uv;
+    for (let j = 0; j < uv.count; j++) uv.setXY(j, 0.5 + (uv.getX(j) - 0.5) * widths[i] / width, 1 - (i + 1 - uv.getY(j)) / signs.length);
+    return panel.rotateY(ry).translate(x, y, z);
   });
   const mat = new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   mat.color.setScalar(1.25);
-  return new THREE.Mesh(new THREE.PlaneGeometry((tall * wide) / 220, tall), mat);
+  return new THREE.Mesh(mergeGeometries(panels), mat);
 }
 
 // --- Cards -----------------------------------------------------------------------

@@ -30,7 +30,6 @@ const CHIPS = 460, CARDS = 120, MARKS = 12;
 
 export class Tables {
   readonly root = new THREE.Group();
-  readonly sideRoot = new THREE.Group();
   readonly side = new Kit();
   readonly chairs = new Stools();
   readonly list: Scene[] = [];
@@ -66,11 +65,11 @@ export class Tables {
       this.list.push(scene);
       this.byKind.set(kind, scene);
     }
-    // Furniture throws its shadow in the baked light.
-    const furniture = this.side.build(false);
+    // The light bake includes the machines and the stools. Only people need moving shadows here.
+    this.root.traverse((part) => { part.castShadow = false; });
     const rugs = new THREE.Mesh(mergeGeometries(this.woven), new THREE.MeshLambertMaterial({ vertexColors: true, map: GRAIN.felt }));
     rugs.receiveShadow = true;
-    this.sideRoot.add(furniture, rugs);
+    this.root.add(rugs);
   }
 
   add(mesh: THREE.Object3D, x = 0, y = 0, z = 0) {

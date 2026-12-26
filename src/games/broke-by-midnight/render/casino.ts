@@ -1,8 +1,8 @@
 /** The building and everything in it that never moves. */
 import * as THREE from 'three';
-import { Kit, detail } from '../party/kit';
+import { detail, FINISHES, GRAIN } from '../party/kit';
 import { PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS } from '../sim/room';
-import type { Scene } from './tables';
+import type { Tables } from './tables';
 import { stool } from './chairs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BRASS, curtain, DEEP, doors, framed, palm, panel, plant, velvet, sconce, sofa, WALNUT } from './fittings';
@@ -10,9 +10,10 @@ import * as art from './art';
 
 const TALL = 5.6;
 
-export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
+export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   const root = new THREE.Group();
-  const k = new Kit();
+  // The fittings of the tables and the walls share a draw per material.
+  const k = tables.side.from(), scenes = tables.list;
   // Nothing that stands still throws a shadow in the game: its shadows are in the baked light.
   const calm = k;
   const flat = (map: THREE.Texture, w: number, d: number, x: number, y: number, z: number, round = false) => {
@@ -23,12 +24,10 @@ export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
     root.add(mesh);
     return mesh;
   };
+  const signs: art.Sign[] = [];
   const sign = (text: string, color: number, tall: number, x: number, y: number, z: number, ry = 0) => {
-    const mesh = art.neon(text, color, tall);
     // Clear of the moulding under the ledge.
-    mesh.position.set(x, y < 4.4 ? y - 0.3 : y, z);
-    mesh.rotation.y = ry;
-    root.add(mesh);
+    signs.push({ text, color, tall, x, y: y < 4.4 ? y - 0.3 : y, z, ry });
   };
 
   // The glow round the wall lamps: painted, finer than the baked light knows it.
@@ -50,14 +49,11 @@ export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
   carpet.userData.bounce = [0.05, 0.022, 0.034];
   root.add(carpet);
   for (const scene of scenes) scene.rug?.(flat);
+  const walls: THREE.BufferGeometry[] = [];
   for (const [w, x, z, ry] of [[HALF_X * 2, 0, -HALF_Z, 0], [HALF_X * 2, 0, HALF_Z, Math.PI], [HALF_Z * 2, -HALF_X, 0, Math.PI / 2], [HALF_Z * 2, HALF_X, 0, -Math.PI / 2]]) {
-    const map = art.wallpaper();
-    map.repeat.set(w / 1.15, TALL / 1.15);
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, TALL), new THREE.MeshStandardMaterial({ map, roughness: 0.7 }));
-    wall.position.set(x, TALL / 2, z);
-    wall.rotation.y = ry;
-    wall.receiveShadow = true;
-    root.add(wall);
+    const wall = new THREE.PlaneGeometry(w, TALL), uv = wall.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 1.15, uv.getY(i) * TALL / 1.15);
+    walls.push(wall.rotateY(ry).translate(x, TALL / 2, z));
     calm.from(x, 0, z, ry);
     const front = z === HALF_Z, back = z === -HALF_Z;
     calm.box('wood', DEEP, w, 1.15, 0.1, { y: 0.575, z: 0.05 }, 0);
@@ -98,8 +94,10 @@ export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
       wash(x + at * c + 0.23 * n, 2.75, z - at * n + 0.23 * c, 4.4, 4.2, 0xffcf9a, 0.13, ry);
     }
   }
+  const paper = new THREE.Mesh(mergeGeometries(walls), new THREE.MeshStandardMaterial({ map: art.wallpaper(), roughness: 0.7 }));
+  paper.receiveShadow = true;
+  root.add(paper);
   k.from();
-  calm.from();
   const sky = art.coffer();
   sky.repeat.set(HALF_X / 3, HALF_Z / 3.25);
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), new THREE.MeshBasicMaterial({ map: sky, color: 0xd4d4d4 }));
@@ -132,8 +130,8 @@ export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
       }
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2, x1 = Math.cos(a) * r, z1 = Math.sin(a) * r;
-        calm.ball('glow', 0xffcf8a, 0.062, { x: x1, y: y + 0.09, z: z1, bright: 1.9 }, 8);
-        if (!weak) calm.tube('glow', 0xffe6bc, 0.017, 0.021, 0.15, { x: x1, y: y - 0.115, z: z1, bright: 0.95 }, 6);
+        calm.add('glow', 0xffc071, new THREE.IcosahedronGeometry(0.074), { x: x1, y: y + 0.09, z: z1, bright: 2.5 });
+        if (!weak) calm.add('glow', 0xffdaa4, new THREE.OctahedronGeometry(0.03), { x: x1, y: y - 0.115, z: z1, sy: 3, bright: 1.2 });
       }
     });
   }
@@ -144,10 +142,9 @@ export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
     k.from();
     scene.still?.({ k, root, stools, sign, flat, calm });
   }
-  detail.low = low;
 
   // A pair of scrolls holds the watch by its winding loop.
-  k.from(0, 3.53, 2.55);
+  k.from(0, 3.68, 2.55);
   k.turned('metal', BRASS, [[0, 1.33], [0.09, 1.36], [0.066, 1.45], [0.13, 1.53], [0.12, 1.76], [0.2, 1.8]], {}, 15);
   for (const side of [-1, 1]) {
     const path = new THREE.CatmullRomCurve3([[0, 1.53], [0.26, 1.44], [1, 1.38], [1.32, 1.18], [1.24, 0.94], [1.11, 1.04]].map(([x, y]) => new THREE.Vector3(x * side, y, 0)));
@@ -181,8 +178,26 @@ export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
   const lit = new THREE.InstancedMesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: art.pool(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), washes.length);
   washes.forEach(({ m, c }, i) => { lit.setMatrixAt(i, m); lit.setColorAt(i, c); });
   lit.renderOrder = -1;
-  root.add(lit);
+  root.add(lit, art.neon(signs));
+  detail.low = low;
   root.name = 'casino';
-  root.add(k.build(false));
+  const fittings = k.build(false);
+  // One continuous brushed grain on the brass, brighter along the tops of the rails.
+  for (const mesh of fittings.children) if (mesh instanceof THREE.Mesh && mesh.material === FINISHES.metal) {
+    const { position: p, normal, color } = mesh.geometry.attributes;
+    const uv = new THREE.BufferAttribute(new Float32Array(p.count * 2), 2);
+    for (let i = 0; i < p.count; i++) {
+      uv.setXY(i, (p.getX(i) + p.getZ(i) * 0.56) * 1.7, p.getY(i) * 3.2 + p.getZ(i) * 1.8);
+      const wear = 0.92 + 0.19 * normal.getY(i) + 0.09 * Math.cos(p.getY(i) * 16 + p.getX(i) * 3);
+      color.setXYZ(i, color.getX(i) * wear, color.getY(i) * wear, color.getZ(i) * wear);
+    }
+    mesh.geometry.setAttribute('uv', uv);
+    mesh.material = FINISHES.metal.clone();
+    mesh.material.roughnessMap = GRAIN.felt;
+    mesh.material.roughness = 0.54;
+    mesh.material.bumpMap = GRAIN.leather;
+    mesh.material.bumpScale = 0.055;
+  }
+  root.add(fittings);
   return root;
 }

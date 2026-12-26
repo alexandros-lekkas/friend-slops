@@ -82,7 +82,7 @@ export class Stage {
     top.position.y = HIGH - 0.03;
     this.root.add(top);
     const [r, y] = [FAR, HIGH - 0.025];
-    k.turned('metal', BRASS, Array.from({ length: 11 }, (_, i): [number, number] => { const a = -0.5 + (i / 10) * (Math.PI + 1); return [r + Math.cos(a) * 0.052, y + Math.sin(a) * 0.04]; }), {}, 110);
+    k.turned('metal', BRASS, Array.from({ length: 7 }, (_, i): [number, number] => { const a = -0.5 + (i / 6) * (Math.PI + 1); return [r + Math.cos(a) * 0.052, y + Math.sin(a) * 0.04]; }), {}, 72);
     k.turned('wood', WALNUT, [[1.8, 0], [1.9, 0.05], [2.45, 0.72], [FAR + 0.02, 0.86], [FAR + 0.02, HIGH - 0.04]], {}, 72);
     this.root.add(k.build());
     scene.add(this.root);
@@ -110,7 +110,7 @@ export class Stage {
     const fresh = !this.lens || !this.root.visible;
     this.root.visible = true;
     const tall = innerWidth < innerHeight, spots = (podium ? ranked(crew.length, tall) : places(crew.length, choosing, tall)).slice(0, crew.length);
-    this.root.rotation.y = tall ? 0.176 : 0.46;
+    this.root.rotation.y = tall ? 0.176 : 0.47;
     if (podium) this.steps ??= this.build();
     if (this.steps) { this.steps.visible = Boolean(podium); this.steps.position.y = tall && crew.length > 3 ? LIFT : 0; }
     // Whoever is wanted under another number stays where they are.
@@ -126,7 +126,7 @@ export class Stage {
     // Whoever stands highest has to fit between the words and the rail.
     const peak = Math.max(...spots.map((s, i) => { const one = this.crew.get(crew[i].id); return (s.high + (one ? this.top(one) : 1.8) + (crew[i].crown ? 0.14 : 0) - EYE) / (BODY + s.back); }));
     const words = podium ? 0.085 : choosing ? (tall ? 0.31 : innerHeight < 520 ? 0.17 : 0.3) : tall ? 0.2 : 0.15;
-    const lens = Math.max(tall ? 0.59 : choosing ? 0.3 : 0.435, tall ? Math.tan(widest * 0.8 + 0.1) / aspect : Math.tan(widest + 0.15) / aspect, (peak + (EYE - HIGH) / FAR) / 2 / (rail - words));
+    const lens = Math.max(tall ? 0.59 : choosing ? 0.3 : 0.465, Math.tan(widest + 0.15) / aspect, (peak + (EYE - HIGH) / FAR) / 2 / (rail - words));
     const quick = fresh || calm.matches ? 1 : 1 - Math.exp(-5 * dt);
     this.lens += (lens - this.lens) * quick;
     this.rail += (rail - this.rail) * quick;

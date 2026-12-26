@@ -30,7 +30,7 @@ try {
     const { buildCasino } = await import(`/${dir}/casino.ts`);
     const { freshWorld } = await import(`/${dir}/../sim/world.ts`);
     const tables = new Tables();
-    const roots = [buildCasino(false, tables.list), tables.root, tables.sideRoot];
+    const roots = [buildCasino(false, tables), tables.root];
     tables.frame(freshWorld());
     roots.forEach((root) => root.updateMatrixWorld(true));
     const places = [], colors = [], canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
