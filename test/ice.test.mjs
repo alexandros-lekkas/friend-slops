@@ -45,6 +45,32 @@ it('gives our page three ways to one relay, for four hours, and nobody may keep 
   const { url, headers, body } = calls.at(-1);
   expect([url, headers.authorization, body]).toEqual(['https://rtc.live.cloudflare.com/v1/turn/keys/key/credentials/generate-ice-servers', 'Bearer secret', '{"ttl":14400}']);
 });
+it('runs the guard and issues credentials with a single Worker secret', async () => {
+  for (const key of Object.keys(SECRETS)) delete env[key];
+  env.TURN_CONFIG = JSON.stringify(SECRETS);
+  await tick();
+  expect(calls[0].headers.authorization).toBe('Bearer watch');
+  expect(await servers()).toHaveLength(1);
+  expect(calls.at(-1).headers.authorization).toBe('Bearer secret');
+  cloud.month = ICE.end;
+  await tick();
+  expect(calls.at(-1).headers.authorization).toBe('Bearer delete');
+  expect(await servers()).toEqual([]);
+});
+it('never mixes an incomplete secret with old bindings, even with a recent count', async () => {
+  await tick();
+  for (const value of ['{', 'null', ...Object.keys(SECRETS).map((key) => JSON.stringify({ ...SECRETS, [key]: '' }))]) {
+    env.TURN_CONFIG = value;
+    await tick();
+    expect(await servers()).toEqual([]);
+  }
+  expect(calls).toHaveLength(1);
+});
+it('refuses an unknown byte count even when the API answers successfully', async () => {
+  cloud.month = -1;
+  await expect(tick()).rejects.toThrow('no count');
+  expect(await servers()).toEqual([]);
+});
 it('answers only our own page', async () => {
   expect((await ice({ 'sec-fetch-site': 'cross-site' })).status).toBe(403);
   expect((await ice({ origin: 'https://other.example' })).status).toBe(403);
@@ -138,6 +164,7 @@ it('without secrets the clock asks nobody', async () => {
 });
 it('sends /ice to the worker and has limits of its own', () => {
   const text = readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'), all = JSON.parse(text);
+  expect(all.triggers.crons).toContain('*/15 * * * *');
   expect(all.assets.run_worker_first).toContain('/ice');
   expect(new Set(all.ratelimits.map((r) => r.namespace_id)).size).toBe(all.ratelimits.length);
 });
