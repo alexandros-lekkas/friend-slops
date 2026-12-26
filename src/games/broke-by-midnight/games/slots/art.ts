@@ -7,7 +7,12 @@ function symbol(g: CanvasRenderingContext2D, name: (typeof SYMBOLS)[number]): vo
   g.lineWidth = 7;
   g.strokeStyle = '#20131a';
   g.lineJoin = 'round';
-  const blob = (color: string, path: () => void) => { g.beginPath(); path(); g.fillStyle = color; g.fill(); g.stroke(); };
+  const blob = (color: string, path: () => void) => {
+    g.beginPath(); path(); g.fillStyle = color; g.fill();
+    const sheen = g.createLinearGradient(-18, -58, 12, 60);
+    sheen.addColorStop(0, '#fffde970'); sheen.addColorStop(0.46, '#ffffff00'); sheen.addColorStop(1, '#3e170d52');
+    g.fillStyle = sheen; g.fill(); g.stroke();
+  };
   if (name === 'skull') {
     blob('#f1ead8', () => { g.arc(0, -12, 56, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(32, 58); g.lineTo(-32, 58); g.closePath(); });
     g.fillStyle = '#20131a';
@@ -29,7 +34,7 @@ function symbol(g: CanvasRenderingContext2D, name: (typeof SYMBOLS)[number]): vo
   } else if (name === 'bar') {
     for (const y of [-40, 0, 40]) {
       blob('#1c1c26', () => g.roundRect(-60, y - 17, 120, 34, 6));
-      g.fillStyle = '#ffd778'; g.font = `27px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BAR', 0, y + 2);
+      g.fillStyle = '#ffd778'; g.font = `31px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BAR', 0, y + 2);
     }
   } else {
     g.font = `150px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 14;

@@ -55,6 +55,7 @@ export function panel(): Panel {
       deck.append(left, moves);
       body.push(deck);
       const active = turn(t, p.id);
+      const stakes = () => p.cash ? ui.stakes(w) : el('span', 'closed', 'No cash');
       const slot = (text: string, note: string, cls: string, does: () => void, on = true) => {
         const b = button('', `big ${cls}`, does);
         b.append(el('span', '', text), ...(note ? [el('small', '', note)] : []));
@@ -74,7 +75,7 @@ export function panel(): Panel {
           again = false;
           if (open && !mine.length) queueMicrotask(bet);
         }
-        left.append(mine.length ? held(mine) : ui.stakes(w));
+        left.append(mine.length ? held(mine) : stakes());
         return deal(open && !mine.length, bet);
       }
       if (t.phase === 'run') {
@@ -83,7 +84,7 @@ export function panel(): Panel {
         body.push(line);
       }
       if (t.phase === 'done') {
-        left.append(mine.length ? el('div', `money ${tone(net(mine))}`, signed(net(mine))) : ui.stakes(w));
+        left.append(mine.length ? el('div', `money ${tone(net(mine))}`, signed(net(mine))) : stakes());
         return deal(mine.length > 0 && p.cash > 0 && w.phase !== 'last' && !again, () => { again = true; ui.act({ k: 'again' }); });
       }
       if (active) {
@@ -106,7 +107,7 @@ export function panel(): Panel {
       const asked = t.phase === 'run' ? t.bets.find((b) => b.p !== p.id && turn(t, b.p) === b && w.players[b.p].at === p.at) : undefined;
       const canBet = (w.phase === 'day' || w.phase === 'lobby') && p.cash > 0;
       const side = asked && canBet && ui.amount() > 0 && !mine.some((b) => b.pick === BUST);
-      left.append(side || !mine.length ? ui.stakes(w) : held(mine));
+      left.append(side || !mine.length ? stakes() : held(mine));
       if (!asked) {
         if (t.phase === 'deal') moves.append(el('div', 'dealer-turn', 'Dealer’s turn'));
         return;

@@ -10,7 +10,7 @@ import { aim, cloth as felt3d, spotOf } from './board';
 import { CELLS, LONG, WIDE } from './layout';
 import { watch } from '../pins';
 import { ballAt, wheelAt } from './ball';
-import { ROLL, SPIN } from './rules';
+import { COLUMN, DOZEN, HIGH, LOW, RED, ROLL, SPIN } from './rules';
 import { PLACES } from '../../sim/room';
 import type { World } from '../../sim/world';
 import { chipColor, ease, payday, pile } from '../chips';
@@ -129,7 +129,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         eye.set(mix(bets ? (small ? BETS : x) : x - 0.2, HUB + 0.25), mix(bets ? 3.3 : 2.9, 2.5), z + mix(bets ? 1.25 : 2.1, 1.5));
         target.set(mix(small && bets ? BETS : x, HUB), 0.94, z);
       }
-      if (!small || !bets) box(HUB, 1, z, 1.7, 0.1, 1.7);
+      if (!small || !bets) box(HUB, 1, z, mix(1.7, 1.52), 0.1, mix(1.7, 1.52));
       box(mix(BETS, HUB), 0.9, z, mix(small && bets ? 2.36 : 2.34, 1), 0.02, 1.24);
       // The bank and the roster share the top of a tall screen.
       if (portrait && bets) box(BETS - 1.38, 0.9, z, 0, 0, 0);
@@ -161,7 +161,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
       for (const key of grown.keys()) if (!t.bets.some((b) => key === `${b.p}:${b.pick}`)) grown.delete(key);
       t.bets.forEach((b, i) => {
         const same = t.bets.filter((o) => o.pick === b.pick), k = same.indexOf(b), turn = (k / same.length) * Math.PI * 2 + 0.6, off = same.length > 1 ? 0.042 : 0;
-        const [x, z] = spotOf(b.pick), at: [number, number] = [x + Math.cos(turn) * off, z + Math.sin(turn) * off], color = chipColor(w, b.p);
+        const [x, z] = spotOf(b.pick), color = chipColor(w, b.p);
+        // Keep the text of the outside bets readable. Inside chips must stay exactly on their line or corner.
+        const outside = (b.pick >= RED && b.pick < DOZEN) || b.pick === LOW || b.pick === HIGH;
+        const side = outside ? 0.104 : b.pick >= DOZEN && b.pick < COLUMN ? 0.22 : 0;
+        const at: [number, number] = [x + side + Math.cos(turn) * off, z + Math.sin(turn) * off];
         if (t.phase !== 'done') {
           const key = `${b.p}:${b.pick}`, old = grown.get(key);
           if (old?.amt !== b.amt) grown.set(key, { amt: b.amt, at: !old || b.amt > old.amt ? now : -1 });

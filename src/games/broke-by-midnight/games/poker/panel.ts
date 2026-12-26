@@ -3,7 +3,7 @@ import type { Panel } from '../../ui/panels';
 import { money } from '../../money';
 import { suggest, title } from '../../sim/hands';
 import type { Hand, World } from '../../sim/world';
-import { button, el } from '../../ui/dom';
+import { button, cards, el } from '../../ui/dom';
 import { nameOf, who } from '../friends';
 import { keys } from '../keys';
 import { Tags } from '../tags';
@@ -49,19 +49,20 @@ export function panel(): Panel {
       }
       if (at && k.round < 5) tags.set('pot', at, 'pot', String(all), () => ['Pot ', el('em', 'win', money(all))]);
     }
-    const cards = cardBoxes();
-    tags.place(cards);
+    const boxes = cardBoxes();
+    tags.place(boxes);
     marks.forEach((mark, i) => {
-      if (!(mine.swap & (1 << i)) || !cards[i]) return mark.remove();
-      const [x, y, width] = cards[i];
+      if (!(mine.swap & (1 << i)) || !boxes[i]) return mark.remove();
+      const [x, y, width] = boxes[i];
       if (!mark.isConnected) screen.getElementById('hud')!.append(mark);
-      mark.style.translate = `calc(${x + width / 2}px - 50%) calc(${y}px - 50%)`;
+      mark.style.translate = `calc(${x + width / 2}px - 50%) calc(${y}px - 76%)`;
     });
   }
   /** Whose turn it is and for how long, or how it ended. */
   function news(w: World, s: number, me: number): [words: string, tone: string] {
     const t = w.tables[s], k = t.poker, h = k?.hands.find((q) => q.p === me), time = Math.max(0, Math.ceil(t.until - w.clock));
     if (w.phase !== 'day' && w.phase !== 'lobby' && !k?.hands.length) return ['Closed', ''];
+    if (!k?.hands.length && w.players[me].cash < ante(w)) return ['Not enough for the ante', ''];
     if (!k?.hands.length) return [k?.in.includes(me) ? 'Waiting for the others' : 'Five-card draw', ''];
     if (k.round === 5) {
       const net = h ? h.won! - h.all : 0, best = k.hands.reduce((a, b) => (b.won! > a.won! ? b : a));
@@ -97,7 +98,14 @@ export function panel(): Panel {
         moves.append(b);
         return { b, word };
       };
-      if (picks) {
+      // At showdown the whole table must fit on a phone. Show the high hand at reading size.
+      const winner = k?.round === 5 && k.in.includes(p.id) && k.hands.filter((q) => !q.out).length > 1
+        ? k.hands.reduce((a, b) => b.won! > a.won! ? b : a) : undefined;
+      if (winner) {
+        const show = el('div', 'showdown');
+        show.append(cards(winner.cards), el('span', '', title(winner.cards)));
+        moves.append(show);
+      } else if (picks) {
         const { b, word } = slot('', '', 'go whole', '', true, () => { page.act({ k: 'keep', bits: 31 & ~mine.swap }); });
         page.main = () => b.click();
         page.live.push(() => { const n = [0, 1, 2, 3, 4].filter((i) => (mine.swap >> i) & 1).length; word.textContent = n ? `Swap ${n}` : 'Keep all'; });

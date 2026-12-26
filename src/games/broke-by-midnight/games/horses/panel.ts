@@ -51,12 +51,14 @@ export const panel = (): Panel => ({
       const on = mine.find((m) => m.pick === i);
       if (on) {
         b.classList.add('backed');
-        friends.before(el('em', '', money(on.amt)));
+        if (open || t.phase === 'done') friends.before(el('em', '', money(on.amt)));
       }
       b.classList.toggle('shut', !open && !moves);
       list.append(b);
     });
-    body.push(list, line(open));
+    const bank = line(open);
+    if (!p.cash && !mine.length && w.phase !== 'last') bank.append(el('span', 'closed', 'No cash'));
+    body.push(list, bank);
     wait();
   },
 });

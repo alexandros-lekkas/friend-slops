@@ -109,7 +109,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         }
         const order = left.indexOf(h), shows = k.round === 4 ? (since - 0.4 - order * TURN) / 0.4 : k.round === 5 && left.length > 1 ? 9 : -1;
         const best = k.round === 5 && h.won && left.length > 1 ? ease(0.1, 0.5, since) : 0;
-        if (shows > 0.8) turned.add(h.p);
+        if (shows >= 1 + 4 * 0.12) turned.add(h.p);
         // Leaving my own room for the neighbours once theirs are on the table.
         const tight = k.round > 3 ? ease(0, 0.4, k.round > 4 ? 9 : since) : 0, step = mineNow ? 0.21 - 0.106 * tight : 0.104;
         h.cards.forEach((c, j) => {
