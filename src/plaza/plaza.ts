@@ -38,7 +38,7 @@ const [X, Z] = [3000, 1500];
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
 
-interface Body extends Walker { /** 0 is the plaza, and then the gates from 1. */ room: number; actor: Actor; key: string; peer: string; /** Theirs, as last heard, and when. */ heard?: Walker & { room: number }; at: number; before?: Actor }
+interface Body extends Walker { /** 0 is the plaza, and then the gates from 1. */ room: number; actor: Actor; peer: string; /** Theirs, as last heard, and when. */ heard?: Walker & { room: number }; at: number }
 
 export class Plaza {
   private scene = new THREE.Scene();
@@ -184,32 +184,17 @@ export class Plaza {
       const peer = id(f, i), seed = cleanLook(f.look), key = wearing('plaza', seed);
       const n = old.findIndex((b) => b.peer === peer);
       const had = n < 0 ? undefined : old.splice(n, 1)[0];
-      if (had?.key === key) return had;
-      const actor = new Actor(this.place, key, [0, 0], 0, false, seed + 0.3);
-      actor.person.root.visible = false;
-      this.scene.add(actor.person.root);
-      if (had) {
-        // Changed clothes: the old ones stay on until the new are here.
-        if (had.before) this.leave(had.before);
-        const before = had.actor.ready ? had.actor : undefined;
-        if (!before) this.leave(had.actor);
-        return Object.assign(had, { actor, key, before });
-      }
-      return { ...walker(), ...arrival(i), ...(this.title && { yaw: 0 }), room: 0, actor, key, peer, at: -99 };
+      if (had?.actor.key === key) return had;
+      const actor = new Actor(this.place, key, [0, 0], 0, false, seed + 0.3).enter(this.scene);
+      actor.replace(had?.actor);
+      if (had) return Object.assign(had, { actor });
+      return { ...walker(), ...arrival(i), ...(this.title && { yaw: 0 }), room: 0, actor, peer, at: -99 };
     });
-    for (const b of old) {
-      this.leave(b.actor);
-      if (b.before) this.leave(b.before);
-    }
+    for (const b of old) b.actor.dispose();
     this.me = me;
     // Whoever is new has not heard where I am.
     this.lastTold = '';
   }
-  private leave(a: Actor): void {
-    this.scene.remove(a.person.root);
-    a.person.dispose();
-  }
-
   /** Somebody says where they are. */
   heard(peer: string, bytes: Uint8Array): void {
     const b = this.bodies.find((b) => b.peer === peer), at = readPlace(bytes);
@@ -225,7 +210,7 @@ export class Plaza {
   emote(who: number, emote: number, time: number): string | undefined {
     const b = this.bodies[who];
     b?.actor.act(emote, time);
-    return b?.key;
+    return b?.actor.key;
   }
 
   /** The gate I have gone through, and who else is in there. */
@@ -260,8 +245,7 @@ export class Plaza {
     const push = this.hands.read(dt, now);
     this.bodies.forEach((b, i) => {
       // In a game's own lobby: nobody sees them here.
-      b.actor.person.root.visible = !b.room;
-      if (b.room) return;
+      if (b.room) return b.actor.walk(b, dt, time, true);
       if (i === this.me) {
         walk(b, push, dt);
         const gate = !this.title && throughGate(b.x, b.z);
@@ -278,22 +262,7 @@ export class Plaza {
         const still = now - b.at > 1;
         [b.vx, b.vz, b.speed, b.grounded] = still ? [0, 0, 0, true] : [h.vx, h.vz, b.speed + (h.speed - b.speed) * k, h.grounded];
       }
-      const { p } = b.actor;
-      this.place.out(b.x, b.y, b.z, b.actor.spot);
-      Object.assign(p, { x: b.actor.spot.x, y: b.y, z: b.actor.spot.z, vx: b.vx, vy: b.vy, vz: b.vz, yaw: b.yaw, aim: b.yaw, speed: b.speed, grounded: b.grounded });
-      if (p.emote && (b.speed > 0.6 || time > b.actor.enough)) p.emote = 0;
-      b.actor.person.update(p, dt, time, b.actor.mood);
-      const ready = b.actor.ready;
-      if (b.before) {
-        if (ready) {
-          this.leave(b.before);
-          b.before = undefined;
-        } else {
-          Object.assign(b.before.p, p);
-          b.before.person.update(b.before.p, dt, time, b.actor.mood);
-        }
-      }
-      b.actor.person.root.visible &&= ready;
+      b.actor.walk(b, dt, time);
     });
     this.share(now);
   }

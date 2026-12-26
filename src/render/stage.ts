@@ -10,6 +10,8 @@ import { calledOff, type Player, type World } from '../sim/game';
 import { album } from '../album';
 import { PHOTO, framed, hangPhotos } from './photos';
 import { standing } from '../sheets';
+import type { Walker } from '../sim/stride';
+import { ease } from './follow';
 import { EMOTE_TIME, Emote } from '../sim/emotes';
 import type { Omen } from './omens';
 import { GLOW_MAP, makeSky } from './sky';
@@ -85,7 +87,6 @@ const FAR = 3000;
 /** Which way the water lies. The camp has its own in home.ts. */
 const SHORE = 0.36;
 const { min, max, sin, cos, exp, hypot, atan2 } = Math;
-const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
 
 const EMBER = look(Shape.glow, '#ff7a24', { bright: 2.2, life: [1.4, 3.2], size: [0.014, 0.032], grow: 0.3, lit: 0, glow: 1, drag: 0.6, gravity: -0.35 });
 const SMOKE = look(Shape.puff, '#5b5a63', { alpha: 0.16, life: [2.6, 4], size: [0.16, 0.26], grow: 4.6, drag: 0.3, gravity: -0.1, glow: 0.12 });
@@ -144,6 +145,31 @@ export class Actor {
     Object.assign(this.p, { x: this.spot.x, z: this.spot.z });
   }
   readonly spot = new THREE.Vector3();
+  enter(scene: THREE.Object3D): this {
+    scene.add(this.person.root);
+    if (this.lamp) scene.add(this.lamp);
+    return this;
+  }
+  /** Changing twice while loading keeps the last complete outfit on screen. */
+  replace(old?: Actor): void {
+    this.shown = this.person.root.visible = false;
+    this.before = old?.shown ? old : old?.before;
+    if (old && !old.shown) {
+      old.before = undefined;
+      old.dispose();
+    }
+  }
+  reveal(shown = true): void {
+    this.before?.dispose();
+    this.before = undefined;
+    this.shown = shown;
+  }
+  dispose(): void {
+    this.reveal(false);
+    this.person.root.removeFromParent();
+    this.lamp?.removeFromParent();
+    this.person.dispose();
+  }
   get ready(): boolean { return this.person.ready; }
   get there(): boolean { return hypot(this.goal[0] - this.x, this.goal[1] - this.z) < 0.06; }
   /** Where it stands on the set. */
@@ -192,8 +218,22 @@ export class Actor {
     if (habit === 'afraid') this.mood.scared = 0.35 + 0.3 * max(0, turn);
     const { alarm } = this;
     const mood: Mood = alarm ? { ...this.mood, look: alarm, act: undefined, scared: max(this.mood.scared, 0.3) } : this.mood;
+    this.animate(dt, time, mood);
+  }
+  /** A player moves themselves. Keep walking in the old outfit until the new one is ready. */
+  walk(w: Walker, dt: number, time: number, away = false): void {
+    const { p, spot } = this;
+    this.place.out(w.x, w.y, w.z, spot);
+    Object.assign(p, { x: spot.x, y: spot.y, z: spot.z, vx: w.vx, vy: w.vy, vz: w.vz, yaw: w.yaw, aim: w.yaw, speed: w.speed, grounded: w.grounded });
+    if (!this.shown && this.ready) this.reveal();
+    if (away) { (this.before ?? this).person.root.visible = false; return; }
+    this.animate(dt, time, this.mood, this.before);
+  }
+  private animate(dt: number, time: number, mood: Mood, before?: Actor): void {
+    const { p } = this;
     if (p.emote && (p.speed > 0.6 || time > this.enough)) p.emote = 0;
     if (mood.act === 'win' || p.emote) p.hold = 0;
+    if (before) return before.person.update(p, dt, time, mood);
     this.person.update(p, dt, time, mood);
     this.person.root.visible &&= this.shown && !this.away;
     if (!this.lamp) return;
@@ -435,7 +475,7 @@ export class Stage {
     this.scene.add(this.fires.mesh);
     for (const [i, key] of CAST.entries()) {
       await breathe();
-      this.cast.push(this.enter(settled(numberOf(key) * 40, () => new Actor(camp, key, [i, -1], 0, i === 1, numberOf(key) + 0.3))));
+      this.cast.push(settled(numberOf(key) * 40, () => new Actor(camp, key, [i, -1], 0, i === 1, numberOf(key) + 0.3)).enter(this.scene));
     }
     await breathe();
     // What nobody will come back for.
@@ -453,21 +493,10 @@ export class Stage {
   private haunted(): void {
     const kinds = Object.keys(KILLERS), kind = (this.now === 'lobby' && this.rules.killer) || kinds[numberOf(this.friends[0]?.key) % kinds.length];
     if (this.hunter?.key === kind) return;
-    if (this.hunter) this.leave(this.hunter);
-    this.hunter = this.enter(settled(7, () => new Actor(this.camp, kind, LAIRS[0], 0.3, false, 0.7)));
+    this.hunter?.dispose();
+    this.hunter = settled(7, () => new Actor(this.camp, kind, LAIRS[0], 0.3, false, 0.7)).enter(this.scene);
     this.hunter.shown = false;
   }
-  private enter(a: Actor): Actor {
-    this.scene.add(a.person.root);
-    if (a.lamp) this.scene.add(a.lamp);
-    return a;
-  }
-  private leave(a: Actor): void {
-    this.scene.remove(a.person.root);
-    a.person.dispose();
-    if (a.lamp) this.scene.remove(a.lamp);
-  }
-
   // --- What the page asks for --------------------------------------------------------------------------
 
   show(what?: Show): void {
@@ -576,10 +605,7 @@ export class Stage {
   /** Everybody in the room, you first. Whoever is new walks in out of the dark. */
   setFriends(list: { look: number; name: string }[]): void {
     const keys = list.slice(0, SEATS.length).map((m) => keyOf(m.look));
-    this.friends.slice(keys.length).forEach((a) => {
-      if (a.before) this.leave(a.before);
-      this.leave(a);
-    });
+    this.friends.slice(keys.length).forEach((a) => a.dispose());
     this.friends = keys.map((key, i) => {
       const old = this.friends[i];
       if (old?.key === key) return old;
@@ -592,23 +618,14 @@ export class Stage {
         this.hang(old);
         return known;
       }
-      if (old && !live) this.leave(old);
+      if (old && !live) old.dispose();
       const side = SEATS[i][0] < 0 ? -1 : 1;
       const from: At = old ? old.at : i ? seatOf([side * ENTRY[0], ENTRY[1] - rand(i) * 0.5]) : seatOf(SEATS[i]);
-      const a = this.enter(settled(numberOf(key) * 40 + i, () => new Actor(this.camp, key, from, atan2(-SEATS[i][0], 1.7 - SEATS[i][1]), i % 2 === 0, numberOf(key) + 0.3)));
+      const a = settled(numberOf(key) * 40 + i, () => new Actor(this.camp, key, from, atan2(-SEATS[i][0], 1.7 - SEATS[i][1]), i % 2 === 0, numberOf(key) + 0.3)).enter(this.scene);
       // Nobody is shown half ready, and nothing waits for them.
       if (live) {
-        a.shown = false;
-        a.before = old?.shown ? old : old?.before;
-        if (old && !old.shown) {
-          old.before = undefined;
-          this.leave(old);
-        }
-        void this.dress(a).then((done) => {
-          if (a.before) this.leave(a.before);
-          a.before = undefined;
-          a.shown = done;
-        });
+        a.replace(old);
+        void this.dress(a).then((done) => a.reveal(done));
       }
       if (!i && this.now === 'menu') {
         this.seat(a, 0);
@@ -633,13 +650,12 @@ export class Stage {
   private wore?: string;
   private hang(a?: Actor): void {
     if (!a) return;
-    if (a.before) this.leave(a.before);
-    a.before = undefined;
+    a.reveal(a.shown);
     const twin = this.rack.get(a.key);
-    if (twin && twin !== a) this.leave(twin);
+    if (twin && twin !== a) twin.dispose();
     if (!a.shown) {
       this.rack.delete(a.key);
-      return this.leave(a);
+      return a.dispose();
     }
     a.shown = a.person.root.visible = false;
     if (a.lamp) a.lamp.visible = false;
@@ -647,7 +663,7 @@ export class Stage {
     for (const [key, one] of this.rack) {
       if (this.rack.size <= 4) break;
       this.rack.delete(key);
-      this.leave(one);
+      one.dispose();
     }
   }
   /** Gets somebody onto the graphics card, a little at a time. */
@@ -672,10 +688,10 @@ export class Stage {
       for (const step of [1, LOOKS - 1]) {
         const key = keyOf((numberOf(this.friends[0]?.key) + step) % LOOKS);
         if (this.now !== 'menu' || !this.friends[0] || this.rack.has(key) || this.friends[0].key === key) continue;
-        const a = this.enter(settled(numberOf(key) * 40, () => new Actor(this.camp, key, SEATS[0], 0, true, numberOf(key) + 0.3)));
+        const a = settled(numberOf(key) * 40, () => new Actor(this.camp, key, SEATS[0], 0, true, numberOf(key) + 0.3)).enter(this.scene);
         a.shown = false;
         if (!(await this.dress(a))) continue;
-        if (this.rack.has(key) || this.friends[0]?.key === key) this.leave(a);
+        if (this.rack.has(key) || this.friends[0]?.key === key) a.dispose();
         else this.rack.set(key, a);
       }
     })().finally(() => (this.racking = undefined)));
@@ -763,13 +779,13 @@ export class Stage {
 
   /** The loading card: you, close by. Only ever your own body, which you are about to see anyway. */
   hero(key: string): void {
-    if (this.self) this.leave(this.self);
-    this.self = this.enter(new Actor(this.camp, key, [0, key in KILLERS ? 2.4 : 3.1], key in KILLERS ? 0.05 : 0.2, true));
+    this.self?.dispose();
+    this.self = new Actor(this.camp, key, [0, key in KILLERS ? 2.4 : 3.1], key in KILLERS ? 0.05 : 0.2, true).enter(this.scene);
   }
 
   /** Who got away, and who did not. */
   results(world: World, me: number): void {
-    this.crew.forEach((a) => this.leave(a));
+    this.crew.forEach((a) => a.dispose());
     this.crew = [];
     // On the island itself, with the same people. The sets below are for pictures without a match.
     this.here = this.view.ending(world, me) ? { world, me } : undefined;
@@ -779,7 +795,7 @@ export class Stage {
     const key = (p: Player) => lookKey(p, world.killerLook);
     const rest = world.players.filter((p) => p.status !== 'escaped');
     const add = (place: Place, p: Player, at: At, face: number, y = 0, lantern = false) => {
-      const a = this.enter(new Actor(place, key(p), at, face, lantern));
+      const a = new Actor(place, key(p), at, face, lantern).enter(this.scene);
       a.lift = y;
       if (p.status === 'ghost') a.p.status = 'ghost';
       a.p.id = p.id;
@@ -1151,13 +1167,13 @@ export class Stage {
     const key = LOOK_IDS.map(keyOf).find((k) => free(k) && !cast.some((a) => a.key === k));
     if (!key) return;
     this.hiring = true;
-    const a = this.enter(new Actor(this.camp, key, ENTRY, 0, false, numberOf(key) + 0.3));
+    const a = new Actor(this.camp, key, ENTRY, 0, false, numberOf(key) + 0.3).enter(this.scene);
     a.shown = false;
     void this.dress(a).then((done) => {
       this.hiring = false;
       a.shown = true;
       if (done && this.now === 'lobby' && free(key) && aides.length < this.bots) this.join(a);
-      else this.leave(a);
+      else a.dispose();
     });
   }
   private hiring = false;
@@ -1175,7 +1191,7 @@ export class Stage {
     this.aides.splice(this.aides.indexOf(a), 1);
     a.p.emote = 0;
     if (PLAIN) a.person.root.traverse((o) => (o.castShadow = true));
-    if (!this.cast.includes(a)) this.leave(a);
+    if (!this.cast.includes(a)) a.dispose();
   }
   private get party(): number { return this.friends.length + this.aides.length; }
 
