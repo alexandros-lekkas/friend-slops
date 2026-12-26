@@ -33,7 +33,10 @@ export class Ride {
     const s = this.swing;
     this.rider = bodies.find(b => !b.room && b.grounded && b.speed < 0.12 && gap(b, s) < 0.63);
     this.phase += dt * Math.sqrt(9.81 / s.length);
-    this.amplitude = motion ? approach(this.amplitude, this.rider ? 0.27 : 0, dt * 0.2) : 0;
+    // A friend can give the rider a push with the same button they use to wave.
+    const push = this.rider && bodies.some(b => b !== this.rider && !b.room && b.actor.p.emote === Emote.wave && gap(b, s) < 3.5);
+    const target = push ? 0.39 : this.rider ? 0.21 : 0;
+    this.amplitude = motion ? approach(this.amplitude, target, dt * 0.2) : 0;
     this.angle = this.amplitude * sin(this.phase);
   }
   seat(b: Visitor) {
@@ -332,9 +335,10 @@ export class Toys extends Scraps {
     const beat = time * PI / 0.52;
     site.flowers.forEach((f, i) => {
       const k = motion && play.bloom[i] > 0.01 ? play.bloom[i] : 0;
+      if (!k) { f.bend(0, 0, 0); return; }
       const a = beat + 0.38 * gap(site.floor, f);
       f.bend(k * 0.57 * sin(a), k * (0.15 + 0.24 * cos(2 * a)), k * 0.28 * sin(i + a));
-      if (!k || (eye && gap(f, eye) > 12)) return;
+      if (eye && gap(f, eye) > 12) return;
       const u = (time * 0.63 + i * 0.77) % 1;
       this.add(PETAL, f.x + 0.45 * sin(i + u * 4), f.y + 0.2 + u, f.z + u * 0.4, 0.21, 0.25, yaw + sin(u * 5), k * sin(PI * u), false, 0.52 * sin(a));
     });

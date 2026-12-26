@@ -119,3 +119,16 @@ it('swings one still visitor, keeps the rope taut, calms on request and lets the
   swing.step([], 0.1, true);
   expect(swing.seat(c)).toBeUndefined();
 });
+
+it('a wave from a friend by the swing gives the rider a push', () => {
+  function arc(helper: ReturnType<typeof friend>) {
+    const swing = new Ride({ x: 0, y: 1.8, z: 0, yaw: Math.PI / 2, length: 3 });
+    const rider = friend(0, Emote.wave);
+    for (let i = 0; i < 10; i++) swing.step([rider, helper], 0.1, true);
+    return swing.angle;
+  }
+  const ordinary = arc(friend(2));
+  expect(arc(friend(2, Emote.wave))).toBeGreaterThan(ordinary * 1.5);
+  expect(arc(friend(4, Emote.wave))).toBe(ordinary);
+  expect(arc({ ...friend(2, Emote.wave), room: 1 })).toBe(ordinary);
+});
