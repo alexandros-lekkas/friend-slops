@@ -29,10 +29,9 @@ body[data-plaza]:not([data-plaza=home]) {
   #lobby #wait, #lobby #retry { left: 50%; top: 22%; translate: -50% 0; margin: 0; }
   #lobby #retry { top: 34%; }
 }
-body[data-plaza=on] #lobby :is(.begin, #tonight) { display: none; }
-body[data-plaza=hall] :is(#self, #room, #members, #lobby .row) { display: none; }
-#outside { position: absolute; left: 22px; bottom: 34px; --h: 56px; height: var(--h); margin: 0; font-size: 22px; }
-body[data-plaza=hall]:not(#_) #lobby #tonight { right: 22px; bottom: 34px; width: auto; }
+body[data-plaza=on] #lobby :is(.begin, #tonight, #roles, #outside) { display: none; }
+/* In a game's lobby the way out leads to the plaza, and from there out of the room. */
+body:not([data-inside]) #lobby :is(#roles, #outside), body[data-inside] #lobby #leave { display: none; }
 @media (max-width: 720px), (max-height: 480px) {
   body[data-plaza]:not([data-plaza=home]) {
     #lobby #room { left: 8px; top: 8px; --w: 190px; }
@@ -56,5 +55,3 @@ body[data-plaza=home] {
   #self label::before { display: none; }
 }
 @media (max-aspect-ratio: 11/10) { body[data-plaza=home] #self { right: 50%; bottom: auto; top: 69%; } }
-@media (max-width: 720px), (max-height: 480px) { body[data-plaza=hall] :is(#gear, #hush, #whole) { display: none; } #outside { left: 12px; bottom: 14px; --h: 46px; font-size: 18px; } body[data-plaza=hall]:not(#_) #lobby #tonight { right: 12px; bottom: 14px; --h: 46px; } }
-@media (max-height: 480px) { body[data-plaza=hall]:not(#_) #lobby .begin { bottom: 10px; width: auto; } body[data-plaza=hall]:not(#_) #lobby .begin .btn.main { --h: 52px; width: 240px; flex: none; } }

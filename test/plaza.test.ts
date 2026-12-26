@@ -1,7 +1,7 @@
 /** The place between the games: walking about, everybody before one gate, and what goes over the line. */
 import { expect, it } from 'vitest';
 import { hunterOf } from '../src/plaza/roles';
-import { ARRIVE, BLOCKS, GATES, HALL, RADIUS, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, rowOf, throughGate, walk, walkIn, type Walker } from '../src/plaza/layout';
+import { ARRIVE, BLOCKS, GATES, RADIUS, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
 
 const somebody = (x = 0, z = ARRIVE): Walker => ({ x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, speed: 0, grounded: true });
 const still = { x: 0, z: 0, run: false, jump: false };
@@ -54,16 +54,6 @@ it('one goes through a gate with a game and nowhere else, and comes out before i
     expect(went).toBe(!!g.game);
     for (let n = 0; n < 8; n++) { const o = outside(g, n); expect(throughGate(o.x, o.z)).toBeUndefined(); }
   }
-});
-
-it('in the room everybody walks to a place of their own', () => {
-  const all = Array.from({ length: 8 }, () => ({ ...somebody(0, HALL.door - 1) }));
-  for (let i = 0; i < 60 * 8; i++) all.forEach((w, n) => walkIn(w, rowOf(n, all.length), 1 / 60));
-  all.forEach((w, i) => {
-    expect(Math.abs(w.x)).toBeLessThan(HALL.w);
-    expect(w.speed).toBeLessThan(0.2);
-    for (const b of all.slice(i + 1)) expect(Math.abs(w.x - b.x)).toBeGreaterThan(0.7);
-  });
 });
 
 it('whoever asks to hunt does, one of them, and whoever asks not to is spared while anybody else is there', () => {

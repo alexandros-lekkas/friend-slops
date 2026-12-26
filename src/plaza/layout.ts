@@ -99,10 +99,8 @@ export function clearBehind(x: number, z: number, yaw: number, most: number): nu
   return most;
 }
 
-// --- The room behind a gate -------------------------------------------------------------------------------------
+// --- The gate of a game -------------------------------------------------------------------------------------
 
-/** Half as wide as `w`. One comes in at `door` and looks to `end`. */
-export const HALL = { w: 4.6, h: 4.6, door: 9, end: -7 };
 /** Through the gate, and not only near it. */
 export function throughGate(x: number, z: number): Gate | undefined {
   return GATES.find((g) => {
@@ -116,22 +114,6 @@ export function outside(g: Gate, nth: number): { x: number; z: number; yaw: numb
   const [x, z] = along(g.turn, RADIUS - 4.4, (Math.ceil(nth / 2) * (nth % 2 ? 1 : -1)) * 0.95);
   return { x, z, yaw: Math.atan2(-x, -z) };
 }
-/** All in one row across the carpet, whoever has come in. */
-export const rowOf = (nth: number, of: number): number => (nth - (of - 1) / 2) * Math.min(1.15, 7.4 / Math.max(1, of));
-export const ROW = 1.2;
-/** In by themselves from the door to their place. Everybody's browser does it for everybody. */
-export function walkIn(w: Walker, x: number, dt: number): void {
-  const [dx, dz] = [x - w.x, ROW - w.z], far = Math.hypot(dx, dz), go = Math.min(1, far * 2) * WALK;
-  [w.vx, w.vz] = far > 0.03 ? [(dx / far) * go, (dz / far) * go] : [0, 0];
-  w.x += w.vx * dt;
-  w.z += w.vz * dt;
-  w.y = w.vy = 0;
-  w.grounded = true;
-  w.speed = Math.hypot(w.vx, w.vz);
-  const to = far > 0.4 ? Math.atan2(dx, dz) : Math.PI, off = Math.atan2(Math.sin(to - w.yaw), Math.cos(to - w.yaw));
-  w.yaw += off * (1 - Math.exp(-9 * dt));
-}
-
 // --- What goes over the line ------------------------------------------------------------------------------------
 
 /** No match message begins with it (net/wire.ts). */

@@ -18,8 +18,7 @@ import { PLAIN, PRONE, SEEN, WIND } from '../render/surface';
 import type { View } from '../render/view';
 import { warm } from '../render/warm';
 import { Hands } from './hands';
-import { hall } from './hall';
-import { GATES, HALL, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, rowOf, throughGate, walk, walkIn, type Gate, type Walker } from './layout';
+import { GATES, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { MASTHEAD, TOP, build, heaven, star, type Built } from './place';
 
 export interface Friend { look: number; name: string; peer?: string }
@@ -35,8 +34,6 @@ const SUN = new THREE.Vector3(-0.42, 0.78, 0.5).normalize();
 const [X, Z] = [3000, 1500];
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
-/** The rooms behind the gates lie out here, too far to be seen from the plaza. */
-const AWAY = 400;
 /** The three who hold up the light in the middle, by look, from below. */
 const TOWER = ['plaza0', 'plaza2', 'plaza3'];
 const TALL = 1.85;
@@ -73,8 +70,8 @@ export class Plaza {
   readonly hands = new Hands();
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
-  /** Somebody went in or came out. */
-  moved?: () => void;
+  /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
+  ready: (gate: Gate) => boolean = () => false;
 
   constructor(private view: View) {
     const { renderer, moon, ambient, fog } = view.tools;
@@ -105,12 +102,6 @@ export class Plaza {
     this.place.root.add(built.root);
     this.fires = new Fires(built.fires.map((f) => { const p = this.place.out(f.x, f.y, f.z); return { x: p.x, y: p.y, z: p.z, size: f.size }; }));
     this.scene.add(this.fires.mesh);
-    GATES.forEach((g, i) => {
-      if (!g.game) return;
-      const room = hall(g);
-      room.position.x = AWAY * (i + 1);
-      this.place.root.add(room);
-    });
     // They stand in a world of their own that is twice as large, and are moved to the middle of this one.
     this.stack.scale.setScalar(TALL);
     this.stack.position.set(X * (1 - TALL), TOP, Z * (1 - TALL));
@@ -129,15 +120,15 @@ export class Plaza {
     await warm(renderer, this.scene, this.camera, post?.scene);
   }
 
-  /** Newly here, or back from a match: everybody arrives at the same end. */
-  enter(title = false): void {
+  /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
+  enter(title = false, back = false): void {
     if (this.title && !title) this.bright = 0.4;
     else this.bright = 0;
     this.title = title;
     // The page's own name stands there.
     const logo = this.built?.root.getObjectByName('logo');
     if (logo) logo.visible = !title;
-    this.bodies.forEach((b, i) => {
+    if (title || !back) this.bodies.forEach((b, i) => {
       Object.assign(b, { ...arrival(i), room: 0, y: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, heard: undefined, at: -99 });
       b.actor.p.emote = 0;
     });
@@ -146,7 +137,7 @@ export class Plaza {
     this.hands.let();
     // Keys walk from the first moment. The name is written once somebody taps it.
     if (!title) (document.activeElement as HTMLElement | null)?.blur?.();
-    Object.assign(this.hands, { yaw: Math.PI, pitch: 0, turned: -9 });
+    Object.assign(this.hands, { yaw: !title && back && mine ? mine.yaw : Math.PI, pitch: 0, turned: -9 });
     this.lastTold = '';
     this.look(0, true);
   }
@@ -212,7 +203,7 @@ export class Plaza {
     return this.bodies.map((b) => b.room === room);
   }
   private into(b: Body, room: number): void {
-    const nth = this.bodies.indexOf(b), from = GATES[b.room - 1], place = room ? { x: 0, z: HALL.door - 1, yaw: Math.PI } : from ? outside(from, nth) : arrival(nth);
+    const nth = this.bodies.indexOf(b), from = GATES[b.room - 1], place = room || !from ? arrival(nth) : outside(from, nth);
     Object.assign(b, place, { room, y: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, heard: undefined });
     if (b === this.bodies[this.me]) {
       this.bright = 0;
@@ -221,10 +212,11 @@ export class Plaza {
       this.lastTold = '';
       this.look(0, true);
     }
-    this.moved?.();
   }
+  /** While I am in a game's lobby the others still have to hear that I am. */
+  idle(): void { this.share(performance.now() / 1000); }
   /** Back out to the others. */
-  leaveHall(): void {
+  comeOut(): void {
     const mine = this.bodies[this.me];
     if (mine?.room) this.into(mine, 0);
   }
@@ -233,13 +225,13 @@ export class Plaza {
     const now = performance.now() / 1000;
     const push = this.hands.read(dt, now);
     this.bodies.forEach((b, i) => {
-      if (b.room) {
-        const all = this.bodies.filter((o) => o.room === b.room);
-        walkIn(b, rowOf(all.indexOf(b), all.length), dt);
-      } else if (i === this.me) {
+      // In a game's own lobby: nobody sees them here.
+      b.actor.person.root.visible = !b.room;
+      if (b.room) return;
+      if (i === this.me) {
         walk(b, push, dt);
         const gate = !this.title && throughGate(b.x, b.z);
-        if (gate) this.into(b, GATES.indexOf(gate) + 1);
+        if (gate && this.ready(gate)) this.into(b, GATES.indexOf(gate) + 1);
       }
       else if (b.heard) {
         const { heard: h } = b, late = min(0.25, now - b.at);
@@ -253,7 +245,7 @@ export class Plaza {
         [b.vx, b.vz, b.speed, b.grounded] = still ? [0, 0, 0, true] : [h.vx, h.vz, b.speed + (h.speed - b.speed) * k, h.grounded];
       }
       const { p } = b.actor;
-      this.place.out(b.x + AWAY * b.room, b.y, b.z, b.actor.spot);
+      this.place.out(b.x, b.y, b.z, b.actor.spot);
       Object.assign(p, { x: b.actor.spot.x, y: b.y, z: b.actor.spot.z, vx: b.vx, vy: b.vy, vz: b.vz, yaw: b.yaw, aim: b.yaw, speed: b.speed, grounded: b.grounded });
       if (p.emote && (b.speed > 0.6 || time > b.actor.enough)) p.emote = 0;
       b.actor.person.update(p, dt, time, b.actor.mood);
@@ -289,7 +281,7 @@ export class Plaza {
   /** The camera follows from behind, a little above. */
   private look(dt: number, cut = false): void {
     const { hands, camera } = this;
-    const me = this.bodies[this.me] ?? { ...arrival(0), y: 0, room: 0 };
+    const me = this.bodies[this.me] ?? { ...arrival(0), y: 0 };
     const [w, h] = [innerWidth, pictureHeight()];
     camera.aspect = w / h;
     camera.fov = 58 + (settings.fov - 72) * 0.5 + (w < h ? 10 : 0);
@@ -303,18 +295,6 @@ export class Plaza {
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       SEEN.value.set(this.place.out(me.x, 0, me.z).x, this.eye.z);
-      return;
-    }
-    if (me.room) {
-      // Behind the whole row, down the carpet.
-      const x = AWAY * me.room, wide = w > h;
-      camera.fov = wide ? 46 : 62;
-      this.place.out(x, 2.3, HALL.door - 0.6, camera.position);
-      camera.lookAt(this.place.out(x, wide ? 1.75 : 1.2, HALL.end, this.eye));
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld();
-      this.place.out(x, 0, me.z, this.from);
-      SEEN.value.set(this.from.x, this.from.z);
       return;
     }
     const { yaw, pitch } = hands;
@@ -336,14 +316,14 @@ export class Plaza {
   private light(time: number): void {
     const { place, built } = this;
     if (!built) return;
-    const me = this.bodies[this.me] ?? { x: 0, z: 9, room: 0 };
-    const centre = me.room ? place.out(AWAY * me.room, 0, 0) : place.out(me.x * 0.75, 0, me.z * 0.75);
+    const me = this.bodies[this.me] ?? { x: 0, z: 9 };
+    const centre = place.out(me.x * 0.75, 0, me.z * 0.75);
     this.moon.position.copy(centre).addScaledVector(SUN, 60);
     this.moon.target.position.copy(centre);
     this.moon.target.updateMatrixWorld();
     const hungry = GATES.find((g) => g.game)!, [px, pz] = padOf(hungry);
     const [mx, mz] = along(hungry.turn, RADIUS - 1.6);
-    const list: { at: THREE.Vector3; power: number; color: THREE.Color }[] = me.room ? [3.5, -3].map((z) => ({ at: place.out(AWAY * me.room, 3.4, z), power: 22, color: WARM })) : [
+    const list: { at: THREE.Vector3; power: number; color: THREE.Color }[] = [
       { at: place.out(mx, 1.9, mz), power: 26, color: DEEP },
     ];
     this.lights.forEach((l, i) => {
@@ -416,7 +396,7 @@ export class Plaza {
         return [(v.x / 2 + 0.5) * innerWidth, (0.5 - v.y / 2) * pictureHeight(), v.z];
       };
       const [, feet] = on(0), [x, y, deep] = on(1.9);
-      return { x, y, feet, id, hidden: b.room !== this.bodies[this.me]?.room || deep > 1 || x < -40 || x > innerWidth + 40 };
+      return { x, y, feet, id, hidden: !!b.room || deep > 1 || x < -40 || x > innerWidth + 40 };
     });
   }
 }

@@ -119,6 +119,8 @@ export class Actor {
   face = 0;
   speed = 1.9;
   shown = true;
+  /** Still on the plaza, and not at the fire. */
+  away = false;
   /** Whoever stands there until this one has been sent to the graphics card. */
   before?: Actor;
   private bored = 0;
@@ -192,7 +194,7 @@ export class Actor {
     if (p.emote && (p.speed > 0.6 || time > this.enough)) p.emote = 0;
     if (mood.act === 'win' || p.emote) p.hold = 0;
     this.person.update(p, dt, time, mood);
-    this.person.root.visible &&= this.shown;
+    this.person.root.visible &&= this.shown && !this.away;
     if (!this.lamp) return;
     this.lamp.visible = this.person.root.visible;
     this.lamp.position.copy(this.person.handAt);
@@ -478,8 +480,9 @@ export class Stage {
     this.onPlaza = false;
     // The look of the page goes with the place at once, not with its first picture.
     if (what === 'menu') document.body.dataset.plaza = 'home';
-    else if (what === 'lobby') document.body.dataset.plaza = 'on';
+    else if (what === 'lobby' && !this.plaza?.inside) document.body.dataset.plaza = 'on';
     else delete document.body.dataset.plaza;
+    delete document.body.dataset.inside;
     if (this.plaza) this.plaza.hands.on = false;
     if (!what) {
       this.below = undefined;
@@ -516,6 +519,7 @@ export class Stage {
     return (this.founding ??= (async () => {
       const { Plaza } = await import('../plaza/plaza');
       const plaza = new Plaza(this.view);
+      plaza.ready = () => this.loaded;
       if (this.company) plaza.setFriends(...this.company);
       await plaza.build();
       this.plaza = plaza;
@@ -540,7 +544,8 @@ export class Stage {
     const title = this.now === 'menu';
     if (!this.onPlaza || plaza.title !== title) {
       this.onPlaza = true;
-      plaza.enter(title);
+      plaza.enter(title, document.body.dataset.inside !== undefined);
+      delete document.body.dataset.inside;
     }
     if (this.pace.frame(dt, this.busy)) this.view.share(PACE[this.pace.step].size);
     this.below?.();
@@ -556,7 +561,7 @@ export class Stage {
       this.wake();
     }
     document.body.dataset.stage = this.now;
-    const at = title ? 'home' : plaza.inside ? 'hall' : 'on';
+    const at = title ? 'home' : 'on';
     if (document.body.dataset.plaza !== at) document.body.dataset.plaza = at;
     return true;
   }
@@ -917,9 +922,26 @@ export class Stage {
     const { now } = this;
     if (now === 'end' && this.here) return this.goOn(dt, page);
     if (now === 'menu' || now === 'lobby') {
-      if (this.plaza) return this.walkAbout(this.plaza, dt, page);
+      const { plaza } = this;
+      if (plaza && !(now === 'lobby' && plaza.inside)) {
+        return this.walkAbout(plaza, dt, page);
+      }
+      if (plaza) {
+        // Through the gate: from here on it is the game's own lobby, with its own look.
+        if (document.body.dataset.inside === undefined) {
+          this.onPlaza = plaza.hands.on = false;
+          this.cut = true;
+          this.bright = this.late = this.owed = 0;
+          this.drawn = this.compiled = undefined;
+          delete document.body.dataset.plaza;
+          document.body.dataset.inside = '';
+          this.flag();
+        }
+        plaza.idle();
+        this.friends.forEach((a, i) => (a.away = !plaza.here[i]));
+      }
       // The camp only when there is no plaza to be had.
-      if (!this.campOnly) return false;
+      else if (!this.campOnly) return false;
     }
     if (!now) this.rest(dt);
     if (!now || !this.loaded) return false;

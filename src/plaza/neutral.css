@@ -111,61 +111,6 @@ body[data-plaza] {
   .counter.other output { rotate: 0deg; background: #fff6d2; box-shadow: none; }
   #house .tell { background: #fff6d2; }
   #house .tell b { color: #a87706; }
-
-  /* The room behind a gate (board.ts). */
-  .ribbon { position: absolute; z-index: 2; left: -14px; top: 26px; display: flex; align-items: center; width: min(60vw, 760px); height: 66px; margin: 0; padding-left: 134px; rotate: -2.6deg; transform-origin: 0 50%; font: 400 31px/1 var(--ui-hand); -webkit-text-stroke: 0.015em; color: #fff; text-shadow: 0 2px 3px #0007; filter: drop-shadow(0 5px 5px #0006); }
-  .ribbon::before { content: ''; position: absolute; z-index: -1; inset: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 50%, 100% 100%, 0 100%); background: linear-gradient(#e8bb2e 0 11px, #0000 0 calc(100% - 11px), #e8bb2e 0), repeating-linear-gradient(112deg, #ffffff14 0 2px, #0000 2px 6px), var(--felt); }
-  .ribbon::after { content: ''; position: absolute; z-index: -2; left: calc(100% - 24px); top: 5px; width: 150px; height: 54px; background: conic-gradient(from 135deg at 50% 0, #0000 0, #0000 0) 0 0, conic-gradient(from -45deg at 50% 100%, #f4c02c 0 90deg, #0000 0) 0 100% / 22px 13px repeat-x, linear-gradient(#f4c02c 0 5px, #0000 0), var(--felt); }
-  .seal { position: absolute; left: 22px; top: 50%; width: 104px; translate: 0 -50%; rotate: 2.6deg; filter: drop-shadow(0 3px 3px #0006); }
-  #hall { --felt: #5e2a91; position: absolute; inset: 0; pointer-events: none; }
-  #hall :is(button, .free) { pointer-events: auto; }
-  .sheet { position: absolute; left: 5vw; right: 5vw; top: 74px; padding: 42px 3vw 20px; border-radius: 26px; border: 2px solid #ffffffb0; background: var(--dots), linear-gradient(#ffffffd9, #ffffff73 70%, #ffffff40); box-shadow: 0 0 0 6px #ffffff2e; }
-  .people { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 20px; margin: 0; padding: 0; list-style: none; }
-  .ticket { --ink: #a9adb0; position: relative; display: flex; align-items: center; border: 0; border-radius: 9px; background: linear-gradient(160deg, #fff, #f1f2f2 60%, #dcdfe0); box-shadow: 0 4px 9px #0005; color: #5b5f64; transition: transform 0.25s var(--ui-spring), opacity 0.3s; }
-  /* The printed frame, bitten off at the corners. */
-  .ticket::before, .ticket::after { content: ''; position: absolute; inset: 5px; border: 2.5px solid var(--ink); border-radius: 10px; corner-shape: scoop; pointer-events: none; }
-  .ticket::after { inset: 10px; border-width: 1px; opacity: 0.6; }
-  .people .ticket { flex-direction: column; width: clamp(92px, 11.5vw, 148px); padding: 17px 10px 15px; }
-  .people .ticket b { max-width: 88%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 clamp(14px, 1.4vw, 18px)/1.2 Nunito, sans-serif; }
-  .people img { width: 74%; height: auto; aspect-ratio: 1; object-fit: contain; margin: 4px 0; }
-  .people i { min-width: 74%; padding: 2px 10px 4px; border-radius: 99px; background: #e3e6e7; font: 400 17px/1.2 var(--ui-hand); text-align: center; }
-  .people i.survivor { background: #22a558; color: #fff; } .people i.killer { background: #d8322c; color: #fff; }
-  .people .away { opacity: 0.45; transform: scale(0.94) rotate(-1.5deg); }
-  .free { display: grid; }
-  .free button { width: clamp(92px, 11.5vw, 148px); border: 2.5px dotted #fff; border-radius: 9px; background: #0000001f; color: #fff; font: 800 46px Nunito, sans-serif; }
-  .free button:is(:hover, :focus-visible) { background: #ffffff59; outline: none; }
-  .parts { position: absolute; left: 0; right: 0; bottom: 116px; display: flex; justify-content: center; gap: 14px; }
-  .parts .ticket { gap: 10px; width: 196px; height: 88px; padding: 0 18px; cursor: pointer; font: 400 25px/1 var(--ui-hand); -webkit-text-stroke: 0.02em; }
-  .parts .ticket b { font: inherit; }
-  .parts .ticket :is(img, svg) { width: 54px; height: 54px; object-fit: contain; }
-  .parts em { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: #b9bec1; color: #fff; font: 900 32px Nunito, sans-serif; }
-  .parts [aria-checked=true] em { background: #d9a514; }
-  .parts .ticket:not([aria-checked=true]) :is(img, svg) { filter: grayscale(0.85) opacity(0.75); }
-  .parts .ticket:is(:hover, :focus-visible) { --ink: #d9a514; transform: translateY(-4px); outline: none; }
-  .parts .ticket[aria-checked=true] { --ink: #d9a514; color: #a87706; transform: translateY(-6px); box-shadow: 0 0 0 3px #ffe14a, 0 0 18px 4px #ffe98a, 0 6px 12px #0005; }
-  @media (max-width: 720px), (max-height: 480px) {
-    .ribbon { top: 14px; height: 46px; width: 74vw; padding-left: 92px; font-size: 22px; }
-    .ribbon::before { background: linear-gradient(#e8bb2e 0 7px, #0000 0 calc(100% - 7px), #e8bb2e 0), repeating-linear-gradient(112deg, #ffffff14 0 2px, #0000 2px 6px), var(--felt); }
-    .ribbon::after { height: 36px; }
-    .seal { width: 74px; }
-    .sheet { left: 10px; right: 10px; top: 48px; padding: 30px 8px 16px; border-radius: 18px; }
-    .people { gap: 8px; }
-    .people .ticket, .free button { width: clamp(68px, 19vw, 86px); }
-    .people .ticket { padding: 13px 6px 11px; }
-    .people i { font-size: 14px; padding: 1px 6px 2px; }
-    .parts { bottom: 150px; gap: 8px; }
-    .parts .ticket { width: 30vw; max-width: 150px; height: 74px; flex-direction: column; justify-content: center; gap: 2px; padding: 0; font-size: 17px; }
-    .parts .ticket :is(img, svg) { width: 34px; height: 34px; }
-    .parts em { width: 32px; height: 32px; font-size: 21px; }
-  }
-  @media (max-height: 480px) {
-    .sheet { padding: 22px 8px 10px; }
-    .people .ticket, .free button { width: 74px; }
-    .parts { bottom: 74px; }
-    .parts .ticket { height: 46px; flex-direction: row; }
-  }
 }
 /* Before anything has been drawn: the sky the plaza floats in. */
-#hall { display: none; }
-body[data-plaza=hall] #hall { display: block; }
 #scene { background: linear-gradient(#1f7fdc, #8fdcf5 72%, #e8fbff) !important; }

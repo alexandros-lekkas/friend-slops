@@ -824,11 +824,17 @@ function signs(): void {
     naming.seen();
   } else if (!$('lobby').hidden && stage.onPlaza) {
     stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !raising;
-    const { plaza } = stage;
-    if (plaza?.inside) board.show(lobby?.who ?? [member()], lobby?.me ?? 0, plaza.here, MAX_PLAYERS);
     hangOnPlaza([...$('members').children] as HTMLElement[], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden) {
+    // Who has not come in from the plaza yet has no place at the fire.
+    const here = stage.plaza?.inside && stage.plaza.here;
+    [...$('members').children].forEach((row, i) => {
+      row.classList.toggle('off', !!here && !here[i]);
+      const { wish } = lobby?.who[i] ?? {};
+      if (wish) (row as HTMLElement).dataset.wish = wish;
+      else delete (row as HTMLElement).dataset.wish;
+    });
     hangSigns(([...$('members').children] as HTMLElement[]).map((row) => (row.classList.contains('mine') ? $('self') : row)), stage.spots());
     naming.seen();
   } else if (!$('home').hidden) hangSigns([$('self')], stage.spots().slice(0, 1));
@@ -1250,10 +1256,11 @@ $('retry').onclick = async () => {
 };
 $('quit').onclick = leaveRoom;
 $('home2').onclick = leaveRoom;
-const board = new Board($('lobby'), (to) => {
+new Board($('whom'), (to) => {
   wish = to;
   lobby?.change(member());
-}, () => void invite(), () => stage.plaza?.leaveHall());
+});
+$('outside').onclick = () => stage.plaza?.comeOut();
 $('start').onclick = async () => {
   const room = lobby;
   if (room && await raiseFor(...room.ahead(SEATS)) && room === lobby) room.start(SEATS);

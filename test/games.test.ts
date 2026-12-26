@@ -5,7 +5,7 @@ let tell: (rooms: any) => void;
 let stopped = 0;
 vi.mock('../src/net/open', () => ({ watchRooms: (on: any) => { tell = on; return () => void stopped++; } }));
 vi.mock('../src/net/lobby', () => ({ cleanCode: (v: string) => v.toUpperCase().replace(/[^A-HJ-NP-Z]/g, '') }));
-vi.mock('../src/screens', () => ({ facePicture: (n: number) => Object.assign(thing(), { look: n }), fit: () => '1' }));
+vi.mock('../src/screens', () => ({ whoPicture: (n: number) => Object.assign(thing(), { look: n }), fit: () => '1' }));
 import { Games, readable } from '../src/games';
 
 function thing(): any {

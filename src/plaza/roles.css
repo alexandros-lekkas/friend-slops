@@ -1,0 +1,12 @@
+/* What one would like to be, in the lobby of the game itself and made of the same things as its other signs. */
+#roles { display: flex; gap: 8px; margin-left: calc(var(--p) - 20px); }
+#roles .btn.round { --icon: 44px; width: 66px; height: 66px; margin: 0; opacity: 0.8; }
+#roles img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; filter: grayscale(0.7); }
+#roles [aria-checked=true] { opacity: 1; filter: brightness(1.12) drop-shadow(0 0 0 var(--ui-lamp)) drop-shadow(0 0 5px var(--ui-lamp)) drop-shadow(0 0 2px #fff3d6); }
+#roles [aria-checked=true] img { filter: none; }
+/* And what the others would like. */
+.signs [data-wish]::after, #self[data-wish] label::before { font: 700 14px/1.35 Cabin, sans-serif; color: #fff3d6; }
+.signs [data-wish]::after { content: 'Survivor'; margin-top: 3px; padding: 0 9px 1px; border-radius: 9px; background: #4c6b25; }
+.signs [data-wish=killer]::after { content: 'Killer'; background: #a8322a; }
+body[data-plaza] .signs [data-wish]::after { display: none; }
+@media (max-width: 720px), (max-height: 520px) { #roles .btn.round { width: 54px; height: 54px; } #roles img { width: 36px; height: 36px; } }
