@@ -48,4 +48,12 @@ Whatever is looked at, heard or read is not done after one go. It is scored, the
 - **Words**: plain and short; warm and funny; says what to do; nothing that could go; no boasting; no signs of a machine.
 - **Code**: the number (time, size, faults); mended at the root; fewer lines; tests that would catch it again.
 
-Settled, not for judges to undo: as little text as possible; no small lines above or below headings; restrained colour in menus; white cards with gold frames outside the games, each game its own look inside; Slop is a yellow star with a striped party hat, two eyes and no mouth; Slop keeps to the host; everybody has one body and one head size; bright day on the plaza, the same everywhere; no coins, prizes or shops.
+Settled, not for judges to undo: as little text as possible; no small lines above or below headings; restrained colour in menus; white cards with gold frames outside the games, each game its own look inside; Slop is a yellow star with a striped party hat, two eyes and no mouth; Slop keeps to the host; everybody has one body and one head size; bright day on the plaza, the same everywhere; no coins, prizes or shops. No column or tower of people. No presents, building sites or anything else where a game is not there: only games one can play have a gate. Hair does not bounce or swing.
+
+## The look: Hungry Totem's own
+
+The plaza, the people and Slop must look as if the makers of Hungry Totem's island had made them for the same game: the same fidelity, materials, shapes and depth, by day. That island and its camp are the bar, not toys on a green plate. Rich surfaces with grain, wear, moss, stitches and folds; big shapes first, then middling, then small; things that overlap in front, middle and far; air and light with a direction; a colour scheme, not every colour at once. Flat even green, plain balls and boxes, stripes and bunting everywhere are signs that it has failed.
+
+1. Paint first. Codex makes pictures: with its image generation paint what the thing should look like, with real pictures of Hungry Totem's island, camp and people as the reference for the style. Several paintings, choose one, keep it as `target.jpg` in the folder of your piece.
+2. Then model, texture and light until the game's own picture from the same place holds up beside the painting. Paintings are targets and never go into the repository or the game.
+3. Judges get three pictures side by side: Hungry Totem, the painting, ours. The first line they score is "looks made by the same hands as Hungry Totem"; under 9 there, nothing else counts.
