@@ -80,8 +80,12 @@ function fence(w: Walker): void {
 /** How far the camera may stand behind somebody at x, z, looking along `yaw`, without being inside anything tall. */
 export function clearBehind(x: number, z: number, yaw: number, most: number): number {
   const [bx, bz] = [-Math.sin(yaw), -Math.cos(yaw)];
-  for (let far = 0.6; far <= most; far += 0.2) {
-    if (BLOCKS.some((b) => b.tall && Math.hypot(x + bx * far - b.x, z + bz * far - b.z) < b.r + 0.25)) return Math.max(0.6, far - 0.2);
+  for (const b of BLOCKS) {
+    if (!b.tall) continue;
+    const dx = b.x - x, dz = b.z - z, ahead = bx * dx + bz * dz;
+    if (ahead <= 0) continue;
+    const chord = (b.r + 0.25) ** 2 - (bx * dz - bz * dx) ** 2;
+    if (chord > 0) most = Math.min(most, Math.max(0, ahead - Math.sqrt(chord)));
   }
   return most;
 }

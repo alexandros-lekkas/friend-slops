@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { pictureHeight } from '../glass';
 import { settings } from '../settings';
 import { wearing } from '../render/cast';
+import { ease, Follow } from '../render/follow';
 import { Fires } from '../render/effects';
 import { cleanLook } from '../safe';
 import type { Glow } from '../render/post';
@@ -27,8 +28,7 @@ import { build, heaven, type Built } from './place';
 export interface Friend { look: number; name: string; peer?: string }
 export interface Spot { x: number; y: number; feet: number; id: number; /** Behind the camera, or too far to read. */ hidden?: boolean }
 
-const { sin, cos, exp, min, max, hypot, atan2 } = Math;
-const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
+const { sin, cos, min, max, hypot, atan2 } = Math;
 const WARM = new THREE.Color('#ffb670');
 const DEEP = new THREE.Color('#ff7a2c');
 /** From behind whoever arrives, over their left shoulder. */
@@ -58,9 +58,8 @@ export class Plaza {
   private beat = 0;
   private told = 0;
   private lastTold = '';
-  private from = new THREE.Vector3();
+  private follow = new Follow();
   private eye = new THREE.Vector3();
-  private far = 4.4;
   /** The first screen: nobody walks, and you stand there to be chosen. */
   title = false;
   readonly hands = new Hands();
@@ -312,36 +311,25 @@ export class Plaza {
   /** The camera follows from behind, a little above. */
   private look(dt: number, cut = false): void {
     const { hands, camera } = this;
-    const me = this.bodies[this.me] ?? { ...arrival(0), y: 0 };
+    const me = this.bodies[this.me] ?? { ...walker(), ...arrival(0) };
     const [w, h] = [innerWidth, pictureHeight()];
     camera.aspect = w / h;
-    camera.fov = 58 + (settings.fov - 72) * 0.5 + (w < h ? 10 : 0);
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
       const wide = w > h, off = wide ? -1.15 : 0, back = wide ? 4.1 : 5.4, sway = sin(performance.now() / 4000) * 0.12;
       camera.fov = wide ? 48 : 56;
       this.place.out(me.x + off + sway, 1.35, me.z + back, camera.position);
       camera.lookAt(this.place.out(me.x + off, wide ? 1.75 : 0.75, me.z - 4, this.eye));
-      this.from.copy(this.eye);
+      if (camera.view?.enabled) camera.clearViewOffset();
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       SEEN.value.set(this.place.out(me.x, 0, me.z).x, this.eye.z);
       return;
     }
-    const { yaw, pitch } = hands;
-    const most = w < h ? 5.6 : 4.8;
-    const clear = clearBehind(me.x, me.z, yaw, most);
-    // In at once, out slowly.
-    this.far = cut || clear < this.far ? clear : this.far + (clear - this.far) * ease(3, dt);
-    this.place.out(me.x, 1.62 + me.y * 0.6, me.z, this.eye);
-    if (cut) this.from.copy(this.eye);
-    else this.from.lerp(this.eye, ease(16, dt));
-    const back = this.far * cos(pitch);
-    camera.position.set(this.from.x - sin(yaw) * back, max(0.35, this.from.y + 0.35 + sin(pitch) * this.far), this.from.z - cos(yaw) * back);
-    camera.lookAt(this.from.x + sin(yaw) * 3, this.from.y + 0.35 - sin(pitch) * 2.2, this.from.z + cos(yaw) * 3);
-    camera.updateProjectionMatrix();
+    this.follow.update(camera, me, hands, dt, clearBehind, cut);
+    camera.position.add(this.place.root.position);
     camera.updateMatrixWorld();
-    SEEN.value.set(this.from.x, this.from.z);
+    SEEN.value.set(X + me.x, Z + me.z);
   }
 
   private light(time: number): void {
