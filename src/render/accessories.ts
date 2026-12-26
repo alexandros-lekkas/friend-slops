@@ -45,7 +45,7 @@ export const GEAR = {
     const cap = straw(1.395, 0.272, 0.184, 0.395, (a, r) => (r - 0.25) * (0.18 * Math.sin(a * 2 + 0.3) - 0.32));
     const petal = Array.from({ length: 5 }, (_, i) => put(egg([0, 0.035, 0], [0.031, 0.042, 0.016]), [0, 0, 0], [0, 0, i * Math.PI * 0.4]));
     return [
-      hat('#edbc70', (x, y, z) => cap(x, y, z) + 0.0026 * Math.cos((y > 1.416 ? y : Math.hypot(x, z)) * 410)),
+      hat('#edbc70', (x, y, z) => cap(x, y, z) + 0.0017 * Math.cos((y > 1.416 ? y : Math.hypot(x, z)) * 314)),
       hat('#8f52a5', drum([0, 1.453, -0.005], 0.028, 0.273, 0.248, 0.97, 0.006)),
       hat('#f28cbd', put(melt(0.005, ...petal), [0.196, 1.466, 0.178], [-0.3, 0.78, 0])),
       hat('#ffbc28', egg([0.209, 1.475, 0.191], [0.022, 0.022, 0.022])),
