@@ -1,6 +1,7 @@
 /** Slop for a scene, a loading screen or a portrait. Faces +Z, one unit from centre to top point. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cloth } from './cloth';
 
 const { sin, cos, hypot, min, max, PI } = Math;
 /** The star of the icon (favicon.svg): straight sides, all corners as round as `round`. */
@@ -23,8 +24,9 @@ export function outline(turn: number, round = 0.218): number {
   return r;
 }
 
-const THICK = 0.55;
-const sphere = (w = 20, h = 12) => new THREE.SphereGeometry(1, w, h);
+const { smoothstep, clamp } = THREE.MathUtils;
+const tau = PI * 2;
+const face = (r: number) => 0.145 + 0.265 * Math.sqrt(max(0, 1 - r * r));
 
 function tint(g: THREE.BufferGeometry, hex: number) {
   const c = new THREE.Color(hex), at = g.getAttribute('position');
@@ -33,199 +35,182 @@ function tint(g: THREE.BufferGeometry, hex: number) {
   return g.setAttribute('color', colors);
 }
 
-/** One continuous cushion. A circular forehead eases into the star, so no creases run through the eyes. */
-function cushion() {
-  const count = 100, rings = 14;
-  const edge = Array.from({ length: count }, (_, i) => outline(i * 2 * PI / count));
-  const points: number[] = [], index: number[] = [];
-  for (let j = 0; j <= 2 * rings; j++) {
-    const a = j * PI / (2 * rings), k = sin(a);
+/** Two stuffed faces, rolled piping and a flat gusset. The last few rings follow the cross section of the seam. */
+function cushion(low: boolean) {
+  const count = low ? 60 : 120;
+  const rings = Array.from({ length: low ? 6 : 10 }, (_, i) => {
+    const k = i * 0.9 / (low ? 5 : 9);
+    return [k, face(k)];
+  });
+  if (!low) rings.push([0.934, 0.218], [0.945, 0.186], [0.957, 0.196], [0.978, 0.19]);
+  rings.push([0.996, 0.16], [1, 0.128]);
+  const edge = Array.from({ length: count }, (_, i) => outline(i * tau / count));
+  const points: number[] = [], index: number[] = [], colors: number[] = [];
+  const yellow = new THREE.Color(0xffbf36), thread = new THREE.Color(0xffde81);
+  const section = [...rings, ...rings.slice().reverse().map(([r, z]) => [r, -z])];
+  for (const [j, [k, z]] of section.entries()) {
     for (let i = 0; i < count; i++) {
-      const t = i * 2 * PI / count;
-      // Soften the five inside corners more towards the middle.
+      const t = i * tau / count;
+      // Keep the forehead spherical; blend into the icon's edge towards the seam.
       let rim = 0, weight = 0;
-      for (let n = -10; n <= 10; n++) {
-        const w = Math.exp(-0.5 * (n / (0.78 + 5 * (1 - k * k))) ** 2);
+      for (let n = -7; n <= 7; n++) {
+        const w = Math.exp(-0.5 * (n * 120 / count / (1.3 + 3 * (1 - k))) ** 2);
         rim += edge[(i + count + n) % count] * w;
         weight += w;
       }
-      const r = k * (0.87 + (rim / weight - 0.87) * k ** 3);
-      points.push(sin(t) * r, cos(t) * r, THICK * cos(a) * (1 + 1.6 * (rim / weight - 0.87) * k ** 3));
+      const corner = (1 - cos(5 * t)) / 2;
+      const r = k * (0.87 + (rim / weight - 0.87 - 0.047 * corner ** 4) * smoothstep(k, 0.56, 1));
+      const pull = smoothstep(k, 0.64, 0.93) * corner ** 6 * (0.014 + 0.009 * cos(50 * t + k * 9));
+      const x = sin(t) * r, y = cos(t) * r;
+      // The top point is tucked inside the rolled brim.
+      const tucked = max(0, y - 0.671 - 0.5 * (x + .19)) * smoothstep(x, -0.55, -0.31) * (1 - smoothstep(x, -0.07, 0.18));
+      points.push(x, y - tucked, z * (1 - 4 * pull) * (1 - 0.38 * smoothstep(y - x * 0.4, 0.59, 0.9)));
+      const color = k === 0.945 ? 0.6 : k === 0.934 ? 0.81 : 1;
+      colors.push(yellow.r * color, yellow.g * color, yellow.b * color);
       const here = j * count + i, next = j * count + (i + 1) % count;
       if (j > 0) index.push(here - count, next, here, here - count, next - count, next);
     }
   }
+  if (!low) {
+    // Each stitch emerges from the crease, arches over it and returns into the fabric.
+    const seam = (j: number, i: number) => new THREE.Vector3().fromArray(points, (j * count + i % count) * 3);
+    for (const j of [rings.length - 5, rings.length + 4]) for (let i = 0; i < count; i++) {
+      const a = seam(j, i), b = seam(j, i + 1), mid = a.clone().lerp(b, 0.5);
+      const cross = new THREE.Vector3(b.y - a.y, a.x - b.x, 0).normalize();
+      const base = points.length / 3;
+      for (let q = 0; q <= 3; q++) {
+        const centre = mid.clone().lerp(q < 2 ? a : b, q === 0 || q === 3 ? 0.84 : 0.56);
+        const inside = q === 0 || q === 3;
+        centre.z += Math.sign(centre.z) * (inside ? 0.003 : 0.013);
+        for (let s = 0; s < 4; s++) {
+          const angle = s * PI / 2, width = inside ? 0.002 : 0.0045;
+          const p = centre.clone().addScaledVector(cross, cos(angle) * width);
+          points.push(p.x, p.y, p.z + sin(angle) * width);
+          colors.push(thread.r, thread.g, thread.b);
+          const u = base + q * 4 + s, v = base + q * 4 + (s + 1) % 4;
+          if (q) index.push(u - 4, u, v, u - 4, v, v - 4);
+        }
+      }
+    }
+  }
   const shape = (wave: number) => {
-    const g = new THREE.BufferGeometry();
-    const p = new THREE.Float32BufferAttribute(points, 3);
+    const g = new THREE.BufferGeometry(), p = new THREE.Float32BufferAttribute(points, 3);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i);
-      // Both side points curl forward, so even edge-on the arms stand out from the belly.
-      const curl = THREE.MathUtils.smoothstep(Math.abs(x), 0.36, 0.91) * THREE.MathUtils.smoothstep(y, -0.3, 0.26);
-      const feet = THREE.MathUtils.smoothstep(-y, 0.2, 0.8) * THREE.MathUtils.smoothstep(Math.abs(x), 0.09, 0.46);
-      const bend = wave * THREE.MathUtils.smoothstep(x, 0.43, 1) * THREE.MathUtils.smoothstep(y, -0.3, 0.2);
-      p.setXYZ(i, x - 0.09 * bend, y + 0.34 * bend, p.getZ(i) * (1 + 0.78 * curl + 0.33 * feet - 0.09 * Math.exp(-((y + 0.18) ** 2) * 32) * Math.abs(x)) + 0.08 * curl + 0.1 * bend);
+      const bend = wave * smoothstep(x, 0.49, 1) * smoothstep(y, -0.3, 0.2);
+      p.setXYZ(i, x - 0.095 * bend, y + 0.34 * bend, p.getZ(i) + 0.14 * bend);
     }
     g.setAttribute('position', p);
     g.setIndex(index);
     g.computeVertexNormals();
-    for (const pole of [0, 2 * rings * count]) for (let i = 0; i < count; i++) g.attributes.normal.setXYZ(pole + i, 0, 0, pole ? -1 : 1);
+    for (const pole of [0, (section.length - 1) * count]) for (let i = 0; i < count; i++) g.attributes.normal.setXYZ(pole + i, 0, 0, pole ? -1 : 1);
     return g;
   };
   const g = shape(0), wave = shape(1);
   g.morphAttributes.position = [wave.attributes.position];
   g.morphAttributes.normal = [wave.attributes.normal];
-  return tint(g, 0xffc629);
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return g;
 }
 
-/** Felt cone with two rolled ivory hems. The tufted wool ball shares the hat's draw. */
-function partyHat() {
-  const band = (r: number, y: number, h: number) => {
-    const path = [[-0.012, -0.01], [0.006, -0.008], [0.012, 0], [0.012, h], [0.007, h + 0.008], [-0.01, h + 0.01]];
-    return tint(new THREE.LatheGeometry(path.map(([x, v]) => new THREE.Vector2(r + x - v * 0.54, y + v)), 36), 0xfff6df);
-  };
-  const hat = [
-    tint(new THREE.ConeGeometry(0.26, 0.48, 36).translate(0, 0.24, 0), 0xe4392d),
-    band(0.26, 0, 0.053), band(0.169, 0.169, 0.054),
-    tint(sphere().scale(0.099, 0.099, 0.099).translate(0, 0.462, 0), 0xfff6df),
-  ];
-  for (let i = 0; i < 112; i++) {
-    const y = (i + 0.5) / 56 - 1, r = Math.sqrt(1 - y * y), a = i * 2.4;
-    const tuft = new THREE.IcosahedronGeometry(0.025 + 0.006 * cos(a * 31));
-    tuft.translate(0.088 * r * sin(a), 0.462 + y * 0.088, 0.088 * r * cos(a));
-    tuft.setIndex(Array.from({ length: tuft.attributes.position.count }, (_, k) => k));
-    hat.push(tint(tuft, i % 3 ? 0xfff6df : 0xead8bf));
+function partyHat(low: boolean) {
+  const path = [[0.001, -0.025], [0.304, -0.025], [0.341, -0.018], [0.359, 0.006], [0.353, 0.032], [0.329, 0.048], [0.314, 0.044], [0.281, 0.16], [0.215, 0.31], [0.116, 0.47], [0.001, 0.57]];
+  return tint(new THREE.LatheGeometry(path.map(([r, y]) => new THREE.Vector2(r, y)), low ? 24 : 48), 0xcf4032);
+}
+
+/** Yarn ends on a Fibonacci sphere. All strands and the core are one draw. */
+function wool(low: boolean) {
+  const parts = [tint(new THREE.SphereGeometry(0.127, 16, 10), 0xfff0ce)];
+  const count = low ? 36 : 168;
+  for (let i = 0; i < count; i++) {
+    const y = (i + 0.5) * 2 / count - 1, a = i * 2.4;
+    const strand = new THREE.SphereGeometry(1, 5, 4);
+    strand.scale(low ? 0.035 : 0.019, 0.05 + 0.013 * cos(17 * a), low ? 0.035 : 0.019);
+    strand.translate(0, 0.099, 0).rotateX(Math.acos(y)).rotateY(a);
+    parts.push(tint(strand, i % 3 ? 0xfff4db : 0xf6dfbd));
   }
-  return mergeGeometries(hat);
+  return mergeGeometries(parts);
 }
-
-/** A small repeat of fine fibre, with mipmaps so the nap never crawls at playing distance. */
-function grain() {
-  const n = 256, data = new Uint8Array(n * n);
-  let seed = 752;
-  for (let i = 0; i < data.length; i++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    data[i] = seed >>> 24;
-  }
-  const map = new THREE.DataTexture(data, n, n, THREE.RedFormat);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.generateMipmaps = true;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
-  map.magFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
-  return map;
-}
-
-const finish = new THREE.ShaderMaterial({
-  vertexColors: true, toneMapped: false,
-  uniforms: { bloom: { value: false }, sun: { value: new THREE.Vector3() }, fibre: { value: grain() } },
-  vertexShader: `
-    #include <morphtarget_pars_vertex>
-    varying vec3 n, paint, local;
-    void main() {
-      vec3 transformed = position, objectNormal = normal;
-      #include <morphtarget_vertex>
-      #include <morphnormal_vertex>
-      n = normalize(normalMatrix * objectNormal);
-      paint = color;
-      local = position;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.);
-    }`,
-  fragmentShader: `
-    uniform bool bloom;
-    uniform vec3 sun;
-    uniform sampler2D fibre;
-    varying vec3 n, paint, local;
-    void main() {
-      vec3 N = normalize(n);
-      vec3 light = normalize(sun + vec3(0., .18, .16));
-      float key = dot(N, light);
-      float soft = smoothstep(-.74, .94, key);
-      float rim = pow(1. - clamp(N.z, 0., 1.), 2.);
-      vec3 c;
-      if (paint.r < .05) {
-        // Dark beads reflecting the sky and one small bright window.
-        float glint = max(0., dot(N, normalize(light + vec3(0., .12, 1.))));
-        c = paint * (.52 + .42 * soft) + vec3(.022, .025, .04) * smoothstep(.1, .32, N.y);
-        c += vec3(1., .86, .65) * (.54 * pow(glint, 90.) + .085 * pow(glint, 12.));
-      } else {
-        bool body = paint.g > .4 && paint.b < .1;
-        vec3 p = local * (body ? 2.65 : 3.4);
-        float fine = texture2D(fibre, p.xy * vec2(1., .6) + p.z * vec2(.37, -.5)).r;
-        float nap = fine + texture2D(fibre, p.yz * vec2(.65, 1.) + p.x * vec2(.36, .86)).r - 1.;
-        float mottle = texture2D(fibre, (p.xy + p.z * .31) * .12).r - .5;
-        float pile = .32 * nap + .075 * mottle;
-        c = paint * mix(vec3(.48, .29, .21), vec3(1.24, 1.33, 1.18), soft);
-        c *= 1. + pile;
-        c += vec3(1., .81, .47) * (rim * (.19 + .52 * soft) + .11 * max(0., key)) * (1. + pile);
-        if (body) {
-          // A shallow pool of shade beneath the hat.
-          c *= 1. - .32 * smoothstep(.69, .94, local.y + .18 * local.x);
-        } else {
-          float a = atan(local.x, local.z);
-          if (local.y < .28 && paint.b > .6) {
-            // Short running stitches, set into the lighter trim.
-            float y = local.y - step(.12, local.y) * .169;
-            float stitch = abs(fract(a * 4.456) - .5);
-            float d = length(vec2(max(0., stitch - .18) * .054, y - .027));
-            c *= 1. - .48 * (1. - smoothstep(.002, .006, d));
-          } else if (paint.b < .1) {
-            c *= 1. - .35 * (1. - smoothstep(.006, .038, abs(a - .82)));
-          } else {
-            c *= .86 + .2 * fine;
-          }
-        }
-        if (bloom) c *= paint.b > .6 ? vec3(.92) : vec3(.54, .62, .43);
-      }
-      gl_FragColor = vec4(c, 1.);
-      #include <colorspace_fragment>
-    }`,
-});
-
-// Use the scene's key, with a portrait light for a bare studio. Bound the fill so the party lights cannot dye Slop.
-finish.onBeforeRender = (renderer, scene, camera) => {
-  const light = scene.children.find(o => o instanceof THREE.DirectionalLight);
-  const sun: THREE.Vector3 = finish.uniforms.sun.value;
-  if (light) sun.subVectors(light.position, light.target.position).transformDirection(camera.matrixWorldInverse);
-  else sun.set(-0.74, 0.63, 0.26);
-  finish.uniforms.bloom.value = renderer.getRenderTarget()?.texture.type === THREE.UnsignedInt101111Type;
-};
-
-function pieces() {
-  return { body: cushion(), hat: partyHat(), eye: tint(sphere(), 0x1d1412) };
-}
-let shared: ReturnType<typeof pieces> | undefined;
 
 export interface SlopPose {
-  /** Angles in radians. */
-  yaw?: number; pitch?: number; roll?: number; tilt?: number;
-  /** Eye travel in model units. Blink and wave go from 0 to 1. */
-  x?: number; y?: number; blink?: number; wave?: number; stretch?: number;
+  /** Radians, and gaze in model units. All other controls blend from zero to one. */
+  yaw?: number; pitch?: number; roll?: number; tilt?: number; lag?: number;
+  x?: number; y?: number; dx?: number; dy?: number;
+  blink?: number; happy?: number; wide?: number; narrow?: number; puzzled?: number; sleepy?: number;
+  wave?: number; stretch?: number;
 }
 
-/** Add root to a scene and set its position and scale. pose() sets an absolute pose without a clock or the DOM. */
-export function makeSlop() {
-  const g = shared ??= pieces();
+const ink = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+
+/** A ribbon with elliptical ends. Bend it into a smile, then lay every vertex back on the forehead. */
+function droplet(side: number) {
+  const g = new THREE.BufferGeometry(), steps = 20, rows = 6;
+  const p = new THREE.BufferAttribute(new Float32Array((steps + 1) * rows * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const index: number[] = [];
+  const shade: number[] = [];
+  for (let i = 0; i <= steps; i++) for (let q = 0; q < rows; q++) {
+    const j = i * rows + q;
+    if (i < steps && q < rows - 1) index.push(j, j + rows, j + 1, j + 1, j + rows, j + rows + 1);
+    const color = new THREE.Color(0x201613).lerp(new THREE.Color(0x362621), q / (rows - 1));
+    shade.push(color.r, color.g, color.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
+  g.setIndex(index);
+  g.setAttribute('position', p);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
+  const mesh = new THREE.Mesh(g, ink);
+  function pose({ x = 0, y = 0, blink = 0, happy = 0, sleepy = 0, wide = 0, narrow = 0, puzzled = 0, dx = 0, dy = 0 }: SlopPose) {
+    const size = 1 + 0.22 * wide + side * 0.27 * puzzled;
+    const w = size * (0.075 + happy * 0.026 + 0.014 * narrow);
+    const h = size * 0.136 * (1 - 0.86 * blink) * (1 - 0.82 * happy) * (1 - 0.68 * narrow) * (1 - 0.78 * sleepy);
+    const speed = hypot(dx, dy), stretch = min(0.28, speed * 0.09) / max(0.001, speed * speed);
+    for (let j = 0; j <= steps; j++) {
+      const t = PI * j / steps, u = -cos(t) * w;
+      for (let i = 0; i < rows; i++) {
+        const v = (2 * i / (rows - 1) - 1) * sin(t) * h;
+        const along = (u * dx + v * dy) * stretch;
+        const a = u + x + side * 0.185 + dx * along;
+        const b = v + y + 0.052 + dy * along + side * puzzled * 0.032 + (happy * .083 - sleepy * .024) * (0.42 - cos(t) ** 2);
+        p.setXYZ(j * rows + i, a, b, face(hypot(a, b) / 0.87) + 0.0025);
+      }
+    }
+    p.needsUpdate = true;
+  }
+  return { mesh, pose };
+}
+
+function pieces(low: boolean) { return { body: cushion(low), hat: partyHat(low), pom: wool(low) }; }
+const gold = cloth('CUSHION'), knit = cloth('CAP'), yarn = cloth('WOOL');
+let fine: ReturnType<typeof pieces> | undefined, small: typeof fine;
+
+/** Add root to a scene and set position and scale. pose() sets an absolute pose without a clock or the DOM. */
+export function makeSlop(low = false) {
+  const g = small ??= pieces(true);
   const root = new THREE.Group(), skin = new THREE.Group();
-  const body = new THREE.Mesh(g.body, finish), hat = new THREE.Mesh(g.hat, finish);
-  const eyes = [new THREE.Mesh(g.eye, finish), new THREE.Mesh(g.eye, finish)];
+  const body = new THREE.Mesh(g.body, gold), hat = new THREE.Mesh(g.hat, knit), pom = new THREE.Mesh(g.pom, yarn);
+  const eyes = [droplet(-1), droplet(1)];
   root.add(skin);
-  skin.add(body, hat, ...eyes);
+  skin.add(body, hat, ...eyes.map(e => e.mesh));
+  hat.add(pom);
   body.castShadow = true;
-  hat.position.set(0.065, 0.846, 0);
-  function pose({ yaw = 0, pitch = 0, roll = 0, tilt = 0, x = 0, y = 0, blink = 0, wave = 0, stretch = 0 }: SlopPose = {}) {
+  hat.position.set(-0.19, 0.69, 0);
+  function detail(low: boolean) {
+    const shape = low ? g : fine ??= pieces(false);
+    body.geometry = shape.body;
+    hat.geometry = shape.hat;
+    pom.geometry = shape.pom;
+  }
+  function pose(o: SlopPose = {}) {
+    const { yaw = 0, pitch = 0, roll = 0, tilt = 0, lag = 0, wave = 0, stretch = 0 } = o;
     skin.rotation.set(pitch, yaw, roll, 'YXZ');
     skin.scale.set(1 - stretch * 0.58, 1 + stretch, 1 - stretch * 0.42);
     body.morphTargetInfluences![0] = wave;
-    hat.rotation.z = -14 * PI / 180 + tilt;
-    eyes.forEach((eye, i) => {
-      const u = x + (i ? 0.2 : -0.2), v = y + 0.036;
-      const z = THICK * Math.sqrt(1 - (u * u + v * v) / 0.87 ** 2);
-      eye.position.set(u, v, z - 0.006);
-      eye.rotation.set(-v * 0.78, u * 0.78, 0);
-      eye.scale.set(0.103, 0.177 * (1 - 0.83 * blink), 0.044);
-    });
+    hat.rotation.z = 0.48 + tilt * 0.38;
+    pom.position.set(clamp(lag, -0.07, 0.07), 0.54, 0);
+    pom.rotation.z = -lag * 4;
+    for (const eye of eyes) eye.pose(o);
   }
+  detail(low);
   pose();
-  return { root, pose };
+  return { root, pose, detail };
 }

@@ -93,3 +93,38 @@ it('sounds each letter when it appears, pauses for punctuation and stops when hu
     expect(beats).toHaveLength(2);
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('keeps the eyes ahead of the turn, overshoots a glance and settles without snapping', async () => {
+  const { Eyes } = await import('../src/plaza/eyes');
+  const eyes = new Eyes(), target = new THREE.Vector2(.15, .06);
+  const first = eyes.follow(1 / 60, target, 'happy', 0);
+  expect(first.x).toBeGreaterThan(eyes.turn.x);
+  expect(first.happy).toBeGreaterThan(0);
+  expect(first.happy).toBeLessThan(1);
+  let peak = 0;
+  for (let i = 0; i < 90; i++) peak = Math.max(peak, eyes.follow(1 / 60, target, 'happy', 0).x);
+  expect(peak).toBeGreaterThan(target.x);
+  expect(peak).toBeLessThan(1.12 * target.x);
+  expect(eyes.gaze.x).toBeCloseTo(target.x, 5);
+  expect(eyes.turn.x).toBeCloseTo(target.x, 3);
+});
+
+it('keeps wide and puzzled eyes above the cloth between vertices on both models', () => {
+  const star = makeSlop(), ray = new THREE.Raycaster();
+  for (const low of [false, true]) {
+    star.detail(low);
+    const meshes: THREE.Mesh[] = [];
+    star.root.traverse(o => { if (o instanceof THREE.Mesh) meshes.push(o); });
+    const triangles = meshes.reduce((n, mesh) => n + mesh.geometry.index!.count / 3, 0);
+    expect(triangles).toBeLessThan(low ? 5000 : 25000);
+    for (const pose of [{ wide: 1.55, x: .16, y: .08 }, { puzzled: 1, x: -.15, y: .02 }]) {
+      star.pose(pose);
+      star.root.updateMatrixWorld();
+      for (const eye of meshes.slice(-2)) {
+        const centre = new THREE.Box3().setFromObject(eye, true).getCenter(new THREE.Vector3());
+        ray.set(centre.setZ(1), new THREE.Vector3(0, 0, -1));
+        expect(ray.intersectObjects(meshes, false)[0]?.object === eye).toBe(true);
+      }
+    }
+  }
+});

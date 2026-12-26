@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { chirpOf } from './chirps';
 import { GATES, onPad, type Walker } from './layout';
+import { Eyes, type Expression } from './eyes';
 import { makeSlop } from './mascot';
 
 export { outline } from './mascot';
@@ -25,7 +26,7 @@ export interface Around {
 type Out = (x: number, y: number, z: number, into: THREE.Vector3) => THREE.Vector3;
 
 export class Slop {
-  private doll = makeSlop();
+  private doll = makeSlop(true);
   readonly root = this.doll.root;
   private at = new THREE.Vector3(NaN, 0, 0);
   private v = new THREE.Vector3();
@@ -33,9 +34,11 @@ export class Slop {
   private delta = new THREE.Vector3();
   private squash = 0;
   private squashing = 0;
-  private gaze = new THREE.Vector2();
+  private eyes = new Eyes();
+  private pointer = new THREE.Vector2();
+  private pointed = 0;
   private glance = new THREE.Vector2();
-  private turn = new THREE.Vector2();
+  private lag = 0;
   private stare = 1;
   private blink = 1.6;
   private trick?: { kind: Trick; done: number };
@@ -65,6 +68,11 @@ export class Slop {
     this.rest.ariaHidden = 'true';
     this.bubble.append(this.words, this.rest);
     document.body.append(this.bubble);
+    globalThis.addEventListener?.('pointermove', e => {
+      if (document.body.dataset.plaza !== 'home') return;
+      this.pointer.set(e.clientX / innerWidth, e.clientY / innerHeight);
+      this.pointed = 1.8;
+    });
   }
   /** One line after the other. `now`: what it was saying does not matter any more. */
   say(line: string, now = false): void {
@@ -135,6 +143,10 @@ export class Slop {
       const was = this.noticed.get(b.peer);
       const event = b.room ? 0 : !b.grounded ? 5 : b.actor.p.emote ? 4 : signs?.[i]?.classList.contains('speaks') ? 3 : GATES.some(g => onPad(g, b.x, b.z)) ? 2 : 1;
       this.noticed.set(b.peer, event);
+      if (b !== me.host && !b.room && b.speed > 0.8 && this.stare < .2 && hypot(b.x - me.x, b.z - me.z) < 3) {
+        this.focus = b;
+        this.stare = .85;
+      }
       if (!event || event === was || event <= interest || (event === 1 && (was || b === me.mine))) return;
       interest = event;
       this.focus = b;
@@ -166,10 +178,14 @@ export class Slop {
   }
 
   /** Eyes catch the movement before the whole star follows. */
-  private look(dt: number, turn: number): number {
-    const { focus, at, glance, gaze } = this;
+  private look(dt: number, turn: number, me: Around, mood: Expression) {
+    const { focus, at, glance } = this;
     if (focus && !this.noticed.has(focus.peer)) this.stare = 0;
-    if ((this.stare -= dt) <= 0) {
+    if (me.title && (this.pointed -= dt) > 0) {
+      const here = this.seen(me.camera);
+      glance.set(clamp((this.pointer.x - here.x) * .55, -.17, .17), clamp((here.y - this.pointer.y) * .38, -.13, .13));
+      this.stare = .15;
+    } else if ((this.stare -= dt) <= 0) {
       this.focus = undefined;
       this.stare = 0.65 + Math.random() * 1.7;
       const span = this.text ? 0.035 : 0.15;
@@ -179,10 +195,10 @@ export class Slop {
       const angle = atan2(dx, dz) - turn;
       glance.set(clamp(atan2(sin(angle), cos(angle)), -1, 1) * 0.17, clamp((focus.y + 1.6 - at.y) / max(1, hypot(dx, dz)), -1, 1) * 0.14);
     }
-    this.turn.lerp(gaze, ease(5, dt));
-    gaze.lerp(glance, ease(26, dt));
+
     if ((this.blink -= dt) < -0.15) this.blink = Math.random() < 0.15 ? 0.14 : 1.7 + Math.random() * 3;
-    return this.blink > 0 ? 0 : sin(-this.blink * PI / 0.15) ** 2;
+    const blink = this.blink > 0 ? 0 : sin(-this.blink * PI / 0.15) ** 2;
+    return this.eyes.follow(dt, glance, mood, blink);
   }
 
   update(dt: number, time: number, me: Around, out: Out): void {
@@ -230,7 +246,9 @@ export class Slop {
     this.frame(me, out, rest);
     const eye = me.camera.position, turn = atan2(eye.x - root.position.x, eye.z - root.position.z);
     const right = v.x * cos(turn) - v.z * sin(turn);
-    const blink = this.look(dt, turn);
+    const mood = kind === 'doze' ? 'sleepy' : kind === 'peek' ? 'puzzled' : kind === 'wiggle' || kind === 'wave' ? 'happy'
+      : kind === 'bow' ? 'narrow' : fly && rise > .2 ? 'surprised' : this.talking ? 'wide' : 'plain';
+    const eyes = this.look(dt, turn, me, mood);
     const wave = kind === 'wave' ? pulse * (0.76 - 0.24 * cos(t * PI * 8)) : 0;
     const wobble = kind === 'wiggle' ? pulse * sin(PI * t * 6) : 0;
     const roll = clamp(-right * 0.09, -0.32, 0.32) + sin(time * 1.65) * 0.075 + wobble * 0.38 + wave * 0.14 + rest * 0.21;
@@ -238,11 +256,13 @@ export class Slop {
     this.tilted += (roll - this.tilted) * ease(9, dt);
     // The hat catches up a beat after the points do.
     this.wobble += ((push - bounce) * 0.25 - this.wobble) * ease(12, dt);
+    this.lag += ((tilt + this.wobble) * 0.31 - this.lag) * ease(10, dt);
+    this.doll.detail(me.tall || me.camera.aspect > 2 || root.position.distanceToSquared(eye) > 56);
     this.doll.pose({
-      x: this.gaze.x, y: this.gaze.y, blink: max(blink, rest), wave,
+      ...eyes, wave, lag: this.lag,
       stretch: clamp(-this.squash + rise * (0.06 + 0.13 * cos(PI * flight) ** 2) + 0.082 * bounce - 0.26 * push - rest * 0.11 + 0.022 * sin(time * 3.8), -0.27, 0.23),
-      yaw: turn + this.turn.x * 4.4 + (kind === 'spin' ? twist : 0),
-      pitch: -this.turn.y * 2.8 - rise * 0.2 + (kind === 'bow' ? pulse * 0.72 : 0) + (this.talking ? sin(time * 10) * 0.065 : 0),
+      yaw: turn + this.eyes.turn.x * 4.4 + (kind === 'spin' ? twist : 0),
+      pitch: -this.eyes.turn.y * 2.8 - rise * 0.2 + (kind === 'bow' ? pulse * 0.72 : 0) + (this.talking ? sin(time * 10) * 0.065 : 0),
       roll: roll + (kind === 'wheel' ? -twist : kind === 'peek' ? pulse * 0.46 : 0),
       tilt: clamp(tilt * 0.85 + this.wobble, -0.18, 0.18),
     });
