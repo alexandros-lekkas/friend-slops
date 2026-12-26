@@ -1,11 +1,11 @@
 /** The building and everything in it that never moves. */
 import * as THREE from 'three';
-import { Kit } from '../party/kit';
+import { Kit, detail } from '../party/kit';
 import { PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS } from '../sim/room';
 import type { Scene } from './tables';
 import { stool } from './chairs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BRASS, curtain, DEEP, doors, framed, panel, plant, sconce, sofa, WALNUT } from './fittings';
+import { BRASS, curtain, DEEP, doors, framed, palm, panel, plant, velvet, sconce, sofa, WALNUT } from './fittings';
 import * as art from './art';
 
 const TALL = 5.6;
@@ -14,7 +14,7 @@ export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
   const root = new THREE.Group();
   const k = new Kit();
   // Nothing that stands still throws a shadow in the game: its shadows are in the baked light.
-  const calm = new Kit();
+  const calm = k;
   const flat = (map: THREE.Texture, w: number, d: number, x: number, y: number, z: number, round = false) => {
     const mesh = new THREE.Mesh(round ? new THREE.CircleGeometry(w / 2, 48) : new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map, roughness: 0.92 }));
     mesh.rotation.x = -Math.PI / 2;
@@ -39,6 +39,9 @@ export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
   };
   wash(SHOP.x, 2.2, HALF_Z - 0.04, 7, 2.2, 0xffa040, 0.3, Math.PI);
 
+  // The posts, mouldings and tiny fittings on the machines are seen mostly from the aisle.
+  const low = detail.low;
+  detail.low = true;
   // Floor and walls.
   const carpet = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), art.carpet(new THREE.Vector2(HALF_X, HALF_Z)));
   carpet.rotation.x = -Math.PI / 2;
@@ -87,6 +90,10 @@ export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
       for (let i = -1; i <= 1; i++) calm.box('metal', BRASS, 0.035, i ? 1.5 : 1.75, 0.02, { x: at + i * 0.075, y: 3.42 - (i ? 0 : 0.06), z: 0.205 }, 0);
       for (const [y, wide] of [[4.24, 0.48], [4.33, 0.54]]) calm.box('metal', BRASS, wide, 0.05, 0.26, { x: at, y, z: 0.13 }, 0);
       sconce(calm, at, 2.08, 0.2);
+      for (let f = -3; f <= 3; f++) {
+        const h = 0.51 - Math.abs(f) * 0.08;
+        calm.box('metal', BRASS, 0.095, h, 0.08, { x: at + f * 0.128, y: 4.86 + h / 2, z: 0.39, rz: -f * 0.12 }, 0);
+      }
       const c = Math.cos(ry), n = Math.sin(ry);
       wash(x + at * c + 0.23 * n, 2.75, z - at * n + 0.23 * c, 4.4, 4.2, 0xffcf9a, 0.13, ry);
     }
@@ -133,16 +140,39 @@ export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
 
   const stools = (p: number) => { for (const s of PLACES[p].seats) stool(k, s); };
 
-  for (const scene of scenes) scene.still?.({ k, root, stools, sign, flat, calm });
+  for (const scene of scenes) {
+    k.from();
+    scene.still?.({ k, root, stools, sign, flat, calm });
+  }
+  detail.low = low;
+
+  // A pair of scrolls holds the watch by its winding loop.
+  k.from(0, 3.53, 2.55);
+  k.turned('metal', BRASS, [[0, 1.33], [0.09, 1.36], [0.066, 1.45], [0.13, 1.53], [0.12, 1.76], [0.2, 1.8]], {}, 15);
+  for (const side of [-1, 1]) {
+    const path = new THREE.CatmullRomCurve3([[0, 1.53], [0.26, 1.44], [1, 1.38], [1.32, 1.18], [1.24, 0.94], [1.11, 1.04]].map(([x, y]) => new THREE.Vector3(x * side, y, 0)));
+    k.add('metal', BRASS, new THREE.TubeGeometry(path, 18, 0.048, 6, false));
+    k.turned('metal', BRASS, [[0, 0.91], [0.064, 1], [0.055, 1.23], [0.081, 1.29], [0.041, 1.36]], { x: side * 1.36 }, 10);
+    k.ball('metal', BRASS, 0.106, { x: side * 1.36, y: 1.44 }, 10);
+  }
 
   // Sofas, plants, the way in.
   for (const { x, z } of SOFAS) sofa(k.from(x, 0, z, Math.PI));
-  PLANTS.forEach(([x, z], i) => plant(k.from(x, 0, z), i * 1.3));
+  PLANTS.forEach(([x, z], i) => {
+    plant(k.from(x, 0, z), i * 1.3);
+    palm(k, i * 1.3, i < 4 ? 2.35 : 1.76);
+  });
+  velvet(k.from(-8.6, 0, -12.43), 7.5, 4.46, 1.38);
+  velvet(k.from(7.2, 0, -12.43), 5.3, 4.46, 1.33);
+  velvet(k.from(0, 0, HALF_Z - 0.44, Math.PI), 7.6, 4.33, 1.72);
   doors(calm.from(0, 0, HALF_Z, Math.PI));
   // On the long walls: pictures between the lamps, and a drape in the corner by Mines.
   const hung: THREE.BufferGeometry[] = [];
   for (const [which, x, z, ry, at] of [[2, 0, HALF_Z, Math.PI, 14], [0, 0, HALF_Z, Math.PI, -14], [0, HALF_X, 0, -Math.PI / 2, -9], [1, HALF_X, 0, -Math.PI / 2, 7]] as const) {
     hung.push(framed(calm.from(x, 0, z, ry), which, at, 2.75).applyMatrix4(new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z)));
+  }
+  for (const [which, x, y, h, angle] of [[2, -14.1, 2.83, 1.88, -0.13], [0, -15.38, 3.49, 0.67, 0.11], [1, -12.92, 2.32, 0.74, 0.09], [2, 4.28, 2.95, 1.16, 0.12]]) {
+    hung.push(framed(k.from(0, 0, -HALF_Z), which, x, y, h, angle).translate(0, 0, -HALF_Z));
   }
   root.add(new THREE.Mesh(mergeGeometries(hung), new THREE.MeshStandardMaterial({ map: art.posters(), roughness: 0.8 })));
   curtain(calm.from(-HALF_X, 0, 9, Math.PI / 2), 2.9, 3.7);
@@ -153,6 +183,6 @@ export function buildCasino(weak: boolean, scenes: Scene[]): THREE.Group {
   lit.renderOrder = -1;
   root.add(lit);
   root.name = 'casino';
-  root.add(k.build(false), calm.build(false));
+  root.add(k.build(false));
   return root;
 }

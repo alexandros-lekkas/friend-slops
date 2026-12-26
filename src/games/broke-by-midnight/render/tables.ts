@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit } from '../party/kit';
+import { Kit, detail } from '../party/kit';
 import type { Body } from '../party/types';
 import type { Bet, Event, World } from '../sim/world';
 import { PLACES, SEAT_ANGLES, type Kind } from '../sim/room';
@@ -44,7 +44,7 @@ export class Tables {
   private cell: THREE.InstancedBufferAttribute;
 
   constructor() {
-    this.chips = new THREE.InstancedMesh(prints.chip(0.052, 0.018, fine(24, 12)), prints.chipMaterial(), CHIPS);
+    this.chips = new THREE.InstancedMesh(prints.chip(0.052, 0.018, fine(16, 12)), prints.chipMaterial(), CHIPS);
     this.chips.setColorAt(0, new THREE.Color());
     const card = prints.card();
     this.cell = new THREE.InstancedBufferAttribute(new Float32Array(CARDS * 3), 3);
@@ -58,7 +58,11 @@ export class Tables {
     const kinds = new Map<Kind, number[]>();
     PLACES.forEach((p, i) => kinds.set(p.kind, [...(kinds.get(p.kind) ?? []), i]));
     for (const [kind, ids] of kinds) {
+      // The runners in the horse race, the fish and the small machines are miniature even from a seat.
+      const low = detail.low;
+      if (['horses', 'shark', 'slots', 'mines', 'wheel'].includes(kind)) detail.low = true;
       const scene = scenes[kind](this, ids);
+      detail.low = low;
       this.list.push(scene);
       this.byKind.set(kind, scene);
     }

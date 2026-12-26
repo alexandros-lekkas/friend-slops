@@ -1,6 +1,7 @@
 /** What the room is fitted with: panelling, lamps, sofas, plants and the doors. */
 import * as THREE from 'three';
 import { detail, type Kit } from '../party/kit';
+import { fabric as sheet, frond, drape, swag } from './finery';
 import { board, crease, pane } from './deco';
 
 export const WALNUT = 0x5a3a24, DEEP = 0x3a2418, BRASS = 0xd9a24a, HIDE = 0x74172c, IVORY = 0xf3e6c8;
@@ -8,24 +9,7 @@ export const WALNUT = 0x5a3a24, DEEP = 0x3a2418, BRASS = 0xd9a24a, HIDE = 0x7417
 /** How finely to bend something: weak phones get the second number. */
 export const fine = (full: number, low: number) => detail.low ? low : full;
 
-/** A sheet bent into shape: `at` gives the point for every (u, v) from 0 to 1. */
-export function sheet(nu: number, nv: number, at: (u: number, v: number) => [number, number, number], both = false): THREE.BufferGeometry {
-  const pos: number[] = [], index: number[] = [];
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...at(i / nu, j / nv));
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-    const a = j * (nu + 1) + i, b = a + nu + 1;
-    index.push(a, a + 1, b, a + 1, b + 1, b);
-  }
-  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setIndex(index);
-  g.computeVertexNormals();
-  if (!both) return g;
-  // The back is the same sheet turned inside out.
-  const n = pos.length / 3, nor = [...g.attributes.normal.array];
-  return new THREE.BufferGeometry()
-    .setAttribute('position', new THREE.Float32BufferAttribute([...pos, ...pos], 3))
-    .setAttribute('normal', new THREE.Float32BufferAttribute([...nor, ...nor.map((x) => -x)], 3))
-    .setIndex([...index, ...index.map((_, i) => index[i - (i % 3) + [0, 2, 1][i % 3]] + n)]);
-}
+export { sheet };
 
 /** A stuffed cushion: round edges and a top that swells by `crown`. */
 export function cushion(w: number, h: number, d: number, r = 0.07, crown = 0.05, inner = 4, edge = 2): THREE.BufferGeometry {
@@ -141,6 +125,30 @@ export function plant(k: Kit, turn = 0): void {
   });
 }
 
+export function palm(k: Kit, seed: number, tall: number): void {
+  for (let i = 0; i < 7; i++) {
+    const a = seed + i * 2.4, r = 0.1 + 0.048 * i, h = tall - 0.16 * i;
+    const x = Math.sin(a) * r, z = Math.cos(a) * r;
+    k.tube('matte', 0x607632, 0.014, 0.032, Math.hypot(h, r), { x: x / 2, y: 0.46 + h / 2, z: z / 2, ry: a, rx: Math.atan2(r, h) }, 6);
+    k.add('matte', [0x759d39, 0x477938, 0x98b743, 0x679041][i % 4], frond(a).rotateX(-0.74 + 0.16 * i).rotateY(a), { x, y: 0.45 + h, z });
+  }
+}
+
+/** Drapes framing the machines, with their own pulls. The space in the middle stays clear for play. */
+export function velvet(k: Kit, span: number, h: number, width: number): void {
+  for (const side of [-1, 1]) {
+    const x = side * span / 2;
+    k.add('felt', 0x89132c, drape(side, width, h, detail.low), { x });
+    k.add('felt', 0x751027, swag(width * 1.26, 0.72, detail.low), { x: x - side * width * 0.52, y: h, z: 0.22 });
+    const grip = x - side * width * 0.15;
+    k.tube('metal', BRASS, 0.033, 0.033, width * 0.56, { x: grip, y: h / 3, z: 0.18, rz: Math.PI / 2 + side * 0.29 }, 7);
+    k.tube('metal', BRASS, 0.025, 0.025, 0.28, { x: grip, y: h / 3 - 0.13, z: 0.2 }, 6);
+    k.turned('metal', BRASS, [[0.106, -0.5], [0.05, -0.29], [0.08, -0.235], [0, -0.16]], { x: grip, y: h / 3, z: 0.2 }, 9);
+  }
+  k.box('wood', WALNUT, span + 0.42, 0.16, 0.42, { y: h, z: 0.08 }, 0);
+  k.box('metal', BRASS, span + 0.5, 0.04, 0.47, { y: h + 0.05, z: 0.1 }, 0);
+}
+
 /** The way in: padded doors in a stepped surround. */
 export function doors(k: Kit): void {
   k.box('wood', DEEP, 4.3, 3.02, 0.2, { y: 1.51, z: 0.1 }, 0.02);
@@ -177,11 +185,11 @@ export function curtain(k: Kit, w: number, h: number): void {
 }
 
 /** A framed picture from the sheet of posters. Gives back the picture's own plane, to be merged. */
-export function framed(k: Kit, which: number, x: number, y: number, h = 1.7): THREE.BufferGeometry {
+export function framed(k: Kit, which: number, x: number, y: number, h = 1.7, rz = 0): THREE.BufferGeometry {
   const w = h * 0.75;
-  k.box('metal', BRASS, w + 0.2, h + 0.2, 0.05, { x, y, z: 0.03 }, 0);
-  k.box('wood', DEEP, w + 0.12, h + 0.12, 0.02, { x, y, z: 0.06 }, 0);
+  k.box('metal', BRASS, w + 0.2, h + 0.2, 0.05, { x, y, z: 0.03, rz }, 0);
+  k.box('wood', DEEP, w + 0.12, h + 0.12, 0.02, { x, y, z: 0.06, rz }, 0);
   const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
   for (let i = 0; i < 4; i++) uv.setX(i, (which + uv.getX(i)) / 3);
-  return g.translate(x, y, 0.075);
+  return g.rotateZ(rz).translate(x, y, 0.075);
 }

@@ -8,10 +8,12 @@ import { lightRoom } from './baked';
 import { detail, paint } from '../party/kit';
 import type { Session } from '../party/session';
 import type { Body } from '../party/types';
-import { standings, type Act, type Event, type World } from '../sim/world';
+import { DAY, standings, type Act, type Event, type World } from '../sim/world';
 import { PLACES } from '../sim/room';
 import { frameTable } from './framing';
 import * as art from './art';
+import { watch } from './watch';
+import { haze } from './haze';
 import { buildCasino } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
@@ -31,6 +33,7 @@ import { options } from '../options';
 
 interface Coin { p: THREE.Vector3; v: THREE.Vector3; r: number; life: number; color: number; size: number }
 const COINS = 420;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
   readonly renderer: THREE.WebGLRenderer;
@@ -47,6 +50,8 @@ export class View {
   private effects = new Effects(this.scene);
   private tonight = new Tonight();
   private stage?: Stage;
+  private clock = watch();
+  private mist: ReturnType<typeof haze>;
   private crown = new Crown();
   private regulars: Regulars;
   private ring = { shape: new THREE.TorusGeometry(0.09, 0.02, 8, 24), paint: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6dff9a).multiplyScalar(1.8) }) };
@@ -74,9 +79,11 @@ export class View {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.12;
     this.scene.background = new THREE.Color(0x0a0508);
-    this.scene.fog = new THREE.FogExp2(0x1c0a10, 0.017);
+    this.scene.fog = new THREE.FogExp2(0x3c2433, 0.021);
     this.hemi = light(this.scene, r, weak);
-    this.scene.add(buildCasino(weak, this.tables.list), this.tables.root, this.tables.sideRoot, this.camera);
+    this.mist = haze(weak);
+    this.clock.root.position.set(0, 3.53, 2.55);
+    this.scene.add(this.mist.root, this.clock.root, buildCasino(weak, this.tables.list), this.tables.root, this.tables.sideRoot, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak)).root);
     this.camera.add((this.hands = new OwnHands(weak)));
 
@@ -92,6 +99,7 @@ export class View {
     }
 
     this.coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.014, 12), new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.75, emissive: 0x332200 }), COINS);
+    this.coinMesh.count = 0;
     this.coinMesh.setColorAt(0, new THREE.Color());
     this.coinMesh.frustumCulled = false;
     this.scene.add(this.coinMesh);
@@ -246,6 +254,11 @@ export class View {
       this.hands.visible = false;
       if (cast) (this.stage ??= new Stage(this.scene, this.weak)).frame(dt, cast, this.camera, this.mouse);
     }
+    if (!calm.matches) this.mist.time.value += dt;
+    const time = w?.clock ?? this.mist.time.value;
+    // One minute on the wall for each minute on the HUD. In the lobby it is always five to.
+    const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
+    this.clock.tick(left * 60, time);
     this.staffFrame(dt, w, session?.poses);
     this.crown.wear(w && !cast ? this.richest(w) : undefined);
     const seat = w?.players[session!.me]?.at ?? -1;

@@ -24,9 +24,12 @@ export const LAMPS: Lamp[] = [
   down(JACK.x, 3.5, JACK.z - 0.4, 2.2, 0.6, 230, 0xffd3a0, 100),
   down(POKER.x, 3, POKER.z - 0.4, 2.2, 0.6, 200, 0xffd3a0, 105),
   // The chandeliers light the two front tables and the clock on the carpet between them.
-  ...[-4, 4].map((x): Lamp => ({ at: [x, 4.05, 5.2], size: [0.9, 0.9], color: 0xffbe78, power: 130 })),
+  ...[-4, 4].map((x): Lamp => ({ at: [x, 4.05, 5.2], size: [0.9, 0.9], color: 0xffac60, power: 157 })),
   down(CRAPS.x, 3.7, CRAPS.z - 0.4, 1.4, 1, 130, 0xffd3a0, 90),
   down(HILO.x, 3.7, HILO.z - 0.4, 1.4, 1, 130, 0xffd3a0, 90),
+  // Brass surround of the watch, and the folds on either side of the tank.
+  { at: [0, 4.65, 3.8], to: [0, 3.6, 2.55], size: [1.8, 0.6], wide: 94, color: 0xffb569, power: 32 },
+  ...[-13.8, -5.35, 4.8].map((x): Lamp => ({ at: [x, 4.16, -10.7], to: [x, 2.3, -12.7], size: [1.3, 0.48], wide: 84, color: 0xffc777, power: 43 })),
   // The machines glow in their own colours.
   ...SLOT_Z.map((z): Lamp => ({ at: [-15.9, 1.75, z], to: [-12.5, 0.4, z], size: [0.9, 1], wide: 150, color: 0xff5a5a, power: 16 })),
   ...MINES_Z.map((z): Lamp => ({ at: [-15.9, 1.6, z], to: [-12.5, 0.4, z], size: [0.9, 0.9], wide: 150, color: 0x6affa8, power: 9 })),
@@ -34,7 +37,7 @@ export const LAMPS: Lamp[] = [
   { at: [PLINKO.x, 2.2, PLINKO.z + 1], to: [PLINKO.x, 0.8, PLINKO.z + 6], size: [3.6, 2.4], wide: 150, color: 0x8a6aff, power: 60 },
   { at: [ROCKET.x, 1.8, ROCKET.z + 1.5], to: [ROCKET.x, 0, ROCKET.z + 4], size: [1.4, 1.6], wide: 160, color: 0xff7a32, power: 34 },
   // The tank throws its water light over the desk and the floor before it.
-  { at: [SHARK.x, 2.5, -HALF_Z + 0.75], to: [SHARK.x, 1, -4], size: [5, 1.9], wide: 150, color: 0x3fd4dc, power: 95 },
+  { at: [SHARK.x, 2.5, -HALF_Z + 0.75], to: [SHARK.x, 1, -4], size: [5, 1.9], wide: 150, color: 0x3fd4dc, power: 142 },
   down(SHARK.x, 4, SHARK.z + 0.2, 1.2, 0.6, 34, 0xffd09a, 80),
   // The bar.
   ...[12.3, 14.4, 16.5].map((x) => down(x, 2.28, BAR.z + 0.1, 0.4, 0.4, 62, 0xffc080, 130)),
@@ -58,5 +61,5 @@ export const LAMPS: Lamp[] = [
   { at: [-15.8, 4.2, 9.2], to: [-18, 1.6, 9.2], size: [0.4, 2], wide: 80, color: 0xffc890, power: 36 },
   // Where people come in, and a little everywhere, so nobody walks in the dark.
   down(0, 4.4, 9.6, 2.4, 1.6, 90, 0xffcf98, 100),
-  down(0, 5.2, 0, 32, 22, 640, 0xffdcc4, 170),
+  down(0, 5.2, 0, 32, 22, 445, 0xeecbd1, 170),
 ];
