@@ -4,7 +4,7 @@ import { C, hash, swell, frac } from './row';
 
 const { abs, floor, sin } = Math;
 
-/** `rail`: both fists on a rail. `up`: arms up beside the hat. `hide`: a hand over the eyes. `drink`: a glass, sipped now and then. `cards`: a fan of cards, looked at. `owed`: a palm held out for money. */
+/** `rail`: both fists on a rail. `up`: arms up beside the hat. `hide`: a hand over the eyes. `drink`: a glass, sipped now and then. `cards`: two hole cards in the left hand. `owed`: a palm held out for money. */
 export type Hold = 'rail' | 'up' | 'hide' | 'drink' | 'cards' | 'owed';
 
 /** `high` and `ahead` are where the top of the rail is, from the feet. */
@@ -54,12 +54,13 @@ function drinking(b: Posing, now: number, own: number, high: number, ahead: numb
 }
 function reading(b: Posing, now: number, own: number): void {
   const { size, f } = b, u = frac(now / 7.3 + own * 11) * 7.3;
-  // Closer for a moment, then down again with a look round the table.
-  const near = swell(u, 0.4, 0.8, 2.6, 3.2), over = swell(u, 3.5, 3.8, 5, 5.4), sort = swell(u, 1.2, 1.35, 1.6, 1.8);
-  b.add(C.cp, 0.05 + 0.05 * near); b.add(C.np, 0.3 + 0.06 * near - 0.32 * over); b.add(C.nw, 0.5 * over * sin(u * 2.4)); b.add(C.nr, 0.06 * near * (own > 0.5 ? 1 : -1));
-  const y = f.waist + (0.235 + 0.05 * near - 0.04 * over) * size, z = (0.31 - 0.03 * near) * size;
-  b.hand(0, 0.075 * size, y, z); b.lay(0, 1, -0.75, 0.75, 1.1); b.grip(0, 0.7); b.elbow(0, 0.7);
-  b.hand(1, (-0.075 - 0.02 * sort) * size, y + 0.03 * sort * size, z); b.lay(1, 1, -0.75, 0.75, 1.1); b.grip(1, 0.7 - 0.3 * sort); b.elbow(1, 0.7);
+  // Raise the pair for a peek, leaving the betting hand free. Look over the top of
+  // the cards between peeks, even under the widest brim.
+  const near = swell(u, 0.4, 0.95, 2.15, 2.85), over = swell(u, 3.5, 3.8, 5, 5.4);
+  b.add(C.cp, 0.015 + 0.04 * near); b.add(C.np, 0.025 + 0.09 * near - 0.055 * over);
+  b.add(C.nw, 0.16 * near + 0.5 * over * sin(u * 2.4)); b.add(C.nr, 0.05 * near);
+  b.hand(0, (0.18 - 0.045 * near) * size, f.waist + (0.195 + 0.12 * near) * size, (0.375 - 0.046 * near) * size);
+  b.lay(0, 1, -0.62 - 0.28 * near, 0.47, 1.18); b.grip(0, 0.74); b.elbow(0, 0.65);
 }
 /** Bent over somebody, a palm out, and he has time. Now and then the fingers ask again. */
 function waiting(b: Posing, now: number, own: number): void {

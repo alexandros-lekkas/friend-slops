@@ -167,18 +167,17 @@ export function dealing(b: Posing, h: House, high: number, ahead: number): void 
   b.palm(1, lerp(0.05, to, out) * size, y + 0.02 + 0.05 * sin(PI * clamp(u * 1.6, 0, 1)), ahead + lerp(0.13, 0.31, out), d, lerp(0.1, -0.15, out), lerp(0.7, -to * 0.8, out)); b.grip(1, lerp(0.8, 0.1, step(0.4, 0.55, u)), d);
 }
 
-/** The shark counts, taps his ring and waits. */
-export function lending(b: Posing, now: number, high: number, ahead: number, near: number): void {
-  const { size } = b;
-  const y = high + 0.035 * size;
-  b.add(C.hp, -0.03 + 0.09 * near); b.add(C.cp, 0.05 + 0.09 * near); b.add(C.np, 0.05 * sin(now * 0.31));
-  const u = frac(now / 7) * 7;
-  // Fingers together, or one hand tapping.
-  const steeple = swell(u, 0.2, 1, 3.4, 4.2);
-  for (const s of [0, 1]) {
-    const k = s ? -1 : 1;
-    b.palm(s, k * lerp(0.27, 0.05, steeple) * size, y + 0.035 * steeple, ahead + 0.12 * size, 1, 0, lerp(0.35, 0.75, steeple), 0.35 * steeple);
-    b.elbow(s, 1.1); b.grip(s, lerp(0.2, 0.55, steeple));
+/** He owns the room. One signet taps, the other hand stays planted on the desk. */
+export function lending(b: Posing, now: number, near: number): void {
+  // His seat is 12 cm below the floor origin and he stands twice as tall.
+  const desk = (0.92 + 0.12) / 2;
+  b.add(C.hp, 0.045 + 0.04 * near); b.add(C.cp, 0.075 + 0.05 * near);
+  b.add(C.np, 0.04 * sin(now * 0.31));
+  const u = frac(now / 5) * 5;
+  const tap = swell(u, 1, 1.15, 1.18, 1.29) + swell(u, 1.36, 1.48, 1.5, 1.6);
+  for (const i of [0, 1]) {
+    const lift = i * tap;
+    b.palm(i, (i ? -1 : 1) * 0.185, desk + 0.077 + 0.022 * lift, 0.295, 1, -0.18 * lift, 0.32);
+    b.elbow(i, 1.15); b.grip(i, 0.16 + 0.22 * lift);
   }
-  b.grip(1, 0.12 + 0.3 * max(0, sin(u * 13)), swell(u, 4.6, 4.8, 6.2, 6.5));
 }

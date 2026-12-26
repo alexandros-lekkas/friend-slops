@@ -1,5 +1,6 @@
 /** Things people do once: a shove, a throw, a bet, being glad or sorry. `t` is seconds since it began, `lead` the hand they use. */
 import { clapping, GLAD, SORRY } from './luck';
+import type { Rest } from './seats';
 import type { Manner } from './manners';
 import type { Posing } from './posing';
 import { beat, C, step, swell } from './row';
@@ -7,7 +8,7 @@ import { beat, C, step, swell } from './row';
 const { PI, sin } = Math;
 
 export type Act = 'shove' | 'throw' | 'roll' | 'bet' | 'cheer' | 'win' | 'sulk' | 'shrug' | 'clap' | 'hit';
-export interface Doing { t: number; seated: boolean; lead: number; own: number; /** Hands have something to lie on. */ table: boolean; manner: Manner }
+export interface Doing { t: number; seated: boolean; lead: number; own: number; /** Hands have something to lie on. */ table?: Rest; manner: Manner }
 
 /** Seconds each of them takes. */
 export const LASTS: Record<Act, number> = { shove: 0.62, throw: 0.85, roll: 0.95, bet: 0.85, cheer: 1.6, win: 2.8, sulk: 2.85, shrug: 1.15, clap: 2.25, hit: 0.5 };
@@ -65,7 +66,15 @@ export const ACTS: Record<Act, (b: Posing, d: Doing) => void> = {
     const { size, w } = b, side = lead ? -1 : 1, load = swell(t, 0, 0.12, 0.14, 0.26), k = swell(t, 0.12, 0.3, 0.44, 0.85);
     b.add(C.hp, -0.05 * load + 0.17 * k); b.add(C.cp, -0.05 * load + 0.17 * k); b.add(C.cw, side * (0.14 * load - 0.3 * k)); b.add(C.np, 0.1 * k);
     if (!b.phase) return;
-    const [out, up, on] = table ? [0.1, 0.05, 0.22] : [0.1, seated ? 0.22 : 0.3, 0.36];
+    // A bet starts from the cards or the rail, but it always comes down to the felt.
+    if (table) {
+      b.palm(lead, side * 0.21, table.high + 0.13, 0.28, load, 0.08, 0.15);
+      const lift = 0.09 * step(0.34, 0.18, t);
+      b.palm(lead, side * 0.18, table.high + 0.075 + lift, table.ahead + 0.09, k, 0.1, 0.1);
+      b.grip(lead, 0.95 - 0.85 * step(0.32, 0.4, t), Math.max(load, k));
+      return;
+    }
+    const [out, up, on] = [0.1, seated ? 0.22 : 0.3, 0.36];
     const h = C.wrist + lead * 3;
     b.hand(lead, side * 0.14 * size, w[h + 1] + 0.07 * size, w[h + 2] - 0.09 * size, load);
     b.hand(lead, side * out * size, w[h + 1] + (up + 0.07 * sin(PI * step(0.1, 0.55, t))) * size, w[h + 2] + on * size, k);
