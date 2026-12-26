@@ -75,33 +75,8 @@ function* floor(): Generator<THREE.Mesh> {
   yield made(ways, false);
 }
 
-/** Keep the moving pieces in the same draw as the rest. The toys only know how to bend each one. */
-function swaying(parts: Geo[], spots: Sprig[], into: Sway[]) {
-  const mesh = made(parts), pos = mesh.geometry.getAttribute('position');
-  let first = 0, i = 0;
-  for (const spot of spots) {
-    while (i < spot.start) first += parts[i++].attributes.position.count;
-    const start = first;
-    while (i < spot.end) first += parts[i++].attributes.position.count;
-    const end = first, rest = pos.array.slice(3 * start, 3 * end);
-    let bent = false;
-    into.push({ x: spot.x, z: spot.z, bend(dx, dy, dz) {
-      if (!bent && !dx && !dy && !dz) return;
-      bent = !!(dx || dy || dz);
-      for (let j = start, k = 0; j < end; j++, k += 3) {
-        const h = rest[k + 1] - spot.y;
-        pos.setXYZ(j, rest[k] + h * dx, rest[k + 1] + h * dy, rest[k + 2] + h * dz);
-      }
-      pos.needsUpdate = true;
-    } });
-  }
-  return mesh;
-}
-type Sprig = THREE.Vector3 & { start: number; end: number };
-
 /** Round trees, hedges and flowers on the lawns, off every way. */
-function garden(flowers: Sway[]): THREE.Mesh {
-  const spots: Sprig[] = [];
+function garden(flowers: Sway[]): THREE.Group {
   const parts: Geo[] = [];
   const clear = (x: number, z: number, room: number) => GATES.every((g) => { const a = Math.atan2(x, -z) - g.turn, r = hypot(x, z); return cos(a) < 0 || Math.abs(sin(a) * r) > room; }) && !(z > 0 && Math.abs(x) < room);
   for (const [turn, scale] of TREES) {
@@ -109,15 +84,35 @@ function garden(flowers: Sway[]): THREE.Mesh {
     parts.push(part(tube(0.16 * scale, 0.22 * scale, 1.5 * scale, 10), '#a8683c', [x, 0.75 * scale, z]), part(ball(1.02 * scale, 22), g, [x, 2.2 * scale, z]), part(ball(0.72 * scale, 18), g, [x, 3.15 * scale, z]));
     for (let i = 0; i < 6; i++) { const a = i * 2.4 + turn; parts.push(part(ball(0.12 * scale, 8), i % 2 ? RED : GOLD, [x + sin(a) * 0.98 * scale, (1.9 + (i % 3) * 0.32) * scale, z + cos(a) * 0.98 * scale])); }
   }
+  // One matrix per sprig. A dance never uploads the trees or rewrites petals vertex by vertex.
+  const sprig = mergeGeometries([
+    part(tube(0.012, 0.02, 0.2, 5), '#407733', [0, 0.1, 0]),
+    part(ball(0.05, 6), '#ffad31', [0, 0.23, 0]),
+    ...[0, 1, 2, 3, 4].map(n => part(ball(0.06, 6), '#fff3d4', [sin(n * 1.257) * 0.075, 0.215, cos(n * 1.257) * 0.075], undefined, [1, 0.45, 1])),
+  ]);
+  const bed = new THREE.InstancedMesh(sprig, toy, 90), matrix = new THREE.Matrix4();
+  bed.castShadow = bed.receiveShadow = true;
+  bed.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   for (let i = 0; i < 90; i++) {
     const a = rand(i + 5) * PI * 2, r = FLOOR + 2 + rand(i + 400) * (RADIUS - FLOOR - 3.4), [x, z] = [sin(a) * r, cos(a) * r];
     if (!clear(x, z, 2.1)) continue;
-    const start = parts.length;
-    const c = [WHITE, '#ff8fb8', GOLD, '#9ad4ff'][i % 4];
-    parts.push(part(tube(0.015, 0.02, 0.2, 5), '#2f8a34', [x, 0.1, z]), part(ball(0.05, 6), GOLD === c ? RED : GOLD, [x, 0.23, z]), ...[0, 1, 2, 3, 4].map((n) => part(ball(0.055, 6), c, [x + sin(n * 1.257) * 0.075, 0.215, z + cos(n * 1.257) * 0.075], undefined, [1, 0.5, 1])));
-    spots.push(Object.assign(new THREE.Vector3(x, 0, z), { start, end: parts.length }));
+    const j = flowers.length, scale = 0.87 + rand(i + 8) * 0.53;
+    bed.setColorAt(j, new THREE.Color([WHITE, '#ff997c', '#ffc362', '#ffe4cd'][i % 4]));
+    let bent = true;
+    const bend = (dx: number, dy: number, dz: number) => {
+      if (!bent && !dx && !dy && !dz) return;
+      bent = !!(dx || dy || dz);
+      matrix.makeScale(scale, scale * (1 + dy), scale).setPosition(x, 0, z);
+      matrix.elements[4] = dx * scale;
+      matrix.elements[6] = dz * scale;
+      bed.setMatrixAt(j, matrix);
+      bed.instanceMatrix.needsUpdate = true;
+    };
+    bend(0, 0, 0);
+    flowers.push({ x, z, bend });
   }
-  return swaying(parts, spots, flowers);
+  bed.count = flowers.length;
+  return new THREE.Group().add(made(parts), bed);
 }
 const TREES: [turn: number, scale: number][] = [[-0.45, 1.05], [0.45, 0.9], [1.1, 1.1], [1.32, 0.85], [2.2, 1.1], [2.5, 0.85], [2.75, 1], [-2.2, 1], [-2.46, 1.15], [-2.75, 0.85]];
 
