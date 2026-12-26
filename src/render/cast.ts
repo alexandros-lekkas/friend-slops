@@ -22,9 +22,8 @@ const { abs, atan2, cos, hypot, max } = Math;
 
 // --- The body everybody has ------------------------------------------------------------------------------------
 
-/** Sculpted a little smaller than life; `SIZE` makes the top of a bald head come to 1.58 m. */
-const SIZE = 1.08;
-const BUILD = { tall: SIZE, slim: SIZE, head: SIZE };
+/** Compact shoulders and a large head, with the crown still near 1.58 m. */
+const BUILD = { tall: 1.02, slim: 1.08, head: 1.22 };
 export const BASE: Frame = { hip: [0.086, 0.55, 0], knee: [0.094, 0.335, 0.004], ankle: [0.1, 0.085, 0], shoulder: [0.152, 0.912, 0], elbow: [0.23, 0.738, 0], hand: [0.274, 0.524, 0.03], waist: 0.665, neck: 1.02 };
 const [HEAD_Y, HEAD_R] = [1.24, 0.222];
 export const SKULL = ball(HEAD_Y, HEAD_R);
@@ -412,7 +411,7 @@ export const WEARS = Object.keys(CLOTHES) as Wear[];
 export const wearing = (wear: Wear, look: number): string => `${wear}${((look % PEOPLE.length) + PEOPLE.length) % PEOPLE.length}`;
 /** The files such a name is made of. */
 function pattern(wear: Wear, look: number): string {
-  return wear === 'island' || wear === 'plaza' ? wear : wear + cuts[wear](look);
+  return wear in cuts ? wear + cuts[wear as keyof typeof cuts](look) : wear;
 }
 export function filesOf(key: string): { wear: Wear; clothes: string; uses: number; head: string; heads: number; who: Someone } | undefined {
   const [, wear, n] = /^([a-z]+)(\d+)$/.exec(key) ?? [];
@@ -448,8 +447,8 @@ export function castOutfit(key: string): Outfit | undefined {
   }
   const cut = patterns.get(key);
   if (cut) {
-    const { parts, paint } = CLOTHES[cut.wear](marks, PEOPLE[cut.look].print, cut.look);
-    return { ...plain, most: cut.wear in cuts ? 13500 : 34000, paint, parts: [...parts, { color: WHITE, ghost: true, on: 'head', shape: SKULL }] };
+    const { parts, paint, ...cutDetails } = CLOTHES[cut.wear](marks, PEOPLE[cut.look].print, cut.look);
+    return { ...plain, ...cutDetails, most: cut.wear in cuts ? 13500 : 34000, paint, parts: [...parts, { color: WHITE, ghost: true, on: 'head', shape: SKULL }] };
   }
   const files = filesOf(key);
   if (!files) return undefined;

@@ -151,7 +151,7 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
     if (cut === 'shark') add(BRASS, tube([[0, 0.741, 0.17, 0.012], [0.055, 0.644, 0.169, 0.012], [0.126, 0.68, 0.121, 0.012], [0.16, 0.739, 0.076, 0.012]]), 'body', 'metal');
   }
   parts.push(...hat(cut, main));
-  return { parts, paint(c: Brush, back: boolean) {
+  return { parts, skirted: dress, paint(c: Brush, back: boolean) {
     rect(c, coat, -1, 0, 1, RAISED);
     rect(c, trousersColor, -1, RAISED, 1, 2);
     if (cut === 'plaid' || cut === 'shark' || cut === 'boater') {
