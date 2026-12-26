@@ -189,3 +189,21 @@ it('the musket of the last match is out of the hands when it ends, is left, and 
   void roles[0].onclick();
   expect(controls.armed).toBe(false);
 });
+
+vi.mock('../src/games/broke-by-midnight/entrance', () => ({ Casino: class {
+  match?: object;
+  receive() { this.match = {}; }
+  hide() { this.match = undefined; }
+} }));
+
+it('protects another game from automatic reloads until the room closes', async () => {
+  await press('host'); await press('make');
+  const room = now.rooms.at(-1);
+  room.hosting = false;
+  room.on.gate('host', { t: 'come', round: 7, seat: 1 });
+  await soon();
+  const { busy } = await import('../src/net/newpage');
+  expect([busy.now(), busy.soon()]).toEqual([true, true]);
+  room.on.closed('The host left');
+  expect([busy.now(), busy.soon()]).toEqual([false, false]);
+});

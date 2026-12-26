@@ -17,6 +17,8 @@ class Friend {
   constructor(net: FakeNet, i: number, key = 'key-' + i) {
     const name = 'Player ' + i;
     this.room = new Lobby('FRIEND', !i, { name, look: i }, {
+      gatePlaying: () => !!this.match,
+      waiting: () => this.match?.end(),
       members: () => this.match?.members(),
       start: () => { throw new Error('The island started'); },
       closed: () => { this.session = undefined; },
@@ -133,4 +135,18 @@ it('restores a returning key on a different peer without giving it a new purse',
   advance(host);
   expect(back.session?.me).toBe(1);
   expect(back.session?.world.players[1].cash).toBe(123);
+});
+
+it('can hand on the plaza without handing on private casino state', () => {
+  const net = new FakeNet();
+  const host = new Friend(net, 0), guest = new Friend(net, 1);
+  advance(host);
+  host.open().start();
+  advance(host);
+  expect(host.room.pack()).toBeDefined();
+  expect(JSON.parse(host.room.pack()!).match).toBeUndefined();
+  host.room.close('', true);
+  advance(guest);
+  expect(guest.back).toBe(1);
+  expect(guest.session).toBeUndefined();
 });

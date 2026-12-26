@@ -211,8 +211,9 @@ const map = () => (params.has('test') && params.has('map') ? Number(params.get('
 const crowd = () => (params.has('test') && params.has('players') ? Math.min(8, Number(params.get('players')) || 5) : 5);
 
 const studio = { still: false };
-busy.now = () => playing && !loading;
-busy.soon = () => playing || raising;
+const gatePlaying = () => !!casino?.match;
+busy.now = () => gatePlaying() || (playing && !loading);
+busy.soon = () => gatePlaying() || playing || raising;
 
 /** The story of each match, for the log. */
 const diary = new Diary();
@@ -996,7 +997,7 @@ function tellList(): void {
   $('listed').ariaChecked = String(listed);
   $('listed').querySelector('span')!.textContent = listed ? 'Public' : 'Code only';
   const { name, look } = member();
-  const room = mine && listed && !lobby!.shut ? { code: lobby!.code, host: name, look, people: Math.max(1, lobby!.who.length), most: MAX_PLAYERS, playing: raising || loading || (playing && !finished) } : undefined;
+  const room = mine && listed && !lobby!.shut ? { code: lobby!.code, host: name, look, people: Math.max(1, lobby!.who.length), most: MAX_PLAYERS, playing: gatePlaying() || raising || loading || (playing && !finished) } : undefined;
   if (mine) sessionStorage.setItem('listed', listed ? lobby!.code : '');
   const says = room ? JSON.stringify(room) : '';
   if (says === shown) return;
@@ -1096,6 +1097,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       $('wait').classList.remove('busy');
       $('wait').textContent = playing ? 'A match is on. You join the next one.' : 'Your friend has an older page. Ask them to reload it.';
     },
+    gatePlaying,
     gate(peer, data) {
       const room = lobby;
       if (!room || session) return;
@@ -1132,6 +1134,10 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       else if (mine) $('wait').textContent = '';
     },
     waiting() {
+      if (casino?.match) {
+        casino.end();
+        stage.plaza?.slop.say('Your host left. Back to the plaza!');
+      }
       // The results stay up until they have been read, and in a match everybody stands still.
       if ((session || !$('card').hidden) && !finished && !lobby?.awaited) showMenu('lobby');
       $('wait').textContent = 'Waiting for your friend to come back';
@@ -1179,7 +1185,7 @@ async function renew(room: Lobby): Promise<void> {
   // Right after a release the server may hand out the old page for a little longer.
   for (let n = 0; n < 12 && room === lobby; n++) {
     const script = await otherPage();
-    while (script && room === lobby && room.hosting && (session || raising)) await pause(500);
+    while (script && room === lobby && room.hosting && (session || busy.soon())) await pause(500);
     if (script && room === lobby) return goTo(script);
     await pause(5000);
   }

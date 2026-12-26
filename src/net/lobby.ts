@@ -140,6 +140,7 @@ export interface LobbyEvents {
   /** Where one of them stands between two games. */
   place?(peer: string, bytes: Uint8Array): void;
   /** Ordered game messages. Only between the current host and admitted members. */
+  gatePlaying?(): boolean;
   gate?(peer: string, data: unknown): void;
   /** The duel is off, because this one has gone. Back to the room. */
   off?(who: string): void;
@@ -570,7 +571,7 @@ export class Lobby {
     if (message.t !== 'hello' || !this.limit(peer).hello.ok()) return;
     if (message.build !== BUILD) {
       this.on.other?.(false, false);
-      return this.tell(peer, { t: 'old', playing: !!this.host });
+      return this.tell(peer, { t: 'old', playing: !!this.host || !!this.on.gatePlaying?.() });
     }
     // Who read the results with me is settled before anybody comes back: they may still be playing with somebody else.
     this.noteEnd();
@@ -832,7 +833,7 @@ export class Lobby {
   /** Everything, as it is this moment. */
   pack(): string | undefined {
     // Whoever took over on the results has no match, but the room is theirs to hand on.
-    return this.host || this.reading ? this.packed() : undefined;
+    return this.host || this.reading || (this.hosting && this.on.gatePlaying?.()) ? this.packed() : undefined;
   }
   /** The same in the waiting room too: then it is only the room. */
   private packed(): string {
