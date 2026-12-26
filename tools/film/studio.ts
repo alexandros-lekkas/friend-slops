@@ -142,9 +142,11 @@ export async function studio(rough: boolean) {
       else {
         const { x, z } = friends[0].p;
         slop.update(1 / 60, time, { x, z, yaw: 0, title: true, tall, camera }, place.out.bind(place));
-        const jump = shot.id === 'together' ? t - (tall ? 1.1 : 1.48) : -1;
-        slop.root.position.set(x - (tall ? 0.14 : 0.56), (tall ? 2.66 : 2.19) + 0.09 * Math.sin(time * 4) + Math.max(0, jump * (6.1 - 8.24 * jump)), z + 0.05);
-        if (jump > 0) slop.root.position.x += (tall ? 0.48 : 0.74) * THREE.MathUtils.smoothstep(jump, 0, 0.6);
+        const last = shot.id === 'together';
+        const jump = last ? t - (tall ? 1.28 : 1.72) : -1;
+        const float = last ? 0 : 0.09 * Math.sin(time * 4);
+        slop.root.position.set(x - (tall ? 0.14 : 0.56), (tall ? 2.66 : 2.19) + float + Math.max(0, jump * (6.8 - 9.19 * jump)), z + 0.05);
+        if (jump > 0) slop.root.position.x += (tall ? 0.52 : -0.74) * Math.sin(Math.PI * THREE.MathUtils.smoothstep(jump, 0, 0.74));
         fires.mesh.material.uniforms.time.value = time;
         built.totem.update({ belly: 14, talk: 0, bloodMoon: false, gaze: { x: 0, y: -0.35 }, maw: shot.id === 'gate' ? 1 : 0.35 }, 1 / 60, time);
       }

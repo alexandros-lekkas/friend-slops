@@ -43,8 +43,8 @@ export function music(shots) {
     const n = shot.seconds;
     switch (shot.id) {
       case 'jump':
-        tread(0.02, 0, 0.5, 73);
-        pip(0.54);
+        tread(0.11, 0, 0.5, 73);
+        pip(0.62);
         [62, 66, 73].forEach((m, i) => key(1.25 + i * 0.25, m));
         break;
       case 'gate':
@@ -74,7 +74,7 @@ export function music(shots) {
         [57, 66, 69, 74].forEach((m, i) => key(0.12 + i * 0.06, m, (i - 2) * 0.17));
         tread(0.9, 0, 0.53, 68);
         key(0.9, 38, 0, 0.31);
-        pip(n > 3 ? 2.22 : 1.84);
+        pip(n > 3 ? 2.46 : 2.02);
     }
   }
   for (let i = 0; i < mix.length; i++) mix[i] = 0.69 * Math.tanh(mix[i] * 1.72);
