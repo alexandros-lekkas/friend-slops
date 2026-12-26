@@ -1,0 +1,128 @@
+/**
+ * node tools/cutover-check.mjs URL [--dist dist] [--old] [--retry]
+ * Read the public site as a browser would. No room or log is posted. Never print a room or TURN credential.
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+
+const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+  dist: { type: 'string' }, old: { type: 'boolean' }, retry: { type: 'boolean' },
+} });
+assert.equal(positionals.length, 1, 'Give the game address, e.g. http://127.0.0.1:8787');
+const site = new URL(positionals[0]).origin;
+const name = values.old ? 'Hungry Totem' : 'Friend Slops';
+const index = (page) => /src="(\/assets\/index-[\w-]+\.js)"/.exec(page)?.[1];
+const hash = () => createHash('sha256');
+
+async function get(path, status = 200, headers = {}) {
+  const answer = await fetch(site + path, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(60000), headers });
+  assert.equal(answer.status, status, path + ' returned ' + answer.status + ', expected ' + status);
+  return answer;
+}
+const noStore = (r) => assert.match(r.headers.get('cache-control') ?? '', /no-store/);
+const safe = (path) => {
+  assert(/^\/(?!\/)[\w./-]+$/.test(path) && !path.includes('..') && !path.includes('//'), 'Unexpected asset path');
+  return path;
+};
+async function file(path) {
+  const r = await get(safe(path));
+  const type = r.headers.get('content-type') ?? '';
+  assert(!type.includes('text/html'), 'HTML instead of ' + path);
+  if (path.endsWith('.js')) assert.match(type, /javascript/);
+  if (path.endsWith('.css')) assert.match(type, /text\/css/);
+  if (path.endsWith('.wasm')) assert.match(type, /application\/wasm/);
+  if (path.startsWith('/assets/')) assert.match(r.headers.get('cache-control') ?? '', /immutable/);
+  const bytes = Buffer.from(await r.arrayBuffer());
+  assert(bytes.length, 'Empty file ' + path);
+  return bytes;
+}
+
+async function check() {
+  const home = await get('/');
+  const page = await home.text(), entry = index(page);
+  assert(page.includes('<title>' + name + '</title>') && entry, 'Wrong game or missing entry script');
+  if (values.dist) assert.equal(entry, index(readFileSync(join(values.dist, 'index.html'), 'utf8')), 'Different build');
+  for (const [header, rule] of Object.entries({
+    'content-type': /text\/html/, 'x-content-type-options': /nosniff/, 'x-frame-options': /DENY/,
+    'referrer-policy': /same-origin/, 'cross-origin-opener-policy': /same-origin/,
+    'permissions-policy': /camera=\(\)/, 'strict-transport-security': /max-age=\d+/,
+  })) assert.match(home.headers.get(header) ?? '', rule, header);
+  const policy = home.headers.get('content-security-policy') ?? '';
+  for (const part of ["default-src 'none'", "frame-ancestors 'none'", "connect-src 'self' data: wss://", "worker-src 'self' blob:"]) assert(policy.includes(part), 'Missing CSP ' + part);
+  for (const [, script] of page.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+    assert(policy.includes("'sha256-" + hash().update(script).digest('base64') + "'"), 'Inline script blocked by CSP');
+  }
+
+  // Fragments stay in the browser. A room link must still load this exact page without a redirect.
+  const invite = '/?test#ABCDE';
+  assert.equal(index(await (await get(invite)).text()), entry, 'Invite loads a different page');
+  const sw = (await file('/sw.js')).toString();
+  if (values.dist) assert(sw === readFileSync(join(values.dist, 'sw.js'), 'utf8'), 'Wrong service worker');
+  const version = /hungry-totem-\$\{"([a-f0-9]{12})"\}/.exec(sw)?.[1];
+  const files = JSON.parse(/const FILES = (\[.*?\]);/.exec(sw)?.[1] ?? '[]');
+  assert(version && files[0] === '/' && files.includes(entry) && files.includes('/playlog.js') && files.includes('/manifest.webmanifest'), 'Incomplete service worker');
+  assert(files.length < 2000 && files.length === new Set(files).size && files.some((f) => f.endsWith('.wasm')), 'Bad offline file list');
+  for (const [, path] of page.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g)) assert(files.includes(path), 'Missing offline file ' + path);
+  // Replay the build hash in vite.config.ts, including the order of the files.
+  const digest = hash();
+  let bytes = Buffer.byteLength(page), manifest;
+  for (let i = 1; i < files.length; i += 8) {
+    const batch = files.slice(i, i + 8);
+    const bodies = await Promise.all(batch.map(file));
+    for (const [j, body] of bodies.entries()) {
+      digest.update(body);
+      bytes += body.length;
+      if (batch[j] === '/manifest.webmanifest') manifest = JSON.parse(body);
+      if (batch[j] === entry) assert(body.includes('hungry-totem.aflekkas.com/15'), 'Wrong discovery ID');
+    }
+  }
+  assert.equal(digest.update(page).digest('hex').slice(0, 12), version, 'Mixed or modified assets');
+  assert.equal(manifest.name, name);
+  for (const key of ['id', 'scope', 'start_url']) assert.equal(manifest[key], '/');
+  for (const path of [...manifest.icons.map((i) => i.src), '/art/share.jpg', '/apple-touch-icon.png']) await file(path);
+  if (values.old) {
+    const clip = await get('/art/cover.mp4', 206, { range: 'bytes=0-15' });
+    assert.match(clip.headers.get('content-range') ?? '', /^bytes 0-15\/\d+$/);
+    assert.equal((await clip.arrayBuffer()).byteLength, 16);
+  } else {
+    const transfer = await get('/carry/');
+    assert(!transfer.headers.has('x-frame-options'), 'Transfer frame blocked');
+    const csp = transfer.headers.get('content-security-policy') ?? '';
+    assert(csp.includes('frame-ancestors https://friend-slops.aflekkas.com') && !csp.includes("frame-ancestors 'none'"), 'Incorrect transfer policy');
+    const script = /src="(\/assets\/carry-[\w-]+\.js)"/.exec(await transfer.text())?.[1];
+    assert(files.includes(script), 'Missing transfer script');
+    assert.match((await get('/art/cover.mp4')).headers.get('content-type') ?? '', /video\/mp4/);
+  }
+
+  const request = { 'sec-fetch-site': 'same-origin' };
+  const list = await get('/rooms?v=' + entry.split('/').pop(), 200, request);
+  noStore(list);
+  const { rooms, wait } = await list.json();
+  assert(Array.isArray(rooms) && rooms.length <= 50 && rooms.every((r) => /^[A-HJ-NP-Z]{5}$/.test(r.code) && typeof r.host === 'string' && r.most === 8 && typeof r.playing === 'boolean'), 'Invalid room list');
+  assert([5, 10, 20].includes(wait), 'Room store unavailable or over quota');
+  await get('/rooms', 403, { 'sec-fetch-site': 'cross-site' });
+  await get('/log', 405);
+  await get('/logs', 404);
+  await get('/ice', 403, { 'sec-fetch-site': 'cross-site' });
+  // A same-origin GET on the legacy Worker could consume a grant and issue a real TURN credential.
+  if (!values.old) {
+    const ice = await get('/ice', 200, request);
+    noStore(ice);
+    const { iceServers } = await ice.json();
+    assert(Array.isArray(iceServers) && !iceServers.length, 'Unexpected metered relay access');
+  }
+  console.log(name, site, entry, 'cache', version, files.length, 'files', bytes, 'bytes', rooms.length, 'rooms', 'TURN', values.old ? 'legacy (skipped)' : 'off');
+}
+
+for (let attempt = 1; ; attempt++) {
+  try { await check(); break; }
+  catch (e) {
+    if (!values.retry || attempt >= 20) throw e;
+    console.error('Attempt', attempt, e.message);
+    await sleep(6000);
+  }
+}

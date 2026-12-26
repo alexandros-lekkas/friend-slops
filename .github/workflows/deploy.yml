@@ -1,0 +1,116 @@
+# Pushes only run Check. A release starts on main by explicit request, even after secrets exist.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        description: "staging only, live for Friend Slops alone, cutover for Hungry Totem after live"
+        options: [staging, live, cutover]
+        required: true
+        default: staging
+      first_launch:
+        type: boolean
+        description: Only for the first live deployment, when Friend Slops has no previous files
+        default: false
+      previous:
+        type: string
+        description: For cutover only, the full current Hungry Totem Worker version ID
+        required: false
+permissions: { contents: read }
+concurrency: { group: release, cancel-in-progress: false }
+env:
+  STAGE: https://staging-friend-slops.aflekkas.com
+  ORIGINAL: https://hungry-totem.aflekkas.com
+  SITE: https://friend-slops.aflekkas.com
+  WRANGLER_SEND_METRICS: 'false'
+jobs:
+  staging:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 24 }
+      - name: Check the release request
+        env:
+          TARGET: ${{ inputs.target }}
+          PREVIOUS: ${{ inputs.previous }}
+          FIRST: ${{ inputs.first_launch }}
+        run: |
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          if [[ "$TARGET" == cutover ]]; then
+            [[ "$PREVIOUS" =~ ^[a-f0-9-]{36}$ ]]
+          fi
+          [[ "$FIRST" == false || "$TARGET" == live ]]
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: node deploy/keep.mjs dist "$STAGE"
+        timeout-minutes: 3
+      - run: npx wrangler deploy --env staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: node tools/cutover-check.mjs "$STAGE" --dist dist --retry
+  release:
+    needs: staging
+    if: (inputs.target == 'live' || inputs.target == 'cutover') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Require the exact staged page and its offline copy
+        run: node tools/cutover-check.mjs "$STAGE" --dist dist
+      - name: Prepare Friend Slops alone
+        if: inputs.target == 'live'
+        env:
+          FIRST: ${{ inputs.first_launch }}
+        run: |
+          if [[ "$FIRST" == true ]]; then
+            node deploy/keep.mjs dist "$SITE"
+          else
+            node deploy/keep.mjs dist "$SITE" --required
+          fi
+      - name: Require this release on Friend Slops and keep files for open Hungry Totem tabs
+        if: inputs.target == 'cutover'
+        run: |
+          node tools/cutover-check.mjs "$SITE" --dist dist
+          node deploy/keep.mjs dist "$ORIGINAL" --required
+      - name: Record the Hungry Totem rollback version
+        if: inputs.target == 'cutover'
+        env:
+          EXPECTED: ${{ inputs.previous }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler deployments status --env cutover --json > "$RUNNER_TEMP/before.json"
+          previous=$(jq -er '.versions | select(length == 1 and .[0].percentage == 100) | .[0].version_id' "$RUNNER_TEMP/before.json")
+          test "$previous" = "$EXPECTED"
+          echo "Rollback version $previous" >> "$GITHUB_STEP_SUMMARY"
+      - name: Deploy only the approved environment
+        env:
+          TARGET: ${{ inputs.target }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          npx wrangler deploy --env "$TARGET"
+      - name: Verify the version and the Worker
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          address=$SITE
+          if [[ "$TARGET" == cutover ]]; then address=$ORIGINAL; fi
+          node tools/cutover-check.mjs "$address" --dist dist --retry
+        timeout-minutes: 3
