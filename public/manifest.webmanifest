@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Friend Slop Collection",
-  "short_name": "Friend Slop",
+  "name": "Friend Slops",
+  "short_name": "Friend Slops",
   "description": "Silly games for you and your friends, all in one place.",
   "start_url": "/",
   "scope": "/",

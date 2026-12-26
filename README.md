@@ -1,4 +1,4 @@
-# Friend Slop Collection
+# Friend Slops
 
 Party games to play with your friends in the browser. Meet on a plaza, walk to a gate, play together.
 

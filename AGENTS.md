@@ -1,4 +1,4 @@
-# Friend Slop Collection
+# Friend Slops
 
 Party games for friends in the browser, in one place. Friends meet on a plaza, walk to the gate of a game, play it together and come back. Three.js, TypeScript, Vite, WebRTC through Trystero.
 
