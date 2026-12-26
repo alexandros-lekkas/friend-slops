@@ -1,7 +1,8 @@
 /** The shrine and the old casino villa. */
+import { marquee } from './casino';
 import { Clay } from '../render/clay';
 import { makeTotem } from '../render/models';
-import { CANVAS, GLOW, IRON, PLASTER, SHINGLES, STONE, WOOD_X } from '../render/patterns';
+import { IRON, STONE, WOOD_X } from '../render/patterns';
 import { GATES, LEVEL, RADIUS, along } from './layout';
 
 export function temple() {
@@ -29,79 +30,34 @@ export function lintel() {
   return mesh;
 }
 
-const timber = { color: '#563628', pattern: WOOD_X };
-const brass = { color: '#c18845', pattern: IRON };
-const curtain = { color: '#8e1e27', pattern: CANVAS };
-const lamp = { color: '#ffb248', pattern: GLOW };
-const { cos, sin, PI } = Math;
+const { sin, cos } = Math;
 
-function clock(c: Clay) {
-  c.at([0, 4.65, 1.18], [PI / 2, 0, 0], () => {
-    c.lathe([0, 0, 0], [[0.92, -0.5], [1, 0], [1, 0.21], [0.83, 0.24], [0.8, 0.18]], 28, brass);
-    c.lathe([0, 0, 0], [[0.84, 0.18], [0, 0.18]], 28, { color: '#ffdf98', pattern: PLASTER });
-    for (let i = 0; i < 12; i++) {
-      const a = i * PI / 6;
-      c.box([0.68 * sin(a), 0.2, 0.68 * cos(a)], [0.061, 0.05, i % 3 ? 0.12 : 0.19], { ...timber, turn: [0,a,0], bevel: 0.01 });
-    }
-    for (const [a, r] of [[-0.64, 0.43], [-0.27, 0.62]]) c.beam([0, 0.22, 0], [sin(a) * r, 0.22, -cos(a) * r], 0.086, 0.058, timber);
-    c.lathe([0, 0.255, 0], [[0.11, 0], [0, 0.08]], 10, brass);
-  });
-}
-
+/** The real room in miniature. Its own lamps are baked into the wood and velvet.
+ * Keep the gold doors out over the path, with an old stone quay behind them. */
 export function midnight() {
+  const gate = GATES[1], room = marquee(gate);
+  const [x, z] = along(gate.turn, RADIUS - 1.94);
+  room.position.set(x, LEVEL, z);
   const c = new Clay(157);
-  c.stones([0, -0.48, -1.6], [12.5, 1.19, 5], { size: 1.4 });
-  c.box([0, 2, -3.48], [11.9, 4.1, 0.5], { ...timber, color: '#241412' });
-  c.box([0, 0.09, -0.32], [3.65, 0.06, 3.78], curtain);
-  c.box([0, 3.56, 0], [12.28, 0.51, 1.4], timber);
+  const oak = { color: '#663525', pattern: WOOD_X }, gold = { color: '#bd8541', pattern: IRON };
   for (const s of [-1, 1]) {
-    const x = s * 3.89;
-    c.box([x, 1.8, -1.68], [4.1, 3.6, 4], { color: '#284736', pattern: PLASTER });
-    c.box([x, 2.1, 0.34], [2.77, 1.84, 0.11], { color: '#311b14', pattern: WOOD_X });
-    for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) {
-      c.box([x + (j - 2) * 0.5, 1.6 + i * 0.5, 0.4], [0.411, 0.43, 0.05], { ...lamp, color: i > 0 ? '#bd6d2c' : '#754729', bevel: 0.018 });
+    c.stones([s * 4.13, 1.41, -2.95], [1.71, 4.24, 5.64], { size: 1.64, color: '#635a49', soft: true });
+    c.at([s * 2.67, 0, 0.39], s * 0.55, () => {
+      c.box([0, 1.62, 0.84], [0.18, 3.24, 1.69], oak);
+      for (const y of [0.69, 2.05]) {
+        c.box([-s * 0.09, y, 0.84], [0.11, y < 1 ? 0.77 : 1.63, 1.37], gold);
+        c.box([-s * 0.11, y, 0.84], [0.14, y < 1 ? 0.65 : 1.52, 1.23], oak);
+      }
+      c.blob([-s * 0.19, 1.38, 1.56], [0.13, 0.13, 0.13], { ...gold, fine: 6 });
+    });
+    for (let i = 0; i < 7; i++) {
+      const px = s * (4.38 + c.rand(-0.49, 0.4)), pz = 0.4 - i * 0.82;
+      c.blob([px, 3.78, pz], [1.02, 0.48, 0.84], { color: '#48552d', fine: 6 });
     }
-    for (const y of [0.36, 1.03, 3.11]) c.box([x, y, 0.45], [3.92, 0.14, 0.37], timber);
-    for (const side of [1.97, 5.84]) {
-      c.box([s * side, 1.9, 0.62], [0.34, 3.83, 0.39], timber);
-      for (const y of [0.34, 3.3, 3.45]) c.box([s * side, y, 0.62], [0.44, 0.085, 0.48], brass);
-      c.lamp([s * side, 2.36, 1.03], 0.8);
-    }
-    c.sheet((u, v) => [s * (1.87 - u * (1.32 - 0.96 * sin(2.4 * v))), 3.4 - 3.3 * v, 0.68 + 0.16 * sin(21 * u)], 19, 8, curtain);
-    c.box([1.66 * s, 1.23, 0.7], [0.67, 0.17, 0.35], brass);
-    c.box([s * 1.74, 1.66, -0.42], [0.13, 3.3, 2.08], { ...timber, turn: [0,s * 0.24,0] });
-    c.box([3.17 * s, 4.4, -1.45], [6.9, 0.35, 5.45], { pattern: SHINGLES, color: '#823d27', turn: [0, 0, -0.23 * s] });
-    c.beam([0, 5.28, 1.19], [6.61 * s, 3.67, 1.19], 0.28, 0.28, timber);
-    c.beam([0, 5.36, 1.38], [6.61 * s, 3.75, 1.38], 0.08, 0.08, brass);
-    c.tile([0, 3.68, 0.68], [6.3 * s, 3.68, 0.68], [6.3 * s, 3.73, 0.68], [0, 5.28, 0.68], 0.12, timber);
-    c.vine([s * 5.97, 3.89, 1.17], 2.53);
-    for (let i = 0; i < 6; i++) c.blob([s * (5.5 + 0.24 * i), 3.9 - i * 0.11, 1], [0.59, 0.25, 0.62], { fine: 6 });
   }
-  // A felt table, wall lamps, gilt frames and the chandelier beyond the velvet.
-  c.box([0, 1.77, -3.1], [3.66, 3.42, 0.26], { color: '#331715', pattern: PLASTER });
-  c.lathe([0, 0, -0.83], [[0.59, 0], [0.31, 0.68], [1.32, 0.82], [1.37, 0.94], [0, 1.07]], 16, timber);
-  c.lathe([0, 1.05, -0.83], [[1.14, 0], [1.09, 0.076], [0, 0.04]], 16, { ...curtain, color: '#23704d', pattern: GLOW });
-  for (let j = 0; j < 5; j++) c.box([(j - 2) * 0.26, 1.14, -0.32], [0.19, 0.025, 0.26], { pattern: PLASTER, color: '#fff3d4', turn: [0, (j - 2) * 0.21, 0], bevel: 0.009 });
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2 * PI / 7;
-    c.beam([0, 2.53, -1.7], [sin(a) * 0.69, 2.78, -1.7 + cos(a) * 0.69], 0.06, 0.06, brass);
-    c.lamp([sin(a) * 0.69, 2.8, -1.7 + cos(a) * 0.69], 1.1);
+  for (let i = 0; i < 6; i++) {
+    c.box([0, 0.031 - 0.014 * i, 0.09 + i * 0.38], [5.36 + i * 0.11, 0.13, 0.36], { ...oak, rough: 0.012, color: '#88593a' });
   }
-  c.tube([[0, 2.54, -1.7], [0, 3.9, -1.7]], 0.06, brass);
-  for (const s of [-1, 1]) {
-    for (const i of [1, 2, 3]) c.box([s * i * 0.43, 1.66, -2.95], [0.2, 0.47, 0.08], { ...lamp, color: '#b63e16' });
-    c.box([s * 1.32, 0.82, -0.16], [0.08, 1.52, 0.08], brass);
-    c.blob([s * 1.32, 1.61, -0.16], [0.13, 0.13, 0.13], lamp);
-  }
-  for (let i = 0; i < 5; i++) c.box([0, 0.012 - 0.017 * i, 1.23 + i * 0.35], [4.1 + i * 0.12, 0.17, 0.34], { ...timber, color: '#976443', rough: 0.014 });
-  // The door has a hand of cards pinned to the lintel.
-  for (let i = -1; i < 2; i++) c.at([i * 0.37, 3.49 - 0.055 * Math.abs(i), 0.89], [0, 0, -i * 0.32], () => {
-    c.box([0, 0, 0], [0.42, 0.58, 0.052], { pattern: PLASTER, color: '#f5d399', bevel: 0.018 });
-    c.box([0, 0, 0.035], [0.18, 0.18, 0.037], { ...curtain, turn: [0, 0, PI / 4], bevel: 0.011 });
-  });
-  clock(c);
-  const villa = c.mesh(), [x, z] = along(GATES[1].turn, RADIUS - 1.36);
-  villa.position.set(x, LEVEL, z);
-  villa.rotation.y = -GATES[1].turn;
-  return villa;
+  room.add(c.mesh());
+  return room;
 }
