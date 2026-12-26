@@ -44,7 +44,7 @@ export function music(shots) {
     switch (shot.id) {
       case 'jump':
         tread(0.02, 0, 0.5, 73);
-        pip(0.48);
+        pip(0.54);
         [62, 66, 73].forEach((m, i) => key(1.25 + i * 0.25, m));
         break;
       case 'gate':
@@ -55,6 +55,7 @@ export function music(shots) {
       case 'boat':
         pulse(n, [35, 42, 38, 45], [66, 69, 76, 0, 73, 0, 69, 0], 0.125);
         for (let s = 0; s < n; s += 0.25) tread(s, 0.1, 0.22, 152);
+        tread(n - 0.17, -0.28, 0.38, 93);
         break;
       case 'mask':
         pulse(n, [35, 34, 33, 32], [59, 0, 66, 0, 70, 69, 66, 0], 0.125);
@@ -73,7 +74,7 @@ export function music(shots) {
         [57, 66, 69, 74].forEach((m, i) => key(0.12 + i * 0.06, m, (i - 2) * 0.17));
         tread(0.9, 0, 0.53, 68);
         key(0.9, 38, 0, 0.31);
-        pip(1.84);
+        pip(n > 3 ? 2.22 : 1.84);
     }
   }
   for (let i = 0; i < mix.length; i++) mix[i] = 0.69 * Math.tanh(mix[i] * 1.72);

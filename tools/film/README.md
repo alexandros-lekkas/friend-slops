@@ -16,11 +16,11 @@ This installs the project and Playwright if missing, starts a local Vite server 
 |---|---|---|---|
 | 0–2.5 | 0–2 | Three land while Green is still rising. All turn to the gate. | Thump, pip, three mallet notes |
 | 2.5–6.5 | 2–4.5 | Over their shoulders through the mouth. Green jumps last. | Plucked bass, three steps, pip |
-| 6.5–9.5 | 4.5–6 | Rise over the moonlit pier to find the boat. | Double time on the boards |
-| 9.5–13.5 | 6–8 | Reverse. Three pass us, leaving the killer alone in frame. | Low drum |
-| 13.5–18 | 8–11 | Side track. Green bounds in behind the killer. Hold both. | Pip and wooden clack |
-| 18–21.5 | 11–12.5 | Back at the gate. Three turn to Green. Green turns to them. | One bass note, then silence |
-| 21.5–25 | 12.5–15 | Four jump together under the title. They look up. Slop bounces late. | Chord, thump, pip |
+| 6.5–10.5 | 4.5–6.5 | Reverse. Three pass us, leaving the killer alone in frame. | Low drum |
+| 10.5–14 | 6.5–9.5 | Side track. Green bounds in behind the killer. Hold both. | Pip and wooden clack |
+| 14–17 | 9.5–11 | Rise over the pier as the first friend jumps aboard. | Double time on the boards |
+| 17–20.5 | 11–12.5 | Back at the gate. Three turn to Green. Green turns to them. | One bass note, then silence |
+| 20.5–25 | 12.5–15 | Four jump together under the title. They look up. Slop bounces late. | Chord, thump, pip |
 
 ## Where the shots meet the game
 

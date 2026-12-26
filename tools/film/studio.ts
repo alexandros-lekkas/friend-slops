@@ -35,8 +35,8 @@ function jetty(scene: THREE.Scene) {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#17476b', roughness: 0.36 }));
   water.position.y = -1.2;
   boat.position.set(3.65, -0.58, 21);
-  const mast = new THREE.PointLight('#ffb85c', 15, 7);
-  mast.position.set(3.65, 1.3, 22.8);
+  const mast = new THREE.PointLight('#ffb85c', 26, 8);
+  mast.position.set(3.65, 1.65, 21.8);
   const beach = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 12), new THREE.MeshStandardMaterial({ color: '#916b53' }));
   beach.position.set(0, -1.4, -7);
   beach.scale.set(28, 1.65, 8);
@@ -142,8 +142,8 @@ export async function studio(rough: boolean) {
       else {
         const { x, z } = friends[0].p;
         slop.update(1 / 60, time, { x, z, yaw: 0, title: true, tall, camera }, place.out.bind(place));
-        const jump = shot.id === 'together' ? t - 1.1 : -1;
-        slop.root.position.set(x - (tall ? 0.27 : 0.56), 2.19 + 0.09 * Math.sin(time * 4) + Math.max(0, jump * (6.1 - 8.24 * jump)), z + 0.05);
+        const jump = shot.id === 'together' ? t - (tall ? 1.1 : 1.48) : -1;
+        slop.root.position.set(x - (tall ? 0.14 : 0.56), (tall ? 2.66 : 2.19) + 0.09 * Math.sin(time * 4) + Math.max(0, jump * (6.1 - 8.24 * jump)), z + 0.05);
         if (jump > 0) slop.root.position.x += (tall ? 0.48 : 0.74) * THREE.MathUtils.smoothstep(jump, 0, 0.6);
         fires.mesh.material.uniforms.time.value = time;
         built.totem.update({ belly: 14, talk: 0, bloodMoon: false, gaze: { x: 0, y: -0.35 }, maw: shot.id === 'gate' ? 1 : 0.35 }, 1 / 60, time);

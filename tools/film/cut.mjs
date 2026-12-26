@@ -2,11 +2,11 @@
 const takes = [
   ['jump', 5, 4],
   ['gate', 8, 5],
-  ['boat', 6, 3],
   ['mask', 8, 4],
-  ['late', 9, 6],
+  ['late', 7, 6],
+  ['boat', 6, 3],
   ['wait', 7, 3],
-  ['together', 7, 5],
+  ['together', 9, 5],
 ];
 
 export function cut(tall) {
