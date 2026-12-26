@@ -51,6 +51,7 @@ export class Stage {
   private crew = new Map<number, One>();
   private lens = 0;
   private rail = 0;
+  private eye = EYE;
   private side = 0;
   private steps?: THREE.Group;
   private crown = new Crown();
@@ -123,19 +124,22 @@ export class Stage {
 
     // How much of the room is seen: enough for everybody, and more on a narrow screen.
     const widest = Math.max(...spots.map((s) => Math.abs(s.angle)), 0), aspect = innerWidth / innerHeight;
+    // Look over the rail for a group portrait, so the clock clears the back row.
+    const eye = !choosing && !podium && crew.length > 3 ? (tall ? 2.56 : 2) : EYE;
     // Whoever stands highest has to fit between the words and the rail.
-    const peak = Math.max(...spots.map((s, i) => { const one = this.crew.get(crew[i].id); return (s.high + (one ? this.top(one) : 1.8) + (crew[i].crown ? 0.14 : 0) - EYE) / (BODY + s.back); }));
+    const peak = Math.max(...spots.map((s, i) => { const one = this.crew.get(crew[i].id); return (s.high + (one ? this.top(one) : 1.8) + (crew[i].crown ? 0.14 : 0) - eye) / (BODY + s.back); }));
     const words = podium ? 0.085 : choosing ? (tall ? 0.31 : innerHeight < 520 ? 0.17 : 0.3) : tall ? 0.2 : 0.15;
-    const lens = Math.max(tall ? 0.545 : choosing ? 0.3 : 0.465, Math.tan(widest + (tall ? 0.119 : 0.15)) / aspect, (peak + (EYE - HIGH) / FAR) / 2 / (rail - words));
+    const lens = Math.max(tall ? 0.545 : choosing ? 0.3 : 0.465, Math.tan(widest + (tall ? 0.13 : 0.15)) / aspect, (peak + (eye - HIGH) / FAR) / 2 / (rail - words));
     const quick = fresh || calm.matches ? 1 : 1 - Math.exp(-5 * dt);
     this.lens += (lens - this.lens) * quick;
+    this.eye += (eye - this.eye) * quick;
     this.rail += (rail - this.rail) * quick;
     this.side += ((calm.matches ? 0 : mouse.x) * 0.09 - this.side) * (1 - Math.exp(-3 * dt));
-    camera.position.copy(this.root.localToWorld(new THREE.Vector3(this.side, EYE, 0)));
+    camera.position.copy(this.root.localToWorld(new THREE.Vector3(this.side, this.eye, 0)));
     camera.rotation.set(0, this.root.rotation.y, 0);
     camera.fov = (2 * Math.atan(this.lens) * 180) / Math.PI;
     // The eye stays level and the picture is shifted, so pillars stay upright and the rail lies where the buttons begin.
-    const shift = 1 - 2 * this.rail + (EYE - HIGH) / FAR / this.lens;
+    const shift = 1 - 2 * this.rail + (this.eye - HIGH) / FAR / this.lens;
     camera.setViewOffset(innerWidth, innerHeight, 0, (shift * innerHeight) / 2, innerWidth, innerHeight);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();

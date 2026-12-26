@@ -135,15 +135,25 @@ export function marquee(g: Gate): THREE.Group {
     for (const [at, z, size] of [[4.01, 0.56, 1], [3.39, 0.88, 0.61]]) {
       add(lathe([[0.4, 0], [0.49, 0.07], [0.35, 0.17], [0.54, 0.42], [0.56, 0.62], [0.44, 0.83], [0.52, 0.9], [0.46, 0.95], [0, 0.91]]).scale(size, size, size), bronze, at * s, 0, z);
       for (const y of [0.1, 0.77, 0.92]) add(new THREE.TorusGeometry((y < 0.9 ? 0.46 : 0.51) * size, 0.027 * size, 5, 20).rotateX(Math.PI / 2), gold, at * s, y * size, z);
+      // A fern hangs over the rim. The small pot on the sunny side has grown farther.
+      const count = s > 0 ? 9 : 6;
+      for (let j = 0; j < count; j++) {
+        const a = 1.49 + j * 2.4, length = size * (0.68 + 0.2 * Math.cos(j) + 0.2 * Math.sign(s));
+        const sprig = blade(Array.from({ length: 19 }, (_, i): [number, number, number] => {
+          const t = i / 18;
+          return [0.87 * Math.sin(1.72 * t), t * (1.16 - 1.79 * t), 0.16 * t * Math.sin(a)];
+        }), (t) => 0.181 * Math.sin(t * Math.PI) ** 0.5, '#355521', { cuts: 9, fold: 0.65, tip: '#a29131' });
+        parts.push(sprig.scale(length, length, length).rotateY(a).translate(at * s, size * 0.95, z));
+      }
       // Three crowns, each hanging a little farther over the lip of the pot.
       for (let j = 0; j < 21; j++) {
-        const a = 2.4 * j + s, layer = Math.floor(j / 7);
-        const scale = size * (1.36 - layer * 0.1 + 0.13 * Math.sin(j * 3.2 + s));
+        const a = 2.4 * j + s + 0.36 * size, layer = Math.floor(j / 7);
+        const scale = size * (1.31 - layer * 0.105 + 0.16 * Math.sin(j * 3.2 + s));
         const arch = Array.from({ length: 17 }, (_, i): [number, number, number] => {
           const t = i / 16;
           return [1.32 * t, 3.22 * t * (1 - 0.95 * t) + 0.14 * t * Math.sin(a), t * t * 0.28 * Math.cos(a)];
         });
-        const leaf = blade(arch, (t) => 0.246 * Math.sin(Math.PI * t ** 1.15) ** 0.63,
+        const leaf = blade(arch, (t) => (j % 4 ? 0.188 : 0.265) * Math.sin(Math.PI * t ** 1.15) ** 0.63,
           ['#426024', '#225036', '#3e6c27'][j % 3], { cuts: j % 3 ? 0 : 8, fold: 0.47, tip: '#a6ae3d' });
         const tint = leaf.attributes.color;
         for (let i = 0; i < tint.count; i++) {
@@ -180,7 +190,8 @@ export function marquee(g: Gate): THREE.Group {
     }
     const x = s * 1.5;
     add(lathe([[0.29, 0], [0.26, 0.05], [0.09, 0.11], [0.075, 0.49], [0.33, 0.51]]), gold, x, 0.05, -2.72);
-    add(new THREE.CylinderGeometry(0.36, 0.36, 0.15, 16), ruby, x, 0.62, -2.72);
+    add(lathe([[0.29, 0.54], [0.36, 0.58], [0.37, 0.65], [0.31, 0.71], [0, 0.73]]), ruby, x, 0, -2.72);
+    add(lathe([[0.35, 0.65], [0.376, 0.66], [0.36, 0.67]]), 0xc47638, x, 0, -2.72);
   }
   beam(4.5, 2.14, 0.12, gold, 0, 2.25, -5.59);
   root.add(aquarium());
@@ -196,6 +207,7 @@ export function marquee(g: Gate): THREE.Group {
     for (let j = 0; j < 4; j++) add(new THREE.CylinderGeometry(0.068, 0.068, 0.044, 10), j % 2 ? 0xffe6bc : ruby, 0.71 * s, 1.065 + j * 0.044, -3.35);
   }
   add(lathe([[0.72, 0], [0.62, 0.14], [0.75, 0.79], [1.32, 0.9], [1.34, 1.02], [1.21, 1.04]], 28), wood, 0, 0, -4.06);
+  for (const y of [0.16, 0.71, 0.85]) add(lathe([[0.77, y], [0.79, y + 0.02], [0.76, y + 0.04]]), gold, 0, 0, -4.06);
   add(new THREE.CircleGeometry(1.22, 28).rotateX(-Math.PI / 2), 0x1b7049, 0, 1.03, -4.06, 0, 1.22);
   add(new THREE.TorusGeometry(1.28, 0.068, 6, 32).rotateX(Math.PI / 2), gold, 0, 1.012, -4.06);
   beam(0.04, 0.92, 0.04, gold, 0, 3.34, -2.7);
