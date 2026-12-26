@@ -5,7 +5,7 @@
  * tools/people.mjs bakes heads (src/people/person0.bin ...) and clothes (plaza.bin ...) apart, and `dress` puts one of each together when it is
  * loaded. Clothes are baked with white skin and with the marks `MAIN` and `DEEP`, which take the colours of whoever wears them.
  */
-import { cuts, evening, house, houseHead } from './evening';
+import { sharkFace, cuts, evening, house, houseHead } from './evening';
 import { GEAR } from './accessories';
 import { PEOPLE, type Someone } from '../people';
 export { PEOPLE } from '../people';
@@ -445,7 +445,8 @@ export function castOutfit(key: string): Outfit | undefined {
     const who = role ? { ...PEOPLE[role.look], gear: undefined, color: role.color } : PEOPLE[Number(n)];
     const hair = hairOf(who);
     if (role) for (const part of hair) part.shape = below(part.shape, role.crown);
-    return { ...plain, most: role ? 9800 : 23500, parts: [headOf(who.skin), ...hair, ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
+    const extras = role === house.beard ? sharkFace(EXTRAS.glasses(who.color)) : [];
+    return { ...plain, most: role ? 9800 : 23500, parts: [...extras, headOf(who.skin), ...hair, ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
   }
   const cut = patterns.get(key);
   if (cut) {

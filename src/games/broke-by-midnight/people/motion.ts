@@ -111,19 +111,13 @@ export class Motion {
   private flats: THREE.Quaternion[] = [];
   private curls: THREE.Vector3[] = [];
   /** How thick the trunk is where hands hang: aside and ahead. */
-  girth = { wide: 0.235, deep: 0.19 };
+  private readonly girth: { wide: number; deep: number };
 
   /** `own`, 0 to 1, sets apart how people fidget, `manner` how they walk and what they do with luck. */
   constructor(private rig: Rig, private own: number, private manner: Manner) {
     this.b = new Posing(rig.frame);
     this.steps = new Steps(rig.frame, own, manner);
-    this.fit();
-  }
-  /** The rig has taken on another body. */
-  fit(): void {
-    const f = this.rig.frame;
-    this.b.fit(f);
-    this.steps.fit(f);
+    const f = rig.frame;
     this.girth = { wide: 0.215 * this.b.size, deep: 0.168 * this.b.size };
     const [reach] = handOf(f);
     for (const s of [0, 1]) {
@@ -183,14 +177,15 @@ export class Motion {
     const lean = this.lean.step(clamp(pushA * 0.035, -0.17, 0.17), dt), roll = this.roll.step(clamp(-pushS * 0.022 - this.spin * speed * 0.004, -0.13, 0.13), dt), dip = this.dip.step(0, dt);
 
     // --- The pose ---------------------------------------------------------------------------------------
-    const doing: Doing = { t: this.since, seated: mode === 'seat', lead: 1, own: this.own, table: false, manner: this.manner };
+    const doing: Doing = { t: this.since, seated: mode === 'seat', lead: 1, own: this.own, table: undefined, manner: this.manner };
     const rests = [0, 1].map((i) => (s.at && !((s.climb ?? 1) < 0.45) ? restAt(s.at, s.seat, i) : undefined));
-    doing.table = rests.some(Boolean);
     // Hands find the table, they are not suddenly on it.
     const resting = (rests[0] ? 1 : 0) + (rests[1] ? 2 : 0);
     if (resting !== this.resting) { this.resting = resting; if (!fresh) this.carry(11); }
-    if (rests[0] && !rests[1]) doing.lead = 0;
-    this.chip = this.act === 'bet' && doing.table && doing.t >= 0 && doing.t < 0.39 && !s.down ? doing.lead : undefined;
+    if (rests[0] && !rests[1] && s.hold !== 'cards') doing.lead = 0;
+    doing.table = rests[doing.lead] ?? (s.at && this.act === 'bet' ? restAt(s.at, s.seat, doing.lead, true) : undefined);
+    const betting = this.act === 'bet' && doing.table && doing.t >= 0 && !s.down;
+    this.chip = betting && doing.t < 0.39 ? doing.lead : undefined;
     const idle: Idle = { now: s.now, own: this.own, calm: this.calm, tense: this.tense, rests: rests.map(Boolean) };
     b.phase = 0;
     b.stand();
@@ -281,6 +276,7 @@ export class Motion {
     const [aside, down] = glance(s.now, this.own), idle = this.calm * (s.look ? 0.3 : 1) * (this.act || s.hold ? 0 : 1);
     b.add(C.nw, this.lookW.step(clamp(to + aside * idle, -1.2, 1.2), dt));
     b.add(C.np, this.lookP.step(tip + down * idle, dt));
+    if (s.hold === 'cards') b.w[C.np] = clamp(b.w[C.np], -0.12, 0.16);
     // The chest goes some of the way.
     b.add(C.cw, this.lookW.x * 0.22 * (1 - this.going));
   }
@@ -299,18 +295,18 @@ export class Motion {
       // 0 when the body passes over a foot, half way to the next at 0.5. Weight drops fast and rises slowly.
       const q = frac(2 * steps.cycle - duty + 0.06), q2 = q - 0.045 * sin(PI * 2 * q);
       const flight = (max(0, 0.5 - duty) * way[W.stride]) / max(steps.pace, 0.6), soar = step(0.5, 0.36, duty);
-      const bob = m * size * (soar > 0 ? -cos(PI * 2 * q2) * lerp(-0.008, min(0.03, 0.75 * flight * flight) + 0.008, soar) : cos(PI * 2 * q2) * 0.009);
+      const bob = m * size * (soar > 0 ? -cos(PI * 2 * q2) * lerp(-0.008, min(0.03, 0.75 * flight * flight) + 0.008, soar) : cos(PI * 2 * q2) * 0.023);
       const over = cos(a - PI * duty) * m;
       const { sway } = this.manner;
-      w[C.hx] = over * lerp(0.026, 0.012, soar) * sway * size - roll * 0.12;
+      w[C.hx] = over * lerp(0.054, 0.023, soar) * sway * size - roll * 0.12;
       w[C.hy] = tall - way[W.crouch] * size + bob * this.manner.bounce - dip + breath * 0.005 * still;
       w[C.hz] = post - dip * 0.15;
       w[C.hp] = way[W.lean] * m + lean + dip * 0.5;
       w[C.hw] = -lead * way[W.hips] - this.spin * 0.02;
-      w[C.hr] = over * 0.032 * sway + roll;
-      w[C.cp] = way[W.hunch] + breath * 0.028 + dip * 1.3 - bob * 0.5;
-      w[C.cw] = lead * (way[W.hips] + way[W.chest] * 0.7) + this.spin * 0.024;
-      w[C.cr] = -over * 0.034 * sway - roll * 0.4;
+      w[C.hr] = over * 0.065 * sway + roll;
+      w[C.cp] = way[W.hunch] + breath * 0.028 + dip * 1.3 - bob * 1.05;
+      w[C.cw] = lead * (way[W.hips] + way[W.chest] * 1.4) + this.spin * 0.024;
+      w[C.cr] = -over * 0.145 * sway - roll * 0.4;
       w[C.np] = way[W.lean] * 0.2 * m + dip * 0.7 + breath * 0.006;
       w[C.nr] = roll * 0.3;
       if (rests[0] || rests[1]) { w[C.hp] += 0.12; w[C.cp] += 0.12; }

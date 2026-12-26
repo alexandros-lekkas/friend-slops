@@ -118,7 +118,7 @@ export class Stage {
     // Whoever stands highest has to fit between the words and the rail.
     const peak = Math.max(...spots.map((s, i) => { const one = this.crew.get(crew[i].id); return (s.high + (one ? this.top(one) : 1.8) + (crew[i].crown ? 0.14 : 0) - EYE) / (BODY + s.back); }));
     const words = podium ? (tall ? 0.27 : 0.3) : choosing ? (tall ? 0.31 : innerHeight < 520 ? 0.17 : 0.3) : tall ? 0.2 : 0.15;
-    const lens = Math.max(tall ? 0.56 : choosing ? 0.3 : 0.33, tall ? Math.tan(widest * 0.8 + 0.1) / aspect : Math.tan(widest + 0.15) / aspect, (peak + (EYE - HIGH) / FAR) / 2 / (rail - words));
+    const lens = Math.max(tall ? 0.56 : choosing ? 0.3 : 0.33, tall ? Math.tan(widest + 0.14) / aspect : Math.tan(widest + 0.15) / aspect, (peak + (EYE - HIGH) / FAR) / 2 / (rail - words));
     const quick = fresh || calm.matches ? 1 : 1 - Math.exp(-5 * dt);
     this.lens += (lens - this.lens) * quick;
     this.rail += (rail - this.rail) * quick;

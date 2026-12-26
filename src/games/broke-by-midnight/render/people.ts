@@ -27,7 +27,33 @@ export const BARMAN = style('staff', 1), PAWN = style('staff', 4), BOSS = style(
 // The room adds its own lighting to materials. Keep those changes out of the plaza and island.
 const NIGHT = EYE.clone();
 NIGHT.onBeforeCompile = EYE.onBeforeCompile;
-const LIDS = skinned(new THREE.MeshStandardMaterial({ vertexColors: true }));
+NIGHT.emissiveIntensity = 0.47;
+
+// The red carpet throws warm light up under the chin. Cool fill from the long mirrors keeps
+// skin tones distinct even under a hat. The same light must reach the moving eyelids.
+const lit = new WeakSet<THREE.MeshStandardMaterial>();
+function mirrors(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  if (lit.has(material)) return material;
+  lit.add(material);
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + '-mirrors';
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float windowLight = smoothstep(-0.65, 0.9, dot(normal, vec3(-0.74, 0.4, 0.54))) * open;
+      if (flesh) {
+        outgoingLight *= vec3(0.75, 0.97, 1.06);
+        outgoingLight += base * vec3(0.09, 0.29, 0.46) * (0.32 + windowLight);
+      }
+      if (cloth || hair || hide) {
+        outgoingLight += base * vec3(0.09, 0.15, 0.21) * windowLight;
+        outgoingLight += vec3(0.065, 0.094, 0.135) * edge * edge * windowLight;
+      }
+      #include <opaque_fragment>`);
+  };
+  return material;
+}
+const LIDS = mirrors(skinned(new THREE.MeshStandardMaterial({ vertexColors: true })));
 const AT = new THREE.Vector3();
 
 export class Human {
@@ -46,6 +72,8 @@ export class Human {
 
   constructor(readonly s: Style, private weak = false) {
     this.root.rotation.order = 'YXZ';
+    // The proprietor alone towers over the players, even behind the loan desk.
+    if (s === BOSS) this.root.scale.set(1.63, 1.3, 1.34);
     this.body = makeBody(s.key);
     this.rig = new Rig(this.root, finished(this.body.outfit));
     this.motion = new Motion(this.rig, s.own, manner(s.key));
@@ -57,7 +85,7 @@ export class Human {
   private dress(): void {
     const { geometry, material, outfit } = this.body;
     this.rig.fitHands(geometry);
-    const mesh = new THREE.SkinnedMesh(geometry, material);
+    const mesh = new THREE.SkinnedMesh(geometry, mirrors(material));
     mesh.castShadow = mesh.receiveShadow = !this.weak;
     roomFor(mesh, 0.88, 1.48);
     thrifty(mesh, 0.18);
