@@ -1,0 +1,56 @@
+import { screen } from '../screen';
+/** Small signs that stay beside things on a table: whose hand, its total, what it won. Off the picture they wait at its edge. */
+import { el } from '../ui/dom';
+import { onPage } from './pins';
+
+type Box = [x: number, y: number, w: number, h: number];
+interface Tag { e: HTMLElement; said: string; w: number; h: number; at: [number, number, number]; used: boolean }
+
+export class Tags {
+  private list = new Map<string, Tag>();
+
+  /** Call for every sign in every picture, the most important first. `said` tells when `make` has something new. */
+  set(key: string, at: [x: number, y: number, z: number], cls: string, said: string, make: () => (Node | string)[]): void {
+    let tag = this.list.get(key);
+    if (!tag) {
+      this.list.set(key, tag = { e: el('div'), said: '', w: 0, h: 0, at, used: true });
+      screen.getElementById('hud')!.prepend(tag.e);
+    }
+    said = `${cls}|${said}`;
+    if (tag.said !== said) {
+      tag.said = said;
+      tag.e.className = `sign ${cls}`;
+      tag.e.replaceChildren(...make());
+      [tag.w, tag.h] = [tag.e.offsetWidth, tag.e.offsetHeight];
+    }
+    tag.at = at;
+    tag.used = true;
+  }
+
+  /** After the last `set` of a picture: puts them in place, none over another, the panel or the money. Only my own may touch `keep`, my cards. */
+  place(keep: Box[] = []): void {
+    const panel = screen.getElementById('panel')!.getBoundingClientRect(), side = panel.left > innerWidth * 0.55;
+    const right = (side ? panel.left : innerWidth) - 6, left = side ? 118 : 6, low = (side ? innerHeight : panel.top) - 6;
+    const high = (screen.getElementById('bar')?.getBoundingClientRect().bottom ?? 60) + (innerWidth < 641 ? 34 : 8);
+    const taken = [...screen.querySelectorAll('#feed > *, #ranks li, #ask:not([hidden])')].map((e): Box => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+    for (const [key, tag] of this.list) {
+      if (!tag.used) { tag.e.remove(); this.list.delete(key); continue; }
+      tag.used = false;
+      const at = onPage(...tag.at), { w, h } = tag;
+      if (!at) continue;
+      const x = Math.max(left, Math.min(right - w, at[0] - w / 2));
+      const wish = Math.max(high, Math.min(low - h, at[1] - h / 2));
+      // The nearest height at which nothing is in the way.
+      const near = (tag.said.startsWith('me') ? taken : [...keep, ...taken]).filter(([a, , c]) => x < a + c + 3 && a < x + w + 3);
+      const free = (y: number) => y >= high && y <= low - h && near.every(([, b, , d]) => y >= b + d + 3 || b >= y + h + 3);
+      const y = [wish, ...near.flatMap(([, b, , d]) => [b - h - 4, b + d + 4])].filter(free).sort((a, b) => Math.abs(a - wish) - Math.abs(b - wish))[0] ?? wish;
+      taken.push([x, y, w, h]);
+      tag.e.style.translate = `${x}px ${y}px`;
+    }
+  }
+
+  clear(): void {
+    for (const { e } of this.list.values()) e.remove();
+    this.list.clear();
+  }
+}
