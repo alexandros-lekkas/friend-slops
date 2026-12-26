@@ -1176,7 +1176,7 @@ async function renew(room: Lobby, build?: string): Promise<void> {
 function leaveRoom(): void {
   const turn = ++entering;
   garland.enter('');
-  // A match that is on can be gone back to. Without one the room closes with its host.
+  // Offer a way back on the menu only while a match is on.
   const on = !!lobby && playing && !finished;
   const left = lobby;
   // A friend goes on hosting. With nobody there, the match waits for me here.

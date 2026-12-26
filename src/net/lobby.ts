@@ -65,7 +65,7 @@ type FromHost =
   /** `heir`: one of the others goes on hosting. */
   | { t: 'bye'; heir?: boolean }
   /** Only the room changes hands, with whose turn it is and which nights it has had. Nobody waiting outside a match gets the match or its secrets. */
-  | { t: 'room'; room?: string; turns?: string; rounds?: string; deck?: string };
+  | { t: 'room'; room?: string; turns?: string; rounds?: string; deck?: string; welcome?: string[] };
 /** `key` is how someone who reloads gets their own place back. */
 type FromGuest =
   /** `rest`: left the match and sits in the menu, but wants to hear whether it still runs. */
@@ -1055,7 +1055,9 @@ export class Lobby {
     if (roomOnly) {
       // Whose turn it was last is who the killer is, as long as that match runs.
       const turns = this.running ? JSON.stringify((JSON.parse(this.turns.saved) as string[]).slice(0, -1)) : this.turns.saved;
-      this.tell(heir, { t: 'room', room: roomSecret(this.code), turns, rounds: this.rounds.saved, deck: this.deck.saved });
+      // A closed room still admits the old host and friends who were away, but nobody sent away.
+      const welcome = this.shut ? [this.key, ...this.welcome].filter((key) => !this.barred.has(key)) : undefined;
+      this.tell(heir, { t: 'room', room: roomSecret(this.code), turns, rounds: this.rounds.saved, deck: this.deck.saved, welcome });
     }
     for (const part of parts) this.tell(heir, { t: 'yours', ...part });
     for (const peer of rest) this.tell(peer, { t: 'bye', heir: true });
@@ -1697,6 +1699,8 @@ export class Lobby {
     }
     if (message.t === 'room' && this.hostPeer && !this.resting && !this.playing && !this.first) {
       setRoomSecret(message.room);
+      this.shut = Array.isArray(message.welcome);
+      this.welcome = new Set(this.shut ? message.welcome : []);
       this.goOnWith(message);
       return this.become(undefined, 1);
     }
