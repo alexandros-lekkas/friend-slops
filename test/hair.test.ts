@@ -1,3 +1,5 @@
+import { LOOK_IDS, personNumber } from '../src/people';
+import { WEARS, wearing } from '../src/render/cast';
 import { expect, it, vi } from 'vitest';
 import type * as THREE from 'three';
 import type { Player } from '../src/sim/game';
@@ -12,7 +14,7 @@ const make = async (key: string) => {
   const body = makeBody(key);
   for (let i = 0; !bodiesReady(); i++) if (i > 500) throw new Error('no body'); else await new Promise((r) => setTimeout(r, 20));
   const killer = key === 'hermit';
-  const p = { id: 0, role: killer ? 'killer' : 'survivor', look: Number(key.at(-1)) || 0, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, hp: 3, food: 0, stamina: 100, tired: false,
+  const p = { id: 0, role: killer ? 'killer' : 'survivor', look: personNumber(key) || 0, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, hp: 3, food: 0, stamina: 100, tired: false,
     grounded: true, pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern: false } as unknown as Player;
   const person = new Person(body, killer);
   return { body, p, person, inside: person as unknown as Inside };
@@ -21,7 +23,7 @@ const { HEAD } = await import('../src/render/mould');
 const { ALL_BONES, HAIR } = await import('../src/render/weights');
 
 it('hair moves only with the head on the plaza and the island', async () => {
-  for (const key of ['plaza0', 'island0', 'plaza5', 'island5', 'hermit']) {
+  for (const key of [...WEARS.flatMap((wear) => LOOK_IDS.map((look) => wearing(wear, look))), 'hermit']) {
     const { body, p, person, inside } = await make(key);
     const indices = body.geometry.getAttribute('skinIndex').array;
     expect(indices.some((b) => b === HAIR || b >= ALL_BONES), key).toBe(false);
