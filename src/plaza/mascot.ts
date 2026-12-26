@@ -64,7 +64,7 @@ function cushion() {
       const curl = THREE.MathUtils.smoothstep(Math.abs(x), 0.36, 0.91) * THREE.MathUtils.smoothstep(y, -0.3, 0.26);
       const feet = THREE.MathUtils.smoothstep(-y, 0.2, 0.8) * THREE.MathUtils.smoothstep(Math.abs(x), 0.09, 0.46);
       const bend = wave * THREE.MathUtils.smoothstep(x, 0.43, 1) * THREE.MathUtils.smoothstep(y, -0.3, 0.2);
-      p.setXYZ(i, x - 0.09 * bend, y + 0.34 * bend, p.getZ(i) * (1 + 0.91 * curl + 0.33 * feet) + 0.03 * curl + 0.1 * bend);
+      p.setXYZ(i, x - 0.09 * bend, y + 0.34 * bend, p.getZ(i) * (1 + 0.78 * curl + 0.33 * feet - 0.09 * Math.exp(-((y + 0.18) ** 2) * 32) * Math.abs(x)) + 0.08 * curl + 0.1 * bend);
     }
     g.setAttribute('position', p);
     g.setIndex(index);
@@ -78,19 +78,47 @@ function cushion() {
   return tint(g, 0xffc629);
 }
 
+/** Felt cone with two rolled ivory hems. The tufted wool ball shares the hat's draw. */
 function partyHat() {
-  const ring = (r: number, y: number, width: number) => tint(new THREE.TorusGeometry(r, width, 8, 28).rotateX(PI / 2).translate(0, y, 0), 0xffffff);
-  return mergeGeometries([
-    tint(new THREE.ConeGeometry(0.244, 0.48, 32).translate(0, 0.24, 0), 0xdf3027),
-    ring(0.232, 0.008, 0.037), ring(0.158, 0.166, 0.036),
-    tint(sphere().scale(0.104, 0.104, 0.104).translate(0, 0.468, 0), 0xffffff),
-  ]);
+  const band = (r: number, y: number, h: number) => {
+    const path = [[-0.012, -0.01], [0.006, -0.008], [0.012, 0], [0.012, h], [0.007, h + 0.008], [-0.01, h + 0.01]];
+    return tint(new THREE.LatheGeometry(path.map(([x, v]) => new THREE.Vector2(r + x - v * 0.54, y + v)), 36), 0xfff6df);
+  };
+  const hat = [
+    tint(new THREE.ConeGeometry(0.26, 0.48, 36).translate(0, 0.24, 0), 0xe4392d),
+    band(0.26, 0, 0.053), band(0.169, 0.169, 0.054),
+    tint(sphere().scale(0.099, 0.099, 0.099).translate(0, 0.462, 0), 0xfff6df),
+  ];
+  for (let i = 0; i < 112; i++) {
+    const y = (i + 0.5) / 56 - 1, r = Math.sqrt(1 - y * y), a = i * 2.4;
+    const tuft = new THREE.IcosahedronGeometry(0.025 + 0.006 * cos(a * 31));
+    tuft.translate(0.088 * r * sin(a), 0.462 + y * 0.088, 0.088 * r * cos(a));
+    tuft.setIndex(Array.from({ length: tuft.attributes.position.count }, (_, k) => k));
+    hat.push(tint(tuft, i % 3 ? 0xfff6df : 0xead8bf));
+  }
+  return mergeGeometries(hat);
 }
 
-// Soft light relative to the viewer. The coloured lamps at the gates can't dye the yellow or bleach the eyes.
+/** A small repeat of fine fibre, with mipmaps so the nap never crawls at playing distance. */
+function grain() {
+  const n = 256, data = new Uint8Array(n * n);
+  let seed = 752;
+  for (let i = 0; i < data.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    data[i] = seed >>> 24;
+  }
+  const map = new THREE.DataTexture(data, n, n, THREE.RedFormat);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
 const finish = new THREE.ShaderMaterial({
   vertexColors: true, toneMapped: false,
-  uniforms: { bloom: { value: false } },
+  uniforms: { bloom: { value: false }, sun: { value: new THREE.Vector3() }, fibre: { value: grain() } },
   vertexShader: `
     #include <morphtarget_pars_vertex>
     varying vec3 n, paint, local;
@@ -105,32 +133,61 @@ const finish = new THREE.ShaderMaterial({
     }`,
   fragmentShader: `
     uniform bool bloom;
+    uniform vec3 sun;
+    uniform sampler2D fibre;
     varying vec3 n, paint, local;
     void main() {
       vec3 N = normalize(n);
-      float key = dot(N, vec3(-.44, .72, .54));
-      float soft = smoothstep(-.8, .96, key);
-      float glint = max(0., dot(N, normalize(vec3(-.34, .49, .81))));
-      float edge = pow(1. - clamp(N.z, 0., 1.), 3.);
-      vec3 c = paint * mix(vec3(.63, .42, .28), vec3(1.14, 1.28, 1.1), soft);
-      c += edge * paint * .32;
-      c += vec3(1., .96, .82) * (.12 * pow(glint, 12.) + .17 * pow(glint, 64.));
-      if (bloom) {
-        // The plaza brightens each channel, then scatters the brightest pixels across their neighbours.
-        c *= paint.b > .9 ? vec3(1.) : vec3(.71, .76, .45);
-        c += .17 * pow(glint, 48.);
-      }
-      // A tiny reflected window on each bead. It closes with the blink.
+      vec3 light = normalize(sun + vec3(0., .18, .16));
+      float key = dot(N, light);
+      float soft = smoothstep(-.74, .94, key);
+      float rim = pow(1. - clamp(N.z, 0., 1.), 2.);
+      vec3 c;
       if (paint.r < .05) {
-        float spot = 1. - smoothstep(.10, .225, length((local.xy - vec2(-.26, .44)) * vec2(1., 1.7)));
-        c += .76 * spot * step(.0, local.z);
+        // Dark beads reflecting the sky and one small bright window.
+        float glint = max(0., dot(N, normalize(light + vec3(0., .12, 1.))));
+        c = paint * (.52 + .42 * soft) + vec3(.022, .025, .04) * smoothstep(.1, .32, N.y);
+        c += vec3(1., .86, .65) * (.54 * pow(glint, 90.) + .085 * pow(glint, 12.));
+      } else {
+        bool body = paint.g > .4 && paint.b < .1;
+        vec3 p = local * (body ? 2.65 : 3.4);
+        float fine = texture2D(fibre, p.xy * vec2(1., .6) + p.z * vec2(.37, -.5)).r;
+        float nap = fine + texture2D(fibre, p.yz * vec2(.65, 1.) + p.x * vec2(.36, .86)).r - 1.;
+        float mottle = texture2D(fibre, (p.xy + p.z * .31) * .12).r - .5;
+        float pile = .32 * nap + .075 * mottle;
+        c = paint * mix(vec3(.48, .29, .21), vec3(1.24, 1.33, 1.18), soft);
+        c *= 1. + pile;
+        c += vec3(1., .81, .47) * (rim * (.19 + .52 * soft) + .11 * max(0., key)) * (1. + pile);
+        if (body) {
+          // A shallow pool of shade beneath the hat.
+          c *= 1. - .32 * smoothstep(.69, .94, local.y + .18 * local.x);
+        } else {
+          float a = atan(local.x, local.z);
+          if (local.y < .28 && paint.b > .6) {
+            // Short running stitches, set into the lighter trim.
+            float y = local.y - step(.12, local.y) * .169;
+            float stitch = abs(fract(a * 4.456) - .5);
+            float d = length(vec2(max(0., stitch - .18) * .054, y - .027));
+            c *= 1. - .48 * (1. - smoothstep(.002, .006, d));
+          } else if (paint.b < .1) {
+            c *= 1. - .35 * (1. - smoothstep(.006, .038, abs(a - .82)));
+          } else {
+            c *= .86 + .2 * fine;
+          }
+        }
+        if (bloom) c *= paint.b > .6 ? vec3(.92) : vec3(.54, .62, .43);
       }
       gl_FragColor = vec4(c, 1.);
       #include <colorspace_fragment>
     }`,
 });
 
-finish.onBeforeRender = renderer => {
+// Use the scene's key, with a portrait light for a bare studio. Bound the fill so the party lights cannot dye Slop.
+finish.onBeforeRender = (renderer, scene, camera) => {
+  const light = scene.children.find(o => o instanceof THREE.DirectionalLight);
+  const sun: THREE.Vector3 = finish.uniforms.sun.value;
+  if (light) sun.subVectors(light.position, light.target.position).transformDirection(camera.matrixWorldInverse);
+  else sun.set(-0.74, 0.63, 0.26);
   finish.uniforms.bloom.value = renderer.getRenderTarget()?.texture.type === THREE.UnsignedInt101111Type;
 };
 
@@ -155,7 +212,7 @@ export function makeSlop() {
   root.add(skin);
   skin.add(body, hat, ...eyes);
   body.castShadow = true;
-  hat.position.set(0.06, 0.87, 0);
+  hat.position.set(0.065, 0.846, 0);
   function pose({ yaw = 0, pitch = 0, roll = 0, tilt = 0, x = 0, y = 0, blink = 0, wave = 0, stretch = 0 }: SlopPose = {}) {
     skin.rotation.set(pitch, yaw, roll, 'YXZ');
     skin.scale.set(1 - stretch * 0.58, 1 + stretch, 1 - stretch * 0.42);
