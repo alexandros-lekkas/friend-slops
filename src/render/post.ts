@@ -310,7 +310,9 @@ export class Post {
   }
 
   /** The shape of the ground, for mist to lie on. */
-  *build(): Generator<void> {
+  build(): void { for (const _ of this.buildSteps()); }
+
+  *buildSteps(): Generator<void> {
     const [heights, grid, edge] = [HEIGHTS, GRID, EDGE];
     const bed = yield* mistBed(heights, grid);
     // The real ground first, then the ground as the mist knows it.
