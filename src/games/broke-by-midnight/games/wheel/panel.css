@@ -5,3 +5,8 @@
 .on-wedge { position: absolute; right: -4px; top: -9px; display: flex; }
 .on-wedge .who { width: 18px; height: 18px; font-size: 10px; }
 .on-wedge .who + .who { margin-left: -6px; }
+#panel .wedge { height: 60px; }
+#panel .wedge:has(em) { padding-bottom: 20px; }
+#panel .wedge.backed:not(.lost), #panel .wedge.won { filter: none; outline: 2px solid #ffdc80; }
+#panel .wedge.lost { opacity: 0.72; }
+#panel .wedge em { bottom: 3px; }

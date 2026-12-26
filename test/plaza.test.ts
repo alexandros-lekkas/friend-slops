@@ -26,13 +26,14 @@ it('one can walk from the arrival to every gate', () => {
   }
 });
 
-it('walks straight across the open middle into Hungry Totem', () => {
+it('walks straight from arrival through either gate', () => {
   expect(GATES.map((g) => g.game)).toEqual(['hungry-totem', 'broke-by-midnight']);
-  expect(BLOCKS).toHaveLength(3 * GATES.length);
-  const w = somebody();
-  for (let i = 0; i < 450; i++) walk(w, { ...still, z: -1 }, 1 / 60);
-  expect(w.x).toBe(0);
-  expect(throughGate(w.x, w.z)).toBe(GATES[0]);
+  for (const g of GATES) {
+    const w = somebody(), [x, z] = padOf(g);
+    const far = Math.hypot(x, z - ARRIVE);
+    for (let i = 0; i < 450 && !throughGate(w.x, w.z); i++) walk(w, { ...still, x: x / far, z: (z - ARRIVE) / far }, 1 / 60);
+    expect(throughGate(w.x, w.z)).toBe(g);
+  }
 });
 
 it('a jump comes down again', () => {
@@ -91,6 +92,6 @@ it('a place in the world arrives as it was sent, and nonsense does not', () => {
 
 it('the camera stays out of what is tall', () => {
   expect(clearBehind(0, 4, 0, 8)).toBe(8);
-  expect(clearBehind(0, -16, 0, 5)).toBeLessThan(2);
+  for (const g of GATES) expect(clearBehind(...padOf(g), -g.turn, 5)).toBeLessThan(3);
   expect(clearBehind(0, 12, Math.PI, 5)).toBe(5);
 });

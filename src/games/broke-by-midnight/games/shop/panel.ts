@@ -13,9 +13,10 @@ export const panel = (): Panel => ({
       const cost = price(k, w.day);
       const b = button('', 'ware', () => ui.act({ k: 'buy', item: k }));
       const art = el('i');
+      const owned = k === 'coffee' && p.coffee;
       art.innerHTML = iconSvg(k);
-      b.append(art, el('b', '', item.name), el('span', '', item.does), el('em', '', w.stock[k] ? money(cost) : 'Sold out'));
-      b.disabled = w.phase !== 'day' || p.cash < cost || !w.stock[k] || (k === 'coffee' && p.coffee);
+      b.append(art, el('b', '', item.name), el('span', '', item.does), el('em', '', owned ? 'Active' : w.stock[k] ? money(cost) : 'Sold out'));
+      b.disabled = w.phase !== 'day' || p.cash < cost || !w.stock[k] || owned;
       list.append(b);
     }
     body.push(list);

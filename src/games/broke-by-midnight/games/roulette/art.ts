@@ -42,7 +42,7 @@ export const felt = (g: CanvasRenderingContext2D, tall: boolean) => {
     g.fillStyle = '#fff3d8';
     g.save(); g.translate(x + w / 2, y + h / 2);
     if (tall) g.rotate(-Math.PI / 2);
-    const size = label.length < 3 ? 0.1 : tall && pick > 36 && pick !== COLUMN && pick !== COLUMN + 1 && pick !== COLUMN + 2 ? 0.058 : 0.078;
+    const size = label.length < 3 ? 0.1 : tall && pick > 36 && pick !== COLUMN && pick !== COLUMN + 1 && pick !== COLUMN + 2 ? 0.064 : 0.084;
     words(g, label, 0, 0, size);
     g.restore();
   });

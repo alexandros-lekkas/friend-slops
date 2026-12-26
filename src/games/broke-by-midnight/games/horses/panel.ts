@@ -5,11 +5,15 @@ import { limit, most } from '../../sim/world';
 import { who } from '../friends';
 import { HORSES, SILKS } from './rules';
 
+/** The local ticket, only while the panel is open. */
+export let backed = -1;
 const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
 export const panel = (): Panel => ({
+  clear() { backed = -1; },
   key: (_w, _p, t) => t.bets.map((b) => [b.p, b.pick]),
   build({ ui, w, p, t, mine, body, open, wait, line }) {
+    backed = mine[0]?.pick ?? -1;
     const list = el('div', 'runners');
     let now = w;
     ui.live.push((n) => { now = n; });
@@ -45,11 +49,16 @@ export const panel = (): Panel => ({
       name.setAttribute('aria-live', 'polite');
       b.append(name, friends, el('b', '', `${h.pay}×`));
       const on = mine.find((m) => m.pick === i);
-      if (on) b.append(el('em', '', money(on.amt)));
+      if (on) {
+        b.classList.add('backed');
+        if (open || t.phase === 'done') friends.before(el('em', '', money(on.amt)));
+      }
       b.classList.toggle('shut', !open && !moves);
       list.append(b);
     });
-    body.push(list, line(open));
+    const bank = line(open);
+    if (!p.cash && !mine.length && w.phase !== 'last') bank.append(el('span', 'closed', 'No cash'));
+    body.push(list, bank);
     wait();
   },
 });

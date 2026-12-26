@@ -1,3 +1,4 @@
+import { backed } from './panel';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as art from '../../render/art';
@@ -207,6 +208,9 @@ export function scene(tables: Tables, ids: number[]): Scene {
 
   const tote = new Screen(2.86, 0.36, 1024, 128);
   tables.add(tote.mesh, TRACK.x, 2.36, TRACK.z - 4.885);
+  const ticket = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.19, 5), new THREE.MeshBasicMaterial({ color: 0xffde6b }));
+  ticket.rotation.z = Math.PI;
+  tables.add(ticket);
   return {
     still({ k, stools, sign, flat }) {
       k.from(TRACK.x, 0, TRACK.z);
@@ -250,9 +254,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
     },
     camera({ x, eye, target, portrait, box }) {
       const raceZ = horses.reduce((sum, horse) => sum + horse.position.z, 0) / horses.length;
-      eye.set(x - (portrait ? 4.9 : 4.1), portrait ? 3.9 : 3.25, raceZ + 1.4);
+      eye.set(x - (portrait ? 4.4 : 3.8), portrait ? 4.25 : 4.05, raceZ + 2.45);
       target.set(x, 1, raceZ);
       box(x, 1, raceZ, 3, 1.3, 3.55);
+      if (raceZ < TRACK.z - 2.5) box(x, 2.36, Math.max(TRACK.z - 5, raceZ - 0.9), 3.1, 0.25, 0);
+      return portrait ? 0 : 106;
     },
     frame(w) {
       const now = w.clock;
@@ -280,7 +286,12 @@ export function scene(tables: Tables, ids: number[]): Scene {
         });
         if (h.bets.length) h.bets.filter((b) => b.pick === i).forEach((b, nth) => tables.stack(TRACK.x + (i - 2) * LANE + (nth - 1) * 0.12, 0.44, TRACK.z + 5.65, b.amt));
       });
-      const says = h.phase === 'done' ? HORSES[h.result[0]].name : h.phase === 'run' ? 'AND THEY ARE OFF' : h.phase === 'count' ? `OFF IN ${Math.max(0, Math.ceil(h.until - now))}` : 'PLACE YOUR BETS';
+      ticket.visible = backed >= 0 && h.phase !== 'done';
+      if (ticket.visible) {
+        ticket.position.copy(horses[backed].position);
+        ticket.position.y += 1.54 + Math.sin(now * 5) * 0.035;
+      }
+      const says = h.phase === 'done' ? HORSES[h.result[0]].name : h.phase === 'run' ? (now - h.since > RACE * 0.72 ? 'HOME STRETCH' : 'AND THEY ARE OFF') : h.phase === 'count' ? `OFF IN ${Math.max(0, Math.ceil(h.until - now))}` : 'PLACE YOUR BETS';
       tote.show(says, (g, cw, ch) => { g.fillStyle = '#12080a'; g.fillRect(0, 0, cw, ch); g.fillStyle = '#ffcf6a'; g.font = `76px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(says.toUpperCase(), cw / 2, ch / 2 + 4); });
     },
   };

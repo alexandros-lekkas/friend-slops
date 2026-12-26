@@ -1,31 +1,35 @@
 import type { Panel } from '../../ui/panels';
-import { el } from '../../ui/dom';
-import { money } from '../../money';
+import { button, el } from '../../ui/dom';
 import { boxes, times } from './boxes';
 import { hiLoPay } from './rules';
 
 const NAMES = ['Higher', 'Lower'];
 
-/** The cards and the bets are on the cloth: see boxes.ts. */
+/** Both the cloth and the two thumb buttons place the same bet. */
 export const panel = (): Panel => ({
   clear: () => boxes.close(),
   key: (_w, _p, t) => t.rank,
-  build({ ui, w, p, t, bet, open, body }) {
-    const rank = t.rank ?? 7, deck = el('div', 'pair'), left = el('div', 'left'), time = el('div', 'clock');
-    if (open && !bet) {
-      const names = NAMES.map((n, pick) => `${n} · ${times(hiLoPay(pick, rank, rank + 1 - pick * 2))}`);
-      left.append(ui.stakes(w));
-      ui.live.push(() => boxes.offer(names, (pick) => ui.act({ k: 'bet', amt: ui.amount(), pick })));
-    } else {
-      boxes.close();
-      const net = bet?.pay === undefined ? undefined : bet.pay - bet.amt;
-      if (net !== undefined) left.append(el('span', `money ${net > 0 ? 'win' : net < 0 ? 'lose' : ''}`, net ? `${net > 0 ? '+' : ''}${money(net)}` : 'Push'));
-      else if (bet) left.append(el('span', 'money', `${NAMES[bet.pick]} · ${money(bet.amt)}`));
+  build({ ui, t, bet, open, body, head, line, wait }) {
+    const rank = t.rank ?? 7, choices = el('div', 'hi-low');
+    const names = NAMES.map((name, pick) => `${name}  ${times(hiLoPay(pick, rank, rank + 1 - pick * 2))}`);
+    const place = (pick: number) => ui.act({ k: 'bet', amt: ui.amount(), pick });
+    if (open && !bet) ui.live.push(() => boxes.offer(names, place));
+    else boxes.close();
+
+    for (const pick of [1, 0]) {
+      const b = button(names[pick], 'big', () => place(pick));
+      b.disabled = !open || !!bet;
+      b.classList.toggle('chosen', bet?.pick === pick);
+      choices.append(b);
     }
-    ui.live.push((n) => { const q = n.tables[p.at]; time.textContent = q.phase === 'count' ? String(Math.max(0, Math.ceil(q.until - n.clock))) : ''; });
-    deck.append(left, time);
+    const stake = line();
+    if (bet && bet.pay === undefined) stake.firstElementChild?.prepend(`${NAMES[bet.pick]} · `);
+    if (bet && bet.pay === bet.amt) stake.firstElementChild!.textContent = 'Tie · Money back';
+    if (!bet && !stake.childElementCount) stake.textContent = t.phase === 'open' ? 'No cash' : 'Next hand soon';
     const rules = el('details', 'table-rules');
-    rules.append(el('summary', '', 'Rules'), el('p', '', 'Bet on the next rank. All 13 ranks are equally likely each draw. Aces are low and ties return your stake. An ace or a king is turned over again before the next bet.'));
-    body.push(deck, rules);
+    rules.append(el('summary', '', 'Rules'), el('p', '', 'Guess the next rank. Aces are low. Ties return your bet. After an ace or king, the dealer draws again.'));
+    head.push(rules);
+    wait();
+    body.push(stake, choices);
   },
 });

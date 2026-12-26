@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { at, dice, goTo, run, started } from '../../test/helpers';
 import { decide } from '../../sim/bluff';
 import type { Game } from '../../sim/game';
-import { HANDS, kind, strength, suggest, title } from '../../sim/hands';
+import { HANDS, kind, strength, bestFive, title } from '../../sim/hands';
 import { whereabouts } from '../../sim/regulars';
-import { GUESTS, LIMITS, worth, type Hand, type Poker, type World } from '../../sim/world';
-import { RAISES, ante, holding, live, pot, share } from './rules';
+import { GUESTS, worth, type Hand, type Poker, type World } from '../../sim/world';
+import { smallBlind, canRaise, holding, live, pot, share } from './rules';
 
 const S = at('poker');
 const T = (g: Game) => g.world.tables[S];
@@ -49,122 +49,127 @@ describe('hands', () => {
     expect(strength([1, 15, 3, 4, 5])).toBeGreaterThan(strength([0, 14, 2, 3, 4]));
     expect(strength([0, 1 + 13, 5, 7, 9])).toBe(strength([13, 1, 5 + 13, 7 + 13, 9 + 26]));
   });
-  it('suggest what to keep', () => {
-    expect(suggest([0, 13, 3, 4, 18])).toBe(0b11011 & suggest([0, 13, 3, 4, 18]) | 0b00011);
-    expect(suggest([0, 1, 2, 3, 4])).toBe(31);
-    expect(suggest([0, 13, 26, 4, 17])).toBe(31);
-    expect(suggest([1, 3, 5, 7, 23])).toBe(0b01111);
-    expect(suggest([1, 16, 5, 25, 23])).toBe(0b11000);
+  it('takes any five from seven, including the board, the better full house and an ace-low straight', () => {
+    expect(title(bestFive([0, 9, 10, 11, 12, 13, 14]))).toBe('Royal flush');
+    expect(strength(bestFive([0, 13, 26, 12, 25, 38, 4]))).toBe(strength([0, 13, 26, 12, 25]));
+    expect(title(bestFive([0, 14, 2, 3, 4, 17, 26]))).toBe('Straight');
+    expect(title([9, 22])).toBe('Pair of Tens');
+    expect(title([11, 7])).toBe('Queen high');
   });
 });
 
-describe('a hand among friends', () => {
-  it('takes an ante from everybody and gives the whole pot to the best hand', () => {
-    const g = friends(3), w = g.world, a = ante(w), before = all(w);
-    expect(K(g).hands.map((h) => h.all)).toEqual([a, a, a]);
-    expect(new Set(K(g).hands.flatMap((h) => h.cards)).size).toBe(15);
-    const first = turn(g).p, second = K(g).hands[(K(g).turn + 1) % 3].p;
-    g.act(second, { k: 'raise' });
-    expect(turn(g).p).toBe(first);
-    g.act(first, { k: 'raise' });
-    expect(mine(g, first)).toMatchObject({ did: 'bet', all: 3 * a });
-    g.act(second, { k: 'raise' });
-    expect(mine(g, second)).toMatchObject({ did: 'raise', all: 5 * a });
-    g.act(turn(g).p, { k: 'fold' });
-    g.act(first, { k: 'call' });
-    expect(K(g).round).toBe(2);
-    const old = mine(g, first).cards;
-    g.act(first, { k: 'keep', bits: 0b00011 });
-    g.act(first, { k: 'keep', bits: 0 });
-    expect(mine(g, first).cards.slice(0, 2)).toEqual(old.slice(0, 2));
-    expect(mine(g, first)).toMatchObject({ drew: 3 });
-    g.act(second, { k: 'keep', bits: 31 });
-    until(g, () => K(g).round === 3 && K(g).turn >= 0, 3);
-    g.act(turn(g).p, { k: 'raise' });
-    expect(K(g).price).toBe(4 * a);
-    g.act(turn(g).p, { k: 'call' });
-    expect(K(g).round).toBe(4);
-    const [x, y] = [first, second].map((p) => strength(mine(g, p).cards));
-    g.events = [];
-    until(g, () => K(g).round === 5, 5);
-    const best = x > y ? first : second;
-    expect(mine(g, best).won).toBe(a + 9 * a * 2);
-    expect(all(w)).toBe(before);
-    expect(g.events.filter((e) => e.k === 'net').map((e) => e.k === 'net' && e.pay - e.stake).reduce((n, m) => Number(n) + Number(m), 0)).toBe(0);
-    until(g, () => K(g).turn >= 0, 12);
-    expect(T(g).bets).toHaveLength(3);
+describe('Texas Hold’em', () => {
+  it('posts the button small blind heads-up, acts first preflop and last afterwards, then rotates', () => {
+    const g = friends(2), [big, button] = K(g).hands;
+    expect(T(g).button).toBe(button.seat);
+    expect([big.all, button.all]).toEqual([10, 5]);
+    expect(turn(g)).toBe(button);
+    expect(holding(T(g), button.p)).toBe(true);
+    g.act(button.p, { k: 'call' });
+    expect(turn(g)).toBe(big);
+    g.act(big.p, { k: 'call' });
+    for (const n of [3, 4, 5]) {
+      until(g, () => K(g).turn >= 0);
+      expect(turn(g)).toBe(big);
+      expect(K(g).board).toHaveLength(n);
+      g.act(big.p, { k: 'call' }); g.act(button.p, { k: 'call' });
+    }
+    until(g, () => K(g).round === 5);
+    expect(holding(T(g), button.p)).toBe(false);
+    expect(big.best).toHaveLength(5);
+    until(g, () => K(g).round === 1);
+    expect(T(g).button).toBe(big.seat);
   });
-  it('ends without showing when all but one give up', () => {
-    const g = friends(2), w = g.world, one = turn(g).p;
-    g.act(one, { k: 'raise' });
-    g.act(turn(g).p, { k: 'fold' });
-    expect(K(g).round).toBe(5);
-    expect(mine(g, one).won).toBe(4 * ante(w));
-    expect(w.players[one].cash - w.players[1 - one].cash).toBe(2 * ante(w));
+  it('posts the first two seats after the button and honours differently sized raises', () => {
+    const g = friends(4), [a,b,c,d] = K(g).hands;
+    expect(K(g).hands.map((h) => h.all)).toEqual([5,10,0,0]);
+    expect(turn(g)).toBe(c);
+    for (const amt of [0, -1, 0.1, NaN, Infinity, 9, 1e9]) g.act(c.p, { k: 'raise', amt });
+    expect(c.all).toBe(0);
+    g.act(c.p, { k: 'raise', amt: 25 });
+    expect(c.all).toBe(35);
+    expect(g.events.at(-1)).toMatchObject({ k: 'bet', p: c.p, amt: 35 });
+    g.act(d.p, { k: 'raise', amt: 20 });
+    expect(turn(g)).toBe(d);
+    g.world.players[d.p].cash = 42;
+    g.act(d.p, { k: 'raise', amt: 7 });
+    expect(d.did).toBe('all in');
+    expect(K(g).minimum).toBe(25);
+    for (const h of [a,b]) g.act(h.p, { k: 'call' });
+    expect(turn(g)).toBe(c);
+    expect(canRaise(g.world, K(g), c)).toBe(false);
+    g.act(c.p, { k: 'call' });
+    expect(pot(K(g))).toBe(168);
   });
-  it('never asks for more than the limit of the night', () => {
-    LIMITS.forEach((limit, i) => expect(ante({ day: i + 1 } as World) * (1 + RAISES * 2 + RAISES * 4)).toBeLessThan(limit));
+  it('splits a tied main pot, settles side pots separately and gives an odd chip left of the button', () => {
+    const hands = [[0, 13], [26, 39], [6, 19], [8, 21]].map((cards, i): Hand =>
+      ({ cards, p: i, seat: i, at: 0, bet: 0, was: 0, all: [5, 5, 20, 32][i] }));
+    const board = [1, 16, 31, 10, 25];
+    share(hands, board);
+    expect(hands.map((h) => h.won)).toEqual([10, 10, 0, 42]);
+    hands[2].out = true;
+    share(hands.slice(0, 3), board);
+    expect(hands.slice(0, 3).map((h) => h.won)).toEqual([15, 15, 0]);
+    hands[2].all = 5;
+    share(hands.slice(0, 3), board);
+    expect(hands.slice(0, 3).map((h) => h.won)).toEqual([8, 7, 0]);
   });
-  it('takes a second press on Play for the same yes', () => {
-    const g = started(5, 1);
-    goTo(g, 0, S);
-    g.act(0, { k: 'again' });
-    g.act(0, { k: 'again' });
-    expect(g.world.tables[S].poker!.in).toEqual([0]);
+  it('keeps an all-in player in the hand, folds a departing player and pays every chip once', () => {
+    const g = friends(3), [a,b,c] = K(g).hands, before = all(g.world);
+    g.act(c.p, { k: 'raise', amt: g.world.players[c.p].cash - 10 });
+    g.act(c.p, { k: 'leave' });
+    g.act(a.p, { k: 'leave' });
+    until(g, () => a.out);
+    expect(c.out).toBeFalsy();
+    g.act(b.p, { k: 'call' });
+    until(g, () => K(g).round === 5);
+    expect(K(g).board).toHaveLength(5);
+    expect(all(g.world)).toBe(before);
   });
-
-  it('gives up for whoever takes too long, and does not deal them in again', () => {
-    const g = friends(3), slow = turn(g).p;
-    run(g, 10.1);
-    // For nothing they stay in.
-    expect(mine(g, slow)).toMatchObject({ did: 'check' });
-    g.act(turn(g).p, { k: 'raise' });
-    const late = turn(g).p;
-    run(g, 10.1);
-    expect(mine(g, late).out).toBe(true);
-    expect(K(g).in).not.toContain(slow);
-    expect(K(g).in).not.toContain(late);
-  });
-  it('gives up the cards of whoever leaves, falls off their stool or loses the line', () => {
-    for (const how of ['leave', 'fall', 'gone'] as const) {
-      const g = friends(3), p = turn(g).p;
-      if (how === 'leave') g.act(p, { k: 'leave' });
-      else if (how === 'fall') g.topple(g.world.players[p], 1, 0, 9);
-      else g.leave(p);
-      run(g, 0.1);
-      expect(mine(g, p).out).toBe(true);
-      expect(turn(g).p).not.toBe(p);
-      expect(holding(T(g), p)).toBe(false);
+  it('deals reproducible, distinct cards to two through eight friends and settles before the deadline', () => {
+    for (let n = 2; n <= 8; n++) {
+      const play = () => {
+        const g = friends(n, 76 + n), k = K(g), before = all(g.world), start = g.world.clock;
+        expect(k.hands).toHaveLength(n);
+        expect(k.hands.every((h) => h.cards.length === 2)).toBe(true);
+        until(g, () => { if (turn(g)) g.act(turn(g).p, { k: 'call' }); return k.round === 5; });
+        expect(all(g.world)).toBe(before);
+        expect(g.world.clock - start).toBeLessThan(180);
+        expect(new Set([...k.board, ...k.hands.flatMap((h) => h.cards)]).size).toBe(2 * n + 5);
+        return k;
+      };
+      expect(play()).toEqual(play());
     }
   });
-  it('lets somebody stay in with the last of their money, for their share of the pot', () => {
-    const hand = (all: number, cards: number[], out = false): Hand => ({ p: 0, seat: 0, cards, bet: 0, was: 0, all, at: 0, out });
-    const aces = [0, 13, 26, 39, 5], kings = [12, 25, 38, 6, 7], low = [1, 15, 3, 5, 8];
-    const hands = [hand(20, aces), hand(100, kings), hand(100, low), hand(50, aces, true)];
-    share(hands);
-    expect(hands.map((h) => h.won)).toEqual([80, 190, 0, 0]);
-    const same = [hand(5, [0, 14, 5, 7, 9]), hand(5, [13, 1, 18, 20, 35]), hand(5, low, true)];
-    share(same);
-    expect(same.map((h) => h.won)).toEqual([8, 7, 0]);
-    const alone = [hand(10, low), hand(30, kings)];
-    share(alone);
-    expect(alone.map((h) => h.won)).toEqual([0, 40]);
+  it('sends each guest only their two cards in a fresh snapshot and subsequent updates', async () => {
+    const { HostSession } = await import('../../party/session');
+    const { RULES } = await import('../../sim/game');
+    const { idleInput } = await import('../../party/types');
+    const g = friends(3);
+    const packets = new Map<string, Poker>();
+    const host = new HostSession({ ...RULES, create: () => g }, 0, (peer, s) => {
+      const tables = JSON.parse(s.w ?? s.d ?? '{}').tables;
+      if (tables) packets.set(peer, tables[S].poker);
+    });
+    host.add('a', 1); host.add('b', 2);
+    const send = () => { for (let n = 0; n < 3; n++) host.tick(idleInput(0)); };
+    send();
+    for (const [peer, seat] of [['a', 1], ['b', 2]] as const) {
+      for (const h of packets.get(peer)!.hands) expect(h.cards).toEqual(h.p === seat ? mine(g, seat).cards : [52, 52]);
+    }
+    const first = turn(g).p;
+    g.act(first, { k: 'fold' });
+    until(g, () => { if (turn(g)) g.act(turn(g).p, { k: 'call' }); return K(g).round === 5; });
+    send();
+    for (const h of packets.get('a')!.hands) expect(h.cards).toEqual(h.p === first && first !== 1 ? [52, 52] : mine(g, h.p).cards);
   });
-  it('plays on to the end when somebody has nothing left to bet', () => {
-    const g = friends(2), w = g.world, before = all(w), one = turn(g).p;
-    w.players[1 - one].cash = 3;
-    const now = all(w);
-    g.act(one, { k: 'raise' });
-    g.act(1 - one, { k: 'call' });
-    expect(mine(g, 1 - one).did).toBe('all in');
-    [0, 1].forEach((p) => g.act(p, { k: 'keep', bits: 31 }));
-    until(g, () => K(g).round === 5, 8);
-    expect(all(w)).toBe(now);
-    expect(before).toBeGreaterThan(now);
+  it('finishes even if a full table stops responding', () => {
+    const g = friends(8);
+    until(g, () => K(g).round === 5, 170);
+    expect(live(K(g)).length).toBeGreaterThan(0);
   });
 });
 
-/** Somebody at the table with the guests of the house. */
 function table(seed: number, play: (g: Game, h: Hand, k: Poker) => 'call' | 'raise' | 'fold', seconds: number, watch?: (g: Game) => void): Game {
   const g = started(seed, 1), w = g.world;
   goTo(g, 0, S);
@@ -175,8 +180,7 @@ function table(seed: number, play: (g: Game, h: Hand, k: Poker) => 'call' | 'rai
     watch?.(g);
     const h = K(g).hands.find((q) => q.p === 0 && !q.out);
     if (i % 20 || !h) continue;
-    if (K(g).round === 2) g.act(0, { k: 'keep', bits: suggest(h.cards) });
-    else if (turn(g) === h) g.act(0, { k: play(g, h, K(g)) });
+    if (turn(g) === h) g.act(0, { k: play(g, h, K(g)) });
   }
   return g;
 }
@@ -225,7 +229,6 @@ describe('the guests of the house', () => {
       w.regulars!.forEach((r) => { r.bets = 1e9; });
       g.step();
       if (i % 20 === 0 && turn(g)?.p === 0) g.act(0, { k: 'call' });
-      if (K(g).round === 2) g.act(0, { k: 'keep', bits: 31 });
       expect(all(w)).toBe(sum);
     }
   });
@@ -234,7 +237,7 @@ describe('the guests of the house', () => {
     for (let i = 0; i < N; i++) {
       const cards: number[] = [];
       while (cards.length < 5) { const c = Math.floor(luck() * 52); if (!cards.includes(c)) cards.push(c); }
-      seen.forEach((s, look) => { s[decide(look, cards, { price: 10, pot: 30, others: 3, raises: 1, pat: false, drawn: false, canRaise: true }, luck)]++; });
+      seen.forEach((s, look) => { s[decide(look, cards.slice(0, 2), { price: 10, pot: 30, others: 3, raises: 1, board: cards.slice(2), canRaise: true }, luck)]++; });
     }
     const [mickey, lola, vince, dot, roxy, earl] = seen.map((s) => ({ fold: s.fold / N, raise: s.raise / N }));
     console.log('fold / raise against a bet:', GUESTS.map((n, i) => `${n} ${Math.round(seen[i].fold / N * 100)}/${Math.round(seen[i].raise / N * 100)}`).join(', '));
@@ -252,15 +255,15 @@ describe('the guests of the house', () => {
         table(seed, play, 500, (g) => {
           const w = g.world, h = K(g).hands.find((q) => q.p === 0);
           for (const p of [w.players[0], ...(w.regulars ?? [])]) if (K(g)?.round === 0 && p.cash < 200) p.cash = 250;
-          if (K(g).round === 5 && was !== 5 && h) { won += (h.won! - h.all) / ante(w); hands++; }
+          if (K(g).round === 5 && was !== 5 && h) { won += (h.won! - h.all) / smallBlind(w); hands++; }
           was = K(g).round;
         });
       }
       return [won / hands, hands];
     };
     const [call, n] = rate(() => 'call'), [raise] = rate(() => 'raise');
-    const [sane] = rate((_g, h, k) => (kind(h.cards) < 8 ? 'raise' : kind(h.cards) === 8 || k.price === h.bet ? 'call' : 'fold'));
-    console.log(`antes won a hand: always call ${call.toFixed(2)}, always raise ${raise.toFixed(2)}, sensible ${sane.toFixed(2)} (${n} hands)`);
+    const [sane] = rate((g, h, k) => decide(4, h.cards, { price: k.price - h.bet, pot: pot(k), board: k.board, others: live(k).length - 1, raises: k.raises, canRaise: canRaise(g.world, k, h) }, g.luck));
+    console.log(`small blinds won a hand: always call ${call.toFixed(2)}, always raise ${raise.toFixed(2)}, sensible ${sane.toFixed(2)} (${n} hands)`);
     expect(call).toBeLessThan(0);
     expect(raise).toBeLessThan(0);
     expect(sane).toBeGreaterThan(Math.max(call, raise));
@@ -268,7 +271,7 @@ describe('the guests of the house', () => {
   });
   it('go on after a change of host, in the middle of a hand', async () => {
     const { Game: Again } = await import('../../sim/game');
-    const g = table(4, () => 'call', 14);
+    const g = table(4, () => 'call', 1);
     until(g, () => K(g).round === 1 && K(g).turn >= 0, 60);
     const h = new Again(JSON.parse(JSON.stringify(g.world)), dice(1));
     until(h, () => K(h).round === 5, 60);

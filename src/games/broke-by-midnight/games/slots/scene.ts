@@ -7,7 +7,7 @@ import { fine } from '../../render/fittings';
 import { board, frame, fuse, lean, loft, mix, outline, pane, pipe, LACQUER, NIGHT } from '../../render/deco';
 import { reelStrip } from './art';
 import { SWING, lever, place } from './lever';
-import { faces, paying } from './rules';
+import { faces, paying, STOPS } from './rules';
 
 const X = -17.1, WIDE = 0.31, TALL = 0.57, PITCH = 0.32, SHOWN = 1.54 / 6, BEND = 8;
 const PIVOT = 1.4, MOST = 60;
@@ -175,7 +175,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
     },
     camera({ z, target, box }) {
       target.y = 1.46;
-      box(-16.69, target.y, z, 0, 0.87, 1.28);
+      box(-16.69, target.y, z, 0, 0.9, 1.28);
+      box(X - 0.06, PIVOT + 0.54, z - 0.84, 0.19, 0.19, 0.19);
     },
     frame(w) {
       let v = 0;
@@ -184,13 +185,14 @@ export function scene(tables: Tables, ids: number[]): Scene {
       ids.forEach((s, n) => {
         const t = w.tables[s];
         const from = faces(t), to = t.result.length ? t.result : from;
-        const lit = t.phase !== 'run' && t.last ? paying(from) : [];
         const since = w.clock - t.since;
+        const lit = t.phase === 'run' ? (since >= STOPS[2] ? paying(to) : []) : t.last ? paying(from) : [];
         reels[n].forEach((map, i) => {
           const rest = (symbol: number) => 1 - (symbol + 0.5) / 6 - SHOWN / 2;
           // Whole turns of the strip on top, so it leaves from what it showed.
-          map.offset.y = rest(to[i]) + (t.phase === 'run' ? left(since, 0.8 + i * 0.6, 4 + i * 3 + rest(from[i]) - rest(to[i])) : 0);
-          const base = lit[i] ? 1.1 + Math.sin(w.clock * 7) * 0.2 : lit.some(Boolean) ? 0.36 : 0.84;
+          map.offset.y = rest(to[i]) + (t.phase === 'run' ? left(since, STOPS[i], 4 + i * 3 + rest(from[i]) - rest(to[i])) : 0);
+          const hit = t.phase === 'run' && since >= STOPS[i] ? Math.max(0, 1 - (since - STOPS[i]) / 0.18) : 0;
+          const base = lit[i] ? 1.1 + Math.sin(w.clock * 7) * 0.2 : lit.some(Boolean) ? 0.36 : 0.84 + 0.4 * hit;
           for (let j = 0; j < each; j++, v++) {
             const up = drum.attributes.uv.getY(j);
             shown.setY(v, map.offset.y + up * SHOWN);

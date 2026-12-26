@@ -87,7 +87,7 @@ export class Plaza {
     // The air is clear here, on phones too, where the haze would be drawn over the lawn.
     this.fog.density = 0.0002;
     this.scene.fog = this.fog;
-    this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.slop.root, ...this.slop.loose);
+    this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.slop.root);
     addEventListener('pointerup', (e) => this.touched(e));
     // As many as in a match, so both use the same shaders.
     for (let i = 0; i < (PLAIN ? 3 : 6); i++) {
@@ -141,12 +141,12 @@ export class Plaza {
     if (this.title) {
       const met = localStorage.getItem('slop');
       localStorage.setItem('slop', '1');
-      once('hello', ...(met ? ['You came back!'] : ["Hi! I'm Slop!", 'Want to play?']));
+      once('hello', ...(met ? ['You came back!'] : ["Hi! I'm Slop!", 'I brought a hat.']));
     } else if (back) {
-      if (this.played) slop.say('That was fun!', true);
+      if (this.played) slop.say('Again?', true);
       this.played = false;
     }
-    else once('gate', 'Walk into the totem to play!');
+    else if (innerWidth < innerHeight) once('gate', 'Totem left, casino right!');
   }
   /** A match has been played since one was last here. */
   played = false;
@@ -158,7 +158,7 @@ export class Plaza {
     if (this.bodies.length > 1 || this.said.has('alone')) return;
     if ((this.lonely -= dt) > 0) return;
     this.said.add('alone');
-    slop.say('Invite some friends!');
+    slop.say('Invite a friend?');
   }
   private poked = 0;
   /** A finger on the star. */
@@ -167,7 +167,7 @@ export class Plaza {
     const at = this.slop.seen(this.camera), near = max(38, pictureHeight() * 0.07);
     if (at.z > 1 || hypot(at.x * innerWidth - e.clientX, at.y * pictureHeight() - e.clientY) > near) return;
     this.slop.cheer();
-    this.slop.say(['Hee hee!', 'That tickles!', 'Wheee!', 'Got any snacks?'][this.poked++ % 4], true);
+    this.slop.say(['Hee hee!', 'That tickles!', 'Wheee!', 'Mind the hat!'][this.poked++ % 4], true);
   }
 
   setFriends(list: readonly Friend[], me: number): void {
@@ -404,7 +404,7 @@ export class Plaza {
     this.watch(step);
     // It keeps to whoever hosts, first in the list, on everybody's screen. While they are in a game's lobby it comes to you.
     const mine = this.bodies[this.me], host = this.title || !this.bodies[0] || this.bodies[0].room ? mine : this.bodies[0], tall = innerWidth < pictureHeight();
-    this.slop.update(step, time, { x: host?.x ?? 0, z: host?.z ?? 9, yaw: !host || host === mine ? this.hands.yaw : host.yaw, title: this.title, tall, camera }, (x, y, z, into) => this.place.out(x, y, z, into));
+    this.slop.update(step, time, { x: host?.x ?? 0, z: host?.z ?? 9, yaw: !host || host === mine ? this.hands.yaw : host.yaw, title: this.title, tall, camera, mine, host, people: this.bodies }, (x, y, z, into) => this.place.out(x, y, z, into));
     this.slop.place(camera, innerWidth, pictureHeight());
     this.light(time);
     this.shadeUnder();
