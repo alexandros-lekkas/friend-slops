@@ -18,14 +18,15 @@ export function keepGames(ready: Promise<void>, here: () => boolean): void {
   if (!import.meta.env.PROD || !navigator.serviceWorker) return;
   void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   const line = (navigator as Navigator & { connection?: Connection }).connection;
+  if (!line) return;
   let last = performance.now();
   const moved = () => { last = performance.now(); };
   for (const event of ['pointermove', 'keydown', 'pointerdown']) addEventListener(event, moved, { passive: true });
   void ready.then(() => {
-    if (here()) keepGame('plaza');
     moved();
     const idle = setInterval(() => {
-      if (!here() || document.hidden || performance.now() - last < 8000 || !fastEnough(line)) return;
+      if (!here() || document.hidden || !fastEnough(line)) return moved();
+      if (performance.now() - last < 8000) return;
       clearInterval(idle);
       for (const event of ['pointermove', 'keydown', 'pointerdown']) removeEventListener(event, moved);
       for (const game of Object.keys(gamesAt) as GameName[]) keepGame(game);

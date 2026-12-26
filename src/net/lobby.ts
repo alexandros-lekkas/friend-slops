@@ -1791,6 +1791,7 @@ export class Lobby {
     if (message.t === 'emote' && this.who[message.who] && cleanEmote(message.emote)) this.on.emote?.(message.who, this.who[message.who].seat, cleanEmote(message.emote));
     if (!this.hostPeer) return;
     if (message.t === 'start' && fits(message.info) && Number.isInteger(message.match) && Number.isInteger(message.seat) && message.seat >= 0) {
+      if (!GuestSession) void matchCode().catch(() => undefined);
       this.on.called?.();
       this.opening = { match: message.match, seat: message.seat, info: message.info };
       // Not a word to them before the first snapshot has said whether it still goes on.

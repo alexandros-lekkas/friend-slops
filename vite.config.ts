@@ -30,7 +30,7 @@ const offlineFiles: Plugin = {
   generateBundle(_, bundle) {
     imports.clear();
     for (const chunk of Object.values(bundle)) if (chunk.type === 'chunk') {
-      imports.set(chunk.fileName, [...chunk.imports, ...chunk.viteMetadata?.importedCss ?? []]);
+      imports.set(chunk.fileName, [...chunk.imports, ...(chunk.viteMetadata?.importedCss ?? [])]);
     }
   },
   apply: 'build',
@@ -103,7 +103,7 @@ const earlyFiles: Plugin = {
   transformIndexHtml: {
     order: 'post',
     handler(_html, { bundle }) {
-      const first = new Set(['totem.bin', 'plaza.bin', 'person0.bin']);
+      const first = new Set(['totem.bin', 'plaza.bin']);
       const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => first.has(n))).map((f) => f.fileName).sort();
       // Asked for by the page itself and picked up in shapes.ts. Safari does not find what a preload link has fetched, and fetches it again.
       const children = `!location.hash&&!location.search.includes('resume=')&&window.fetch&&(window.early={},${JSON.stringify(names.map((name) => `/${name}`))}.forEach(function(f){early[f]=fetch(f,{priority:'low'}).catch(function(){})}))`;

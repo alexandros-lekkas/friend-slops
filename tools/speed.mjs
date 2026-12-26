@@ -1,4 +1,8 @@
 // npm run build && node tools/speed.mjs [dist]   (Chrome and Playwright, as in party.mjs)
+// Times in ms. paintB, plazaB and allB include the worker and partial responses.
+// blocked sums the part of every long task beyond 50 ms through the first step.
+// mb0/1/5 are live JS heap + backing stores in MiB at the plaza, after GC.
+// SPEED_OUT is an optional path prefix for captures. SPEED_OFFLINE=1 tries Practice too.
 // Cold link to the first rendered step in a private room. No relays or other players.
 // The phone's slowdown ends after walking. Both then play five short rounds at full speed.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -98,19 +102,33 @@ async function measure(phone) {
     await page.waitForFunction(() => !!window.game);
     log(kind, 'app ready');
     await page.evaluate(() => { document.getElementById('host').click(); document.getElementById('make').click(); });
-    await page.waitForFunction(() => window.game().stage.plaza?.hands.on);
-    log(kind, 'hands');
-    const first = await page.evaluate(() => performance.now());
-    await page.keyboard.down('w');
-    await page.waitForFunction(() => window.game().stage.plaza.bodies[0].speed > 0);
-    const walk = await page.evaluate(() => performance.now());
-    await page.keyboard.up('w');
-    const { origin, paint, blocks, calls, triangles, frame, marks } = await page.evaluate(async () => {
-      const times = [];
-      for (let i = 0; i < 6; i++) times.push(await new Promise(requestAnimationFrame));
-      const { calls, triangles } = window.game().view.renderer.info.render;
-      return { origin: performance.timeOrigin, paint: performance.getEntriesByName('first-contentful-paint')[0].startTime, calls, triangles,
-        frame: Math.round((times.at(-1) - times[0]) / (times.length - 1)), blocks: window.blocks, marks: performance.getEntriesByType('mark') };
+    // Capture both frames in the page. Waiting for a CDP round trip to push W
+    // can add several software-rendered frames between readiness and input.
+    const { origin, paint, first, walk, blocks, calls, triangles, frame, marks } = await page.evaluate(async () => {
+      const next = () => new Promise(requestAnimationFrame);
+      const key = (type) => dispatchEvent(new KeyboardEvent(type, { key: 'w', code: 'KeyW', cancelable: true }));
+      const until = async (what) => {
+        while (!what()) {
+          if (performance.now() > 120000) throw Error('Plaza did not become walkable');
+          await next();
+        }
+        return performance.now();
+      };
+      const first = await until(() => window.game().stage.plaza?.hands.on);
+      key('keydown');
+      const walk = await until(() => window.game().stage.plaza.bodies[0].speed > 0);
+      key('keyup');
+      const start = await next();
+      let end, calls = 0, triangles = 0;
+      for (let i = 0; i < 5; i++) {
+        end = await next();
+        const stats = window.game().view.renderer.info.render;
+        calls += stats.calls;
+        triangles += stats.triangles;
+      }
+      return { origin: performance.timeOrigin, paint: performance.getEntriesByName('first-contentful-paint')[0].startTime,
+        first, walk, calls: Math.round(calls / 5), triangles: Math.round(triangles / 5),
+        frame: Math.round((end - start) / 5), blocks: window.blocks, marks: performance.getEntriesByType('mark') };
     });
     const stalls = blocks.filter(([at]) => at <= walk).map(([, d]) => d);
     const result = { device: kind, paint: Math.round(paint), paintB: link.bytes(origin + paint), plaza: Math.round(first), plazaB: link.bytes(origin + first), walk: Math.round(walk), blocked: stalls.reduce((n, d) => n + d - 50, 0), worst: Math.max(0, ...stalls), frame, calls, triangles };
@@ -150,6 +168,19 @@ async function measure(phone) {
     }
     await page.waitForFunction(async () => !!(await navigator.serviceWorker.ready).active);
     result.allB = link.bytes();
+    if (process.env.SPEED_OFFLINE && !phone) {
+      // A new page without a connection must be able to open the cached plaza and start Practice.
+      await page.context().setOffline(true);
+      await page.goto(link.url + '/?test&quality=auto&seed=3', { waitUntil: 'commit' });
+      await page.waitForFunction(() => window.game?.().stage.onPlaza);
+      log(kind, 'offline plaza');
+      await page.evaluate(() => {
+        document.getElementById('practice').click();
+        document.querySelector('[data-role=survivor]').click();
+      });
+      await page.waitForFunction(() => window.game().doing === 'match');
+      log(kind, 'offline match');
+    }
     if (errors.length) throw errors[0];
     return result;
   } finally { link.close(); await browser.close(); }

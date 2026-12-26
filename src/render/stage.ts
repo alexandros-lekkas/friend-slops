@@ -536,7 +536,8 @@ export class Stage {
     return (this.founding ??= (async () => {
       const [{ Plaza }] = await Promise.all([import('../plaza/plaza'), thingsReady('totem')]);
       const plaza = new Plaza(this.display);
-      plaza.ready = () => {
+      plaza.ready = (gate) => {
+        if (gate.game !== 'hungry-totem') return false;
         if (!this.loaded) this.onGate?.();
         return this.loaded;
       };
@@ -568,8 +569,7 @@ export class Stage {
       plaza.enter(title, document.body.dataset.inside !== undefined);
       delete document.body.dataset.inside;
     }
-    // While the game behind the gate is being made ready every picture is late, and that says nothing about the plaza.
-    if (this.pace.frame(dt, this.busy)) this.display.share(PACE[this.pace.step].size);
+    if ((!this.preparing || this.loaded) && this.pace.frame(dt, this.busy)) this.display.share(PACE[this.pace.step].size);
     this.below?.();
     this.below = undefined;
     const began = performance.now();
