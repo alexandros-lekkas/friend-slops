@@ -3,7 +3,7 @@ import type { Panel } from '../../ui/panels';
 import { money } from '../../money';
 import { suggest, title } from '../../sim/hands';
 import type { Hand, World } from '../../sim/world';
-import { button, el } from '../../ui/dom';
+import { button, cards, el } from '../../ui/dom';
 import { nameOf, who } from '../friends';
 import { keys } from '../keys';
 import { Tags } from '../tags';
@@ -17,6 +17,7 @@ const signed = (n: number) => (n ? `${n > 0 ? '+' : ''}${money(n)}` : '$0');
 export function panel(): Panel {
   let press: Partial<Record<string, () => void>> = {};
   const tags = new Tags(), canvas = screen.getElementById('view')!;
+  const marks = Array.from({ length: 5 }, () => el('span', 'discard', '↻'));
   const open = () => mine.picks && performance.now() - mine.seen < 300;
   const flip = (i: number) => { mine.swap ^= 1 << i; };
   canvas.addEventListener('pointerdown', (e) => {
@@ -48,26 +49,34 @@ export function panel(): Panel {
       }
       if (at && k.round < 5) tags.set('pot', at, 'pot', String(all), () => ['Pot ', el('em', 'win', money(all))]);
     }
-    tags.place(cardBoxes());
+    const boxes = cardBoxes();
+    tags.place(boxes);
+    marks.forEach((mark, i) => {
+      if (!(mine.swap & (1 << i)) || !boxes[i]) return mark.remove();
+      const [x, y, width] = boxes[i];
+      if (!mark.isConnected) screen.getElementById('hud')!.append(mark);
+      mark.style.translate = `calc(${x + width / 2}px - 50%) calc(${y}px - 76%)`;
+    });
   }
   /** Whose turn it is and for how long, or how it ended. */
   function news(w: World, s: number, me: number): [words: string, tone: string] {
     const t = w.tables[s], k = t.poker, h = k?.hands.find((q) => q.p === me), time = Math.max(0, Math.ceil(t.until - w.clock));
     if (w.phase !== 'day' && w.phase !== 'lobby' && !k?.hands.length) return ['Closed', ''];
+    if (!k?.hands.length && w.players[me].cash < ante(w)) return ['Not enough for the ante', ''];
     if (!k?.hands.length) return [k?.in.includes(me) ? 'Waiting for the others' : 'Five-card draw', ''];
     if (k.round === 5) {
       const net = h ? h.won! - h.all : 0, best = k.hands.reduce((a, b) => (b.won! > a.won! ? b : a));
       return h?.won ? [signed(net), net > 0 ? 'win' : ''] : [`${nameOf(w, best.p)} wins ${money(best.won!)}`, ''];
     }
     if (k.round === 4) return ['Showdown', ''];
-    if (k.round === 2) return h && !h.out && h.drew === undefined ? [`Tap cards to swap · ${time}`, ''] : ['New cards', ''];
+    if (k.round === 2) return h && !h.out && h.drew === undefined ? [`Tap to swap · ${time}s`, ''] : ['New cards', ''];
     const now = k.hands[k.turn];
-    return now ? (now.p === me ? [`Your turn · ${time}`, 'win'] : [`${nameOf(w, now.p)}’s turn`, '']) : ['', ''];
+    return now ? (now.p === me ? [`Your turn · ${time}s`, 'win'] : [`${nameOf(w, now.p)}’s turn`, '']) : ['', ''];
   }
 
   return {
     service: true,
-    clear() { tags.clear(); mine.seen = -1e9; mine.picks = false; canvas.style.cursor = ''; },
+    clear() { marks.forEach((mark) => mark.remove()); tags.clear(); mine.seen = -1e9; mine.picks = false; canvas.style.cursor = ''; },
     key: (w, p, t) => [t.poker, p.cash, w.day],
     build({ ui: page, w, p, t, body }) {
       press = {};
@@ -89,7 +98,14 @@ export function panel(): Panel {
         moves.append(b);
         return { b, word };
       };
-      if (picks) {
+      // At showdown the whole table must fit on a phone. Show the high hand at reading size.
+      const winner = k?.round === 5 && k.in.includes(p.id) && k.hands.filter((q) => !q.out).length > 1
+        ? k.hands.reduce((a, b) => b.won! > a.won! ? b : a) : undefined;
+      if (winner) {
+        const show = el('div', 'showdown');
+        show.append(cards(winner.cards), el('span', '', title(winner.cards)));
+        moves.append(show);
+      } else if (picks) {
         const { b, word } = slot('', '', 'go whole', '', true, () => { page.act({ k: 'keep', bits: 31 & ~mine.swap }); });
         page.main = () => b.click();
         page.live.push(() => { const n = [0, 1, 2, 3, 4].filter((i) => (mine.swap >> i) & 1).length; word.textContent = n ? `Swap ${n}` : 'Keep all'; });

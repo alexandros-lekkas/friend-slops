@@ -10,7 +10,7 @@ import { aim, cloth as felt3d, spotOf } from './board';
 import { CELLS, LONG, WIDE } from './layout';
 import { watch } from '../pins';
 import { ballAt, wheelAt } from './ball';
-import { ROLL, SPIN } from './rules';
+import { COLUMN, DOZEN, HIGH, LOW, RED, ROLL, SPIN } from './rules';
 import { PLACES } from '../../sim/room';
 import type { World } from '../../sim/world';
 import { chipColor, ease, payday, pile } from '../chips';
@@ -60,6 +60,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.039, 18, 12), new THREE.MeshStandardMaterial({ color: 0xfff6e6, roughness: 0.2, emissive: 0x99917c }));
   ball.castShadow = true;
   tables.add(ball);
+  const pocket = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.695, 8, 1, -Math.PI / 37, Math.PI * 2 / 37),
+    new THREE.MeshBasicMaterial({ color: 0xffc054, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false }));
+  pocket.rotation.order = 'YXZ';
+  pocket.rotation.x = -Math.PI / 2;
+  tables.add(pocket, HUB, LIFT + 0.974, Z);
   Object.assign(tables, { wheel, ball }); // tools/look.mjs
 
   // A long, soft-edged slab of walnut with a brass band, the cloth let into its right half.
@@ -102,7 +107,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const close = () => {
     const t = world?.tables[ids[0]], now = world?.clock ?? 0;
     if (t?.phase === 'run') return ease(ROLL - 1.4, ROLL + 0.2, now - t.since);
-    return t?.phase === 'done' ? 1 - ease(0.1, 0.8, now - t.since) : 0;
+    return t?.phase === 'done' ? 1 - ease(0.55, 1.25, now - t.since) : 0;
   };
   const betting = () => { const phase = world?.tables[ids[0]].phase; return phase === 'open' || phase === 'count'; };
   /** When a pile last grew, so that new chips drop onto it. */
@@ -124,7 +129,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         eye.set(mix(bets ? (small ? BETS : x) : x - 0.2, HUB + 0.25), mix(bets ? 3.3 : 2.9, 2.5), z + mix(bets ? 1.25 : 2.1, 1.5));
         target.set(mix(small && bets ? BETS : x, HUB), 0.94, z);
       }
-      if (!small || !bets) box(HUB, 1, z, 1.7, 0.1, 1.7);
+      if (!small || !bets) box(HUB, 1, z, mix(1.7, 1.52), 0.1, mix(1.7, 1.52));
       box(mix(BETS, HUB), 0.9, z, mix(small && bets ? 2.36 : 2.34, 1), 0.02, 1.24);
       // The bank and the roster share the top of a tall screen.
       if (portrait && bets) box(BETS - 1.38, 0.9, z, 0, 0, 0);
@@ -144,8 +149,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const now = w.clock, t = w.tables[ids[0]], n: number | undefined = t.result[0];
       wheel.rotation.z = wheelAt(now);
       ball.visible = t.phase === 'run' || t.phase === 'done';
+      pocket.visible = false;
       if (ball.visible) {
-        const { a, r, up } = ballAt(t.phase === 'run' ? t.since : t.since - SPIN, n, now);
+        const { a, r, up, fall } = ballAt(t.phase === 'run' ? t.since : t.since - SPIN, n, now);
+        pocket.visible = fall >= 1;
+        pocket.rotation.y = a;
         ball.position.set(HUB + Math.cos(a) * r, surface(r) + 0.038 + up, Z - Math.sin(a) * r);
       }
       // The house rakes in what lost, pays what won, and then everybody pulls their winnings home.
@@ -153,7 +161,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
       for (const key of grown.keys()) if (!t.bets.some((b) => key === `${b.p}:${b.pick}`)) grown.delete(key);
       t.bets.forEach((b, i) => {
         const same = t.bets.filter((o) => o.pick === b.pick), k = same.indexOf(b), turn = (k / same.length) * Math.PI * 2 + 0.6, off = same.length > 1 ? 0.042 : 0;
-        const [x, z] = spotOf(b.pick), at: [number, number] = [x + Math.cos(turn) * off, z + Math.sin(turn) * off], color = chipColor(w, b.p);
+        const [x, z] = spotOf(b.pick), color = chipColor(w, b.p);
+        // Keep the text of the outside bets readable. Inside chips must stay exactly on their line or corner.
+        const outside = (b.pick >= RED && b.pick < DOZEN) || b.pick === LOW || b.pick === HIGH;
+        const side = outside ? 0.104 : b.pick >= DOZEN && b.pick < COLUMN ? 0.22 : 0;
+        const at: [number, number] = [x + side + Math.cos(turn) * off, z + Math.sin(turn) * off];
         if (t.phase !== 'done') {
           const key = `${b.p}:${b.pick}`, old = grown.get(key);
           if (old?.amt !== b.amt) grown.set(key, { amt: b.amt, at: !old || b.amt > old.amt ? now : -1 });
