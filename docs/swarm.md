@@ -29,3 +29,23 @@ How several agents work here at once. One thread steers: it hands out pieces, ch
 ## At the end
 
 Say what you made, the branch and commit, which checks you ran and what came out, where the pictures are, and what is still wrong. Say plainly what you did not check.
+
+## Hill climbing
+
+Whatever is looked at, heard or read is not done after one go. It is scored, the worst is mended, and it is scored again by fresh eyes. If you have a `hill-climb` skill, follow it; this is the short of it.
+
+1. Keep the starting point (`r0`) and a log in `~/.cache/friend-slops-swarm/<piece>/log.md`: round, score of each line, what changed, what was raised and not done and why.
+2. Each round: build, take every state (computer, phone upright, phone on its side, hover, focus, empty, error; films for what moves), look yourself, then ask two fresh judges at once. A judge is a new agent (`delegate_task`, shared checkout, read only) that gets the pictures, the rubric and the settled decisions, never code or earlier scores. One of the two is of another provider than you: Codex `codex` `gpt-6.3-astra`, Claude School `claudeEnterprise` `claude-opus-5-6`, Grok `cursor` `grok-4.7`. They give a score for each line, and for each line under 10 the thing and the mending.
+3. Mend three to six things, first what both named, then the lowest lines. Measure that each really changed.
+4. Stop when two fresh judges give every line 9 or more, when two rounds in a row gain nothing, or after eight rounds. Say which it was. Never round up a score.
+
+10 is as good as the best there is, 9 has one small flaw, 7 is good with flaws one sees, 6 is ordinary.
+
+- **Places**: first look; makes sense as a place; detail near and far; ground, plants and water; light and colour; each gate leads into its world; life and motion; fun to be in; people stay readable; runs well (measured).
+- **Menus**: where am I; what matters first; rhythm and lining up; type; colour; every state; touch, keys and gamepad; phone; belongs to the rest; craft.
+- **Beings** (Slop and people): likeable at once; shape from every side; face and eyes; weight in motion; belongs with the others; told apart at twenty metres; surface and light; cost (measured).
+- **Pictures and films for others**: stops a thumb; says what it is in two seconds; reads at the size of a stamp; true to the game; composition; craft.
+- **Words**: plain and short; warm and funny; says what to do; nothing that could go; no boasting; no signs of a machine.
+- **Code**: the number (time, size, faults); mended at the root; fewer lines; tests that would catch it again.
+
+Settled, not for judges to undo: as little text as possible; no small lines above or below headings; restrained colour in menus; white cards with gold frames outside the games, each game its own look inside; Slop is a yellow star with a striped party hat, two eyes and no mouth; Slop keeps to the host; everybody has one body and one head size; bright day on the plaza, the same everywhere; no coins, prizes or shops.
