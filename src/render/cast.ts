@@ -5,6 +5,7 @@
  * tools/people.mjs bakes heads (src/people/person0.bin ...) and clothes (plaza.bin ...) apart, and `dress` puts one of each together when it is
  * loaded. Clothes are baked with white skin and with the marks `MAIN` and `DEEP`, which take the colours of whoever wears them.
  */
+import { GEAR } from './accessories';
 import { PEOPLE, type Someone } from '../people';
 export { PEOPLE } from '../people';
 import {
@@ -129,7 +130,8 @@ const HAIR = {
       sweep([[-0.032, 1.426, 0.114, 0.06], [-0.115, 1.409, 0.169, 0.063], [-0.176, 1.355, 0.149, 0.049], [-0.227, 1.34, 0.128, 0.012]]),
       sweep([[0.068, 1.45, 0.129, 0.051], [0.149, 1.441, 0.1, 0.061], [0.207, 1.418, 0.057, 0.038], [0.25, 1.446, 0.03, 0.008]]),
       sweep([[0.015, 1.47, 0.03, 0.067], [-0.074, 1.499, 0.03, 0.064], [-0.14, 1.501, 0.014, 0.038], [-0.202, 1.491, 0, 0.01]]),
-      sweep([[-0.032, 1.475, 0, 0.058], [0.036, 1.512, 0.013, 0.053], [0.094, 1.552, 0.007, 0.039], [0.153, 1.599, -0.021, 0.008]]),
+      sweep([[-0.032, 1.475, 0, 0.058], [0.036, 1.512, 0.013, 0.053], [0.092, 1.555, 0.007, 0.039], [0.165, 1.569, -0.021, 0.009]]),
+      sweep([[0.054, 1.474, -0.03, 0.052], [-0.007, 1.52, -0.047, 0.047], [-0.075, 1.544, -0.067, 0.031], [-0.141, 1.553, -0.073, 0.009]]),
     ];
     const sides = mirror(melt(0.013,
       sweep([[0.11, 1.43, 0.021, 0.067], [0.207, 1.364, 0.06, 0.068], [0.226, 1.282, 0.086, 0.043], [0.208, 1.212, 0.093, 0.009]]),
@@ -144,24 +146,31 @@ const HAIR = {
   },
   // A soft off-centre part. Two front sections tuck back, the rest falls in waves to the shoulders.
   waves: (color: string): Part[] => {
-    const wave = (rows: number[][]) => lock(rows, 6, 0.007, 0.28);
+    const wave = (rows: number[][]) => lock(rows, 5, 0.0045, 0.28);
     const sides = [-1, 1].map((s) => {
       const side = (rows: number[][]) => wave(rows.map(([x, y, z, r]) => [s * x, y, z, r]));
       return melt(0.016,
-        side([[s * 0.047, 1.464, 0.072, 0.045], [s * 0.05 + 0.064, 1.457 - s * 0.014, 0.122, 0.069], [0.173, 1.388 - s * 0.021, 0.128, 0.068], [0.224, 1.287, 0.086, 0.059], [0.208, 1.181, 0.116, 0.042], [0.229, 1.097, 0.128, 0.036], [0.211, 1.015 + s * 0.029, 0.136, 0.024], [0.168, 0.987 + s * 0.033, 0.144, 0.008]]),
+        side([[s * 0.047, 1.464, 0.072, 0.045], [s * 0.05 + 0.064, 1.457 - s * 0.014, 0.122, 0.069], [0.173, 1.388 - s * 0.021, 0.128, 0.068], [0.224, 1.287, 0.086, 0.059], [0.222, 1.181, 0.095, 0.038], [0.235, 1.097, 0.119, 0.029], [0.211, 1.015 + s * 0.029, 0.136, 0.024], [0.168, 0.987 + s * 0.033, 0.144, 0.008]]),
         side([[0.112, 1.419, 0.025, 0.074], [0.2, 1.349, 0.004, 0.075], [0.229, 1.244, -0.002, 0.066], [0.218, 1.133, -0.016, 0.069], [0.246, 1.041, 0.002, 0.043], [0.31, 1.023 - s * 0.022, 0.04, 0.01]]));
     });
     const back = Array.from({ length: 7 }, (_, i) => {
       const a = (i - 3) * 0.415, bend = 0.075 * cos(i * 2.4);
       const at = (out: number, y: number, turn: number, r: number) => [Math.sin(a + turn) * out, y, -cos(a + turn) * out, r];
-      const end = 0.87 + 0.024 * abs(i - 3) + bend * 0.34;
-      return wave([at(0.09, 1.437, 0.19, 0.067), at(0.191, 1.347, 0.046, 0.074), at(0.225, 1.227, -bend, 0.061), at(0.21, 1.128, bend, 0.061), at(0.244, 1.039, -bend, 0.053), at(0.262, end + 0.047, -0.065, 0.033), at(0.23 + bend * 0.29, end, -0.16, 0.009)]);
+      const end = 0.894 + 0.021 * abs(i - 3) + 0.025 * cos(i * 2.1);
+      return wave([at(0.09, 1.437, 0.19, 0.067), at(0.191, 1.347, 0.046, 0.074), at(0.225, 1.227, -bend, 0.061), at(0.218, 1.128, bend * 0.63, 0.071), at(0.247, 1.039, -bend, 0.057), at(0.255, end + 0.047, -0.065, 0.051), at(0.222 + bend * 0.31, end, -0.17, 0.019)]);
     });
     const cap = combed(shell(SKULL, 0.032, 1.405, 1.242, 1.112), (x, y, z) => (x - 0.055 + 0.24 * z - y * 0.08) / 0.078, 0.004);
-    return [{ color, stuff: 'hair', on: 'head', fine: 0.7, shape: melt(0.009, cap, ...back, ...sides) }];
+    return [{ color, stuff: 'hair', on: 'head', fine: 0.7, shape: melt(0.025, cap, ...back, ...sides) }];
   },
 };
 export type Haircut = keyof typeof HAIR;
+
+/** Under a closed crown the hair lies flat. Leave the fringe and sides clear. */
+function hairOf(who: Someone): Part[] {
+  const high = who.gear === 'sunhat' ? 1.399 : who.gear === 'beanie' || who.gear === 'cap' ? 1.377 : 0;
+  const hair = HAIR[who.hair](who.color);
+  return high ? hair.map((p) => ({ ...p, shape: below(p.shape, high) })) : hair;
+}
 
 const EXTRAS = {
   moustache: (color: string): Part[] => fitted(1.265, 0.228, (skull) => {
@@ -200,7 +209,7 @@ function features({ color, extra, brow, freckles }: Someone): Part[] {
     const weight = brow === 'bold' ? 0.011 : brow === 'straight' ? 0.0095 : 0.0075;
     const rise = brow === 'straight' ? 0.004 : brow === 'arched' ? 0.014 : 0.009;
     const y = brow === 'fine' ? 1.307 : 1.314;
-    const line = [[0.048, y, 0.76], [0.074, y + rise, 1], [0.097, y + rise, 0.84], [0.117, y - 0.002, 0.42]];
+    const line = [[0.048, brow === 'straight' ? y + 0.005 : y, 0.76], [0.074, y + rise, 1], [0.097, y + rise, 0.84], [0.117, y - 0.002, 0.42]];
     parts.push({ color, stuff: 'hair', on: 'head', fine: 0.38, shape: mirror(tube(line.map(([x, h, k]) => [...on(SKULL, x, h, 0.002), weight * k]))) });
   }
   if (freckles) {
@@ -211,7 +220,7 @@ function features({ color, extra, brow, freckles }: Someone): Part[] {
 }
 
 /** The head everybody has, in somebody's skin. */
-const headOf = (skin: string): Part => ({ color: skin, stuff: 'skin', on: 'head', fine: 0.9, shape: melt(0.02, SKULL, ear(HEAD_R - 0.001, 1.195, 0.88)) });
+const headOf = (skin: string): Part => ({ color: skin, stuff: 'skin', on: 'head', fine: 0.9, shape: melt(0.014, SKULL, egg([0, 1.209, 0.219], [0.017, 0.014, 0.013]), ear(HEAD_R - 0.001, 1.195, 0.88)) });
 
 // --- What they wear --------------------------------------------------------------------------------------------
 
@@ -376,11 +385,11 @@ export function castOutfit(key: string): Outfit | undefined {
   if (n !== undefined && PEOPLE[Number(n)]) {
     const chest = loft([[0.8, 0.17, 0.14], [0.89, 0.156, 0.124], [0.95, 0.122, 0.1], [1.0, 0.084, 0.084], [1.06, 0.066, 0.066]]);
     const who = PEOPLE[Number(n)];
-    return { ...plain, parts: [headOf(who.skin), ...HAIR[who.hair](who.color), ...features(who), { color: WHITE, ghost: true, shape: chest }] };
+    return { ...plain, most: 23500, parts: [headOf(who.skin), ...hairOf(who), ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
   }
   if (WEARS.includes(key as Wear)) {
     const { parts, paint } = CLOTHES[key as Wear](marks, PEOPLE[0].print);
-    return { ...plain, paint, parts: [...parts, { color: WHITE, ghost: true, on: 'head', shape: SKULL }] };
+    return { ...plain, most: 34000, paint, parts: [...parts, { color: WHITE, ghost: true, on: 'head', shape: SKULL }] };
   }
   const files = filesOf(key);
   if (!files) return undefined;
@@ -401,6 +410,16 @@ export function dress(clothes: Mould, head: Mould, who: Someone): Mould {
     // Nothing else is as pure as the two marks.
     const to = Math.floor(color[i + 3] / 2 + 0.02) === 1 ? skin : r > 0.98 && g < 0.02 && b > 0.98 ? main : r < 0.02 && g > 0.98 && b > 0.98 ? deep : undefined;
     if (to) color.set(to, i);
+    // Warm the cheekbones in the same pass. Keep the pigment at the lids, neckline and wrists untouched.
+    if (to === skin && i >= count * 4) {
+      const n = (i / 4 - count) * 3;
+      const x = (abs(head.position[n]) - 0.134) / 0.071;
+      const y = (head.position[n + 1] - 1.256) / 0.044;
+      const flush = head.position[n + 2] > 0.07 ? max(0, 1 - x * x - y * y) ** 2 : 0;
+      color[i] += (1 - skin[0]) * 0.16 * flush;
+      color[i + 1] *= 1 - 0.19 * flush;
+      color[i + 2] *= 1 - 0.09 * flush;
+    }
   }
   const index = new Uint32Array(clothes.index.length + head.index.length);
   index.set(clothes.index);

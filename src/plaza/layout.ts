@@ -12,14 +12,11 @@ export const FLOOR = 7.4;
 /** Where newcomers arrive, looking at the middle. */
 export const ARRIVE = 12.5;
 
-/** A way in. `game` is missing where nothing has been built yet. */
-export interface Gate { turn: number; color: string; game?: 'hungry-totem' }
-/** `turn` 0 lies straight ahead of who arrives, and goes to the right. */
+/** A gate always leads to a playable game. */
+export interface Gate { turn: number; color: string; game: 'hungry-totem' }
+/** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
 export const GATES: Gate[] = [
-  { turn: -0.72, color: '#e0762a', game: 'hungry-totem' },
-  { turn: 0.72, color: '#3f8fd0' },
-  { turn: 1.75, color: '#8a5cc8' },
-  { turn: -1.75, color: '#4fa05a' },
+  { turn: 0, color: '#e0762a', game: 'hungry-totem' },
 ];
 /** The spot this far from the middle on the way to a gate, and so far to the side of it. */
 export const along = (turn: number, far: number, aside = 0): [x: number, z: number] =>
@@ -33,14 +30,12 @@ export const onPad = (g: Gate, x: number, z: number): boolean => { const [px, pz
 /** What nobody walks through. `tall`: the camera does not go in either. */
 export interface Block { x: number; z: number; r: number; tall?: boolean }
 const at = ([x, z]: [number, number], r: number, tall = false): Block => ({ x, z, r, tall });
-export const PLINTH = 2.6;
-export const BLOCKS: Block[] = [
-  { x: 0, z: 0, r: PLINTH, tall: true },
-  ...GATES.flatMap((g) => (g.game
-    // The stone itself, and its two torches.
-    ? [at(along(g.turn, RADIUS + 2.6), 3.6, true), at(along(g.turn, RADIUS - 3, 3.5), 0.35), at(along(g.turn, RADIUS - 3, -3.5), 0.35)]
-    : [at(along(g.turn, RADIUS + 0.6), 3.4, true), at(along(g.turn, RADIUS - 3.4, -1), 0.6), at(along(g.turn, RADIUS - 3.4), 0.6), at(along(g.turn, RADIUS - 3.4, 1), 0.6)])),
-];
+/** The stone itself and its two torches. */
+export const BLOCKS: Block[] = GATES.flatMap((g) => [
+  at(along(g.turn, RADIUS + 2.6), 3.6, true),
+  at(along(g.turn, RADIUS - 3, 3.5), 0.35),
+  at(along(g.turn, RADIUS - 3, -3.5), 0.35),
+]);
 
 export interface Walker { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; speed: number; grounded: boolean; jumpHeld?: boolean }
 /** Where to, at most 1 long, on the place's own axes. */
@@ -108,7 +103,6 @@ export function clearBehind(x: number, z: number, yaw: number, most: number): nu
 /** Through the gate, and not only near it. */
 export function throughGate(x: number, z: number): Gate | undefined {
   return GATES.find((g) => {
-    if (!g.game) return false;
     const far = x * Math.sin(g.turn) - z * Math.cos(g.turn), aside = x * Math.cos(g.turn) + z * Math.sin(g.turn);
     return far > RADIUS - 1.9 && Math.abs(aside) < 1.7;
   });
@@ -145,7 +139,7 @@ export function readPlace(bytes: Uint8Array): (Walker & { room: number }) | unde
   const [x, z] = [m.getInt16(1) / 1000, m.getInt16(3) / 1000];
   if (Math.hypot(x, z) > RADIUS + 0.1) return undefined;
   const room = m.getUint8(11);
-  if (room && !GATES[room - 1]?.game) return undefined;
+  if (room > GATES.length) return undefined;
   const [vx, vz] = [m.getInt8(8) / 12, m.getInt8(9) / 12];
   return { x, z, y: Math.min(1.5, m.getUint8(5) / 100), vy: 0, yaw: m.getInt16(6) / 10000, vx, vz, speed: Math.min(RUN, Math.hypot(vx, vz)), grounded: m.getUint8(10) === 1, room };
 }
