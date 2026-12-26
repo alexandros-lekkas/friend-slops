@@ -52,11 +52,7 @@ const EDGE_INK = '#24161a';
 const drawn = (inside: string) => `<svg class="ui-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round">${inside}</g></svg>`;
 /** Pictures only a button needs: what happens, not what it is called. */
 const OWN: Record<string, string> = {
-  jump: drawn('<path d="M24 32V8M12 19L24 7l12 12" stroke-width="7"/><path d="M9 42h30" stroke-width="5"/>'),
-  throw: drawn('<path d="M5 42C6 32 11 25 19 21" stroke-width="5.5"/><path d="M17 44c0-6 3-11 8-14" stroke-width="5"/><path d="M4 28c2-5 6-9 11-11" stroke-width="5"/><circle cx="33" cy="16" r="10.5" fill="currentColor" stroke-width="3"/>'),
-  swipe: drawn('<path d="M12 6c-1 14 0 25 5 36M24 5c-1 14 0 26 5 38M36 6c-1 14 0 25 5 36" stroke-width="6.4" transform="rotate(24 24 24) translate(-2.5 0)"/>'),
   bush: drawn(`<path d="M8 41c-6-3-6-13 1-15 0-8 8-12 13-8 5-6 16-3 16 6 8 1 9 13 2 17z" fill="#8fa54a" stroke="${EDGE_INK}" stroke-width="3.6"/><path d="M13 27c2-4 6-5 9-3M30 24c3-1 6 1 7 4" stroke="#b9cb70" stroke-width="3"/><g fill="#fff6e2" stroke="${EDGE_INK}" stroke-width="2.6"><ellipse cx="19.500" cy="33" rx="4.2" ry="4.800"/><ellipse cx="30.500" cy="33" rx="4.2" ry="4.800"/></g><g fill="${EDGE_INK}" stroke="none"><circle cx="20.500" cy="33.500" r="1.900"/><circle cx="31.500" cy="33.500" r="1.900"/></g>`),
-  tell: drawn(`<path d="M5 21C5 11 13 5 24 5s19 6 19 16-8 15-19 15h-4l-9 7 1-10C8 30 5 26 5 21z" fill="#b596e0" stroke="${EDGE_INK}" stroke-width="3.4"/><path d="M14 31c0-12 3-21 10-21s10 9 10 21z" fill="#3a2a3c" stroke="${EDGE_INK}" stroke-width="2.4"/><g fill="#fff" stroke="none"><ellipse cx="20.500" cy="21" rx="2.200" ry="3.200"/><ellipse cx="27.500" cy="21" rx="2.200" ry="3.200"/></g>`),
   down: drawn('<path d="M24 7v32M10 26l14 14 14-14" stroke-width="9"/>'),
 };
 /** The same pictures as on the signs in the world, then the flat signs all screens share, and portraits for what they do not have. */
@@ -96,8 +92,6 @@ export class Touch {
   private company = false;
   /** Before a lock the buttons make room for it. */
   private aside = false;
-  /** He is on the ground. */
-  private lies = false;
   private rescue = false;
   /** Still waiting for full screen. */
   private small = false;
@@ -128,7 +122,7 @@ export class Touch {
     canvas.addEventListener('pointerdown', (e) => { if (hands.active) this.thumb.land(e); });
     addEventListener('pointermove', (e) => this.thumb.move(hands, e, hands.sense));
     addEventListener('pointerup', (e) => this.leave(e, true));
-    addEventListener('pointercancel', (e) => this.leave(e, false));
+    addEventListener('pointercancel', (e) => this.leave(e));
     // Safari keeps the screen on only for whoever has just touched it, and a slow room opens later than that.
     for (const type of ['pointerup', 'touchend']) addEventListener(type, () => {
       if ((this.playing || this.company) && !this.awake) void this.stayAwake();
@@ -139,7 +133,7 @@ export class Touch {
     addEventListener('resize', () => {
       if (upright() === was) return;
       was = upright();
-      this.rest();
+      this.leave();
     });
     document.addEventListener('visibilitychange', () => {
       if (!this.playing && !this.company) return;
@@ -173,6 +167,12 @@ export class Touch {
   start(): void {
     this.playing = true;
     this.last = undefined;
+    // Start with just walking, jumping and pause until the game offers anything else.
+    for (const b of [this.act, this.toss, this.trick, this.pocket]) this.set(b, undefined);
+    this.thumb.mayRun = true;
+    hide(this.thumb.base, false);
+    hide(this.jump, false);
+    hide(this.lamp, true);
     (document.activeElement as HTMLElement | null)?.blur?.();
     scrollTo(0, 0);
     void this.stayAwake();
@@ -189,7 +189,7 @@ export class Touch {
 
   stop(): void {
     this.playing = this.small = false;
-    this.rest();
+    this.leave();
     this.mayDim();
   }
 
@@ -214,18 +214,6 @@ export class Touch {
     } catch { /* Low battery, or an old phone. */ }
   }
 
-  /** Takes every finger off. */
-  private rest(): void {
-    this.thumb.release();
-    for (const [b, deed] of this.pressed) {
-      b.classList.remove('down');
-      this.hands.lift(deed.key);
-      if (deed.sights) this.lower();
-    }
-    this.pressed.clear();
-    this.drop();
-  }
-
   /** The thumb on Fire holds the gun up while it aims. Off it fires, and the gun stays up until the ball is out. */
   private lower(after = 0): void {
     clearTimeout(this.lowers);
@@ -241,17 +229,19 @@ export class Touch {
 
   // --- Fingers -------------------------------------------------------------------------------
 
-  private leave(e: PointerEvent, meant: boolean): void {
+  /** Without an event, release every finger as on pause or rotation. */
+  private leave(e?: PointerEvent, meant = false): void {
     if (this.small && meant && this.playing) { this.fill(); this.small = false; }
-    this.thumb.release(e.pointerId);
+    this.thumb.release(e?.pointerId);
     for (const [b, deed] of this.pressed) {
-      if (Number(b.dataset.finger) !== e.pointerId) continue;
+      if (e && Number(b.dataset.finger) !== e.pointerId) continue;
       this.pressed.delete(b);
       b.classList.remove('down');
       if (deed.aims && meant) this.hands.press(deed.key);
       this.hands.lift(deed.key);
       if (deed.sights) this.lower(meant ? 550 : 0);
     }
+    if (!e) this.drop();
   }
 
   private push(b: HTMLButtonElement, e: PointerEvent): void {
@@ -291,6 +281,7 @@ export class Touch {
   // --- What the buttons are right now ------------------------------------------------------------
 
   private set(b: HTMLButtonElement, deed: Deed | undefined): void {
+    if (b !== this.trick) this.word(b, deed);
     const old = this.deeds.get(b);
     if (old?.key === deed?.key && old?.picture === deed?.picture && old?.name === deed?.name && old?.tone === deed?.tone && old?.hold === deed?.hold) return;
     this.deeds.set(b, deed);
@@ -328,7 +319,6 @@ export class Touch {
     const rescue = !!friend || deed?.lesson === 'heart person';
     if (rescue !== this.rescue) this.box.classList.toggle('rescue', (this.rescue = rescue));
     this.set(this.act, deed);
-    this.word(this.act, deed);
     // Held down, he goes on swinging, and turns to who is right in front of him.
     if (this.pressed.get(this.act)?.key === 'Click' && p.role === 'killer') {
       if (prey) this.hands.yaw += angleBetween(p.aim, Math.atan2(prey.x - p.x, prey.z - p.z)) * 0.12;
@@ -342,10 +332,7 @@ export class Touch {
     // Knocked down, every jump gets him up sooner: it is the one button he has then.
     const lies = up && p.role === 'killer' && p.limp > 0 && world.phase === 'play';
     hide(this.jump, !lies && (!up || !mayAct || deed?.key === 'Space'));
-    if (lies !== this.lies) {
-      this.lies = lies;
-      this.jump.classList.toggle('sure', lies);
-    }
+    this.jump.classList.toggle('sure', lies);
     this.word(this.jump, lies ? { lesson: 'up', word: 'Get up' } : this.taught === 'wall' ? { lesson: 'wall', word: 'Twice' } : {});
     const held = world.items[p.carry];
     // The big button helps a fallen friend up. Whichever of the two beside it is free carries them.
@@ -372,7 +359,6 @@ export class Touch {
     this.word(this.trick, carry && spare === this.trick ? carry : own?.does === 'steal' ? { lesson: 'steal', word: 'Steal' }
       : worn ? { lesson: `undo ${trick}`, word: posing(p) ? 'Get up' : 'Unmask' }
       : trick ? { lesson: `${told ? 'school' : 'trick'} ${trick}`, word: ability } : {});
-    this.word(this.toss, this.deeds.get(this.toss));
     this.toss.classList.toggle('food', !held);
     this.toss.classList.toggle('sure', sure);
     this.trick.classList.toggle('worn', worn);
@@ -387,7 +373,6 @@ export class Touch {
       this.pocket.classList.remove('down');
       this.hands.lift('KeyR');
     }
-    this.word(this.pocket, this.deeds.get(this.pocket));
     this.pocket.classList.toggle('on', toy?.kind === 'walkie' ? this.onAir : p.using > 0);
     hide(this.lamp, !up || p.role === 'killer');
     this.lamp.classList.toggle('on', p.lantern);
@@ -397,7 +382,10 @@ export class Touch {
     hide(base, p.hiding >= 0 || p.status === 'escaped');
     // Like holding Shift, keep asking while tired. movePlayer decides when breath is back.
     this.thumb.mayRun = up && !lies && !aside && !masked(p);
-    if (!this.thumb.mayRun && this.stick.run) base.classList.toggle('run', this.stick.run = false);
+    if (!this.thumb.mayRun && this.stick.run) {
+      this.stick.run = false;
+      base.classList.remove('run');
+    }
     base.classList.toggle('spent', p.tired);
     // Red before it runs out, not only after.
     base.classList.toggle('tired', p.tired || p.stamina < 30);
