@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import './measure';
 
@@ -45,6 +46,30 @@ describe('the casino cast', () => {
     }
   });
 
+  it.each([...LOOKS, DEALER, BOSS, ...GUESTS.slice(0, 6)])('keeps sleeves together while $key reaches for chips', (style) => {
+    const actor = new Human(style);
+    const pose = { at: 'poker', hold: 'cards', seat: 2 } as const;
+    actor.live(0.3, { ...pose, now: 0 });
+    const mesh = actor.root.children.find(o => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh;
+    const { index, attributes: { position } } = mesh.geometry;
+    const rest = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i));
+    const at = rest.map(p => p.clone());
+    let stretch = 0;
+    for (let frame = 0; frame < 60; frame++) {
+      if (frame === 12) actor.does('bet');
+      actor.live(1 / 60, { ...pose, now: frame / 60 });
+      if (frame % 10 !== 9) continue;
+      actor.root.updateMatrixWorld(true);
+      at.forEach((v, i) => mesh.applyBoneTransform(i, v.copy(rest[i])));
+      for (let k = 0; k < index!.count; k++) {
+        const a = index!.getX(k), b = index!.getX(k % 3 === 2 ? k - 2 : k + 1);
+        stretch = Math.max(stretch, at[a].distanceTo(at[b]) - rest[a].distanceTo(rest[b]));
+      }
+    }
+    expect(stretch).toBeLessThan(0.2);
+    actor.dispose();
+  });
+
   it('shows card backs through a bet and releases the chips before the arm comes back', () => {
     const game = started(7, 3), s = at('poker'), w = game.world;
     w.regulars = [];
@@ -61,6 +86,10 @@ describe('the casino cast', () => {
     };
     const cards = frame(30);
     expect(cards).toBeGreaterThan(0);
+    const pair = actor.root.children.find(o => o.type === 'Group')!;
+    // Two fronts, backs and insets, each made of two triangles.
+    const faces = pair.children[0] as THREE.Mesh;
+    expect((faces.geometry.index?.count ?? faces.geometry.attributes.position.count) / 3).toBe(12);
     game.events.length = 0;
     game.act(id, { k: 'raise' });
     const bet = game.events.find(e => e.k === 'bet' && e.p === id)!;
