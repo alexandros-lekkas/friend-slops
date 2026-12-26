@@ -2,6 +2,10 @@
  * The round place everybody stands on between two games: what is where, and how one walks about on it.
  * x goes right, z towards you as you arrive. The middle is 0, 0. No three.js, so tests can walk here too.
  */
+import { atan2, clamp, hypot } from '../sim/exact';
+import { accelerate, angleBetween, falling, grip, JUMP, RUN, slide, TURN, WALK } from '../sim/stride';
+export { WALK, RUN } from '../sim/stride';
+
 export const RADIUS = 19;
 /** Of the round floor in the middle. */
 export const FLOOR = 7.4;
@@ -38,10 +42,9 @@ export const BLOCKS: Block[] = [
     : [at(along(g.turn, RADIUS + 0.6), 3.4, true), at(along(g.turn, RADIUS - 3.4, -1), 0.6), at(along(g.turn, RADIUS - 3.4), 0.6), at(along(g.turn, RADIUS - 3.4, 1), 0.6)])),
 ];
 
-export interface Walker { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; speed: number; grounded: boolean }
+export interface Walker { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; speed: number; grounded: boolean; jumpHeld?: boolean }
 /** Where to, at most 1 long, on the place's own axes. */
 export interface Push { x: number; z: number; run: boolean; jump: boolean }
-export const [WALK, RUN] = [4.4, 7];
 /** Half as wide as somebody is. */
 const BODY = 0.32;
 
@@ -52,21 +55,25 @@ export function arrival(nth: number): { x: number; z: number; yaw: number } {
 }
 
 export function walk(w: Walker, push: Push, dt: number): void {
-  const size = Math.min(1, Math.hypot(push.x, push.z)), top = push.run ? RUN : WALK;
-  const k = 1 - Math.exp(-(w.grounded ? 11 : 3) * dt);
-  w.vx += (push.x * top - w.vx) * k;
-  w.vz += (push.z * top - w.vz) * k;
-  if (push.jump && w.grounded) {
-    w.vy = 5.4;
-    w.grounded = false;
-  }
-  if (!w.grounded) {
-    w.vy -= 15 * dt;
-    w.y += w.vy * dt;
-    if (w.y <= 0) {
-      w.y = w.vy = 0;
-      w.grounded = true;
-    }
+  // Split slow pictures so a jump keeps its height and nobody steps across a post.
+  const steps = Math.max(1, Math.ceil(dt * 60));
+  for (let i = 0; i < steps; i++) step(w, push, dt / steps);
+  w.speed = hypot(w.vx, w.vz);
+}
+
+function step(w: Walker, push: Push, dt: number): void {
+  const size = hypot(push.x, push.z), moving = size > 0.05;
+  const dx = moving ? push.x / size : 0, dz = moving ? push.z / size : 0;
+  const top = (push.run ? RUN : WALK) * Math.min(1, size);
+  accelerate(w, dx * top, dz * top, grip(w, dx, dz, moving), dt);
+  if (moving) w.yaw += clamp(angleBetween(w.yaw, atan2(dx, dz)), -TURN * dt, TURN * dt);
+  if (push.jump && !w.jumpHeld && w.grounded) w.vy = JUMP;
+  w.jumpHeld = push.jump;
+  if (w.vy || !w.grounded) {
+    w.vy = falling(w.vy, !push.jump, dt);
+    w.y = Math.max(0, w.y + w.vy * dt);
+    w.grounded = w.y === 0;
+    if (w.grounded) w.vy = 0;
   }
   w.x += w.vx * dt;
   w.z += w.vz * dt;
@@ -77,16 +84,13 @@ export function walk(w: Walker, push: Push, dt: number): void {
     const [nx, nz] = far ? [dx / far, dz / far] : [0, 1];
     w.x = b.x + nx * least;
     w.z = b.z + nz * least;
+    slide(w, nx, nz);
   }
   const out = Math.hypot(w.x, w.z), most = RADIUS - BODY;
   if (out > most) {
+    slide(w, -w.x / out, -w.z / out);
     w.x *= most / out;
     w.z *= most / out;
-  }
-  w.speed = Math.hypot(w.vx, w.vz);
-  if (size > 0.05) {
-    const to = Math.atan2(push.x, push.z), off = Math.atan2(Math.sin(to - w.yaw), Math.cos(to - w.yaw));
-    w.yaw += off * (1 - Math.exp(-12 * dt));
   }
 }
 

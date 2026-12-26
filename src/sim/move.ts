@@ -4,6 +4,8 @@
  */
 import { EDGE, PIER_SIZE, ROOFS, STEP, alongPier, clamp, dist, fits, floorAt, floorHeight, gapTo, landHeight, movable, pushOut, roofAt, solidsAt, inlandAt, type Vec2 } from './island';
 import { atan2, cos, hypot, sin } from './exact';
+import { accelerate, angleBetween, falling, grip, JUMP, RISE, RUN, slide, TURN, WALK } from './stride';
+export { angleBetween, WALK } from './stride';
 import { isAsked } from './deal';
 import type { Quat } from './props';
 import { rise } from './trees';
@@ -120,12 +122,6 @@ const KICK = 4.5;
 /** Seconds the kick holds you up. */
 export const JOLT = 0.16;
 
-/** Falling is quicker than rising, and letting go of the key early cuts a jump short. */
-const RISE = 23;
-const FALL = 30;
-const CUT = 38;
-const JUMP = 7.85;
-const TURN = 9.4;
 const LOW = 0.72;
 /** Things up to this high are stepped over without a jump: logs, stumps, beds. */
 const VAULT = 0.76;
@@ -164,7 +160,6 @@ const handFree = (p: Mover) => p.grip < 0 && (p.carry < 0 || (!heavy(p) && (p.lo
 const floatOf = (p: Mover) => (p.role === 'killer' && !masked(p) ? -1.7 : p.status === 'down' ? -0.4 : -1.05);
 
 /** Metres a second. */
-export const WALK = 4.4;
 export const KILLER_WALK = 4.7;
 /** Out of breath after a run, a survivor walks this much slower until he has some back. */
 const WINDED = 0.3;
@@ -178,7 +173,7 @@ export const runs = (p: { speed: number; carry: number }) => p.speed > (p.carry 
 export function topSpeed(p: Mover, sprint: boolean, bloodMoon: boolean): number {
   if (p.status === 'down') return 0.8;
   // In a friend's face he walks exactly like that friend.
-  let v = p.role !== 'killer' ? (sprint ? 7 : WALK - WINDED * clamp((60 - p.stamina) / 40, 0, 1)) : masked(p) ? WALK : (sprint ? 6.6 : KILLER_WALK) * (bloodMoon ? 1.15 : 1);
+  let v = p.role !== 'killer' ? (sprint ? RUN : WALK - WINDED * clamp((60 - p.stamina) / 40, 0, 1)) : masked(p) ? WALK : (sprint ? 6.6 : KILLER_WALK) * (bloodMoon ? 1.15 : 1);
   if (p.carry >= 0) v *= 0.82;
   if (p.carry >= 0 || p.role === 'killer') v *= p.load ?? 1;
   if (p.grip >= 0) v *= 0.7;
@@ -192,11 +187,6 @@ export function topSpeed(p: Mover, sprint: boolean, bloodMoon: boolean): number 
 }
 
 const towards = (from: number, to: number, step: number) => (Math.abs(to - from) <= step ? to : from + Math.sign(to - from) * step);
-export const angleBetween = (from: number, to: number) => {
-  const d = (to - from) % (Math.PI * 2);
-  return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d;
-};
-
 function setPose(p: Mover, pose: number): void {
   if (p.pose === pose) return;
   p.pose = pose;
@@ -415,21 +405,12 @@ function steer(p: Mover, { dx, dz, wants, radius, dt }: Go, sprinting: boolean, 
     }
   } else {
     const speeding = top > 0;
-    // Turning round bites harder than setting off, so changes of mind feel crisp.
-    let grip = !speeding ? 35 : p.vx * dx + p.vz * dz < 0 ? 40 : 31;
-    if (swimming) grip = 8;
-    else if (sails(p)) grip = speeding ? 6 : 1.5;
-    else if (!p.grounded) grip *= p.pose === Pose.kick && hypot(p.vx, p.vz) > 3 ? 0.05 : speeding ? 0.3 : 0.15;
-    else if (p.stun > 0) grip = 12;
-    // Being dragged, your feet hardly hold.
-    else if (p.heldBy >= 0) grip = 10;
-    if (push) grip *= 0.35;
-    const ex = dx * top - p.vx;
-    const ez = dz * top - p.vz;
-    const e = hypot(ex, ez);
-    const step = Math.min(1, (grip * dt) / (e || 1));
-    p.vx += ex * step;
-    p.vz += ez * step;
+    let force = grip(p, dx, dz, speeding, p.pose === Pose.kick && hypot(p.vx, p.vz) > 3);
+    if (swimming) force = 8;
+    else if (sails(p)) force = speeding ? 6 : 1.5;
+    else if (p.grounded && p.stun > 0) force = 12;
+    else if (p.grounded && p.heldBy >= 0) force = 10;
+    accelerate(p, dx * top, dz * top, push ? force * 0.35 : force, dt);
   }
   return top;
 }
@@ -449,10 +430,7 @@ function travel(p: Mover, { dt, radius, height }: Go, sea: Current): Vec2 | unde
       const hit = n < 2 ? pushOut(p, radius, height, p.grip) : p.pose === Pose.swim ? undefined : cliff(p, x, z);
       if (!hit) continue;
       wall = hit;
-      const into = p.vx * hit.x + p.vz * hit.z;
-      if (into >= 0) continue;
-      p.vx -= hit.x * into;
-      p.vz -= hit.z * into;
+      slide(p, hit.x, hit.z);
     }
   }
   seaEnds(p, fromX, fromZ);
@@ -878,12 +856,7 @@ function fall(p: Mover, dt: number, radius: number, height: number): void {
   } else {
     if (p.grounded && p.vy <= 0) p.coyote = 0.15;
     p.grounded = false;
-    const cut = p.vy > 2.5 && p.vy < JUMP && !p.jumpHeld && p.pose === Pose.stand;
-    // The pull changes exactly at 2.5 or 0 m/s, even inside a tick: otherwise a rounding error on the way to a guest changes a whole tick.
-    const pull = p.vy <= 0 ? FALL : cut ? CUT : RISE;
-    const edge = p.vy <= 0 ? -40 : cut ? 2.5 : 0;
-    const next = p.vy - pull * dt;
-    p.vy = Math.max(-40, next >= edge ? next : edge - ((edge - next) / pull) * (cut ? RISE : FALL));
+    p.vy = falling(p.vy, !p.jumpHeld && p.pose === Pose.stand, dt);
     // The umbrella takes the speed away softly, or a guest who hears of it late would jump.
     if (sails(p) && p.vy < -SINK) p.vy = Math.min(-SINK, p.vy + BRAKE * dt);
     p.y += p.vy * dt;

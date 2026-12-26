@@ -117,7 +117,7 @@ export class Hands {
     // Walking to the side slowly turns the view that way, so nobody has to use the mouse.
     if (time - this.turned > 0.8 && !this.look) this.yaw -= side * dt * 1.5;
     const [s, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
-    const jump = this.leaps;
+    const jump = this.leaps || this.down.has('Space');
     this.leaps = false;
     return {
       x: s * ahead - c * side, z: c * ahead + s * side, jump,
