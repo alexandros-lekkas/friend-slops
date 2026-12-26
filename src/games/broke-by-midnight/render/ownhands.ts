@@ -5,7 +5,7 @@ import { MANNERS } from '../people/manners';
 import type { Key } from '../people/outfits';
 import { unpack } from '../people/pack';
 import { ease, lerp as mix, Spring, step, swell } from '../people/row';
-import { skinned } from '../people/skin';
+import { skinned } from '../../../render/skin';
 
 const FILES = import.meta.glob<string>('../people/own/*.bin', { query: '?url', import: 'default', eager: true });
 const MATERIAL = skinned(new THREE.MeshStandardMaterial({ vertexColors: true }));

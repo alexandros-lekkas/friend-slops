@@ -193,6 +193,7 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
           outgoingLight = max(mix(vec3(grey), outgoingLight, 1.13), outgoingLight * 0.64);
         }
         outgoingLight += vec3(0.02, 0.16, 0.035) * slime;
+        if (kind == 8.0) outgoingLight += paint * 0.16; // White of the eyes in a dark room.
         if (glow) outgoingLight = paint * 1.7;${LIFT.folk ?? ''}
         // One pixel that is not a number, or far too bright, would become a white blot in the glow pass.
         vec3 sane = min(outgoingLight, vec3(8.0));

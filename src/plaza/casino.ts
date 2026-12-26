@@ -1,7 +1,7 @@
 /** A marquee with a clock at midnight, between two stacks of chips. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ball, box, shape, tube } from '../render/kit';
+import { ball, box, shape, smooth, tube } from '../render/kit';
 import { SMOOTH } from '../render/patterns';
 import { RADIUS, along, type Gate } from './layout';
 
@@ -23,7 +23,7 @@ export function marquee(g: Gate): THREE.Mesh {
   for (let i = 0; i < 12; i++) add(ball(0.08), red, Math.sin(i * Math.PI / 6) * 1.1, 4.75 + Math.cos(i * Math.PI / 6) * 1.1, 1.19);
   add(box(0.14, 0.95, 0.12), green, 0, 5.2, 1.2);
   add(ball(0.15), red, 0, 4.75, 1.25);
-  const sign = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshStandardMaterial({ vertexColors: true }));
+  const sign = new THREE.Mesh(mergeGeometries(parts)!, smooth);
   const [x, z] = along(g.turn, RADIUS - 3);
   sign.position.set(x, 0, z);
   sign.rotation.y = -g.turn;
