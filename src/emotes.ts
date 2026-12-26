@@ -218,6 +218,7 @@ export class Emoting {
     this.teach();
     // The room shows one a second from each.
     if (performance.now() - this.at < EMOTE_PAUSE * 1000) return;
+    if (this.stage.onPlaza && this.stage.showing === 'lobby') return this.say(Emote.wave);
     let left = this.bag.filter((n) => n !== this.last);
     if (!left.length) left = (this.bag = [1, 2, 3, 4, 5, 6, 7, 8]).filter((n) => n !== this.last);
     const n = left[Math.floor(Math.random() * left.length)];

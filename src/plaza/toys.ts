@@ -1,0 +1,301 @@
+/** Replies to what we already see. No timers, input or messages of their own. */
+import * as THREE from 'three';
+import { PEOPLE } from '../people';
+import { Emote } from '../sim/emotes';
+
+const { sin, cos, hypot, min, PI } = Math;
+const gap = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
+const approach = (from: number, to: number, dt: number) => from + (to - from) * (1 - Math.exp(-(to > from ? 7 : 2.8) * dt));
+interface Point { x: number; z: number }
+interface Tip extends Point { y: number }
+interface Visitor extends Tip {
+  room: number; yaw: number; grounded: boolean; speed: number;
+  actor: { p: { emote: number; look: number }; enough: number };
+}
+interface Floor extends Point { radius: number }
+interface Garden {
+  floor: Floor;
+  flowers: readonly Point[];
+  grass(x: number, z: number): boolean;
+}
+interface Trace extends Point { born: number; yaw: number; foot: number; petal: boolean }
+const COUNT = 96;
+const memory = (b: Visitor) => ({
+  grounded: b.grounded, step: { x: b.x, z: b.z }, foot: 1, origin: { x: b.x, z: b.z }, landed: -99, double: false,
+  wave: -99, cheer: -99, emote: 0, enough: 0, room: b.room, raised: 0,
+});
+
+/** A step reads bodies, never writes them. Body identity survives a change of clothes or seat. */
+export class Play {
+  readonly seen = new Map<Visitor, ReturnType<typeof memory>>();
+  readonly traces: Trace[] = Array.from({ length: COUNT }, () => ({ x: 0, z: 0, yaw: 0, born: -99, foot: 0, petal: false }));
+  private next = 0;
+  readonly bloom: number[];
+  flags = 0;
+  party = 0;
+  constructor(private garden: Garden) {
+    this.bloom = garden.flowers.map(() => 0);
+  }
+
+  private mark(b: Visitor, foot: number, time: number): void {
+    const x = b.x + cos(b.yaw) * foot * 0.145, z = b.z - sin(b.yaw) * foot * 0.145;
+    if (!this.garden.grass(x, z)) return;
+    Object.assign(this.traces[this.next], { x, z, foot, born: time, yaw: b.yaw, petal: this.next % 3 === 1 });
+    this.next = (this.next + 1) % COUNT;
+  }
+
+  step(bodies: readonly Visitor[], time: number, dt: number): void {
+    for (const b of this.seen.keys()) if (!bodies.includes(b)) this.seen.delete(b);
+    const here = bodies.filter(b => !b.room);
+    const dancers = here.filter(b => b.actor.p.emote === Emote.dance);
+    const { flowers } = this.garden;
+    let landed = false;
+    for (const b of bodies) {
+      let m = this.seen.get(b);
+      if (!m || m.room !== b.room) this.seen.set(b, m = memory(b));
+      if (b.room) { m.raised = approach(m.raised, 1, dt); continue; }
+      if (b.grounded && !m.grounded) {
+        landed = true;
+        m.landed = time;
+        m.origin.x = b.x; m.origin.z = b.z;
+        m.double = false;
+        this.mark(b, -1, time);
+        this.mark(b, 1, time);
+      } else if (b.grounded && b.speed > 0.6 && gap(m.step, b) > 0.68) {
+        this.mark(b, m.foot, time);
+        m.foot *= -1;
+        m.step.x = b.x; m.step.z = b.z;
+      }
+      if (!b.grounded || !m.grounded || b.speed <= 0.6) { m.step.x = b.x; m.step.z = b.z; }
+      m.grounded = b.grounded;
+      const { p: { emote }, enough } = b.actor;
+      if (emote === Emote.wave && (emote !== m.emote || enough !== m.enough)) {
+        m.wave = time;
+        for (const other of here) {
+          const friend = this.seen.get(other);
+          if (other !== b && friend && time - friend.wave < 2.4 && gap(b, other) < 4) friend.cheer = m.cheer = time;
+        }
+      }
+      m.emote = emote;
+      m.enough = enough;
+    }
+    if (landed) {
+      const together = here.filter(b => time - this.seen.get(b)!.landed < 0.26);
+      if (together.length > 1) {
+        for (const b of together) this.seen.get(b)!.double = true;
+      }
+    }
+    this.flags = approach(this.flags, +(dancers.length >= 2), dt);
+    this.party = approach(this.party, +(dancers.length >= 3), dt);
+    flowers.forEach((f, i) => {
+      const on = dancers.length >= 3 || dancers.some(b => gap(f, b) < 7);
+      this.bloom[i] = approach(this.bloom[i], +on, dt);
+    });
+  }
+}
+
+export interface Sway extends Point { bend(dx: number, dy: number, dz: number): void }
+export interface Playground extends Garden {
+  height(x: number, z: number): number;
+  flowers: Sway[];
+  flags: Sway[];
+  gates: { room: number; a: Tip; b: Tip }[];
+}
+
+// Small paintings on one sheet. White cloth takes its colour from the shirt of the owner.
+const [DUST, TUFT, LEAF, PETAL, FLOWER, ROPE, CLOTH] = [0, 1, 2, 3, 4, 5, 6];
+function sheet() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 128;
+  const c = canvas.getContext('2d')!;
+  const wash = (x: number, y: number, r: number, color: string) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, color);
+    g.addColorStop(1, color.slice(0, 7) + '00');
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  const path = (d: string, color: string | CanvasGradient) => {
+    c.fillStyle = color;
+    c.fill(new Path2D(d));
+  };
+  const tile = (n: number) => c.setTransform(1, 0, 0, 1, n * 128 + 64, 64);
+  tile(DUST);
+  for (let i = 0; i < 36; i++) wash(sin(72 * i) * 32, cos(5 * i) * 18, 19 + sin(9 * i) * 10, i % 4 ? '#ffdd9e50' : '#ffecc87d');
+  tile(TUFT);
+  wash(0, 0, 60, '#293d20dc');
+  for (let i = 0; i < 16; i++) {
+    c.save();
+    c.translate(sin(i * 5) * 28, cos(i * 8) * 27);
+    c.rotate(sin(i * 9) * 0.9);
+    path('M-5 9 Q-5 -14 10 -24 Q4 -8 3 8Z', ['#425526', '#94a44a', '#597730', '#b6ba63'][i % 4]);
+    c.restore();
+  }
+  tile(LEAF);
+  path('M0 56Q-63 2 10 -54Q57 5 0 56', '#afab43');
+  path('M0 56Q-63 2 10 -54Q-7 -4 0 56', '#68702d');
+  const petal = () => {
+    const g = c.createLinearGradient(0, -50, 0, 0);
+    g.addColorStop(0, '#ffdeb0');
+    g.addColorStop(0.5, '#ff9362');
+    g.addColorStop(1, '#a93520');
+    path('M0 3 C-48 -36 -15 -63 -1 -48 C19 -62 43 -35 0 3', g);
+    path('M0 0 L-7 -34 L2 -12 L13 -27Z', '#fff1cb5a');
+  };
+  tile(PETAL);
+  c.translate(0, 41);
+  c.scale(1.65, 1.8);
+  petal();
+  tile(FLOWER);
+  for (let i = 0; i < 5; i++) { c.rotate(PI * 0.4); petal(); }
+  wash(0, 0, 14, '#7b1b10');
+  wash(3, -3, 7, '#fff09a');
+  tile(ROPE);
+  c.fillStyle = '#724326';
+  c.fillRect(-64, -52, 128, 104);
+  for (let i = -72; i < 72; i += 16) {
+    c.fillStyle = '#ce9656';
+    c.fillRect(i, -37, 13, 42);
+  }
+  tile(CLOTH);
+  const cloth = c.createLinearGradient(-58, 0, 58, 0);
+  [0.65, 1, 0.73, 0.92, 0.84, 0.55].forEach((v, i) => cloth.addColorStop(i / 5, 'hsl(35 18% ' + v * 100 + '%)'));
+  path('M-62 -62H62L4 61Z', cloth);
+  c.setLineDash([4, 3]);
+  c.strokeStyle = '#fff4daaa';
+  c.lineWidth = 2;
+  c.stroke(new Path2D('M-57 -56H57L4 51Z'));
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** One draw, depth-tested even for the wisps. Each scrap lies on the ground or hangs upright. */
+class Scraps {
+  private n = 0;
+  private geo = new THREE.BufferGeometry();
+  private pos = new THREE.BufferAttribute(new Float32Array(4096 * 3), 3);
+  private uv = new THREE.BufferAttribute(new Float32Array(4096 * 2), 2);
+  private tint = new THREE.BufferAttribute(new Float32Array(4096 * 4), 4);
+  readonly mesh = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({
+    map: sheet(), transparent: true, depthWrite: false, vertexColors: true, side: THREE.DoubleSide, forceSinglePass: true,
+  }));
+
+  constructor() {
+    this.geo.setAttribute('position', this.pos).setAttribute('uv', this.uv).setAttribute('color', this.tint);
+    const indices = [];
+    for (let i = 0; i < this.pos.count; i += 4) indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    this.geo.setIndex(indices);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 7;
+  }
+
+  private color = new THREE.Color();
+  protected add(tile: number, x: number, y: number, z: number, w: number, h: number, yaw: number, alpha: number, flat = false, slope = 0, tint = '#ffffff') {
+    if (alpha < 0.01 || this.n >= this.pos.count) return;
+    const c = cos(yaw), s = sin(yaw), { r, g, b } = this.color.set(tint);
+    for (let i = 0; i < 4; i++) {
+      const u = +(i === 1 || i === 2), v = +(i >= 2), across = (u - 0.5) * w, up = (v - 0.5) * h;
+      this.pos.setXYZ(this.n, x + c * across + (flat ? s * up : 0), y + (flat ? 0 : up + slope * across), z - s * across + (flat ? c * up : 0));
+      this.uv.setXY(this.n, (tile + u) / 8, v);
+      this.tint.setXYZW(this.n++, r, g, b, alpha);
+    }
+  }
+
+  protected send() {
+    this.mesh.visible = !!this.n;
+    this.geo.setDrawRange(0, this.n * 1.5);
+    for (const attr of [this.pos, this.tint, this.uv]) {
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0, this.n * attr.itemSize);
+      attr.needsUpdate = true;
+    }
+    this.n = 0;
+  }
+}
+
+export class Toys extends Scraps {
+  private play: Play;
+  constructor(private site: Playground) {
+    super();
+    this.play = new Play(site);
+  }
+  reset() { this.play = new Play(this.site); }
+
+  update(bodies: readonly Visitor[], time: number, dt: number, yaw: number, motion: boolean) {
+    const { site, play } = this;
+    play.step(bodies, time, dt);
+    for (const t of play.traces) {
+      const alpha = 1 - (time - t.born) / 2.4;
+      if (alpha <= 0) continue;
+      const y = site.height(t.x, t.z) + 0.008;
+      this.add(TUFT, t.x, y, t.z, 0.32, 0.42, t.yaw, alpha * 0.78, true);
+      if (t.petal) this.add(PETAL, t.x + 0.09 * t.foot, y, t.z, 0.12, 0.17, t.yaw + t.foot, alpha, true);
+    }
+    for (const b of bodies) {
+      if (b.room) continue;
+      const m = play.seen.get(b)!;
+      const t = (time - m.landed) / 0.85;
+      if (t < 1) this.dust(m.origin, t, m.double, yaw, motion);
+      const age = (time - m.cheer) / 1.35;
+      if (age < 1) {
+        const rise = motion ? age : 0.42;
+        for (let i = 0; i < 8; i++) {
+          const arc = rise * 3 + i * 0.55, side = 0.68 + 0.21 * sin(arc);
+          const size = i ? 0.075 + 0.04 * sin(i) : 0.32;
+          this.add(i ? PETAL : FLOWER, b.x - cos(b.yaw) * side, b.y + 1.7 + 0.74 * rise - i * 0.083, b.z + sin(b.yaw) * side, size, size, yaw, min(1, sin(PI * age) * 2), false, sin(arc));
+        }
+      }
+    }
+    const beat = time * PI / 0.52;
+    site.flowers.forEach((f, i) => {
+      const k = motion && play.bloom[i] > 0.01 ? play.bloom[i] : 0;
+      const a = beat + 0.38 * gap(site.floor, f);
+      f.bend(k * 0.7 * sin(a), k * (0.55 + 0.45 * cos(2 * a)), k * 0.25 * sin(i + a));
+      if (!k) return;
+      const u = (time * 0.63 + i * 0.77) % 1;
+      this.add(PETAL, f.x + 0.45 * sin(i + u * 4), site.height(f.x, f.z) + 0.2 + u, f.z + u * 0.4, 0.125, 0.16, yaw + u * 5, k * sin(PI * u), false, sin(a));
+    });
+    site.flags.forEach((f, i) => {
+      const k = motion && play.flags > 0.01 ? play.flags : 0, a = beat - gap(site.floor, f) * 0.85;
+      f.bend(k * 0.5 * sin(a), k * -0.3 * sin(a) ** 2, k * 0.58 * sin(a + i * 0.03));
+    });
+    if (motion && play.party > 0.01) for (let i = 0; i < 48; i++) {
+      const u = (time * 0.39 + i * 0.41) % 1, r = site.floor.radius * (0.6 + u * 0.65);
+      const x = site.floor.x + sin(i * 2.4 + u * 0.3) * r, z = site.floor.z + cos(i * 2.4 + u * 0.3) * r;
+      this.add(i % 3 ? PETAL : LEAF, x, site.height(x, z) + sin(u * PI) * 0.85, z, 0.18, 0.22, yaw + u * 5, sin(PI * u) * play.party, false, sin(i + beat));
+    }
+    for (const { room, a, b } of site.gates) {
+      const turn = Math.atan2(a.z - b.z, b.x - a.x), span = gap(a, b);
+      const height = (u: number) => a.y + (b.y - a.y) * u - 1.35 * u * (1 - u);
+      const along = (u: number, tile: number, w: number, h: number, tint?: string) => {
+        const slope = (b.y - a.y - 1.35 * (1 - 2 * u)) / span;
+        this.add(tile, a.x + (b.x - a.x) * u, height(u) - (tile === CLOTH ? h / 2 : 0), a.z + (b.z - a.z) * u, w, h, turn, 1, false, slope, tint);
+      };
+      for (let i = 0; i < 16; i++) along((i + 0.5) / 16, ROPE, span / 16 + 0.008, 0.042);
+      let i = 0;
+      for (const friend of bodies) if (friend.room === room) {
+        const up = motion ? play.seen.get(friend)!.raised : 1;
+        along((++i - 0.25) / 8, CLOTH, span * 0.111, up * (0.78 + (motion ? 0.04 * sin(time * 2 + i) : 0)), PEOPLE[friend.actor.p.look].tint.main);
+      }
+    }
+    this.send();
+  }
+
+  private dust(at: Point, t: number, double: boolean, yaw: number, motion: boolean) {
+    const u = motion ? 1 - (1 - t) ** 2 : 0.25;
+    const r = 0.26 + u * (double ? 2.15 : 1.18);
+    for (let i = 0; i < 28; i++) {
+      const a = i * PI / 14, d = r * (1 + sin(i * 41) * 0.04);
+      const x = at.x + sin(a) * d, z = at.z + cos(a) * d, y = this.site.height(x, z) + 0.012;
+      const fade = (1 - t) * (0.8 + 0.2 * sin(i * 13));
+      this.add(DUST, x, y, z, r * 0.54, 0.32 + t * 0.4, a, fade, true);
+      if (motion && i % 2) {
+        const h = 0.26 + 0.18 * cos(13 * i) + t * 0.24;
+        this.add(DUST, x, y + h * 0.31, z, h * 1.35, h, yaw, fade * 0.82);
+        if (i % 3 === 1) this.add(LEAF, x, y + 0.4 * sin(t * PI), z, 0.13, 0.15, yaw + u * 4, fade, false, sin(i + u * 4));
+      }
+    }
+  }
+}

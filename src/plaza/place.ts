@@ -1,6 +1,7 @@
 /** What stands on the plaza: a round toy park in the sky that belongs to no game. Only the corner before a gate looks like the game behind it. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Playground, Sway } from './toys';
 import type { DecorKind } from '../sim/island';
 import { ball, box, rand, shape, solid, surface, tube } from '../render/kit';
 import { shapeOf } from '../render/land';
@@ -74,8 +75,33 @@ function* floor(): Generator<THREE.Mesh> {
   yield made(ways, false);
 }
 
-/** Round trees, hedges, flowers and balloons on the lawns, off every way. */
-function garden(): THREE.Mesh {
+/** Keep the moving pieces in the same draw as the rest. The toys only know how to bend each one. */
+function swaying(parts: Geo[], spots: Sprig[], into: Sway[]) {
+  const mesh = made(parts), pos = mesh.geometry.getAttribute('position');
+  let first = 0, i = 0;
+  for (const spot of spots) {
+    while (i < spot.start) first += parts[i++].attributes.position.count;
+    const start = first;
+    while (i < spot.end) first += parts[i++].attributes.position.count;
+    const end = first, rest = pos.array.slice(3 * start, 3 * end);
+    let bent = false;
+    into.push({ x: spot.x, z: spot.z, bend(dx, dy, dz) {
+      if (!bent && !dx && !dy && !dz) return;
+      bent = !!(dx || dy || dz);
+      for (let j = start, k = 0; j < end; j++, k += 3) {
+        const h = rest[k + 1] - spot.y;
+        pos.setXYZ(j, rest[k] + h * dx, rest[k + 1] + h * dy, rest[k + 2] + h * dz);
+      }
+      pos.needsUpdate = true;
+    } });
+  }
+  return mesh;
+}
+type Sprig = THREE.Vector3 & { start: number; end: number };
+
+/** Round trees, hedges and flowers on the lawns, off every way. */
+function garden(flowers: Sway[]): THREE.Mesh {
+  const spots: Sprig[] = [];
   const parts: Geo[] = [];
   const clear = (x: number, z: number, room: number) => GATES.every((g) => { const a = Math.atan2(x, -z) - g.turn, r = hypot(x, z); return cos(a) < 0 || Math.abs(sin(a) * r) > room; }) && !(z > 0 && Math.abs(x) < room);
   for (const [turn, scale] of TREES) {
@@ -86,13 +112,14 @@ function garden(): THREE.Mesh {
   for (let i = 0; i < 90; i++) {
     const a = rand(i + 5) * PI * 2, r = FLOOR + 2 + rand(i + 400) * (RADIUS - FLOOR - 3.4), [x, z] = [sin(a) * r, cos(a) * r];
     if (!clear(x, z, 2.1)) continue;
+    const start = parts.length;
     const c = [WHITE, '#ff8fb8', GOLD, '#9ad4ff'][i % 4];
     parts.push(part(tube(0.015, 0.02, 0.2, 5), '#2f8a34', [x, 0.1, z]), part(ball(0.05, 6), GOLD === c ? RED : GOLD, [x, 0.23, z]), ...[0, 1, 2, 3, 4].map((n) => part(ball(0.055, 6), c, [x + sin(n * 1.257) * 0.075, 0.215, z + cos(n * 1.257) * 0.075], undefined, [1, 0.5, 1])));
+    spots.push(Object.assign(new THREE.Vector3(x, 0, z), { start, end: parts.length }));
   }
-  return made(parts);
+  return swaying(parts, spots, flowers);
 }
 const TREES: [turn: number, scale: number][] = [[-0.45, 1.05], [0.45, 0.9], [1.1, 1.1], [1.32, 0.85], [2.2, 1.1], [2.5, 0.85], [2.75, 1], [-2.2, 1], [-2.46, 1.15], [-2.75, 0.85]];
-
 /** Fat clouds round about and below, and a sky from deep to pale. */
 export function clouds(): THREE.InstancedMesh {
   const puff = (seed: number) => Array.from({ length: 7 }, (_, i) => ball(1, 12).scale(1 + rand(seed + i) * 0.8, 0.8 + rand(seed + i + 9) * 0.5, 0.9).translate((i - 3) * 1.05, 0.35 * sin(i * 0.9), rand(seed + i + 20) * 1.1));
@@ -199,7 +226,21 @@ async function hungry(gate: Gate): Promise<{ root: THREE.Group; totem: Totem }> 
   return { root, totem };
 }
 
-export interface Built { root: THREE.Group; totem: Totem; pads: Pad[]; fires: { x: number; y: number; z: number; size: number }[] }
+function playground(flowers: Sway[]): Playground {
+  const point = (turn: number, far: number, side: number, y: number) => {
+    const [x, z] = along(turn, far, side);
+    return { x, y, z };
+  };
+  const pads = GATES.map(padOf);
+  return {
+    floor: { x: 0, z: 0, radius: FLOOR }, flowers, flags: [],
+    height: (x, z) => pads.some(([px, pz]) => hypot(x - px, z - pz) < PAD) ? 0.13 : hypot(x, z) > FLOOR + 1.5 && Math.abs(x) > 1.8 ? 0 : 0.04,
+    grass: (x, z) => hypot(x, z) > FLOOR + 1.5 && hypot(x, z) < RADIUS - 0.9 && !(z > 0 && Math.abs(x) < 1.8)
+      && GATES.every(g => x * sin(g.turn) - z * cos(g.turn) < 0 || Math.abs(x * cos(g.turn) + z * sin(g.turn)) > PAD + 0.2),
+    gates: GATES.map((g, i) => ({ room: i + 1, a: point(g.turn, RADIUS - 1.2, -3.1, 5.9), b: point(g.turn, RADIUS - 1.2, 3.1, 5.9) })),
+  };
+}
+export interface Built { toys: Playground; root: THREE.Group; totem: Totem; pads: Pad[]; fires: { x: number; y: number; z: number; size: number }[] }
 /** One thing at a time, with room for the page in between. */
 export async function build(): Promise<Built> {
   const root = new THREE.Group();
@@ -207,7 +248,8 @@ export async function build(): Promise<Built> {
     root.add(mesh);
     await breathe();
   }
-  for (const make of [garden, clouds]) {
+  const blooms: Sway[] = [];
+  for (const make of [() => garden(blooms), clouds]) {
     root.add(make());
     await breathe();
   }
@@ -230,5 +272,5 @@ export async function build(): Promise<Built> {
     ] as [DecorKind, Spot[]][]) root.add(crowd(kind, list));
     await breathe();
   }
-  return { root, totem, pads, fires };
+  return { root, totem, pads, fires, toys: playground(blooms) };
 }

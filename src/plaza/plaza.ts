@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { pictureHeight } from '../glass';
-import { settings } from '../settings';
+import { settings, swaying } from '../settings';
 import { wearing } from '../render/cast';
 import { Fires } from '../render/effects';
 import { cleanLook } from '../safe';
@@ -17,6 +17,8 @@ import { Actor, Place } from '../render/stage';
 import { PLAIN, PRONE, SEEN, WIND } from '../render/surface';
 import type { View } from '../render/view';
 import { warm } from '../render/warm';
+import { Emote } from '../sim/emotes';
+import { Toys } from './toys';
 import { Hands } from './hands';
 import { GATES, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
@@ -51,6 +53,7 @@ export class Plaza {
   private glare: Glow[] = [];
   private fires?: Fires;
   private built?: Built;
+  private toys?: Toys;
   private bodies: Body[] = [];
   private me = 0;
   private exposure: number;
@@ -98,7 +101,8 @@ export class Plaza {
 
   async build(): Promise<void> {
     const built = (this.built = await build());
-    this.place.root.add(built.root);
+    this.toys = new Toys(built.toys);
+    this.place.root.add(built.root, this.toys.mesh);
     this.fires = new Fires(built.fires.map((f) => { const p = this.place.out(f.x, f.y, f.z); return { x: p.x, y: p.y, z: p.z, size: f.size }; }));
     this.scene.add(this.fires.mesh);
     this.move(0.016, 0);
@@ -111,6 +115,7 @@ export class Plaza {
   /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
   enter(title = false, back = false): void {
     this.title = title;
+    this.toys?.reset();
     this.greet(back);
     // The page's own name stands there.
     const logo = this.built?.root.getObjectByName('logo');
@@ -281,7 +286,7 @@ export class Plaza {
       const { p } = b.actor;
       this.place.out(b.x, b.y, b.z, b.actor.spot);
       Object.assign(p, { x: b.actor.spot.x, y: b.y, z: b.actor.spot.z, vx: b.vx, vy: b.vy, vz: b.vz, yaw: b.yaw, aim: b.yaw, speed: b.speed, grounded: b.grounded });
-      if (p.emote && (b.speed > 0.6 || time > b.actor.enough)) p.emote = 0;
+      if (p.emote && (b.speed > 0.6 && p.emote !== Emote.wave || time > b.actor.enough)) p.emote = 0;
       b.actor.person.update(p, dt, time, b.actor.mood);
       const ready = b.actor.ready;
       if (b.before) {
@@ -398,6 +403,7 @@ export class Plaza {
     PRONE.value = 0;
     const step = min(0.1, dt);
     this.move(step, time);
+    this.toys?.update(this.title ? [] : this.bodies, time, step, this.hands.yaw, swaying());
     this.look(step);
     this.watch(step);
     // It keeps to whoever hosts, first in the list, on everybody's screen. While they are in a game's lobby it comes to you.
