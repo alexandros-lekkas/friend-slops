@@ -54,7 +54,11 @@ describe('the cast', () => {
     expect(face(key)).toBeCloseTo(face(KEYS[0]), 2);
   });
   it.each(KEYS)('%s has one skin from head to hand', (key) => {
-    expect(new Set(points(key, 1).map((p) => p.color)).size).toBe(1);
+    const skin = points(key, 1);
+    const onCheek = (p: typeof skin[number]) => p.head > 0.99 && p.z > 0.07 && Math.abs(Math.abs(p.x) - 0.134) < 0.072 && Math.abs(p.y - 1.256) < 0.045;
+    // Only the two painted cheeks may vary. Every wrist and the whole neck match the forehead.
+    expect(new Set(skin.filter((p) => !onCheek(p)).map((p) => p.color)).size).toBe(1);
+    expect(new Set(skin.filter(onCheek).map((p) => p.color)).size).toBeGreaterThan(1);
   });
   it.each(KEYS)('%s has no hair over the eyes', (key) => {
     const { eyes, build } = makeBody(key).outfit, k = build!.head;
