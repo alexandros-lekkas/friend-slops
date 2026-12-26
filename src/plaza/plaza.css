@@ -12,9 +12,9 @@ body[data-plaza] {
   }
   #menu #self .btn { width: 46px; height: 46px; --icon: 22px; }
   #self label::before { display: none; }
-  #menu #self label::after { top: 50%; right: 10px; translate: 0 -50%; width: 18px; height: 22px; filter: grayscale(1); }
-  #menu #self #name {
-    height: 46px; padding: 0 34px 0 22px; min-width: 116px; max-width: min(230px, 100vw - 150px);
+  #menu #self label:has(#name)::after { top: 50%; right: 10px; translate: 0 -50%; width: 18px; height: 22px; filter: grayscale(1); }
+  #menu #self:has(#name) label #name {
+    height: 46px; padding: 0 34px 0 22px; min-width: 116px; max-width: var(--name-width, min(230px, 100vw - 150px));
     border: 0; border-radius: 30px; background: var(--gloss); box-shadow: var(--lift); transform: none;
     color: var(--ui-ink); font: 900 max(16px, 19px * var(--fit, 1))/1 var(--ui-hand); filter: none;
   }
@@ -86,16 +86,17 @@ body[data-plaza=on] {
   #lobby.seeks #room, #menu:has(.seeks) #self { display: none; }
 
   @media (max-width: 940px) {
-    #lobby .row #listed { bottom: auto; top: calc(var(--t) + var(--step)); right: var(--r); }
+    #lobby .row #listed { bottom: auto; top: calc(var(--t) + var(--step) + 10px); left: var(--l); right: auto; }
     #lobby .row #leave { position: fixed; right: var(--r); bottom: var(--b); }
-    #menu #self #name { max-width: min(190px, 100vw - var(--l) - var(--r) - 350px); }
+    #menu #self { --name-width: min(190px, 100vw - var(--l) - var(--r) - 350px); }
   }
   @media (max-aspect-ratio: 11/10), (max-width: 620px) {
     #lobby #room { flex-direction: column; gap: 14px; }
     #lobby .row #listed { top: auto; bottom: calc(var(--b) + 120px); left: var(--l); right: auto; }
+    #lobby .voice[data-mic=no]::after { bottom: calc(100% + 72px); }
     #lobby .row { bottom: calc(var(--b) + 60px); }
     #lobby .row #leave { bottom: calc(var(--b) + 60px); }
-    #menu #self #name { max-width: min(220px, 100vw - 150px); }
+    #menu #self { --name-width: min(220px, 100vw - 150px); }
     #menu #lobby #wait { width: max-content; top: calc(var(--t) + 180px); }
   }
 }
@@ -110,7 +111,7 @@ body[data-plaza] {
   #emotes::after { color: var(--ui-ink); }
   #emotes[data-name=""]::after { display: none; }
   &:has(#emotes:not([hidden])) #menu > :not(#scene) { visibility: hidden; }
-  &:has(:is(#settings, #guide, #manual, #tidings, #emotes, #games, #join, #school):not([hidden]), #wait:not(:empty), #note:not(:empty)) #slop { visibility: hidden; }
+  &:has(:is(#settings, #guide, #manual, #tidings, #emotes, #games, #join, #school):not([hidden]), #lobby:not([hidden]) #wait:not(:empty), #home:not([hidden]) #note:not(:empty)) #slop { visibility: hidden; }
 }
 #slop {
   position: fixed; z-index: 2; left: 0; top: 0; width: max-content; max-width: min(312px, 68vw);
@@ -123,11 +124,12 @@ body[data-plaza] {
 /* The title camera holds Slop at the left of the player on a tall phone. */
 @media (orientation: portrait) {
   body[data-plaza=home] #slop {
-    translate: none !important; left: var(--l); top: calc(var(--t) + min(29vw, 15vh) + 22px);
+    translate: none !important; left: var(--l); top: calc(var(--t) + min(29vw, 15vh) + 8px);
     --tip: 36% !important; padding: 8px 14px; font-size: 15px;
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
+  body[data-plaza=on] #slop { top: 18px; padding: 7px 14px; }
   body[data-plaza=home] #slop { top: 22px; padding: 7px 14px; }
 }
 #slop span + span { opacity: 0; }

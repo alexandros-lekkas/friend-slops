@@ -826,7 +826,7 @@ function signs(): void {
     hangSigns([$('self')], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden && stage.onPlaza) {
-    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !raising;
+    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !emotes.open && !seeking && !raising;
     hangOnPlaza([...$('members').children] as HTMLElement[], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden) {
@@ -1228,6 +1228,7 @@ $('join').onsubmit = (e) => {
 joinCode.addEventListener('input', () => {
   const wrong = /[^a-z]/i.test(joinCode.value);
   $('tiles').classList.toggle('wrong', wrong);
+  for (const tile of $('tiles').querySelectorAll('i')) tile.classList.toggle('invalid', /[^a-z]/i.test(tile.textContent ?? ''));
   $('join').querySelector('label')!.textContent = wrong ? 'Use five letters' : 'Room code';
   if (wrong) joinCode.setAttribute('aria-invalid', 'true');
   else joinCode.removeAttribute('aria-invalid');
@@ -1352,6 +1353,9 @@ $('again').onclick = () => {
   else if (lobby.duel && lobby.mayDuel) void duel();
   else toRoom(lobby);
 };
+const leavePad = () => { delete document.body.dataset.pad; };
+addEventListener('keydown', leavePad);
+addEventListener('pointerdown', leavePad);
 controls.onMenu = (pad, now) => { if (!emotes.pad(pad)) padMenu(pad, now); };
 const settingsBoard = new SettingsBoard(controls.touch, whole);
 $('gear').innerHTML = icon('gear');
