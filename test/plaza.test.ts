@@ -1,7 +1,7 @@
 /** The place between the games: walking about, everybody before one gate, and what goes over the line. */
 import { expect, it } from 'vitest';
 import { hunterOf } from '../src/plaza/roles';
-import { ARRIVE, BLOCKS, GATES, RADIUS, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
+import { ARRIVE, BLOCKS, GATES, RADIUS, along, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
 
 const somebody = (x = 0, z = ARRIVE): Walker => ({ x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, speed: 0, grounded: true });
 const still = { x: 0, z: 0, run: false, jump: false };
@@ -26,13 +26,14 @@ it('one can walk from the arrival to every gate', () => {
   }
 });
 
-it('walks straight across the open middle into Hungry Totem', () => {
-  expect(GATES.map((g) => g.game)).toEqual(['hungry-totem']);
-  expect(BLOCKS).toHaveLength(3);
+it('walks straight across the open middle between the two games', () => {
+  expect(GATES.map((g) => g.game)).toEqual(['hungry-totem', 'broke-by-midnight']);
+  expect(BLOCKS).toHaveLength(6);
   const w = somebody();
   for (let i = 0; i < 450; i++) walk(w, { ...still, z: -1 }, 1 / 60);
   expect(w.x).toBe(0);
-  expect(throughGate(w.x, w.z)).toBe(GATES[0]);
+  expect(w.z).toBeLessThan(-RADIUS + 1);
+  expect(throughGate(w.x, w.z)).toBeUndefined();
 });
 
 it('a jump comes down again', () => {
@@ -82,14 +83,14 @@ it('a place in the world arrives as it was sent, and nonsense does not', () => {
   for (const k of ['x', 'z', 'y', 'vx', 'vz', 'yaw'] as const) expect(got[k]).toBeCloseTo(w[k], 1);
   expect(got.grounded).toBe(false);
   expect(readPlace(packPlace(somebody(30, 9)))).toBeUndefined();
-  expect(readPlace(packPlace(w, 1))!.room).toBe(1);
+  for (const room of [1, 2]) expect(readPlace(packPlace(w, room))!.room).toBe(room);
   expect(got.room).toBe(0);
-  for (const room of [2, 3, 4, 255]) expect(readPlace(packPlace(w, room))).toBeUndefined();
+  for (const room of [3, 4, 255]) expect(readPlace(packPlace(w, room))).toBeUndefined();
   expect(isPlace(new Uint8Array([2, 0, 0]))).toBe(false);
 });
 
 it('the camera stays out of what is tall', () => {
   expect(clearBehind(0, 4, 0, 8)).toBe(8);
-  expect(clearBehind(0, -16, 0, 5)).toBeLessThan(2);
+  for (const { turn } of GATES) expect(clearBehind(...along(turn, 16), -turn, 5)).toBeLessThan(2);
   expect(clearBehind(0, 12, Math.PI, 5)).toBe(5);
 });
