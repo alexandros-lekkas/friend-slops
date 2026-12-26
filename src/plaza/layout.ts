@@ -30,10 +30,10 @@ export interface Block { x: number; z: number; r: number; tall?: boolean }
 const at = ([x, z]: [number, number], r: number, tall = false): Block => ({ x, z, r, tall });
 export const TORCHES = [[-4.5, -14.9], [4.5, -14.9]];
 export const PALMS = [
-  [-5.3, 10.9], [5.05, 11.5], [10, 5.2], [12, 4], [14, 8], [9, 14],
-  [-7.1, -6.5], [-8.7, -11.2], [-7.45, -18.3], [7, -17.6], [6, -13.1], [15.6, -4.7],
+  [-5.3, 10.9], [5.05, 11.5], [11.2, 7.3], [13.7, 3.2], [14, 8], [9, 14],
+  [-7.8, -8.1], [-8.7, -11.2], [-7.45, -18.3], [7, -17.6], [6, -13.1], [15.6, -4.7],
 ];
-export const HULL = [-4, 12.5];
+export const HULL = [-4.3, 13.42];
 export const BLOCKS: Block[] = [
   at([0, -21.6], 4.25, true),
   ...TORCHES.map(([x, z]) => at([x, z], 0.24)),
@@ -62,7 +62,8 @@ export function land(x: number, z: number): number {
   const shore = inland(x, z);
   const hills = fade((r - FLOOR) / 8) * fade((abs(x) - 3.1) / 3) * fade((abs(x * cos(GATES[1].turn) + z * sin(GATES[1].turn)) - 2) / 3);
   const height = LEVEL + hills * (0.86 + 0.46 * sin(x * 0.59 + z * 0.4) + 0.34 * cos(z * 0.96));
-  return height * fade(shore / 3.8) + min(0, shore * 0.28);
+  const rise = fade(max(abs(x - 10.1) - 2.3, abs(z - 3.4) - 3.36) / 2.6);
+  return (LEVEL + (height - LEVEL) * rise) * fade(shore / 3.8) + min(0, shore * 0.28);
 }
 
 export interface Rock { x: number; z: number; r: number; top: number }
@@ -84,11 +85,22 @@ export function bridgeHeight(from: Rock, to: Rock, position: number) {
   return from.top + (to.top - from.top) * t - 1.45 * t * (1 - t);
 }
 
+export const TERRACES = Array.from({ length: 4 }, (_, n) => ({
+  x: 8.44 + n * 1.24, z: 3.4, half: 3.18 - n * 0.39, top: LEVEL + 0.39 * (n + 1),
+}));
+export const terraceAt = (x: number, z: number) => TERRACES.find((r) => abs(x - r.x) <= 0.62 && abs(z - r.z) < r.half);
+
 export const SEATS = Array.from({ length: 8 }, (_, i) => {
   const u = i % 4 - 1.5, side = i < 4 ? -1 : 1;
-  return { x: side * (4.55 + u * 0.65), z: 5.82 - u, yaw: -side * 2.15 };
+  return side < 0
+    ? { x: -3.58 - u * 1.08, z: 7.54 - u * 0.21, yaw: 2.94 }
+    : { x: 4.55 + u * 0.65, z: 5.82 - u, yaw: -2.15 };
 });
-export const seatAt = (x: number, z: number) => SEATS.find((s) => hypot(s.x - x, s.z - z) < 0.55);
+export function seatAt(x: number, z: number) {
+  const row = x > 7 && terraceAt(x, z);
+  if (row && x < row.x + 0.12) return { x, z, yaw: -Math.PI / 2 };
+  return SEATS.find((s) => hypot(s.x - x, s.z - z) < 0.55);
+}
 
 /** Everybody draws the same height under a player. Only the jump above it needs a byte. */
 export function ground(x: number, z: number): number {
@@ -100,6 +112,7 @@ export function ground(x: number, z: number): number {
       if (t > 0 && t < 1 && hypot(x - a.x - t * dx, z - a.z - t * dz) < 0.89) return bridgeHeight(a, b, t);
     }
   }
+  if (x > 7) return terraceAt(x, z)?.top ?? max(-0.2, land(x, z));
   const seat = z > 3 && z < 9 && seatAt(x, z);
   return seat ? land(seat.x, seat.z) + 0.45 : max(-0.2, land(x, z));
 }
@@ -206,7 +219,8 @@ export function packPlace(w: Walker, room = 0): Uint8Array {
   m.setUint8(0, TAG);
   m.setInt16(1, Math.round(w.x * 1000));
   m.setInt16(3, Math.round(w.z * 1000));
-  m.setUint8(5, Math.min(255, Math.max(0, Math.round(w.y * 100))));
+  // Preserve centimetres for ordinary jumps, spend the remaining codes on longer falls.
+  m.setUint8(5, Math.min(255, Math.max(0, Math.round(w.y <= 1.5 ? w.y * 100 : 150 + (w.y - 1.5) * 20))));
   m.setInt16(6, Math.round(Math.atan2(Math.sin(w.yaw), Math.cos(w.yaw)) * 10000));
   m.setInt8(8, Math.round(w.vx * 12));
   m.setInt8(9, Math.round(w.vz * 12));
@@ -223,5 +237,6 @@ export function readPlace(bytes: Uint8Array): (Walker & { room: number }) | unde
   const room = m.getUint8(11);
   if (room > GATES.length) return undefined;
   const [vx, vz] = [m.getInt8(8) / 12, m.getInt8(9) / 12];
-  return { x, z, y: Math.min(1.5, m.getUint8(5) / 100), vy: 0, yaw: m.getInt16(6) / 10000, vx, vz, speed: Math.min(RUN, Math.hypot(vx, vz)), grounded: m.getUint8(10) === 1, room };
+  const jump = m.getUint8(5);
+  return { x, z, y: jump <= 150 ? jump / 100 : 1.5 + (jump - 150) / 20, vy: 0, yaw: m.getInt16(6) / 10000, vx, vz, speed: Math.min(RUN, Math.hypot(vx, vz)), grounded: m.getUint8(10) === 1, room };
 }

@@ -92,6 +92,12 @@ export function midnight() {
     c.box([s * 1.32, 0.82, -0.16], [0.08, 1.52, 0.08], brass);
     c.blob([s * 1.32, 1.61, -0.16], [0.13, 0.13, 0.13], lamp);
   }
+  for (let i = 0; i < 5; i++) c.box([0, 0.012 - 0.017 * i, 1.23 + i * 0.35], [4.1 + i * 0.12, 0.17, 0.34], { ...timber, color: '#976443', rough: 0.014 });
+  // The door has a hand of cards pinned to the lintel.
+  for (let i = -1; i < 2; i++) c.at([i * 0.37, 3.49 - 0.055 * Math.abs(i), 0.89], [0, 0, -i * 0.32], () => {
+    c.box([0, 0, 0], [0.42, 0.58, 0.052], { pattern: PLASTER, color: '#f5d399', bevel: 0.018 });
+    c.box([0, 0, 0.035], [0.18, 0.18, 0.037], { ...curtain, turn: [0, 0, PI / 4], bevel: 0.011 });
+  });
   clock(c);
   const villa = c.mesh(), [x, z] = along(GATES[1].turn, RADIUS - 1.36);
   villa.position.set(x, LEVEL, z);

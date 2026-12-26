@@ -1,7 +1,7 @@
 /** The place between the games: walking about, everybody before one gate, and what goes over the line. */
 import { expect, it } from 'vitest';
 import { hunterOf } from '../src/plaza/roles';
-import { ARRIVE, BLOCKS, BRIDGES, GATES, RADIUS, ROCKS, SEATS, ground, land, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
+import { ARRIVE, BLOCKS, BRIDGES, GATES, RADIUS, ROCKS, SEATS, TERRACES, ground, land, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
 
 const somebody = (x = 0, z = ARRIVE): Walker => ({ x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, speed: 0, grounded: true });
 const still = { x: 0, z: 0, run: false, jump: false };
@@ -128,4 +128,22 @@ it('a missed jump drops into shallows where a walker can return to shore', () =>
   expect(ground(w.x, w.z)).toBeLessThan(0);
   for (let i = 0; i < 160; i++) walk(w, { ...still, x: 1 }, 1 / 60);
   expect(ground(w.x, w.z)).toBeGreaterThan(0);
+});
+
+it('walks up the old seats one riser at a time', () => {
+  const w = somebody(7, 3.4), heights = new Set<number>();
+  for (let i = 0; i < 80; i++) {
+    walk(w, { ...still, x: 1 }, 1 / 60);
+    heights.add(ground(w.x, w.z));
+  }
+  for (const row of TERRACES) expect(heights.has(row.top)).toBe(true);
+});
+
+it('tells a friend how far one has fallen and keeps the room byte intact', () => {
+  for (const y of [0, 0.63, 1.49, 1.5, 1.7, 3.45, 5.615, 6.42]) {
+    const bytes = packPlace({ ...somebody(), y, grounded: y === 0 }, 2);
+    expect(bytes.length).toBe(12);
+    expect(bytes[11]).toBe(2);
+    expect(Math.abs(readPlace(bytes)!.y - y)).toBeLessThan(0.026);
+  }
 });

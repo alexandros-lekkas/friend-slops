@@ -75,9 +75,9 @@ export class Plaza {
     this.moon = moon.clone();
     this.moon.shadow = moon.shadow.clone();
     this.moon.color.set('#ffe6bd');
-    this.moon.intensity = 3.92;
+    this.moon.intensity = 4.11;
     this.fill = ambient.clone();
-    this.fill.color.set('#d8efff');
+    this.fill.color.set('#d3ebff');
     this.fill.groundColor.set('#d1ab85');
     this.fill.intensity = 1.33;
     this.fog = fog.clone() as THREE.FogExp2;
@@ -85,7 +85,7 @@ export class Plaza {
     // In daylight the hemisphere does that, so leave a trace of blue in the far shadows.
     this.fog.color.set('#505e64');
     // The air is clear here, on phones too, where the haze would be drawn over the lawn.
-    this.fog.density = 0.006;
+    this.fog.density = 0.0045;
     this.scene.fog = this.fog;
     this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.slop.root);
     addEventListener('pointerup', (e) => this.touched(e));
@@ -264,9 +264,13 @@ export class Plaza {
       else if (b.heard) {
         const { heard: h } = b, late = min(0.25, now - b.at);
         const [x, z] = [h.x + h.vx * late, h.z + h.vz * late], k = ease(14, dt);
+        const feet = ground(b.x, b.z) + b.y;
         b.x += (x - b.x) * k;
         b.z += (z - b.z) * k;
-        b.y += (h.y - b.y) * ease(20, dt);
+        // Interpolate the height of the feet, not the offset. A stride across the
+        // lip of a high rock changes the offset by several metres in one packet.
+        const next = ground(h.x, h.z) + h.y;
+        b.y = h.grounded ? 0 : max(0, feet + (next - feet) * ease(20, dt) - ground(b.x, b.z));
         const off = atan2(sin(h.yaw - b.yaw), cos(h.yaw - b.yaw));
         b.yaw += off * k;
         const still = now - b.at > 1;

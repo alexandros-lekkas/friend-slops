@@ -5,7 +5,7 @@ import { rand } from '../render/kit';
 import { LIVING, MOSSY, STONE, WOOD_X } from '../render/patterns';
 import { PLAIN, WIND } from '../render/surface';
 import { GRAINS } from '../render/thrift';
-import { BRIDGES, ROCKS, SEATS, bridgeHeight, inland, land } from './layout';
+import { BRIDGES, ROCKS, SEATS, TERRACES, bridgeHeight, inland, land } from './layout';
 
 const wood = { color: '#785037', pattern: WOOD_X, rough: 0.02 };
 
@@ -13,6 +13,16 @@ export function crossings() {
   const c = new Clay(803);
   for (const { x, z, top, r } of ROCKS) {
     const h = top + 0.64;
+    if (top > 1.9) {
+      // Broken ledges, roots and moss break the waterline at the feet of the taller pillars.
+      for (let j = 0; j < 8; j++) {
+        const a = j * 2.4, k = r * 0.79, size = c.rand(0.47, 1) * r;
+        const u = x + k * Math.cos(a), v = z + k * Math.sin(a);
+        const y = top * c.rand(0.31, 0.75);
+        c.blob([u, y * 0.3, v], [size, y * 0.77, size * 0.81], { color: '#74695b', fine: 6, pattern: STONE, lump: 0.23 });
+        c.blob([u, y, v], [size * 0.64, 0.21, size * 0.49], { color: '#606d39', fine: 5 });
+      }
+    }
     c.lathe([x, top, z], [[r * 1.33, -h], [r * 1.12, -0.5], [r, -0.15], [r * 0.8, -0.07], [0, -0.07]], 12, { color: '#776f60', pattern: STONE, wobble: 0.06 });
     c.lathe([x, top, z], [[r * 1.04, -0.23], [r, -0.05], [r * 0.82, 0], [0, 0]], 12, { color: '#808139', pattern: MOSSY, wobble: 0.08 });
     for (let j = 0; j < 5; j++) {
@@ -46,23 +56,38 @@ export function crossings() {
 
 export function camp() {
   const c = new Clay(17);
+  for (const row of TERRACES) {
+    const { x, z, top, half } = row;
+    const blocks = Math.ceil(half * 1.42), step = 2 * half / blocks;
+    for (let j = 0; j < blocks; j++) {
+      const centre = z - half + (j + 0.5) * step;
+      c.box([x, top - 1.03, centre], [1.32, 1.58, step], { pattern: STONE, color: '#5e5147', rough: 0.056, bevel: 0.11, soft: true });
+      c.box([x, top - 0.15, centre], [1.28, 0.31, step - 0.02], { pattern: STONE, color: '#95816a', rough: 0.025, bevel: 0.073, soft: true });
+      c.moss([x - 0.65, top - 0.21, centre - 0.39], [x - 0.65, top - 0.18, centre + c.rand(0.1, 0.57)], 0.057);
+    }
+  }
   for (const start of [0, 4]) {
     const seats = SEATS.slice(start, start + 4);
     const line = seats.map(({ x, z }) => [x, land(x, z) + 0.1, z] as const);
     c.tube(line, 0.39, { pattern: LIVING, color: '#624334', sides: 12 });
     for (const end of [0, 3]) {
       const [x, y, z] = line[end];
-      const side = start === 0 ? -1 : 1, out = end === 0 ? -1 : 1;
-      c.tube([[x, y, z], [x + side * out * 0.42, y + 0.12, z - out * 0.63]], 0.38, { pattern: LIVING, color: '#68412d', sides: 12 });
-      c.tube([[x, y, z], [x + side * out * 0.43, y + 0.12, z - out * 0.65]], 0.31, { ...wood, color: '#b98352', sides: 12 });
+      const [x1, , z1] = line[end === 0 ? 1 : 2];
+      const u = (x - x1) * 0.64, v = (z - z1) * 0.64;
+      c.tube([[x, y, z], [x + u, y + 0.12, z + v]], 0.38, { pattern: LIVING, color: '#68412d', sides: 12 });
+      c.tube([[x, y, z], [x + u * 1.04, y + 0.12, z + v * 1.04]], 0.31, { ...wood, color: '#b98352', sides: 12 });
     }
   }
   for (let i = 0; i < 10; i++) {
     const x = -17 + i * 0.98;
     const z = -8.13 - (i - 5) ** 2 * 0.061;
-    const y = 4.7 - 0.44 * Math.cos(i * 1.4);
+    const y = 4.56 - 0.44 * Math.cos(i * 1.4);
     c.box([x, y / 2 - 0.63, z - 1.6], [1.73, y + 0.94, 3.2], { color: '#6f645a', pattern: STONE, bevel: 0.31, rough: 0.15, turn: [0.1, i / 7, 0] });
     c.blob([x, y - 0.24, z - 0.95], [1.25, 0.37, 1.45], { color: '#556e31' });
+  }
+  for (const side of [-1, 1]) {
+    const x = -11.85 + side * 2.68;
+    for (let j = 0; j < 5; j++) c.vine([x + side * j * 0.48, 4.45 - j * 0.06, -7.24], c.rand(1.1, 3.5));
   }
   return c.mesh();
 }

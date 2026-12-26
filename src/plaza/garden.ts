@@ -8,7 +8,7 @@ import { hasFar, tuft, type Plant } from '../render/plants';
 import { PLAIN, rimmed } from '../render/surface';
 import { draws, shades, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
-import { GATES, PALMS, ROCKS, TORCHES, inland, land } from './layout';
+import { GATES, PALMS, ROCKS, TORCHES, inland, land, terraceAt } from './layout';
 
 const { sin, cos, abs, max, min, hypot } = Math;
 const fade = (v: number) => THREE.MathUtils.smoothstep(v, 0, 1);
@@ -16,9 +16,10 @@ const fade = (v: number) => THREE.MathUtils.smoothstep(v, 0, 1);
 /** Foot traffic peters out across the field. Two well worn ways lead out of it. */
 function traffic(x: number, z: number) {
   const turn = GATES[1].turn;
+  const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
   const casino = abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
   const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
-  return fade((2.28 - min(casino, trail) + 0.21 * sin(x * 3 + z)) / 1.45);
+  return fade((2.28 - min(casino, trail, shore + 0.67) + 0.21 * sin(x * 3 + z)) / 1.45);
 }
 
 export function island() {
@@ -63,7 +64,8 @@ export async function grove(root: THREE.Group) {
   function add(kind: Plant, x: number, z: number, size: number, y = land(x, z), tall = 1) {
     if (!list.has(kind)) list.set(kind, []);
     m.position.set(x, y, z);
-    m.rotation.y = 6.28 * rand(x * 3 + z);
+    const lean = kind === 'palm' ? 0.13 : 0;
+    m.rotation.set(lean * cos(z), 6.28 * rand(x * 3 + z), lean * sin(x));
     m.scale.set(size, size * tall, size);
     m.updateMatrix();
     list.get(kind)!.push(m.matrix.clone());
@@ -92,8 +94,13 @@ export async function grove(root: THREE.Group) {
   }
   root.add(verge.mesh());
   await breathe();
+  for (let i = 0; i < 10; i++) {
+    const z = i * 0.92 - 0.74, x = 13.45 + 0.37 * sin(z);
+    add('rock', x, z, 1 + 0.42 * rand(i), land(x, z));
+    add('fern', x - 0.56, z, 1.11, land(x, z) + 0.74);
+  }
   for (const [x, z] of PALMS) {
-    add('palm', x, z, 0.78 + rand(x) * 0.39, land(x, z) - 0.14);
+    add('palm', x, z, 0.88 + rand(x) * 0.46, land(x, z) - 0.14);
     bed(x, z, 1.36);
   }
   for (const [x, z] of TORCHES) bed(x + Math.sign(x) * 0.7, z, 0.93);
@@ -121,7 +128,7 @@ export async function grove(root: THREE.Group) {
     if (cos(a) > 0.35 && rand(i + 80) < 0.54) continue;
     const high = 0.15 + rand(i + 89) ** 2 * 7.3 + max(0, -cos(a)) * 3.2;
     add('boulder', x, z, 1.05 + 0.94 * rand(i + 33), high * 0.33 - 0.47, 0.46 + high * 0.12);
-    if (!PLAIN || i % 2 === 0) add('palm', x, z, 0.75 + 0.65 * rand(i + 11), high * 0.64);
+    if (!PLAIN || i % 2 === 0) add('palm', x, z, 0.77 + 0.64 * rand(i + 11), high * 0.58, 0.75 + rand(i + 14) * 0.56);
     if (i % 2 === 0 || high > 3) add('jungle', x, z, 0.57 + rand(i - 6) * 0.46, high * 0.38);
     if (i % 3 === 0 || high > 3) add('fern', x * 0.92, z * 0.92, 2.53, high * 0.56);
   }
@@ -135,18 +142,19 @@ export async function grove(root: THREE.Group) {
   }
   for (let i = 0; i < (PLAIN ? 740 : 1740); i++) {
     const x = rand(i + 23) * 30 - 11, z = rand(i + 4716) * 31 - 17, r = hypot(x, z);
-    if (inland(x, z) < 3.4 || traffic(x, z) > rand(i - 88) * 0.78) continue;
+    if (terraceAt(x, z) || inland(x, z) < 3.4 || traffic(x, z) > rand(i - 88) * 0.78) continue;
     if (r > 9.5 && abs(x) > 4 && i % 6 === 1) add(i % 18 === 1 ? 'flower' : 'fern', x, z, 0.37 + rand(i) * 0.45);
-    else add('blades', x, z, 0.39 + rand(i) * (r < 6 ? 0.21 : 0.67));
+    else add('blades', x, z, 0.28 + rand(i) * (r < 6 ? 0.21 : 0.63));
   }
   // Islands of soft turf follow the fork. More shoots grow in the shade and along the verge.
   for (let i = 0; i < (PLAIN ? 390 : 1120); i++) {
     const x = rand(i + 773) * 20 - 7, z = rand(i + 1199) * 28 - 15;
-    if (inland(x, z) < 1.35 || traffic(x, z) > 0.59) continue;
-    const scale = 0.56 + 0.43 * rand(i + 4);
+    if (terraceAt(x, z) || inland(x, z) < 1.35 || traffic(x, z) > 0.59) continue;
+    const patch = 0.5 + 0.25 * sin(x * 1.5 + z * 1.93) + 0.25 * cos(z * 0.85 - x * 1.6);
+    const scale = 0.36 + 0.67 * patch + 0.12 * rand(i + 4);
     for (let j = 0; j < 5; j++) {
       const a = i + j * 2.4, u = x + sin(a) * j * 0.14, v = z + cos(a) * j * 0.14;
-      add('blades', u, v, scale * (1.13 - j * 0.08), land(u, v) - 0.016, 0.64);
+      add('blades', u, v, scale * (1.13 - j * 0.08), land(u, v) - 0.016, 0.61 + 0.28 * patch);
     }
   }
   const visible: Array<(frustum: THREE.Frustum) => void> = [], eye = new THREE.Vector3();
