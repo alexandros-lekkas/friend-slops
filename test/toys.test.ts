@@ -1,13 +1,14 @@
 import { expect, it } from 'vitest';
+import { ROCKS, SEATS, TERRACES, soil } from '../src/plaza/layout';
 import { Play } from '../src/plaza/toys';
 import { Emote } from '../src/sim/emotes';
 
 const friend = (x = 0, emote: number = Emote.none) => ({
-  x, y: 0, z: 0, room: 0, yaw: 0, grounded: true, speed: 0, actor: { p: { emote, look: 0 }, enough: 0 },
+  x, y: 0, z: 0, room: 0, yaw: 0, grounded: true, speed: 0, actor: { p: { emote, look: 0, yaw: 0 }, enough: 0 },
 });
 const garden = () => new Play({
   floor: { x: 2, z: 2, radius: 5 }, flowers: [{ x: 1, z: 0 }, { x: 14, z: 0 }],
-  grass: (x) => Math.abs(x) > 2,
+  soil: (x) => Math.abs(x) > 2 ? 'grass' : 'path',
 });
 
 it('answers only touchdown, widens both ripples within a quarter second and leaves them where they started', () => {
@@ -85,4 +86,18 @@ it('celebrates a fresh nearby reply once for both people, including another wave
   b.actor.enough = 8;
   p.step([a, b], 5, 0.1);
   expect(p.seen.get(a)?.cheer).toBe(2);
+});
+
+it('keeps tracks off both paths, seats, terraces, stepping stones and water', () => {
+  for (const { x, z } of [...SEATS, ...TERRACES, ...ROCKS, { x: -9, z: 0 }]) expect(soil(x, z)).toBeUndefined();
+  expect(soil(0, -6)).toBe('path');
+  expect(soil(9, -8)).toBe('path');
+  expect(soil(4, 2)).toBe('grass');
+  const p = new Play({ floor: { x: 0, z: 0, radius: 7 }, flowers: [], soil });
+  const a = { ...friend(), ...SEATS[0], grounded: false };
+  p.step([a], 1, 0.1);
+  a.grounded = true;
+  p.step([a], 2, 0.1);
+  expect(p.seen.get(a)!.landed).toBeLessThan(0);
+  expect(p.traces.every(t => t.born < 0)).toBe(true);
 });

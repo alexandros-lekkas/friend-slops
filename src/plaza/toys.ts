@@ -10,13 +10,13 @@ interface Point { x: number; z: number }
 interface Tip extends Point { y: number }
 interface Visitor extends Tip {
   room: number; yaw: number; grounded: boolean; speed: number;
-  actor: { p: { emote: number; look: number }; enough: number };
+  actor: { p: { emote: number; look: number; yaw: number }; enough: number };
 }
 interface Floor extends Point { radius: number }
 interface Garden {
   floor: Floor;
   flowers: readonly Point[];
-  grass(x: number, z: number): boolean;
+  soil(x: number, z: number): 'grass' | 'path' | undefined;
 }
 interface Trace extends Point { born: number; yaw: number; foot: number; petal: boolean }
 const COUNT = 96;
@@ -40,7 +40,7 @@ export class Play {
 
   private mark(b: Visitor, foot: number, time: number): void {
     const x = b.x + cos(b.yaw) * foot * 0.145, z = b.z - sin(b.yaw) * foot * 0.145;
-    if (!this.garden.grass(x, z)) return;
+    if (this.garden.soil(x, z) !== 'grass') return;
     Object.assign(this.traces[this.next], { x, z, foot, born: time, yaw: b.yaw, petal: this.next % 5 === 1 });
     this.next = (this.next + 1) % COUNT;
   }
@@ -55,7 +55,7 @@ export class Play {
       let m = this.seen.get(b);
       if (!m || m.room !== b.room) this.seen.set(b, m = memory(b));
       if (b.room) { m.raised = min(1, m.raised + dt * 1.8); continue; }
-      if (b.grounded && !m.grounded) {
+      if (b.grounded && !m.grounded && this.garden.soil(b.x, b.z)) {
         landed = true;
         m.landed = time;
         m.origin.x = b.x; m.origin.z = b.z;
@@ -93,13 +93,12 @@ export class Play {
   }
 }
 
-export interface Sway extends Point { bend(dx: number, dy: number, dz: number): void }
+export interface Sway extends Tip { bend(dx: number, dy: number, dz: number): void }
 /** Local plaza coordinates in metres. Only open gates, with room numbers from the existing place messages.
- * A bend gives the displacement per metre above the root (or below the line). Zero restores the rest pose. */
+ * A bend gives the displacement per metre above the root. Zero restores the rest pose. */
 export interface Playground extends Garden {
   height(x: number, z: number): number;
   flowers: Sway[];
-  flags: Sway[];
   gates: { room: number; a: Tip; b: Tip }[];
 }
 
@@ -244,7 +243,7 @@ export class Toys extends Scraps {
     for (const t of play.traces) {
       const alpha = 1 - ((time - t.born) / 3.2) ** 2;
       if (alpha <= 0) continue;
-      const y = site.height(t.x, t.z) + 0.008;
+      const y = site.height(t.x, t.z) + 0.032;
       this.add(TUFT, t.x, y, t.z, 0.37, 0.5, t.yaw + t.foot * 0.13, alpha, true);
       if (t.petal) this.add(PETAL, t.x + 0.09 * t.foot, y, t.z, 0.19, 0.24, t.yaw + t.foot, alpha, true);
     }
@@ -268,7 +267,7 @@ export class Toys extends Scraps {
         for (let i = 0; i < 6; i++) {
           const arc = rise * 5 - i * 0.8, side = 0.48 + 0.18 * rise + 0.15 * sin(arc);
           const size = i ? 0.16 + 0.045 * sin(i) : 0.46;
-          this.add(i ? PETAL : FLOWER, b.x - cos(b.yaw) * side, b.y + 1.65 + 1.05 * rise - i * 0.114, b.z + sin(b.yaw) * side, size, size, yaw, min(1, sin(PI * age) * 2), false, 0.27 * sin(arc));
+          this.add(i ? PETAL : FLOWER, b.x - cos(b.actor.p.yaw) * side, site.height(b.x, b.z) + b.y + 1.65 + 1.05 * rise - i * 0.114, b.z + sin(b.actor.p.yaw) * side, size, size, yaw, min(1, sin(PI * age) * 2), false, 0.27 * sin(arc));
         }
       }
     }
@@ -286,11 +285,7 @@ export class Toys extends Scraps {
       f.bend(k * 1.1 * sin(a), k * (0.7 + 0.5 * cos(2 * a)), k * 0.36 * sin(i + a));
       if (!k || (eye && gap(f, eye) > 12)) return;
       const u = (time * 0.63 + i * 0.77) % 1;
-      this.add(PETAL, f.x + 0.45 * sin(i + u * 4), site.height(f.x, f.z) + 0.2 + u, f.z + u * 0.4, 0.21, 0.25, yaw + sin(u * 5), k * sin(PI * u), false, 0.52 * sin(a));
-    });
-    site.flags.forEach((f, i) => {
-      const k = motion && play.flags > 0.01 ? play.flags : 0, a = beat - gap(site.floor, f) * 0.85;
-      f.bend(k * 0.5 * sin(a), k * -0.3 * sin(a) ** 2, k * 0.58 * sin(a + i * 0.03));
+      this.add(PETAL, f.x + 0.45 * sin(i + u * 4), f.y + 0.2 + u, f.z + u * 0.4, 0.21, 0.25, yaw + sin(u * 5), k * sin(PI * u), false, 0.52 * sin(a));
     });
     if (motion && play.party > 0.01) for (let i = 0; i < 28; i++) {
       const u = (time * 0.39 + i * 0.41) % 1, r = site.floor.radius * (0.6 + u * 0.65);
@@ -318,7 +313,7 @@ export class Toys extends Scraps {
         const up = motion ? play.seen.get(friend)!.raised : 1;
         const slot = 0.5 + Math.ceil(i / 2) * (i % 2 ? 1 : -1) / 8;
         const height = (1 - (1 - up) ** 2 + 0.12 * sin(PI * up)) * (0.86 + (motion ? 0.04 * sin(time * 2 + i) : 0));
-        along(slot, CLOTH, span * 0.117, height, PEOPLE[friend.actor.p.look].tint.main);
+        along(slot, CLOTH, min(0.94, span * 0.117), height, PEOPLE[friend.actor.p.look].tint.main);
         i++;
       }
     }
@@ -326,13 +321,15 @@ export class Toys extends Scraps {
 
   private dust(at: Point, t: number, double: boolean, yaw: number, motion: boolean) {
     const u = motion ? 1 - (1 - t) ** 2 : 0.25;
-    const grass = this.site.grass(at.x, at.z);
+    const grass = this.site.soil(at.x, at.z) === 'grass';
     const r = 0.26 + u * (double ? 2.15 : 1.18) * (grass ? 0.74 : 1);
     for (let i = 0; i < 28; i++) {
       const seed = i * 41 + at.x * 3 + at.z;
       if (sin(seed) < -0.75) continue;
       const a = i * PI / 14, d = r * (1 + sin(seed * 3) * 0.09);
-      const x = at.x + sin(a) * d, z = at.z + cos(a) * d, y = this.site.height(x, z) + 0.012;
+      const x = at.x + sin(a) * d, z = at.z + cos(a) * d;
+      if (!this.site.soil(x, z)) continue;
+      const y = this.site.height(x, z) + 0.025;
       const fade = (1 - t) * (0.8 + 0.2 * sin(i * 13));
       if (grass) {
         this.add(TUFT, x, y, z, 0.36, 0.34, a, fade * 0.6, true);
