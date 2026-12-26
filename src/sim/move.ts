@@ -4,8 +4,8 @@
  */
 import { EDGE, PIER_SIZE, ROOFS, STEP, alongPier, clamp, dist, fits, floorAt, floorHeight, gapTo, landHeight, movable, pushOut, roofAt, solidsAt, inlandAt, type Vec2 } from './island';
 import { atan2, cos, hypot, sin } from './exact';
-import { accelerate, angleBetween, falling, grip, JUMP, RISE, RUN, slide, TURN, WALK } from './stride';
-export { angleBetween, WALK } from './stride';
+import { accelerate, angleBetween, falling, grip, JUMP, RISE, RUN, RUNS, slide, TURN, WALK } from './stride';
+export { angleBetween, RUNS, WALK } from './stride';
 import { isAsked } from './deal';
 import type { Quat } from './props';
 import { rise } from './trees';
@@ -165,8 +165,6 @@ export const KILLER_WALK = 4.7;
 const WINDED = 0.3;
 /** Out of breath, nobody runs again before this much of it is back: a third. */
 export const WIND = 34;
-/** Faster than this counts as running: for ears, tracks, animals, the music and the computer players. */
-export const RUNS = 5.6;
 /** With something in your arms both paces are slower, and so is the line between them. */
 export const runs = (p: { speed: number; carry: number }) => p.speed > (p.carry >= 0 ? 4.4 : RUNS);
 

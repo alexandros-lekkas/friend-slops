@@ -100,7 +100,7 @@ it('walks, reverses and jumps like a survivor on level ground, including a tap a
   const game = arena(), p = put(game.world.players[1], 0, 0), w = somebody(0, 8);
   w.yaw = p.yaw;
   for (let n = 0; n < 135; n++) {
-    const x = n < 15 ? 1 : n < 42 ? -1 : 0, run = n < 30, jump = (n >= 30 && n < 34) || n >= 75;
+    const x = n < 15 ? 1 : n < 42 ? -1 : 0, run = n < 30, jump = (n >= 30 && n < 34) || n >= 60;
     walk(w, { ...still, x, run, jump }, 1 / 60);
     movePlayer(p, { ...idleInput(), mx: x, jump, sprint: run }, 1 / 60, false, false);
     expect([w.x, w.speed, w.yaw, w.vy, w.grounded]).toEqual([p.x, p.speed, p.yaw, p.vy, p.grounded]);

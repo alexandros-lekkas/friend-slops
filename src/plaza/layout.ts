@@ -2,9 +2,9 @@
  * The round place everybody stands on between two games: what is where, and how one walks about on it.
  * x goes right, z towards you as you arrive. The middle is 0, 0. No three.js, so tests can walk here too.
  */
-import { atan2, clamp, hypot } from '../sim/exact';
-import { accelerate, angleBetween, falling, grip, JUMP, RUN, slide, TURN, WALK } from '../sim/stride';
-export { WALK, RUN } from '../sim/stride';
+import { hypot } from '../sim/exact';
+import { RUN, slide, stride, TICK, type Walker } from '../sim/stride';
+export { WALK, RUN, type Walker } from '../sim/stride';
 
 export const RADIUS = 19;
 /** Of the round floor in the middle. */
@@ -37,7 +37,6 @@ export const BLOCKS: Block[] = GATES.flatMap((g) => [
   at(along(g.turn, RADIUS - 3, -3.5), 0.35),
 ]);
 
-export interface Walker { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; speed: number; grounded: boolean; jumpHeld?: boolean }
 /** Where to, at most 1 long, on the place's own axes. */
 export interface Push { x: number; z: number; run: boolean; jump: boolean }
 /** Half as wide as somebody is. */
@@ -51,27 +50,16 @@ export function arrival(nth: number): { x: number; z: number; yaw: number } {
 
 export function walk(w: Walker, push: Push, dt: number): void {
   // Split slow pictures so a jump keeps its height and nobody steps across a post.
-  const steps = Math.max(1, Math.ceil(dt * 60));
-  for (let i = 0; i < steps; i++) step(w, push, dt / steps);
+  const steps = Math.max(1, Math.ceil(dt / TICK));
+  const input = { mx: push.x, mz: push.z, sprint: push.run, jump: push.jump };
+  for (let i = 0; i < steps; i++) {
+    stride(w, input, dt / steps);
+    fence(w);
+  }
   w.speed = hypot(w.vx, w.vz);
 }
 
-function step(w: Walker, push: Push, dt: number): void {
-  const size = hypot(push.x, push.z), moving = size > 0.05;
-  const dx = moving ? push.x / size : 0, dz = moving ? push.z / size : 0;
-  const top = (push.run ? RUN : WALK) * Math.min(1, size);
-  accelerate(w, dx * top, dz * top, grip(w, dx, dz, moving), dt);
-  if (moving) w.yaw += clamp(angleBetween(w.yaw, atan2(dx, dz)), -TURN * dt, TURN * dt);
-  if (push.jump && !w.jumpHeld && w.grounded) w.vy = JUMP;
-  w.jumpHeld = push.jump;
-  if (w.vy || !w.grounded) {
-    w.vy = falling(w.vy, !push.jump, dt);
-    w.y = Math.max(0, w.y + w.vy * dt);
-    w.grounded = w.y === 0;
-    if (w.grounded) w.vy = 0;
-  }
-  w.x += w.vx * dt;
-  w.z += w.vz * dt;
+function fence(w: Walker): void {
   // Round things: out along the shortest way, so one slides along them.
   for (const b of BLOCKS) {
     const [dx, dz] = [w.x - b.x, w.z - b.z], far = Math.hypot(dx, dz), least = b.r + BODY;

@@ -17,6 +17,7 @@ import { Actor, Place } from '../render/stage';
 import { PLAIN, PRONE, SEEN, WIND } from '../render/surface';
 import type { View } from '../render/view';
 import { warm } from '../render/warm';
+import { walker } from '../sim/stride';
 import { Hands } from './hands';
 import { GATES, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
@@ -116,7 +117,7 @@ export class Plaza {
     const logo = this.built?.root.getObjectByName('logo');
     if (logo) logo.visible = !title;
     if (title || !back) this.bodies.forEach((b, i) => {
-      Object.assign(b, { ...arrival(i), room: 0, y: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, heard: undefined, at: -99 });
+      Object.assign(b, walker(), arrival(i), { room: 0, heard: undefined, at: -99 });
       b.actor.p.emote = 0;
     });
     const mine = this.bodies[this.me];
@@ -195,7 +196,7 @@ export class Plaza {
         if (!before) this.leave(had.actor);
         return Object.assign(had, { actor, key, before });
       }
-      return { ...arrival(i), ...(this.title && { yaw: 0 }), room: 0, y: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, actor, key, peer, at: -99 };
+      return { ...walker(), ...arrival(i), ...(this.title && { yaw: 0 }), room: 0, actor, key, peer, at: -99 };
     });
     for (const b of old) {
       this.leave(b.actor);
@@ -239,7 +240,7 @@ export class Plaza {
   private into(b: Body, room: number): void {
     if (b === this.bodies[this.me]) room ? this.slop.hush() : this.slop.say('Welcome back!', true);
     const nth = this.bodies.indexOf(b), from = GATES[b.room - 1], place = room || !from ? arrival(nth) : outside(from, nth);
-    Object.assign(b, place, { room, y: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, heard: undefined });
+    Object.assign(b, walker(), place, { room, heard: undefined });
     if (b === this.bodies[this.me]) {
       this.hands.let();
       Object.assign(this.hands, { yaw: place.yaw, pitch: 0, turned: -9 });
