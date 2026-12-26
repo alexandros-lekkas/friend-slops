@@ -118,7 +118,12 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
       const news = [...now].filter(([k, v]) => this.told.get(k) !== v);
       for (const k of this.told.keys()) if (!now.has(k)) news.push([k, 'null']);
       for (const [peer, remote] of this.remotes) {
-        this.send(peer, { t: 'snap', c: r(w.clock), f, a: remote.last, ...(remote.fresh ? { w: join(now) } : news.length && { d: join(news) }), ...(this.out.length && { e: this.out }) });
+        const fields = remote.fresh ? [...now] : news;
+        const data = fields.length ? join(fields.map(([key, raw]) => {
+          const value = this.rules.visible?.(w, key, remote.id);
+          return [key, value === undefined ? raw : JSON.stringify(value)];
+        })) : undefined;
+        this.send(peer, { t: 'snap', c: r(w.clock), f, a: remote.last, ...(remote.fresh ? { w: data } : data && { d: data }), ...(this.out.length && { e: this.out }) });
         remote.fresh = false;
       }
       this.told = now;

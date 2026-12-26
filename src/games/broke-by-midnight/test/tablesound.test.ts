@@ -31,3 +31,16 @@ for (const [kind, seconds, result] of [['wheel', 4, [3]], ['horses', 8, [0, 0.5,
     expect(heard).toHaveLength(n);
   });
 }
+
+it('clicks once per peg including the distance between the old and new wedges', () => {
+  const { w, heard, run } = listen();
+  const t = w.tables[at('wheel')];
+  Object.assign(t, { phase: 'run', last: [9], result: [2] });
+  run(4);
+  // Five full turns plus five wedges across zero. The pointer clears the last peg
+  // half a wedge before the centre comes to rest.
+  expect(heard).toHaveLength(65);
+  const last = 4 * (1 - (0.5 / 65) ** (1 / 3));
+  expect(heard.at(-1)).toBeGreaterThanOrEqual(last);
+  expect(heard.at(-1)).toBeLessThan(last + 1 / 60);
+});

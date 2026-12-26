@@ -7,6 +7,7 @@ export { rocketEngine as tableLoop } from './rocket/sound';
 export { roll } from './craps/sound';
 export { flip } from './hilo/sound';
 export { safe } from './mines/sound';
+export { toast } from './bar/sound';
 export { plate } from './sink/sound';
 export { buy } from './shop/sound';
 export { dragged, nolimit, paid, pick, prowl, spill } from './purse';

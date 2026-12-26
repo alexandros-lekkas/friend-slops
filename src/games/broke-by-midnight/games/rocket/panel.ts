@@ -4,7 +4,7 @@ import { money } from '../../money';
 import type { Table, World } from '../../sim/world';
 import { who } from '../friends';
 import { payout } from '../../sim/settle';
-import { rocketPay } from './rules';
+import { rocketHeight, rocketPay } from './rules';
 
 /** Who still rides, who got out and how high, who burned. */
 function riders(w: World, t: Table): HTMLElement {
@@ -24,11 +24,17 @@ export const panel = (): Panel => ({
   key: (_w, _p, t) => t.bets.map((b) => [b.p, b.out, b.pay]),
   build({ ui, w, p, t, bet, body, head, big, place1, wait, line }) {
     if (t.bets.length > 1) head.push(riders(w, t));
-    body.push(line());
+    const stake = line();
+    if (bet?.pay !== undefined && stake.firstElementChild) stake.firstElementChild.textContent = `Bet ${money(bet.amt)}`;
+    body.push(stake);
     if (bet && t.phase === 'run' && bet.pay === undefined) {
       const b = big('', 'grab only', () => ui.act({ k: 'grab' }));
       b.setAttribute('aria-label', 'Take');
       ui.live.push((n) => {
+        const meter = stake.firstElementChild;
+        const height = rocketHeight(n.tables[p.at], n.clock).toFixed(2);
+        const info = `${money(bet.amt)} · ${height}×`;
+        if (meter && meter.textContent !== info) meter.textContent = info;
         const pay = rocketPay(n.tables[p.at], n.clock, bet.amt);
         const text = `Take ${money(payout(n, p.at, bet.amt, pay))}`;
         if (b.textContent !== text) b.textContent = text;

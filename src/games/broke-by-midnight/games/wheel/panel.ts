@@ -16,7 +16,7 @@ export const panel = (): Panel => ({
       b.setAttribute('aria-label', `${prize}×`);
       const amt = mine.reduce((n, bet) => n + (bet.pick === pick ? bet.amt : 0), 0);
       b.classList.toggle('backed', amt > 0);
-      if (amt) b.append(el('em', '', money(amt)));
+      if (amt && (open || mine.length > 1 || t.phase === 'done')) b.append(el('em', '', money(amt)));
       if (t.phase === 'done') b.classList.add(MONEY_WHEEL[t.result[0]] === pick ? 'won' : 'lost');
       const friends = el('span', 'on-wedge');
       for (const bet of t.bets) if (bet.pick === pick && bet.p !== p.id) friends.append(who(w, bet.p));
@@ -25,7 +25,9 @@ export const panel = (): Panel => ({
     });
     const rules = el('details', 'table-rules');
     rules.append(el('summary', '', 'Rules'), el('p', '', 'Pick a payout. The wheel lands on 2× half the time, 4× a quarter, 6× a sixth, and 12× a twelfth.'));
-    body.push(line(open), row, rules);
+    const bank = line(open);
+    if (!p.cash && !mine.length && w.phase !== 'last') bank.append(el('span', 'closed', 'No cash'));
+    body.push(bank, row, rules);
     wait();
   },
 });
