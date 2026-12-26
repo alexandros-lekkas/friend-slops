@@ -1,8 +1,9 @@
 /** The grassy opening between the strand and the jungle. Use the island's soil, stones and plants. */
 import * as THREE from 'three';
+import { Clay } from '../render/clay';
 import { rand, surface } from '../render/kit';
 import { shapeOf } from '../render/land';
-import { GROUND } from '../render/patterns';
+import { GROUND, STONE } from '../render/patterns';
 import { hasFar, tuft, type Plant } from '../render/plants';
 import { PLAIN, rimmed } from '../render/surface';
 import { draws, shades, slim, whole } from '../render/thrift';
@@ -15,26 +16,26 @@ const fade = (v: number) => THREE.MathUtils.smoothstep(v, 0, 1);
 /** Foot traffic peters out across the field. Two well worn ways lead out of it. */
 function traffic(x: number, z: number) {
   const turn = GATES[1].turn;
-  const casino = abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 3 - x);
-  const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 6 - abs(z)) * 0.4;
-  return fade((2.3 - min(casino, trail) + 0.25 * sin(x * 3 + z)) / 1.7);
+  const casino = abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
+  const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
+  return fade((2.1 - min(casino, trail) + 0.21 * sin(x * 3 + z)) / 1.45);
 }
 
 export function island() {
   const steps = PLAIN ? 68 : 104;
   const g = new THREE.PlaneGeometry(58, 58, steps, steps).rotateX(-Math.PI / 2);
   const p = g.getAttribute('position'), color = new Float32Array(p.count * 4), soil = new Float32Array(p.count * 4);
-  const grass = new THREE.Color('#a1a34b'), deep = new THREE.Color('#51612b'), sand = new THREE.Color('#bf985e'), wet = new THREE.Color('#796442');
+  const grass = new THREE.Color('#838140'), deep = new THREE.Color('#36462a'), sand = new THREE.Color('#90734e'), wet = new THREE.Color('#534438');
   const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), h = land(x, z);
     const patch = 0.37 + 0.21 * sin(x * 0.58 - z) + 0.24 * sin(x + z * 0.43) + 0.18 * rand(i);
-    const edge = fade((4.7 - inland(x, z) + patch * 1.45) / 2.25);
-    const path = traffic(x, z) * (1 - edge) * (0.67 + 0.32 * patch);
+    const edge = fade((1.41 - inland(x, z) + patch * 1.01) / 1.27);
+    const path = traffic(x, z) * (1 - edge) * (0.75 + 0.21 * patch);
     p.setY(i, h);
-    c.copy(grass).lerp(deep, patch).lerp(sand, edge).lerp(wet, fade((0.31 - h) / 0.5));
-    color.set([c.r, c.g, c.b, GROUND], i * 4);
-    soil.set([path, edge, 0, 9], i * 4);
+    c.copy(grass).lerp(deep, patch + 0.27 * fade((hypot(x, z) - 6) / 6)).lerp(sand, edge).lerp(wet, fade((0.49 - h) / 0.69));
+    color.set([c.r, c.g, c.b, GROUND + 0.19 * path], i * 4);
+    soil.set([path, edge, 0, 64], i * 4);
   }
   g.setAttribute('color', new THREE.BufferAttribute(color, 4));
   g.setAttribute('soil', new THREE.BufferAttribute(soil, 4));
@@ -62,6 +63,23 @@ export async function grove(root: THREE.Group) {
       add(j === 1 ? 'flower' : 'fern', u, v, size * (0.38 + 0.46 * rand(a)));
     }
   }
+  const verge = new Clay(705);
+  for (let i = 0; i < (PLAIN ? 120 : 228); i++) {
+    const x = rand(i + 312) * 24 - 9, z = rand(i + 901) * 28 - 15, edge = inland(x, z);
+    if (traffic(x, z) > 0.74 || edge < 0 || (edge > 3 && traffic(x, z) < 0.15)) continue;
+    const r = 0.11 + 0.4 * rand(i);
+    verge.blob([x, land(x, z) - r * 0.23, z], [r * 1.14, r * 0.48, r], { pattern: STONE, color: '#887159', fine: 5 });
+    verge.blob([x + r, land(x + r, z), z], [r * 0.41, r * 0.18, r * 0.33], { pattern: STONE, color: '#726454', fine: 4 });
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 10; i++) {
+      const z = i * 0.73 + 5.4, x = side * (2.65 + 0.83 * cos(i * 0.64));
+      add('fern', x, z, 0.39 + 0.28 * rand(i));
+      if (i % 3 === 0) add('flower', x, z, 0.38 + 0.21 * rand(i));
+    }
+  }
+  root.add(verge.mesh());
+  await breathe();
   for (const [x, z] of PALMS) {
     add('palm', x, z, 0.78 + rand(x) * 0.39, land(x, z) - 0.14);
     bed(x, z, 1.36);
@@ -74,10 +92,12 @@ export async function grove(root: THREE.Group) {
     const a = i * Math.PI / 16, d = 22 + rand(i) * 4 + 8 * max(0, cos(a), -sin(a));
     const x = d * sin(a), z = d * cos(a);
     if (z < -16 && abs(x) < 7) continue;
-    const high = 1 + rand(i + 89) * 3 + max(0, -cos(a)) * 3.2;
-    add('boulder', x, z, 1.48 + 0.6 * rand(i + 33), high * 0.32, 0.7 + high * 0.1);
+    if (cos(a) > 0.35 && rand(i + 80) < 0.54) continue;
+    const high = 0.15 + rand(i + 89) ** 2 * 7.3 + max(0, -cos(a)) * 3.2;
+    add('boulder', x, z, 1.05 + 0.94 * rand(i + 33), high * 0.33 - 0.47, 0.46 + high * 0.12);
     if (!PLAIN || i % 2 === 0) add('palm', x, z, 0.75 + 0.65 * rand(i + 11), high * 0.64);
-    if (i % 2 === 0) add('jungle', x, z, 0.81, high * 0.71);
+    if (i % 2 === 0 || high > 3) add('jungle', x, z, 0.57 + rand(i - 6) * 0.46, high * 0.38);
+    if (i % 3 === 0 || high > 3) add('fern', x * 0.92, z * 0.92, 2.53, high * 0.56);
   }
   for (const side of [-1, 1]) {
     for (let i = 0; i < (side === -1 ? 5 : 2); i++) {
@@ -93,9 +113,23 @@ export async function grove(root: THREE.Group) {
     if (r > 9.5 && abs(x) > 4 && i % 6 === 1) add(i % 18 === 1 ? 'flower' : 'fern', x, z, 0.42 + rand(i) * 0.52);
     else add('blades', x, z, 0.39 + rand(i) * (r < 6 ? 0.21 : 0.67));
   }
+  // Islands of soft turf follow the fork. More shoots grow in the shade and along the verge.
+  for (let i = 0; i < (PLAIN ? 390 : 1120); i++) {
+    const x = rand(i + 773) * 20 - 7, z = rand(i + 1199) * 28 - 15;
+    if (inland(x, z) < 1.35 || traffic(x, z) > 0.59) continue;
+    const scale = 0.56 + 0.43 * rand(i + 4);
+    for (let j = 0; j < 5; j++) {
+      const a = i + j * 2.4, u = x + sin(a) * j * 0.14, v = z + cos(a) * j * 0.14;
+      add('blades', u, v, scale * (1.13 - j * 0.08), land(u, v) - 0.016, 0.83);
+    }
+  }
   const visible: Array<(frustum: THREE.Frustum) => void> = [];
   for (const [kind, matrices] of list) {
     const g = kind === 'blades' ? tuft(5, 2) : shapeOf(kind, hasFar(kind));
+    if (kind === 'blades') {
+      const tint = g.getAttribute('color');
+      for (let i = 0; i < tint.count; i++) tint.setXYZ(i, tint.getX(i) * 1.61, tint.getY(i) * 1.09, tint.getZ(i) * 0.56);
+    }
     slim(g);
     const mesh = new THREE.InstancedMesh(g, surface, matrices.length);
     mesh.name = kind;

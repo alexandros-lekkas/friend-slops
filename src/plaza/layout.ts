@@ -11,6 +11,7 @@ export const ARRIVE = 11.6;
 /** A gate always leads to a playable game. */
 export interface Gate { turn: number; color: string; game: 'hungry-totem' | 'broke-by-midnight' }
 /** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
+export const BROKE = true;
 export const GATES: Gate[] = [
   { turn: 0, color: '#e0762a', game: 'hungry-totem' },
   { turn: 0.84, color: '#8f2d32', game: 'broke-by-midnight' },
@@ -29,8 +30,8 @@ export interface Block { x: number; z: number; r: number; tall?: boolean }
 const at = ([x, z]: [number, number], r: number, tall = false): Block => ({ x, z, r, tall });
 export const TORCHES = [[-4.5, -14.9], [4.5, -14.9]];
 export const PALMS = [
-  [-4.6, 9.5], [5.1, 10.1], [10, 5.2], [12, 4], [14, 8], [9, 14],
-  [-7.1, -6.5], [-8.7, -11.2], [-5.7, -17.9], [5.8, -16.8], [6, -13.1], [15.6, -4.7],
+  [-5.3, 10.9], [5.05, 11.5], [10, 5.2], [12, 4], [14, 8], [9, 14],
+  [-7.1, -6.5], [-8.7, -11.2], [-7.45, -18.3], [7, -17.6], [6, -13.1], [15.6, -4.7],
 ];
 export const HULL = [-4, 12.5];
 export const BLOCKS: Block[] = [
@@ -55,13 +56,13 @@ const fade = (value: number) => {
 export function inland(x: number, z: number) {
   return min(14.1 + 1.25 * sin(x * 0.57) - z, x + 8.2 - 1.3 * cos(z * 0.46) + 0.12 * z * z * fade(-z / 12));
 }
-export const LEVEL = 1.65;
+export const LEVEL = 1.39;
 export function land(x: number, z: number): number {
   const r = hypot(x, z);
   const shore = inland(x, z);
   const hills = fade((r - FLOOR) / 8) * fade((abs(x) - 3.1) / 3) * fade((abs(x * cos(GATES[1].turn) + z * sin(GATES[1].turn)) - 2) / 3);
   const height = LEVEL + hills * (0.86 + 0.46 * sin(x * 0.59 + z * 0.4) + 0.34 * cos(z * 0.96));
-  return height * fade(shore / 6) + min(0, shore * 0.28);
+  return height * fade(shore / 3.8) + min(0, shore * 0.28);
 }
 
 export interface Rock { x: number; z: number; r: number; top: number }
@@ -73,10 +74,15 @@ export const ROCKS: Rock[] = [
   { x: -15.1, z: 2.7, r: 1.27, top: 2.55 },
   { x: -16, z: -4.4, r: 1.33, top: 3.81 },
   { x: -14, z: -6.8, r: 1, top: 4.43 },
-  { x: -11.7, z: -10.4, r: 2.2, top: 5.47 },
+  { x: -11.1, z: -11.3, r: 2.2, top: 5.47 },
 ];
 export const BRIDGES = [[ROCKS[3], ROCKS[4]], [ROCKS[5], ROCKS[6]]];
-export const bridgeHeight = (from: Rock, to: Rock, t: number) => from.top + (to.top - from.top) * t - 1.45 * t * (1 - t);
+export function bridgeHeight(from: Rock, to: Rock, position: number) {
+  // Start the slope at the lip of each rock so a walker never hits a wall at either end.
+  const length = hypot(to.x - from.x, to.z - from.z);
+  const t = max(0, min(1, (position * length - from.r) / (length - from.r - to.r)));
+  return from.top + (to.top - from.top) * t - 1.45 * t * (1 - t);
+}
 
 export const SEATS = Array.from({ length: 8 }, (_, i) => {
   const u = i % 4 - 1.5, side = i < 4 ? -1 : 1;
@@ -179,7 +185,7 @@ export function clearBehind(x: number, z: number, yaw: number, most: number): nu
 export function throughGate(x: number, z: number): Gate | undefined {
   return GATES.find((g) => {
     const far = x * Math.sin(g.turn) - z * Math.cos(g.turn), aside = x * Math.cos(g.turn) + z * Math.sin(g.turn);
-    return far > RADIUS - 2.26 && Math.abs(aside) < 1.7;
+    return far > RADIUS - 2.37 && Math.abs(aside) < 1.7;
   });
 }
 /** Out of it again: before the gate, with the back to it. */

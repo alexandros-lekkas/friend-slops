@@ -1,7 +1,7 @@
 /** The place between the games: walking about, everybody before one gate, and what goes over the line. */
 import { expect, it } from 'vitest';
 import { hunterOf } from '../src/plaza/roles';
-import { ARRIVE, BLOCKS, GATES, RADIUS, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
+import { ARRIVE, BLOCKS, BRIDGES, GATES, RADIUS, ROCKS, SEATS, ground, land, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
 
 const somebody = (x = 0, z = ARRIVE): Walker => ({ x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, speed: 0, grounded: true });
 const still = { x: 0, z: 0, run: false, jump: false };
@@ -92,4 +92,40 @@ it('the camera stays out of what is tall', () => {
   expect(clearBehind(0, 4, 0, 8)).toBe(8);
   expect(clearBehind(0, -16, 0, 5)).toBeLessThan(2);
   expect(clearBehind(0, 12, Math.PI, 5)).toBe(5);
+});
+
+it('friends in the clearing walk on one level, with a landing on the strand and places to sit', () => {
+  expect(ground(0, ARRIVE)).toBeLessThan(ground(0, 0));
+  for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) expect(ground(x, z)).toBe(ground(0, 0));
+  expect(SEATS.length).toBeGreaterThanOrEqual(8);
+  for (const { x, z } of SEATS) {
+    expect(ground(x, z)).toBeGreaterThan(land(x, z));
+    for (const b of BLOCKS) expect(Math.hypot(x - b.x, z - b.z)).toBeGreaterThan(b.r + 0.32);
+  }
+});
+
+it('reaches the summit by jumping each gap and walking the two bridges without jumping', () => {
+  const w = somebody(-5.4, 4.5);
+  for (const target of ROCKS) {
+    const bridge = BRIDGES.some(([, to]) => to === target);
+    let landed = false;
+    for (let i = 0; i < 180; i++) {
+      const dx = target.x - w.x, dz = target.z - w.z, d = Math.hypot(dx, dz);
+      const moving = d > 0.38;
+      walk(w, { x: moving ? dx / d : 0, z: moving ? dz / d : 0, run: !bridge, jump: !bridge && i === 0 }, 1 / 60);
+      if (bridge) expect(w.grounded).toBe(true);
+      if (w.grounded && ground(w.x, w.z) === target.top && w.speed < 0.05) { landed = true; break; }
+    }
+    expect(landed, JSON.stringify({ target, w })).toBe(true);
+  }
+});
+
+it('a missed jump drops into shallows where a walker can return to shore', () => {
+  const a = ROCKS[2], w = somebody(a.x, a.z);
+  for (let i = 0; i < 55; i++) walk(w, { ...still, z: 1 }, 1 / 60);
+  for (let i = 0; i < 60; i++) walk(w, still, 1 / 60);
+  expect(w.grounded).toBe(true);
+  expect(ground(w.x, w.z)).toBeLessThan(0);
+  for (let i = 0; i < 160; i++) walk(w, { ...still, x: 1 }, 1 / 60);
+  expect(ground(w.x, w.z)).toBeGreaterThan(0);
 });

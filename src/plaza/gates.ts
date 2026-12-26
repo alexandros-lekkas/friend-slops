@@ -1,14 +1,32 @@
 /** The shrine and the old casino villa. */
 import { Clay } from '../render/clay';
 import { makeTotem } from '../render/models';
-import { CANVAS, GLOW, IRON, PLASTER, SHINGLES, WOOD_X } from '../render/patterns';
+import { CANVAS, GLOW, IRON, PLASTER, SHINGLES, STONE, WOOD_X } from '../render/patterns';
 import { GATES, LEVEL, RADIUS, along } from './layout';
 
 export function temple() {
   const totem = makeTotem();
-  totem.root.scale.setScalar(11.4);
-  totem.root.position.set(0, LEVEL - 1.91, -RADIUS - 2.6);
+  totem.root.scale.set(12.3, 11.6, 11);
+  totem.root.position.set(0, LEVEL - 2.33, -RADIUS - 2.93);
   return totem;
+}
+
+export function lintel() {
+  const c = new Clay(671);
+  c.arch([0, 0.06, 0], 3.16, 3.48, 0.65, 1.12, 13, '#756554');
+  for (const side of [-1, 1]) {
+    c.stones([side * 4.38, 1.95, -0.85], [2.01, 4.84, 2.34], { size: 1.54, color: '#655f55', rough: 0.075, soft: true });
+    c.box([side * 2.53, 4.54, -0.34], [4.67, 0.68, 1.19], { color: '#776c5f', pattern: STONE, bevel: 0.16, turn: [0, 0, side * 0.034], rough: 0.06 });
+    for (let i = 0; i < 4; i++) c.vine([side * (4.72 + i * 0.23), 8.67 - i * 0.8, -0.38 + i * 0.28], 3.7 + c.rand(-1, 2));
+    c.ivy(() => ({ p: [side * c.rand(4.2, 5.79), c.rand(0.47, 5.23), 0.54], n: [0, 0, 1] }), 49, 0.59);
+    for (let i = 0; i < 11; i++) {
+      const t = (i / 10) * 1.2;
+      c.blob([side * 3.71 * cos(t), 4.07 * sin(t), 0.37], [0.36, 0.31, 0.24], { color: '#53632c', fine: 5 });
+    }
+  }
+  const mesh = c.mesh();
+  mesh.position.set(0, LEVEL, -16.68);
+  return mesh;
 }
 
 const timber = { color: '#563628', pattern: WOOD_X };
@@ -59,6 +77,16 @@ export function midnight() {
     c.vine([s * 5.97, 3.89, 1.17], 2.53);
     for (let i = 0; i < 6; i++) c.blob([s * (5.5 + 0.24 * i), 3.9 - i * 0.11, 1], [0.59, 0.25, 0.62], { fine: 6 });
   }
+  // A felt table, wall lamps, gilt frames and the chandelier beyond the velvet.
+  c.box([0, 1.77, -3.1], [3.66, 3.42, 0.26], { color: '#1e120c', pattern: PLASTER });
+  c.lathe([0, 0, -2.25], [[0.59, 0], [0.31, 0.68], [1.32, 0.82], [1.37, 1.03], [0, 1.07]], 16, timber);
+  c.lathe([0, 1.05, -2.25], [[1.14, 0], [1.09, 0.04], [0, 0.04]], 16, { ...curtain, color: '#167450' });
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2 * PI / 7;
+    c.beam([0, 2.53, -1.7], [sin(a) * 0.69, 2.78, -1.7 + cos(a) * 0.69], 0.06, 0.06, brass);
+    c.lamp([sin(a) * 0.69, 2.8, -1.7 + cos(a) * 0.69], 1.1);
+  }
+  c.tube([[0, 2.54, -1.7], [0, 3.9, -1.7]], 0.06, brass);
   clock(c);
   const villa = c.mesh(), [x, z] = along(GATES[1].turn, RADIUS - 1.36);
   villa.position.set(x, LEVEL, z);
