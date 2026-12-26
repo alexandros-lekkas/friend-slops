@@ -214,26 +214,26 @@ export async function build(): Promise<Built> {
   const pads: Pad[] = [], fires: Built['fires'] = [], torches: Spot[] = [];
   let totem!: Totem;
   for (const g of GATES) {
+    const spot = pad(g);
     if (g.game === 'broke-by-midnight') {
-      const spot = pad(g);
       root.add((await import('./casino')).marquee(g), spot.root);
       pads.push(spot.pad);
-    } else {
-      const made = await hungry(g), spot = pad(g);
-      totem = made.totem;
-      root.add(made.root, spot.root);
-      pads.push(spot.pad);
-      for (const s of [-3.5, 3.5]) {
-        const [x, z] = along(g.turn, RADIUS - 3, s);
-        torches.push([x, z, 1.25, 0]);
-        fires.push({ x, y: 1.72 * 1.25 - 0.05, z, size: 0.75 });
-      }
-      const near = (list: [far: number, aside: number, scale: number][]): Spot[] => list.map(([far, aside, scale], i) => [...along(g.turn, RADIUS + far, aside), scale, i * 1.7]);
-      for (const [kind, list] of [
-        ['torch', torches], ['palm', near([[4, -5.6, 1.05], [6.5, -3.4, 1.25], [4.6, 5.7, 1.1], [7, 3.2, 1.2]])],
-        ['bush', near([[2.2, -4.7, 1.3], [2.4, 4.8, 1.35], [4.4, -4.6, 1.5], [4.2, 4.5, 1.4]])], ['fern', near([[1, -3.9, 1.3], [0.9, 4, 1.25], [1.6, -5.6, 1.2], [1.6, 5.8, 1.2]])],
-      ] as [DecorKind, Spot[]][]) root.add(crowd(kind, list));
+      continue;
     }
+    const made = await hungry(g);
+    totem = made.totem;
+    root.add(made.root, spot.root);
+    pads.push(spot.pad);
+    for (const s of [-3.5, 3.5]) {
+      const [x, z] = along(g.turn, RADIUS - 3, s);
+      torches.push([x, z, 1.25, 0]);
+      fires.push({ x, y: 1.72 * 1.25 - 0.05, z, size: 0.75 });
+    }
+    const near = (list: [far: number, aside: number, scale: number][]): Spot[] => list.map(([far, aside, scale], i) => [...along(g.turn, RADIUS + far, aside), scale, i * 1.7]);
+    for (const [kind, list] of [
+      ['torch', torches], ['palm', near([[4, -5.6, 1.05], [6.5, -3.4, 1.25], [4.6, 5.7, 1.1], [7, 3.2, 1.2]])],
+      ['bush', near([[2.2, -4.7, 1.3], [2.4, 4.8, 1.35], [4.4, -4.6, 1.5], [4.2, 4.5, 1.4]])], ['fern', near([[1, -3.9, 1.3], [0.9, 4, 1.25], [1.6, -5.6, 1.2], [1.6, 5.8, 1.2]])],
+    ] as [DecorKind, Spot[]][]) root.add(crowd(kind, list));
     await breathe();
   }
   return { root, totem, pads, fires };
