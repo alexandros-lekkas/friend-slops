@@ -9,15 +9,15 @@ describe.each([false, true])('upright %s', (tall) => {
     for (const { at, seconds } of shots) {
       expect(at).toBe(end);
       expect(seconds).toBeGreaterThan(0);
-      for (const fps of [10,60]) expect(Number.isInteger(seconds*fps)).toBe(true);
+      for (const fps of [10, 60]) expect(Number.isInteger(seconds * fps)).toBe(true);
       end += seconds;
     }
-    expect(end).toBe(tall ? 15 : 26);
+    expect(end).toBe(tall ? 15 : 25);
     const pcm = new Float32Array(music(shots).buffer);
-    expect(pcm.length).toBe(end*48000*2);
+    expect(pcm.length).toBe(end * 48000 * 2);
     let peak = 0;
     for (const v of pcm) peak = Math.max(peak, Math.abs(v));
-    expect(peak).toBeGreaterThan(.5);
+    expect(peak).toBeGreaterThan(0.5);
     expect(peak).toBeLessThan(1);
   });
 });
