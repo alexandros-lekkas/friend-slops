@@ -13,6 +13,7 @@ vi.mock('../src/render/warm', async (real) => ({
 const { Fit } = await import('../src/render/fit');
 const { LitScene, night } = await import('../src/render/light');
 const { Drawing } = await import('../src/render/drawing');
+const { SKIN_LIGHT } = await import('../src/render/skin');
 const { Stage } = await import('../src/render/stage');
 const { View } = await import('../src/render/view');
 const { quality } = await import('../src/render/quality');
@@ -65,7 +66,7 @@ it('a chosen quality gets its pixels and its grass at once, and only then', () =
 });
 
 it('drops the previous shadow on a switch and restores the canvas even if a draw fails', () => {
-  const a = new LitScene(night), b = new LitScene({ ...night, exposure: 3, lamps: undefined });
+  const a = new LitScene({ ...night, skin: [1, 1.5, 1.7], zenith: false }), b = new LitScene(night);
   const target = new THREE.WebGLRenderTarget(), dispose = vi.spyOn(target, 'dispose');
   let bound = target;
   const r = { info: { reset() {} }, setPixelRatio() {}, setSize() {}, domElement: {}, toneMappingExposure: 2,
@@ -74,8 +75,11 @@ it('drops the previous shadow on a switch and restores the canvas even if a draw
   const fit = new Fit(r as never);
   fit.size = [800, 600];
   fit.update(a, 0);
+  expect(a.sky).toBeUndefined();
+  expect(SKIN_LIGHT.value.toArray()).toEqual([1, 1.5, 1.7]);
   a.moon.shadow.map = target;
   fit.update(b, 0);
+  expect(SKIN_LIGHT.value.toArray()).toEqual([1, 1, 1]);
   expect(dispose).toHaveBeenCalledOnce();
   expect(a.moon.shadow.map).toBeNull();
   const drawing = Object.assign(Object.create(Drawing.prototype), { fit, renderer: r, post: { scene: {} } });

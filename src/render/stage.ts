@@ -342,8 +342,6 @@ export class Stage {
   private bright = 0;
   private clock = 0;
   private late = 0;
-  private slow = 0;
-  private skip = false;
   private sail = 0;
   private lair = { at: 0, until: 0, seen: 0, gone: true, first: true, over: 0 };
   private mouse = { x: 0.2, y: 0.1, seen: -99 };
@@ -474,7 +472,6 @@ export class Stage {
     else if (this.plaza) this.plaza.played = true;
     if (this.here) {
       this.drawn = what;
-      this.owed = 0;
       document.body.dataset.stage = 'end';
       document.body.dataset.finale = 'leap';
       return;
@@ -822,12 +819,7 @@ export class Stage {
   private goOn(dt: number, time: number): boolean {
     const { finale } = this.view;
     const { world, me } = this.here!;
-    this.slow += ((dt > 1 / 40 ? 1 : 0) - this.slow) * min(1, dt);
-    this.skip = !this.skip && finale.beat === 'quiet' && (PLAIN || this.slow > 0.6);
-    this.owed += dt;
-    if (this.skip) return true;
-    this.view.render(world, me, { yaw: 0, pitch: 0, first: false }, min(0.1, this.owed), time);
-    this.owed = 0;
+    this.view.render(world, me, { yaw: 0, pitch: 0, first: false }, min(0.1, dt), time);
     if (document.body.dataset.finale !== finale.beat) document.body.dataset.finale = finale.beat;
     // Whoever skipped everything is still on the way to the last picture.
     if (finale.beat === 'quiet' && finale.t > 7.5 && !this.taken) {
@@ -909,7 +901,7 @@ export class Stage {
           this.onPlaza = plaza.hands.on = false;
           this.cut = true;
           this.bright = 1;
-          this.late = this.owed = this.settled = 0;
+          this.late = this.settled = 0;
           this.drawn = this.compiled = undefined;
           delete document.body.dataset.plaza;
           document.body.dataset.inside = '';
@@ -998,7 +990,6 @@ export class Stage {
     if (this.even < 8 && ++this.tries < 90) return true;
     this.tries = 0;
     this.zero = page;
-    this.owed = 0;
     this.opened = true;
     document.body.dataset.stage = 'menu';
     performance.mark('stage: live');
@@ -1014,7 +1005,6 @@ export class Stage {
     this.below = draw;
   }
   private below?: () => void;
-  private owed = 0;
   /** How many pictures of the camp there have been since the gate. */
   private settled = 0;
   private compiled?: boolean;
