@@ -403,7 +403,7 @@ export class Plaza {
     PRONE.value = 0;
     const step = min(0.1, dt);
     this.move(step, time);
-    this.toys?.update(this.title ? [] : this.bodies, time, step, this.hands.yaw, swaying());
+    this.toys?.update(this.title ? [] : this.bodies, time, step, this.hands.yaw, swaying(), this.bodies[this.me]);
     this.look(step);
     this.watch(step);
     // It keeps to whoever hosts, first in the list, on everybody's screen. While they are in a game's lobby it comes to you.

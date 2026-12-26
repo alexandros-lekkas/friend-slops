@@ -90,7 +90,7 @@ function garden(flowers: Sway[]): THREE.Group {
     part(ball(0.05, 6), '#ffad31', [0, 0.23, 0]),
     ...[0, 1, 2, 3, 4].map(n => part(ball(0.06, 6), '#fff3d4', [sin(n * 1.257) * 0.075, 0.215, cos(n * 1.257) * 0.075], undefined, [1, 0.45, 1])),
   ]);
-  const bed = new THREE.InstancedMesh(sprig, toy, 90), matrix = new THREE.Matrix4();
+  const bed = new THREE.InstancedMesh(sprig, toy, 90);
   bed.castShadow = bed.receiveShadow = true;
   bed.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   for (let i = 0; i < 90; i++) {
@@ -98,17 +98,18 @@ function garden(flowers: Sway[]): THREE.Group {
     if (!clear(x, z, 2.1)) continue;
     const j = flowers.length, scale = 0.87 + rand(i + 8) * 0.53;
     bed.setColorAt(j, new THREE.Color([WHITE, '#ff997c', '#ffc362', '#ffe4cd'][i % 4]));
-    let bent = true;
+    bed.setMatrixAt(j, new THREE.Matrix4().makeScale(scale, scale, scale).setPosition(x, 0, z));
+    const stem = bed.instanceMatrix.array, up = j * 16 + 4;
+    let bent = false;
     const bend = (dx: number, dy: number, dz: number) => {
       if (!bent && !dx && !dy && !dz) return;
       bent = !!(dx || dy || dz);
-      matrix.makeScale(scale, scale * (1 + dy), scale).setPosition(x, 0, z);
-      matrix.elements[4] = dx * scale;
-      matrix.elements[6] = dz * scale;
-      bed.setMatrixAt(j, matrix);
+      // Only the up vector changes. Keep the root planted.
+      stem[up] = dx * scale;
+      stem[up + 1] = (1 + dy) * scale;
+      stem[up + 2] = dz * scale;
       bed.instanceMatrix.needsUpdate = true;
     };
-    bend(0, 0, 0);
     flowers.push({ x, z, bend });
   }
   bed.count = flowers.length;
