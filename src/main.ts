@@ -1,4 +1,5 @@
 import './kept';
+import type { GateGame } from './games/gate';
 import { swallowing } from './sim/meal';
 import './carry';
 import { garland } from './garland';
@@ -602,18 +603,7 @@ function run(now: number): void {
   if (studio.still || (alone && still > 30)) pace.forget();
   // Behind the loading picture the match may fall behind, but the page may not stand still.
   while (!(loading && performance.now() - begun > 8) && pace.step()) {
-    const keys = playing && !finished && opening.hold(controls.read());
-    // What is pressed at the loading picture moves nobody.
-    const input = keys && !loading && !ready.open ? keys : idleInput(controls.yaw);
-    input.here = ready.here(playing && !loading, !document.hidden);
-    if (session && playing && !finished) {
-      if (!loading) diary.uses(input);
-      interact.press(input, session.world, session.me);
-    }
-    if (finished && ending?.takeWant()) input.act = true;
-    if (session && playing && !finished) doze.step(session.world, session.me, input);
-    // While somebody is awaited nobody moves. A host sees to that itself.
-    if (lobby?.hosting || !lobby?.awaited) session?.tick(input);
+    totem.tick();
     still = alone ? still + 1 : 0;
     // The engine may start while the pause is open.
     if (!$('calloff').hidden && !(session as HostSession | undefined)?.mayCallOff) offerEnd();
@@ -623,6 +613,21 @@ function run(now: number): void {
     if ($('hud').classList.contains('mapped')) diary.uses({ map: true });
     observe();
   }
+}
+
+function islandTick(): void {
+  const keys = playing && !finished && opening.hold(controls.read());
+  // What is pressed at the loading picture moves nobody.
+  const input = keys && !loading && !ready.open ? keys : idleInput(controls.yaw);
+  input.here = ready.here(playing && !loading, !document.hidden);
+  if (session && playing && !finished) {
+    if (!loading) diary.uses(input);
+    interact.press(input, session.world, session.me);
+  }
+  if (finished && ending?.takeWant()) input.act = true;
+  if (session && playing && !finished) doze.step(session.world, session.me, input);
+  // While somebody is awaited nobody moves. A host sees to that itself.
+  if (lobby?.hosting || !lobby?.awaited) session?.tick(input);
 }
 
 let last = performance.now();
@@ -672,11 +677,17 @@ function picture(now: number): void {
     if (idle < (!document.hasFocus() ? 0.06 : session ? 0.03 : 0)) return;
     if (session && ready.open) ready.update(session.world, session.me, !!lobby?.awaited);
     else if (session) waiting.people(session.world.players, session.me);
-    else if ($('card').hidden) stage.render(idle, time);
+    else if ($('card').hidden) totem.lobby(idle, time);
     idle = 0;
     signs();
     return;
   }
+  totem.frame(dt, now);
+}
+
+function islandFrame(dt: number, now: number): void {
+  if (!session) return;
+  const time = now / 1000;
   if (reel.step(now)) return;
   // The card with your role still covers it: the time to find out how much this machine can draw.
   quality.unseen = !$('card').hidden;
@@ -796,7 +807,7 @@ function picture(now: number): void {
       since.ears = 0;
     }
     // The first night has no results.
-    if (world.phase === 'over' && !finished && !world.lesson) finish();
+    if (world.phase === 'over' && !finished && !world.lesson) totem.end();
   }
   emotes.update();
   if (playing && !finished && $('card').hidden) stage.show();
@@ -1066,7 +1077,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     },
     start(next) {
       remember(code);
-      void play(next);
+      totem.session(next);
     },
     keep(pack) {
       keepRoom(code, key);
@@ -1264,10 +1275,18 @@ $('retry').onclick = async () => {
 $('quit').onclick = leaveRoom;
 $('home2').onclick = leaveRoom;
 $('outside').onclick = () => stage.plaza?.comeOut();
-$('start').onclick = async () => {
-  const room = lobby;
-  if (room && await raiseFor(...room.ahead(SEATS)) && room === lobby) room.start(SEATS);
+const totem: GateGame<Session> = {
+  lobby: (dt, time) => stage.render(dt, time),
+  async start(room) {
+    if (await raiseFor(...room.ahead(SEATS)) && room === lobby) room.start(SEATS);
+  },
+  session: play,
+  tick: islandTick,
+  frame: islandFrame,
+  sound: (effects, music) => sound.levels(effects, music),
+  end: finish,
 };
+$('start').onclick = () => { if (lobby) totem.start(lobby); };
 stage.onFound = (plaza) => {
   plaza.tell = (bytes) => lobby?.place(bytes);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
@@ -1354,7 +1373,7 @@ $('gear').onclick = $('tune').onclick = () => settingsBoard.open();
 $('sound').innerHTML = $('hush').innerHTML = icon('sound');
 $('sound').onclick = $('hush').onclick = () => hush(!silent());
 follow(() => {
-  sound.levels(settings.sounds, settings.music);
+  totem.sound(settings.sounds, settings.music);
   for (const id of ['sound', 'hush']) $(id).setAttribute('aria-pressed', String(!silent()));
 });
 // Beside the way out it needs no board of its own.
