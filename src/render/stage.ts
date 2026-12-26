@@ -26,7 +26,7 @@ import { step as smooth } from './motion';
 import { GROUND, WOOD_X, WORN } from './patterns';
 import { garland } from '../garland';
 import { lookKey } from './bodies';
-import { Person, makeBody, type Mood } from './person';
+import { Person, bodiesReady, makeBody, type Mood } from './person';
 import { isPlant, tuft } from './plants';
 import { Governor } from 'three-speedrun';
 import type { Glow } from './post';
@@ -542,6 +542,10 @@ export class Stage {
         return this.loaded;
       };
       if (this.company) plaza.setFriends(...this.company);
+      // warm() skips empty meshes. If the body arrives a frame later, three
+      // links its first skin shader synchronously in front of the first step.
+      const deadline = performance.now() + 3500;
+      while (!bodiesReady() && performance.now() < deadline) await new Promise((done) => setTimeout(done, 16));
       await plaza.build();
       this.plaza = plaza;
       if (this.company) plaza.setFriends(...this.company);
