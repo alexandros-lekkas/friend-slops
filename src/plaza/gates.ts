@@ -79,8 +79,9 @@ export function midnight() {
   }
   // A felt table, wall lamps, gilt frames and the chandelier beyond the velvet.
   c.box([0, 1.77, -3.1], [3.66, 3.42, 0.26], { color: '#331715', pattern: PLASTER });
-  c.lathe([0, 0, -2.25], [[0.59, 0], [0.31, 0.68], [1.32, 0.82], [1.37, 1.03], [0, 1.07]], 16, timber);
-  c.lathe([0, 1.05, -2.25], [[1.14, 0], [1.09, 0.04], [0, 0.04]], 16, { ...curtain, color: '#23704d', pattern: GLOW });
+  c.lathe([0, 0, -0.83], [[0.59, 0], [0.31, 0.68], [1.32, 0.82], [1.37, 0.94], [0, 1.07]], 16, timber);
+  c.lathe([0, 1.05, -0.83], [[1.14, 0], [1.09, 0.076], [0, 0.04]], 16, { ...curtain, color: '#23704d', pattern: GLOW });
+  for (let j = 0; j < 5; j++) c.box([(j - 2) * 0.26, 1.14, -0.32], [0.19, 0.025, 0.26], { pattern: PLASTER, color: '#fff3d4', turn: [0, (j - 2) * 0.21, 0], bevel: 0.009 });
   for (let i = 0; i < 7; i++) {
     const a = i * 2 * PI / 7;
     c.beam([0, 2.53, -1.7], [sin(a) * 0.69, 2.78, -1.7 + cos(a) * 0.69], 0.06, 0.06, brass);

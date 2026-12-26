@@ -31,7 +31,7 @@ const at = ([x, z]: [number, number], r: number, tall = false): Block => ({ x, z
 export const TORCHES = [[-4.5, -14.9], [4.5, -14.9]];
 export const PALMS = [
   [-5.3, 10.9], [5.05, 11.5], [11.2, 7.3], [13.7, 3.2], [14, 8], [9, 14],
-  [-7.8, -8.1], [-8.7, -11.2], [-7.45, -18.3], [7, -17.6], [6, -13.1], [15.6, -4.7],
+  [-6.3, -11.2], [-8.4, -14.2], [-7.45, -18.3], [7, -17.6], [6, -13.1], [15.6, -4.7],
 ];
 export const HULL = [-4.3, 13.42];
 export const BLOCKS: Block[] = [
@@ -93,7 +93,7 @@ export const terraceAt = (x: number, z: number) => TERRACES.find((r) => abs(x - 
 export const SEATS = Array.from({ length: 8 }, (_, i) => {
   const u = i % 4 - 1.5, side = i < 4 ? -1 : 1;
   return side < 0
-    ? { x: -3.58 - u * 1.08, z: 7.54 - u * 0.21, yaw: 2.94 }
+    ? { x: -4.58 - u * 0.22, z: 1.14 - u * 1.11, yaw: 1.77 }
     : { x: 4.55 + u * 0.65, z: 5.82 - u, yaw: -2.15 };
 });
 export function seatAt(x: number, z: number) {
@@ -113,7 +113,7 @@ export function ground(x: number, z: number): number {
     }
   }
   if (x > 7) return terraceAt(x, z)?.top ?? max(-0.2, land(x, z));
-  const seat = z > 3 && z < 9 && seatAt(x, z);
+  const seat = z > -2 && z < 9 && seatAt(x, z);
   return seat ? land(seat.x, seat.z) + 0.45 : max(-0.2, land(x, z));
 }
 

@@ -10,6 +10,7 @@ import { horizon } from './horizon';
 import { camp, crossings, falls, lagoon, spray } from './lagoon';
 import { FLOOR, GATES, HULL, LEVEL, RADIUS, TORCHES, along, ground, land, soil } from './layout';
 import type { Playground } from './toys';
+import { lookout } from './lookout';
 
 export function heaven() {
   return new THREE.Mesh(new THREE.SphereGeometry(123, 16, 8), new THREE.MeshBasicMaterial({ color: '#719abc', side: THREE.BackSide, fog: false }));
@@ -52,12 +53,13 @@ export async function build() {
     root.add(torch);
     return { x, z, y: torch.position.y + size * 1.72, size: 0.67 };
   });
-  const boat = prop('rowboat'), totem = temple();
+  const boat = prop('rowboat'), totem = temple(), top = lookout();
   boat.position.set(HULL[0], 0, HULL[1]);
   boat.rotation.y = 1.21;
-  root.add(boat, totem.root);
-  return { root, totem, fires, toys, move(time: number, camera: THREE.Camera) {
-    show(camera);
+  root.add(boat, totem.root, top.root);
+  return { root, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number) {
+    show(camera, party);
+    top.move(time, jump);
     boat.position.y = Math.sin(time * 1.5) * 0.048;
     boat.rotation.z = Math.sin(time * 0.94) * 0.038;
   } };
