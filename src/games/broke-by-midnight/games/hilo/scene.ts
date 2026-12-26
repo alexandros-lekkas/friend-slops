@@ -125,6 +125,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
     camera(shot) {
       const near = close() * closer(), { box, eye } = shot;
       feltCamera({ ...shot, box: (_x, y, _z, w, h, d) => box(HILO.x + 0.04 * near, y, Z - 0.02 * near, w * (1 - near * 0.28), h, d * (1 - near * 0.2)) });
+      if (shot.portrait) {
+        eye.x += (HILO.x - eye.x) * 0.85;
+        eye.y += 0.64;
+        eye.z -= 0.48;
+      }
       eye.y -= near * 0.2; eye.z -= near * 0.34;
     },
     frame(w) {
