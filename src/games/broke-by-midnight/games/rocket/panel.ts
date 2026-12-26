@@ -1,0 +1,39 @@
+import type { Panel } from '../../ui/panels';
+import { el } from '../../ui/dom';
+import { money } from '../../money';
+import type { Table, World } from '../../sim/world';
+import { who } from '../friends';
+import { rocketPay } from './rules';
+
+/** Who still rides, who got out and how high, who burned. */
+function riders(w: World, t: Table): HTMLElement {
+  const row = el('div', 'riders');
+  const riding = t.bets.filter((b) => b.pay === undefined).length;
+  const best = riding ? 0 : Math.max(0, ...t.bets.map((b) => b.pay ? b.out! : 0));
+  for (const b of t.bets) {
+    const state = b.pay === undefined ? (riding === 1 && t.phase === 'run' ? 'riding last' : 'riding') : b.pay && b.out ? (b.out === best ? 'out best' : 'out') : 'burned';
+    const one = el('div', state);
+    one.append(who(w, b.p), el('span', '', state.startsWith('out') ? `${b.out!.toFixed(2)}×` : ''));
+    row.append(one);
+  }
+  return row;
+}
+
+export const panel = (): Panel => ({
+  key: (_w, _p, t) => t.bets.map((b) => [b.p, b.out, b.pay]),
+  build({ ui, w, p, t, bet, body, head, big, place1, wait, line }) {
+    if (t.bets.length > 1) head.push(riders(w, t));
+    body.push(line());
+    if (bet && t.phase === 'run' && bet.pay === undefined) {
+      const b = big('', 'grab only', () => ui.act({ k: 'grab' }));
+      b.setAttribute('aria-label', 'Take');
+      ui.live.push((n) => { b.textContent = `Take ${money(rocketPay(n.tables[p.at], n.clock, bet.amt))}`; });
+      body.push(b);
+    } else {
+      const b = place1(bet?.pay && bet.out ? `${bet.out.toFixed(2)}×` : 'Bet');
+      if (bet) b.disabled = true;
+      body.push(b);
+    }
+    wait();
+  },
+});

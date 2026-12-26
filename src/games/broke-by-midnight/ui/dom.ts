@@ -1,3 +1,4 @@
+import { PEOPLE } from '../../../people';
 import { screen } from '../screen';
 import { FACES } from '../render/art';
 import { SUIT_ART, iconSvg, type IconName } from './icons';
@@ -10,7 +11,7 @@ export function el(tag: string, cls = '', text = ''): HTMLElement {
   return e;
 }
 /** Shirt colours, by `look`. */
-export const COLORS = ['#e0563a', '#2f8ac0', '#2fa06a', '#e8a82c', '#8a4ac0', '#d8cdb8'];
+export const COLORS = PEOPLE.map((p) => p.tint.main);
 /** A small picture, as big as the text around it. Its button or the words next to it say what it means. */
 export function icon(name: IconName): HTMLElement {
   const e = el('span', 'icon');
