@@ -10,11 +10,11 @@ export const ARRIVE = 12.5;
 
 /** A gate always leads to a playable game. */
 export interface Gate { turn: number; color: string; game: 'hungry-totem' | 'broke-by-midnight' }
-export const BROKE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('broke');
+export const BROKE = true;
 /** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
 export const GATES: Gate[] = [
-  { turn: BROKE ? -0.72 : 0, color: '#e0762a', game: 'hungry-totem' },
-  ...(BROKE ? [{ turn: 0.72, color: '#3f8fd0', game: 'broke-by-midnight' as const }] : []),
+  { turn: -0.72, color: '#e0762a', game: 'hungry-totem' },
+  { turn: 0.72, color: '#3f8fd0', game: 'broke-by-midnight' },
 ];
 /** The spot this far from the middle on the way to a gate, and so far to the side of it. */
 export const along = (turn: number, far: number, aside = 0): [x: number, z: number] =>
