@@ -161,3 +161,28 @@ it('main.ts tells a real match from How to play', async () => {
   const { default: main } = await import('../src/main.ts?raw');
   expect(main).toContain('view.hunted = !!session && !session.world.lesson;');
 });
+
+it('keeps the live title picture behind the room until the first walking picture', () => {
+  const stage = stageOf({
+    now: 'menu', drawn: 'menu', onPlaza: true, camp: {}, pace: { step: 0 },
+    plaza: { hands: {}, title: true }, view: { share() {} },
+  });
+  const { dataset } = document.body;
+  const previous = { ...dataset };
+  try {
+    Object.assign(dataset, { stage: 'menu', plaza: 'home' });
+    (stage.show as (name: string) => void)('lobby');
+    expect(dataset.stage).toBe('menu');
+    expect(stage.covers).toBe(false);
+    Object.assign(stage, { wake() {}, plaza: {
+      title: true, enter() {}, wipe: { open() {} },
+      render() { expect(dataset.stage).toBe('menu'); },
+    } });
+    (stage.render as (dt: number, time: number) => void)(1 / 60, 1);
+    expect(dataset.stage).toBe('lobby');
+    expect(stage.covers).toBe(true);
+  } finally {
+    for (const key of Object.keys(dataset)) delete dataset[key];
+    Object.assign(dataset, previous);
+  }
+});
