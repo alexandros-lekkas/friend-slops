@@ -13,6 +13,10 @@ It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its firs
 - `src/render/` draws. `models.ts` builds every model in code, `view.ts` is the scene and camera.
 - `src/voice.ts` is proximity voice chat. The speaker's browser decides who gets the sound; its rules must never look at roles.
 - `src/loading.ts` is what you see while a match loads. `src/ui.css` is the look of all menus: boards from `tools/blender/boards.py`, letters from `tools/board/letters.py`, how it is made in `docs/hill-climb/board.md`.
+- `src/plaza/` is what belongs to no game. `layout.ts` is where everything stands and what goes over the line (no three.js), `place.ts` the park, `hall.ts` and `board.ts` the room behind a gate where everybody picks a role, `roles.ts` what comes of it. Everybody moves themselves and tells the others.
+- `src/plaza/neutral.css` is the look outside the games, after Nintendo Land's menus: white cards with gold frames, frosted sheets, ribbons with a seal, white pills. It is on while `body` has `data-plaza` (`home`, `on`, `hall`). Each game keeps its own look for its matches. We draw all of it ourselves: no Nintendo names, logos, characters or files.
+- `src/render/cast.ts` is the people: one body and one head size for everybody. A person is a face, skin and hair, and changes clothes from place to place (`wearing('plaza', look)`).
+- `reference/` holds films and pictures to look at, on Workstation only. Git ignores it and it must stay so: the repository is public. `fetch.sh` in it gets them again.
 - `src/main.ts` ties menus, clock and matches together. `src/hud.ts` is the overlay.
 
 ## Rules
