@@ -10,6 +10,7 @@ import { INK, cloth, words } from '../../render/prints';
 import { DISPLAY } from '../../render/art';
 import { Stakes, chipColor, closer, ease, nearest, payday, type Spot } from '../chips';
 import { SIZE, Throw, faces, type Pose } from './dice';
+import { watch } from '../pins';
 import { PASS, boxes } from './boxes';
 import { CRAPS_ROLL, shooter } from './rules';
 
@@ -101,7 +102,7 @@ function table(tables: Tables) {
       g.lineWidth = thick; g.beginPath(); g.moveTo(x, z - r * 1.3); g.lineTo(x + r, z); g.lineTo(x, z + r * 1.3); g.lineTo(x - r, z); g.closePath(); g.stroke();
     }
   });
-  tables.cloth(moved(rim(0.1, side - 0.01), CRAPS.x, Z), TOP, print, 3.4, 1.9, CRAPS.x, Z);
+  watch(tables.cloth(moved(rim(0.1, side - 0.01), CRAPS.x, Z), TOP, print, 3.4, 1.9, CRAPS.x, Z));
   tables.rug(rounded(6, 4.6, [2.2, 1.6, 1.6, 2.2], 16), CRAPS.x, CRAPS.z + 0.35, 0x48102a, 0x073c3a);
 }
 
@@ -130,8 +131,15 @@ export function scene(tables: Tables, ids: number[]): Scene {
     return t && t.result.length && t.phase !== 'open' ? 1 - ease(0.45, 1.2, since) : 0;
   };
   return {
+    hide(pose, eye) { return Math.hypot(pose.x - eye.x, pose.z - eye.z) < 1.55; },
     camera(shot) {
-      const near = close() * closer(), { box, eye } = shot;
+      const near = close() * (shot.portrait ? 1 : closer()), { box, eye } = shot;
+      if (shot.portrait) {
+        eye.set(CRAPS.x, 3.05, Z + 1.3);
+        shot.target.set(CRAPS.x, TOP, Z - near * 0.42);
+        box(CRAPS.x, TOP, Z - near * 0.42, 2.45 - near * 0.94, 0.14, 1.7 - near * 0.76);
+        return;
+      }
       feltCamera({ ...shot, box: (_x, y, _z, w, h, d) => box(CRAPS.x, y, Z + 0.02 * near, w * (1 - near * 0.4), h, d * (1 - near * 0.25)) });
       eye.y -= near * 0.22; eye.z -= near * 0.34;
     },

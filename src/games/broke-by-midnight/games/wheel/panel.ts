@@ -11,10 +11,11 @@ export const panel = (): Panel => ({
     const row = el('div', 'wedges');
     MONEY_PRIZES.forEach((prize, pick) => {
       const b = button(`${prize}×`, 'big wedge', () => ui.act({ k: 'bet', amt: ui.amount(), pick }));
-      b.disabled = !open;
+      b.disabled = !open || !ui.amount();
       b.style.setProperty('--c', `#${MONEY_COLORS[pick].toString(16).padStart(6, '0')}`);
       b.setAttribute('aria-label', `${prize}×`);
       const amt = mine.reduce((n, bet) => n + (bet.pick === pick ? bet.amt : 0), 0);
+      b.classList.toggle('backed', amt > 0);
       if (amt) b.append(el('em', '', money(amt)));
       if (t.phase === 'done') b.classList.add(MONEY_WHEEL[t.result[0]] === pick ? 'won' : 'lost');
       const friends = el('span', 'on-wedge');

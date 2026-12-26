@@ -1,3 +1,4 @@
+import { colorOf } from '../friends';
 import * as THREE from 'three';
 import * as art from '../../render/art';
 import { paint } from '../../party/kit';
@@ -5,7 +6,7 @@ import { PLINKO } from '../../sim/room';
 import type { Scene, Tables } from '../../render/tables';
 import { BRASS, WOOD } from '../../render/furniture';
 import { fine } from '../../render/fittings';
-import { board, labels, loft, outline, pane, pipe, HUES, LACQUER, NIGHT } from '../../render/deco';
+import { board, labels, loft, outline, pane, pipe, LACQUER, NIGHT } from '../../render/deco';
 import { BINS, DROP, ROWS, binOf } from './rules';
 
 const PEG = 0.38, DROP_ROW = 0.24, BALL = 0.082, MOST = 72;
@@ -140,7 +141,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         if (n >= MOST) continue;
         matrix.makeTranslation(PLINKO.x + from + (to - from) * f, Math.max(1.3, y), PLINKO.z - 0.03);
         balls.setMatrixAt(n, matrix);
-        balls.setColorAt(n++, color.setHex(HUES[w.players[b.p]?.look ?? 0]));
+        balls.setColorAt(n++, color.set(colorOf(w, b.p)));
         if (b.p === me) { halos.setMatrixAt(own, matrix); halos.setColorAt(own++, color.setHex(0xfff2d0).multiplyScalar(1.3)); }
       }
       for (const [mesh, count] of [[balls, n], [halos, own]] as const) {
