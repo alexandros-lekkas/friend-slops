@@ -87,7 +87,7 @@ export function marquee(g: Gate): THREE.Group {
       if (z < -1.4 && !light) {
         const d = 0.4 * p.getX(i) ** 2 + (p.getZ(i) + 2.7) ** 2 * 0.25;
         const pool = (0.61 + 0.48 * normal.getY(i) + 0.33 * normal.getZ(i) - 0.22 * normal.getX(i)) / (1 + d);
-        const t = grain * (0.39 + 1.14 * pool);
+        const t = grain * (0.25 + 1.13 * pool);
         tint.setXYZW(i, tint.getX(i) * t, tint.getY(i) * t * 0.74, tint.getZ(i) * t * 0.54, 1);
       } else {
         const t = light || 0.48 * grain * Math.min(1, 0.4 + p.getY(i));
@@ -135,16 +135,22 @@ export function marquee(g: Gate): THREE.Group {
     for (const [at, z, size] of [[4.01, 0.56, 1], [3.39, 0.88, 0.61]]) {
       add(lathe([[0.4, 0], [0.49, 0.07], [0.35, 0.17], [0.54, 0.42], [0.56, 0.62], [0.44, 0.83], [0.52, 0.9], [0.46, 0.95], [0, 0.91]]).scale(size, size, size), bronze, at * s, 0, z);
       for (const y of [0.1, 0.77, 0.92]) add(new THREE.TorusGeometry((y < 0.9 ? 0.46 : 0.51) * size, 0.027 * size, 5, 20).rotateX(Math.PI / 2), gold, at * s, y * size, z);
-      for (let j = 0; j < 12; j++) {
-        const a = 2.4 * j + s, scale = size * (1.43 - j * 0.038 + 0.11 * Math.sin(j * 3.2 + s));
-        const leaf = blade([[0, 0, 0], [0.27, 0.66, 0], [0.64, 0.93, 0.13], [1.01, 0.79, 0.2], [1.22, 0.27 + 0.18 * Math.sin(a), 0.26]],
-          (t) => 0.17 * Math.sin(Math.PI * t) ** 0.65, ['#536a23', '#21532d', '#406622'][j % 3], { cuts: 9, fold: 0.38, tip: '#7d922e' });
+      // Three crowns, each hanging a little farther over the lip of the pot.
+      for (let j = 0; j < 21; j++) {
+        const a = 2.4 * j + s, layer = Math.floor(j / 7);
+        const scale = size * (1.36 - layer * 0.1 + 0.13 * Math.sin(j * 3.2 + s));
+        const arch = Array.from({ length: 17 }, (_, i): [number, number, number] => {
+          const t = i / 16;
+          return [1.32 * t, 3.22 * t * (1 - 0.95 * t) + 0.14 * t * Math.sin(a), t * t * 0.28 * Math.cos(a)];
+        });
+        const leaf = blade(arch, (t) => 0.246 * Math.sin(Math.PI * t ** 1.15) ** 0.63,
+          ['#426024', '#225036', '#3e6c27'][j % 3], { cuts: j % 3 ? 0 : 8, fold: 0.47, tip: '#a6ae3d' });
         const tint = leaf.attributes.color;
         for (let i = 0; i < tint.count; i++) {
-          const shade = (0.95 - j * 0.048) * (0.5 + 0.44 * leaf.attributes.position.getX(i));
-          tint.setXYZ(i, tint.getX(i) * shade, tint.getY(i) * shade * 0.72, tint.getZ(i) * shade);
+          const shade = (0.95 - layer * 0.22) * (0.54 + 0.35 * leaf.attributes.position.getX(i));
+          tint.setXYZ(i, tint.getX(i) * shade, tint.getY(i) * shade * 0.77, tint.getZ(i) * shade);
         }
-        parts.push(leaf.scale(scale, scale, scale).rotateZ(0.55 - j * 0.1).rotateY(a).translate(at * s, size * 0.87, z));
+        parts.push(leaf.scale(scale, scale, scale).rotateZ(0.65 - layer * 0.43 + 0.12 * Math.cos(a)).rotateY(a).translate(at * s, size * 0.87, z));
       }
     }
   }
@@ -231,20 +237,30 @@ export function marquee(g: Gate): THREE.Group {
   // Keep the name above Slop's speech bubble. The lower edge slips behind the winding loop.
   for (const x of [-2.7, 2.7]) beam(0.18, 2.8, 0.21, bronze, x, 5.96, -0.74);
   for (const [w, h, z, color] of [[7.56, 2.86, -0.59, bronze], [7.47, 2.76, -0.51, gold], [7.33, 2.62, -0.43, 0x681b28]]) {
-    add(new RoundedBoxGeometry(w, h, 0.28, 2, 0.13), color, 0, 7.72, z);
+    add(new RoundedBoxGeometry(w, h, 0.28, 2, 0.13), color, 0, 7.82, z);
   }
-  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) beam(0.13, 2.21 - i * 0.49, 0.17, gold, side * (3.77 + i * 0.15), 7.72, -0.34);
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) beam(0.13, 2.21 - i * 0.49, 0.17, gold, side * (3.77 + i * 0.15), 7.82, -0.34);
   const svg = WORDMARK.replace('<svg ', '<svg width="723" height="230" color="#fff1ce" ');
   const map = new THREE.TextureLoader().load('data:image/svg+xml,' + encodeURIComponent(svg));
   map.colorSpace = THREE.SRGBColorSpace;
-  const title = new THREE.Mesh(new THREE.PlaneGeometry(6.7, 2.13), new THREE.MeshBasicMaterial({ map, transparent: true, fog: false }));
-  title.position.set(0, 7.76, -0.27);
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(6.44, 2.05), new THREE.MeshBasicMaterial({ map, transparent: true, fog: false }));
+  title.position.set(0, 7.86, -0.27);
   root.add(title);
   const clock = watch(true).root;
-  clock.scale.setScalar(1.28);
+  clock.scale.setScalar(1.22);
   clock.position.set(0, 4.86, 1.12);
   const casework = solid(parts);
   root.add(casework, new THREE.Mesh(mergeGeometries(bulbs), new THREE.MeshBasicMaterial({ vertexColors: true })), clock);
+  // Contact on the floor under the threshold and the two pairs of urns.
+  const dark = document.createElement('canvas');
+  dark.width = dark.height = 96;
+  const g2 = dark.getContext('2d')!, shade = g2.createRadialGradient(48, 48, 6, 48, 48, 48);
+  shade.addColorStop(0, '#160b08bc'); shade.addColorStop(0.5, '#25141071'); shade.addColorStop(1, '#28180c00');
+  g2.fillStyle = shade; g2.fillRect(0, 0, 96, 96);
+  const patches = [[0, -3.72, 4.1, 2.8], ...[-1, 1].flatMap((s) => [[1.5 * s, -2.72, 1.42, 0.86], [3.86 * s, 0.67, 3.38, 2.2]])];
+  root.add(new THREE.Mesh(mergeGeometries(patches.map(([x, z, w, h]) =>
+    new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2).translate(x, z < 0 ? 0.054 : 0.014, z))),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dark), transparent: true, depthWrite: false })));
   const [x, z] = along(g.turn, RADIUS - 3);
   root.position.set(x, 0, z);
   root.rotation.y = -g.turn;

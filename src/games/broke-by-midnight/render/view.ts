@@ -79,7 +79,9 @@ export class View {
 
     for (const [kind, scene] of this.tables.byKind) {
       if (!scene.staff) continue;
-      const [style, x, z, yaw, y] = scene.staff;
+      const [style, centre, z, yaw, y] = scene.staff;
+      // Stand at the shoe, leaving a clear sightline to the desk from the entrance.
+      const x = kind === 'blackjack' ? centre + 0.78 : centre;
       const place = PLACES.findIndex((p) => p.kind === kind);
       const human = new Human(style, weak);
       human.root.position.set(x, y, z);
@@ -298,7 +300,7 @@ export class View {
     const speed = place ? 0 : Math.hypot(pose.vx, pose.vz);
     this.bob += speed * dt * 2.3;
     this.lean += ((down ? 0.3 : 0) - this.lean) * (1 - Math.exp(-10 * dt));
-    const eye = down ? 0.8 : 1.6 - this.seatedness * 0.02;
+    const eye = down ? 0.8 : 1.54 + this.seatedness * 0.04;
     const want = new THREE.Vector3(pose.x, pose.y + eye + Math.cos(this.bob) ** 2 * 0.03 * Math.min(1, speed / 4), pose.z);
     const framing = place && !down ? frameTable(place, want, this.tables.byKind.get(place.kind)!.camera, this.mouse) : undefined;
     // Following on foot is exact. Sitting down and falling glide.
@@ -316,7 +318,7 @@ export class View {
     const tall = innerWidth < innerHeight;
     const blend = 1 - Math.exp(-12 * dt);
     cam.fov += ((framing?.fov ?? (tall ? 96 : 74) * options.wide) + Math.max(0, speed - 5) * 1.6 - cam.fov) * blend;
-    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy), blend);
+    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy ?? (tall && !down ? innerHeight * 0.047 : 0)), blend);
     if (this.offset.lengthSq() > 1) cam.setViewOffset(innerWidth, innerHeight, this.offset.x, this.offset.y, innerWidth, innerHeight);
     else if (cam.view) cam.clearViewOffset();
   }

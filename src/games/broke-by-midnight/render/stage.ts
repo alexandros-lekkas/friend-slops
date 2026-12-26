@@ -57,7 +57,7 @@ export class Stage {
 
   constructor(scene: THREE.Scene, private weak: boolean) {
     // Turned so that the shark's tank is seen between the people.
-    this.root.position.set(0.5, 0, 12);
+    this.root.position.set(-2.6, 0, 12);
 
     const k = new Kit();
     // Its own cloth, painted with its light, with a thin line of brass along the rail and the light in the middle.
@@ -110,7 +110,7 @@ export class Stage {
     const fresh = !this.lens || !this.root.visible;
     this.root.visible = true;
     const tall = innerWidth < innerHeight, spots = (podium ? ranked(crew.length, tall) : places(crew.length, choosing, tall)).slice(0, crew.length);
-    this.root.rotation.y = tall ? 0.176 : 0.47;
+    this.root.rotation.y = tall ? -0.135 : 0.16;
     if (podium) this.steps ??= this.build();
     if (this.steps) { this.steps.visible = Boolean(podium); this.steps.position.y = tall && crew.length > 3 ? LIFT : 0; }
     // Whoever is wanted under another number stays where they are.

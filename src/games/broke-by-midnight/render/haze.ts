@@ -30,7 +30,7 @@ export function haze(weak: boolean) {
         float a = max(0., dot(normalize(norm), normalize(eye)));
         float wisp = sin(4.*at.x + 7.*at.y + sin(3.*at.z + time*.55) + time*.4);
         d *= a*a * smoothstep(1., 3., length(eye)) * (1. + .17*wisp);
-        gl_FragColor = vec4(1., .41, .15, .043 * d);
+        gl_FragColor = vec4(1., .43, .14, .032 * d);
         #include <colorspace_fragment>
       }`,
     blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
@@ -67,11 +67,14 @@ export function haze(weak: boolean) {
   // Small amber halos at the actual bulbs, all in one draw. No full-screen blur on the felt or clock.
   const lights: number[] = [];
   const halo = (x: number, y: number, z: number, size: number, power: number, chase = -1) => lights.push(x, y, z, size, power, chase);
-  for (const [x, y, z] of lamps) halo(x, y - 0.13, z, y < 3 ? 1.15 : 3.2, y < 3 ? 0.53 : 0.13);
+  for (const [x, y, z] of lamps) halo(x, y - 0.13, z, y < 3 ? 1.15 : 2.85, y < 3 ? 0.45 : 0.18);
+  for (const [x, y, z] of lamps.slice(0, 3)) {
+    for (const offset of [-0.78, -0.39, 0, 0.39, 0.78]) halo(x + offset, y - 0.04, z + 0.16, 1.26, 0.22);
+  }
   for (const x of [-4, 4]) for (const [r, y, n] of [[1.2, 4.35, 18], [0.84, 4.1, 12], [0.48, 3.85, 8]]) {
     for (let i = 0; i < n; i++) {
       const a = i * Math.PI * 2 / n;
-      halo(x + r * Math.cos(a), y + 0.09, 5.2 + r * Math.sin(a), 0.62, 0.34);
+      halo(x + r * Math.cos(a), y + 0.09, 5.2 + r * Math.sin(a), 0.59, 0.25);
     }
   }
   SLOT_Z.forEach((z, i) => {
