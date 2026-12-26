@@ -59,12 +59,42 @@ it('runs the guard and issues credentials with a single Worker secret', async ()
 });
 it('never mixes an incomplete secret with old bindings, even with a recent count', async () => {
   await tick();
-  for (const value of ['{', 'null', ...Object.keys(SECRETS).map((key) => JSON.stringify({ ...SECRETS, [key]: '' }))]) {
+  for (const value of ['{', 'null', { ...SECRETS }, ...Object.keys(SECRETS).map((key) => JSON.stringify({ ...SECRETS, [key]: '' }))]) {
     env.TURN_CONFIG = value;
     await tick();
     expect(await servers()).toEqual([]);
   }
   expect(calls).toHaveLength(1);
+});
+it('still counts when the packed secret also contains a nested TURN_CONFIG', async () => {
+  for (const key of Object.keys(SECRETS)) delete env[key];
+  env.TURN_CONFIG = JSON.stringify({ ...SECRETS, TURN_CONFIG: '{' });
+  await tick();
+  expect(await servers()).toHaveLength(1);
+  expect(calls[0].headers.authorization).toBe('Bearer watch');
+});
+it('keeps Worker secrets out of the answer, including when they come from TURN_CONFIG', async () => {
+  const packed = JSON.stringify(SECRETS);
+  const bodies = [await (await ice()).text()];
+  for (const key of Object.keys(SECRETS)) delete env[key];
+  env.TURN_CONFIG = packed;
+  bodies.push(await (await ice()).text());
+  for (const body of bodies) for (const value of [...Object.values(SECRETS), packed, 'TURN_CONFIG', 'TURN_KEY_SECRET']) expect(body).not.toContain(value);
+});
+it('without any secret the clock asks nobody and the page still gets an empty list', async () => {
+  env = { LOGS: env.LOGS };
+  await tick();
+  expect(calls).toEqual([]);
+  const res = await ice();
+  expect([res.status, await res.json()]).toEqual([200, { iceServers: [] }]);
+});
+it('a wrong TURN secret gives an empty list and does not name the secret', async () => {
+  await tick();
+  cloud.make = 401;
+  const res = await ice();
+  const body = await res.text();
+  expect([res.status, JSON.parse(body)]).toEqual([200, { iceServers: [] }]);
+  expect(body).not.toContain('secret');
 });
 it('refuses an unknown byte count even when the API answers successfully', async () => {
   cloud.month = -1;

@@ -17,8 +17,11 @@ export const ICE = {
 const fields = ['CF_ACCOUNT_ID', 'TURN_KEY_ID', 'TURN_KEY_SECRET', 'TURN_WATCH_TOKEN', 'TURN_DELETE_TOKEN'];
 function settings(env) {
   try {
-    const config = env.TURN_CONFIG === undefined ? env : JSON.parse(env.TURN_CONFIG);
-    return fields.every((key) => typeof config?.[key] === 'string' && config[key].trim()) ? config : undefined;
+    const raw = env?.TURN_CONFIG;
+    // A packed secret is a JSON string. Only the five values go on, trimmed.
+    const config = raw === undefined ? env : typeof raw === 'string' ? JSON.parse(raw) : undefined;
+    if (!fields.every((key) => typeof config?.[key] === 'string' && config[key].trim())) return undefined;
+    return Object.fromEntries(fields.map((key) => [key, config[key].trim()]));
   } catch { return undefined; }
 }
 
