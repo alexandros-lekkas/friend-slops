@@ -1,4 +1,5 @@
 /** Two are down side by side and one is being helped: only on that one's screen does the ring fill. */
+import { LOOKS } from '../src/people';
 import { asSeen, HIMSELF } from '../src/sim/gimmick';
 import { expect, it } from 'vitest';
 import { madeUpPage } from './page';
@@ -71,7 +72,7 @@ it('a borrowed face changes the crawl prompt exactly as the real friend would', 
   Object.assign(me, { status: 'down', hp: 0, bleed: 30 });
   world.killerLook = 'clown';
   const state = (borrowed: boolean, away: number) => {
-    killer.guise = borrowed ? friend.look % 8 : HIMSELF;
+    killer.guise = borrowed ? friend.look % LOOKS : HIMSELF;
     friend.status = borrowed ? 'ghost' : 'up';
     moveTo(borrowed ? killer : friend, at.x + away, at.z);
     const hud = new Hud();

@@ -1,3 +1,4 @@
+import { LOOK_IDS } from '../src/people';
 import { existsSync, statSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { cut, homeOf, partOf } from '../src/render/home';
@@ -24,7 +25,7 @@ test('the live camera sees what the photograph shows, in every window', () => {
 });
 
 test('there is a photograph of everybody', () => {
-  for (const shape of ['wide', 'half', 'plain', 'tall']) for (let look = 0; look < 8; look++) {
+  for (const shape of ['wide', 'half', 'plain', 'tall']) for (const look of LOOK_IDS) {
     const file = `public/art/home-${shape}-${look}.webp`;
     expect(existsSync(file), file).toBe(true);
     expect(statSync(file).size, file).toBeLessThan(230_000);

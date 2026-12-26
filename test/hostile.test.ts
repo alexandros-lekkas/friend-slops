@@ -1,4 +1,5 @@
 /** Bad messages, on purpose: from a guest to the host and from a host to a guest. Nothing crashes, stops or grows, and nobody is worse off than the one who sent them. */
+import { LOOKS } from '../src/people';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { squeeze, unsqueeze } from '../src/net/heir';
 import { Lobby, fillWithBots } from '../src/net/lobby';
@@ -160,7 +161,7 @@ describe('a hostile guest in the room', () => {
     expect(lobby.who.some((w) => w.peer === 'ann')).toBe(true);
     for (const w of lobby.who) {
       expect(w.name.length).toBeLessThan(15);
-      expect(w.look >= 0 && w.look < 8).toBe(true);
+      expect(w.look >= 0 && w.look < LOOKS).toBe(true);
     }
     expect(({} as any).t).toBeUndefined();
     lobby.close();
