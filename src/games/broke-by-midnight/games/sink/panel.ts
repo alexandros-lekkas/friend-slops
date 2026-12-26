@@ -37,6 +37,7 @@ export const panel = (): Panel => ({
       const current = n.players[p.id].scrub;
       if (current < progress || !screen.getElementById('pause')?.hidden || document.hidden) held = false;
       if (progress !== current) {
+        plate.classList.toggle('clean', current < progress);
         progress = current;
         plate.style.setProperty('--grime', String(left ? 1 - current / SCRUBS : 0));
         count.textContent = left ? `${current}/${SCRUBS}` : '';
