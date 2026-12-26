@@ -17,6 +17,7 @@ const signed = (n: number) => (n ? `${n > 0 ? '+' : ''}${money(n)}` : '$0');
 export function panel(): Panel {
   let press: Partial<Record<string, () => void>> = {};
   const tags = new Tags(), canvas = screen.getElementById('view')!;
+  const marks = Array.from({ length: 5 }, () => el('span', 'discard', '↻'));
   const open = () => mine.picks && performance.now() - mine.seen < 300;
   const flip = (i: number) => { mine.swap ^= 1 << i; };
   canvas.addEventListener('pointerdown', (e) => {
@@ -48,7 +49,14 @@ export function panel(): Panel {
       }
       if (at && k.round < 5) tags.set('pot', at, 'pot', String(all), () => ['Pot ', el('em', 'win', money(all))]);
     }
-    tags.place(cardBoxes());
+    const cards = cardBoxes();
+    tags.place(cards);
+    marks.forEach((mark, i) => {
+      if (!(mine.swap & (1 << i)) || !cards[i]) return mark.remove();
+      const [x, y, width] = cards[i];
+      if (!mark.isConnected) screen.getElementById('hud')!.append(mark);
+      mark.style.translate = `calc(${x + width / 2}px - 50%) calc(${y}px - 50%)`;
+    });
   }
   /** Whose turn it is and for how long, or how it ended. */
   function news(w: World, s: number, me: number): [words: string, tone: string] {
@@ -60,14 +68,14 @@ export function panel(): Panel {
       return h?.won ? [signed(net), net > 0 ? 'win' : ''] : [`${nameOf(w, best.p)} wins ${money(best.won!)}`, ''];
     }
     if (k.round === 4) return ['Showdown', ''];
-    if (k.round === 2) return h && !h.out && h.drew === undefined ? [`Tap cards to swap · ${time}`, ''] : ['New cards', ''];
+    if (k.round === 2) return h && !h.out && h.drew === undefined ? [`Tap to swap · ${time}s`, ''] : ['New cards', ''];
     const now = k.hands[k.turn];
-    return now ? (now.p === me ? [`Your turn · ${time}`, 'win'] : [`${nameOf(w, now.p)}’s turn`, '']) : ['', ''];
+    return now ? (now.p === me ? [`Your turn · ${time}s`, 'win'] : [`${nameOf(w, now.p)}’s turn`, '']) : ['', ''];
   }
 
   return {
     service: true,
-    clear() { tags.clear(); mine.seen = -1e9; mine.picks = false; canvas.style.cursor = ''; },
+    clear() { marks.forEach((mark) => mark.remove()); tags.clear(); mine.seen = -1e9; mine.picks = false; canvas.style.cursor = ''; },
     key: (w, p, t) => [t.poker, p.cash, w.day],
     build({ ui: page, w, p, t, body }) {
       press = {};

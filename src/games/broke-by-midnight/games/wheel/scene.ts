@@ -71,7 +71,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
 
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.21), new THREE.MeshBasicMaterial({ map: paint(640, 96, (g, w, h) => {
     g.fillStyle = '#1b0d12'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffd98c'; g.font = `62px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MONEY WHEEL', w / 2, h / 2 + 4);
+    g.fillStyle = '#ffd98c'; g.font = `62px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('◆    ◆    ◆', w / 2, h / 2 + 4);
   }) }));
   plate.rotation.x = -0.16;
   tables.add(plate, x, 0.41, z + 0.636);
@@ -122,7 +122,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     hide(pose, eye) { return Math.abs(pose.x - eye.x) < 1.35; },
     camera({ x, z, eye, box }) {
       eye.set(x + (eye.x - x) * 0.2, 2, z + 3.6);
-      box(x, 2.1, z, 2.7, 3.2, 0.16);
+      box(x, 2.16, z, 2.96, 3.38, 0.16);
     },
     frame(w) {
       const t = w.tables[ids[0]];

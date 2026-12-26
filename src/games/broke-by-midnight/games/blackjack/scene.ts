@@ -36,7 +36,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     tables.card(c, mix(0), mix(1) + Math.sin(k * Math.PI) * 0.1, mix(2), turn + (1 - k) * 2.4);
   }
   /** How many of these cards lie on the table, so that no total is told before its card. */
-  const landed = (keys: string[], now: number) => keys.filter((key) => now - (born.get(key) ?? now) >= (key === 'hole' ? 0.36 : 0.24)).length;
+  const landed = (keys: string[], now: number) => keys.filter((key) => now - (born.get(key) ?? now) >= (key === 'hole' ? 0.46 : 0.24)).length;
   let world: World | undefined;
   /** Closer to the dealer while he turns his cards. */
   const close = () => {
@@ -85,7 +85,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         if (i !== 1) return fly(`dealer${i}`, i || start === undefined ? undefined : start + people.length * 0.07, now, c, at(i), 0);
         // The card that lay face down turns over where it is.
         if (!born.has('hole')) born.set('hole', now);
-        tables.flip(c, ...at(1), 0, Math.min(1, (now - born.get('hole')!) / 0.45));
+        tables.flip(c, ...at(1), 0, Math.min(1, (now - born.get('hole')!) / 0.55));
       });
       if (t.result.length) places.set('dealer', { at: [x - 0.25 + wide * Math.max(1, t.result.length - 1) / 2, 0.91, z + 0.74], seen: landed(t.result.map((_, i) => (i === 1 ? 'hole' : `dealer${i}`)), now) });
       if (t.result.length === 1 && t.phase !== 'done') fly('back', start === undefined ? undefined : start + (people.length * 2 + 1) * 0.07, now, 52, at(1), 0);

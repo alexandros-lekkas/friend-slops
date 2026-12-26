@@ -135,13 +135,13 @@ export function scene(tables: Tables, ids: number[]): Scene {
     camera(shot) {
       const near = close() * (shot.portrait ? 1 : closer()), { box, eye } = shot;
       if (shot.portrait) {
-        eye.set(CRAPS.x, 3.05, Z + 1.3);
+        eye.set(CRAPS.x, 2.62 + near * 0.6, Z + 0.96 - near * 0.4);
         shot.target.set(CRAPS.x, TOP, Z - near * 0.42);
-        box(CRAPS.x, TOP, Z - near * 0.42, 2.45 - near * 0.94, 0.14, 1.7 - near * 0.76);
+        box(CRAPS.x, TOP, Z - near * 0.42, 2.15 - near * 0.64, 0.14, 1.7 - near * 0.76);
         return;
       }
       feltCamera({ ...shot, box: (_x, y, _z, w, h, d) => box(CRAPS.x, y, Z + 0.02 * near, w * (1 - near * 0.4), h, d * (1 - near * 0.25)) });
-      eye.y -= near * 0.22; eye.z -= near * 0.34;
+      eye.y += near * 0.76; eye.z -= near * 0.74;
     },
     frame(w) {
       world = w;

@@ -31,7 +31,11 @@ export const panel = (): Panel => ({
       ui.live.push(() => boxes.offer(NAMES.map((n) => `${n} · 2×`), (pick) => ui.act({ k: 'bet', amt: ui.amount(), pick })));
       // The two lanes are narrow on a phone. Offer the same bets at thumb height.
       const lanes = el('div', 'lanes');
-      NAMES.forEach((name, pick) => lanes.append(button(name, `big ${pick ? 'stop' : 'go'}`, () => ui.act({ k: 'bet', amt: ui.amount(), pick }))));
+      NAMES.forEach((name, pick) => {
+        const b = button(name, `big ${pick ? 'stop' : 'go'}`, () => ui.act({ k: 'bet', amt: ui.amount(), pick }));
+        b.append(el('small', '', pick ? '2 or 3' : '7 or 11'));
+        lanes.append(b);
+      });
       deck.append(lanes);
     } else {
       boxes.close();
@@ -52,12 +56,12 @@ export const panel = (): Panel => ({
         left.append(pass);
       }
       // One button, always there: it says who rolls, and is mine to press when I do.
-      const roll = big('', 'go main', () => ui.act({ k: 'roll' })), time = el('b');
+      const roll = big('', 'go main', () => ui.act({ k: 'roll' })), time = el('b', 'countdown');
       if (roller !== undefined && roller !== p.id) roll.append(who(w, roller));
       roll.append(el('span', '', 'Roll'), time);
       ui.live.push((n) => {
         const q = n.tables[p.at];
-        time.textContent = q.phase === 'count' ? String(Math.max(0, Math.ceil(q.until - n.clock))) : '';
+        time.textContent = q.phase === 'count' ? `${Math.max(0, Math.ceil(q.until - n.clock))}s` : '';
         roll.disabled = !mine || (!t.point && n.players.some((o) => o.here && o.cash > 0 && o.at === p.at && !q.bets.some((b) => b.p === o.id)));
       });
       deck.append(roll);

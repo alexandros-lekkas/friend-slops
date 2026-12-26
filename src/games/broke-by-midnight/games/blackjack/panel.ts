@@ -63,10 +63,10 @@ export function panel(): Panel {
         return b;
       };
       const deal = (on: boolean, does: () => void) => {
-        const b = slot('Deal', '', 'go whole', does, on), time = el('b');
+        const b = slot('Deal', '', 'go whole', does, on), time = el('b', 'countdown');
         b.append(time, ...[...new Set(t.phase === 'count' ? t.bets.map((q) => q.p) : [])].map((id) => who(w, id)));
         if (on) ui.main = () => b.click();
-        ui.live.push((w) => { const q = w.tables[p.at]; time.textContent = q.phase === 'count' ? String(Math.max(0, Math.ceil(q.until - w.clock))) : ''; });
+        ui.live.push((w) => { const q = w.tables[p.at]; time.textContent = q.phase === 'count' ? `${Math.max(0, Math.ceil(q.until - w.clock))}s` : ''; });
       };
       const bet = () => ui.act({ k: 'bet', amt: ui.amount(), pick: 0 });
       if (t.phase === 'open' || t.phase === 'count') {

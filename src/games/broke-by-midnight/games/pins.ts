@@ -18,7 +18,7 @@ export function onPage(x: number, y: number, z: number): [px: number, py: number
 /** Pins an element of the page above a point of the room. */
 export function pin(e: HTMLElement, x: number, y: number, z: number, lift = 0): void {
   const at = onPage(x, y, z);
-  if (at) e.style.translate = `calc(${at[0]}px - 50%) calc(${at[1] - lift}px - 100%)`;
+  if (at) e.style.translate = `clamp(6px, ${at[0]}px - 50%, 100vw - 100% - 6px) max(6px, ${at[1] - lift}px - 100%)`;
 }
 /** The point under (px, py) on the page at a height above the floor. */
 export function under(px: number, py: number, y: number): [x: number, z: number] | undefined {
