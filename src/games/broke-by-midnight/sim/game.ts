@@ -409,5 +409,14 @@ export class Game {
 /** What the party code needs from this game. */
 export const RULES: Rules<World, Act, Event> = {
   create: (world) => new Game(world),
+  visible(w, key, seat) {
+    if (key !== 'tables' || !w.tables.some((t) => t.poker?.hands.length)) return;
+    return w.tables.map((t) => {
+      const k = t.poker;
+      if (!k) return t;
+      const hands = k.hands.map((h) => h.p === seat || (k.showing && !h.out) ? h : { ...h, cards: [52, 52] });
+      return { ...t, poker: { ...k, hands } };
+    });
+  },
   predict: (body, me, input, _clock, world) => { if (!world.dragging || !me.short) walk(world, body, me, input); },
 };

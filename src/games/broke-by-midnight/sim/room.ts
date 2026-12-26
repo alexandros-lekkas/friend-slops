@@ -21,7 +21,8 @@ const facing = (x: number, z: number, tx: number, tz: number): Seat => ({ x, z, 
 const row = (from: number, step: number, n: number, seat: (at: number) => Seat) => Array.from({ length: n }, (_, i) => seat(from + step * i));
 /** Six chairs around the front of a card table. */
 export const SEAT_ANGLES = [-68, -41, -14, 14, 41, 68];
-const arc = (x: number, z: number) => SEAT_ANGLES.map((deg) => {
+export const POKER_ANGLES = [-77, -55, -33, -11, 11, 33, 55, 77];
+const arc = (x: number, z: number, angles = SEAT_ANGLES) => angles.map((deg) => {
   const a = (deg * Math.PI) / 180;
   return facing(x + Math.sin(a) * 2.5, z - 0.4 + Math.cos(a) * 1.75, x, z - 0.5);
 });
@@ -51,7 +52,7 @@ export const PLACES: Place[] = [
     seats: [[-1.5, 1.62], [0, 1.62], [1.5, 1.62], [-1.5, -1.62], [0, -1.62], [1.5, -1.62]].map(([x, z]) => facing(ROULETTE.x + x, ROULETTE.z + z, ROULETTE.x, ROULETTE.z)),
   },
   { kind: 'blackjack', name: 'Blackjack', ...JACK, look: [JACK.x, 0.9, JACK.z - 0.6], seats: arc(JACK.x, JACK.z) },
-  { kind: 'poker', name: 'Poker', ...POKER, look: [POKER.x, 0.9, POKER.z - 0.6], seats: arc(POKER.x, POKER.z) },
+  { kind: 'poker', name: 'Poker', ...POKER, look: [POKER.x, 0.9, POKER.z - 0.6], seats: arc(POKER.x, POKER.z, POKER_ANGLES) },
   { kind: 'rocket', name: 'Rocket', ...ROCKET, look: [ROCKET.x, 2.1, ROCKET.z], seats: row(ROCKET.x - 2.9, 1.16, 6, (x) => facing(x, ROCKET.z + 3.4, ROCKET.x, ROCKET.z)) },
   { kind: 'plinko', name: 'Plinko', ...PLINKO, look: [PLINKO.x, 2.05, PLINKO.z], seats: row(PLINKO.x - 2.9, 1.16, 6, (x) => facing(x, PLINKO.z + 3.6, PLINKO.x, PLINKO.z)) },
   { kind: 'horses', name: 'Horses', ...TRACK, look: [TRACK.x + 0.3, 0.4, TRACK.z], seats: row(-3.7, 1.48, 6, (z) => facing(12.5, z, TRACK.x, z * 0.5)) },

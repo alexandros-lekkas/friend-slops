@@ -31,19 +31,24 @@ export const panel = (): Panel => ({
       ui.live.push(() => boxes.offer(NAMES.map((n) => `${n} · 2×`), (pick) => ui.act({ k: 'bet', amt: ui.amount(), pick })));
       // The two lanes are narrow on a phone. Offer the same bets at thumb height.
       const lanes = el('div', 'lanes');
-      NAMES.forEach((name, pick) => lanes.append(button(name, `big ${pick ? 'stop' : 'go'}`, () => ui.act({ k: 'bet', amt: ui.amount(), pick }))));
+      NAMES.forEach((name, pick) => {
+        const b = button(name, `big ${pick ? 'stop' : 'go'}`, () => ui.act({ k: 'bet', amt: ui.amount(), pick }));
+        b.append(el('small', '', pick ? '2 or 3' : '7 or 11'));
+        lanes.append(b);
+      });
       deck.append(lanes);
     } else {
       boxes.close();
       const friends = mine && bet ? w.players.filter((q) => q.id !== p.id && q.here && q.at === p.at && t.bets.some((b) => b.p === q.id)) : [];
-      if (friends.length) left.append(el('span', 'money', money(bet!.amt)));
+      if (!bet && !p.cash) left.append(el('span', 'closed', 'No cash'));
+      else if (friends.length) left.append(el('span', 'money', money(bet!.amt)));
       else if (bet && t.phase === 'done') {
         const net = (bet.pay ?? 0) - bet.amt;
         left.append(el('span', `money ${net > 0 ? 'win' : net < 0 ? 'lose' : ''}`, net ? `${net > 0 ? '+' : ''}${money(net)}` : 'Push'));
       } else if (bet) left.append(el('span', 'money', `${NAMES[bet.pick]} · ${money(bet.amt)}`));
       if (friends.length) {
         const pass = el('div', 'pass-to');
-        pass.append(el('span', '', 'Pass to'), ...friends.map((q) => {
+        pass.append(el('span', '', 'Give dice to'), ...friends.map((q) => {
           const b = button('', '', () => ui.act({ k: 'pass', p: q.id }));
           b.setAttribute('aria-label', `Pass the dice to ${q.name}`);
           b.append(who(w, q.id));
@@ -52,13 +57,16 @@ export const panel = (): Panel => ({
         left.append(pass);
       }
       // One button, always there: it says who rolls, and is mine to press when I do.
-      const roll = big('', 'go main', () => ui.act({ k: 'roll' })), time = el('b');
+      const roll = big('', 'go main', () => ui.act({ k: 'roll' })), time = el('b', 'countdown');
       if (roller !== undefined && roller !== p.id) roll.append(who(w, roller));
-      roll.append(el('span', '', 'Roll'), time);
+      const verb = el('span', '', 'Roll');
+      roll.append(verb, time);
       ui.live.push((n) => {
         const q = n.tables[p.at];
-        time.textContent = q.phase === 'count' ? String(Math.max(0, Math.ceil(q.until - n.clock))) : '';
-        roll.disabled = !mine || (!t.point && n.players.some((o) => o.here && o.cash > 0 && o.at === p.at && !q.bets.some((b) => b.p === o.id)));
+        time.textContent = q.phase === 'count' ? `${Math.max(0, Math.ceil(q.until - n.clock))}s` : '';
+        const waiting = !t.point && n.players.some((o) => o.here && o.cash > 0 && o.at === p.at && !q.bets.some((b) => b.p === o.id));
+        roll.disabled = !mine || waiting;
+        verb.textContent = mine && waiting ? 'Waiting' : 'Roll';
       });
       deck.append(roll);
     }

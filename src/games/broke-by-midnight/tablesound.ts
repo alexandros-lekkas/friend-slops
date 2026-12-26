@@ -5,12 +5,10 @@ import type { World } from './sim/world';
 import { PLACES, TRACK, type Kind } from './sim/room';
 import { HORSES, RACE, horseAt } from './games/horses/rules';
 import { ballAt } from './games/roulette/ball';
-import { MONEY_SPIN, MONEY_WHEEL } from './games/wheel/rules';
+import { travel } from './games/wheel/motion';
+import { MONEY_SPIN } from './games/wheel/rules';
 
 const seat = (kind: Kind) => PLACES.findIndex((p) => p.kind === kind);
-
-/** Pegs the money wheel has passed after u of its spin. */
-export const wheelPegs = (u: number) => Math.floor((1 - (1 - u) ** 3) * 5 * MONEY_WHEEL.length);
 
 /** One place in the room. It fades with distance and comes from its side. */
 class Spot {
@@ -91,10 +89,10 @@ export function tableSounds(sound: Sound): (w?: World, ear?: Body) => void {
       }
     }
 
-    const m = w.tables[at.wheel], u = m.phase === 'run' ? (w.clock - m.since) / MONEY_SPIN : 1;
-    if (u >= 0 && u < 1) {
+    const m = w.tables[at.wheel], since = w.clock - m.since;
+    if (m.phase === 'run' && since >= 0 && since < MONEY_SPIN) {
       spots.wheel.move(ear, PLACES[at.wheel].x, PLACES[at.wheel].z);
-      if (next('wheel', wheelPegs(u))) sound.tone(1600, 0.025, 0.28, { type: 'triangle', into: spots.wheel.into });
+      if (next('wheel', travel(m, since).passed)) sound.tone(1600, 0.025, 0.28, { type: 'triangle', into: spots.wheel.into });
     } else passed.wheel = 0;
   };
 }

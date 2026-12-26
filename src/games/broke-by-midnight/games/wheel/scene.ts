@@ -6,8 +6,8 @@ import type { Scene, Tables } from '../../render/tables';
 import { BRASS, WOOD } from '../../render/furniture';
 import { fine } from '../../render/fittings';
 import { board, loft, moving, outline, pane, LACQUER, NIGHT } from '../../render/deco';
-import { easeOut } from '../../render/art';
-import { MONEY_COLORS, MONEY_PRIZES, MONEY_SPIN, MONEY_WHEEL } from './rules';
+import { travel } from './motion';
+import { MONEY_COLORS, MONEY_PRIZES, MONEY_WHEEL } from './rules';
 
 const TAU = Math.PI * 2, HIGH = 1.92, R = 1.24, N = MONEY_WHEEL.length, STEP = TAU / N;
 const css = (n: number, light: number) => { const c = new THREE.Color(n).multiplyScalar(light); return `#${c.getHexString()}`; };
@@ -71,7 +71,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
 
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.21), new THREE.MeshBasicMaterial({ map: paint(640, 96, (g, w, h) => {
     g.fillStyle = '#1b0d12'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffd98c'; g.font = `62px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MONEY WHEEL', w / 2, h / 2 + 4);
+    g.fillStyle = '#ffd98c'; g.font = `62px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('◆    ◆    ◆', w / 2, h / 2 + 4);
   }) }));
   plate.rotation.x = -0.16;
   tables.add(plate, x, 0.41, z + 0.636);
@@ -122,21 +122,21 @@ export function scene(tables: Tables, ids: number[]): Scene {
     hide(pose, eye) { return Math.abs(pose.x - eye.x) < 1.35; },
     camera({ x, z, eye, box }) {
       eye.set(x + (eye.x - x) * 0.2, 2, z + 3.6);
-      box(x, 2.1, z, 2.7, 3.2, 0.16);
+      box(x, 2.16, z, 2.96, 3.38, 0.16);
     },
     frame(w) {
       const t = w.tables[ids[0]];
-      const from = -(t.last?.[0] ?? 0) * STEP, to = -(t.result[0] ?? t.last?.[0] ?? 0) * STEP;
+      const to = -(t.result[0] ?? t.last?.[0] ?? 0) * STEP;
       const since = w.clock - t.since;
       // Leaves from where it stopped the last time and turns clockwise, five rounds and the rest.
-      const gap = (((from - to) % TAU) + TAU) % TAU;
-      const left = t.phase === 'run' ? (1 - easeOut(since / MONEY_SPIN)) * (gap + TAU * 5) : 0;
+      const left = t.phase === 'run' ? travel(t, since).left * STEP : 0;
       // It climbs the last peg, does not get over it, and rocks to rest.
       const rock = t.phase === 'done' ? Math.sin(since * 11) * 0.045 * Math.exp(-since * 3.2) : 0;
       wheel.rotation.z = to + left - rock;
-      lit.visible = t.phase === 'done' && since < 2.4;
+      const landed = t.phase === 'run' && left < STEP * 0.5;
+      lit.visible = landed || (t.phase === 'done' && since < 2.4);
       const won = t.bets.some((b) => (b.pay ?? 0) > b.amt);
-      if (lit.visible) lit.material.opacity = (won ? 0.4 : 0.18) * Math.min(1, since / 0.08) * Math.min(1, (2.4 - since) / 0.6) * (won ? 0.7 + 0.3 * Math.cos(since * 14) : 1);
+      if (lit.visible) lit.material.opacity = landed ? 0.18 * (1 - left * 2 / STEP) : (won ? 0.4 : 0.18) * Math.min(1, (2.4 - since) / 0.6) * (won ? 0.7 + 0.3 * Math.cos(since * 14) : 1);
       // How far the next peg has pushed the flapper.
       const peg = ((((wheel.rotation.z / STEP + 0.5) % 1) + 1) % 1);
       const speed = left / (TAU * 5);
