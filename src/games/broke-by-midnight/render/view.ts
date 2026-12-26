@@ -1,10 +1,8 @@
 /** The scene, the camera and everybody in it. */
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { lightRoom } from './baked';
+import { pictureHeight } from '../../../glass';
+import type { Drawing } from '../../../render/drawing';
+import { LitScene } from '../../../render/light';
 import { detail, paint } from '../party/kit';
 import type { Session } from '../party/session';
 import type { Body } from '../party/types';
@@ -18,7 +16,7 @@ import { Crown } from './crown';
 import { Stage, type Cast } from './stage';
 import { Tonight } from './tonight';
 import { flight } from '../flight';
-import { GOLD, light, SOFT } from './light';
+import { GOLD, casino, SOFT } from './light';
 import { babble } from '../people/feelings';
 import { deeds, duty, stance } from './stances';
 import { gaze, mood, stirs, weight, windfall as isWindfall } from './moods';
@@ -32,11 +30,9 @@ interface Coin { p: THREE.Vector3; v: THREE.Vector3; r: number; life: number; co
 const COINS = 420;
 
 export class View {
-  readonly renderer: THREE.WebGLRenderer;
-  readonly scene = new THREE.Scene();
+  readonly scene = new LitScene(casino);
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
   readonly tables: Tables;
-  private composer?: EffectComposer;
   private people = new Map<number, { human: Human; look: number; name: string; tag: THREE.Sprite; wave: THREE.Mesh }>();
   private staff: { human: Human; yaw: number; x: number; y: number; z: number; place: number }[] = [];
   private coins: Coin[] = [];
@@ -55,23 +51,14 @@ export class View {
   private offset = new THREE.Vector2();
   private seatedness = 0;
   private lean = 0;
-  private hemi: THREE.HemisphereLight;
   private look = new THREE.Vector3();
   /** -1 to 1, where the mouse is while you sit. */
   readonly mouse = { x: 0, y: 0 };
 
-  constructor(canvas: HTMLCanvasElement, readonly weak: boolean) {
+  constructor(private drawing: Drawing, readonly weak: boolean) {
     detail.low = weak;
     this.tables = new Tables();
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: weak, powerPreference: 'high-performance' }));
-    r.info.autoReset = false;
-    r.shadowMap.enabled = !weak;
-    r.shadowMap.type = THREE.PCFShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.12;
     this.scene.background = new THREE.Color(0x0a0508);
-    this.scene.fog = new THREE.FogExp2(0x1c0a10, 0.017);
-    this.hemi = light(this.scene, r, weak);
     this.scene.add(buildCasino(weak, this.tables.list), this.tables.root, this.tables.sideRoot, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak)).root);
 
@@ -90,36 +77,6 @@ export class View {
     this.coinMesh.setColorAt(0, new THREE.Color());
     this.coinMesh.frustumCulled = false;
     this.scene.add(this.coinMesh);
-
-    if (!weak) {
-      const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
-      this.composer = new EffectComposer(r, target);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.26, 0.38, 1.25));
-      this.composer.addPass(new OutputPass());
-    }
-    this.resize();
-    addEventListener('resize', () => this.resize());
-    addEventListener('mousemove', (e) => { this.mouse.x = (e.clientX / innerWidth) * 2 - 1; this.mouse.y = (e.clientY / innerHeight) * 2 - 1; });
-  }
-
-  /** Fewer pixels when the graphics card cannot keep up. */
-  private scale = 1;
-  private slow = 0;
-  private pace(dt: number): void {
-    if (document.hidden || dt > 0.2) return;
-    this.slow += dt > 1 / 45 ? 1 : dt < 1 / 56 ? -1 : 0;
-    this.slow = Math.max(-600, this.slow);
-    if (this.slow > 50 && this.scale > 0.5) { this.scale -= 0.12; this.slow = 0; this.resize(); }
-    else if (this.slow <= -600 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.06); this.slow = 0; this.resize(); }
-  }
-  private resize(): void {
-    const ratio = Math.min(devicePixelRatio, this.weak ? 1.5 : 2) * this.scale;
-    this.renderer.setPixelRatio(ratio);
-    this.renderer.setSize(innerWidth, innerHeight, false);
-    this.composer?.setPixelRatio(ratio);
-    this.composer?.setSize(innerWidth, innerHeight);
-    this.camera.aspect = innerWidth / innerHeight;
   }
 
   /** Whoever leads now, a friend or a guest of the house. */
@@ -196,8 +153,9 @@ export class View {
   frame(dt: number, session: Session<World, Act, Event> | undefined, talking: { has(id: number): boolean; get?(id: number): number | undefined }, yaw: number, pitch: number, cast?: Cast): void {
     // After a slow start the first picture is dated before the page was ready, and time going back throws every bone about.
     dt = Math.max(0, dt);
-    this.pace(dt);
-    this.renderer.toneMappingExposure = 1.12 * options.bright;
+    const { scene, camera, drawing } = this;
+    drawing.fit.update(scene, dt);
+    camera.aspect = innerWidth / pictureHeight();
     const w = session?.world;
     if (!cast) this.stage?.hide();
     if (w && session && !cast) {
@@ -232,8 +190,8 @@ export class View {
       this.tonight.frame(w, session.poses, session.me);
       this.watch(dt, w, session, yaw, pitch);
       const gold = w.clock < w.golden;
-      this.hemi.color.lerp(new THREE.Color(gold ? 0xffb020 : 0xfff0de), 0.05);
-      this.hemi.intensity += ((gold ? GOLD : SOFT) - this.hemi.intensity) * 0.05;
+      scene.ambient.color.lerp(new THREE.Color(gold ? 0xffb020 : 0xfff0de), 0.05);
+      scene.ambient.intensity += ((gold ? GOLD : SOFT) - scene.ambient.intensity) * 0.05;
     } else {
       this.tables.frame(w ?? IDLE(performance.now() / 1000));
       this.tonight.frame();
@@ -246,10 +204,7 @@ export class View {
     this.regulars.frame(dt, cast ? undefined : w, this.camera.position, (at, pose) => seat >= 0 && at === seat && !!this.tables.byKind.get(PLACES[seat].kind)?.hide?.(pose as Body, this.camera.position));
     this.bits(dt);
     this.camera.updateProjectionMatrix();
-    lightRoom(this.scene);
-    this.renderer.info.reset();
-    if (this.composer) this.composer.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    drawing.draw(scene, camera, performance.now() / 1000);
   }
 
   /** The shark leaves his desk before midnight. */

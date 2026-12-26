@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { chartOf, forward, spot, type Chart } from './chart';
 import { bold, Feeling, NAMES, type Look, type Senses } from './feelings';
 import type { Person } from './pack';
-import { skinned } from './skin';
+import { skinned } from '../../../render/skin';
 
 const { abs, cos, hypot, max, min, sin, sqrt, PI } = Math;
 const clamp = (v: number, lo: number, hi: number) => max(lo, min(hi, v));

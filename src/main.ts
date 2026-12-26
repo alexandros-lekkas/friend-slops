@@ -652,26 +652,24 @@ function draw(now: number): void {
   const from = performance.now();
   quality.turn(now);
   // The match goes on at every turn of the screen. The picture may come at every second one, evenly.
-  if (session && !loading && !finished) {
+  drawnAt = now;
+  if (!loading) {
     run(now);
-    drawnAt = now;
     if (quality.skips(now)) return;
   }
   picture(now);
-  if (session && !loading) quality.worked = (performance.now() - from) / 1000;
+  if (!loading) quality.worked = (performance.now() - from) / 1000;
 }
 function picture(now: number): void {
   // Some browsers round their clock: two pictures may bear the same time.
   const dt = Math.min(Math.max((now - last) / 1000, 0.0005), 0.1);
   last = now;
-  if (!loading) run(now);
-  drawnAt = now;
-  if (casino && showCasino(dt)) return;
-  controls.fingers?.among(!!lobby);
-  const time = now / 1000;
   view.tuning = settingsBoard.isOpen;
   // A chapter of How to play is a lesson, played alone.
   view.hunted = !!session && !session.world.lesson;
+  if (casino && showCasino(dt)) return;
+  controls.fingers?.among(!!lobby);
+  const time = now / 1000;
   emotes.dress();
   away.update(lobby, playing && !finished && !loading ? session : undefined, time);
   if (!session || loading) {
@@ -1307,6 +1305,7 @@ let approaching: Promise<Casino> | undefined;
 function prepareCasino(): Promise<Casino> {
   return approaching ??= import('./games/broke-by-midnight/entrance')
     .then(({ Casino }) => casino = new Casino({
+      drawing: view,
       room: () => lobby,
       outside: () => stage.plaza?.comeOut(),
       finish: finishCasino,

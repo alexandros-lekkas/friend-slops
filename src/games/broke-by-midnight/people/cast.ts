@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Mould } from './mould';
 import type { Key } from './outfits';
 import { unpack, type Person } from './pack';
-import { skinned } from './skin';
+import { skinned } from '../../../render/skin';
 
 const SHAPES = import.meta.glob<string>('./made/*.bin', { query: '?url', import: 'default', eager: true });
 const CLOTHES = import.meta.glob<string>('./made/*.webp', { query: '?url', import: 'default', eager: true });

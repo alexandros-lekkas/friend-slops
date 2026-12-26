@@ -12,13 +12,14 @@ import { PHOTO, framed, hangPhotos } from './photos';
 import { standing } from '../sheets';
 import { EMOTE_TIME, Emote } from '../sim/emotes';
 import type { Omen } from './omens';
-import { GLOW_MAP, makeSky } from './sky';
+import { GLOW_MAP } from './sky';
 import { ASH_FALL, Fires, LANTERN } from './effects';
 import { TURN, cut, homeOf, partOf, type At } from './home';
 import { rand, surface } from './kit';
 import { crafted } from './crafts';
 import { shapeOf } from './land';
 import { MOON_WAY } from './mist';
+import { LitScene, NIGHT, WARM, night } from './light';
 import { SCENERY, makeBoat, makeLantern, makeTotem, thingsReady, type Totem } from './models';
 import { makePier } from './landmarks';
 import { Particles, Shape, look } from './particles';
@@ -28,13 +29,11 @@ import { garland } from '../garland';
 import { lookKey } from './bodies';
 import { Person, makeBody, type Mood } from './person';
 import { isPlant, tuft } from './plants';
-import { Governor } from 'three-speedrun';
 import type { Glow } from './post';
 import { LEVEL, quality } from './quality';
 import { settings } from '../settings';
-import { onScreen } from './smooth';
 import { Sea, paintFoam } from './sea';
-import { FOLK, folk } from './shade';
+import { shadeUnder } from './shade';
 import { PLAIN, PRONE, WIND, rimmed } from './surface';
 import { draws, shades, slim, whole } from './thrift';
 import { breathe, warm } from './warm';
@@ -53,7 +52,6 @@ interface Shot {
 }
 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const WARM = new THREE.Color('#ffb670');
 const COLD = new THREE.Color('#9fbcff');
 const DEEP = new THREE.Color('#ff7a2c');
 const glow = (color: string) => new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_MAP, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
@@ -297,15 +295,13 @@ const TREES: [DecorKind, number, number, number, number][] = [
   ['fern', -4.3, 5.6, 1.5, 0.5], ['bush', -5.2, 5.0, 1.2, 2], ['fern', 4.4, 5.8, 1.35, 1.5], ['bush', 5.3, 4.9, 1.1, 3],
 ];
 
-const PACE = [1, 0.85, 0.72, 0.6, 0.5].map((size) => ({ size }));
-
 export class Stage {
-  private scene = new THREE.Scene();
+  private scene = new LitScene({ ...night, fog: [NIGHT.clone().multiplyScalar(0.7), 0.015], lamps: [15, 1.7] });
   private camera = new THREE.PerspectiveCamera(42, 1, 0.1, 150);
-  private moon: THREE.DirectionalLight;
-  private fog: THREE.FogExp2;
-  private sky = makeSky();
-  private lights: THREE.PointLight[] = [];
+  private moon = this.scene.moon;
+  private fog = this.scene.fog;
+  private sky = this.scene.sky!;
+  private lights = this.scene.lights;
   private bits = new Particles();
   private camp = new Place(FAR, 0, TURN);
   private tufts = grass();
@@ -325,7 +321,7 @@ export class Stage {
   private embers = [0, 1].map(() => glow('#ff7a1c'));
   private maw = glow('#ff5a1c');
   private halo = glow('#7f9fd8');
-  private fill: THREE.HemisphereLight;
+  private fill = this.scene.ambient;
   private air: { fill: number; moon: number; mist: THREE.Color };
   private now?: Show;
   private drawn?: Show;
@@ -346,8 +342,6 @@ export class Stage {
   private bright = 0;
   private clock = 0;
   private late = 0;
-  private slow = 0;
-  private skip = false;
   private sail = 0;
   private lair = { at: 0, until: 0, seen: 0, gone: true, first: true, over: 0 };
   private mouse = { x: 0.2, y: 0.1, seen: -99 };
@@ -355,33 +349,16 @@ export class Stage {
   private shot: Shot = { from: new THREE.Vector3(), to: new THREE.Vector3(), fov: 42, aside: 0, up: 0 };
   private cut = true;
   private glare: Glow[] = [];
-  private exposure: number;
   /** Settles when the first set has been drawn, or could not be. */
   readonly ready: Promise<void>;
   private wake!: () => void;
 
   constructor(private view: View) {
-    const { renderer, moon, ambient, fog } = view.tools;
-    this.exposure = renderer.toneMappingExposure;
     this.ready = new Promise((done) => (this.wake = done));
-    this.moon = moon.clone();
-    this.moon.shadow = moon.shadow.clone();
-    this.fog = fog.clone() as THREE.FogExp2;
-    // Clear and dark close by. The mist belongs further back.
-    this.fog.density = 0.015;
-    this.fog.color.multiplyScalar(0.7);
-    this.scene.fog = this.fog;
     this.stare.renderOrder = 4;
     this.sky.material.uniforms.moon.value = this.high;
-    this.fill = ambient.clone();
     this.air = { fill: this.fill.intensity, moon: this.moon.intensity, mist: this.fog.color.clone() };
-    this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.camp.root, this.water.root, this.bits.mesh, this.stare);
-    // As many as in a match, so both use the same shaders.
-    for (let i = 0; i < (PLAIN ? 3 : 6); i++) {
-      const light = new THREE.PointLight(WARM, 0, 15, 1.7);
-      this.lights.push(light);
-      this.scene.add(light);
-    }
+    this.scene.add(this.camp.root, this.water.root, this.bits.mesh, this.stare);
     this.bits.lamps = this.lights;
     addEventListener('pointermove', (e) => {
       this.mouse = { x: e.clientX / innerWidth, y: e.clientY / pictureHeight(), seen: this.clock };
@@ -488,18 +465,13 @@ export class Stage {
     else delete document.body.dataset.plaza;
     delete document.body.dataset.inside;
     if (this.plaza) this.plaza.hands.on = false;
-    if (!what) {
-      this.below = undefined;
-      this.view.share(1);
-      this.pace = new Governor(this.pace.step, PACE, 1 / 50);
-    } else this.view.share(PACE[this.pace.step].size);
+    if (!what) this.below = undefined;
     this.late = 0;
     delete document.body.dataset.finale;
     if (what !== 'end') this.here = undefined;
     else if (this.plaza) this.plaza.played = true;
     if (this.here) {
       this.drawn = what;
-      this.owed = 0;
       document.body.dataset.stage = 'end';
       document.body.dataset.finale = 'leap';
       return;
@@ -552,15 +524,11 @@ export class Stage {
       plaza.enter(title, document.body.dataset.inside !== undefined);
       delete document.body.dataset.inside;
     }
-    // While the game behind the gate is being made ready every picture is late, and that says nothing about the plaza.
-    if (this.loaded && this.pace.frame(dt, this.busy)) this.view.share(PACE[this.pace.step].size);
     this.below?.();
     this.below = undefined;
-    const began = performance.now();
     this.clock = page;
     plaza.render(dt, page);
     plaza.wipe.open();
-    this.busy = (performance.now() - began) / 1000;
     if (this.drawn !== this.now) {
       this.drawn = this.now;
       this.opened = true;
@@ -851,12 +819,7 @@ export class Stage {
   private goOn(dt: number, time: number): boolean {
     const { finale } = this.view;
     const { world, me } = this.here!;
-    this.slow += ((dt > 1 / 40 ? 1 : 0) - this.slow) * min(1, dt);
-    this.skip = !this.skip && finale.beat === 'quiet' && (PLAIN || this.slow > 0.6);
-    this.owed += dt;
-    if (this.skip) return true;
-    this.view.render(world, me, { yaw: 0, pitch: 0, first: false }, min(0.1, this.owed), time);
-    this.owed = 0;
+    this.view.render(world, me, { yaw: 0, pitch: 0, first: false }, min(0.1, dt), time);
     if (document.body.dataset.finale !== finale.beat) document.body.dataset.finale = finale.beat;
     // Whoever skipped everything is still on the way to the last picture.
     if (finale.beat === 'quiet' && finale.t > 7.5 && !this.taken) {
@@ -924,7 +887,6 @@ export class Stage {
 
   /** Draws, and says whether it did. If not, the canvas belongs to the match. */
   render(dt: number, page: number): boolean {
-    this.gap = dt;
     dt = max(dt, 0.0005);
     const { now } = this;
     if (now === 'end' && this.here) return this.goOn(dt, page);
@@ -939,7 +901,7 @@ export class Stage {
           this.onPlaza = plaza.hands.on = false;
           this.cut = true;
           this.bright = 1;
-          this.late = this.owed = this.settled = 0;
+          this.late = this.settled = 0;
           this.drawn = this.compiled = undefined;
           delete document.body.dataset.plaza;
           document.body.dataset.inside = '';
@@ -953,7 +915,6 @@ export class Stage {
       // The camp only when there is no plaza to be had.
       else if (!this.campOnly) return false;
     }
-    if (!now) this.rest(dt);
     if (!now || !this.loaded) return false;
     // Whoever left while lying on the ground: these plants stand again.
     PRONE.value = 0;
@@ -981,19 +942,12 @@ export class Stage {
       }
       if (opening && !this.open(people)) return false;
     }
-    // Too many pixels for this machine: fewer. A hopeless one draws every other frame, so that the buttons still answer.
-    if (!opening && this.pace.frame(dt, this.busy)) this.view.share(PACE[this.pace.step].size);
-    this.slow += ((dt > 1 / 22 ? 1 : 0) - this.slow) * min(1, dt);
-    this.skip = !this.skip && this.slow > 0.6;
-    this.owed += dt;
-    if (this.skip && !opening) return true;
     this.below?.();
     this.below = undefined;
     const began = performance.now();
+    this.view.fit.update(this.scene, dt, this.busy, now === 'menu');
     this.heed(dt);
-    // On a slow computer they walk as fast as anywhere else.
-    this.step(now, people, opening ? 0.016 : min(0.15, this.owed), time);
-    this.owed = 0;
+    this.step(now, people, opening ? 0.016 : min(0.15, dt), time);
     this.draw(time);
     this.busy = (performance.now() - began) / 1000;
     if (this.drawn !== now) {
@@ -1036,7 +990,6 @@ export class Stage {
     if (this.even < 8 && ++this.tries < 90) return true;
     this.tries = 0;
     this.zero = page;
-    this.owed = 0;
     this.opened = true;
     document.body.dataset.stage = 'menu';
     performance.mark('stage: live');
@@ -1046,17 +999,12 @@ export class Stage {
   private racked = false;
   private dressing = false;
   private rackAt = 0;
-  /** The menu looks after its own speed: what holds here says nothing about a match. */
-  private pace = new Governor(0, PACE, 1 / 50);
   private busy = 0;
-  /** Seconds since the last picture. */
-  private gap = 0;
   /** Draws something else first, once, where nobody sees it: the graphics card then has it when it is needed. */
   under(draw: () => void): void {
     this.below = draw;
   }
   private below?: () => void;
-  private owed = 0;
   /** How many pictures of the camp there have been since the gate. */
   private settled = 0;
   private compiled?: boolean;
@@ -1606,20 +1554,13 @@ export class Stage {
   /** The nearest people shade the ground. */
   private shadeUnder(people: Actor[]): void {
     const { camera } = this;
-    const at = new THREE.Vector3();
     const list = [...people, ...(this.hunter ? [this.hunter] : [])].filter((a) => a.person.root.visible && a.p.status !== 'ghost').sort((a, b) => a.spot.distanceTo(camera.position) - b.spot.distanceTo(camera.position));
-    for (let i = 0; i < FOLK; i++) {
-      const a = list[i];
-      if (a) at.set(a.p.x, a.p.y, a.p.z).applyMatrix4(camera.matrixWorldInverse).toArray(folk, i * 4);
-      folk[i * 4 + 3] = a ? (a.key in KILLERS ? 2.5 : 1.65) : 0;
-    }
+    shadeUnder(camera, list, (a) => a.key in KILLERS);
   }
 
   private light(now: Show, sea: boolean, place: Place, people: Actor[], time: number): void {
     const centre = sea ? place.out(this.ship.x, 0, this.ship.y - 3) : place.out(0, 0, -2);
-    this.moon.position.copy(centre).addScaledVector(MOON_WAY, 60);
-    this.moon.target.position.copy(centre);
-    this.moon.target.updateMatrixWorld();
+    this.scene.aim(centre.x, centre.y, centre.z);
     const list: { at: THREE.Vector3; power: number; cold?: boolean; deep?: boolean }[] = [];
     const night = now === 'menu' || now === 'lobby';
     if (sea) {
@@ -1658,9 +1599,6 @@ export class Stage {
       if (s) l.position.copy(s.at);
     });
     this.glare = list.filter((l) => !l.cold).map(({ at, power }) => ({ x: at.x, y: at.y, z: at.z, color: WARM, tight: 0.6, power: power * 0.0009 }));
-    const { haze, time: clock } = this.sky.material.uniforms;
-    haze.value.copy(this.fog.color);
-    clock.value = time;
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
 
     // The light in the killer's eyes.
@@ -1715,25 +1653,12 @@ export class Stage {
     bits.end();
   }
 
-  /** A match has a moon of its own, so this one's shadow goes after a while. The next picture here makes it anew. Not at once: what the menu began to prepare may still need it. */
-  private rest(dt: number): void {
-    const { shadow } = this.moon;
-    this.gone = shadow.map ? this.gone + dt : 0;
-    if (!shadow.map || this.gone < 10) return;
-    shadow.map.dispose();
-    shadow.map = null;
-    this.gone = this.beat = 0;
-  }
-  private gone = 0;
-
   /** What somebody chose on the settings board shows here at once. */
   private heed(dt: number): void {
-    if (this.chosen !== quality.chosen) {
-      this.chosen = quality.chosen;
-      this.view.tools.fit.resize();
+    if (this.chosen !== quality.version) {
+      this.chosen = quality.version;
       this.tufts.count = tuftsNow(this.tufts);
     }
-    this.view.redress(this.scene, this.camera, this.view.tuning);
     this.wide += ((this.view.tuning ? settings.fov - 72 : 0) - this.wide) * ease(9, dt);
   }
   private chosen = 0;
@@ -1741,31 +1666,13 @@ export class Stage {
   private wide = 0;
 
   private draw(time: number): void {
-    const { renderer, post, fit } = this.view.tools;
-    const { scene, camera } = this;
-    // What this picture takes tells how a match will run, before there is one.
-    if (this.now === 'menu' && this.beat % (quality.asks ? 2 : 8) === 0) fit.clock((measured, exact) => {
-      const s = exact ? measured : min(measured, max(this.gap, 0.004));
-      this.pace.card(s);
-      quality.menu(s, (innerWidth * pictureHeight() * fit.sharp ** 2) / 1e6);
+    const { hunter: h, scene, camera } = this;
+    this.view.draw(scene, camera, time, {
+      bright: smooth(0, 1, this.bright), fresh: this.drawn !== this.now, every: 3, glows: this.glare,
+      hunter: new THREE.Vector4(h?.p.x ?? 0, 0.2, h?.p.z ?? 0, h?.person.root.visible ? 1 : 0),
+      camp: !this.water.root.visible, part: this.part,
     });
-    renderer.toneMappingExposure = this.exposure * smooth(0, 1, this.bright) * 1.3 ** settings.light;
-    renderer.info.reset();
-    // People here move little, so their shadows may be a frame or two old. A new picture gets new ones.
-    renderer.shadowMap.autoUpdate = this.drawn !== this.now || this.beat++ % max(3, quality.now.every) === 0;
-    if (!post) onScreen(renderer, () => renderer.render(scene, camera));
-    else {
-      const h = this.hunter;
-      const mist = new THREE.Vector4(h?.p.x ?? 0, 0.2, h?.p.z ?? 0, h?.person.root.visible ? 1 : 0);
-      renderer.setRenderTarget(post.scene);
-      renderer.render(scene, camera);
-      // The camp is no part of the island, whose map would call it sea and leave out the soft shade.
-      post.draw(camera, this.moon, this.glare, { mist: this.fog.color, time, red: 0, dread: 0, hunter: mist, fine: quality.now.fine, camp: !this.water.root.visible, part: this.part });
-    }
-    renderer.shadowMap.autoUpdate = true;
-    renderer.toneMappingExposure = this.exposure;
   }
-  private beat = 0;
 }
 
 // --- Parts of the sets ----------------------------------------------------------------------------------------

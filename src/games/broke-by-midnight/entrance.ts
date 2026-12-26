@@ -1,3 +1,4 @@
+import type { Drawing } from '../../render/drawing';
 import { PLAIN } from '../../render/quality';
 import { settings } from '../../settings';
 import type { Lobby } from '../../net/lobby';
@@ -19,6 +20,7 @@ import style from './entrance.css?inline';
 import play from './ui/play.html?raw';
 
 interface Library {
+  drawing: Drawing;
   room(): Lobby | undefined;
   outside(): void;
   finish(): void;
@@ -47,15 +49,19 @@ export class Casino implements GateGame<TableSession> {
   current?: TableSession;
 
   constructor(private app: Library) {
-    screen.innerHTML = `<style>${style}</style><canvas id="view"></canvas><div id="shade"></div>
+    screen.innerHTML = `<style>${style}</style><div id="view"></div>
       <section id="door"><div id="title">${WORDMARK}</div>
         <button class="btn" id="back">Plaza</button><div id="front"></div>
       </section>${play}
       <div id="pause" hidden><div id="actions"></div></div>`;
     document.body.append(hall);
-    const canvas = $('view') as HTMLCanvasElement;
-    this.view = new View(canvas, PLAIN);
-    this.controls = new Controls(canvas, $('stick'));
+    const floor = $('view');
+    this.view = new View(app.drawing, PLAIN);
+    this.controls = new Controls(floor, $('stick'));
+    hall.onmousemove = (e) => {
+      this.view.mouse.x = (e.clientX / innerWidth) * 2 - 1;
+      this.view.mouse.y = (e.clientY / innerHeight) * 2 - 1;
+    };
     const controls = this.controls;
     hall.classList.toggle('touch', controls.touch);
     controls.owns = () => !!this.current && this.visible && !this.paused && !this.intermission && (controls.active || this.seated);
@@ -76,7 +82,7 @@ export class Casino implements GateGame<TableSession> {
     for (const [id, key] of [['t-use', 'KeyE'], ['t-shove', 'Click'], ['t-throw', 'KeyF']]) {
       $(id).onpointerdown = (e) => { e.preventDefault(); this.key(key); };
     }
-    canvas.addEventListener('pointerdown', () => {
+    floor.addEventListener('pointerdown', () => {
       if (this.current && !this.busy && !this.paused && !controls.active) void controls.lock();
     });
     addEventListener('keydown', (e) => {

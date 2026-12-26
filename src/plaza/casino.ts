@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WORDMARK } from '../games/broke-by-midnight/ui/icons';
-import { ball, box, shape, tube } from '../render/kit';
+import { ball, box, shape, smooth, tube } from '../render/kit';
 import { SMOOTH } from '../render/patterns';
 import { RADIUS, along, type Gate } from './layout';
 
@@ -27,7 +27,7 @@ export function marquee(g: Gate): THREE.Mesh {
   // Keep the name above Slop's speech bubble when a friend first arrives.
   add(box(8.1, 2.85, 0.38), gold, 0, 7.55);
   add(box(7.92, 2.67, 0.43), '#54152c', 0, 7.55);
-  const sign = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshStandardMaterial({ vertexColors: true }));
+  const sign = new THREE.Mesh(mergeGeometries(parts)!, smooth);
   const [x, z] = along(g.turn, RADIUS - 3);
   sign.position.set(x, 0, z);
   sign.rotation.y = -g.turn;
