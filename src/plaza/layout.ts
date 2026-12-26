@@ -10,11 +10,11 @@ export const ARRIVE = 12.5;
 
 /** A way in. `game` is missing where nothing has been built yet. */
 export interface Gate { turn: number; color: string; game?: 'hungry-totem' | 'broke-by-midnight' }
-export const BROKE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('broke');
+export const BROKE = true;
 /** `turn` 0 lies straight ahead of who arrives, and goes to the right. */
 export const GATES: Gate[] = [
   { turn: -0.72, color: '#e0762a', game: 'hungry-totem' },
-  { turn: 0.72, color: '#3f8fd0', ...(BROKE && { game: 'broke-by-midnight' }) },
+  { turn: 0.72, color: '#3f8fd0', game: 'broke-by-midnight' },
   { turn: 1.75, color: '#8a5cc8' },
   { turn: -1.75, color: '#4fa05a' },
 ];
