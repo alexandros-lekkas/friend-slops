@@ -1,4 +1,5 @@
 /** Painted pictures that repeat over the ground, walls and plants. */
+import { average } from './tile-average';
 import * as THREE from 'three';
 
 const NAMES = ['dirt', 'grass', 'sand', 'rock', 'stone', 'bricks', 'planks', 'bark', 'leaves', 'thatch'] as const;
@@ -18,8 +19,6 @@ const means = NAMES.map(() => new THREE.Color(1, 1, 1));
 
 export const TILE_UNIFORMS = { tiles: { value: tiles }, means: { value: means } };
 
-// Ten layers use the same 256 conversions. Keep the sum in the original order.
-const linear = Float64Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);
 async function load(data: Uint8Array, name: string, layer: number): Promise<void> {
   const image = new Image();
   image.src = `/tex/${name}.webp`;
@@ -32,17 +31,27 @@ async function load(data: Uint8Array, name: string, layer: number): Promise<void
   c.drawImage(image, 0, 0, SIZE, SIZE);
   const pixels = c.getImageData(0, 0, SIZE, SIZE).data;
   data.set(pixels, layer * SIZE * SIZE * 4);
-  let red = 0, green = 0, blue = 0;
-  for (let i = 0; i < pixels.length; i += 28) {
-    red += linear[pixels[i]];
-    green += linear[pixels[i + 1]];
-    blue += linear[pixels[i + 2]];
-  }
-  const n = pixels.length / 28;
-  means[layer].setRGB(red / n, green / n, blue / n, THREE.LinearSRGBColorSpace);
+  means[layer].setRGB(...average(pixels), THREE.LinearSRGBColorSpace);
 }
 
 async function read(): Promise<Uint8Array> {
+  if (typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined') {
+    let worker: Worker | undefined;
+    try {
+      worker = new Worker(new URL('./tiles.worker.ts', import.meta.url), { type: 'module' });
+      const job = worker;
+      return await new Promise<Uint8Array>((resolve, reject) => {
+        job.onerror = job.onmessageerror = reject;
+        job.onmessage = ({ data }: MessageEvent<{ pixels: Uint8Array; means: [number, number, number][] }>) => {
+          if (!data) return reject();
+          data.means.forEach((rgb, i) => means[i].setRGB(...rgb, THREE.LinearSRGBColorSpace));
+          resolve(data.pixels);
+        };
+        job.postMessage({ names: NAMES, size: SIZE });
+      });
+    } catch { /* Older browser, missing worker or missing layer. Use the individual fallbacks below. */ }
+    finally { worker?.terminate(); }
+  }
   const data = new Uint8Array(SIZE * SIZE * 4 * NAMES.length).fill(255);
   await Promise.allSettled(NAMES.map((name, layer) => load(data, name, layer)));
   return data;

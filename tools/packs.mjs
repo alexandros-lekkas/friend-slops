@@ -7,12 +7,12 @@ import { brotliCompressSync, constants } from 'node:zlib';
 export const games = {
   'hungry-totem': {
     limit: 6_800_000,
-    files: [/^(art|tex|clips)\//, /^assets\/.*\.(bin|wasm|webp)$/, /^assets\/(hungry-totem|session|save|show|reel|moments|school|tutorial|omens|rapier|rehearse\.worker|paper\.worker|crafts\.worker)-/],
+    files: [/^(art|tex|clips)\//, /^assets\/.*\.(bin|wasm|webp)$/, /^assets\/(hungry-totem|session|save|show|reel|moments|school|tutorial|omens|rapier|rehearse\.worker|tiles\.worker|paper\.worker|crafts\.worker)-/],
   },
 };
 export const firstLimit = 2_650_000;
 const plaza = /^(art\/face-\d+\.webp|assets\/(plaza|totem|person\d+)-)/;
-const shared = /^(art\/icon-|assets\/(clothes\.worker|thin\.worker|shapes\.worker|ticker\.worker|worker|keep\.worklet)-)/;
+const shared = /^(art\/(icon-|logo\.webp|house-|face-fisherman)|assets\/(round|raft)-|assets\/(clothes\.worker|thin\.worker|shapes\.worker|ticker\.worker|worker|keep\.worklet)-)/;
 const hash = (files, read) => {
   const digest = createHash('sha256');
   for (const file of files) digest.update(file).update('\0').update(read(file));
