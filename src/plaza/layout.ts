@@ -11,7 +11,6 @@ export const ARRIVE = 11.6;
 /** A gate always leads to a playable game. */
 export interface Gate { turn: number; color: string; game: 'hungry-totem' | 'broke-by-midnight' }
 /** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
-export const BROKE = true;
 export const GATES: Gate[] = [
   { turn: 0, color: '#e0762a', game: 'hungry-totem' },
   { turn: 0.84, color: '#8f2d32', game: 'broke-by-midnight' },
