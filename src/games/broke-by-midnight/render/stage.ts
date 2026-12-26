@@ -29,10 +29,10 @@ interface Spot { angle: number; back: number; high: number }
 /** Where each of `n` stands: the turn from the middle, how far behind the rail, and how high. */
 function places(n: number, choosing: boolean, tall: boolean): Spot[] {
   if (choosing) { const a = tall ? 0.2 : 0.235, back = tall ? 0.7 : 0.35; return [[0, 0], [-a, back], [a, back]].map(([angle, behind]) => ({ angle, back: behind, high: 0 })); }
-  const front = n <= 3 || (!tall && n === 4) ? n : Math.ceil(n / 2), gap = tall ? 0.22 : 0.26;
+  const front = n <= 3 || (!tall && n === 4) ? n : Math.ceil(n / 2), gap = tall ? 0.217 : 0.26;
   // Two rows, the second in the gaps of the first, on a step or nobody would see them.
   const off = n - front === front ? gap / 4 : 0;
-  return Array.from({ length: n }, (_, i) => i < front ? { angle: (i - (front - 1) / 2) * gap - off, back: 0, high: 0 } : { angle: (i - front - (n - front - 1) / 2) * gap + off, back: 0.95, high: 0.4 });
+  return Array.from({ length: n }, (_, i) => i < front ? { angle: (i - (front - 1) / 2) * gap - off, back: 0, high: 0 } : { angle: (i - front - (n - front - 1) / 2) * gap + off, back: 0.91, high: tall ? 0.67 : 0.49 });
 }
 /** The same after a night, by rank. */
 function ranked(n: number, tall: boolean): Spot[] {
@@ -126,7 +126,7 @@ export class Stage {
     // Whoever stands highest has to fit between the words and the rail.
     const peak = Math.max(...spots.map((s, i) => { const one = this.crew.get(crew[i].id); return (s.high + (one ? this.top(one) : 1.8) + (crew[i].crown ? 0.14 : 0) - EYE) / (BODY + s.back); }));
     const words = podium ? 0.085 : choosing ? (tall ? 0.31 : innerHeight < 520 ? 0.17 : 0.3) : tall ? 0.2 : 0.15;
-    const lens = Math.max(tall ? 0.59 : choosing ? 0.3 : 0.465, Math.tan(widest + 0.15) / aspect, (peak + (EYE - HIGH) / FAR) / 2 / (rail - words));
+    const lens = Math.max(tall ? 0.545 : choosing ? 0.3 : 0.465, Math.tan(widest + (tall ? 0.119 : 0.15)) / aspect, (peak + (EYE - HIGH) / FAR) / 2 / (rail - words));
     const quick = fresh || calm.matches ? 1 : 1 - Math.exp(-5 * dt);
     this.lens += (lens - this.lens) * quick;
     this.rail += (rail - this.rail) * quick;

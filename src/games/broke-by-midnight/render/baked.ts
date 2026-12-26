@@ -1,5 +1,5 @@
 /**
- * The light of the still room, worked out beforehand by tools/light.mjs. Two pictures: how much falls on the floor, and how much
+ * The light of the still room, worked out beforehand by tools/broke-by-midnight/light.mjs. Two pictures: how much falls on the floor, and how much
  * passes through the air in six directions at 72 by 14 by 52 points. Everything that is lit reads them by where it is, so
  * people grow warm under a table's lamp and dark in a corner, like the furniture. It costs three lookups instead of a dozen lamps.
  */
