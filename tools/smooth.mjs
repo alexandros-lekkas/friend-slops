@@ -1,9 +1,12 @@
 /**
  * npx vite build --minify false && node tools/smooth.mjs
- *   --profiles desktop,slow,phone   --rounds 3   --seconds 120   --out directory
+ *   --profiles desktop,slow,phone   --rounds 3   --seconds 120   --out directory   --dist dist
  * Use the unminified build for file and function names in Chrome CPU samples.
  * One local host, seven bots. No public room traffic. Play the start and end at
  * full frame rate and advance the middle by the same 60 Hz host ticks, unscored.
+ * Gaps and main-thread CPU are per animation frame. GPU, calls and triangles are
+ * per drawing frame. Heap is JS, VRAM is Chrome's GPU process on NVIDIA. A dash
+ * means unavailable. Samples near a gap are clues, not proof of its cause.
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -57,12 +60,18 @@ function measure() {
   };
   // One asynchronous hardware timer per batch of draws. Never measure the
   // wait for vsync between callbacks or block the render loop on readback.
-  let gpu = {};
+  let gpu = {}, busy = false;
   const count = (mode, n, instances = 1) => {
     calls++;
-    if (mode === 4) tris += n * instances / 3;
+    // WebGL converts an unbounded draw range to a zero-length draw.
+    if (mode === 4 && Number.isFinite(n * instances)) tris += n * instances / 3;
     // The game's own quality monitor uses this target too.
-    if (!timer || query || pending.length >= 12 || gl.getQuery(timer.TIME_ELAPSED_EXT, gl.CURRENT_QUERY)) return;
+    if (!timer || query || busy || pending.length >= 12) return;
+    if (gl.getQuery(timer.TIME_ELAPSED_EXT, gl.CURRENT_QUERY)) {
+      busy = true;
+      queueMicrotask(() => { busy = false; });
+      return;
+    }
     query = gl.createQuery();
     if (!query) return;
     gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
@@ -125,7 +134,7 @@ async function evening(profile) {
   const press = id => phone ? page.tap('#' + id) : page.click('#' + id);
   const rows = [];
   let previous = await metrics(), round = 1, phase = 'start';
-  const mark = async next => {
+  const mark = async (next, nextRound = round) => {
     const m = await metrics();
     const info = await page.evaluate(({ next, round }) => {
       const s = window.smooth;
@@ -133,7 +142,7 @@ async function evening(profile) {
       s.round = round;
       const { memory, programs } = game().view.tools.renderer.info;
       return { ...memory, programs: programs.length, sessions: s.played?.filter(ref => ref.deref()).length ?? 0 };
-    }, { next, round });
+    }, { next, round: nextRound });
     const row = { round, phase, cpu: (m.TaskDuration - previous.TaskDuration) * 1000, heap: Math.round(m.JSHeapUsedSize / 1048576), nodes: m.Nodes, listeners: m.JSEventListeners, ...info, vram: await vram() };
     rows.push(row);
     if (phase === 'gc') console.error(profile, 'round', round, 'complete');
@@ -150,8 +159,6 @@ async function evening(profile) {
   await wait(() => game().stage.plaza.hands.on && game().lobby?.hosting);
   for (; round <= rounds; round++) {
     await page.evaluate(round => {
-      smooth.phase = 'plaza';
-      smooth.round = round;
       const { lobby, stage: { plaza } } = game();
       lobby.pick(-1);
       lobby.islandNext = () => 7 + round;
@@ -218,8 +225,7 @@ async function evening(profile) {
     await page.waitForTimeout(1200);
     await mark('gc');
     await cdp.send('HeapProfiler.collectGarbage');
-    await mark('idle');
-    phase = 'plaza';
+    await mark('plaza', round + 1);
   }
   const { profile: cpu } = await cdp.send('Profiler.stop');
   const data = await page.evaluate(() => ({ frames: smooth.frames, layouts: smooth.layouts, card: game().view.element.dataset.card }));
