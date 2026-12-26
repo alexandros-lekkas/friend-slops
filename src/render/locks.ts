@@ -2,8 +2,6 @@
  * Which points of a body hang loose, and how what they hang on swings (hair.ts does the swinging). The worker that unpacks bodies
  * (shapes.worker.ts) hands them to their locks, so nothing here may need three.js.
  */
-import { PEOPLE } from '../people';
-import type { Haircut } from './cast';
 import type { Mould } from './mould';
 
 const { abs, max, min, sqrt } = Math;
@@ -13,13 +11,12 @@ export const LOCK = 24;
 export const LOCKS = 9;
 /** Sunglasses pushed up, on the bone that was all the hair before there were locks: a cap or a bowl goes over them, and then person.ts takes them off. */
 export const GLASSES = 14;
-const PUSHED_UP = ['1', '5'];
 /** What a bone hangs on, for whoever measures a body: a lock is part of the head or the chest, and so are glasses. */
 export const heldBy = (bone: number): number => (bone < LOCK ? (bone === GLASSES ? HEAD : bone) : bone < LOCK + 5 ? HEAD : CHEST);
 
 export const step = (a: number, b: number, v: number) => { const t = max(0, min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** What a part is made of, as in stuff.ts. */
-const [WOOD, SKIN, CLOTH, LEATHER, METAL, DARK, HAIR, GLOSS] = [0, 1, 2, 3, 4, 5, 6, 7];
+const [WOOD, SKIN, CLOTH, LEATHER, METAL, DARK, HAIR] = [0, 1, 2, 3, 4, 5, 6];
 
 export interface Hang {
   /** How quickly it swings, in radians a second, and how soon that ends: 1 is without a swing back. */
@@ -58,55 +55,19 @@ const STRING = { quick: 10, calm: 0.2, far: 0.13, side: 1, kick: 1.3, up: 0.6, d
 
 /** By look: what hangs from the head, and what from the chest. Heights are those of the finished bodies. */
 export const STYLES: Record<string, [head?: Hang, chest?: Hang]> = {
-  // Short curls over a headband.
-  0: [{ ...CURLS, quick: 12, far: 0.13, loose: (_x, y, _z, _r, kind) => (kind === HAIR ? 0.7 * step(1.53, 1.67, y) : 0) }],
-  // A stiff cut with glasses in it.
-  1: [{ ...CURLS, quick: 18, calm: 0.35, far: 0.05, loose: (_x, y, z, _r, kind) => (kind === HAIR ? 0.5 * step(1.6, 1.7, y) * step(0.02, -0.06, z) : 0) }],
-  2: [{ ...BRIM, quick: 10, far: 0.2, loose: (_x, _y, z, r, kind) => (kind === CLOTH ? step(0.19, 0.37, r) * (z > 0 ? 1 - 0.45 * step(0, 0.2, z) : 1) : 0) }],
-  3: [{ ...BRIM, quick: 16, far: 0.04, loose: (_x, _y, z, _r, kind) => (kind === CLOTH ? step(0.24, 0.35, z) : 0) },
-    { ...STRING, loose: (_x, y, z, _r, kind) => (kind === METAL || kind === LEATHER ? step(0.99, 0.87, y) * step(0.1, 0.17, z) : 0) }],
-  4: [{ ...BRIM, quick: 13, far: 0.12, free: 0.075, up: 0.3, down: 0.4, loose: (_x, y, _z, r, kind) => (kind === CLOTH ? step(0.165, 0.22, r) * step(1.6, 1.54, y) : 0) },
-    { ...STRING, quick: 9, calm: 0.25, far: 0.08, loose: (_x, y, z, _r, kind) => (kind === METAL || kind === LEATHER || kind === GLOSS ? step(1.19, 1.045, y) * step(0.04, 0.16, z) : 0) }],
-  // The big grey head of curls, all of it but where the visor sits.
-  5: [{ ...CURLS, quick: 12, calm: 0.15, kick: 2.2, bounce: 2.2, sway: 5, far: 0.33, long: 0.45, hinge: 0.5, in: 0.6, loose: (x, y, z, _r, kind) => (kind === HAIR ? (0.45 + 0.55 * step(1.45, 1.1, y)) * step(0.1, -0.06, z - 0.35 * max(0, abs(x) - 0.2)) : 0) }],
-  // Curls under a cap: tight where it holds them. The peak is stiff.
-  6: [{ ...CURLS, quick: 15, calm: 0.13, kick: 2, bounce: 3, sway: 1.2, far: 0.34, up: 0.5, down: 0.6, back: 0.12, loose: (_x, y, z, _r, kind) => (kind === HAIR ? step(1.27, 1, y) * step(0.1, -0.06, z) : 0) },
-    { ...STRING, quick: 12, calm: 0.25, far: 0.08, up: 1, loose: (_x, y, z, _r, kind, red) => (kind === CLOTH && red ? step(0.84, 0.69, y) * step(0.08, 0.15, z) : 0) }],
-  // The end of a beard, and the tip of the woollen hat.
-  7: [{ ...CURLS, quick: 11, far: 0.11, loose: (_x, y, z, _r, kind) => (kind === HAIR ? 0.8 * step(1.12, 0.99, y) * step(0, 0.12, z) : kind === CLOTH ? step(1.6, 1.76, y) : 0) },
-    { ...STRING, loose: (x, y, z, _r, kind) => (kind === LEATHER && abs(x) < 0.11 && z > 0.12 ? step(0.92, 0.78, y) * step(0.7, 0.74, y) : 0) }],
   // No hair: a small hat on a string, and the ruff.
   clown: [{ ...CURLS, quick: 13, calm: 0.16, far: 0.08, down: 0, loose: (x, y, _z, _r, kind) => (kind === CLOTH && x > -0.02 ? step(1.71, 1.86, y) : 0) },
     { ...BRIM, quick: 11, far: 0.16, down: 0.1, side: 0.2, loose: (_x, y, _z, r, kind) => (kind === CLOTH && y > 1.19 && r < 0.36 ? step(0.17, 0.29, r) : 0) }],
   // Hair to the shoulders and a beard to the chest, with all that grows in them.
-  hermit: [{ ...CURLS, quick: 7.5, calm: 0.15, kick: 1.8, bounce: 2.2, sway: 1, far: 0.5, long: 0.42, hinge: 0.04, in: 0.15, flare: 0.5, free: 0.16, loose: (_x, y, z, _r, kind) => (kind === SKIN || kind === DARK ? 0 : z > 0.1 ? step(1.36, 1, y) : step(1.52, 1.12, y)) }],
+  hermit: [{ ...CURLS, quick: 7.5, calm: 0.15, kick: 1.8, bounce: 2.2, sway: 1, far: 0.5, long: 0.42, hinge: 0.04, in: 0.15, flare: 0.5, free: 0.16, loose: (_x, y, z, _r, kind) => (kind === SKIN || kind === DARK || kind === HAIR ? 0 : z > 0.1 ? step(1.36, 1, y) : step(1.52, 1.12, y)) }],
   // The point of a hood, and the turns of a rope.
   fisherman: [{ ...CURLS, quick: 10, far: 0.12, in: 0.6, loose: (_x, y, z, _r, kind) => (kind === CLOTH ? step(1.5, 1.72, y) * step(0.24, 0.05, z) : 0) },
     { ...STRING, quick: 9, calm: 0.22, far: 0.11, loose: (_x, y, _z, r, kind) => (kind === WOOD ? step(1.25, 0.85, y) * step(0.2, 0.28, r) : 0) }],
-};
-
-/** The cast (cast.ts): what a head and what clothes let hang, by the file each is baked in. */
-const HAIR_MOTION: Partial<Record<Haircut, Hang>> = {
-  curls: { ...CURLS, quick: 13, calm: 0.16, far: 0.14, bounce: 1.6, up: 0.5, in: 0.3, loose: (_x, y, z, _r, kind) => (kind === HAIR ? 0.6 * max(step(1.52, 1.72, y), step(0.02, -0.16, z)) : 0) },
-  // Only the tip of the quiff.
-  quiff: { ...CURLS, quick: 16, calm: 0.25, far: 0.06, loose: (_x, y, _z, _r, kind) => (kind === HAIR ? 0.7 * step(1.61, 1.72, y) : 0) },
-  silver: { ...CURLS, quick: 12, calm: 0.17, far: 0.12, in: 0.4, loose: (x, y, z, _r, kind) => (kind === HAIR ? 0.6 * step(1.42, 1.2, y) * max(step(0.05, -0.08, z), step(0.22, 0.3, abs(x))) : 0) },
-  pony: { ...CURLS, quick: 9.5, calm: 0.15, kick: 2, bounce: 2.4, sway: 2, far: 0.36, long: 0.5, hinge: 0.42, in: 0.3, flare: 0.3, loose: (_x, y, z, _r, kind) => (kind === HAIR ? step(-0.19, -0.33, z) * (0.3 + 0.7 * step(1.55, 1.12, y)) : 0) },
-  brush: { ...CURLS, quick: 15, calm: 0.22, far: 0.05, loose: (_x, y, z, _r, kind) => (kind === HAIR ? 0.6 * max(step(1.6, 1.7, y), step(1.1, 1.03, y) * step(0.1, 0.17, z)) : 0) },
-  bob: { ...CURLS, quick: 12, calm: 0.17, far: 0.13, sway: 1.5, in: 0.25, loose: (_x, y, _z, _r, kind) => (kind === HAIR ? 0.8 * step(1.36, 1.15, y) : 0) },
-  locs: { ...CURLS, quick: 11, calm: 0.15, far: 0.2, bounce: 2, sway: 1.6, in: 0.2, loose: (_x, y, _z, _r, kind) => (kind === HAIR || kind === METAL ? 0.85 * step(1.48, 1.2, y) : 0) },
-  messy: { ...CURLS, quick: 14, calm: 0.18, far: 0.115, bounce: 2.2, kick: 1.8, loose: (_x, y, _z, _r, kind) => kind === HAIR ? step(1.45, 1.65, y) : 0 },
-  waves: { ...CURLS, quick: 9, calm: 0.18, far: 0.19, long: 0.42, hinge: 0.29, sway: 1.8, kick: 2, bounce: 2.2, flare: 0.8, loose: (_x, y, _z, _r, kind) => kind === HAIR ? step(1.43, 1.07, y) : 0 },
-};
-PEOPLE.forEach(({ hair }, i) => { STYLES[`person${i}`] = [HAIR_MOTION[hair]]; });
-Object.assign(STYLES, {
-  // The strings of the hood.
+  // The cast wears its hair and headwear rigidly. Only the hoodie drawstrings are loose.
   plaza: [undefined, { ...STRING, quick: 12, calm: 0.22, far: 0.07, loose: (_x, y, z, _r, kind) => (kind === LEATHER || kind === METAL ? step(1.0, 0.87, y) * step(0.08, 0.13, z) : 0) }],
-} satisfies Record<string, [head?: Hang, chest?: Hang]>);
-/** What hangs from somebody: from their own head, or a killer's, and from what they wear. */
+};
 export function stylesOf(key: string): [head?: Hang, chest?: Hang] {
-  const [, wear, n] = /^([a-z]+)(\d+)$/.exec(key) ?? [];
-  return wear && wear !== 'person' ? [STYLES[`person${n}`]?.[0], STYLES[wear]?.[1]] : STYLES[key] ?? [];
+  return STYLES[key.replace(/\d+$/, '')] ?? [];
 }
 
 /** Hair stays where it meets the skin, and is free this far from it, in metres. The skin under it is cut away: hair that slid off would leave a hole. */
@@ -140,7 +101,8 @@ export function hang(key: string, m: Mould): void {
   const [bone, much, at, color] = [m.skinIndex, m.skinWeight, m.position, m.color];
   if (!bone || !much) return;
   const styles = stylesOf(key);
-  const toSkin = skinOf(m);
+  if (!styles.length) return;
+  const toSkin = styles[0] ? skinOf(m) : undefined;
   const has = [0, 0];
   const take = [0, 0];
   for (let i = 0, n = 0; n < bone.length; i++, n += 4) {
@@ -152,10 +114,9 @@ export function hang(key: string, m: Mould): void {
     }
     const [x, y, z, red] = [at[i * 3], at[i * 3 + 1], at[i * 3 + 2], color[n]];
     const r = sqrt(x * x + z * z);
-    if (y > 1.3 && PUSHED_UP.includes(key) && Math.floor(color[n + 3] / 2 + 0.02) === GLOSS) for (let k = n; k < n + 4; k++) if (bone[k] === HEAD) bone[k] = GLASSES;
     for (const on of [0, 1]) take[on] = has[on] > 0.05 && styles[on] ? has[on] * styles[on].loose(x, y, z, r, Math.floor(color[n + 3] / 2 + 0.02), red > 0.35 && color[n + 1] < red * 0.5) : 0;
     const free = styles[0]?.free ?? (Math.floor(color[n + 3] / 2 + 0.02) === HAIR ? FREE : 0);
-    if (take[0] >= 0.004 && free) take[0] *= step(ROOTS, free, toSkin(x, y, z));
+    if (take[0] >= 0.004 && free && toSkin) take[0] *= step(ROOTS, free, toSkin(x, y, z));
     // Most points stay as they are.
     if (take[0] < 0.004 && take[1] < 0.004) continue;
     const row = new Map<number, number>();

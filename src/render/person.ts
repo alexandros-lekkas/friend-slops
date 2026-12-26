@@ -229,16 +229,6 @@ export class Person {
       lock.quaternion.slerp(on.quaternion, much);
     }
   }
-  /** Flowers on the hair hold it, or curls would swing through them: the top not at all, the rest a tenth as far. */
-  private press(sits: number): void {
-    const head = this.bones[HEAD];
-    for (let n = 0; n < 5; n++) {
-      const [lock, much] = [this.bones[LOCK + n], (n === 4 ? 1 : 0.9) * sits];
-      lock.position.lerp(head.position, much);
-      lock.quaternion.slerp(head.quaternion, much);
-    }
-  }
-
   private mesh: THREE.SkinnedMesh;
   private bones: THREE.Bone[];
   private rest: THREE.Vector3[];
@@ -1150,7 +1140,6 @@ export class Person {
     if (this.hair && this.sway(dt)) {
       const seen = !this.first && !(this.watched && this.view && this.view.position.distanceTo(this.centre) > SWAYS);
       this.hair.update(this.root, this.bones, dt, time, p.pose === Pose.swim, seen);
-      if (this.flowers?.visible) this.press(1 - this.falls);
       if (this.tied) this.tie(this.tied);
     }
     this.loose(PACK, CHEST_AT, CHEST_Q, CHEST, m.pack);

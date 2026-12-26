@@ -1,4 +1,4 @@
-/** Low chosen while playing: hair settles and its bones go, and they come back, without a jump (on a page that began on low: hairlow.test.ts). */
+/** Low chosen while playing: loose clothing settles and its bones go, and they come back, without a jump (on a page that began on low: hairlow.test.ts). */
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Player } from '../src/sim/game';
@@ -31,7 +31,7 @@ describe('hair', () => {
   it('comes and goes with a choice while playing: no jump, no point without a bone', async () => {
     quality.choose('high');
     // Two who look the same share a shape.
-    const both = [await make('5'), await make('5')];
+    const both = [await make('clown'), await make('clown')];
     const loose = both[0].body.geometry.getAttribute('skinIndex').array, list: number[] = [];
     for (let i = 0; i < loose.length / 4; i += 40) if ([0, 1, 2, 3].some((k) => loose[i * 4 + k] >= 24)) list.push(i);
     expect(list.length).toBeGreaterThan(20);
@@ -43,7 +43,7 @@ describe('hair', () => {
       if (f === 130) quality.choose('medium');
       for (const o of both) { o.p.z += 0.08; o.p.vz = o.p.speed = 4.8; o.person.update(o.p, 1 / 60, f / 60); }
       const now = both.map((o) => points(o, list).map((v) => v.setZ(v.z - o.p.z)));
-      // Hair that comes or goes moves no more than running does: people need a moment to get going first.
+      // Trim that comes or goes moves no more than running does: people need a moment to get going first.
       const step = was.length ? Math.max(...now.flatMap((l, n) => l.map((v, i) => v.distanceTo(was[n][i])))) : 0;
       expect(step, `picture ${f}`).not.toBeNaN();
       if (f >= 20 && f < 60) usual = Math.max(usual, step);

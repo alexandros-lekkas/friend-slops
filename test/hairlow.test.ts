@@ -42,7 +42,7 @@ describe('hair on low', () => {
       const m = { position: list('position'), color: list('color'), skinIndex: list('skinIndex'), skinWeight: list('skinWeight') } as unknown as Parameters<typeof hang>[1];
       hang(`island${key}`, m);
       const loose = new THREE.BufferGeometry().setAttribute('position', g.getAttribute('position')).setAttribute('skinIndex', new THREE.BufferAttribute(m.skinIndex!, 4)).setAttribute('skinWeight', new THREE.BufferAttribute(m.skinWeight!, 4));
-      expect(highest(loose), key).toBeGreaterThanOrEqual(24);
+      expect(highest(loose), key).toBeLessThan(24);
       const [a, b] = [g, loose].map((q) => makeGarland(q, 0.85, new THREE.Vector3(0, 1.1, 0)).geometry.getAttribute('position').array as Float32Array);
       expect(a.length).toBe(b.length);
       expect(a.reduce((most, x, i) => Math.max(most, Math.abs(x - b[i])), 0), key).toBeLessThan(0.002);
