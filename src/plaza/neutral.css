@@ -118,21 +118,21 @@ body[data-plaza] {
   }
   #rooms .game:disabled { background: #dce6ed; box-shadow: none; color: #41586c; padding-right: 40px; }
   #rooms .game b { font-weight: inherit; }
-  #rooms .game span { font: 900 17px/1.1 var(--ui-hand); }
-  #rooms .game small { font-size: 16px; opacity: 1; color: var(--ui-moss); }
+  #rooms .game span { font: 900 18px/1.1 var(--ui-hand); }
+  #rooms .game small { font-size: 17px; opacity: 1; color: var(--ui-moss); }
   #rooms :is(.on, :disabled) small { color: #44566c; }
   #rooms .game::after { border-width: 3px 3px 0 0; }
   #games #open #none, #open #roomHint { color: var(--ui-ink); font: 800 20px/1.3 var(--ui-hand); }
   #open #roomHint { font-size: 16px; }
   #menu #join { gap: 16px; }
   /* Folded ribbon ends and a pressed star seal. */
-  #join .title, #open h2 {
+  #join .title, #open h2, #school h2 {
     position: relative; align-self: center; display: flex; align-items: center; gap: 10px;
     margin: 0; padding: 0 34px; min-height: 48px; color: var(--ui-ink);
     font: 900 22px/1.1 var(--ui-hand); text-shadow: 0 1px #fff8;
     background: var(--honey); clip-path: polygon(0 0,100% 0,calc(100% - 13px) 50%,100% 100%,0 100%,13px 50%);
   }
-  #join .title::before, #open h2::before {
+  #join .title::before, #open h2::before, #school h2::before {
     content: '★'; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
     font: 900 18px/1 system-ui; color: #98621b; background: #fff3ae;
     box-shadow: inset 0 0 0 2px #e4a329, 0 0 0 2px #fff9d2, 0 3px 0 #cc8e26;
@@ -140,7 +140,8 @@ body[data-plaza] {
   #open h2 { margin: 2px auto 10px; min-height: 44px; font-size: 19px; }
   #games #open:has(#rooms:empty) { box-shadow: var(--lift); }
   @media (min-aspect-ratio: 11/10) {
-    #games #open:has(#rooms:empty) { flex-basis: 312px; }
+    #games #open:has(#rooms:empty) { flex-basis: 472px; box-shadow: none; background: none; color: white; }
+    #games #open:has(#rooms:empty) [role=status] { align-self: center; width: min(312px, 100%); background: var(--frost); box-shadow: var(--lift); border-radius: 22px; }
     #offer .shut { right: -40px; }
   }
   .slots { border: none; border-radius: 18px; padding: 4px 10px; background: var(--frost); box-shadow: var(--frame); }
@@ -151,6 +152,8 @@ body[data-plaza] {
   #tiles.wrong i.invalid:not(.none) { color: var(--ui-blood); }
   #tiles.wrong { --rim: var(--ui-blood); }
   #menu #school { gap: 16px; }
+  #school:not(:has(.whos)) h2 { display: none; }
+  #school h2 { flex: none; }
   #school #chapters { width: 100%; justify-content: center; padding: 12px; scrollbar-width: thin; }
   #chapters .chapter > button { border: 0; padding: 8px; border-radius: 18px; font-family: var(--ui-hand); font-weight: 900; background: var(--gloss); box-shadow: var(--lift); }
   #chapters .chapter :is(i, img) { border-radius: 12px; }
@@ -178,7 +181,16 @@ body[data-plaza] {
     #menu #home #post { gap: 12px 10px; }
     #menu #games .post { width: min(262px, 38vw); }
     #games #open { padding: 6px; }
-    #rooms { gap: 8px; }
+    /* Leave three entire rows between the ribbon and the scroll cue. */
+    #rooms { gap: 8px; max-height: 217px; scroll-snap-type: y proximity; scroll-padding-block: 7px; }
+    #rooms li { scroll-snap-align: start; }
+    #rooms .game { min-height: 60px; padding-block: 5px; }
+    #games #open:has(li:nth-child(4))::after {
+      content: ''; width: 10px; height: 10px; flex: none; margin: -5px auto 5px;
+      border: solid #52718c; border-width: 0 3px 3px 0; rotate: 45deg;
+    }
+    #school h2 { min-height: 40px; font-size: 18px; }
+    #school #chapters.whos { --card: min(23%, 36vh); }
     #menu #school { gap: 6px; }
     #school #chapters:not(.whos) img { aspect-ratio: 2.6; }
     #school #chapters .chapter span { padding: 7px 0 3px; }
@@ -199,7 +211,7 @@ body[data-plaza] {
   #settings .categories [aria-pressed=true] { border: 0; background: var(--honey); padding: 0; box-shadow: var(--lift); font-weight: 900; }
   #settings .set { font-size: clamp(16px, 2.6vmin, 20px); }
   #settings .set + .set { border-top: 1px solid #bbd2df80; }
-  #settings .picks span { color: #536978; font-size: clamp(16px, 2.6vmin, 19px); min-height: 44px; }
+  #settings .picks span { color: #40596c; font-size: clamp(17px, 2.8vmin, 20px); min-height: 44px; }
   #settings .picks input:checked + span { color: #714306; font-weight: 900; }
   #settings .picks input:checked + span::after { background: var(--rim); border-radius: 4px; rotate: none; }
   #settings .key { border: 0; background: white; border-radius: 10px; box-shadow: var(--lift); color: var(--ui-ink); font: 900 18px var(--ui-hand); text-shadow: none; padding-bottom: 0; }
@@ -225,6 +237,11 @@ body[data-plaza] {
     #settings { padding: var(--t) calc(var(--r) + var(--step) + 12px) var(--b) calc(var(--l) + 6px); }
     #settings .sets { padding: 14px; }
     #settings .category::before { display: none; }
+    #settings .picks span { padding-inline: 6px; }
+    #settings .set { font-size: 17px; }
+  }
+  @media (max-width: 370px), (max-width: 720px) and (orientation: landscape) {
+    #settings .picks span { font-size: 15px; padding-inline: 4px; }
   }
   #offer { border: 0; border-radius: 18px; background: white; padding: 10px; top: var(--t); box-shadow: var(--lift); }
   #offer.hang::before, #offer.hang::after { content: none; }
@@ -285,6 +302,13 @@ body[data-plaza] {
       content: 'A'; display: grid; place-items: center; padding: 0; font: 900 18px var(--ui-hand);
       border-radius: 50%; width: 30px; height: 30px; color: white; background: var(--ui-moss); box-shadow: none;
     }
+    #chapters button:focus, #rooms .game:focus { outline-offset: 3px; box-shadow: 0 0 0 4px white, 0 0 0 8px #006cb5; }
+    #chapters button:focus::after, #settings > .round::after {
+      content: 'A'; position: absolute; left: 12px; top: 12px; display: grid; place-items: center;
+      border-radius: 50%; width: 32px; height: 32px; font: 900 19px var(--ui-hand); background: var(--ui-moss);
+      color: white; box-shadow: 0 0 0 3px white, 0 3px 6px #14334b55;
+    }
+    #settings > .round::after { content: 'B'; background: var(--ui-blood); left: -9px; top: auto; bottom: -7px; width: 24px; height: 24px; font-size: 16px; }
     #menu [data-back]::before { content: 'B'; background: var(--ui-blood); }
   }
   @media (prefers-reduced-motion: no-preference) {

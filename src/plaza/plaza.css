@@ -12,8 +12,8 @@ body[data-plaza] {
   }
   #menu #self .btn { width: 46px; height: 46px; --icon: 22px; }
   #self label::before { display: none; }
-  #menu #self label:has(#name)::after { top: 50%; right: 10px; translate: 0 -50%; width: 18px; height: 22px; filter: grayscale(1); }
-  #menu #self:has(#name) label #name {
+  #menu #self label::after { top: 50%; right: 10px; translate: 0 -50%; width: 18px; height: 22px; filter: grayscale(1); }
+  #menu #self #name {
     height: 46px; padding: 0 34px 0 22px; min-width: 116px; max-width: var(--name-width, min(230px, 100vw - 150px));
     border: 0; border-radius: 30px; background: var(--gloss); box-shadow: var(--lift); transform: none;
     color: var(--ui-ink); font: 900 max(16px, 19px * var(--fit, 1))/1 var(--ui-hand); filter: none;
@@ -50,7 +50,7 @@ body[data-plaza=on] {
   #lobby #room #invite { background: var(--gloss); --h: 46px; width: auto; padding: 0 16px; font-size: 17px; gap: 6px; --icon: 22px; }
   #lobby .row { left: var(--l); bottom: var(--b); gap: 10px; flex-direction: row; }
   #lobby .row .btn.round { width: 48px; height: 48px; --icon: 25px; }
-  #lobby .row #leave { background: var(--gloss); --h: 46px; font-size: 17px; }
+  #lobby .row #leave { background: var(--gloss); --h: 48px; font-size: 17px; }
   #lobby .row #listed {
     position: fixed; right: var(--r); left: auto; bottom: var(--b); margin: 0; translate: none;
     border: 0; border-radius: 99px; background: var(--gloss); box-shadow: var(--lift); min-height: 46px;
@@ -95,7 +95,7 @@ body[data-plaza=on] {
     #lobby .row #listed { top: auto; bottom: calc(var(--b) + 120px); left: var(--l); right: auto; }
     #lobby .voice[data-mic=no]::after { bottom: calc(100% + 72px); }
     #lobby .row { bottom: calc(var(--b) + 60px); }
-    #lobby .row #leave { bottom: calc(var(--b) + 60px); }
+    #lobby .row #leave { bottom: calc(var(--b) + 60px); margin: 0; }
     #menu #self { --name-width: min(220px, 100vw - 150px); }
     #menu #lobby #wait { width: max-content; top: calc(var(--t) + 180px); }
   }
@@ -124,12 +124,15 @@ body[data-plaza] {
 /* The title camera holds Slop at the left of the player on a tall phone. */
 @media (orientation: portrait) {
   body[data-plaza=home] #slop {
-    translate: none !important; left: var(--l); top: calc(var(--t) + min(29vw, 15vh) + 8px);
-    --tip: 36% !important; padding: 8px 14px; font-size: 15px;
+    translate: none !important; left: 38vw; top: calc(var(--t) + min(34vw, 17vh) + 15px);
+    max-width: calc(62vw - var(--r) - var(--step)); padding: 8px 12px; font-size: 15px;
+    transform-origin: left center;
+    &::before, &::after { top: 50%; left: 0; margin: -9px 0 0 -21px; rotate: 90deg; }
+    &::after { margin-left: -16px; }
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  body[data-plaza=on] #slop { top: 18px; padding: 7px 14px; }
+  body[data-plaza=on] #slop { top: 6px; padding: 7px 14px; max-width: min(30vw, 240px); font-size: 15px; }
   body[data-plaza=home] #slop { top: 22px; padding: 7px 14px; }
 }
 #slop span + span { opacity: 0; }
