@@ -1,6 +1,8 @@
-# Hungry Totem
+# Friend Slop Collection
 
-Browser party game: Three.js, TypeScript, Vite, WebRTC through Trystero. Static files only, no server.
+Party games for friends in the browser, in one place. Friends meet on a plaza, walk to the gate of a game, play it together and come back. Three.js, TypeScript, Vite, WebRTC through Trystero.
+
+It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its first game. The live Hungry Totem moves over once a round plays as well here as there. Broke by Midnight is meant to be the second gate. Keep it simple: no prizes, coins or shops on the plaza.
 
 ## Layout
 
@@ -34,9 +36,6 @@ Browser party game: Three.js, TypeScript, Vite, WebRTC through Trystero. Static 
 
 ## Going live
 
-- Two branches. **`staging`** takes every normal push: checked and put on staging-hungry-totem.aflekkas.com, which has a log store of its own. **`main`** is live at hungry-totem.aflekkas.com and only ever moves forward to a commit that is on `staging` and passed there. `.github/workflows/deploy.yml` checks types, builds, tests, deploys to Cloudflare Workers (`wrangler.jsonc`, `deploy/worker.js`) and looks at the page, for both. A failed check stops it.
-- Normal push: `npm run push -- [name] "<message>"` puts the working tree, or a version saved under `refs/climb/`, on `staging` without touching your branch or files. The repository is public, so it leaves out `docs/hill-climb` and refuses private paths.
-- Go live: `npm run release` moves `main` to the newest commit of `staging`, `npm run release -- <commit>` to an older one. It refuses a commit whose checks have not passed.
-- After a push with a new version in `src/news.ts`, `node tools/releases.mjs` shows and `--for-real` makes its tag and release page, where "View release" in the game leads.
-- To go back, revert the commit on `staging` and release that. `npx wrangler rollback` is quicker, but cannot go back to before 22 December 2026, when the log store was added.
-- `public/playlog.js` sends each device's graphics card, stops and errors to `/log`, and `src/diary.ts` adds the story of each match. `LOG_KEY=... npm run logs` shows the visits, `npm run logs -- matches` the matches, `-- match <number>` one match with its map, `-- week` the sums, `-- giveups` where people give up (from the screens in `src/where.ts`). `--build`, `--phones` and `--computers` take only some visits. Never put a name, a room code, anything typed or somebody else's hidden role into a line. Anybody can send there, so `deploy/worker.js` limits it and `deploy/clean.js` lists every field it takes: a new field goes there too. `node tools/flood.mjs` attacks a copy on your own machine.
+- Nowhere yet. It has no address, and putting it on one needs Alex's OK. `.github/workflows/check.yml` only checks.
+- The live game is https://github.com/alexandros-lekkas/hungry-totem and is released from there. Never deploy to its addresses from here: the remote `hungry-totem` is for fetching only.
+- Take over its fixes with `git fetch hungry-totem` and `git cherry-pick` or `git merge hungry-totem/main`, and leave its deploy files out.

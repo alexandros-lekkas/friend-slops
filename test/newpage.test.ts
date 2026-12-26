@@ -28,7 +28,7 @@ describe('a friend with another version', () => {
   };
 
   it('can be met at all: a new number here would leave every open page alone in a room of its own, without a word', () => {
-    expect(APP).toBe('hungry-totem.aflekkas.com/15');
+    expect(APP).toBe('friend-slop-collection/1');
   });
   it('stays in the room, and is in as soon as the host has the new page', () => {
     const net = new FakeNet();

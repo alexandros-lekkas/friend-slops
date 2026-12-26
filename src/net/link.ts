@@ -57,7 +57,7 @@ export const RELAYS = [
  * Pages with another name never meet. So leave it when the game changes: `BUILD` keeps other versions out of a match already, and
  * then the old page hears of it and gets the new one. Raise the number only when `hello`, `old` or the proof change shape.
  */
-export const APP = 'hungry-totem.aflekkas.com/15';
+export const APP = 'friend-slop-collection/1';
 
 /** Bigger than any honest message. */
 const MOST_BYTES = 32768;
