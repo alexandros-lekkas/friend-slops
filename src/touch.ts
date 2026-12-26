@@ -22,17 +22,10 @@ import { useOf } from './sim/uses';
 import { CONFESS_TIME, listener } from './sim/weight';
 import { SIGN_NAMES, icon as sign, type IconName } from './ui';
 
-/** What the thumbs can do to the game. */
-export interface Hands {
-  readonly active: boolean;
-  yaw: number;
-  sense: number;
-  tilt(by: number): void;
-  press(key: string): void;
-  lift(key: string): void;
-  unlock(): void;
-}
+import type { Controls } from './input';
 
+/** What the thumbs can do to the game. */
+export type Hands = Pick<Controls, 'active' | 'yaw' | 'sense' | 'tilt' | 'press' | 'lift' | 'unlock'>;
 const SWING = 1.1;
 
 interface Deed {
@@ -73,26 +66,25 @@ const plain = (key: string, picture: string, name: string): Deed => ({ key, pict
 const NO_ZOOM = { passive: false } as const;
 
 export class Touch {
-  private thumb: Thumb;
+  private box = Object.assign(document.createElement('div'), { id: 'thumbs', innerHTML: '<div class="stick"><i></i></div>' });
+  private thumb = new Thumb(this.box.firstElementChild as HTMLElement);
   get stick() { return this.thumb.stick; }
-  private box = document.createElement('div');
-  private base: HTMLElement;
   private haunt = 'ghost';
   private ghostWait = 0;
   /** My voice goes out of the walkie-talkie right now (voice.ts). Held but muted, it does not. */
   onAir = false;
-  private act: HTMLButtonElement;
-  private jump: HTMLButtonElement;
-  private toss: HTMLButtonElement;
-  private trick: HTMLButtonElement;
-  private lamp: HTMLButtonElement;
-  private pocket: HTMLButtonElement;
-  private pause: HTMLButtonElement;
+  private deeds = new Map<HTMLElement, Deed | undefined>();
+  private act = this.button('act');
+  private jump = this.button('jump', plain('Space', 'jump', 'Jump'));
+  private toss = this.button('toss');
+  private trick = this.button('trick');
+  private pocket = this.button('pocket');
+  private lamp = this.button('lamp', plain('KeyL', 'lantern', 'Lantern'));
+  private pause = this.button('stop', plain('Escape', 'pause', 'Pause'));
   /** A finger that shows how, one for each half of the screen. */
   private how = (['move', 'look'] as const).map((what) => Object.assign(document.createElement('div'), { className: `how ${what}`, hidden: true, innerHTML: `${sign('finger')}<b>${what === 'move' ? 'Walk' : 'Look'}</b>` }));
   private now = document.createElement('div');
   private taught = '';
-  private deeds = new Map<HTMLElement, Deed | undefined>();
   private pressed = new Map<HTMLElement, Deed>();
   private gripping = false;
   private gripFrom = 0;
@@ -111,31 +103,22 @@ export class Touch {
   private small = false;
   private last?: { hp: number; status: string; snared: boolean; hurt: number; hold: number; engine: number };
 
+  private button(name: string, deed?: Deed): HTMLButtonElement {
+    const b = Object.assign(document.createElement('button'), { className: name, innerHTML: `<span>${deed?.picture ?? ''}</span>`, tabIndex: -1, hidden: name !== 'stop' && name !== 'jump' });
+    if (deed) {
+      this.deeds.set(b, deed);
+      b.ariaLabel = deed.name;
+      b.dataset.key = deed.key;
+    }
+    if (name !== 'stop') b.addEventListener('pointerdown', e => this.push(b, e));
+    this.box.append(b);
+    return b;
+  }
+
   constructor(private canvas: HTMLElement, private hands: Hands) {
-    this.box.id = 'thumbs';
-    this.box.innerHTML = '<div class="stick"><i></i></div>';
-    this.base = this.box.firstElementChild as HTMLElement;
-    this.thumb = new Thumb(this.base);
-    const add = (name: string, picture = '', label = '') => {
-      const b = Object.assign(document.createElement('button'), { className: name, innerHTML: `<span>${picture && icon(picture)}</span>`, tabIndex: -1, hidden: name !== 'stop' });
-      if (label) b.ariaLabel = label;
-      this.box.append(b);
-      return b;
-    };
-    this.act = add('act');
-    this.jump = add('jump', 'jump', 'Jump');
-    this.toss = add('toss');
-    this.trick = add('trick');
-    this.pocket = add('pocket');
-    this.lamp = add('lamp', 'lantern', 'Lantern');
-    this.pause = add('stop', 'pause', 'Pause');
-    this.deeds.set(this.jump, plain('Space', 'jump', 'Jump')).set(this.lamp, plain('KeyL', 'lantern', 'Lantern'));
-    this.jump.dataset.key = 'Space';
-    this.lamp.dataset.key = 'KeyL';
     this.now.hidden = true;
     this.box.append(...this.how, this.now);
     document.getElementById('hud')!.append(this.box);
-    for (const b of [this.act, this.jump, this.toss, this.trick, this.lamp, this.pocket]) b.addEventListener('pointerdown', (e) => this.push(b, e));
     // A look around may begin there.
     this.pause.addEventListener('pointerdown', (e) => { if (this.hands.active) this.thumb.aim(e, 9); });
     this.pause.addEventListener('pointerup', (e) => {
@@ -259,10 +242,7 @@ export class Touch {
   // --- Fingers -------------------------------------------------------------------------------
 
   private leave(e: PointerEvent, meant: boolean): void {
-    if (this.small && meant && this.playing) {
-      this.fill();
-      this.small = false;
-    }
+    if (this.small && meant && this.playing) { this.fill(); this.small = false; }
     this.thumb.release(e.pointerId);
     for (const [b, deed] of this.pressed) {
       if (Number(b.dataset.finger) !== e.pointerId) continue;
@@ -413,16 +393,14 @@ export class Touch {
     this.lamp.classList.toggle('on', p.lantern);
     const aside = up && mayAct && atWorks(p, this.aside ? 2.5 : 2.1);
     if (aside !== this.aside) this.box.classList.toggle('aside', (this.aside = aside));
-    hide(this.base, p.hiding >= 0 || p.status === 'escaped');
+    const { base } = this.thumb;
+    hide(base, p.hiding >= 0 || p.status === 'escaped');
     // Like holding Shift, keep asking while tired. movePlayer decides when breath is back.
     this.thumb.mayRun = up && !lies && !aside && !masked(p);
-    if (!this.thumb.mayRun && this.stick.run) {
-      this.stick.run = false;
-      this.base.classList.remove('run');
-    }
-    this.base.classList.toggle('spent', p.tired);
+    if (!this.thumb.mayRun && this.stick.run) base.classList.toggle('run', this.stick.run = false);
+    base.classList.toggle('spent', p.tired);
     // Red before it runs out, not only after.
-    this.base.classList.toggle('tired', p.tired || p.stamina < 30);
+    base.classList.toggle('tired', p.tired || p.stamina < 30);
     this.box.style.setProperty('--left', `${Math.round(p.stamina)}%`);
   }
 
@@ -486,10 +464,9 @@ export class Touch {
       // The thing itself is the bigger picture when it is about taking it.
       const [big, small] = pictured(offer);
       const key = offer.key === 'hit' ? 'Click' : offer.key === 'grab' ? 'KeyQ' : offer.key === 'Space' ? 'Space' : `Key${offer.key}`;
-      // The hands stay shut by themselves here, so a tap is enough to grab.
-      // Nothing to press now: plain wood, and the ring runs by itself.
-      if (goes) return { key, picture: icon(big) + (small ? `<em>${icon(small)}</em>` : ''), name: text, tone: 'plain', hold: true, share, lesson: lessonOf(offer), word: wordOf(offer) };
-      return { key, lesson: lessonOf(offer), word: wordOf(offer), picture: icon(big) + (small ? `<em>${icon(small)}</em>` : ''), name: text, tone: 'gold', hold: hold && key !== 'KeyQ', share };
+      // Grabbing takes only a tap. When the ring runs by itself the button stays plain.
+      const picture = icon(big) + (small ? `<em>${icon(small)}</em>` : '');
+      return { key, lesson: lessonOf(offer), word: wordOf(offer), picture, name: text, tone: goes ? 'plain' : 'gold', hold: goes || (hold && key !== 'KeyQ'), share };
     }
     if (p.status === 'ghost') {
       // He lies there already: a shout is lost on him, so nothing shines.
