@@ -24,7 +24,7 @@ export function panel(): Panel {
       };
       [5, 4, 3, 2, 1].forEach((i) => line(i, `${TRIPLES[i]}×`));
       table.append(el('div', `two${r && triple < 0 && slotsPay(r) ? ' hit' : ''}`, `Pair ${PAIR}×`));
-      line(0, 'Ouch', 'skull');
+      line(0, '×3 = KO', 'skull');
       body.push(table);
       lever.s = p.at;
       const spin = place1('Spin');

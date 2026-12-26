@@ -37,3 +37,11 @@
   .nets { font-size: 14px; gap: 2px 10px; }
   .recent { left: 104px; right: 54px; }
 }
+#panel[data-kind=roulette] .deck .prompt { filter: none; color: #ffe3a2; background: none; border: 0; box-shadow: none; font-size: 16px; }
+#panel[data-kind=roulette] .deck .left { flex: 1; }
+#panel[data-kind=roulette] .deck .mid { justify-content: center; }
+@media (max-width: 375px) {
+  .deck { grid-template-columns: 1fr 105px; }
+  #panel .deck .main { width: 105px; padding: 4px; }
+  #panel[data-kind=roulette] .deck .prompt { font-size: 14px; }
+}

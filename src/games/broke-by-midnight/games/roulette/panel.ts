@@ -105,7 +105,7 @@ export function panel(): Panel {
         if (t.phase === 'done') {
           left.append(landed(t.result[0]));
           mid.append(nets(w, t.bets));
-          if (last.length && mine.length) main('Repeat', !again, () => { again = true; ui.act({ k: 'again' }); });
+          if (last.length && mine.length) main('Repeat', !again && sum(last) <= top && w.phase !== 'last', () => { again = true; ui.act({ k: 'again' }); });
           return;
         }
         left.classList.add('mine-now');
@@ -120,13 +120,18 @@ export function panel(): Panel {
         again = false;
         if (open && !mine.length && sum(last) <= top) queueMicrotask(() => send(last));
       }
-      if (!open) return board.close();
+      if (!open && (!mine.length || w.phase === 'last')) {
+        board.close();
+        if (w.phase !== 'last') left.append(el('span', 'closed', 'No cash'));
+        return;
+      }
       ui.live.push((w) => {
         now = { ui, w, p: w.players[p.id], t: w.tables[p.at], mine: w.tables[p.at].bets.filter((b) => b.p === p.id) };
         board.ready = performance.now();
         board.frame();
       });
-      left.append(ui.stakes(w));
+      if (top) left.append(ui.stakes(w));
+      else left.append(el('div', 'money', `Bet ${money(sum(mine.map((b) => [b.pick, b.amt])))}`));
       const held = mine.map((b): Stake => [b.pick, b.amt]);
       const tool = (text: string, on: boolean, does: () => void, name = text) => {
         const b = button(text, 'tool', does);
@@ -139,9 +144,15 @@ export function panel(): Panel {
       else tool('Repeat', sum(last) <= top, () => send(last));
       tool('Clear', mine.length > 0, () => { done = []; ui.act({ k: 'back' }); });
       const spin = main('', mine.length > 0 && !mine.every((b) => b.stood), roll), time = el('b');
-      spin.append(el('span', '', 'Spin'), time, ...[...new Set(t.bets.filter((b) => b.stood).map((b) => b.p))].map((id) => who(w, id)));
+      const first = !mine.length;
+      spin.append(el('span', '', first ? 'Tap the felt' : 'Spin'), time);
+      if (first) spin.classList.add('prompt');
       ui.live.push((w) => {
         const q = w.tables[p.at];
+        if (!first && !mine.every((b) => b.stood)) {
+          spin.disabled = w.players.some((o) => o.here && o.at === p.at && o.cash && !q.bets.some((b) => b.p === o.id));
+          spin.firstElementChild!.textContent = spin.disabled ? 'Waiting' : 'Spin';
+        }
         time.textContent = q.phase === 'count' ? String(Math.max(0, Math.ceil(q.until - w.clock))) : '';
       });
     },
