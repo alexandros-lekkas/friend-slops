@@ -1,11 +1,12 @@
 import { type Luck, type TableRules } from '../types';
 
+/** Fair odds rounded down to hundredths, so backing every horse cannot guarantee a profit. */
 export const HORSES = [
-  { name: 'Tax Return', color: 0xd9d2c4, chance: 0.34, pay: 3 },
-  { name: 'Second Mortgage', color: 0x9a5a2c, chance: 0.26, pay: 4 },
+  { name: 'Tax Return', color: 0xd9d2c4, chance: 0.34, pay: 2.94 },
+  { name: 'Second Mortgage', color: 0x9a5a2c, chance: 0.26, pay: 3.84 },
   { name: 'My Ex', color: 0x2c2a30, chance: 0.2, pay: 5 },
-  { name: 'Rent Money', color: 0x7d7f86, chance: 0.12, pay: 9 },
-  { name: 'Gary', color: 0xc9a36a, chance: 0.08, pay: 13 },
+  { name: 'Rent Money', color: 0x7d7f86, chance: 0.12, pay: 8.33 },
+  { name: 'Gary', color: 0xc9a36a, chance: 0.08, pay: 12.5 },
 ];
 export const RACE = 8;
 export function winningHorse(luck: Luck): number {
