@@ -366,16 +366,23 @@ export class Finale {
     const now = hypot(cx, cz) < 1.5 ? p.yaw : atan2(cx, cz);
     const traitor = !this.off && rest.some((a) => a.p.role === 'traitor');
     const many = rest.length - 1 - +traitor;
+    // All 24 angles and every sight line stay within ten metres of the killer.
+    // Keep the original order, including the fire, when adding up the penalties.
+    const nearby = (o: { x: number; z: number }) => (o.x - p.x) ** 2 + (o.z - p.z) ** 2 <= 100;
+    props = props.filter(nearby);
+    const decor = [CAMP, ...DECOR.filter(nearby)];
+    const obstacles = SOLIDS.filter((o) => o.y1 >= p.y + 0.2 && o.y0 <= p.y + 1 && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 <= 90);
+    const near = SOLIDS.filter((o) => hypot(o.x - p.x, o.z - p.z) < 7 + max(o.r, o.hx, o.hz));
     // The shortest swing of the camera, where nothing stands in the way.
     const ways = Array.from({ length: 24 }, (_, i) => now + (i / 24) * Math.PI * 2)
-      .map((a) => ({ a, score: this.open(p, a, props) - (hypot(cx, cz) < 13 ? Math.abs(turnBy(now, a)) * 1.3 : 0) })).sort((q, r) => r.score - q.score);
+      .map((a) => ({ a, score: this.open(p, a, props, obstacles, decor) - (hypot(cx, cz) < 13 ? Math.abs(turnBy(now, a)) * 1.3 : 0) })).sort((q, r) => r.score - q.score);
     // And where everybody can be seen. Hidden people only make it worse, so the first that beats all the rest will do.
-    let found = this.places(p, ways[0].a, props, traitor, many);
+    let found = this.places(p, ways[0].a, props, traitor, many, near);
     let best = ways[0].score - found.lost * 9;
     this.side = ways[0].a;
     for (const { a, score } of ways.slice(1)) {
       if (score <= best) break;
-      const other = this.places(p, a, props, traitor, many);
+      const other = this.places(p, a, props, traitor, many, near);
       if (score - other.lost * 9 > best) [best, this.side, found] = [score - other.lost * 9, a, other];
     }
     const { sold, free, spot } = found;
@@ -426,7 +433,7 @@ export class Finale {
   }
 
   /** Who could stand where, seen from this side, and how many would be hidden. */
-  private places(p: Player, side: number, props: World['props'], traitor: boolean, many: number): { sold: Place; free: Place[]; lost: number; spot: (right: number, near: number) => { x: number; z: number } } {
+  private places(p: Player, side: number, props: World['props'], traitor: boolean, many: number, near: typeof SOLIDS): { sold: Place; free: Place[]; lost: number; spot: (right: number, near: number) => { x: number; z: number } } {
     const [s, c] = [sin(side), cos(side)];
     // To the right as the camera sees it, and towards it.
     const spot = (right: number, near: number) => ({ x: p.x + c * right + s * near, z: p.z - s * right + c * near });
@@ -436,13 +443,12 @@ export class Finale {
     const across = ([right, near]: readonly number[]) => (right * AWAY) / (AWAY - near);
     // The traitor stands beside him, not in a log.
     const beside: Place[] = tall ? [[-1.1, 0.7, 0], [-1.25, 0, 0], [-0.95, 1.4, 0], [1.1, 0.7, 0]] : [[-1.4, 0.45, 0], [-1.7, -0.2, 0], [-1.3, 1.2, 0], [-2.2, 0.3, 0], [1.5, 0.4, 0]];
-    const wood = [...props, ...SOLIDS.filter((o) => o.y1 > p.y + 0.15 && o.y0 < p.y + 1.5 && hypot(o.hx, o.hz) < 3 && hypot(o.x - p.x, o.z - p.z) < 6)];
+    const wood = [...props, ...near.filter((o) => o.y1 > p.y + 0.15 && o.y0 < p.y + 1.5 && hypot(o.hx, o.hz) < 3 && hypot(o.x - p.x, o.z - p.z) < 6)];
     const walks = (q: { x: number; z: number }) => Math.abs(floorAt(q.x, q.z, p.y + 0.3, 0.3).y - p.y) < 0.9;
     const stands = traitor ? beside.find((b) => { const q = spot(b[0], b[1]); return walks(q) && !wood.some((o) => hypot(o.x - q.x, o.z - q.z) < 1.1) && this.sees(eye, q, floorAt(q.x, q.z, p.y + 0.3, 0.3).y, props); }) : undefined;
     const sold = stands ?? beside[0];
     const taken: Place[] = traitor ? [sold] : [];
     const places = this.off ? (tall ? HUDDLE : LINE) : tall ? STACK : ROUND;
-    const near = SOLIDS.filter((o) => hypot(o.x - p.x, o.z - p.z) < 7 + max(o.r, o.hx, o.hz));
     // Nobody in the fire or behind it, in a log, or behind anything or anybody else.
     const fits = (r: Place, room: number): boolean => {
       const [right, toward, up] = r;
@@ -499,7 +505,7 @@ export class Finale {
   }
 
   /** How free the view from here towards a direction is. */
-  private open(p: Player, a: number, props: World['props']): number {
+  private open(p: Player, a: number, props: World['props'], obstacles: typeof SOLIDS, decor: { x: number; z: number }[]): number {
     const [s, c] = [sin(a), cos(a)];
     let score = 0;
     for (let d = 1; d < AWAY + 1; d += 0.5) {
@@ -509,9 +515,8 @@ export class Finale {
       score -= Math.abs(land - p.y) * 0.08;
     }
     // Logs and stones right in front of the camera, or where people should be.
-    for (const o of SOLIDS) {
+    for (const o of obstacles) {
       const [dx, dz] = [o.x - p.x, o.z - p.z];
-      if (o.y1 < p.y + 0.2 || o.y0 > p.y + 1 || dx * dx + dz * dz > 90) continue;
       const [along, aside] = [dx * s + dz * c, Math.abs(dx * c - dz * s)];
       if (along > 0.4 && along < AWAY + 1 && aside < 1.2 + max(o.r, o.hx, o.hz)) score -= 2;
     }
@@ -521,7 +526,7 @@ export class Finale {
       if (along > 0.6 && along < AWAY + 1.5) score -= 8 * min(1, max(0, (3 - aside) / 1.2));
     }
     // A fire in front of them hides half of them.
-    for (const o of [CAMP, ...DECOR]) {
+    for (const o of decor) {
       const [dx, dz] = [o.x - p.x, o.z - p.z];
       const along = dx * s + dz * c;
       if (along > 0.6 && along < AWAY + 1 && Math.abs(dx * c - dz * s) < (o === CAMP ? 2.6 : 0.9) + along * 0.12) score -= o === CAMP ? 6 : 1.1;
