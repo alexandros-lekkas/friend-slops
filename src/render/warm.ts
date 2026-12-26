@@ -91,14 +91,14 @@ async function between(gl: WebGL2RenderingContext, alive: () => boolean): Promis
 interface Has {
   /** What all its shaders depend on. */
   under: string;
-  shaders: Set<string>;
-  shapes: WeakMap<THREE.BufferGeometry, Set<string>>;
+  shaders: WeakMap<THREE.Material, Map<string, number>>;
+  shapes: WeakMap<THREE.BufferGeometry, WeakMap<object, string>>;
 }
 let has = new WeakMap<THREE.Scene, Has>();
 const watched = new WeakSet<THREE.BufferGeometry | THREE.WebGLRenderer>();
 function hasOf(renderer: THREE.WebGLRenderer, scene: THREE.Scene, under: string): Has {
   let it = has.get(scene);
-  if (it?.under !== under) has.set(scene, (it = { under, shaders: new Set(), shapes: new WeakMap() }));
+  if (it?.under !== under) has.set(scene, (it = { under, shaders: new WeakMap(), shapes: new WeakMap() }));
   if (!watched.has(renderer)) {
     watched.add(renderer);
     renderer.domElement.addEventListener('webglcontextlost', () => void (has = new WeakMap()));
@@ -106,6 +106,17 @@ function hasOf(renderer: THREE.WebGLRenderer, scene: THREE.Scene, under: string)
   return it!;
 }
 
+// A scene lasts the whole evening. Its old materials and instances do not.
+function seen(had: Has, material: THREE.Material, kind: string): boolean {
+  let kinds = had.shaders.get(material);
+  if (!kinds) had.shaders.set(material, (kinds = new Map()));
+  if (kinds.get(kind) === material.version) return true;
+  kinds.set(kind, material.version);
+  return false;
+}
+
+const ownShape = (o: Drawn) => (o as THREE.InstancedMesh).isInstancedMesh || (o as THREE.SkinnedMesh).isSkinnedMesh;
+const lookOf = (o: Drawn) => Array.isArray(o.material) ? o.material.map((m) => m.uuid).join() : o.material.uuid;
 const materials = (o: Drawn): THREE.Material[] => (Array.isArray(o.material) ? o.material : [o.material]);
 /** What decides, besides the material, which shader an object gets. */
 function build(o: Drawn): string {
@@ -185,13 +196,10 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   // The shadows are drawn without a scene, so without mist, but with as many lights.
   const dark = { isScene: true, fog: null, environment: null, traverseVisible: (f: (o: THREE.Object3D) => void) => lights.forEach(f) } as unknown as THREE.Scene;
   const had = hasOf(renderer, scene, [lights.map((l) => `${l.type}${l.castShadow}`), renderer.shadowMap.type, renderer.shadowMap.enabled, renderer.toneMapping, !!scene.fog, !!scene.environment, target?.texture.type, target?.samples].join());
-  const { shaders: seen } = had;
   for (const o of all) {
     const kind = build(o);
     for (const m of materials(o)) {
-      const key = `${m.uuid} ${m.version} ${kind}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (seen(had, m, kind)) continue;
       renderer.setRenderTarget(target ?? null);
       renderer.compile(only([Object.create(o, { material: { value: m } }) as Drawn]), camera, scene);
       renderer.setRenderTarget(null);
@@ -199,9 +207,7 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       if (!alive()) return;
       if (!o.castShadow) continue;
       const depth = shadowOf(o, m);
-      const other = `${depth.uuid} ${kind}`;
-      if (seen.has(other)) continue;
-      seen.add(other);
+      if (seen(had, depth, 'shadow ' + kind)) continue;
       renderer.setRenderTarget(target ?? null);
       renderer.compile(only([Object.create(o, { material: { value: depth } }) as Drawn]), camera, dark);
       renderer.setRenderTarget(null);
@@ -249,11 +255,11 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const first: Drawn[] = [];
   const rest: Drawn[] = [];
   for (const o of all) {
-    const look = materials(o).map((m) => m.uuid).join();
-    const own = (o as THREE.InstancedMesh).isInstancedMesh || (o as THREE.SkinnedMesh).isSkinnedMesh ? o.uuid : '';
-    if (once.has(`${o.geometry.uuid} ${look} ${own}`)) continue;
-    once.add(`${o.geometry.uuid} ${look} ${own}`);
-    if (had.shapes.get(o.geometry)?.has(`${look} ${own}`)) continue;
+    const look = lookOf(o), own = ownShape(o);
+    const key = `${o.geometry.uuid} ${look} ${own ? o.uuid : ''}`;
+    if (once.has(key)) continue;
+    once.add(key);
+    if (had.shapes.get(o.geometry)?.get(own ? o : o.material) === look) continue;
     const kind = `${look} ${build(o)}`;
     (kinds.has(kind) ? rest : first).push(o);
     kinds.add(kind);
@@ -300,9 +306,8 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     for (const o of batch) {
       const { geometry } = o;
       let looks = had.shapes.get(geometry);
-      if (!looks) had.shapes.set(geometry, (looks = new Set()));
-      const own = (o as THREE.InstancedMesh).isInstancedMesh || (o as THREE.SkinnedMesh).isSkinnedMesh ? o.uuid : '';
-      looks.add(`${materials(o).map((m) => m.uuid).join()} ${own}`);
+      if (!looks) had.shapes.set(geometry, (looks = new WeakMap()));
+      looks.set(ownShape(o) ? o : o.material, lookOf(o));
       if (watched.has(geometry)) continue;
       watched.add(geometry);
       // Taken off the card, for simpler triangles or for good.
