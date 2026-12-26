@@ -1,4 +1,4 @@
-/** The islands beyond the lagoon. At this distance even the widest frond is only a
+/** The islands beyond the lagoon. At this distance even a whole bough is only a
  * pixel or two. Paint the tree line on a cylinder, once, in layers of warm mist. */
 import * as THREE from 'three';
 import { PLAIN } from '../render/surface';
@@ -15,28 +15,6 @@ export function horizon() {
   c.fillStyle = sky;
   c.fillRect(0, 0, 4096, 1024);
 
-  const palm = (x: number, y: number, h: number, seed: number) => {
-    c.save();
-    c.translate(x, y);
-    c.scale(h / 100, h / 100);
-    c.rotate(luck(seed) * 0.6 - 0.3);
-    c.beginPath();
-    c.moveTo(-2, 0);
-    c.quadraticCurveTo(-3, -64, 10, -95);
-    c.lineTo(13, -95);
-    c.quadraticCurveTo(3, -59, 5, 0);
-    c.fill();
-    c.translate(11, -94);
-    for (let j = 0; j < 11; j++) {
-      const a = j * 2.4, dx = Math.sin(a) * (37 + luck(seed + j) * 16), dy = Math.cos(a) * 18 + j * 1.8;
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.quadraticCurveTo(dx * 0.6, dy - 39, dx, dy + 17);
-      c.quadraticCurveTo(dx * 0.6, dy - 14, 0, 6);
-      c.fill();
-    }
-    c.restore();
-  };
   const arc = (x: number, y: number, r: number) => {
     c.beginPath();
     c.arc(x, y, r, 0, TAU);
@@ -53,10 +31,10 @@ export function horizon() {
       arc(px, py, r);
     }
   }
-  for (const [i, tone] of ['#83a3a2', '#728d87', '#496d63', '#334e48'].entries()) {
+  for (const [i, tone] of ['#699bb3', '#557f91', '#497564', '#435d39'].entries()) {
     const hill = (x: number) => {
       const a = x * TAU / 4096;
-      return 373 + i * 52 + 39 * Math.cos(a * 3 + i * 0.4) + 32 * Math.sin(a * 9 + i * 7) + 16 * Math.sin(a * 18 - i)
+      return 391 + i * 46 + 39 * Math.cos(a * 3 + i * 0.4) + 32 * Math.sin(a * 9 + i * 7) + 16 * Math.sin(a * 18 - i)
         + 37 * Math.max(0, -Math.cos(a)) ** 7;
     };
     c.fillStyle = tone;
@@ -68,14 +46,20 @@ export function horizon() {
     for (let x = 0; x < 4096; x += 4) {
       const y = hill(x), r = (7 + i * 3) * (0.45 + luck(x + 16));
       c.fillStyle = tone;
-      if (luck(x + i) > 0.959) palm(x, y, 42 + (34 + i * 17) * luck(x + 31), x);
+      if (luck(x + i) > 0.87) {
+        const h = 1.64 * r;
+        for (let k = -1; k < 2; k++) arc(x + k * r, y - h + Math.abs(k) * r * 0.58, r * 1.08);
+        arc(x, y - h * 0.3, r * 1.24);
+      }
       arc(x, y + 3, r);
+      c.fillStyle = '#b7c38524';
+      for (let j = 0; j < 5; j++) arc(x + j - 3, y - 0.78 * r + 5 * luck(j + x), 1.2 + 2.6 * luck(j * 7 + x));
       c.fillStyle = '#d4c68620';
       arc(x - r * 0.33, y - r * 0.58, r * 0.41);
     }
     const mist = c.createLinearGradient(0, 310 + i * 36, 0, 670);
     mist.addColorStop(0, '#c3d6e400');
-    mist.addColorStop(1, '#b8d5df');
+    mist.addColorStop(1, '#9fc4d2');
     c.fillStyle = mist;
     c.fillRect(0, 0, 4096, 740);
   }

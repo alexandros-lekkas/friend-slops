@@ -5,11 +5,12 @@ import { shapeOf } from '../render/land';
 import { LIVING, WOOD_X } from '../render/patterns';
 import { slim, thrifty } from '../render/thrift';
 import { breathe } from '../render/warm';
+import { woods } from './oak';
 import { grove, island } from './garden';
 import { lintel, midnight, temple } from './gates';
 import { horizon } from './horizon';
 import { camp, crossings, falls, lagoon, spray } from './lagoon';
-import { FLOOR, GATES, HULL, LEVEL, PALMS, RADIUS, TORCHES, along, ground, land, soil } from './layout';
+import { FLOOR, GATES, HULL, LEVEL, TREES, RADIUS, TORCHES, along, ground, land, soil } from './layout';
 import type { Playground } from './toys';
 import { lookout } from './lookout';
 
@@ -27,7 +28,7 @@ function prop(kind: 'rowboat' | 'torch') {
 
 /** Hang a plank from the oak just beside the path in. Both ropes turn at the bough. */
 function swing(root: THREE.Group): Playground['swing'] {
-  const [x, trunk] = PALMS[1], z = trunk - 2.45, y = ground(x, z) + 0.49;
+  const [x, trunk] = TREES[1], z = trunk - 2.45, y = ground(x, z) + 0.49;
   const length = 3.08, yaw = -Math.PI / 2;
   const oak = new Clay(37), seat = new Clay(53);
   oak.tube([[2.45, -1.26, 0], [1.73, -0.37, 0], [0.83, 0, 0], [-0.73, 0, 0], [-1.44, 0.39, 0.1]],
@@ -60,7 +61,7 @@ export type Built = Awaited<ReturnType<typeof build>>;
 /** Let the page draw and answer taps between jobs, including on the way to a match. */
 export async function build() {
   const root = new THREE.Group();
-  for (const make of [island, lagoon, falls, spray, horizon, midnight, lintel, crossings, camp]) {
+  for (const make of [island, lagoon, falls, spray, horizon, midnight, woods, lintel, crossings, camp]) {
     root.add(make());
     await breathe();
   }
@@ -69,11 +70,11 @@ export async function build() {
   const toys: Playground = {
     floor: { x: 0, z: 0, radius: FLOOR }, flowers, press, height: ground, soil, swing: swing(root),
     gates: GATES.map(({ turn, game }, i) => {
-      // The stone lintel and the villa's outer posts, just below the cards.
+      // The stone lintel and the brass hooks under the casino marquee.
       const shrine = game === 'hungry-totem';
       function knot(side: number) {
-        const [x, z] = along(turn, shrine ? 16.02 : RADIUS - 2.36, side * (shrine ? 3.63 : 5.84));
-        return { x, y: LEVEL + (shrine ? 4.18 : 3.35), z };
+        const [x, z] = along(turn, shrine ? 16.02 : RADIUS - 2.82, side * (shrine ? 3.63 : 2.81));
+        return { x, y: LEVEL + (shrine ? 4.18 : 3.23), z };
       }
       return { room: i + 1, a: knot(-1), b: knot(1) };
     }),
