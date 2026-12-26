@@ -18,29 +18,41 @@ function traffic(x: number, z: number) {
   const turn = GATES[1].turn;
   const casino = abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
   const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
-  return fade((2.1 - min(casino, trail) + 0.21 * sin(x * 3 + z)) / 1.45);
+  return fade((2.28 - min(casino, trail) + 0.21 * sin(x * 3 + z)) / 1.45);
 }
 
 export function island() {
   const steps = PLAIN ? 68 : 104;
   const g = new THREE.PlaneGeometry(58, 58, steps, steps).rotateX(-Math.PI / 2);
   const p = g.getAttribute('position'), color = new Float32Array(p.count * 4), soil = new Float32Array(p.count * 4);
-  const grass = new THREE.Color('#838140'), deep = new THREE.Color('#36462a'), sand = new THREE.Color('#90734e'), wet = new THREE.Color('#534438');
+  const grass = new THREE.Color('#999851'), deep = new THREE.Color('#495c32'), sand = new THREE.Color('#a5855b'), wet = new THREE.Color('#534438');
   const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), h = land(x, z);
-    const patch = 0.37 + 0.21 * sin(x * 0.58 - z) + 0.24 * sin(x + z * 0.43) + 0.18 * rand(i);
-    const edge = fade((1.41 - inland(x, z) + patch * 1.01) / 1.27);
+    const patch = 0.27 + 0.21 * sin(x * 0.58 - z) + 0.24 * sin(x + z * 0.43) + 0.18 * rand(i);
+    const edge = fade((2.02 - inland(x, z) + patch * 1.01) / 1.27);
     const path = traffic(x, z) * (1 - edge) * (0.75 + 0.21 * patch);
     p.setY(i, h);
     c.copy(grass).lerp(deep, patch + 0.27 * fade((hypot(x, z) - 6) / 6)).lerp(sand, edge).lerp(wet, fade((0.49 - h) / 0.69));
-    color.set([c.r, c.g, c.b, GROUND + 0.19 * path], i * 4);
+    color.set([c.r, c.g, c.b, GROUND + 0.33 * path], i * 4);
     soil.set([path, edge, 0, 64], i * 4);
   }
   g.setAttribute('color', new THREE.BufferAttribute(color, 4));
   g.setAttribute('soil', new THREE.BufferAttribute(soil, 4));
   g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, rimmed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 0.03, { land: true }));
+  const material = rimmed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 0.03, { land: true });
+  const islandShader = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    islandShader.call(material, shader, renderer);
+    // Warm up the sun-baked paths and speckle the soil below the individual blades.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `
+      float speck = noise3(vRest * 17.) + 0.5 * noise3(vRest * 36.);
+      diffuseColor.rgb *= (0.72 + speck * 0.38) * mix(vec3(1.), vec3(1.7,1.31,1.08),vSoil.x);
+      #include <normal_fragment_begin>
+    `);
+  };
+  material.customProgramCacheKey = () => 'strand';
+  const mesh = new THREE.Mesh(g, material);
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -87,6 +99,20 @@ export async function grove(root: THREE.Group) {
   for (const [x, z] of TORCHES) bed(x + Math.sign(x) * 0.7, z, 0.93);
   for (const rock of ROCKS) add('fern', rock.x - 0.75 * rock.r, rock.z + 0.13, rock.r * 0.66, rock.top - 0.2);
 
+  // Roots and scree have spread down from the ledges to the water.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const x = -11.85 + side * (2.79 + rand(i) * 1.75), z = -6.84 - 0.58 * i;
+      const h = 0.48 + i * 0.63;
+      add('rock', x, z, 1.23 + rand(i + 1) * 0.45, h, 1.42);
+      add('fern', x - side * 0.66, z, 0.97, h + 1.02);
+      if (i % 3 === 0) add('flower', x - side * 0.48, z + 0.17, 0.79, h + 1.22);
+    }
+  }
+  for (const r of ROCKS.slice(0, 5)) {
+    add('rock', r.x - 0.32, r.z, r.r * 0.98, 0.05, r.top * 0.58);
+  }
+
   // The headlands continue round the far side of the water.
   for (let i = 0; i < 32; i++) {
     const a = i * Math.PI / 16, d = 22 + rand(i) * 4 + 8 * max(0, cos(a), -sin(a));
@@ -110,7 +136,7 @@ export async function grove(root: THREE.Group) {
   for (let i = 0; i < (PLAIN ? 740 : 1740); i++) {
     const x = rand(i + 23) * 30 - 11, z = rand(i + 4716) * 31 - 17, r = hypot(x, z);
     if (inland(x, z) < 3.4 || traffic(x, z) > rand(i - 88) * 0.78) continue;
-    if (r > 9.5 && abs(x) > 4 && i % 6 === 1) add(i % 18 === 1 ? 'flower' : 'fern', x, z, 0.42 + rand(i) * 0.52);
+    if (r > 9.5 && abs(x) > 4 && i % 6 === 1) add(i % 18 === 1 ? 'flower' : 'fern', x, z, 0.37 + rand(i) * 0.45);
     else add('blades', x, z, 0.39 + rand(i) * (r < 6 ? 0.21 : 0.67));
   }
   // Islands of soft turf follow the fork. More shoots grow in the shade and along the verge.
@@ -120,15 +146,15 @@ export async function grove(root: THREE.Group) {
     const scale = 0.56 + 0.43 * rand(i + 4);
     for (let j = 0; j < 5; j++) {
       const a = i + j * 2.4, u = x + sin(a) * j * 0.14, v = z + cos(a) * j * 0.14;
-      add('blades', u, v, scale * (1.13 - j * 0.08), land(u, v) - 0.016, 0.83);
+      add('blades', u, v, scale * (1.13 - j * 0.08), land(u, v) - 0.016, 0.64);
     }
   }
-  const visible: Array<(frustum: THREE.Frustum) => void> = [];
+  const visible: Array<(frustum: THREE.Frustum) => void> = [], eye = new THREE.Vector3();
   for (const [kind, matrices] of list) {
     const g = kind === 'blades' ? tuft(5, 2) : shapeOf(kind, hasFar(kind));
     if (kind === 'blades') {
       const tint = g.getAttribute('color');
-      for (let i = 0; i < tint.count; i++) tint.setXYZ(i, tint.getX(i) * 1.61, tint.getY(i) * 1.09, tint.getZ(i) * 0.56);
+      for (let i = 0; i < tint.count; i++) tint.setXYZ(i, tint.getX(i) * 2.1, tint.getY(i) * 1.57, tint.getZ(i) * 0.69);
     }
     slim(g);
     const mesh = new THREE.InstancedMesh(g, surface, matrices.length);
@@ -136,7 +162,7 @@ export async function grove(root: THREE.Group) {
     matrices.forEach((v, i) => mesh.setMatrixAt(i, v));
     mesh.castShadow = kind === 'palm' || kind === 'rock';
     mesh.receiveShadow = true;
-    mesh.onBeforeRender = () => draws(g, kind === 'boulder' || kind === 'jungle' ? 68 : PLAIN ? 24 : 15);
+    mesh.onBeforeRender = () => draws(g, kind === 'boulder' || kind === 'jungle' ? 68 : kind === 'rock' ? 33 : PLAIN ? 24 : 15);
     mesh.onBeforeShadow = () => shades(g);
     mesh.onAfterShadow = mesh.onAfterRender = () => whole(g);
     if (!mesh.castShadow) {
@@ -146,7 +172,11 @@ export async function grove(root: THREE.Group) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       visible.push((frustum) => {
         let n = 0;
-        for (let i = 0; i < matrices.length; i++) if (frustum.intersectsSphere(bounds[i])) mesh.setMatrixAt(n++, matrices[i]);
+        for (let i = 0; i < matrices.length; i++) {
+          if (!frustum.intersectsSphere(bounds[i])) continue;
+          if (kind === 'blades' && bounds[i].center.distanceToSquared(eye) > (PLAIN ? 132 : 310) && i % 4) continue;
+          mesh.setMatrixAt(n++, matrices[i]);
+        }
         mesh.count = n;
         mesh.instanceMatrix.needsUpdate = true;
       });
@@ -158,6 +188,7 @@ export async function grove(root: THREE.Group) {
   return (camera: THREE.Camera) => {
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld);
     frustum.setFromProjectionMatrix(vp);
+    root.worldToLocal(eye.copy(camera.position));
     for (const show of visible) show(frustum);
   };
 }

@@ -78,15 +78,20 @@ export function midnight() {
     for (let i = 0; i < 6; i++) c.blob([s * (5.5 + 0.24 * i), 3.9 - i * 0.11, 1], [0.59, 0.25, 0.62], { fine: 6 });
   }
   // A felt table, wall lamps, gilt frames and the chandelier beyond the velvet.
-  c.box([0, 1.77, -3.1], [3.66, 3.42, 0.26], { color: '#1e120c', pattern: PLASTER });
+  c.box([0, 1.77, -3.1], [3.66, 3.42, 0.26], { color: '#331715', pattern: PLASTER });
   c.lathe([0, 0, -2.25], [[0.59, 0], [0.31, 0.68], [1.32, 0.82], [1.37, 1.03], [0, 1.07]], 16, timber);
-  c.lathe([0, 1.05, -2.25], [[1.14, 0], [1.09, 0.04], [0, 0.04]], 16, { ...curtain, color: '#167450' });
+  c.lathe([0, 1.05, -2.25], [[1.14, 0], [1.09, 0.04], [0, 0.04]], 16, { ...curtain, color: '#23704d', pattern: GLOW });
   for (let i = 0; i < 7; i++) {
     const a = i * 2 * PI / 7;
     c.beam([0, 2.53, -1.7], [sin(a) * 0.69, 2.78, -1.7 + cos(a) * 0.69], 0.06, 0.06, brass);
     c.lamp([sin(a) * 0.69, 2.8, -1.7 + cos(a) * 0.69], 1.1);
   }
   c.tube([[0, 2.54, -1.7], [0, 3.9, -1.7]], 0.06, brass);
+  for (const s of [-1, 1]) {
+    for (const i of [1, 2, 3]) c.box([s * i * 0.43, 1.66, -2.95], [0.2, 0.47, 0.08], { ...lamp, color: '#b63e16' });
+    c.box([s * 1.32, 0.82, -0.16], [0.08, 1.52, 0.08], brass);
+    c.blob([s * 1.32, 1.61, -0.16], [0.13, 0.13, 0.13], lamp);
+  }
   clock(c);
   const villa = c.mesh(), [x, z] = along(GATES[1].turn, RADIUS - 1.36);
   villa.position.set(x, LEVEL, z);

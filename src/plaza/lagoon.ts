@@ -135,11 +135,11 @@ export function lagoon() {
       uniform float time;
       void main() {
         vec2 p = shore.xy;
-        float rip = texture(grains, vec3(p * vec2(1.7,5.1) + time * vec2(-0.3,1.), 0.54*time) / 32.).r;
-        float n = texture(grains, vec3(p * vec2(2.6,8.2) + vec2(time,rip), -0.32*time) / 32.).r;
+        float rip = texture(grains, vec3(p * vec2(2.4,6.1) + time * vec2(-0.3,1.), 0.54*time) / 32.).r;
+        float n = texture(grains, vec3(p * vec2(3.8,9.3) + vec2(time,rip), -0.32*time) / 32.).r;
         float edge = shore.z + 0.25 * sin(p.x * 2. + time) + 0.31 * (n - 0.4);
-        vec3 water = mix(vec3(0.105,0.42,0.33), vec3(0.012,0.12,0.16), smoothstep(0.,9.,edge));
-        water += vec3(.98,.87,.61) * (smoothstep(1.27,1.66,n + rip) + 0.45 * smoothstep(0.48,0.94,rip));
+        vec3 water = mix(vec3(0.086,0.36,0.285), vec3(0.012,0.12,0.16), smoothstep(0.,9.,edge));
+        water += vec3(.98,.87,.61) * (smoothstep(1.27,1.66,n + rip) + 0.24 * smoothstep(0.55,0.94,rip));
         water = mix(water, vec3(.72,.79,.64), (1. - smoothstep(.05,.23,abs(edge))) * n);
         water += vec3(.67,.78,.81) * smoothstep(2.9,0.2,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4))) * (0.32+n);
         water = mix(water,vec3(0.56,0.66,0.64),smoothstep(18.,46.,length(p)));
@@ -148,4 +148,33 @@ export function lagoon() {
         #include <colorspace_fragment>
       }`,
   }));
+}
+
+/** Individual drops catch the sun at the foot of the falls. */
+export function spray() {
+  const count = PLAIN ? 110 : 260;
+  const g = new THREE.BufferGeometry(), p = new Float32Array(count * 3);
+  for (let i = 0; i < p.length; i++) p[i] = rand(i + 100);
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const drops = new THREE.Points(g, new THREE.ShaderMaterial({
+    uniforms: { time: WIND }, depthWrite: false, transparent: true,
+    vertexShader: `
+      uniform float time;
+      varying float age;
+      void main() {
+        age = fract(position.x + time * (0.62 + 0.83 * position.z));
+        vec3 p = vec3((position.y-.5)*(3.1+age), 4. * age*(1.-age)*position.z, .83*age + sin(position.x*63.)*.36);
+        vec4 mv = modelViewMatrix * vec4(p,1.);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp((120.-78.*position.z)/-mv.z,1.,28.);
+      }`,
+    fragmentShader: `
+      varying float age;
+      void main() {
+        float a = 1.-smoothstep(.07,.5,length(gl_PointCoord-.5));
+        gl_FragColor = vec4(.96,.97,.94,a*(1.-age)*.73);
+      }`,
+  }));
+  drops.position.set(-11.85, 0.09, -5.57);
+  return drops;
 }

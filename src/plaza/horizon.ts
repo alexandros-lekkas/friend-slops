@@ -11,7 +11,7 @@ export function horizon() {
   canvas.height = canvas.width / 4;
   c.scale(canvas.width / 4096, canvas.width / 4096);
   const sky = c.createLinearGradient(0, 0, 0, 1024);
-  for (const [at, color] of [[0, '#719abc'], [0.36, '#a0bdc9'], [0.57, '#ffdfac'], [0.68, '#b9c9b9'], [1, '#b1c9d1']] as const) sky.addColorStop(at, color);
+  for (const [at, color] of [[0, '#5181b4'], [0.36, '#62a5d7'], [0.57, '#c3e3ed'], [0.68, '#b9c9b9'], [1, '#b1c9d1']] as const) sky.addColorStop(at, color);
   c.fillStyle = sky;
   c.fillRect(0, 0, 4096, 1024);
 
@@ -42,11 +42,22 @@ export function horizon() {
     c.arc(x, y, r, 0, TAU);
     c.fill();
   };
+  for (let i = 0; i < 13; i++) {
+    const x = 132 + i * 300, y = 120 + 220 * luck(i);
+    for (let k = 0; k < 17; k++) {
+      const px = x + (luck(i * 30 + k) - 0.5) * 274, py = y + 38 * luck(128 + k), r = 28 + 58 * luck(i - k);
+      const haze = c.createRadialGradient(px, py, 1, px, py, r);
+      haze.addColorStop(0, '#fff5db52');
+      haze.addColorStop(1, '#fff3de00');
+      c.fillStyle = haze;
+      arc(px, py, r);
+    }
+  }
   for (const [i, tone] of ['#99a9a0', '#728d87', '#496d63', '#334e48'].entries()) {
     const hill = (x: number) => {
       const a = x * TAU / 4096;
-      return 404 + i * 58 + 69 * Math.cos(a * 3 + i * 0.4) + 32 * Math.sin(a * 9 + i * 7) + 16 * Math.sin(a * 18 - i)
-        + 130 * Math.max(0, -Math.cos(a)) ** 7;
+      return 336 + i * 61 + 40 * Math.cos(a * 3 + i * 0.4) + 32 * Math.sin(a * 9 + i * 7) + 16 * Math.sin(a * 18 - i)
+        + 37 * Math.max(0, -Math.cos(a)) ** 7;
     };
     c.fillStyle = tone;
     c.beginPath();
@@ -68,15 +79,15 @@ export function horizon() {
     c.fillStyle = mist;
     c.fillRect(0, 0, 4096, 740);
   }
-  const sun = c.createRadialGradient(2460, 290, 6, 2460, 290, 438);
+  const sun = c.createRadialGradient(2770, 245, 6, 2770, 245, 361);
   sun.addColorStop(0, '#fffada');
-  sun.addColorStop(0.35, '#ffe2ac96');
+  sun.addColorStop(0.35, '#ffefcc52');
   sun.addColorStop(1, '#ffe3b100');
   c.fillStyle = sun;
   c.fillRect(0, 0, 4096, 1024);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(82, 82, 128, 96, 1, true), new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, fog: false }));
-  mesh.position.y = 17;
+  mesh.position.y = 11;
   return mesh;
 }

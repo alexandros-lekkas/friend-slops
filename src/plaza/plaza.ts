@@ -31,7 +31,7 @@ const { sin, cos, exp, min, max, hypot, atan2 } = Math;
 const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
 const WARM = new THREE.Color('#ffb670');
 /** From behind whoever arrives, over their left shoulder. */
-const SUN = new THREE.Vector3(-40, 45, 10).normalize();
+const SUN = new THREE.Vector3(-37, 46, 30).normalize();
 /** Far outside every island, and away from the camp. */
 const [X, Z] = [3000, 1500];
 /** Times a second that others hear where I am, and when I stand still. */
@@ -74,18 +74,18 @@ export class Plaza {
     this.exposure = renderer.toneMappingExposure;
     this.moon = moon.clone();
     this.moon.shadow = moon.shadow.clone();
-    this.moon.color.set('#ffe5bb');
-    this.moon.intensity = 2.84;
+    this.moon.color.set('#ffe6bd');
+    this.moon.intensity = 3.92;
     this.fill = ambient.clone();
     this.fill.color.set('#d8efff');
-    this.fill.groundColor.set('#b69974');
-    this.fill.intensity = 1.1;
+    this.fill.groundColor.set('#d1ab85');
+    this.fill.intensity = 1.33;
     this.fog = fog.clone() as THREE.FogExp2;
     // The island shader also lights the underside of every leaf with fogColor.
     // In daylight the hemisphere does that, so leave a trace of blue in the far shadows.
-    this.fog.color.set('#4b575b');
+    this.fog.color.set('#505e64');
     // The air is clear here, on phones too, where the haze would be drawn over the lawn.
-    this.fog.density = 0.005;
+    this.fog.density = 0.006;
     this.scene.fog = this.fog;
     this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.slop.root);
     addEventListener('pointerup', (e) => this.touched(e));
@@ -317,10 +317,10 @@ export class Plaza {
     camera.fov = 50 + (settings.fov - 72) * 0.5 + (w < h ? 10 : 0);
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
-      const wide = w > h, off = wide ? -0.19 : -0.75, back = wide ? 4.28 : 5.4, sway = sin(performance.now() / 4000) * 0.12;
+      const wide = w > h, off = wide ? -0.68 : -1.32, back = wide ? 4.73 : 5.84, sway = sin(performance.now() / 4000) * 0.12;
       camera.fov = wide ? 51 : 58;
-      this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.04, me.z + back, camera.position);
-      camera.lookAt(this.place.out(me.x + (wide ? -2.57 : 0.53), ground(me.x, me.z) + (wide ? 1.59 : 0.58), me.z - 4, this.eye));
+      this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
+      camera.lookAt(this.place.out(me.x + (wide ? -2.06 : 0.63), ground(me.x, me.z) + (wide ? 1.21 : 0.5), me.z - 4, this.eye));
       this.from.copy(this.eye);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
@@ -391,7 +391,7 @@ export class Plaza {
     this.light(time);
     this.shadeUnder();
     this.view.redress(scene, camera, this.view.tuning);
-    renderer.toneMappingExposure = 1.17 * 1.3 ** settings.light;
+    renderer.toneMappingExposure = 1.34 * 1.3 ** settings.light;
     renderer.info.reset();
     renderer.shadowMap.autoUpdate = this.beat++ % quality.now.every === 0;
     if (!post) onScreen(renderer, () => renderer.render(scene, camera));
