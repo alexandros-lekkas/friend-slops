@@ -50,6 +50,18 @@ Whatever is looked at, heard or read is not done after one go. It is scored, the
 
 Settled, not for judges to undo: as little text as possible; no small lines above or below headings; restrained colour in menus; white cards with gold frames outside the games, each game its own look inside; Slop is a yellow star with a striped party hat, two eyes and no mouth; Slop keeps to the host; everybody has one body and one head size; bright day on the plaza, the same everywhere; no coins, prizes or shops. No column or tower of people. No presents, building sites or anything else where a game is not there: only games one can play have a gate. Hair does not bounce or swing.
 
+## The main goal
+
+Adding a game is straightforward, and it looks and feels good from the first day. So everything a game does not need for itself is there once and shared: the renderer, the way light, shadow, fog, colour and glow are worked out, materials and surfaces, plants and stones, people, walking, jumping, camera, buttons, emotes, voice, sound, menus' behaviour, loading, joining, results and the way back. A game sets its own values (night in the jungle, lamps in the casino, sun on the plaza) and brings its own rules, places and outfits. It gets its own version of a shared thing only when its play needs that.
+
+## The plaza
+
+A grassy clearing in Hungry Totem's own jungle, by day, that feels like a part of that map: grass, worn stone and earth ways, rocks, big trees, hills in the haze. A place to hang about with friends: somewhere to sit together, an open middle, and a parkour over rocks, roots, logs, ropes and ledges up to a view worth the climb. The stone mouth of Hungry Totem and the front door of the casino both belong to the place. The bar for its feel is a painting: `bar/day-target.jpg` in `~/.cache/friend-slops-swarm/`.
+
+## Hands in first person
+
+No idle hands on the screen, in any game. Hands come in only for an action (take, throw, pay, deal, pull, wave, eat), quickly and with weight, and leave again. What somebody carries may stay in view, low at the side, because it tells them something. One shared set of hands and actions, in the person's own skin and sleeves.
+
 ## The look: Hungry Totem's own
 
 The plaza, the people and Slop must look as if the makers of Hungry Totem's island had made them for the same game: the same fidelity, materials, shapes and depth, by day. That island and its camp are the bar, not toys on a green plate. Rich surfaces with grain, wear, moss, stitches and folds; big shapes first, then middling, then small; things that overlap in front, middle and far; air and light with a direction; a colour scheme, not every colour at once. Flat even green, plain balls and boxes, stripes and bunting everywhere are signs that it has failed.

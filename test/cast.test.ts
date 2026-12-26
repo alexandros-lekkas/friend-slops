@@ -27,7 +27,7 @@ function points(key: string, kind: number) {
   for (let i = 0; i < at.count; i++) {
     if (Math.floor(color.getW(i) / 2 + 0.02) !== kind) continue;
     let head = 0;
-    for (let k = 0; k < 4; k++) { const b = bone.getComponent(i, k); if (b === 2 || b === 14 || (b >= 24 && b < 29)) head += much.getComponent(i, k); }
+    for (let k = 0; k < 4; k++) { const b = bone.getComponent(i, k); if (b === 2) head += much.getComponent(i, k); }
     out.push({ x: at.getX(i), y: at.getY(i), z: at.getZ(i), head, color: [0, 1, 2].map((k) => color.getComponent(i, k).toFixed(2)).join() });
   }
   return out;
