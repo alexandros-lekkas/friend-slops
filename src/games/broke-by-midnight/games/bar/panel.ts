@@ -6,8 +6,8 @@ export const panel = (): Panel => ({
   build({ ui, body, big }) {
     const toast = big('Cheers!', 'gold toast', () => {
       const sound = ui.sound();
-      for (const at of [0, 0.14]) {
-        sound?.tone(1820 + at * 850, 0.38, 0.09, { at });
+      for (const at of [0.14, 0.17]) {
+        sound?.tone(1820 + (at - 0.14) * 4500, 0.38, 0.09, { at });
         sound?.tone(3940, 0.14, 0.035, { at });
       }
       toast.classList.remove('clink');

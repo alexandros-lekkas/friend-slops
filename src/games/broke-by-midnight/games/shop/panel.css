@@ -28,3 +28,7 @@
   #panel .goods .ware { grid-template-columns: 25px 1fr; padding: 6px 4px; }
   #panel .goods .ware i { width: 25px; height: 25px; }
 }
+#panel .ware.bought { animation: bought 780ms ease-out; }
+@keyframes bought {
+  0%, 40% { box-shadow: inset 0 0 0 2px #ffd67d, inset 0 0 22px #ffc44c66, 0 0 8px #ffd67d; }
+}

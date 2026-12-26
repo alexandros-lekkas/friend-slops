@@ -12,6 +12,7 @@ export const panel = (): Panel => ({
     for (const [k, item] of Object.entries(ITEMS) as [Ware, (typeof ITEMS)[Ware]][]) {
       const cost = price(k, w.day);
       const b = button('', 'ware', () => ui.act({ k: 'buy', item: k }));
+      b.dataset.item = k;
       const art = el('i');
       const owned = k === 'coffee' && p.coffee;
       art.innerHTML = iconSvg(k);
