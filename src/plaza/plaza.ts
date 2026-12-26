@@ -255,6 +255,7 @@ export class Plaza {
   private move(dt: number, time: number): void {
     const now = performance.now() / 1000;
     const push = this.hands.read(dt, now);
+    this.toys?.ride.step(this.title ? [] : this.bodies, dt, swaying());
     this.bodies.forEach((b, i) => {
       // In a game's own lobby: nobody sees them here.
       b.actor.person.root.visible = !b.room;
@@ -281,10 +282,11 @@ export class Plaza {
         [b.vx, b.vz, b.speed, b.grounded] = still ? [0, 0, 0, true] : [h.vx, h.vz, b.speed + (h.speed - b.speed) * k, h.grounded];
       }
       const { p } = b.actor;
-      this.place.out(b.x, ground(b.x, b.z) + b.y, b.z, b.actor.spot);
+      const ride = this.toys?.ride.seat(b);
+      this.place.out(ride?.x ?? b.x, ride?.y ?? ground(b.x, b.z) + b.y, ride?.z ?? b.z, b.actor.spot);
       Object.assign(p, { x: b.actor.spot.x, y: b.actor.spot.y, z: b.actor.spot.z, vx: b.vx, vy: b.vy, vz: b.vz, yaw: b.yaw, aim: b.yaw, speed: b.speed, grounded: b.grounded });
       if (p.emote && (b.speed > 0.6 && p.emote !== Emote.wave || time > b.actor.enough)) p.emote = 0;
-      const seat = b.grounded && b.speed < 0.12 && seatAt(b.x, b.z);
+      const seat = ride ?? (b.grounded && b.speed < 0.12 && seatAt(b.x, b.z));
       if (seat) {
         p.yaw = p.aim = seat.yaw;
         if (!p.emote) b.actor.act(Emote.sit, time);

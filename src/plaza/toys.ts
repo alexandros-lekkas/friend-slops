@@ -18,6 +18,32 @@ interface Garden {
   flowers: readonly Point[];
   soil(x: number, z: number): 'grass' | 'path' | undefined;
 }
+interface Swing extends Tip { length: number; yaw: number }
+
+/** Stop at the plank to sit. A single seat follows a pendulum arc. Drawing the ride
+ * never changes anyone's walking coordinates or the camera following them. */
+export class Ride {
+  rider?: Visitor;
+  angle = 0;
+  private amplitude = 0;
+  private phase = 0;
+
+  constructor(private swing: Swing) {}
+  step(bodies: readonly Visitor[], dt: number, motion: boolean) {
+    const s = this.swing;
+    this.rider = bodies.find(b => !b.room && b.grounded && b.speed < 0.12 && gap(b, s) < 0.63);
+    this.phase += dt * Math.sqrt(9.81 / s.length);
+    this.amplitude = motion ? approach(this.amplitude, this.rider ? 0.27 : 0, dt * 0.2) : 0;
+    this.angle = this.amplitude * sin(this.phase);
+  }
+  seat(b: Visitor) {
+    if (b !== this.rider || !b.grounded || b.speed >= 0.12) return;
+    const { x, y, z, length, yaw } = this.swing;
+    const d = length * sin(this.angle);
+    return { x: x + sin(yaw) * d, y: y + length * (1 - cos(this.angle)), z: z + cos(yaw) * d, yaw };
+  }
+}
+
 interface Trace extends Point { born: number; yaw: number; foot: number; petal: boolean }
 const COUNT = 96;
 const REACH = 7;
@@ -98,12 +124,14 @@ export interface Sway extends Tip { bend(dx: number, dy: number, dz: number): vo
  * A bend gives the displacement per metre above the root. Zero restores the rest pose. */
 export interface Playground extends Garden {
   height(x: number, z: number): number;
+  press(x: number, z: number, weight: number): void;
   flowers: Sway[];
+  swing: Swing & { tilt(angle: number): void };
   gates: { room: number; a: Tip; b: Tip }[];
 }
 
 // Small paintings on one sheet. White cloth takes its colour from the shirt of the owner.
-const [DUST, TUFT, LEAF, PETAL, FLOWER, ROPE, CLOTH] = [0, 1, 2, 3, 4, 5, 6];
+const [DUST, TUFT, LEAF, PETAL, FLOWER, ROPE, CLOTH, ACORN] = [0, 1, 2, 3, 4, 5, 6, 7];
 function sheet() {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
@@ -142,16 +170,27 @@ function sheet() {
     path('M-5 9 Q-5 -14 10 -24 Q4 -8 3 8Z', ['#425526', '#94a44a', '#597730', '#b6ba63'][i % 4]);
     c.restore();
   }
+  tile(ACORN);
+  path('M-34 -12 Q-36 35 -3 44 L2 51 L6 43 Q38 33 32 -14Z', '#703b1c');
+  path('M-27 -12 Q-24 34 3 39 Q28 31 26 -18Z', '#c17932');
+  path('M-17 -10 Q-20 21 -3 27 L-8 -9Z', '#f7be68');
+  path('M-4 -28 Q-11 -51 7 -57 L12 -52 Q-2 -46 4 -29 M-39 -8 C-44 -52 45 -53 39 -8 Q11 9 -39 -8', '#4b321f');
+  for (let i = 0; i < 9; i++) wash((i % 5 - 2) * 13 + (i > 4 ? 6 : 0), i > 4 ? -26 : -14, 8, '#da995adf');
   tile(LEAF);
-  path('M0 56Q-63 2 10 -54Q57 5 0 56', '#afab43');
-  path('M0 56Q-63 2 10 -54Q-7 -4 0 56', '#68702d');
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    path('M0 50 Q-33 42 -26 26 Q-7 18 -33 14 C-55 12 -46 -12 -32 -8 Q-12 -4 -28 -23 Q-36 -45 -13 -36 Q-15 -54 0 -58Z', side > 0 ? '#dda340' : '#aa5c23');
+    path('M0 58 L-3 -38 L1 -16 L-22 -28 L0 -11 L0 11 L-32 1 L0 16 L0 36 L-18 29 L0 41Z', '#f5cc78');
+    c.restore();
+  }
   const petal = () => {
     const g = c.createLinearGradient(0, -50, 0, 0);
-    g.addColorStop(0, '#ffdeb0');
-    g.addColorStop(0.5, '#ff9362');
-    g.addColorStop(1, '#a93520');
+    g.addColorStop(0, '#fffdea');
+    g.addColorStop(0.5, '#ffe5ac');
+    g.addColorStop(1, '#cd8843');
     path('M0 3 C-42 -26 -25 -60 7 -49 C28 -41 21 -13 0 3', g);
-    path('M0 2 Q-6 -26 11 -48 Q32 -30 0 2', '#ce462d88');
+    path('M0 2 Q-6 -26 11 -48 Q32 -30 0 2', '#d8904c66');
     path('M0 0 L-7 -34 L2 -12 L13 -27Z', '#fff1cb5a');
   };
   tile(PETAL);
@@ -160,7 +199,7 @@ function sheet() {
   petal();
   tile(FLOWER);
   for (let i = 0; i < 5; i++) { c.rotate(PI * 0.4); petal(); }
-  wash(0, 0, 23, '#951909');
+  wash(0, 0, 23, '#bf6309');
   wash(3, -3, 7, '#fff09a');
   tile(ROPE);
   c.fillStyle = '#724326';
@@ -231,20 +270,31 @@ class Scraps {
 
 export class Toys extends Scraps {
   private play: Play;
+  ride: Ride;
   constructor(private site: Playground) {
     super();
     this.play = new Play(site);
+    this.ride = new Ride(site.swing);
   }
-  reset() { this.play = new Play(this.site); }
+  reset() { this.play = new Play(this.site); this.ride = new Ride(this.site.swing); }
 
   update(bodies: readonly Visitor[], time: number, dt: number, yaw: number, motion: boolean, eye?: Point) {
     const { site, play } = this;
     play.step(bodies, time, dt);
+    site.swing.tilt(this.ride.angle);
     for (const t of play.traces) {
       const alpha = 1 - ((time - t.born) / 3.2) ** 2;
       if (alpha <= 0) continue;
+      site.press(t.x, t.z, alpha);
       const y = site.height(t.x, t.z) + 0.032;
       this.add(TUFT, t.x, y, t.z, 0.37, 0.5, t.yaw + t.foot * 0.13, alpha, true);
+      const u = min(1, (time - t.born) / 0.55);
+      if (motion && u < 1) {
+        const d = 0.14 + 0.47 * u, a = t.yaw + t.foot * 0.65;
+        const x = t.x + d * sin(a), z = t.z + d * cos(a);
+        const hop = t.petal ? 0.24 * Math.abs(sin(PI * u * 1.65)) : 0.39 * sin(PI * u);
+        this.add(t.petal ? ACORN : LEAF, x, y + hop, z, 0.22, 0.28, yaw, min(1, (1 - u) * 4), false, sin(u * 7) * t.foot);
+      }
       if (t.petal) this.add(PETAL, t.x + 0.09 * t.foot, y, t.z, 0.19, 0.24, t.yaw + t.foot, alpha, true);
     }
     for (const b of bodies) {
@@ -258,16 +308,17 @@ export class Toys extends Scraps {
           const hop = (beat + i * 0.047 + 10) % 1;
           const a = i * 2.4 + hop * 1.7 + b.z, r = 0.32 + hop * (0.89 + 0.21 * sin(i * 42));
           const x = b.x + sin(a) * r, z = b.z + cos(a) * r;
-          this.add(i % 4 ? PETAL : FLOWER, x, site.height(x, z) + (0.24 + i * 0.06) * sin(PI * hop), z, 0.21 + 0.08 * sin(a), 0.28, yaw + 0.7 * cos(a), play.party * min(1, 1.65 * sin(PI * hop)), false, 0.9 * sin(a));
+          this.add(i % 3 ? LEAF : PETAL, x, site.height(x, z) + (0.24 + i * 0.06) * sin(PI * hop), z, 0.21 + 0.08 * sin(a), 0.28, yaw + 0.7 * cos(a), play.party * min(1, 1.65 * sin(PI * hop)), false, 0.9 * sin(a));
         }
       }
       const age = (time - m.cheer) / 1.35;
       if (age < 1) {
+        const hand = this.ride.seat(b) ?? { x: b.x, y: site.height(b.x, b.z) + b.y, z: b.z };
         const rise = motion ? age : 0.42;
         for (let i = 0; i < 6; i++) {
           const arc = rise * 5 - i * 0.8, side = 0.48 + 0.18 * rise + 0.15 * sin(arc);
           const size = i ? 0.16 + 0.045 * sin(i) : 0.46;
-          this.add(i ? PETAL : FLOWER, b.x - cos(b.actor.p.yaw) * side, site.height(b.x, b.z) + b.y + 1.65 + 1.05 * rise - i * 0.114, b.z + sin(b.actor.p.yaw) * side, size, size, yaw, min(1, sin(PI * age) * 2), false, 0.27 * sin(arc));
+          this.add(i ? PETAL : FLOWER, hand.x - cos(b.actor.p.yaw) * side, hand.y + 1.65 + 1.05 * rise - i * 0.114, hand.z + sin(b.actor.p.yaw) * side, size, size, yaw, min(1, sin(PI * age) * 2), false, 0.27 * sin(arc));
         }
       }
     }
@@ -282,7 +333,7 @@ export class Toys extends Scraps {
     site.flowers.forEach((f, i) => {
       const k = motion && play.bloom[i] > 0.01 ? play.bloom[i] : 0;
       const a = beat + 0.38 * gap(site.floor, f);
-      f.bend(k * 1.1 * sin(a), k * (0.7 + 0.5 * cos(2 * a)), k * 0.36 * sin(i + a));
+      f.bend(k * 0.57 * sin(a), k * (0.15 + 0.24 * cos(2 * a)), k * 0.28 * sin(i + a));
       if (!k || (eye && gap(f, eye) > 12)) return;
       const u = (time * 0.63 + i * 0.77) % 1;
       this.add(PETAL, f.x + 0.45 * sin(i + u * 4), f.y + 0.2 + u, f.z + u * 0.4, 0.21, 0.25, yaw + sin(u * 5), k * sin(PI * u), false, 0.52 * sin(a));
@@ -291,7 +342,7 @@ export class Toys extends Scraps {
       const u = (time * 0.39 + i * 0.41) % 1, r = site.floor.radius * (0.6 + u * 0.65);
       const x = site.floor.x + sin(i * 2.4 + u * 0.3) * r, z = site.floor.z + cos(i * 2.4 + u * 0.3) * r;
       if (eye && hypot(x - eye.x, z - eye.z) > 15) continue;
-      this.add(i % 3 ? PETAL : LEAF, x, site.height(x, z) + sin(u * PI) * 0.85, z, 0.24, 0.26, yaw + sin(u * 5), sin(PI * u) * play.party, false, sin(i + beat));
+      this.add(i % 3 ? LEAF : PETAL, x, site.height(x, z) + sin(u * PI) * 0.85, z, 0.24, 0.26, yaw + sin(u * 5), sin(PI * u) * play.party, false, sin(i + beat));
     }
   }
 
@@ -312,7 +363,7 @@ export class Toys extends Scraps {
       for (const friend of bodies) if (friend.room === room) {
         const up = motion ? play.seen.get(friend)!.raised : 1;
         const slot = 0.5 + Math.ceil(i / 2) * (i % 2 ? 1 : -1) / 8;
-        const height = (1 - (1 - up) ** 2 + 0.12 * sin(PI * up)) * (0.86 + (motion ? 0.04 * sin(time * 2 + i) : 0));
+        const height = (1 - (1 - up) ** 2 + 0.12 * sin(PI * up)) * (0.72 + (motion ? 0.04 * sin(time * 2 + i) : 0));
         along(slot, CLOTH, min(0.94, span * 0.117), height, PEOPLE[friend.actor.p.look].tint.main);
         i++;
       }

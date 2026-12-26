@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { ROCKS, SEATS, TERRACES, soil } from '../src/plaza/layout';
-import { Play } from '../src/plaza/toys';
+import { Play, Ride } from '../src/plaza/toys';
 import { Emote } from '../src/sim/emotes';
 
 const friend = (x = 0, emote: number = Emote.none) => ({
@@ -100,4 +100,22 @@ it('keeps tracks off both paths, seats, terraces, stepping stones and water', ()
   p.step([a], 2, 0.1);
   expect(p.seen.get(a)!.landed).toBeLessThan(0);
   expect(p.traces.every(t => t.born < 0)).toBe(true);
+});
+
+it('swings one still visitor, keeps the rope taut, calms on request and lets them walk off', () => {
+  const b = friend(), c = friend(), length = 3;
+  const swing = new Ride({ x: 0, y: 1.8, z: 0, yaw: Math.PI / 2, length });
+  const guests = [friend(1), { ...friend(), room: 2 }, { ...friend(), grounded: false }, b, c];
+  for (let i = 0; i < 10; i++) swing.step(guests, 0.1, true);
+  expect(swing.seat(c)).toBeUndefined();
+  const seat = swing.seat(b)!;
+  expect(seat.x).toBeGreaterThan(0.35);
+  expect(Math.hypot(seat.x, seat.z, seat.y - 1.8 - length)).toBeCloseTo(length);
+  expect(b.x).toBe(0);
+  b.speed = 2;
+  expect(swing.seat(b)).toBeUndefined();
+  swing.step(guests, 0.1, false);
+  expect(swing.seat(c)).toMatchObject({ x: 0, y: 1.8, z: 0 });
+  swing.step([], 0.1, true);
+  expect(swing.seat(c)).toBeUndefined();
 });
