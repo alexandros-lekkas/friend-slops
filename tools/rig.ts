@@ -416,7 +416,7 @@ const POSES: [string, string, number][] = [
 export async function page(): Promise<void> {
   const { studio } = await import('./studio');
   const { makeItem, makeLantern, thingsReady } = await import('../src/render/models');
-  await thingsReady;
+  await thingsReady();
   Motion.ground = (_x, _z, y) => (y > 1.9 ? 2 : 0);
   const canvas = document.querySelector('canvas')!;
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });

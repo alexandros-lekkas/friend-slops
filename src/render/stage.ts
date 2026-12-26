@@ -393,9 +393,9 @@ export class Stage {
 
   private async build(): Promise<void> {
     performance.mark('stage: start');
-    await thingsReady;
-    // What is seen first comes first.
     await this.found();
+    // Nothing from the island has to arrive for the first walk.
+    await thingsReady('bonfire', 'lantern', 'totem');
     performance.mark('stage: things here');
     const { camp } = this;
     // One thing at a time, with room for the page in between.
@@ -522,7 +522,7 @@ export class Stage {
   onFound?: (plaza: Plaza) => void;
   private found(): Promise<void> {
     return (this.founding ??= (async () => {
-      const { Plaza } = await import('../plaza/plaza');
+      const [{ Plaza }] = await Promise.all([import('../plaza/plaza'), thingsReady('totem')]);
       const plaza = new Plaza(this.view);
       plaza.ready = () => this.loaded;
       if (this.company) plaza.setFriends(...this.company);

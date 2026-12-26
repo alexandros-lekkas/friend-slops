@@ -34,7 +34,7 @@ beforeAll(async () => {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => any, width: 64, height: 64, style: {} }), addEventListener() { /* no */ }, documentElement: any, body: any });
   vi.stubGlobal('fetch', async (u: string) => ({ ok: true, arrayBuffer: async () => new Uint8Array(readFileSync('.' + u.replace(/^.*?\/src/, '/src').split('?')[0])).buffer }));
   const { SCENERY, thingsReady } = await import('../src/render/models');
-  await thingsReady;
+  await thingsReady();
   near = Object.fromEntries(Object.entries(SCENERY).map(([kind, s]) => [kind, () => s.near()]));
   buildIsland(2, sizeFor(5));
 }, 60000);

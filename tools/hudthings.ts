@@ -97,6 +97,6 @@ const make = (name: string): string => {
   c.drawImage(canvas, 0, 0, SMALL, SMALL);
   return small.toDataURL('image/webp', 0.88);
 };
-await thingsReady;
+await thingsReady();
 Object.assign(window, { make, names: Object.keys(THINGS) });
 document.body.dataset.ready = '1';

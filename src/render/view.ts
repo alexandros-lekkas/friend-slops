@@ -35,7 +35,7 @@ import { Call, Nook } from '../sim/nook';
 import { Deal } from '../sim/weight';
 import { thriftyScene } from './still';
 import { speaking } from './motion';
-import { Person, inFront, lookKey, makeBody, moodOf, sculptAhead } from './person';
+import { Person, inFront, lookKey, makeBody, moodOf } from './person';
 import { Pose } from '../sim/move';
 import { nearestTree, perchOf, trunkOf } from '../sim/trees';
 import { Moorings } from './moorings';
@@ -299,8 +299,6 @@ export class View {
       this.scene.add(light);
     }
     LIFT.lamps?.(this);
-    // Whoever I am, and then everybody else.
-    setTimeout(() => sculptAhead([lookKey({ role: 'survivor', look: Number(localStorage.getItem('look')) || 0 }, 'clown')]));
     // Upload the texture array as soon as its pixels arrive. Otherwise the
     // first lobby draw pays for 10 MB of copies and mipmaps all at once.
     if (PHONE) void tilesReady.then(() => {
@@ -397,7 +395,7 @@ export class View {
   private raising?: Promise<boolean>;
   /** The island that stands in island.ts now, while nobody has a match on it yet. */
   async ahead(): Promise<void> {
-    await thingsReady;
+    await thingsReady();
     await this.buildLand();
   }
 
@@ -466,7 +464,7 @@ export class View {
 
   /** Build the people and things for a new match. `told` hears how much of it is done, 0 to 1. */
   async begin(world: World, me: number, told: (share: number) => void = () => undefined, most = SMOOTH): Promise<void> {
-    await thingsReady;
+    await thingsReady();
     quality.between();
     // Nobody sees anything yet, and all shaders are still to come.
     this.other = undefined;
