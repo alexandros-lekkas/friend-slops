@@ -82,24 +82,26 @@ export function cloth(piece: 'CUSHION' | 'CAP' | 'WOOL') {
           vec4 f = texture2D(fibre, uv0);
         #endif
         float nap = texture2D(fibre, uv0 * .51 + vec2(.31, .62)).a - .5;
-        N.xy += (f.gb - .5) * 1.09;
+        N.xy += (f.gb - .5) * 0.99;
         N = normalize(N);
         vec3 light = normalize(sun + vec3(0., .14, .21));
         float key = dot(N, light);
         float soft = smoothstep(-.93, .97, key);
         float rim = pow(1. - clamp(N.z, 0., 1.), 3.);
         vec3 c = dye * mix(vec3(.47, .31, .23), vec3(1.1, 1.09, 1.04), soft);
-        float pile = .75 * (f.r - .5) + .48 * nap;
+        float pile = .65 * (f.r - .5) + .42 * nap;
         c *= 1. + pile;
         c += vec3(1., .77, .44) * rim * (.075 + .24 * soft) * (1. + 2.5 * pile);
         #ifdef CUSHION
+          // A broad bounce off the ground, with less light reaching the hollows.
+          c *= .86 + .15 * smoothstep(-.7, .45, local.y);
           float under = local.y - .50 * local.x;
-          c *= 1. - .56 * smoothstep(.565, .765, under);
+          c *= 1. - .68 * smoothstep(.54, .77, under);
           c *= 1. + .115 * (texture2D(fibre, local.xy * .11).r - .5);
           c += vec3(.08, .055, .025) * smoothstep(.78, .97, rim) * (1. + 2. * nap);
         #endif
         #ifdef WOOL
-          c *= .39 + .7 * smoothstep(.102, .152, length(local));
+          c *= .58 + .5 * smoothstep(.11, .153, length(local));
         #endif
         if (bloom) c *= dye.b > .5 ? vec3(.87) : vec3(.56, .61, .47);
         gl_FragColor = vec4(c, 1.);

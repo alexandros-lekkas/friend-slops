@@ -249,7 +249,7 @@ export class Slop {
     }
     const push = fly ? sin(PI * min(1, t / 0.15)) + min(1, 1.35 * sin(PI * clamp((t - 0.69) / 0.15, 0, 1))) : 0;
     const bounce = fly ? sin(PI * clamp((t - 0.84) / 0.16, 0, 1)) : 0;
-    const hop = (me.title ? 0.25 : kind === 'leap' ? 0.9 : 0.56) * rise - 0.125 * push + 0.086 * bounce;
+    const hop = (me.title ? 0.25 : kind === 'leap' ? 0.9 : 0.56) * rise - 0.125 * push + 0.065 * bounce;
     out(at.x, at.y + hop, at.z, root.position);
     this.frame(me, out, rest);
     const eye = me.camera.position, turn = atan2(eye.x - root.position.x, eye.z - root.position.z);
@@ -264,11 +264,11 @@ export class Slop {
     this.tilted += (roll - this.tilted) * ease(9, dt);
     // The hat catches up a beat after the points do.
     this.wobble += ((push - bounce) * 0.25 - this.wobble) * ease(12, dt);
-    this.lag += ((tilt + this.wobble) * 0.47 - this.lag) * ease(8, dt);
+    this.lag += ((tilt + this.wobble) * 0.62 - this.lag) * ease(6.5, dt);
     this.doll.detail(PHONE || me.tall || root.position.distanceToSquared(eye) > 56);
     this.doll.pose({
       ...eyes, wave, lag: this.lag,
-      stretch: clamp(-this.squash + rise * (0.06 + 0.13 * cos(PI * flight) ** 2) + 0.082 * bounce - 0.26 * push - rest * 0.11 + 0.022 * sin(time * 3.8), -0.27, 0.23),
+      stretch: clamp(-this.squash + rise * (0.06 + 0.13 * cos(PI * flight) ** 2) + 0.062 * bounce - 0.26 * push - rest * 0.11 + 0.022 * sin(time * 3.8), -0.27, 0.23),
       yaw: turn + this.eyes.turn.x * 4.4 + (kind === 'spin' ? twist : 0),
       pitch: -this.eyes.turn.y * 2.8 - rise * 0.2 + (kind === 'bow' ? pulse * 0.72 : 0) + (this.talking ? sin(time * 10) * 0.065 : 0),
       roll: roll + (kind === 'wheel' ? -twist : kind === 'peek' ? pulse * 0.46 : 0),
