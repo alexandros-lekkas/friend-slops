@@ -137,3 +137,14 @@ it('opens only to its own page, and asks the list once for everybody', async () 
   expect((await (await get('index-b.js')).json()).rooms).toEqual([]);
   expect(new Set(at.names)).toEqual(new Set(['rooms']));
 });
+it('uses the shared list on the old domain and only lists hosts running the same build', async () => {
+  const shared = env();
+  const at = { OPEN_ROOMS: shared.LOGS };
+  const read = async (v) => (await (await site.fetch(new Request(HOME + '/rooms?v=' + v), at, ctx)).json()).rooms;
+  expect((await site.fetch(post(await a.word(1, { build: 'index-old.js' })), at, ctx)).status).toBe(204);
+  expect((await site.fetch(post(await b.word(1)), at, ctx)).status).toBe(204);
+  expect((await read('index-a.js')).map((r) => r.code)).toEqual([b.code]);
+  expect((await read('index-old.js')).map((r) => r.code)).toEqual([a.code]);
+  expect(await read('unrelated')).toEqual([]);
+  expect(shared.calls).toEqual({ list: 1, say: 2 });
+});

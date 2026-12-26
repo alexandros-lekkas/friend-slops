@@ -1,7 +1,7 @@
 /**
  * A page that is open during a release still asks for its own files. So the built files of the last day go out with each new version.
- * Run after the build and the tests, before the upload. Whatever goes wrong here, the release goes on without them.
- *   node deploy/keep.mjs [folder] [address of the live game]
+ * Run after the build and the tests, before the upload. Only a first staging deploy may have no predecessor.
+ *   node deploy/keep.mjs folder address [--required]
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,16 +21,23 @@ export function choose(live, kept, mine, now) {
   return [...until].filter(([file]) => !mine.has(file)).sort((a, b) => b[1] - a[1]).slice(0, MOST);
 }
 
-export async function keep(dir, site, get = fetch, now = Date.now()) {
+export async function keep(dir, site, get = fetch, now = Date.now(), required = false) {
   const end = AbortSignal.timeout(TIME);
   const ask = async (path) => {
-    const answer = await get(site + path, { signal: end });
+    const answer = await get(site + path, { signal: end, redirect: 'error', cache: 'no-store' });
     if (!answer.ok) throw new Error(`${answer.status} ${path}`);
     return answer;
   };
   // The live service worker has the list of its version's files.
   const list = (text) => JSON.parse(/const FILES = (\[.*?\]);/.exec(text)?.[1] ?? '[]');
   const live = list(await (await ask('/sw.js')).text());
+  const entry = live.find((file) => /^\/assets\/index-[\w-]+\.js$/.test(file));
+  if (required && !entry) throw new Error('No previous entry script in /sw.js');
+  // Ultra is loaded on demand and deliberately left out of the offline copy.
+  if (entry) {
+    const script = await (await ask(entry)).text();
+    for (const [name] of script.matchAll(/ultra-[\w-]+\.js/g)) live.push('/assets/' + name);
+  }
   const kept = await ask('/kept.json').then((a) => a.json()).catch(() => []);
   const mine = new Set(list(readFileSync(join(dir, 'sw.js'), 'utf8')));
   const wanted = choose(live, kept, mine, now);
@@ -41,6 +48,7 @@ export async function keep(dir, site, get = fetch, now = Date.now()) {
     for (let next; (next = queue.shift());) {
       try {
         const body = Buffer.from(await (await ask(next[0])).arrayBuffer());
+        if (!body.length) throw new Error('Empty file');
         if (!existsSync(join(dir, next[0]))) writeFileSync(join(dir, next[0]), body);
         done.push(next);
       } catch (error) {
@@ -48,15 +56,16 @@ export async function keep(dir, site, get = fetch, now = Date.now()) {
       }
     }
   }));
+  if (required && done.length !== wanted.length) throw new Error('Missing assets for open tabs');
   writeFileSync(join(dir, 'kept.json'), JSON.stringify(done.sort()));
   return done.length;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   try {
-    console.log('Files kept from earlier versions:', await keep(process.argv[2] ?? 'dist', process.argv[3] ?? 'https://hungry-totem.aflekkas.com'));
+    console.log('Files kept from earlier versions:', await keep(process.argv[2], process.argv[3], fetch, Date.now(), process.argv.includes('--required')));
   } catch (error) {
     console.log('Nothing kept from earlier versions:', String(error).slice(0, 200));
+    if (process.argv.includes('--required')) process.exitCode = 1;
   }
-  process.exit(0);
 }
