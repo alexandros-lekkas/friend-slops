@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FEELINGS, Feeling, NAMES, REST } from '../people/feelings';
+import { NAMES, REST } from '../../../render/expression';
+import { FEELINGS, Feeling } from '../people/feelings';
 import { PLACES } from '../sim/room';
 import { freshWorld, type Player, type World } from '../sim/world';
 import { gaze, mood, stirs } from './moods';
@@ -60,10 +61,10 @@ describe('a face', () => {
     for (let t = 0; t < seconds; t += 1 / 60) { const l = f.update(1 / 60, from + t, { mood: 'calm', loud: 0, ...senses }); most = Object.fromEntries(NAMES.map((n) => [n, Math.max(most[n], l[n])])) as typeof most; }
     return most;
   };
-  it('has neither brows nor a mouth at rest, and still blinks', () => {
+  it('has no mouth at rest, and still blinks', () => {
     const most = live(new Feeling(3), 12, 0);
     expect(most.mouth).toBe(0);
-    expect(most.brow).toBe(0);
+    expect(most.teeth).toBe(0);
     expect(most.lid).toBeGreaterThan(0.95);
   });
   it('goes back to rest after a feeling', () => {
@@ -73,7 +74,7 @@ describe('a face', () => {
     expect(f.name).toBe('glee');
     live(f, 2, 0.8);
     expect(f.name).toBe('calm');
-    for (const n of ['mouth', 'arch', 'brow', 'up', 'down'] as const) expect(f.now[n]).toBe(0);
+    for (const n of ['mouth', 'arch', 'teeth', 'up', 'down'] as const) expect(f.now[n]).toBe(0);
   });
   it('opens the mouth only as far as it is loud, whatever is felt', () => {
     for (const mood of Object.keys(FEELINGS) as (keyof typeof FEELINGS)[]) {

@@ -144,7 +144,6 @@ export class Motion {
     this.since = -delay;
     this.carry(act === 'shove' || act === 'throw' ? 30 : 13);
   }
-  get doing(): Act | undefined { return this.act; }
   /** The hand holding chips until the fingers open. */
   chip?: number;
   update(dt: number, root: THREE.Object3D, s: Stance): void {

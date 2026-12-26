@@ -82,7 +82,6 @@ export class Human {
   }
 
   does(act: Act, delay = 0): void { this.motion.does(act, delay); }
-  get doing(): Act | undefined { return this.motion.doing; }
   feel(name: FeelingName, seconds: number): void { this.feeling.feel(name, seconds); }
 
   private look(dt: number, time: number): void {
@@ -94,7 +93,7 @@ export class Human {
       if (Math.abs(turn) < 1.7) gaze = { x: Math.max(-1, Math.min(1, turn / 0.7)), y: Math.max(-1, Math.min(1, Math.atan2(AT.y, far) / 0.5)) };
     }
     const l = this.feeling.update(dt, time, { mood: this.mood, loud: this.loud, gaze });
-    this.face!.express({ ...l, teeth: 0 }, time);
+    this.face!.express(l, time);
   }
 
   dispose(): void {

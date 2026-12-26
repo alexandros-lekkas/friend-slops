@@ -1,23 +1,15 @@
-/** What a face says, as numbers: no drawing in here. face.ts shows it, render/moods.ts decides who feels what. */
+/** Reactions at the tables use the same eyes, lids and mouth as the plaza. */
+import { NAMES, REST, type Look } from '../../../render/expression';
 
-/**
- * Eyes: width and height against the drawing, `arch` from an oval (0) to a happy bow (1), upper and lower lid from 0 open to
- * 1 shut, `slant` of the lid (above 0 sad, below 0 cross), and where they slide to, in eyes. Brows: `brow` 0 gone to 1 there,
- * how far they go up, `tilt` (above 0 the inner ends go up), and `cock` lifts only the left one. Mouth, in units of half the
- * way between the eyes: half its width, how far it opens up and down, its corners (above 0 up), and `skew` for one corner.
- */
-export const NAMES = ['wide', 'tall', 'arch', 'lid', 'low', 'slant', 'dx', 'dy', 'brow', 'raise', 'tilt', 'cock', 'mouth', 'up', 'down', 'smile', 'skew'] as const;
-export type Look = Record<(typeof NAMES)[number], number>;
-export const REST: Look = { wide: 1, tall: 1, arch: 0, lid: 0, low: 0, slant: 0, dx: 0, dy: 0, brow: 0, raise: 0, tilt: 0, cock: 0, mouth: 0, up: 0, down: 0, smile: 0, skew: 0 };
 const face = (l: Partial<Look>): Look => ({ ...REST, ...l });
 
-/** The eyes and lids say it. Brows help where they must, and only what is strong opens the mouth: at rest nobody has either. */
+/** The eyes and lids say it. The mouth opens for speech or strong feelings. */
 export const FEELINGS = {
   calm: face({}),
   joy: face({ arch: 1 }),
   /** A windfall. */
   glee: face({ arch: 1, wide: 1.06, dy: 0.08, mouth: 0.3, up: 0.02, down: 0.24, smile: 0.16 }),
-  dread: face({ wide: 0.92, tall: 1.2, brow: 1, raise: 0.12, tilt: 0.66 }),
+  dread: face({ wide: 0.92, tall: 1.2, slant: 0.66, low: 0.18 }),
   smug: face({ lid: 0.54, low: 0.26 }),
   shock: face({ wide: 1.14, tall: 1.16, mouth: 0.13, up: 0.13, down: 0.17 }),
   sulk: face({ lid: 0.48, slant: -0.6, dy: -0.14 }),
@@ -98,8 +90,8 @@ export class Feeling {
     const { now } = this;
     // A mouth closes to a line as wide as it was and is gone. It never shrinks to a dot, nor does it grow out of one.
     const line = want.mouth === 0;
-    if (line) { want.mouth = now.up + now.down > 0.004 ? now.mouth : 0; want.smile = now.smile; want.skew = now.skew; if (!want.mouth) now.mouth = 0; }
-    else if (now.mouth === 0) { now.mouth = want.mouth; now.smile = want.smile; now.skew = want.skew; }
+    if (line) { want.mouth = now.up + now.down > 0.004 ? now.mouth : 0; want.smile = now.smile; if (!want.mouth) now.mouth = 0; }
+    else if (now.mouth === 0) { now.mouth = want.mouth; now.smile = want.smile; }
     const calm = name === 'calm';
     const quick = 1 - exp(-(calm ? 6 : 15) * dt);
     const fast = 1 - exp(-(this.loud > 0.04 ? 42 : line ? 14 : 18) * dt);

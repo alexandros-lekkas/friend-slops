@@ -58,8 +58,8 @@ function reading(b: Posing, now: number, own: number): void {
   const near = swell(u, 0.4, 0.8, 2.6, 3.2), over = swell(u, 3.5, 3.8, 5, 5.4), sort = swell(u, 1.2, 1.35, 1.6, 1.8);
   b.add(C.cp, 0.05 + 0.05 * near); b.add(C.np, 0.3 + 0.06 * near - 0.32 * over); b.add(C.nw, 0.5 * over * sin(u * 2.4)); b.add(C.nr, 0.06 * near * (own > 0.5 ? 1 : -1));
   const y = f.waist + (0.235 + 0.05 * near - 0.04 * over) * size, z = (0.31 - 0.03 * near) * size;
-  b.hand(0, 0.075 * size, y, z); b.lay(0, 1, -0.75, 0.75, 1.1); b.grip(0, 0.7); b.elbow(0, 0.7);
-  b.hand(1, (-0.075 - 0.02 * sort) * size, y + 0.03 * sort * size, z); b.lay(1, 1, -0.75, 0.75, 1.1); b.grip(1, 0.7 - 0.3 * sort); b.elbow(1, 0.7);
+  b.hand(0, 0.12 * size, y, z); b.lay(0, 1, -0.75, 0.75, 1.1); b.grip(0, 0.7); b.elbow(0, 0.7);
+  b.hand(1, (-0.12 - 0.02 * sort) * size, y + 0.03 * sort * size, z); b.lay(1, 1, -0.75, 0.75, 1.1); b.grip(1, 0.7 - 0.3 * sort); b.elbow(1, 0.7);
 }
 /** Bent over somebody, a palm out, and he has time. Now and then the fingers ask again. */
 function waiting(b: Posing, now: number, own: number): void {
