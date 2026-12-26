@@ -1,5 +1,6 @@
 /** Everybody in the cast has one body: whoever they are and whatever they wear, only skin, hair and colours differ. */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { proportion } from '../src/render/dress';
 import './measure';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
@@ -50,20 +51,32 @@ describe('the cast', () => {
     expect(b.build).toEqual(a.build);
     const chin = (k: string) => Math.min(...points(k, 1).filter((p) => p.head > 0.99).map((p) => p.y));
     expect(chin(key)).toBeCloseTo(chin(KEYS[0]), 2);
+    // Catch stale bakes when head and outfit are both scaled, but about different origins.
+    expect(Math.abs(chin(key) - a.frame.neck * a.build!.tall)).toBeLessThan(0.01);
     const face = (k: string) => Math.max(...points(k, 1).filter((p) => p.head > 0.99).map((p) => p.z));
     expect(face(key)).toBeCloseTo(face(KEYS[0]), 2);
   });
   it.each(KEYS)('%s has one skin from head to hand', (key) => {
     const skin = points(key, 1);
-    const onCheek = (p: typeof skin[number]) => p.head > 0.99 && p.z > 0.07 && Math.abs(Math.abs(p.x) - 0.134) < 0.072 && Math.abs(p.y - 1.256) < 0.045;
+    const onCheek = (p: typeof skin[number]) => p.head > 0.99 && p.z > 0.07 && Math.abs(Math.abs(p.x) - 0.151) < 0.081 && Math.abs(p.y - 1.217) < 0.051;
     // Only the two painted cheeks may vary. Every wrist and the whole neck match the forehead.
     expect(new Set(skin.filter((p) => !onCheek(p)).map((p) => p.color)).size).toBe(1);
     expect(new Set(skin.filter(onCheek).map((p) => p.color)).size).toBeGreaterThan(1);
   });
   it.each(KEYS)('%s has no hair over the eyes', (key) => {
-    const { eyes, build } = makeBody(key).outfit, k = build!.head;
-    const over = points(key, 6).filter((p) => p.z > 0 && Math.abs(Math.abs(p.x) - eyes.x * k) < eyes.w * k && Math.abs(p.y - eyes.y * k) < eyes.h * k);
+    const { outfit } = makeBody(key), { eyes, build } = outfit;
+    const [x, y] = proportion(outfit, [eyes.x, eyes.y, eyes.z], true);
+    const over = points(key, 6).filter((p) => p.z > 0 && Math.abs(Math.abs(p.x) - x) < eyes.w * build!.head && Math.abs(p.y - y) < eyes.h * build!.head);
     expect(over).toHaveLength(0);
+  });
+  it.each(KEYS)('%s has no magenta or cyan tint marks left in its clothing', (key) => {
+    const color = makeBody(key).geometry.getAttribute('color');
+    let marks = 0;
+    for (let i = 0; i < color.count; i++) {
+      const r = color.getX(i), g = color.getY(i), b = color.getZ(i);
+      if (b > 0 && ((r === b && g === 0) || (g === b && r === 0))) marks++;
+    }
+    expect(marks).toBe(0);
   });
   it.each(KEYS)('%s stays under the triangle budget', (key) => {
     expect(makeBody(key).geometry.index!.count / 3).toBeLessThanOrEqual(90_000);
