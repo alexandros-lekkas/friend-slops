@@ -1206,8 +1206,10 @@ $('host').onclick = async () => {
 };
 $('make').onclick = async () => {
   const turn = entering;
-  // Worked out in the background since the page came.
-  await codeReady;
+  // A fast click can beat the first 3D picture. Keep the start page in
+  // place until the plaza is visible, including the opening sky fading out.
+  await Promise.all([codeReady, stage.ready]);
+  await Promise.allSettled($('scene').getAnimations().map((a) => a.finished));
   // They went back, or into another room.
   if (turn !== entering || $('games').hidden) return;
   return openRoom(newCode(), true);

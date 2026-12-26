@@ -60,6 +60,7 @@ export class Plaza {
   private from = new THREE.Vector3();
   private eye = new THREE.Vector3();
   private far = 4.4;
+  private approach?: { at: THREE.Vector3; turn: THREE.Quaternion; fov: number; t: number };
   /** The first screen: nobody walks, and you stand there to be chosen. */
   title = false;
   readonly hands = new Hands();
@@ -110,6 +111,10 @@ export class Plaza {
 
   /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
   enter(title = false, back = false): void {
+    const { camera } = this;
+    this.approach = this.title && !title && !back
+      ? { at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, t: 0 }
+      : undefined;
     this.title = title;
     this.greet(back);
     // The page's own name stands there.
@@ -338,6 +343,16 @@ export class Plaza {
     const back = this.far * cos(pitch);
     camera.position.set(this.from.x - sin(yaw) * back, max(0.35, this.from.y + 0.35 + sin(pitch) * this.far), this.from.z - cos(yaw) * back);
     camera.lookAt(this.from.x + sin(yaw) * 3, this.from.y + 0.35 - sin(pitch) * 2.2, this.from.z + cos(yaw) * 3);
+    // Ease from the live title into the moving follow camera. Input stays live.
+    const start = this.approach;
+    if (start) {
+      start.t = min(1, start.t + dt / 0.55);
+      const left = 1 - start.t * start.t * (3 - 2 * start.t);
+      camera.position.lerp(start.at, left);
+      camera.quaternion.slerp(start.turn, left);
+      camera.fov += (start.fov - camera.fov) * left;
+      if (start.t === 1) this.approach = undefined;
+    }
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     SEEN.value.set(this.from.x, this.from.z);
