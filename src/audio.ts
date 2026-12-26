@@ -9,6 +9,7 @@ import { Mixer, type Playing } from './audio/mixer';
 import { Score } from './audio/score';
 import { TWISTS } from './audio/nights';
 import { isGadget } from './sim/gadgets';
+import { cleanLook } from './safe';
 import { say } from './audio/throats';
 import { GESTURE } from './audio/foley';
 import type { Made } from './audio/worker';
@@ -64,7 +65,7 @@ const speakers = (weak: boolean): AudioContext => {
   if (weak) try { return new AudioContext({ latencyHint: 0.03, ...('userAgentData' in navigator && { sampleRate: RATE }) }); } catch { /* As on any other machine, then. */ }
   return new AudioContext({ latencyHint: 'interactive' });
 };
-const throat = (look: number) => `throat${((look % 8) + 8) % 8}`;
+const throat = (look: number) => `throat${cleanLook(look)}`;
 /** What tonight needs beside the usual, in the order to make it: your own voice, his things and the night's, and then the others' voices. */
 export const wanted = (world: World, me: Player): string[] => {
   const twist = tonightOf(world);
@@ -249,7 +250,7 @@ export class Sound {
     const now = performance.now() / 1000;
     if (!what || now - (this.called.get(id) ?? -99) < 2.2) return;
     this.called.set(id, now);
-    this.rush(/^\d$/.test(who) ? `throat${who}` : who);
+    this.rush(/^\d+$/.test(who) ? `throat${who}` : who);
     // The first time their voice is still being made.
     const from = now;
     const speak = (): void => {
@@ -684,7 +685,7 @@ export class Sound {
       case 'cannon': this.kegs.bang(mix, me, { type: 'blast', x: e.x, y: landHeight(e.x, e.z) + 2, z: e.z }); break;
       case 'empty': case 'loaded': mix.play('musket-click', spot); break;
       case 'install': mix.play('install', { at: BOAT }); break;
-      case 'down': mix.play('wail', { ...spot, rate: 0.9 + (who.look % 8) * 0.03 }); break;
+      case 'down': mix.play('wail', { ...spot, rate: 0.9 + cleanLook(who.look) * 0.03 }); break;
       case 'yell':
         this.speech?.stop(0.05);
         mix.play('growl', { at, gain: 0.8, wait: 1.7 });

@@ -4,7 +4,8 @@ import { pictureHeight } from '../glass';
  * game's own models, people and light, drawn on the same canvas as the match. Nothing here knows more than the page does.
  */
 import * as THREE from 'three';
-import { KILLERS, LOOKS } from './outfits';
+import { KILLERS } from './outfits';
+import { LOOKS, LOOK_IDS, personNumber } from '../people';
 import { calledOff, type Player, type World } from '../sim/game';
 import { album } from '../album';
 import { PHOTO, framed, hangPhotos } from './photos';
@@ -261,7 +262,7 @@ function roomLeft(): Room {
 /** Where little room is left, they stand closer together. */
 /** Somebody in the clothes of the island, and back from there to their number. */
 function keyOf(look: number): string { return lookKey({ role: 'survivor', look }, 'clown'); }
-const numberOf = (key?: string): number => Number(key?.at(-1)) || 0;
+const numberOf = (key?: string): number => personNumber(key ?? '') || 0;
 let tight = false;
 const seatOf = ([x, z]: At): At => (tight ? [x * 0.78, z] : [x, z]);
 const HABITS: (Habit | undefined)[] = ['cheer', 'warm', 'talk', 'afraid', 'talk', 'cheer', 'talk', 'afraid'];
@@ -1139,7 +1140,7 @@ export class Stage {
     for (const a of aides.filter((a, i) => i >= most || friends.some((b) => b.key === a.key))) this.dismiss(a);
     for (const a of cast) if (aides.length < most && a.ready && free(a.key)) this.join(a);
     if (aides.length >= most || this.hiring || !this.covers) return;
-    const key = Array.from({ length: LOOKS }, (_, i) => String(i)).find((k) => free(k) && !cast.some((a) => a.key === k));
+    const key = LOOK_IDS.map(keyOf).find((k) => free(k) && !cast.some((a) => a.key === k));
     if (!key) return;
     this.hiring = true;
     const a = this.enter(new Actor(this.camp, key, ENTRY, 0, false, numberOf(key) + 0.3));

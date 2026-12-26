@@ -8,7 +8,7 @@ import { pictureHeight } from '../glass';
 import { settings } from '../settings';
 import { wearing } from '../render/cast';
 import { Fires } from '../render/effects';
-import { LOOKS } from '../render/outfits';
+import { cleanLook } from '../safe';
 import type { Glow } from '../render/post';
 import { quality } from '../render/quality';
 import { FOLK, folk } from '../render/shade';
@@ -197,7 +197,7 @@ export class Plaza {
     // The same person keeps their body, whatever their place in the list is now.
     const id = (f: Friend, i: number) => (i === me ? 'me' : f.peer || `nobody ${i}`);
     this.bodies = list.map((f, i) => {
-      const peer = id(f, i), seed = ((f.look % LOOKS) + LOOKS) % LOOKS, key = wearing('plaza', seed);
+      const peer = id(f, i), seed = cleanLook(f.look), key = wearing('plaza', seed);
       const n = old.findIndex((b) => b.peer === peer);
       const had = n < 0 ? undefined : old.splice(n, 1)[0];
       if (had?.key === key) return had;
