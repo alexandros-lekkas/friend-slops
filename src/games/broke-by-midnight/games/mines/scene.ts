@@ -20,9 +20,9 @@ function shaded(geo: THREE.BufferGeometry, face = 1): THREE.BufferGeometry {
 /** A cut stone with light behind it: a low dome, bright in the middle, with a shine at the top. */
 function jewel(): THREE.BufferGeometry {
   const W = 0.168, H = 0.142, line = pane(W, H, 0.034).extractPoints(fine(2, 1)).shape.filter((p, i, all) => p.distanceTo(all[(i + 1) % all.length]) > 1e-5);
-  const rings = [[0, 0, 0.3], [0, 0.014, 0.28], [0.011, 0.027, 1.08], [0.022, 0.036, 0.65]].filter((_, i) => i !== fine(-1, 1)).map(([cut, z, light]) => line.map(({ x, y }) =>
-    ({ at: [x * (1 - cut / (W / 2)), y * (1 - cut / (H / 2)), z], light: light + (cut === 0.011 ? Math.max(0, y / H) * 1.1 : cut ? 0 : y > 0 ? 0.12 : 0) })));
-  const top = { at: [0, -0.006, 0.041], light: 0.88 }, pos: number[] = [], color: number[] = [];
+  const rings = [[0, 0, 0.3], [0, 0.014, 0.28], [0.009, 0.027, 1.23], [0.021, 0.036, 0.42]].filter((_, i) => i !== fine(-1, 1)).map(([cut, z, light]) => line.map(({ x, y }) =>
+    ({ at: [x * (1 - cut / (W / 2)), y * (1 - cut / (H / 2)), z], light: light + (cut === 0.009 ? y / H * 2.2 - x / W * 0.45 : cut ? 0 : y > 0 ? 0.12 : 0) })));
+  const top = { at: [0, -0.006, 0.041], light: 0.84 }, pos: number[] = [], color: number[] = [];
   const add = (...points: { at: number[]; light: number }[]) => { for (const p of points) { pos.push(...p.at); color.push(p.light, p.light, p.light); } };
   line.forEach((_, i) => {
     const j = (i + 1) % line.length;
@@ -42,11 +42,12 @@ export function scene(tables: Tables, ids: number[]): Scene {
     return mesh;
   };
   const tiles = many(jewel(), ids.length * TILES);
-  const gems = many(shaded(new THREE.ConeGeometry(0.048, 0.03, 4).rotateX(Math.PI / 2).toNonIndexed()), ids.length * TILES);
+  const gems = many(shaded(new THREE.ConeGeometry(0.056, 0.05, 4).rotateX(Math.PI / 2).toNonIndexed()), ids.length * TILES);
   const bombs = many(shaded(new THREE.SphereGeometry(0.05, 12, 8), 1), ids.length);
   tiles.onBeforeRender = (_r, _s, camera) => { if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) look(camera); };
   const m = new THREE.Matrix4(), size = new THREE.Vector3(), c = new THREE.Color();
   const facing = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+  const reveal = ids.map(() => ({ count: 0, at: -1 }));
   const screens = ids.map((s) => {
     const screen = new Screen(1.02, 0.13, 512, 66, 1.15);
     screen.mesh.rotation.y = Math.PI / 2;
@@ -114,9 +115,9 @@ export function scene(tables: Tables, ids: number[]): Scene {
       view.burst(70, at.x - 1.2, 1.4, at.z, 3.6, 0xff5a20);
       if (e.p === me) view.shake = 0.9;
     },
-    camera({ z, target, box }) {
+    camera({ z, target, box, portrait }) {
       target.y = 1.46;
-      box(-16.99, target.y, z, 0, 1.08, 1.28);
+      box(-16.99, target.y, z, 0, 1.08, portrait ? 1.06 : 1.28);
     },
     frame(w) {
       let gem = 0, blown = 0;
@@ -129,13 +130,19 @@ export function scene(tables: Tables, ids: number[]): Scene {
         const t = w.tables[s];
         const b = t.bets[0];
         const open = b?.cards ?? [], bomb = bombAt(t);
+        const last = reveal[n];
+        if (last.count !== open.length) { last.count = open.length; last.at = w.clock; }
+        const pop = Math.sin(Math.PI * Math.min(1, Math.max(0, w.clock - last.at) / 0.32));
         for (let i = 0; i < TILES; i++) {
           const safe = open.includes(i), hit = i === bomb;
           // The one I point at comes out to meet me, and goes in under my finger.
           const mineNow = mine.s === s && mine.over === i && !safe && !hit;
           // A tile that was opened sinks into the board and lights up.
           put(tiles, n * TILES + i, s, i, mineNow && !mine.held ? 0.014 : 0, hit ? 0xff3b30 : safe ? 0xffde90 : 0x169768, hit ? 1.25 + Math.sin(w.clock * 20) * 0.3 : safe ? 1.05 : mineNow ? mine.held ? 1.15 : 1.5 : b || bomb >= 0 ? 0.95 : 0.8, mineNow && !mine.held ? 1.05 : 1, safe || hit ? 0.35 : mineNow && mine.held ? 0.5 : 1);
-          if (safe) put(gems, gem++, s, i, 0.03, 0x0a6747);
+          if (safe) {
+            const rise = i === open.at(-1) ? pop : 0;
+            put(gems, gem++, s, i, 0.03 + rise * 0.04, 0x007759, 1 + rise * 1.5, 1 + rise * 0.32);
+          }
         }
         if (bomb >= 0) put(bombs, blown++, s, bomb, 0.03, 0x2a0a10, 1, 1 + Math.sin(w.clock * 20) * 0.08, 0.7);
         screens[n].show(JSON.stringify([open.length, bomb, b && takeMines(w, s, b)]), (g, cw, ch) => {

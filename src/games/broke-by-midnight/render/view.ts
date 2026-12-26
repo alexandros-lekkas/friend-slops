@@ -171,6 +171,7 @@ export class View {
     for (const [i, act, delay] of deeds(e, w)) if (i !== me) this.people.get(i)?.human.does(act, delay);
     for (const [i, feeling, seconds] of stirs(e, w)) this.people.get(i)?.human.feel(feeling, seconds);
     if (e.k === 'net' && isWindfall(w, e.p, e.pay - e.stake, e.stake)) this.staff.find((s) => s.place === e.s)?.human.feel('shock', 0.8);
+    if (e.k === 'toast') this.staff.find((s) => s.human.s === BARMAN)?.human.does('cheer', 0.1);
     if (e.k === 'shove' && e.hit === me) this.shake = 0.5;
     if (e.k === 'throw' && at) {
       const from = new THREE.Vector3(at.x, at.y + 1.4, at.z);

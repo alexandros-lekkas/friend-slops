@@ -28,21 +28,27 @@ export class Results {
     const winner = a && a.worth !== b?.worth;
     $('outcome').textContent = over
       ? !winner ? 'Tie for first' : a.p === me ? 'You win!' : `${a.name} wins!`
-      : `Night ${w.day}`;
+      : winner ? `Night ${w.day}` : `Night ${w.day} · Tie for first`;
     $('totals').classList.toggle('many', all.length > 4);
     $('totals').style.setProperty('--rows', String(Math.ceil(all.length / 2)));
+    let rank = 0;
     $('totals').replaceChildren(...all.map((s, i) => {
       const row = el('li', s.p === me ? 'me' : '');
       const portrait = face(s.look);
-      if (i === 0 && winner) portrait.append(icon('crown'));
+      if (i === 0 && winner) {
+        portrait.append(icon('crown'));
+        row.classList.add('winner');
+      }
       const person = el('span', '', s.name);
       const total = el('b', s.worth < 0 ? 'loss' : '', money(s.worth));
       const mark = !over && w.players[s.p]?.ready ? icon('ready') : el('i');
-      row.append(portrait, person, mark, total);
+      if (i === 0 || s.worth !== all[i - 1].worth) rank = i + 1;
+      row.append(el('em', '', String(rank)), portrait, person, mark, total);
       return row;
     }));
-    $('settled').textContent = p?.short ? `Still owe ${money(p.owes)}` : `Paid ${money(due(w))}`;
-    $('settled').classList.toggle('loss', Boolean(p?.short));
+    const paid = `Paid ${money(due(w))}`;
+    $('settled').textContent = p?.owes ? `${p.short ? '' : paid + ' · '}Still owe ${money(p.owes)}` : paid;
+    $('settled').classList.toggle('loss', Boolean(p?.owes));
     $('soon').hidden = over && host;
     if (over && !host) $('soon').textContent = 'Back to plaza soon';
     next.hidden = over && !host;

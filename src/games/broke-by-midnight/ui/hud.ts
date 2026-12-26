@@ -76,7 +76,7 @@ export class Hud {
       const want = playing ? due(w) : 0, state = !want ? '' : p.paid ? 'paid' : p.cash >= want ? 'enough' : 'short';
       $('due').hidden = !want;
       const hunted = w.phase === 'day' && w.shark?.to === s.me;
-      if (hunted && !this.hunted) this.flash('The shark’s after you!', 'lose');
+      if (hunted && !this.hunted) this.flash('Shark on your tail!', 'lose');
       this.hunted = hunted;
       const debt = $('due');
       if (debt.className !== state) debt.className = state;

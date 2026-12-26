@@ -11,5 +11,5 @@
 .plate::after { transform: rotate(calc(var(--grime) * 90deg)); transition: transform 140ms, opacity 140ms; }
 .plate b { position: absolute; bottom: 0; right: -20px; z-index: 1; background: #331c19; color: #ffe5ac; border: 1px solid #b6844e; border-radius: 20px; padding: 1px 9px; font-variant-numeric: tabular-nums; }
 .plate b:empty { display: none; }
-.plate::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; background: conic-gradient(#ffce65 calc(100% - var(--grime) * 100%), transparent 0); mask: radial-gradient(circle closest-side, transparent calc(100% - 5px), black calc(100% - 4px)); }
+.plate::before { content: ''; position: absolute; inset: -11px; border-radius: 50%; background: conic-gradient(#57dca5 calc(100% - var(--grime) * 100%), #301416 0); mask: radial-gradient(circle closest-side, transparent calc(100% - 5px), black calc(100% - 4px)); }
 #panel[data-kind=sink] .big:disabled { color: #e3c9ac; background: #251619; opacity: 1; }
