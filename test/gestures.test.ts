@@ -1,4 +1,5 @@
 /** What gestures look like on every body: feet that stand do not slide, nothing starts or ends with a jump, nobody freezes. */
+import { LOOK_IDS } from '../src/people';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Player, World } from '../src/sim/game';
@@ -15,7 +16,7 @@ const DT = 1 / 60;
 const FOOT = 11;
 /** Millimetres in one picture, and metres a second from one picture to the next. Killers are that much bigger. */
 const [SLIP, JERK] = [8, 6.5];
-const ALL = ['0', '1', '2', '3', '4', '5', '6', '7', 'fisherman', 'clown', 'hermit', 'junkman'];
+const ALL = [...LOOK_IDS.map(String), 'fisherman', 'clown', 'hermit', 'junkman'];
 
 beforeAll(async () => {
   await bodies();
@@ -24,7 +25,7 @@ beforeAll(async () => {
 });
 
 const stander = (key: string, lantern = false) => ({
-  id: 1, role: key.length > 1 ? 'killer' : 'survivor', look: Number(key) || 0, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, hp: 3, food: 0, stamina: 100, tired: false, grounded: true,
+  id: 1, role: Number.isNaN(Number(key)) ? 'killer' : 'survivor', look: Number(key) || 0, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, hp: 3, food: 0, stamina: 100, tired: false, grounded: true,
   pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern, emote: 0, tilt: 0, snared: 0,
 }) as unknown as Player;
 
@@ -35,7 +36,7 @@ function film(key: string, emote: number, secs: number, slope = 0, lantern = fal
   Motion.ground = (_x, z) => slope * z;
   try {
     const p = stander(key, lantern);
-    const person = new Person(makeBody(bodyOf(key)), key.length > 1);
+    const person = new Person(makeBody(bodyOf(key)), Number.isNaN(Number(key)));
     const { bones, motion } = person as unknown as { bones: THREE.Bone[]; motion: { pose: Float32Array } };
     const world = { players: [p], props: [], items: [] } as unknown as World;
     const out: Seen[] = [];
@@ -90,7 +91,7 @@ function frozen(seen: Seen[], from: number, to: number): number {
 const standing = (seen: Seen[]) => Math.min(...seen.slice(0, 20).flatMap((v) => v.low));
 
 describe.each(ALL)('on body %s', (key) => {
-  const names = EMOTES.slice(0, key.length > 1 ? 9 : 8);
+  const names = EMOTES.slice(0, Number.isNaN(Number(key)) ? 9 : 8);
   it('no foot slides, no hand jumps', () => {
     const bad: string[] = [];
     names.forEach((name, i) => {
@@ -98,7 +99,7 @@ describe.each(ALL)('on body %s', (key) => {
       const [far, when] = slip(seen.filter((v) => v.t < secsOf(i + 1)), standing(seen));
       const [hard, then] = jerk(seen);
       if (far > SLIP) bad.push(`${name}: a foot slides ${far.toFixed(0)} mm at ${when.toFixed(2)}`);
-      if (hard > JERK * (key.length > 1 ? 1.4 : 1)) bad.push(`${name}: a hand jumps ${hard.toFixed(1)} m/s at ${then.toFixed(2)}`);
+      if (hard > JERK * (Number.isNaN(Number(key)) ? 1.4 : 1)) bad.push(`${name}: a hand jumps ${hard.toFixed(1)} m/s at ${then.toFixed(2)}`);
     });
     expect(bad).toEqual([]);
   });
@@ -118,8 +119,8 @@ describe('everybody in their own way', () => {
   const apart = (a: Float32Array[], b: Float32Array[]) => a.reduce((sum, p, i) => sum + p.reduce((d, v, k) => d + Math.abs(v - b[i][k]), 0), 0) / a.length;
   it('no two dance or wave alike', () => {
     for (const n of [Emote.wave, Emote.dance]) {
-      const all = ALL.slice(0, 8).map((key) => pose(film(key, n, 2.2)));
-      for (let i = 0; i < 8; i++) for (let j = 0; j < i; j++) expect(apart(all[i], all[j]), `${EMOTES[n - 1]} ${i} and ${j}`).toBeGreaterThan(0.5);
+      const all = LOOK_IDS.map(String).map((key) => pose(film(key, n, 2.2)));
+      for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) expect(apart(all[i], all[j]), `${EMOTES[n - 1]} ${i} and ${j}`).toBeGreaterThan(0.5);
     }
   });
   it('a hand that waves is up beside the head on every body, so it is read from far', () => {

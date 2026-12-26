@@ -27,7 +27,7 @@ const { Person, makeBody, bodiesReady } = await import('../src/render/person');
 const { BURSTS } = await import('../src/render/junkmoves');
 export const LOOKS: KillerLook[] = ['fisherman', 'clown', 'hermit', 'junkman'];
 /** Whom makeBody makes for a look or a killer in a match. */
-export const bodyOf = (who: string): string => (/^\d$/.test(who) ? `island${who}` : who);
+export const bodyOf = (who: string): string => (/^\d+$/.test(who) ? `island${who}` : who);
 export async function bodies() {
   for (const k of [...LOOKS, 'island0']) makeBody(k);
   // Reading them takes as long as it takes.

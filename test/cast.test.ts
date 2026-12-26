@@ -8,9 +8,16 @@ const { BAKED, PEOPLE, WEARS, filesOf, wearing } = await import('../src/render/c
 
 const FILES = Object.keys(import.meta.glob('../src/people/*.bin'));
 const KEYS = WEARS.flatMap((wear) => PEOPLE.map((_, i) => wearing(wear, i)));
+const loaded: string[] = [];
 beforeAll(async () => {
+  const requests = vi.spyOn(globalThis, 'fetch');
   for (const key of KEYS) makeBody(key);
   while (!bodiesReady()) await new Promise((r) => setTimeout(r, 5));
+  for (const [url] of requests.mock.calls) {
+    const name = String(url).match(/\/people\/(\w+)\.bin/)?.[1];
+    if (name) loaded.push(name);
+  }
+  requests.mockRestore();
 });
 
 /** The points of a body made of `kind` (1 is skin, 6 hair). */
@@ -27,6 +34,9 @@ function points(key: string, kind: number) {
 }
 
 describe('the cast', () => {
+  it('loads each head and outfit only once across all combinations', () => {
+    expect(loaded.sort()).toEqual([...BAKED].sort());
+  });
   it('has a file for every head and all clothes', () => {
     for (const name of BAKED) expect(FILES).toContain(`../src/people/${name}.bin`);
     expect(filesOf('3')).toBeUndefined();
@@ -50,6 +60,9 @@ describe('the cast', () => {
     const { eyes, build } = makeBody(key).outfit, k = build!.head;
     const over = points(key, 6).filter((p) => p.z > 0 && Math.abs(Math.abs(p.x) - eyes.x * k) < eyes.w * k && Math.abs(p.y - eyes.y * k) < eyes.h * k);
     expect(over).toHaveLength(0);
+  });
+  it.each(KEYS)('%s stays under the triangle budget', (key) => {
+    expect(makeBody(key).geometry.index!.count / 3).toBeLessThanOrEqual(90_000);
   });
   it('can be put on the stage', () => {
     for (const key of KEYS) expect(new Person(makeBody(key), false).ready, key).toBe(true);

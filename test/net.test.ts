@@ -1,3 +1,4 @@
+import { LOOKS } from '../src/people';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Input, Player, World } from '../src/sim/game';
 import { APP, type LinkEvents } from '../src/net/link';
@@ -807,7 +808,7 @@ describe('empty seats', () => {
       expect(seats.slice(0, people.length)).toEqual(people);
       expect(seats.length).toBe(total);
       expect(new Set(seats.map((s) => s.look)).size).toBe(total);
-      expect(seats.every((s) => s.look >= 0 && s.look < 8)).toBe(true);
+      expect(seats.every((s) => s.look >= 0 && s.look < LOOKS)).toBe(true);
     }
   });
 });
