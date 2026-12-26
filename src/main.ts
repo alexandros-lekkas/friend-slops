@@ -1,6 +1,5 @@
 import './kept';
 import type { Casino } from './games/broke-by-midnight/entrance';
-import { BROKE } from './plaza/layout';
 import type { GateGame } from './games/gate';
 import { swallowing } from './sim/meal';
 import './carry';
@@ -1359,17 +1358,15 @@ function showCasino(dt: number): boolean {
 }
 
 stage.onFound = (plaza) => {
-  if (BROKE) {
-    const ready = plaza.ready;
-    plaza.approach = (gate) => {
-      if (gate.game === 'broke-by-midnight') void prepareCasino().catch(() => plaza.slop.say('Try again in a moment!'));
-    };
-    plaza.ready = (gate) => {
-      if (gate.game !== 'broke-by-midnight') return ready(gate);
-      plaza.approach?.(gate);
-      return !!casino;
-    };
-  }
+  const ready = plaza.ready;
+  plaza.approach = (gate) => {
+    if (gate.game === 'broke-by-midnight') void prepareCasino().catch(() => plaza.slop.say('Try again in a moment!'));
+  };
+  plaza.ready = (gate) => {
+    if (gate.game !== 'broke-by-midnight') return ready(gate);
+    plaza.approach?.(gate);
+    return !!casino;
+  };
   plaza.tell = (bytes) => lobby?.place(bytes);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
 };

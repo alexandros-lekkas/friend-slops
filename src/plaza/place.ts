@@ -214,14 +214,13 @@ export async function build(): Promise<Built> {
   const pads: Pad[] = [], fires: Built['fires'] = [], torches: Spot[] = [];
   let totem!: Totem;
   for (const g of GATES) {
+    const spot = pad(g);
     if (g.game === 'broke-by-midnight') {
-      const spot = pad(g);
       root.add((await import('./casino')).marquee(g), spot.root);
       pads.push(spot.pad);
-      await breathe();
       continue;
     }
-    const made = await hungry(g), spot = pad(g);
+    const made = await hungry(g);
     totem = made.totem;
     root.add(made.root, spot.root);
     pads.push(spot.pad);
