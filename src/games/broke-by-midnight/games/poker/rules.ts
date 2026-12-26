@@ -43,7 +43,7 @@ const sits = (w: World, s: number, p: number): boolean => {
 };
 const seatOf = (w: World, p: number) => (p >= 0 ? w.players[p].seat : w.regulars!.find((r) => r.look === -1 - p)!.seat);
 
-function put(g: Game, t: Table, h: Hand, amt: number): void {
+function put(g: Game, t: Table, h: Hand, amt: number): number {
   const from = purse(g.world, h.p)!;
   amt = Math.min(amt, from.cash);
   from.cash -= amt;
@@ -51,6 +51,7 @@ function put(g: Game, t: Table, h: Hand, amt: number): void {
   h.all += amt;
   const bet = t.bets.find((b) => b.p === h.p);
   if (bet) bet.amt = h.all;
+  return amt;
 }
 function fold(t: Table, h: Hand, now: number): void {
   Object.assign(h, { out: true, did: 'fold', at: now });
@@ -63,14 +64,14 @@ function say(g: Game, t: Table, s: number, h: Hand, what: 'fold' | 'call' | 'rai
   if (what === 'fold' && cost > 0) fold(t, h, w.clock);
   else {
     const more = what === 'raise' && canRaise(w, k, h);
-    put(g, t, h, k.price - h.bet + (more ? size(w, k) : 0));
+    const amt = put(g, t, h, k.price - h.bet + (more ? size(w, k) : 0));
     if (h.bet > old) {
       k.price = h.bet;
       k.raises++;
     }
     h.did = !purse(w, h.p)!.cash ? 'all in' : h.bet > old ? (old ? 'raise' : 'bet') : cost ? 'call' : 'check';
     h.at = w.clock;
-    if (cost || more) g.events.push({ k: 'bet', p: h.p, s, amt: cost });
+    if (amt) g.events.push({ k: 'bet', p: h.p, s, amt });
   }
   h.acted = true;
   next(g, t);
