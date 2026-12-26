@@ -87,6 +87,7 @@ export async function grove(root: THREE.Group) {
   }
   for (const side of [-1, 1]) {
     for (let i = 0; i < 10; i++) {
+      if (side < 0 && i < 4) continue;
       const z = i * 0.73 + 5.4, x = side * (2.65 + 0.83 * cos(i * 0.64));
       add('fern', x, z, 0.39 + 0.28 * rand(i));
       if (i % 3 === 0) add('flower', x, z, 0.38 + 0.21 * rand(i));
@@ -106,6 +107,15 @@ export async function grove(root: THREE.Group) {
   for (const [x, z] of TORCHES) bed(x + Math.sign(x) * 0.7, z, 0.93);
   for (const rock of ROCKS) add('fern', rock.x - 0.75 * rock.r, rock.z + 0.13, rock.r * 0.66, rock.top - 0.2);
 
+  for (const side of [-1, 1]) {
+    const a = GATES[1].turn;
+    for (let i = 0; i < 3; i++) {
+      const x = (18.2 - i) * sin(a) + side * (6.6 - i * 0.43) * cos(a);
+      const z = -(18.2 - i) * cos(a) + side * (6.6 - i * 0.43) * sin(a);
+      add('rock', x, z, 1.48 - i * 0.33, land(x, z) - 0.14);
+      add('fern', x - 0.27, z, 1.09, land(x, z) + 0.44);
+    }
+  }
   // Roots and scree have spread down from the ledges to the water.
   for (const side of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
@@ -129,7 +139,7 @@ export async function grove(root: THREE.Group) {
     const high = 0.15 + rand(i + 89) ** 2 * 7.3 + max(0, -cos(a)) * 3.2;
     add('boulder', x, z, 1.05 + 0.94 * rand(i + 33), high * 0.33 - 0.47, 0.46 + high * 0.12);
     if (!PLAIN || i % 2 === 0) add('palm', x, z, 0.77 + 0.64 * rand(i + 11), high * 0.58, 0.75 + rand(i + 14) * 0.56);
-    if (i % 2 === 0 || high > 3) add('jungle', x, z, 0.57 + rand(i - 6) * 0.46, high * 0.38);
+    if (i % 2 === 0 || high > 3) add(i % 3 ? 'jungle' : 'tree', x, z, 0.57 + rand(i - 6) * 0.46, high * 0.38);
     if (i % 3 === 0 || high > 3) add('fern', x * 0.92, z * 0.92, 2.53, high * 0.56);
   }
   for (const side of [-1, 1]) {
@@ -157,7 +167,7 @@ export async function grove(root: THREE.Group) {
       add('blades', u, v, scale * (1.13 - j * 0.08), land(u, v) - 0.016, 0.61 + 0.28 * patch);
     }
   }
-  const visible: Array<(frustum: THREE.Frustum) => void> = [], eye = new THREE.Vector3();
+  const visible: Array<(frustum: THREE.Frustum, party: number) => void> = [], eye = new THREE.Vector3();
   for (const [kind, matrices] of list) {
     const g = kind === 'blades' ? tuft(5, 2) : shapeOf(kind, hasFar(kind));
     if (kind === 'blades') {
@@ -178,11 +188,14 @@ export async function grove(root: THREE.Group) {
       const bounds = matrices.map((v) => g.boundingSphere!.clone().applyMatrix4(v));
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      visible.push((frustum) => {
+      visible.push((frustum, party) => {
         let n = 0;
         for (let i = 0; i < matrices.length; i++) {
           if (!frustum.intersectsSphere(bounds[i])) continue;
-          if (kind === 'blades' && bounds[i].center.distanceToSquared(eye) > (PLAIN ? 132 : 310) && i % 4) continue;
+          if (kind === 'blades') {
+            const reach = (PLAIN ? 132 : 310) / Math.max(1, party * 0.58);
+            if (bounds[i].center.distanceToSquared(eye) > reach && i % 4) continue;
+          }
           mesh.setMatrixAt(n++, matrices[i]);
         }
         mesh.count = n;
@@ -193,10 +206,10 @@ export async function grove(root: THREE.Group) {
     await breathe();
   }
   const frustum = new THREE.Frustum(), vp = new THREE.Matrix4();
-  return (camera: THREE.Camera) => {
+  return (camera: THREE.Camera, party: number) => {
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld);
     frustum.setFromProjectionMatrix(vp);
     root.worldToLocal(eye.copy(camera.position));
-    for (const show of visible) show(frustum);
+    for (const show of visible) show(frustum, party);
   };
 }

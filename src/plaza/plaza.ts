@@ -17,6 +17,7 @@ import { onScreen } from '../render/smooth';
 import { Actor, Place } from '../render/stage';
 import { PRONE, SEEN, WIND } from '../render/surface';
 import type { View } from '../render/view';
+import { shades, whole } from '../render/thrift';
 import { warm } from '../render/warm';
 import { Hands } from './hands';
 import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
@@ -107,7 +108,6 @@ export class Plaza {
   enter(title = false, back = false): void {
     this.title = title;
     this.greet(back);
-    // The page's own name stands there.
     if (title || !back) this.bodies.forEach((b, i) => {
       Object.assign(b, { ...arrival(i), room: 0, y: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, heard: undefined, at: -99 });
       b.actor.p.emote = 0;
@@ -288,6 +288,14 @@ export class Plaza {
       b.actor.mood.look = this.title ? { x: this.camera.position.x, y: this.camera.position.y - 1.3, z: this.camera.position.z } : undefined;
       b.actor.person.update(p, dt, time, b.actor.mood);
       const ready = b.actor.ready;
+      // Until the worker returns a friend's cheaper shadow, keep the contact shade
+      // under their feet without a second full-detail draw of hair and clothes.
+      if (ready && i !== this.me) for (const mesh of b.actor.person.root.children) {
+        if (!(mesh instanceof THREE.SkinnedMesh)) continue;
+        shades(mesh.geometry);
+        mesh.castShadow = mesh.geometry.drawRange.count < 54000;
+        whole(mesh.geometry);
+      }
       if (b.before) {
         if (ready) {
           this.leave(b.before);
@@ -321,10 +329,10 @@ export class Plaza {
     camera.fov = 50 + (settings.fov - 72) * 0.5 + (w < h ? 10 : 0);
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
-      const wide = w > h, off = wide ? -0.68 : -1.32, back = wide ? 4.73 : 5.84, sway = sin(performance.now() / 4000) * 0.12;
+      const wide = w > h, off = wide ? -0.68 : -1.32, back = wide ? 4.93 : 6.14, sway = sin(performance.now() / 4000) * 0.12;
       camera.fov = wide ? 51 : 58;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
-      camera.lookAt(this.place.out(me.x + (wide ? -2.06 : 0.63), ground(me.x, me.z) + (wide ? 1.21 : 0.5), me.z - 4, this.eye));
+      camera.lookAt(this.place.out(me.x + (wide ? -2.06 : 0.63), ground(me.x, me.z) + (wide ? 1.16 : 0.44), me.z - 4, this.eye));
       this.from.copy(this.eye);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
@@ -358,7 +366,12 @@ export class Plaza {
     const hungry = GATES[0], [px, pz] = padOf(hungry);
     this.glare = built.fires.map((f) => { const p = place.out(f.x, f.y + 0.4, f.z); return { x: p.x, y: p.y, z: p.z, color: WARM, tight: 0.6, power: 0.004 }; });
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
-    built.move(time, this.camera);
+    let party = 0, hop = 0;
+    for (const b of this.bodies) if (!b.room) {
+      party++;
+      if (ground(b.x, b.z) > 5.4) hop = max(hop, min(0.82, b.y));
+    }
+    built.move(time, this.camera, party, hop);
 
     // The stone looks at whoever is nearest.
     const near = this.bodies.filter((b) => !b.room).reduce<Body | undefined>((a, b) => (!a || hypot(b.x - px, b.z - pz) < hypot(a.x - px, a.z - pz) ? b : a), undefined);
