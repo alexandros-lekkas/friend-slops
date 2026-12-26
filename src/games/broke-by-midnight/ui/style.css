@@ -1,4 +1,5 @@
 @import './bank.css';
+@import './results.css';
 @import './counters.css';
 :host { --ink: #fff4dc; --dim: #cdb9a0; --gold: #ffd23c; --red: #ff5a5a; --board: #1a0b10f2; --line: #d9a24a55; --brass: #e0a83c; --head: Nunito, sans-serif; }
 * { box-sizing: border-box; margin: 0; }
@@ -45,14 +46,6 @@ button:disabled { cursor: default; opacity: 0.4; }
 #ask kbd { min-width: 26px; height: 26px; padding: 0 7px; border-radius: 6px; font-size: 13px; box-shadow: 0 0 0 1.5px #a96d26, 0 2px 0 1.5px #6a4013; text-shadow: none; }
 @media (prefers-reduced-motion: reduce) { #ranks li, #ranks ol { transition: none; } }
 #golden { position: absolute; top: 116px; left: 50%; transform: translateX(-50%); font: 900 20px var(--head); color: #2a1408; padding: 5px 20px; border-radius: 99px; background: linear-gradient(90deg, var(--gold) calc(var(--left) * 100%), #a8741c 0); }
-#feed { position: absolute; top: max(72px, calc(env(safe-area-inset-top) + 72px)); right: max(16px, env(safe-area-inset-right)); display: grid; gap: 5px; justify-items: end; }
-#feed small { margin-left: 8px; font-size: 13px; color: var(--dim); }
-#feed div { padding: 6px 13px; border-radius: 9px; background: #1a0b10c0; animation: in 0.2s; } #feed .win { color: #ffe48a; } #feed .lose { color: #ffb0a8; }
-@keyframes in { from { opacity: 0; transform: translateX(16px); } }
-#flash small { display: block; margin-top: 7px; font: 800 17px Nunito, sans-serif; color: var(--ink); text-shadow: 0 2px 6px #000; }
-#flash { position: absolute; top: 112px; width: 100%; text-align: center; font: 900 36px/1 var(--head); text-shadow: 0 3px 0 #2a0a10, 0 0 14px #000; }
-#flash div { animation: pop 1.7s forwards; } #flash .win { color: var(--gold); } #flash .lose { color: var(--red); }
-@keyframes pop { 0% { transform: scale(0.4); opacity: 0; } 12% { transform: scale(1.15); opacity: 1; } 22%, 70% { transform: none; opacity: 1; } 100% { opacity: 0; transform: translateY(-24px); } }
 #cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fffc; box-shadow: 0 0 4px #000; }
 #hint { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; font: 900 22px var(--head); white-space: pre; text-shadow: 0 2px 8px #000, 0 0 3px #000; }
 #bag { position: absolute; left: 20px; bottom: 20px; display: flex; gap: 8px; } #bag > span { padding: 6px 12px; border-radius: 10px; background: #1a0b10c0; font-size: 18px; } #bag > span:not(.icon) { display: flex; align-items: center; gap: 7px; }
@@ -91,7 +84,7 @@ em { font-style: normal; } .felt em, .runner em { position: absolute; right: -4p
 @media (prefers-reduced-motion: reduce) { #cues span { animation: none !important; } }
 #stick { position: fixed; width: 112px; height: 112px; margin: -56px; border-radius: 50%; border: 2px solid #fff5; background: #0004; pointer-events: none; } #stick::after { content: ''; position: absolute; inset: 32px; border-radius: 50%; background: #fff9; transform: translate(var(--x), var(--y)); }
 @media (max-width: 640px) {
-  #cash { font-size: 36px; } #due { font-size: 15px; margin-top: 3px; } #due .icon { font-size: 17px; } #clock { font-size: 24px; } #feed { top: 72px; font-size: 13px; } #flash { top: 128px; font-size: 30px; }
+  #cash { font-size: 36px; } #due { font-size: 15px; margin-top: 3px; } #due .icon { font-size: 17px; } #clock { font-size: 24px; }
   #panel { padding: 10px 10px 14px; }
   .chip { padding: 8px 10px; font-size: 14px; } .card { width: 58px; height: 84px; } .big { padding: 12px 18px; }
 }
@@ -122,8 +115,8 @@ em { font-style: normal; } .felt em, .runner em { position: absolute; right: -4p
 @media (max-height: 520px) and (orientation: landscape) {
   :host { --side: min(320px, 42vw); }
   #cash { font-size: 32px; } #due { font-size: 14px; margin-top: 1px; } #due .icon { font-size: 15px; } #ranks { top: 62px; --step: 36px; } #ranks li { font-size: 14px; gap: 7px; } .face { width: 30px; height: 30px; } .face .icon { top: -12px; font-size: 17px; } #clock { font-size: 24px; }
-  #top, #time { top: max(8px, env(safe-area-inset-top)); } #golden { top: 60px; font-size: 14px; padding: 3px 14px; } #flash { top: 88px; font-size: 28px; }
-  #corner { top: 8px; } #corner button { width: 44px; height: 44px; } #feed { top: 60px; font-size: 13px; }
+  #top, #time { top: max(8px, env(safe-area-inset-top)); } #golden { top: 60px; font-size: 14px; padding: 3px 14px; }
+  #corner { top: 8px; } #corner button { width: 44px; height: 44px; }
   #cues span { bottom: 28%; } #cue-look { right: 190px; }
   #t-shove { bottom: 104px; } #t-throw { bottom: 22px; } #t-use { bottom: 18px; }
   #panel, #panel[data-kind] { left: auto; right: max(8px, env(safe-area-inset-right)); top: auto; bottom: 8px; transform: none; width: var(--side); max-height: calc(100dvh - 16px); gap: 7px; padding: 6px 10px 10px; border-radius: 16px; }
@@ -138,7 +131,6 @@ em { font-style: normal; } .felt em, .runner em { position: absolute; right: -4p
   #panel .goods { grid-template-columns: repeat(3, 1fr); gap: 5px; } #panel .ware { padding: 6px 3px; font-size: 13px; } #panel .ware i { font-size: 24px; } #panel .ware span { font-size: 11px; line-height: 1.2; }
   #panel .bins { width: 100%; } #panel .bins span { flex: 1; min-width: 0; padding: 3px 0; font-size: 11px; }
   #panel .pays { flex-wrap: wrap; justify-content: center; gap: 7px 12px; font-size: 14px; } #panel:has(.line) { width: var(--side); } #panel .line .chip { padding-inline: 6px; } #panel .only { height: 48px; font-size: 22px; }
-  :host(.seated) #top { left: calc((100% - var(--side)) / 2); } :host(.seated) :is(#flash) { width: calc(100% - var(--side) - 8px); } :host(.seated) #golden { left: calc((100% - var(--side)) / 2); }
   :host(.seated) :is(#bag, #ask, #ranks b) { display: none; }
-  :host(.seated) #corner { right: auto; left: max(16px, env(safe-area-inset-left)); top: auto; bottom: 8px; } :host(.seated) #feed { right: calc(var(--side) + 18px); }
+  :host(.seated) #corner { right: auto; left: max(16px, env(safe-area-inset-left)); top: auto; bottom: 8px; }
 }

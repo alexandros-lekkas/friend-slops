@@ -4,9 +4,10 @@ import type { Lobby } from '../../net/lobby';
 import type { GateGame } from '../gate';
 import { Sound } from './audio';
 import { invited, Match, type TableSession } from './match';
-import { money } from './money';
+import { Results } from './ui/results';
 import { Controls } from './party/input';
 import { idleInput } from './party/types';
+import type { Actor } from './render/stage';
 import { View } from './render/view';
 import { hall, screen } from './screen';
 import { PLACES } from './sim/room';
@@ -36,6 +37,7 @@ export class Casino implements GateGame<TableSession> {
   readonly view: View;
   readonly controls: Controls;
   private hud: Hud;
+  private results = new Results();
   private audio?: Sound;
   private walked = 0;
   private wasBusy = false;
@@ -62,6 +64,10 @@ export class Casino implements GateGame<TableSession> {
     this.hud = new Hud((a) => this.act(a), () => this.audio, controls.touch, app.invite);
     this.hud.panels.onLeave = () => this.act({ k: 'leave' });
     $('back').onclick = app.outside;
+    $('next').onclick = () => {
+      if (this.current?.world.phase === 'night') this.act({ k: 'ready' });
+      else if (this.current?.world.phase === 'over' && app.room()?.hosting) this.end();
+    };
     $('talk').onclick = app.mic;
     $('t-menu').onclick = () => this.pause();
     $('t-menu').append(icon('menu'));
@@ -126,6 +132,7 @@ export class Casino implements GateGame<TableSession> {
     this.controls.unlock();
     this.board = '';
     this.wasBusy = false;
+    this.results.hide();
     $('pause').hidden = $('hud').hidden = $('panel').hidden = true;
     if (this.audio) { this.audio.muted = true; void this.audio.ctx.suspend(); }
   }
@@ -206,37 +213,31 @@ export class Casino implements GateGame<TableSession> {
     hall.hidden = false;
     const s = this.current, w = s?.world;
     const over = w?.phase === 'over', night = w?.phase === 'night';
-    const ranks = w && (night || over) ? standings(w).filter((a) => a.p >= 0) : [];
-    const crew = ranks.length ? ranks.map((a, i) => ({ id: a.p, look: a.look, crown: !i && a.worth !== ranks[1]?.worth })) : room.who.map(({ look }, id) => ({ id, look }));
-    const key = JSON.stringify([room.hosting, room.who.length, w?.phase, w?.day, ranks, s && w?.players[s.me]?.ready, !!this.match]);
-    if (key !== this.board) {
-      this.board = key;
-      $('door').hidden = false;
-      $('back').hidden = !!this.match;
-      $('title').hidden = night || over;
-      const front = $('front');
-      front.replaceChildren();
-      if (night || over) {
-        $('pause').hidden = true;
-        front.append(el('strong', '', over ? 'Midnight' : `Night ${w!.day}`));
-        const list = el('ol');
-        for (const r of ranks) {
-          const row = el('li', r.p === s!.me ? 'me' : '');
-          row.append(el('span', '', r.name), el('b', '', money(r.worth)));
-          list.append(row);
+    const ranks = w && (night || over) ? standings(w) : [];
+    const crew = ranks.length ? ranks.map((a, i): Actor => {
+      const crown = i === 0 && a.worth !== ranks[1]?.worth;
+      const sad = w?.players[a.p]?.short || a.worth < 0;
+      return { id: a.p < 0 ? 200 + a.look : a.p, look: a.look, crown, mood: sad ? 'sad' : crown ? 'glad' : undefined };
+    }) : room.who.map(({ look }, id) => ({ id, look }));
+    if (w && s && (night || over)) {
+      $('pause').hidden = $('door').hidden = true;
+      this.board = '';
+      this.results.frame(w, s.me, room.hosting, ranks);
+    } else {
+      this.results.hide();
+      const key = JSON.stringify([room.hosting, room.who.length, !!this.match]);
+      if (key !== this.board) {
+        this.board = key;
+        $('door').hidden = false;
+        $('back').hidden = !!this.match;
+        const front = $('front');
+        front.replaceChildren();
+        if (this.match) front.append(el('strong', '', 'Waiting for friends…'));
+        else {
+          front.append(button(`Invite · ${room.code}`, 'btn', this.app.invite));
+          if (room.hosting) front.append(button('Start', 'btn main', () => this.start(room)));
+          else front.append(el('strong', '', `Waiting for ${room.who[0]?.name ?? 'host'}`));
         }
-        front.append(list);
-        if (night) {
-          const ready = !!w!.players[s!.me].ready;
-          const go = button(ready ? 'Ready' : 'Next night', 'btn', () => this.act({ k: 'ready' }));
-          go.disabled = ready;
-          front.append(go);
-        } else if (room.hosting) front.append(button('Plaza', 'btn', () => this.end()));
-      } else if (this.match) front.append(el('strong', '', 'Waiting for friends…'));
-      else {
-        front.append(button(`Invite · ${room.code}`, 'btn', this.app.invite));
-        if (room.hosting) front.append(button('Start', 'btn main', () => this.start(room)));
-        else front.append(el('strong', '', `Waiting for ${room.who[0]?.name ?? 'host'}`));
       }
     }
     this.view.frame(dt, s, new Set(), 0, 0, { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, podium: !!ranks.length });
@@ -264,6 +265,7 @@ export class Casino implements GateGame<TableSession> {
     }
     $('hud').hidden = this.intermission;
     if (this.intermission) return this.lobby(dt, now / 1000);
+    this.results.hide();
     $('door').hidden = true;
     if (!controls.active && !busy && !this.paused) this.pause();
     const talking = this.app.talking(), seat = this.reach();
