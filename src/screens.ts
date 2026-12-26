@@ -124,6 +124,17 @@ function inspectCamper(e: MouseEvent): void {
   });
 }
 /** Hang each sign over its head, inside the screen, never on a button and never one on top of another. */
+export function hangOnPlaza(rows: HTMLElement[], spots: (Spot & { hidden?: boolean })[]): void {
+  rows.forEach((row, i) => {
+    const s = spots[i];
+    const away = !s || !!s.hidden || row.classList.contains('mine');
+    row.classList.toggle('off', away);
+    if (away) return;
+    // Smaller far away, but always legible.
+    row.style.scale = Math.max(0.62, Math.min(1, (s.feet - s.y) / 190)).toFixed(2);
+    row.style.translate = `${s.x.toFixed(1)}px ${s.y.toFixed(1)}px`;
+  });
+}
 export function hangSigns(rows: (HTMLElement | undefined)[], spots: Spot[]): void {
   // The home sign sits between the fire and Play on a tall phone.
   if (innerWidth <= pictureHeight() * 1.1 && rows.length === 1 && rows[0]?.id === 'self' && !$('home').hidden && spots[0]) {

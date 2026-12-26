@@ -21,7 +21,9 @@ const middle = (b: Element) => { const r = b.getBoundingClientRect(); return [r.
 /** With every picture while nobody plays. */
 export function padMenu(pad: Gamepad | undefined, now: number): void {
   const down = new Set([0, 1].filter((n) => pad?.buttons[n]?.pressed));
-  const way = pad ? WAYS.findIndex(([x, y, n]) => pad.buttons[n]?.pressed || pad.axes[0] * x + pad.axes[1] * y > 0.6) : -1;
+  // On the plaza the stick walks (src/plaza/hands.ts), unless a board is open in front of it.
+  const walks = !!document.body.dataset.plaza && !document.querySelector(':is(#emotes, #guide, #manual, #settings, #house, #tidings):not([hidden])');
+  const way = pad ? WAYS.findIndex(([x, y, n]) => pad.buttons[n]?.pressed || (!walks && pad.axes[0] * x + pad.axes[1] * y > 0.6)) : -1;
   const fresh = [...down].filter((n) => !pressed.has(n));
   pressed = down;
   if (way !== held) again = now + 380;

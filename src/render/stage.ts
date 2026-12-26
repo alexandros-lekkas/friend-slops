@@ -39,6 +39,7 @@ import { draws, shades, slim, whole } from './thrift';
 import { breathe, warm } from './warm';
 import type { View } from './view';
 import type { DecorKind } from '../sim/island';
+import type { Friend, Plaza } from '../plaza/plaza';
 
 export type Show = 'menu' | 'lobby' | 'end' | 'card';
 interface Shot {
@@ -94,7 +95,7 @@ const PUFF = look(Shape.puff, '#d8cbb6', { alpha: 0.42, life: [0.5, 1], size: [0
 const FLY = look(Shape.glow, '#cfe873', { bright: 1.1, life: [3, 6], size: [0.022, 0.04], grow: 0.8, lit: 0, glow: 1, drag: 0.1 });
 
 /** A place of its own. x goes right, z comes towards you. */
-class Place {
+export class Place {
   readonly root = new THREE.Group();
   private sin: number;
   private cos: number;
@@ -212,7 +213,7 @@ export class Actor {
   /** Where that noise came from. */
   alarm?: THREE.Vector3;
   /** Until when an emote goes on. */
-  private enough = 0;
+  enough = 0;
   /** Those that have no end go on for a while, or until the same one is asked for again. */
   act(emote: number, time: number): void {
     const { p } = this;
@@ -331,7 +332,9 @@ export class Stage {
   private even = 0;
   private changed = false;
   /** Everything a match needs has been built and warmed up: from here nothing holds the page up any more. */
-  settle(): void { this.rested = true; }
+  settle(): void {
+    this.rested = true;
+  }
   private loaded = false;
   private afloat = false;
   private bright = 0;
@@ -385,6 +388,8 @@ export class Stage {
   private async build(): Promise<void> {
     performance.mark('stage: start');
     await thingsReady;
+    // What is seen first comes first.
+    await this.found();
     performance.mark('stage: things here');
     const { camp } = this;
     // One thing at a time, with room for the page in between.
@@ -470,6 +475,12 @@ export class Stage {
     }
     this.setting = undefined;
     this.now = what;
+    this.onPlaza = false;
+    // The look of the page goes with the place at once, not with its first picture.
+    if (what === 'menu') document.body.dataset.plaza = 'home';
+    else if (what === 'lobby') document.body.dataset.plaza = 'on';
+    else delete document.body.dataset.plaza;
+    if (this.plaza) this.plaza.hands.on = false;
     if (!what) {
       this.below = undefined;
       this.view.share(1);
@@ -490,7 +501,64 @@ export class Stage {
 
   /** The look one sees at a place round the fire: whoever was there before, until the new one is ready. */
   worn(i: number): number | undefined {
+    if (this.onPlaza) return undefined;
     return this.friends[i] && standing(this.friends[i]);
+  }
+
+  // --- The plaza (src/plaza) ---
+
+  /** Where the room is, from when it has been built. Until then friends wait in the camp. */
+  plaza?: Plaza;
+  private founding?: Promise<void>;
+  /** For whoever wants to say something to it before it is there. */
+  onFound?: (plaza: Plaza) => void;
+  private found(): Promise<void> {
+    return (this.founding ??= (async () => {
+      const { Plaza } = await import('../plaza/plaza');
+      const plaza = new Plaza(this.view);
+      if (this.company) plaza.setFriends(...this.company);
+      await plaza.build();
+      this.plaza = plaza;
+      if (this.company) plaza.setFriends(...this.company);
+      this.onFound?.(plaza);
+    })().catch((error) => {
+      // The camp does as well.
+      this.campOnly = true;
+      console.error(error);
+    }));
+  }
+  private campOnly = false;
+  private company?: [Friend[], number];
+  /** Everybody in the room as the room lists them, and which of them I am. */
+  gather(list: Friend[], me: number): void {
+    this.company = [list, me];
+    this.plaza?.setFriends(list, me);
+  }
+  /** The room is drawn as the plaza, not as the camp. */
+  onPlaza = false;
+  private walkAbout(plaza: Plaza, dt: number, page: number): boolean {
+    const title = this.now === 'menu';
+    if (!this.onPlaza || plaza.title !== title) {
+      this.onPlaza = true;
+      plaza.enter(title);
+    }
+    if (this.pace.frame(dt, this.busy)) this.view.share(PACE[this.pace.step].size);
+    this.below?.();
+    this.below = undefined;
+    const began = performance.now();
+    this.clock = page;
+    plaza.render(dt, page);
+    this.busy = (performance.now() - began) / 1000;
+    if (this.drawn !== this.now) {
+      this.drawn = this.now;
+      this.opened = true;
+      this.compiled = undefined;
+      this.wake();
+    }
+    document.body.dataset.stage = this.now;
+    const at = title ? 'home' : plaza.inside ? 'hall' : 'on';
+    if (document.body.dataset.plaza !== at) document.body.dataset.plaza = at;
+    return true;
   }
 
   /** Everybody in the room, you first. Whoever is new walks in out of the dark. */
@@ -790,6 +858,7 @@ export class Stage {
   /** Somebody waves, or sits down: by place in the room, on the results by number. */
   emote(who: number, emote: number): string | undefined {
     if (this.now === 'end' && this.here) return void this.view.finale.emote(who, emote);
+    if (this.onPlaza) return this.plaza!.emote(who, emote, this.clock);
     const a = this.now === 'end' ? this.crew.find((b) => b.p.id === who) : this.friends[who];
     a?.act(emote, this.clock);
     return a?.key;
@@ -847,6 +916,11 @@ export class Stage {
     dt = max(dt, 0.0005);
     const { now } = this;
     if (now === 'end' && this.here) return this.goOn(dt, page);
+    if (now === 'menu' || now === 'lobby') {
+      if (this.plaza) return this.walkAbout(this.plaza, dt, page);
+      // The camp only when there is no plaza to be had.
+      if (!this.campOnly) return false;
+    }
     if (!now) this.rest(dt);
     if (!now || !this.loaded) return false;
     // Whoever left while lying on the ground: these plants stand again.
@@ -966,6 +1040,7 @@ export class Stage {
   /** Where the page hangs name signs, in CSS pixels: over heads (`y`), at the `feet`. In the room, empty places up to `seats` follow. */
   spots(seats = 0): { x: number; y: number; feet: number; id: number }[] {
     if (!this.now) return [];
+    if (this.onPlaza) return this.plaza!.spots();
     if (this.now === 'menu' || (this.now === 'lobby' && !this.covers)) {
       // Your sign hangs there before the 3D does, in a room as well: until its picture is there, the one of the home screen stands. On an upright screen it lies at your feet, or it would cover the stone.
       const home = homeOf(innerWidth, pictureHeight()), low = home.wide < home.high;

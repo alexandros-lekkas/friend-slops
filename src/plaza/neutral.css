@@ -1,0 +1,171 @@
+/*
+ * The look of everything that belongs to no game, after the menus of a Wii U theme park: white pills with grey letters,
+ * cards with gold frames, frosted sheets with fine dots, and ribbons with a gold seal. On as long as the
+ * plaza is on the screen (`data-plaza`); each game keeps its own look for itself.
+ */
+@import '@fontsource/belleza/latin-400.css';
+@import '@fontsource/nunito/latin-800.css';
+@import '@fontsource/nunito/latin-900.css';
+body[data-plaza] {
+  --ui-paper: #5b5f64; --ui-ink: #5b5f64; --ui-lamp: #b98508; --ui-moss: #d9a514; --ui-blood: #ee5253;
+  --ui-hand: Belleza, Stranded, Nunito, system-ui, sans-serif; --ui-cutout: none;
+  --mint: #d9a514; --lit: #f6cf45; --felt: #2566c4;
+  --gloss: linear-gradient(#ffffff, #fdfdfd 45%, #eceeef 55%, #fafafa);
+  --lift: inset 0 0 0 2px #fff, inset 0 0 0 3px #d5d8da, 0 0 0 1px #c3c7ca, 0 4px 10px #0004;
+  /* Dots that thin out from a corner, as on printed card. */
+  --dots: radial-gradient(circle at center, #8a6fa026 0 1.3px, transparent 1.6px) 0 0 / 6px 6px;
+  --card: linear-gradient(#ffffffe0, #ffffffc4);
+
+  /* `#_` matches nothing. It only makes these count for more than the game's own rules for one button. */
+  .btn:not(#_#_) {
+    --tilt: 0deg; --turn: 0deg; --k: 0px;
+    border-image: none; border: 0; border-radius: 999px; padding: 0 26px; font-family: var(--ui-hand); font-weight: 400; letter-spacing: 0;
+    color: var(--ui-ink); -webkit-text-stroke: 0.022em currentColor; text-shadow: 0 1px 0 #fff; background: var(--gloss); box-shadow: var(--lift); filter: none; transform: scale(var(--near)); transform-origin: 50% 50%;
+    transition: transform 0.28s var(--ui-spring), box-shadow 0.12s, color 0.12s;
+  }
+  .btn:not(#_#_):is(:hover, :focus-visible) { --near: 1.04; filter: none; outline: none; color: #a87706; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--lit), 0 0 0 1px #d9a514, 0 0 16px 3px #ffe98aa8, 0 6px 14px #0004; }
+  .btn:not(#_#_):is(:active, .down) { --near: 0.96; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--lit), inset 0 4px 10px #0003; filter: none; }
+  /* The one that matters: larger, with a plus in a ring before it. */
+  .btn.main:not(#_#_) { padding: 0 34px; letter-spacing: 0.01em; box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 5px #d5d8da, inset 0 -10px 18px #0000000d, 0 0 0 1px #c3c7ca, 0 8px 20px #0005; }
+  .btn.main:not(#_#_)::before { content: '+'; display: inline-grid; place-items: center; width: 0.92em; height: 0.92em; margin-right: 0.35em; border: 0.075em solid; border-radius: 50%; font: 700 0.72em / 0.8 Nunito, sans-serif; -webkit-text-stroke: 0; padding-bottom: 0.08em; box-sizing: border-box; }
+  .btn:not(#_#_):is(:disabled, [aria-disabled=true]) { filter: none; opacity: 1; color: #93a3ab; text-shadow: 0 1px 0 #fff; background: linear-gradient(#e9eff1, #d5dfe3); box-shadow: 0 0 0 3px #fff, 0 0 0 5px #b9c7cd; }
+  .btn.round:not(#_#_) { padding: 0; background: var(--gloss); color: var(--ui-ink); }
+  .btn.round:is([data-mic=off], [data-mic=no])::before { inset: 5px; }
+  .btn.round:not(#_#_):is([data-mic=off], [data-mic=no]) { color: #fff; text-shadow: none; }
+  /* Wood swings, plastic does not. */
+  .btn:not(#_#_#_) { animation-name: none; }
+  .btn.quiet:not(#_#_) { background: none; box-shadow: none; }
+  .btn.quiet::after { display: none; }
+  .wave b { text-shadow: none; }
+
+  /* Cards: the code, names, boards. */
+  .slots { border-image: none; border: 0; border-radius: 16px; background: var(--dots), var(--card); box-shadow: 0 0 0 2px #fffc, 0 6px 14px #0b3a5a38; padding: 2px 14px; }
+  .slots i { rotate: 0deg !important; translate: 0 0 !important; text-shadow: none; font-weight: 900; color: #5b5f64; }
+  .slots:has(:focus-visible) { filter: none; box-shadow: 0 0 0 3px #fff, 0 0 0 7px var(--mint); }
+  .slots i { font-family: Nunito, sans-serif; }
+  #name, #members .sign.sign { border-image: none; border: 0; background: var(--gloss); border-radius: 999px; box-shadow: var(--lift); font: 800 20px/1 Nunito, sans-serif; color: var(--ui-ink); text-shadow: none; filter: none; rotate: 0deg; transform: none; }
+  #name { height: 46px; padding: 0 38px 0 24px; }
+  /* Everybody's name on felt in their own colour, cut with pinking shears. */
+  #members .sign.sign { height: 38px; padding: 0 16px 6px; min-width: 0; font-size: 17px; border-radius: 3px; background: linear-gradient(#fff3, #fff0 60%), var(--ink, #1f8fe0); box-shadow: none; color: #fff; text-shadow: 0 1px 2px #0006; filter: drop-shadow(0 2px 2px #0005); mask: conic-gradient(from -45deg at 50% 100%, #000 0 90deg, #0000 0) 50% 100% / 9px 6px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 5px) no-repeat; }
+  #members > li:nth-child(8n + 2) { --ink: #e23b34; } #members > li:nth-child(8n + 3) { --ink: #22a558; } #members > li:nth-child(8n + 4) { --ink: #f0a312; }
+  #members > li:nth-child(8n + 5) { --ink: #8a4fd0; } #members > li:nth-child(8n + 6) { --ink: #ef6fae; } #members > li:nth-child(8n + 7) { --ink: #12a7a0; } #members > li:nth-child(8n) { --ink: #7c5a3c; }
+  #members .sign::before { background: #fff; }
+  #members .speaks .sign, #self:has(~ .speaks) #name { box-shadow: 0 0 0 4px var(--mint), 0 4px 8px #0b3a5a40; }
+  #self label::after { filter: saturate(0) opacity(0.55); }
+  #listed#listed { border: 0; border-image: none; border-radius: 99px; background: var(--gloss); box-shadow: var(--lift); color: var(--ui-ink); font-weight: 800; }
+  #listed i { background: #b5c2c8; box-shadow: inset 0 2px 3px #0b3a5a40; }
+  #listed i::after { background: #fff; box-shadow: 0 1px 2px #0006; }
+  #lobby #wait, #note:not(:empty) { background: var(--dots), var(--card); border: 0; border-image: none; box-shadow: 0 0 0 2px #fffc, 0 6px 14px #0b3a5a38; border-radius: 18px; padding: 14px 26px; color: var(--ui-ink); font: 800 21px / 1.25 var(--ui-hand); text-shadow: none; width: max-content; max-width: min(420px, 86vw); filter: none; }
+  #lobby #wait:empty { display: none; }
+  .post::before { display: none; }
+
+  /* The first screens. */
+  #menu::after { display: none; }
+  :is(#home, #games, #join) { --p: 0px; }
+  :is(#home, #games, #join) .post { gap: 18px; }
+  :is(#home, #games, #join) .btn:not(#_#_#_) { margin: 0; min-width: 0; min-height: 0; width: 230px; --h: 58px; height: var(--h); font-size: 22px; }
+  :is(#home, #games, #join) .btn.main:not(#_#_#_) { width: 290px; --h: 86px; font-size: 36px; }
+  @media (max-aspect-ratio: 11/10) { .panel#games { justify-content: flex-end; right: 0; margin: 0 auto; } #open { max-height: 40vh; } :is(#home, #games, #join) .post { align-items: center; padding: 0; margin: 0 auto; } }
+  #home h1 { width: auto; margin: 0 0 14px; line-height: 0.92; font: 900 clamp(44px, 6vw, 80px) / 0.92 Nunito, sans-serif; letter-spacing: -0.03em; color: #ffb521; -webkit-text-stroke: 0.2em #a3162a; paint-order: stroke fill; filter: drop-shadow(0 0 0 #fff) drop-shadow(0.035em 0 0 #fff) drop-shadow(-0.035em 0 0 #fff) drop-shadow(0 0.05em 0 #fff) drop-shadow(0 -0.03em 0 #fff) drop-shadow(0 8px 10px #0b3a5a66); }
+  #home h1 span { display: block; }
+  #home h1 span:nth-child(2) { color: #ffe14a; }
+  #home h1 span:nth-child(3) { font-size: 0.62em; margin-top: 0.12em; }
+  /* What belongs to one game waits at its gate. */
+  #fresh { display: none; }
+  #post #alone:not(#_) { display: flex; gap: 10px; height: auto; padding: 0; margin: 0; background: none; border: 0; border-image: none; }
+  #post #alone::before { display: none; }
+  #home #post { flex-flow: row wrap; gap: 16px 12px; width: 290px; }
+  @media (max-aspect-ratio: 11/10) { #home #post { justify-content: center; } }
+  #post :is(#learn, #practice):not(#_#_#_) { width: auto; --h: 46px; padding: 0 20px; font-size: 17px; }
+  .title { text-shadow: none; }
+  #join .title { color: #fff; font-size: 30px; text-shadow: 0 2px 4px #0008; -webkit-text-stroke: 0.02em; }
+  #open { border: 0; border-image: none; border-radius: 26px; background: var(--dots), var(--card); box-shadow: 0 0 0 2px #fffc, 0 12px 28px #0b3a5a44; filter: none; padding: 20px; }
+  .game { border-radius: 18px; background: var(--gloss); box-shadow: var(--lift); font-weight: 800; }
+  .game:is(:hover, :focus-visible) { background: #fff; outline: none; box-shadow: 0 0 0 3px #fff, 0 0 0 7px var(--mint); }
+  .game:disabled { background: #e3ebee; color: #7b8790; }
+  .panel#games { flex-direction: column; justify-content: center; align-items: flex-start; gap: 24px; right: auto; width: min(480px, 92vw); }
+  #open { flex: 0 1 auto; width: 100%; }
+  #none { color: var(--ui-ink); font-weight: 800; }
+
+  /* Settings and rules. */
+  :is(.sets, #house .board) { border: 0; border-image: none; background: var(--dots), linear-gradient(#f6fffdfa, #e6f7f4fa); border-radius: 30px; box-shadow: 0 0 0 2px #fffc, 0 18px 44px #0b3a5a66; filter: none; padding: 30px 40px 34px; }
+  .set, .categories button, .choice, .tile, .counter, .steps output, .more { text-shadow: none; font-weight: 800; }
+  .categories button[aria-pressed=true] { border: 0; border-image: none; border-radius: 999px; background: var(--mint); color: #fff; padding: 0; }
+  .picks span, .sets .row .btn.quiet { color: #7b8790; }
+  .picks input:checked + span { color: #a87706; }
+  .picks input:checked + span::after { background: var(--mint); border-radius: 9px; rotate: 0deg; }
+  .set .key { border-image: none; background: #fff; border-radius: 9px; box-shadow: var(--lift); color: var(--ui-ink); text-shadow: none; }
+  .range { background: linear-gradient(#c5d3d8 0 0) 100% 50% / calc((100% - 46px) * (1 - var(--at)) + 23px) 12px no-repeat, linear-gradient(var(--mint) 0 0) 0 50% / calc((100% - 46px) * var(--at) + 23px) 12px no-repeat; border-image: none; border-radius: 9px; }
+  .range::-webkit-slider-thumb { width: 34px; height: 34px; margin: -7px 6px 0; border-radius: 50%; background: var(--gloss); box-shadow: var(--lift); }
+  .range::-moz-range-thumb { width: 34px; height: 34px; border-radius: 50%; background: var(--gloss); box-shadow: var(--lift); }
+  .switch { width: 74px; height: 40px; margin: 8px 0; border-radius: 99px; background: #b5c2c8; box-shadow: inset 0 2px 4px #0b3a5a40; }
+  .switch:checked { background: var(--mint); }
+  .switch::after { left: 3px; top: 3px; width: 34px; height: 34px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px #0005; }
+  .switch:checked::after { transform: translateX(34px); }
+  :is(.choice, .tile, .counter) { background: var(--gloss); box-shadow: var(--lift); border-radius: 18px; color: var(--ui-ink); }
+  .choice.choice:hover { background: #fff; }
+  .choice.choice:is([aria-pressed=true], .other) { rotate: 0deg; background: #fff6d2; box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--mint); }
+  .choice:is([aria-pressed=true], .other)::before { display: none; }
+  .more.more:not(#_) { color: #7b8790; }
+  .count { background: none; box-shadow: none; }
+  .counter.other output { rotate: 0deg; background: #fff6d2; box-shadow: none; }
+  #house .tell { background: #fff6d2; }
+  #house .tell b { color: #a87706; }
+
+  /* The room behind a gate (board.ts). */
+  .ribbon { position: absolute; z-index: 2; left: -14px; top: 26px; display: flex; align-items: center; width: min(60vw, 760px); height: 66px; margin: 0; padding-left: 134px; rotate: -2.6deg; transform-origin: 0 50%; font: 400 31px/1 var(--ui-hand); -webkit-text-stroke: 0.015em; color: #fff; text-shadow: 0 2px 3px #0007; filter: drop-shadow(0 5px 5px #0006); }
+  .ribbon::before { content: ''; position: absolute; z-index: -1; inset: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 50%, 100% 100%, 0 100%); background: linear-gradient(#e8bb2e 0 11px, #0000 0 calc(100% - 11px), #e8bb2e 0), repeating-linear-gradient(112deg, #ffffff14 0 2px, #0000 2px 6px), var(--felt); }
+  .ribbon::after { content: ''; position: absolute; z-index: -2; left: calc(100% - 24px); top: 5px; width: 150px; height: 54px; background: conic-gradient(from 135deg at 50% 0, #0000 0, #0000 0) 0 0, conic-gradient(from -45deg at 50% 100%, #f4c02c 0 90deg, #0000 0) 0 100% / 22px 13px repeat-x, linear-gradient(#f4c02c 0 5px, #0000 0), var(--felt); }
+  .seal { position: absolute; left: 22px; top: 50%; width: 104px; translate: 0 -50%; rotate: 2.6deg; filter: drop-shadow(0 3px 3px #0006); }
+  #hall { --felt: #5e2a91; position: absolute; inset: 0; pointer-events: none; }
+  #hall :is(button, .free) { pointer-events: auto; }
+  .sheet { position: absolute; left: 5vw; right: 5vw; top: 74px; padding: 42px 3vw 20px; border-radius: 26px; border: 2px solid #ffffffb0; background: var(--dots), linear-gradient(#ffffffd9, #ffffff73 70%, #ffffff40); box-shadow: 0 0 0 6px #ffffff2e; }
+  .people { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 20px; margin: 0; padding: 0; list-style: none; }
+  .ticket { --ink: #a9adb0; position: relative; display: flex; align-items: center; border: 0; border-radius: 9px; background: linear-gradient(160deg, #fff, #f1f2f2 60%, #dcdfe0); box-shadow: 0 4px 9px #0005; color: #5b5f64; transition: transform 0.25s var(--ui-spring), opacity 0.3s; }
+  /* The printed frame, bitten off at the corners. */
+  .ticket::before, .ticket::after { content: ''; position: absolute; inset: 5px; border: 2.5px solid var(--ink); border-radius: 10px; corner-shape: scoop; pointer-events: none; }
+  .ticket::after { inset: 10px; border-width: 1px; opacity: 0.6; }
+  .people .ticket { flex-direction: column; width: clamp(92px, 11.5vw, 148px); padding: 17px 10px 15px; }
+  .people .ticket b { max-width: 88%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 clamp(14px, 1.4vw, 18px)/1.2 Nunito, sans-serif; }
+  .people img { width: 74%; height: auto; aspect-ratio: 1; object-fit: contain; margin: 4px 0; }
+  .people i { min-width: 74%; padding: 2px 10px 4px; border-radius: 99px; background: #e3e6e7; font: 400 17px/1.2 var(--ui-hand); text-align: center; }
+  .people i.survivor { background: #22a558; color: #fff; } .people i.killer { background: #d8322c; color: #fff; }
+  .people .away { opacity: 0.45; transform: scale(0.94) rotate(-1.5deg); }
+  .free { display: grid; }
+  .free button { width: clamp(92px, 11.5vw, 148px); border: 2.5px dotted #fff; border-radius: 9px; background: #0000001f; color: #fff; font: 800 46px Nunito, sans-serif; }
+  .free button:is(:hover, :focus-visible) { background: #ffffff59; outline: none; }
+  .parts { position: absolute; left: 0; right: 0; bottom: 116px; display: flex; justify-content: center; gap: 14px; }
+  .parts .ticket { gap: 10px; width: 196px; height: 88px; padding: 0 18px; cursor: pointer; font: 400 25px/1 var(--ui-hand); -webkit-text-stroke: 0.02em; }
+  .parts .ticket b { font: inherit; }
+  .parts .ticket :is(img, svg) { width: 54px; height: 54px; object-fit: contain; }
+  .parts em { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: #b9bec1; color: #fff; font: 900 32px Nunito, sans-serif; }
+  .parts [aria-checked=true] em { background: #d9a514; }
+  .parts .ticket:not([aria-checked=true]) :is(img, svg) { filter: grayscale(0.85) opacity(0.75); }
+  .parts .ticket:is(:hover, :focus-visible) { --ink: #d9a514; transform: translateY(-4px); outline: none; }
+  .parts .ticket[aria-checked=true] { --ink: #d9a514; color: #a87706; transform: translateY(-6px); box-shadow: 0 0 0 3px #ffe14a, 0 0 18px 4px #ffe98a, 0 6px 12px #0005; }
+  @media (max-width: 720px), (max-height: 480px) {
+    .ribbon { top: 14px; height: 46px; width: 74vw; padding-left: 92px; font-size: 22px; }
+    .ribbon::before { background: linear-gradient(#e8bb2e 0 7px, #0000 0 calc(100% - 7px), #e8bb2e 0), repeating-linear-gradient(112deg, #ffffff14 0 2px, #0000 2px 6px), var(--felt); }
+    .ribbon::after { height: 36px; }
+    .seal { width: 74px; }
+    .sheet { left: 10px; right: 10px; top: 48px; padding: 30px 8px 16px; border-radius: 18px; }
+    .people { gap: 8px; }
+    .people .ticket, .free button { width: clamp(68px, 19vw, 86px); }
+    .people .ticket { padding: 13px 6px 11px; }
+    .people i { font-size: 14px; padding: 1px 6px 2px; }
+    .parts { bottom: 150px; gap: 8px; }
+    .parts .ticket { width: 30vw; max-width: 150px; height: 74px; flex-direction: column; justify-content: center; gap: 2px; padding: 0; font-size: 17px; }
+    .parts .ticket :is(img, svg) { width: 34px; height: 34px; }
+    .parts em { width: 32px; height: 32px; font-size: 21px; }
+  }
+  @media (max-height: 480px) {
+    .sheet { padding: 22px 8px 10px; }
+    .people .ticket, .free button { width: 74px; }
+    .parts { bottom: 74px; }
+    .parts .ticket { height: 46px; flex-direction: row; }
+  }
+}
+/* Before anything has been drawn: the sky the plaza floats in. */
+#hall { display: none; }
+body[data-plaza=hall] #hall { display: block; }
+#scene { background: linear-gradient(#1f7fdc, #8fdcf5 72%, #e8fbff) !important; }

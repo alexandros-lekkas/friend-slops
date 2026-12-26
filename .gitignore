@@ -5,3 +5,6 @@ dist/
 .dev.vars*
 .scratch/
 .DS_Store
+
+# Pictures and films of other games to look at. Theirs, not ours: never published.
+reference/

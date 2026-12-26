@@ -35,7 +35,7 @@ import { Opening } from './opening/film';
 import { mended } from './mended';
 import { Manual } from './manual';
 import { DuelScreens } from './duel';
-import { LOOKS, SEATS, callOf, fillBots, fillRoom, fillWhom, hangNames, hangSigns, showResults, watchSelf } from './screens';
+import { LOOKS, SEATS, callOf, fillBots, fillRoom, fillWhom, hangNames, hangOnPlaza, hangSigns, showResults, watchSelf } from './screens';
 import type { Tip } from './lines';
 import { lookOut } from './sim/arrive';
 import { wakesUp } from './sim/balloon';
@@ -72,6 +72,10 @@ import type { ShowTime } from './show/show';
 import { showTonight } from './tonight';
 import { Comeback } from './comeback';
 import { Whole } from './whole';
+import { Board } from './plaza/board';
+import type { Wish } from './plaza/roles';
+import './plaza/plaza.css';
+import './plaza/neutral.css';
 import { WhatsNew } from './whatsnew';
 import { sure } from './sure';
 import { codeIn, mindBack, watchPhone } from './phone';
@@ -242,7 +246,7 @@ function show(screen: Screen, why = ''): void {
   askName();
   if (screen === 'solo') pose(String(look));
   else stage.show(screen === 'lobby' ? 'lobby' : 'menu');
-  if (screen !== 'lobby') stage.setFriends([member()]);
+  if (screen !== 'lobby') onlyMe();
 }
 
 /** Whoever left a room has told the others and handed the match on. */
@@ -818,6 +822,12 @@ function signs(): void {
     if ((document.body.dataset.stage ?? 'menu') !== 'menu') return;
     hangSigns([$('self')], stage.spots());
     naming.seen();
+  } else if (!$('lobby').hidden && stage.onPlaza) {
+    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !raising;
+    const { plaza } = stage;
+    if (plaza?.inside) board.show(lobby?.who ?? [member()], lobby?.me ?? 0, plaza.here, MAX_PLAYERS);
+    hangOnPlaza([...$('members').children] as HTMLElement[], stage.spots());
+    naming.seen();
   } else if (!$('lobby').hidden) {
     hangSigns(([...$('members').children] as HTMLElement[]).map((row) => (row.classList.contains('mine') ? $('self') : row)), stage.spots());
     naming.seen();
@@ -833,21 +843,23 @@ nameBox.value = localStorage.getItem('name') ?? '';
 /** Whoever you were given the first time, you stay. */
 let look = nth(localStorage.getItem('look') ?? Math.floor(Math.random() * LOOKS), LOOKS);
 localStorage.setItem('look', String(look));
-let posing = 0;
 function wear(next: number): void {
   look = (next + LOOKS) % LOOKS;
   localStorage.setItem('look', String(look));
-  // The photograph behind the scene shows you as well. Only the last one you stop at is fetched.
-  clearTimeout(posing);
-  posing = window.setTimeout(() => (window as { pose?: (look: number) => void }).pose?.(look), 2500);
-  if (!lobby) return stage.setFriends([member()]);
+  if (!lobby) return onlyMe();
   lobby.change(member());
   gather();
 }
-/** Everybody round the fire. */
+/** Nobody but me. */
+function onlyMe(): void {
+  stage.setFriends([member()]);
+  stage.gather([member()], 0);
+}
+/** Everybody in the room. */
 function gather(list: Member[] = lobby?.who.length ? lobby.who : [member()]): void {
   fillRoom(list, lobby?.me ?? 0, lobby?.faces);
   stage.setFriends(list);
+  stage.gather(list.map((m, i) => ({ look: m.look, name: m.name, peer: lobby?.who[i]?.peer })), lobby?.me ?? 0);
   stage.remember(list.filter((_, i) => i !== (lobby?.me ?? 0)).map((m) => m.name));
 }
 document.querySelectorAll<HTMLButtonElement>('[data-look]').forEach((b) => {
@@ -877,10 +889,12 @@ function waitFor(list: Member[]): string {
   return `You’re in when ${callOf(list[0])} starts`;
 }
 
+/** What I would like to be in the next match. */
+let wish: Wish | undefined;
 function member(): Member {
   const name = plain(nameBox.value, 14);
   localStorage.setItem('name', name);
-  return { name: name || 'Tourist', look, ...(toLearn() ? { fresh: toLearn() } : {}), ...(toBang() ? { quiet: toBang() } : {}) };
+  return { name: name || 'Tourist', look, ...(wish && { wish }), ...(toLearn() ? { fresh: toLearn() } : {}), ...(toBang() ? { quiet: toBang() } : {}) };
 }
 
 /** The sign over your head. Friends see the name a moment after the last letter, or when you are done. */
@@ -1053,6 +1067,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       $('wait').classList.remove('busy');
       $('wait').textContent = playing ? 'A match is on. You join the next one.' : 'Your friend has an older page. Ask them to reload it.';
     },
+    place: (peer, bytes) => stage.plaza?.heard(peer, bytes),
     emote(who, seat, emote) {
       const key = stage.emote(stage.showing === 'end' ? seat : who, emote);
       const at = session?.world.players[seat];
@@ -1235,9 +1250,16 @@ $('retry').onclick = async () => {
 };
 $('quit').onclick = leaveRoom;
 $('home2').onclick = leaveRoom;
+const board = new Board($('lobby'), (to) => {
+  wish = to;
+  lobby?.change(member());
+}, () => void invite(), () => stage.plaza?.leaveHall());
 $('start').onclick = async () => {
   const room = lobby;
   if (room && await raiseFor(...room.ahead(SEATS)) && room === lobby) room.start(SEATS);
+};
+stage.onFound = (plaza) => {
+  plaza.tell = (bytes) => lobby?.place(bytes);
 };
 /** Offered to whoever hosts exactly one friend. `false` here takes the button away again. */
 const duels = true;
@@ -1402,11 +1424,6 @@ setTimeout(() => void warmUp().finally(() => stage.settle()), 200);
 // The copy for playing offline is the whole game: it waits until the menu and its people have come, and never gets in the way of a match that loads.
 function keepCopy(): void {
   if (loading || raising || (session && !playing)) return void setTimeout(keepCopy, 4000);
-  // Of the photographs it keeps the one this page shows.
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    const shown = $<HTMLImageElement>('photo').currentSrc;
-    if (shown) navigator.serviceWorker.controller?.postMessage({ photo: new URL(shown).pathname });
-  });
   void navigator.serviceWorker.register('/sw.js');
 }
 if (import.meta.env.PROD && 'serviceWorker' in navigator) setTimeout(keepCopy, 9000);

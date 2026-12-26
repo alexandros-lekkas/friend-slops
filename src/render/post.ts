@@ -82,7 +82,7 @@ export function mistBed(heights: Float32Array, grid: number): Float32Array {
   return bed;
 }
 
-export interface Air { mist: THREE.Color; time: number; red: number; dread: number; ghost?: number; hunter: THREE.Vector4; fine: boolean; camp?: boolean; part?: THREE.Vector4; walls?: readonly Plane[] }
+export interface Air { mist: THREE.Color; time: number; red: number; dread: number; ghost?: number; hunter: THREE.Vector4; fine: boolean; camp?: boolean; /** Bright day: no mist, no soft shade, and edges as light as the middle. */ clear?: boolean; part?: THREE.Vector4; walls?: readonly Plane[] }
 
 export class Post {
   /** The 3D picture, in light rather than screen colours. */
@@ -344,6 +344,7 @@ export class Post {
     await Promise.all(jobs);
   }
 
+  private old = new THREE.Color();
   /** What the air has to know of this picture. False while the moon has no shadow yet. */
   protected look(camera: THREE.PerspectiveCamera, light: THREE.DirectionalLight, glows: Glow[], o: Air): boolean {
     const u = this.airPass.uniforms;
@@ -390,7 +391,14 @@ export class Post {
   draw(camera: THREE.PerspectiveCamera, light: THREE.DirectionalLight, glows: Glow[], o: Air): void {
     if (!this.look(camera, light, glows, o)) return;
     const u = this.airPass.uniforms;
-    this.run(this.airPass, this.air);
+    if (o.clear) {
+      this.renderer.getClearColor(this.old);
+      const was = this.renderer.getClearAlpha();
+      this.renderer.setClearColor(0, 1);
+      this.renderer.setRenderTarget(this.air);
+      this.renderer.clear();
+      this.renderer.setClearColor(this.old, was);
+    } else this.run(this.airPass, this.air);
 
     const d = this.down.uniforms;
     let from: THREE.WebGLRenderTarget = this.scene;
@@ -417,7 +425,11 @@ export class Post {
     l.fine.value = u.fine.value;
     l.time.value = o.time;
     // The window may be a cutting of a larger picture, whose edges are the dark ones.
-    if (o.part) l.part.value.copy(o.part);
+    if (o.clear) {
+      l.part.value.set(0, 0, 0.5, 0.5);
+      // Less than none of the grey the dead see: colours as on a toy box.
+      l.ghost.value = -0.42;
+    } else if (o.part) l.part.value.copy(o.part);
     else l.part.value.set(1, 1, 0, 0);
     this.run(this.last, null);
   }

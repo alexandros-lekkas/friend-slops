@@ -1,6 +1,8 @@
 /**
  * Finding friends. Whoever makes the room runs the match. There is no game server.
  */
+import { cleanWish, hunterOf, type Wish } from '../plaza/roles';
+import { isPlace } from '../plaza/layout';
 import { EMOTES, EMOTE_PAUSE } from '../sim/emotes';
 import { MAX_PLAYERS, type Game, type Seat } from '../sim/game';
 import { Deck, card, inDeck, matchNight, nightOf } from '../deck';
@@ -37,6 +39,8 @@ export interface Member {
   fresh?: number;
   /** So many matches must still be without powder kegs. */
   quiet?: number;
+  /** What they would like to be. Everybody sees it (plaza/roles.ts). */
+  wish?: Wish;
 }
 
 type FromHost =
@@ -133,6 +137,8 @@ export interface LobbyEvents {
   raise?(world: Shared, me: number): Promise<unknown>;
   /** `who` in the list of members did something, `seat` in the match that is over. */
   emote?(who: number, seat: number, emote: number): void;
+  /** Where one of them stands between two games. */
+  place?(peer: string, bytes: Uint8Array): void;
   /** The duel is off, because this one has gone. Back to the room. */
   off?(who: string): void;
   closed(reason: string): void;
@@ -220,15 +226,15 @@ const cleanEmote = (n: unknown) => (Number.isInteger(n) && (n as number) > 0 && 
 const cleanMember = (m: unknown): Member => {
   const raw = (m && typeof m === 'object' ? m : {}) as Partial<Member>;
   const left = (key: 'fresh' | 'quiet') => (Number(raw[key]) > 0 ? { [key]: Math.min(2, Math.trunc(Number(raw[key]))) } : {});
-  return { name: plain(raw.name, 14) || 'Tourist', look: cleanLook(raw.look), ...left('fresh'), ...left('quiet') };
+  return { name: plain(raw.name, 14) || 'Tourist', look: cleanLook(raw.look), ...left('fresh'), ...left('quiet'), ...(cleanWish(raw.wish) && { wish: raw.wish }) };
 };
 /** How many matches are still to be plain ones is counted here, and not by what they say. */
-const changed = (old: Member, to: Member): Member => ({ ...old, name: to.name, look: to.look });
+const changed = (old: Member, to: Member): Member => ({ ...old, name: to.name, look: to.look, wish: to.wish });
 function lessNew(m: Member): void {
   if (m.fresh) m.fresh--;
   if (m.quiet) m.quiet--;
 }
-const alike = (a: Member, b: Member) => a.name === b.name && a.look === b.look;
+const alike = (a: Member, b: Member) => a.name === b.name && a.look === b.look && a.wish === b.wish;
 
 /** Only words and numbers. Anything deeper may not even be turned into one. */
 const flat = (m: unknown) => Object.fromEntries(Object.entries(m && typeof m === 'object' ? m : {}).filter(([, v]) => typeof v === 'string' || typeof v === 'number'));
@@ -407,6 +413,11 @@ export class Lobby {
       },
       tossed: (peer, message) => {
         if (!open()) return;
+        // Where a friend stands between two games. It goes straight from each to all, whoever hosts.
+        if (isPlace(message)) {
+          if (this.near.has(peer) && this.limit(peer).tossed.ok()) this.on.place?.(peer, message);
+          return;
+        }
         if (!this.hosting) return peer === this.hostPeer ? this.snapshot(message) : undefined;
         if (this.limit(peer).tossed.ok()) this.host?.receive(peer, message);
       },
@@ -619,7 +630,7 @@ export class Lobby {
       return this.announce();
     }
     this.alone?.rename(this.alone.me, next.name);
-    if (this.who[this.me]) Object.assign(this.who[this.me], { name: next.name, look: next.look });
+    if (this.who[this.me]) Object.assign(this.who[this.me], { name: next.name, look: next.look, wish: next.wish });
     if (this.hostPeer) this.tell(this.hostPeer, { t: 'member', member: next });
   }
 
@@ -1292,6 +1303,12 @@ export class Lobby {
     this.on.emote?.(who, by.seat, emote);
   }
 
+  /** Tells everybody here where I stand between two games (plaza/layout.ts). */
+  place(bytes: Uint8Array): void {
+    if (this.closed) return;
+    for (const { peer } of this.who) if (peer && this.near.has(peer)) this.link.toss(peer, bytes);
+  }
+
   /** What is special about each match of this room (deck.ts). */
   private deck!: Deck;
   /** Picks up the deck where it was, and an island for what comes next. */
@@ -1415,7 +1432,9 @@ export class Lobby {
     const all = fillWithBots(seats, this.seats(totalSeats));
     const bots = all.filter((s) => s.bot);
     const killer = picked === COMPUTER ? bots[Math.floor(chance() * bots.length)] : picked === undefined ? undefined : all[picked];
-    if (killer) killer.wants = 'killer';
+    // The host's own choice first, and then what people asked for.
+    const asked = killer ?? all[hunterOf(all.map((s, i) => ({ bot: s.bot, wish: s.bot ? undefined : i ? [...this.guests.values()][i - 1]?.member.wish : this.self.wish })), chance) ?? -1];
+    if (asked) asked.wants = 'killer';
     this.wish = undefined;
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
     this.isle = this.islandNext(map);

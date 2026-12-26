@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Hungry Totem",
-  "short_name": "Hungry Totem",
-  "description": "An online party game. Escape the island, feed the totem, don't trust what it says.",
+  "name": "Friend Slop Collection",
+  "short_name": "Friend Slop",
+  "description": "Silly games for you and your friends, all in one place.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -10,8 +10,8 @@
   "orientation": "any",
   "launch_handler": { "client_mode": "navigate-existing" },
   "categories": ["games"],
-  "background_color": "#0a141c",
-  "theme_color": "#0a141c",
+  "background_color": "#1f7fdc",
+  "theme_color": "#1f7fdc",
   "icons": [
     { "src": "/art/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/art/icon-512.png", "sizes": "512x512", "type": "image/png" },

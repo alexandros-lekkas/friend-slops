@@ -1,0 +1,60 @@
+/* The room on the plaza: the boards make way for the picture. What belongs to a game shows only before its gate. */
+#knob { position: fixed; z-index: 3; left: -62px; top: -62px; width: 124px; height: 124px; border: 3px solid #fff6; border-radius: 50%; background: #0003; pointer-events: none; }
+#knob i { position: absolute; left: 34px; top: 34px; width: 50px; height: 50px; border-radius: 50%; background: #fff9; }
+#members > .off { visibility: hidden; }
+body[data-plaza]:not([data-plaza=home]) {
+  #view { touch-action: none; }
+  #menu::after { display: none; }
+  #lobby { position: absolute; inset: 0; width: auto; height: auto; padding: 0; display: block; pointer-events: none; }
+  #lobby[hidden] { display: none; }
+  #lobby .post { position: static; display: block; width: auto; }
+  #lobby .post::before, #bots, #whom, #told { display: none; }
+  #lobby .post > * { position: absolute; margin: 0; }
+  #lobby #room { left: 18px; top: 14px; --w: 250px; flex-direction: column; align-items: flex-start; gap: 0; }
+  #lobby #room .room-key > span { display: none; }
+  #lobby #room #invite { --h: 48px; width: 170px; min-width: 0; margin: 0 0 0 4px; font-size: 19px; --icon: 21px; }
+  #lobby .row { left: 14px; bottom: 14px; --k: 0.4; flex-direction: row; gap: 6px; }
+  #lobby .row .btn { margin: 0; scale: 1; }
+  #lobby .row .btn.round { width: 54px; height: 54px; }
+  #lobby .row #leave { --h: 48px; min-width: 0; width: auto; font-size: 19px; }
+  #lobby .row #listed { position: static; translate: none; order: 9; margin: 0; transform-origin: 0 50%; scale: 0.86; }
+  /* You, at the foot of the picture: over your own head it would hide where you go. */
+  #self { left: 50%; top: auto; bottom: 14px; translate: 0 !important; transform: translateX(-50%); scale: 0.82; transform-origin: 50% 100%; }
+  #self label::before { display: none; }
+  /* In the room behind a gate, and only for the host: which rules, and begin. */
+  #lobby .begin { left: 50%; bottom: 26px; translate: -50% 0; display: flex; align-items: center; gap: 12px; }
+  #lobby .begin .btn.main { --h: 78px; width: min(420px, 50vw); margin: 0; font-size: 36px; }
+  #lobby .begin #duel { --h: 60px; width: auto; min-width: 0; margin: 0; }
+  #lobby #tonight { right: 16px; left: auto; bottom: 14px; --h: 58px; width: 230px; margin: 0; font-size: 20px; --icon: 32px; }
+  #lobby #wait, #lobby #retry { left: 50%; top: 22%; translate: -50% 0; margin: 0; }
+  #lobby #retry { top: 34%; }
+}
+body[data-plaza=on] #lobby :is(.begin, #tonight) { display: none; }
+body[data-plaza=hall] :is(#self, #room, #members, #lobby .row) { display: none; }
+#outside { position: absolute; left: 22px; bottom: 34px; --h: 56px; height: var(--h); margin: 0; font-size: 22px; }
+body[data-plaza=hall]:not(#_) #lobby #tonight { right: 22px; bottom: 34px; width: auto; }
+@media (max-width: 720px), (max-height: 480px) {
+  body[data-plaza]:not([data-plaza=home]) {
+    #lobby #room { left: 8px; top: 8px; --w: 190px; }
+    #lobby .row { left: 8px; bottom: 74px; flex-direction: column-reverse; align-items: flex-start; }
+    #self { bottom: 8px; scale: 0.72; }
+    #lobby .begin { bottom: 74px; width: calc(100vw - 32px); justify-content: center; }
+    #lobby .begin .btn.main { --h: 62px; flex: 0 1 340px; width: auto; font-size: 28px; }
+    #lobby #tonight { right: 8px; bottom: 74px; width: 180px; }
+  }
+}
+@media (max-height: 480px) {
+  body[data-plaza]:not([data-plaza=home]) {
+    #lobby :is(.row, #tonight) { bottom: 8px; }
+    #lobby .row { flex-flow: row nowrap; align-items: center; }
+    #self { left: 57%; }
+  }
+}
+/* You, at your own feet, with the arrows to be somebody else. */
+body[data-plaza=home] {
+  #self { left: auto; right: 31vw; top: auto; bottom: 26px; translate: 0 !important; transform: translateX(50%); }
+  #self label::before { display: none; }
+}
+@media (max-aspect-ratio: 11/10) { body[data-plaza=home] #self { right: 50%; bottom: auto; top: 69%; } }
+@media (max-width: 720px), (max-height: 480px) { body[data-plaza=hall] :is(#gear, #hush, #whole) { display: none; } #outside { left: 12px; bottom: 14px; --h: 46px; font-size: 18px; } body[data-plaza=hall]:not(#_) #lobby #tonight { right: 12px; bottom: 14px; --h: 46px; } }
+@media (max-height: 480px) { body[data-plaza=hall]:not(#_) #lobby .begin { bottom: 10px; width: auto; } body[data-plaza=hall]:not(#_) #lobby .begin .btn.main { --h: 52px; width: 240px; flex: none; } }

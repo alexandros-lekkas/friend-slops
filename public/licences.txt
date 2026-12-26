@@ -342,6 +342,8 @@ Apache License
 @fontsource/cabin
 =================
 
+Copyright 2012 The Belleza Project Authors (https://github.com/etunni/belleza)
+Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
 Copyright 2018 The Cabin Project Authors (https://github.com/impallari/Cabin) Cabin-Italic[wdth,wght].ttf: Copyright 2018 The Cabin Project Authors (https://github.com/impallari/Cabin)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
