@@ -85,13 +85,14 @@ async function measure(phone) {
     await page.routeWebSocket(/.*/, () => {});
     const cdp = await page.context().newCDPSession(page);
     if (phone) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    await page.addInitScript(() => {
+    await page.addInitScript((slow) => {
+      if (slow) Object.defineProperty(navigator, 'connection', { value: { effectiveType: '3g', rtt: 150, downlink: 1.6 } });
       localStorage.setItem('listed', 'no');
       localStorage.setItem('look', '0');
       localStorage.setItem('name', 'Sam');
       window.blocks = [];
       new PerformanceObserver((l) => window.blocks.push(...l.getEntries().map((e) => [e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true });
-    });
+    }, phone);
     log(kind, 'start');
     await page.goto(link.url + '/?test&quality=auto&seed=3', { waitUntil: 'commit' });
     await page.waitForFunction(() => !!window.game);
@@ -126,6 +127,13 @@ async function measure(phone) {
       return Math.round((usedSize + backingStorageSize) / 1048576);
     };
     result.mb0 = await heap();
+    if (process.env.SPEED_WALK) return result;
+    // The CPU renderer can spend seconds shading a single frame. Keep the scenes,
+    // draw calls and buffers for the heap test but skip rasterizing the five loops.
+    await page.evaluate(() => {
+      const gl = window.game().view.renderer.getContext();
+      gl.enable(gl.RASTERIZER_DISCARD);
+    });
     for (let i = 1; i <= 5; i++) {
       await page.evaluate(([x, z]) => { Object.assign(window.game().stage.plaza.bodies[0], { x, z, vx: 0, vz: 0 }); }, pad);
       await page.waitForFunction(() => document.body.hasAttribute('data-inside') && !window.game().stage.plaza.wipe.busy);
