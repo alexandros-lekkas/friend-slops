@@ -9,7 +9,7 @@ import { MOSSY, SMOOTH } from '../render/patterns';
 import { PLAIN } from '../render/surface';
 import { draws, shades, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
-import { FLOOR, GATES, PAD, PLINTH, RADIUS, along, padOf, type Gate } from './layout';
+import { FLOOR, GATES, PAD, RADIUS, along, padOf, type Gate } from './layout';
 
 const { sin, cos, PI, hypot, max, round } = Math;
 type Spot = [x: number, z: number, scale: number, turn: number];
@@ -44,7 +44,7 @@ function* floor(): Generator<THREE.Mesh> {
     slice(RADIUS - 0.5, rim, CREAM, 0.004), slice(RADIUS - 0.75, RADIUS - 0.5, RED, 0.01),
   ];
   // Rays from the middle, as on a drum.
-  for (let i = 0; i < 12; i++) parts.push(slice(PLINTH, FLOOR - 0.9, i % 2 ? '#ffd98a' : '#ffb45e', 0.01, (i / 12) * PI * 2, PI / 12));
+  for (let i = 0; i < 12; i++) parts.push(slice(0, FLOOR - 0.9, i % 2 ? '#ffd98a' : '#ffb45e', 0.01, (i / 12) * PI * 2, PI / 12));
   for (let i = 0; i < 40; i++) parts.push(part(tube(0.13, 0.13, 0.03, 10), GOLD, [sin((i / 40) * PI * 2) * (FLOOR + 0.55), 0.01, cos((i / 40) * PI * 2) * (FLOOR + 0.55)]));
   yield made(parts, false);
   const lawn: Geo[] = [], [inner, outer] = [FLOOR + 1.35, RADIUS - 0.75];
@@ -74,22 +74,6 @@ function* floor(): Generator<THREE.Mesh> {
   yield made(ways, false);
 }
 
-/** The steps in the middle, for what stands on them. */
-export const TOP = 1.05;
-function plinth(): THREE.Mesh {
-  const drum = (r: number, y: number, h: number, color: string) => part(tube(r, r + 0.05, h, 48), color, [0, y + h / 2, 0]);
-  return made([
-    drum(PLINTH, 0, 0.35, '#3f8fe0'), drum(PLINTH - 0.45, 0.35, 0.35, WHITE), drum(PLINTH - 0.9, 0.7, TOP - 0.7, RED),
-    ...Array.from({ length: 16 }, (_, i) => part(ball(0.12, 10), i % 2 ? WHITE : GOLD, [sin((i / 8) * PI) * (PLINTH + 0.02), 0.19, cos((i / 8) * PI) * (PLINTH + 0.02)])),
-  ]);
-}
-
-/** Five points, fat and round. */
-export function star(size: number, deep: number): Geo {
-  const s = new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? size * 0.52 : size, a = (i / 10) * PI * 2; return new THREE.Vector2(sin(a) * r, cos(a) * r); }));
-  return new THREE.ExtrudeGeometry(s, { depth: deep, bevelSize: size * 0.12, bevelThickness: size * 0.12, bevelSegments: 4 }).translate(0, 0, -deep / 2);
-}
-
 /** Round trees, hedges, flowers and balloons on the lawns, off every way. */
 function garden(): THREE.Mesh {
   const parts: Geo[] = [];
@@ -107,33 +91,7 @@ function garden(): THREE.Mesh {
   }
   return made(parts);
 }
-const TREES: [turn: number, scale: number][] = [[-0.16, 1.05], [0.14, 0.9], [1.1, 1.1], [1.32, 0.85], [2.2, 1.1], [2.5, 0.85], [2.75, 1], [-2.2, 1], [-2.46, 1.15], [-2.75, 0.85]];
-
-/** Flags on lines from poles at the edge to the middle. */
-const TURNS = [-0.36, 0, 0.36, 1.2, 2.32, 2.92, -2.92, -2.32, -1.2];
-const POST = 4.4;
-export const MASTHEAD = 7.2;
-const FLAGS = [RED, GOLD, '#3f8fe0', '#58c03c', '#ff8fb8', WHITE];
-function flags(): THREE.Mesh {
-  const parts: Geo[] = [];
-  const hang = (a: THREE.Vector3, b: THREE.Vector3, sag: number) => {
-    const at = (t: number) => a.clone().lerp(b, t).setY(a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t));
-    parts.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => at(i / 8))), 14, 0.016, 4), WHITE));
-    const n = round(a.distanceTo(b) / 0.72), turn = Math.atan2(b.x - a.x, b.z - a.z) - PI / 2;
-    for (let i = 1; i < n; i++) {
-      const p = at((i + 0.5) / (n + 1)), flag = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-0.23, 0, 0, 0.23, 0, 0, 0, -0.5, 0.05], 3)).setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 2));
-      flag.computeVertexNormals();
-      parts.push(part(flag, FLAGS[i % FLAGS.length], [p.x, p.y, p.z], [0, turn, 0]));
-    }
-  };
-  for (const [i, turn] of TURNS.entries()) {
-    const [x, z] = along(turn, RADIUS + 0.75);
-    for (let n = 0; n < 6; n++) parts.push(part(tube(0.1, 0.1, POST / 6, 10), n % 2 ? WHITE : FLAGS[i % 3], [x, (n + 0.5) * (POST / 6), z]));
-    parts.push(part(ball(0.21, 14), GOLD, [x, POST + 0.12, z]));
-    hang(new THREE.Vector3(x, POST, z), new THREE.Vector3(x * 0.02, MASTHEAD, z * 0.02), 1.0);
-  }
-  return made(parts);
-}
+const TREES: [turn: number, scale: number][] = [[-0.45, 1.05], [0.45, 0.9], [1.1, 1.1], [1.32, 0.85], [2.2, 1.1], [2.5, 0.85], [2.75, 1], [-2.2, 1], [-2.46, 1.15], [-2.75, 0.85]];
 
 /** Fat clouds round about and below, and a sky from deep to pale. */
 export function clouds(): THREE.InstancedMesh {
@@ -241,27 +199,6 @@ async function hungry(gate: Gate): Promise<{ root: THREE.Group; totem: Totem }> 
   return { root, totem };
 }
 
-/** Something is being built here: a present as large as a house. */
-function present(gate: Gate): THREE.Object3D {
-  const root = new THREE.Group(), [x, z] = along(gate.turn, RADIUS + 1.7);
-  root.position.set(x, 0, z);
-  root.rotation.y = -gate.turn;
-  const [w, h] = [4.6, 4], dark = new THREE.Color(gate.color).multiplyScalar(0.72);
-  const parts: Geo[] = [
-    part(tube(4.4, 3.8, 1.1, 36), '#58c03c', [0, -0.6, 0]), part(tube(3.8, 0.8, 3.6, 36), CREAM, [0, -2.95, 0]),
-    part(box(w, h, w), gate.color, [0, h / 2, 0]), part(box(w + 0.4, 0.8, w + 0.4), dark, [0, h + 0.3, 0]),
-    part(box(0.8, h + 0.02, w + 0.08), WHITE, [0, h / 2, 0]), part(box(w + 0.08, h + 0.02, 0.8), WHITE, [0, h / 2, 0]),
-    part(box(0.84, 0.84, w + 0.48), WHITE, [0, h + 0.3, 0]), part(box(w + 0.48, 0.84, 0.84), WHITE, [0, h + 0.3, 0]),
-    // The bow.
-    ...[-1, 1].map((s) => part(new THREE.TorusGeometry(0.72, 0.24, 10, 28), WHITE, [s * 0.86, h + 1.35, 0], [0, 0, s * 0.42], [1.15, 0.8, 1.5])), part(ball(0.42, 16), WHITE, [0, h + 0.98, 0]),
-    // The question mark on its front.
-    part(tube(1.15, 1.15, 0.16, 40).rotateX(PI / 2), WHITE, [0, h * 0.52, w / 2 + 0.1]), part(tube(1, 1, 0.18, 40).rotateX(PI / 2), GOLD, [0, h * 0.52, w / 2 + 0.12]),
-    part(new THREE.TorusGeometry(0.32, 0.11, 10, 24, PI * 1.35), WHITE, [0, h * 0.52 + 0.3, w / 2 + 0.24], [0, 0, -PI * 0.37]), part(tube(0.11, 0.11, 0.3, 10), WHITE, [0.02, h * 0.52 - 0.14, w / 2 + 0.24]), part(ball(0.13, 10), WHITE, [0.02, h * 0.52 - 0.52, w / 2 + 0.24]),
-  ];
-  root.add(made(parts));
-  return root;
-}
-
 export interface Built { root: THREE.Group; totem: Totem; pads: Pad[]; fires: { x: number; y: number; z: number; size: number }[] }
 /** One thing at a time, with room for the page in between. */
 export async function build(): Promise<Built> {
@@ -270,7 +207,7 @@ export async function build(): Promise<Built> {
     root.add(mesh);
     await breathe();
   }
-  for (const make of [plinth, garden, flags, clouds]) {
+  for (const make of [garden, clouds]) {
     root.add(make());
     await breathe();
   }
@@ -281,22 +218,23 @@ export async function build(): Promise<Built> {
       const spot = pad(g);
       root.add((await import('./casino')).marquee(g), spot.root);
       pads.push(spot.pad);
-    } else if (g.game) {
-      const made = await hungry(g), spot = pad(g);
-      totem = made.totem;
-      root.add(made.root, spot.root);
-      pads.push(spot.pad);
-      for (const s of [-3.5, 3.5]) {
-        const [x, z] = along(g.turn, RADIUS - 3, s);
-        torches.push([x, z, 1.25, 0]);
-        fires.push({ x, y: 1.72 * 1.25 - 0.05, z, size: 0.75 });
-      }
-      const near = (list: [far: number, aside: number, scale: number][]): Spot[] => list.map(([far, aside, scale], i) => [...along(g.turn, RADIUS + far, aside), scale, i * 1.7]);
-      for (const [kind, list] of [
-        ['torch', torches], ['palm', near([[4, -5.6, 1.05], [6.5, -3.4, 1.25], [4.6, 5.7, 1.1], [7, 3.2, 1.2]])],
-        ['bush', near([[2.2, -4.7, 1.3], [2.4, 4.8, 1.35], [4.4, -4.6, 1.5], [4.2, 4.5, 1.4]])], ['fern', near([[1, -3.9, 1.3], [0.9, 4, 1.25], [1.6, -5.6, 1.2], [1.6, 5.8, 1.2]])],
-      ] as [DecorKind, Spot[]][]) root.add(crowd(kind, list));
-    } else root.add(present(g));
+      await breathe();
+      continue;
+    }
+    const made = await hungry(g), spot = pad(g);
+    totem = made.totem;
+    root.add(made.root, spot.root);
+    pads.push(spot.pad);
+    for (const s of [-3.5, 3.5]) {
+      const [x, z] = along(g.turn, RADIUS - 3, s);
+      torches.push([x, z, 1.25, 0]);
+      fires.push({ x, y: 1.72 * 1.25 - 0.05, z, size: 0.75 });
+    }
+    const near = (list: [far: number, aside: number, scale: number][]): Spot[] => list.map(([far, aside, scale], i) => [...along(g.turn, RADIUS + far, aside), scale, i * 1.7]);
+    for (const [kind, list] of [
+      ['torch', torches], ['palm', near([[4, -5.6, 1.05], [6.5, -3.4, 1.25], [4.6, 5.7, 1.1], [7, 3.2, 1.2]])],
+      ['bush', near([[2.2, -4.7, 1.3], [2.4, 4.8, 1.35], [4.4, -4.6, 1.5], [4.2, 4.5, 1.4]])], ['fern', near([[1, -3.9, 1.3], [0.9, 4, 1.25], [1.6, -5.6, 1.2], [1.6, 5.8, 1.2]])],
+    ] as [DecorKind, Spot[]][]) root.add(crowd(kind, list));
     await breathe();
   }
   return { root, totem, pads, fires };

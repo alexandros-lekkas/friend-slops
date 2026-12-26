@@ -4,7 +4,6 @@
  */
 import { personNumber } from '../src/people';
 import * as THREE from 'three';
-import { LOCK } from '../src/render/locks';
 import { Person, bodiesReady, makeBody } from '../src/render/person';
 import { filesOf } from '../src/render/cast';
 import type { Player } from '../src/sim/game';
@@ -26,11 +25,10 @@ const lamp = (color: string, power: number, at: [number, number, number], shadow
   Object.assign(l.shadow.camera, { left: -3, right: 3, top: 4, bottom: -1 });
   return l;
 };
-/** Nobody looks about on these, and their hair hangs still. */
+/** Nobody looks about on these. */
 const straight = (person: Person): void => {
-  const { bones, rest } = person as unknown as { bones: THREE.Bone[]; rest: THREE.Vector3[] };
+  const { bones } = person as unknown as { bones: THREE.Bone[] };
   bones[2].quaternion.identity();
-  for (let n = LOCK; n < LOCK + 5 && bones[n]; n++) { bones[n].quaternion.identity(); bones[n].position.copy(bones[2].position).add(rest[n]).sub(rest[2]); }
 };
 const make = async (key: string): Promise<string> => {
   const cast = !!filesOf(key);
