@@ -1,18 +1,66 @@
-/**
- * The round place everybody stands on between two games: what is where, and how one walks about on it.
- * x goes right, z towards you as you arrive. The middle is 0, 0. No three.js, so tests can walk here too.
- */
-export const RADIUS = 19;
-/** Of the round floor in the middle. */
-export const FLOOR = 7.4;
-/** Where newcomers arrive, looking at the middle. */
-export const ARRIVE = 12.5;
+/** The garden rises away from the balloon landing (+z). Feet, scenery and camera all use metres. */
+export const RADIUS = 21;
+export const ARRIVE = 13;
+export const TERRACE = 1.26;
+export const BRIDGES = [-10, 3.6, 14];
+export const SPIRAL = -2.96, LANDING = -0.48, RISERS = 17, STEP = 0.175, DECK = 3.18;
+export const OAK = -5.5;
+export const FLOOR = 3.75;
+export const SWINGS = [-4.1, 4.1];
+export const BENCHES = [[-13, -8.3], [-5.4, -12.8], [11.5, 6]] as const;
+export const swingAngle = (i: number, time: number) => 0.135 * Math.sin(time * 1.58 + i * 1.1);
+/** Stand still at a swing or a bench to sit. A swing carries its rider and the rope together. */
+export function seat(x: number, z: number, time: number) {
+  for (const [i, u] of SWINGS.entries()) {
+    if (Math.abs(x-u)>0.58 || Math.abs(z-OAK-2.18)>0.54) continue;
+    const turn = swingAngle(i,time);
+    return { x: u, y: 6.31 - 4.57 * Math.cos(turn)+0.06, z: OAK+2.18-4.57*Math.sin(turn) };
+  }
+  for(const [u,v] of BENCHES) if (Math.abs(x-u)<2.16 && Math.abs(z-v)<0.42) {
+    return { x, y: ground(u,v)+0.51, z: v };
+  }
+}
+const { hypot, min, max, abs, sin, cos, atan2 } = Math;
 
-/** A gate always leads to a playable game. */
-export interface Gate { turn: number; color: string; game: 'hungry-totem' }
-/** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
+const fade = (v: number) => {
+  const t = max(0, min(1, v));
+  return t * t * (3 - 2 * t);
+};
+/** Pools are broad at the foot of the falls. The brook bends round the foot of the tree. */
+export const brook = (z: number) => 6.15 + 1.65 * cos((z + 1) * 0.34) + 1.2 * fade((z - 10) / 4);
+export const bank = (z: number) => 1.16 + 0.94 * cos(z * 0.49 - 0.8) ** 4;
+export const wet = (x: number, z: number) => abs(x - brook(z)) - bank(z);
+export function hillside(x: number, z: number): number {
+  const bend = 0.35 * sin(0.65 * x);
+  const low = fade((9.6 - z + bend) / 3.7), high = fade((-3 - z + bend - 6 * fade((6 - abs(x)) / 2.5)) / 4.1);
+  // A flat landing and three flat lawns with soft hummocks on the outside.
+  const roll = fade((hypot(x, z) - 6) / 6) * fade((9 - z) / 4) * fade((z + 12) / 5) * fade((abs(x) - 9) / 5);
+  return TERRACE * (low + high) + roll * (0.32 + 0.3 * sin(x * 0.7) * cos(z * 0.65));
+}
+export const soil = (x: number, z: number) => hillside(x, z) - 0.48 * fade((0.42 - wet(x, z)) / 0.85);
+export const span = (z: number) => bank(z) + 1.75;
+export const arch = (x: number, z: number) => hillside(brook(z), z) + 0.08 + 0.5 * (1 - ((x - brook(z)) / span(z)) ** 2);
+export function stair(x: number, z: number): number {
+  z -= OAK;
+  const turn = atan2(x, z);
+  if (turn < SPIRAL || turn > 1.15 || hypot(x, z) > DECK) return 0;
+  return min(RISERS, 1 + Math.floor((turn - SPIRAL) * RISERS / (LANDING - SPIRAL)));
+}
+
+/** Height under either player's feet. Walker.y stays the jump above it, including on the wire. */
+export function ground(x: number, z: number): number {
+  const n = stair(x, z);
+  if (n) return TERRACE + n * STEP;
+  for (const b of BRIDGES) if (abs(z - b) < 1.17 && abs(x - brook(b)) <= span(b)) return arch(x, b);
+  if (abs(x) < 1.92 && z >= 5.9 && z <= 9.6) return (1 + Math.floor((9.6 - z) / 0.53)) * 0.18;
+  return soil(x, z);
+}
+/** A way in. `game` is missing where nothing has been built yet. */
+export interface Gate { turn: number; color: string; game?: 'hungry-totem' }
+/** `turn` 0 lies straight ahead of who arrives, and goes to the right. */
 export const GATES: Gate[] = [
-  { turn: 0, color: '#e0762a', game: 'hungry-totem' },
+  { turn: -0.72, color: '#e0762a', game: 'hungry-totem' },
+  { turn: 0.72, color: '#3f8fd0' },
 ];
 /** The spot this far from the middle on the way to a gate, and so far to the side of it. */
 export const along = (turn: number, far: number, aside = 0): [x: number, z: number] =>
@@ -26,12 +74,15 @@ export const onPad = (g: Gate, x: number, z: number): boolean => { const [px, pz
 /** What nobody walks through. `tall`: the camera does not go in either. */
 export interface Block { x: number; z: number; r: number; tall?: boolean }
 const at = ([x, z]: [number, number], r: number, tall = false): Block => ({ x, z, r, tall });
-/** The stone itself and its two torches. */
-export const BLOCKS: Block[] = GATES.flatMap((g) => [
-  at(along(g.turn, RADIUS + 2.6), 3.6, true),
-  at(along(g.turn, RADIUS - 3, 3.5), 0.35),
-  at(along(g.turn, RADIUS - 3, -3.5), 0.35),
-]);
+export const PINES = [[-12, 10], [-15, 8], [-15, -5], [-8, -16], [-2, -15], [12, 12], [15, 9], [15, -6], [3, -15], [-10, 15]] as const;
+export const BLOCKS: Block[] = [
+  { x: 0, z: OAK, r: 1.55, tall: true },
+  { x: 5.8, z: -18, r: 3.45, tall: true },
+  ...PINES.map(([x, z]) => ({ x, z, r: 0.46, tall: true })),
+  ...GATES.flatMap((g) => g.game
+    ? [at(along(g.turn, RADIUS + 2.6), 3.6, true), ...[-3.5, 3.5].map((s) => at(along(g.turn, RADIUS - 3, s), 0.35))]
+    : [-3.6, -1.8, 0, 1.8, 3.6].map((s) => at(along(g.turn, RADIUS - 0.45, s), 1.25, true))),
+];
 
 export interface Walker { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; speed: number; grounded: boolean }
 /** Where to, at most 1 long, on the place's own axes. */
@@ -63,20 +114,27 @@ export function walk(w: Walker, push: Push, dt: number): void {
       w.grounded = true;
     }
   }
-  w.x += w.vx * dt;
-  w.z += w.vz * dt;
-  // Round things: out along the shortest way, so one slides along them.
-  for (const b of BLOCKS) {
-    const [dx, dz] = [w.x - b.x, w.z - b.z], far = Math.hypot(dx, dz), least = b.r + BODY;
-    if (far >= least) continue;
-    const [nx, nz] = far ? [dx / far, dz / far] : [0, 1];
-    w.x = b.x + nx * least;
-    w.z = b.z + nz * least;
-  }
-  const out = Math.hypot(w.x, w.z), most = RADIUS - BODY;
-  if (out > most) {
-    w.x *= most / out;
-    w.z *= most / out;
+  // At a high side of the tree stairs, keep the component along the edge.
+  const canStep = (x: number, z: number) => ground(x, z) < ground(w.x, w.z) + w.y + 0.38;
+  const x = w.x + w.vx * dt, z = w.z + w.vz * dt;
+  if (canStep(x, z)) {
+    w.x = x;
+    w.z = z;
+  } else if (canStep(x, w.z)) w.x = x;
+  else if (canStep(w.x, z)) w.z = z;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const b of BLOCKS) {
+      const dx = w.x - b.x, dz = w.z - b.z, least = b.r + BODY;
+      if (dx * dx + dz * dz >= least * least) continue;
+      const far = hypot(dx, dz);
+      w.x = b.x + (far ? dx / far : 0) * least;
+      w.z = b.z + (far ? dz / far : 1) * least;
+    }
+    const out = hypot(w.x, w.z), most = RADIUS - BODY;
+    if (out > most) {
+      w.x *= most / out;
+      w.z *= most / out;
+    }
   }
   w.speed = Math.hypot(w.vx, w.vz);
   if (size > 0.05) {
@@ -87,9 +145,11 @@ export function walk(w: Walker, push: Push, dt: number): void {
 
 /** How far the camera may stand behind somebody at x, z, looking along `yaw`, without being inside anything tall. */
 export function clearBehind(x: number, z: number, yaw: number, most: number): number {
-  const [bx, bz] = [-Math.sin(yaw), -Math.cos(yaw)];
+  const bx = -sin(yaw), bz = -cos(yaw), level = ground(x, z);
   for (let far = 0.6; far <= most; far += 0.2) {
-    if (BLOCKS.some((b) => b.tall && Math.hypot(x + bx * far - b.x, z + bz * far - b.z) < b.r + 0.25)) return Math.max(0.6, far - 0.2);
+    const u = x + bx * far, v = z + bz * far;
+    if (ground(u, v) > level + 1.25 || (hypot(u, v - OAK) < 2.75 && level < TERRACE + 1.5) ||
+        BLOCKS.some((b) => b.tall && (u - b.x) ** 2 + (v - b.z) ** 2 < (b.r + 0.48) ** 2)) return max(0.6, far - 0.2);
   }
   return most;
 }
@@ -99,6 +159,7 @@ export function clearBehind(x: number, z: number, yaw: number, most: number): nu
 /** Through the gate, and not only near it. */
 export function throughGate(x: number, z: number): Gate | undefined {
   return GATES.find((g) => {
+    if (!g.game) return false;
     const far = x * Math.sin(g.turn) - z * Math.cos(g.turn), aside = x * Math.cos(g.turn) + z * Math.sin(g.turn);
     return far > RADIUS - 1.9 && Math.abs(aside) < 1.7;
   });
@@ -135,7 +196,7 @@ export function readPlace(bytes: Uint8Array): (Walker & { room: number }) | unde
   const [x, z] = [m.getInt16(1) / 1000, m.getInt16(3) / 1000];
   if (Math.hypot(x, z) > RADIUS + 0.1) return undefined;
   const room = m.getUint8(11);
-  if (room > GATES.length) return undefined;
+  if (room && !GATES[room - 1]?.game) return undefined;
   const [vx, vz] = [m.getInt8(8) / 12, m.getInt8(9) / 12];
   return { x, z, y: Math.min(1.5, m.getUint8(5) / 100), vy: 0, yaw: m.getInt16(6) / 10000, vx, vz, speed: Math.min(RUN, Math.hypot(vx, vz)), grounded: m.getUint8(10) === 1, room };
 }
