@@ -199,6 +199,12 @@ function decide(w: World, r: Regular): void {
   if (chance(r, 5) >= 0.5 || !drink(w, r)) stand(w, r);
 }
 
+/** A seat changes hands in one act, even between two of the house guests’ turns. */
+export function makeRoom(w: World, s: number, seat: number): void {
+  const guest = w.regulars?.find((r) => r.at === s && r.seat === seat);
+  if (guest) stand(w, guest);
+}
+
 /** Runs on the host a few times a second. */
 export function regulars(g: Game): void {
   const w = g.world;

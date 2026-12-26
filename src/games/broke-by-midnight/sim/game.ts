@@ -6,7 +6,7 @@ import * as rules from '../games/rules';
 import type { Luck, TableRules } from '../games/types';
 import { payRound, type Due } from './settle';
 import { drop, tonight } from './tonight';
-import { bump, regulars, whereabouts } from './regulars';
+import { bump, makeRoom, regulars, whereabouts } from './regulars';
 import { rivals } from './rivals';
 import { pickUp, spill, sweep } from './floor';
 import { collect, drag, prowl } from './shark';
@@ -150,6 +150,8 @@ export class Game {
     const place = PLACES[s];
     if (!place || p.at >= 0) return;
     const taken = new Set(this.world.players.filter((q) => q.here && q.at === s).map((q) => q.seat));
+    // A house guest playing a live hand keeps their place until it ends.
+    for (const h of this.world.tables[s].poker?.hands ?? []) if (h.p < 0 && !h.out && h.won === undefined) taken.add(h.seat);
     let best = -1, near = 5;
     place.seats.forEach((seat, i) => {
       // A guest's stool is the last choice, but they do give it up.
@@ -158,6 +160,7 @@ export class Game {
       if (!taken.has(i) && far < near) [best, near] = [i, far];
     });
     if (best < 0) return;
+    makeRoom(this.world, s, best);
     this.seat(p, s, best);
   }
 

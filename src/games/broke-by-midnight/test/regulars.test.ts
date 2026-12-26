@@ -59,6 +59,7 @@ describe('guests of the house', () => {
     run(g, 0.5);
     expect(w.regulars![0].at).toBe(s);
     goTo(g, 0, s);
+    expect(w.regulars![0].at).not.toBe(s);
     run(g, 0.3);
     expect(w.regulars![0].at).not.toBe(s);
     run(g, 3);
