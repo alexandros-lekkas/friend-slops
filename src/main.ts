@@ -345,7 +345,10 @@ async function play(next: Session): Promise<void> {
   // Behind another window no picture ever comes, and the island is built all the same.
   await within(200, new Promise((done) => requestAnimationFrame(() => setTimeout(done, 30))));
   await view.begin(next.world, next.me, (share) => waiting.step(share)).catch((error) => {
-    if (session === next) showMenu('home', 'The match could not start. Reload the page.');
+    if (session === next) {
+      showMenu('home', 'The match could not start.');
+      $('note').append(Object.assign(document.createElement('button'), { className: 'reload', textContent: 'Reload', onclick: () => location.reload() }));
+    }
     throw error;
   });
   if (session !== next) return;
@@ -854,7 +857,7 @@ function signs(): void {
     hangSigns([$('self')], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden && stage.onPlaza) {
-    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !raising;
+    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !emotes.open && !seeking && !raising;
     hangOnPlaza([...$('members').children] as HTMLElement[], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden) {
@@ -987,6 +990,7 @@ function seek(next?: typeof seeking): void {
   clearTimeout(patience);
   seeking = next;
   $('lobby').classList.toggle('seeks', !!next);
+  $('leave').toggleAttribute('data-back', !!next);
   $('retry').hidden = true;
   $('leave').textContent = !next ? 'Leave' : next.picked && !next.picked.host ? 'Edit code' : 'Back';
   if (!next) return;
@@ -1176,6 +1180,8 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
   tellList();
   // From here the big button opens a room of one's own again, so it says so.
   guestOf = '';
+  delete $('host').dataset.room;
+  $('host').ariaLabel = null;
   $('host').textContent = 'Play';
   askName();
   // Who you are is asked right here. With a keyboard one can type at once.
@@ -1267,6 +1273,7 @@ $('join').onsubmit = (e) => {
 joinCode.addEventListener('input', () => {
   const wrong = /[^a-z]/i.test(joinCode.value);
   $('tiles').classList.toggle('wrong', wrong);
+  for (const tile of $('tiles').querySelectorAll('i')) tile.classList.toggle('invalid', /[^a-z]/i.test(tile.textContent ?? ''));
   $('join').querySelector('label')!.textContent = wrong ? 'Use five letters' : 'Room code';
   if (wrong) joinCode.setAttribute('aria-invalid', 'true');
   else joinCode.removeAttribute('aria-invalid');
@@ -1457,12 +1464,16 @@ $('more').onclick = async () => {
 $('resume').onclick = () => void controls.lock();
 /** All the controls of this device (manual.ts). */
 const manual = new Manual(controls.touch);
+$('controls').onclick = () => void manual.open();
 $('which').onclick = () => void manual.open(session?.world.players[session.me]?.role === 'killer');
 $('again').onclick = () => {
   if (!lobby) practice(practiceRole);
   else if (lobby.duel && lobby.mayDuel) void duel();
   else toRoom(lobby);
 };
+const leavePad = () => { delete document.body.dataset.pad; };
+addEventListener('keydown', leavePad);
+addEventListener('pointerdown', leavePad);
 controls.onMenu = (pad, now) => { if (!emotes.pad(pad)) padMenu(pad, now); };
 const settingsBoard = new SettingsBoard(controls.touch, whole);
 $('gear').innerHTML = icon('gear');
@@ -1524,6 +1535,8 @@ addEventListener('hashchange', () => {
 const goesIn = (code: string) => knowsRoom(code) || (!!nameBox.value && !voice.on);
 function askFirst(code: string): void {
   guestOf = code;
+  $('host').dataset.room = code;
+  $('host').ariaLabel = 'Join ' + code;
   $('host').textContent = 'Join';
 }
 if (controls.touch) holdRoom(() => lobby?.code);
