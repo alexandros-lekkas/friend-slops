@@ -18,7 +18,7 @@ export class Controls extends Steering {
   lead = { yaw: 0, pitch: 0 };
   /** Through your own eyes. V switches. */
   get first(): boolean { return settings.first; }
-  set first(on: boolean) { choose('first', on); }
+  set first(on: boolean) { choose('first', on); this.tilt(0); }
   /** How far the view turns for a move of the mouse, the stick or a finger. 1 is normal. */
   get sense(): number { return (this.touch ? settings.finger : settings.look) * this.slow; }
   /** Less than 1 while you aim (render/camera.ts). */
@@ -71,21 +71,20 @@ export class Controls extends Steering {
     addEventListener('keydown', (e) => {
       if (!this.active || e.metaKey) return;
       // Many crouch with Control out of habit. That must not swallow the other keys.
-      if (e.ctrlKey) e.preventDefault();
+      if (e.ctrlKey || (usable(e.code) && !e.altKey)) e.preventDefault();
       if (e.code === 'Escape' && (this.padded || this.loose)) return this.pause();
-      if (usable(e.code) && !e.altKey) e.preventDefault();
       const key = meant(e);
-      if (key === 'KeyV' && !e.repeat) this.setFirst(!this.first);
-      if (!e.repeat) this.tap(key);
-      if (key === 'KeyQ' && !e.repeat) {
+      if (e.repeat) return void this.down.add(key);
+      this.press(key);
+      if (key === 'KeyQ') {
         this.raisedAt = this.armed && !this.sighted ? e.timeStamp : -1;
         this.sighted = false;
       }
-      this.down.add(key);
     });
     addEventListener('keyup', (e) => {
-      this.down.delete(meant(e));
-      if (meant(e) === 'KeyQ') {
+      const key = meant(e);
+      this.lift(key);
+      if (key === 'KeyQ') {
         this.sighted = this.active && this.armed && this.raisedAt >= 0 && e.timeStamp - this.raisedAt < TAP;
         this.raisedAt = -1;
       }
@@ -107,14 +106,14 @@ export class Controls extends Steering {
       // The buttons at the side would go back a page, the wheel would scroll.
       if (e.button) e.preventDefault();
       const key = meant(e);
-      if (key === 'KeyV') this.setFirst(!this.first);
       this.clicked.add(key);
       this.press(key);
     });
     addEventListener('mouseup', (e) => {
       if (e.button > 2 && this.playing) e.preventDefault();
-      this.lift(meant(e));
-      this.clicked.delete(meant(e));
+      const key = meant(e);
+      this.lift(key);
+      this.clicked.delete(key);
       // A trackpad has one button, and Control or a second finger decide which one it is. Once it is up, nothing of it stays down.
       if (e.buttons) return;
       for (const key of this.clicked) this.lift(key);
@@ -148,10 +147,7 @@ export class Controls extends Steering {
       this.padded = false;
       if (document.pointerLockElement) this.denied = false;
       this.setLoose(false);
-      if (!goesOn) {
-        this.down.clear();
-        this.taps.clear();
-      }
+      if (!goesOn) this.clear();
       this.onLock(this.active);
     });
     if (this.touch) this.fingers = new Touch(canvas, this);
@@ -160,19 +156,19 @@ export class Controls extends Steering {
   private holding = false;
   private jumped = false;
   private twice = false;
-  private tap(key: string): void {
+  /** Keys, mouse, thumbs and pad all go through here. */
+  press(key: string): void {
+    this.down.add(key);
     this.taps.add(key);
-    // Let go and pressed again since the last read: the game has to see the gap, or a quick double tap is no dive.
+    if (key === 'KeyV') this.first = !this.first;
+    // The game must see a gap between quick taps or the second cannot start a dive.
     if (key === 'Space' && this.jumped) this.twice = true;
   }
-
-  /** For buttons on screen: they press the keys of the keyboard. */
-  press(key: string): void {
-    this.tap(key);
-    this.down.add(key);
-  }
-  lift(key: string): void {
-    this.down.delete(key);
+  lift(key: string): void { this.down.delete(key); }
+  private clear(): void {
+    this.down.clear();
+    this.taps.clear();
+    this.twice = this.jumped = false;
   }
 
   get active(): boolean {
@@ -241,24 +237,14 @@ export class Controls extends Steering {
     if (this.touching || this.padded || this.loose) {
       this.touching = this.padded = false;
       this.setLoose(false);
-      this.down.clear();
-      this.taps.clear();
+      this.clear();
       this.fingers?.stop();
       this.onLock(false);
     }
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
-  setFirst(on: boolean): void {
-    this.first = on;
-    // From behind you cannot look as far up and down.
-    this.tilt(0);
-  }
-
-  /** Is this key down right now? */
-  held(code: string): boolean {
-    return this.active && this.down.has(code);
-  }
+  held(code: string): boolean { return this.active && this.down.has(code); }
 
   /** What a gamepad does while nobody plays: padmenu.ts. */
   onMenu?: (pad: Gamepad | undefined, now: number, dt: number) => void;
@@ -270,16 +256,14 @@ export class Controls extends Steering {
     const pad = navigator.getGamepads().filter((g) => g?.connected && g.mapping === 'standard')
       // The one in use, not the one asleep on the shelf.
       .sort((a, b) => b!.timestamp - a!.timestamp)[0];
-    const pressed = new Set(PAD.map(([n]) => n).filter((n) => pad?.buttons[n]?.pressed));
+    // Two buttons can hold Click. Only release it when both come up.
+    const pressed = new Set(PAD.map(([n]) => n).filter(n => pad?.buttons[n]?.pressed));
     for (const [n, key] of PAD) {
-      const was = this.padDown.has(n);
-      if (pressed.has(n) && !was) {
-        if (key === 'Escape') this.padPause();
-        else if (this.active) {
-          this.press(key);
-          if (key === 'KeyV') this.setFirst(!this.first);
-        }
-      } else if (was && !pressed.has(n) && !PAD.some(([o, same]) => same === key && pressed.has(o))) this.lift(key);
+      if (pressed.has(n) === this.padDown.has(n)) continue;
+      if (!pressed.has(n)) {
+        if (!PAD.some(([o, same]) => same === key && pressed.has(o))) this.lift(key);
+      } else if (key === 'Escape') this.padPause();
+      else if (this.active) this.press(key);
     }
     this.padDown = pressed;
     // The pages before a match are pressed like a menu, though the mouse is already caught.
@@ -291,9 +275,7 @@ export class Controls extends Steering {
       if (this.padded) this.pause();
       return;
     }
-    if (this.active && this.wheel?.open) {
-      if (Math.hypot(pad.axes[2], pad.axes[3]) > 0.5) this.wheel.aim(pad.axes[2] * 74, pad.axes[3] * 74);
-    }
+    if (this.active && this.wheel?.open && Math.hypot(pad.axes[2], pad.axes[3]) > 0.5) this.wheel.aim(pad.axes[2] * 74, pad.axes[3] * 74);
     this.padLoop = requestAnimationFrame((next) => this.readPad(next, now));
   }
 

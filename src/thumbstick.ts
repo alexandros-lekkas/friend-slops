@@ -2,28 +2,9 @@ import { clamp } from './sim/exact';
 
 /** The painted ring is 60 CSS px in radius. Leave another 24 px (6.35 CSS mm)
  * to start running, and let a returning thumb walk just before it reaches the rim. */
-const RIM = 60;
-const RUN = RIM + 24;
-const WALK = RIM + 6;
-/** Leave a fingertip beyond the run threshold, even after sliding the base. */
-const ROOM = RUN + 12;
+const RIM = 60, RUN = RIM + 24, WALK = RIM + 6, ROOM = RUN + 12;
 
-/** Slow for aiming, quick for turning round. Ignore small rolls on a button. */
-function swipe(hands: { yaw: number; tilt(by: number): void }, look: { x: number; y: number; time: number; slack: number }, e: PointerEvent, sense: number): void {
-  const dx = e.clientX - look.x;
-  const dy = e.clientY - look.y;
-  const distance = Math.hypot(dx, dy);
-  if (distance <= look.slack) return;
-  // Keep the rest of the first swipe, even when it arrives in one event.
-  const share = 1 - look.slack / distance;
-  const gap = Math.max(4, e.timeStamp - look.time);
-  Object.assign(look, { x: e.clientX, y: e.clientY, time: e.timeStamp, slack: 0 });
-  const rate = (0.0046 + 0.0024 * Math.min(1, distance / gap / 0.9)) * sense * share;
-  hands.yaw -= dx * rate;
-  hands.tilt(dy * rate * 0.8);
-}
-
-/** The left thumb's ring, in CSS pixels. */
+/** The left thumb walks. The right pans, even when it started on a button. */
 export class Thumb {
   readonly stick = { x: 0, y: 0, run: false };
   private walk = { id: -1, x: 0, y: 0, size: 1, ready: false };
@@ -35,27 +16,32 @@ export class Thumb {
     if (this.look.id < 0) this.look = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, slack };
   }
 
-  move(hands: Parameters<typeof swipe>[0], e: PointerEvent, sense: number): void {
-    if (e.pointerId === this.walk.id) this.steer(e.clientX, e.clientY);
-    else if (e.pointerId === this.look.id) swipe(hands, this.look, e, sense);
+  move(hands: { yaw: number; tilt(by: number): void }, e: PointerEvent, sense: number): void {
+    if (e.pointerId === this.walk.id) return this.steer(e.clientX, e.clientY);
+    const { look } = this;
+    if (e.pointerId !== look.id) return;
+    const dx = e.clientX - look.x, dy = e.clientY - look.y, distance = Math.hypot(dx, dy);
+    if (distance <= look.slack) return;
+    // Slow for aiming, quick to turn around. Discard only the small roll on a button.
+    const gap = Math.max(4, e.timeStamp - look.time);
+    const rate = (0.0046 + 0.0024 * Math.min(1, distance / gap / 0.9)) * sense * (1 - look.slack / distance);
+    Object.assign(look, { x: e.clientX, y: e.clientY, time: e.timeStamp, slack: 0 });
+    hands.yaw -= dx * rate;
+    hands.tilt(dy * rate * 0.8);
   }
 
   land(e: PointerEvent): void {
     const tall = innerHeight > innerWidth;
     if (this.walk.id >= 0 || e.clientX >= innerWidth * (tall ? 0.5 : 0.42) || e.clientY <= innerHeight * (tall ? 0.4 : 0.25)) return this.aim(e);
     // Keep the full stroke available even at the bottom corners. Match the tablet scale in touch.css.
-    const size = Math.min(innerWidth, innerHeight) >= 700 ? 1.3 : 1;
-    const room = ROOM * size;
-    const x = clamp(e.clientX, room, innerWidth - room);
-    const y = clamp(e.clientY, room, innerHeight - room);
+    const size = Math.min(innerWidth, innerHeight) >= 700 ? 1.3 : 1, room = ROOM * size;
+    const x = clamp(e.clientX, room, innerWidth - room), y = clamp(e.clientY, room, innerHeight - room);
     // A landing outside the ring cannot count as a push. Pick the stick up inside it first.
     const ready = Math.hypot(e.clientX - x, e.clientY - y) <= RIM * size;
     // The ring stays on screen, but a push starts where the finger actually landed.
     this.walk = { id: e.pointerId, x: ready ? e.clientX : x, y: ready ? e.clientY : y, size, ready };
     this.base.classList.add('on');
-    this.base.style.left = `${x}px`;
-    this.base.style.top = `${y}px`;
-    this.base.style.bottom = 'auto';
+    Object.assign(this.base.style, { left: `${x}px`, top: `${y}px`, bottom: 'auto' });
   }
 
   private steer(px: number, py: number): void {
