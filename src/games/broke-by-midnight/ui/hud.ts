@@ -52,8 +52,7 @@ export class Hud {
   private ranks: Ranks;
   private news = new Line();
   private hunted = false;
-  private shown = 0;
-  private fresh = true;
+  private purchase?: string;
 
   constructor(act: (a: Act) => void, sound: () => Sound | undefined, touch: boolean, invite: () => void) {
     this.panels = new Panels(act, sound);
@@ -64,23 +63,20 @@ export class Hud {
 
   /** A new room starts with an empty board. */
   reset(): void {
-    this.fresh = true;
     this.news.clear();
     this.hunted = false;
+    this.purchase = undefined;
   }
 
-  frame(s: S, hint: string, dt: number, talking: { has(id: number): boolean }): void {
+  frame(s: S, hint: string, _dt: number, talking: { has(id: number): boolean }): void {
     const w = s.world, p = w.players[s.me];
     const playing = w.phase === 'day' || w.phase === 'last';
     if (p) {
-      this.shown = this.fresh || p.at >= 0 ? p.cash : this.shown + (p.cash - this.shown) * (1 - Math.exp(-12 * dt));
-      if (Math.abs(this.shown - p.cash) < 1) this.shown = p.cash;
-      this.fresh = false;
-      label('cash', money(Math.round(this.shown)));
+      label('cash', money(p.cash));
       const want = playing ? due(w) : 0, state = !want ? '' : p.paid ? 'paid' : p.cash >= want ? 'enough' : 'short';
       $('due').hidden = !want;
       const hunted = w.phase === 'day' && w.shark?.to === s.me;
-      if (hunted && !this.hunted) this.flash('He’s after you!', 'lose', 'The shark');
+      if (hunted && !this.hunted) this.flash('Shark on your tail!', 'lose');
       this.hunted = hunted;
       const debt = $('due');
       if (debt.className !== state) debt.className = state;
@@ -108,6 +104,10 @@ export class Hud {
     this.ranks.frame(w, s.me, talking);
     this.news.frame();
     this.panels.frame(w, s.me);
+    if (this.purchase) {
+      $('panel').querySelector(`[data-item="${this.purchase}"]`)?.classList.add('bought');
+      this.purchase = undefined;
+    }
   }
 
   event(e: Event, w: World, me: number): void {
@@ -119,7 +119,10 @@ export class Hud {
       else if (Math.abs(net) >= much) this.say(e.p, w, `${net > 0 ? 'won' : 'lost'} ${money(Math.abs(net))}`, place, net > 0 ? 'win' : 'lose');
     }
     if (e.k === 'tip') { if (my) this.gain(e.amt, 'Envelope'); else this.say(e.p, w, `got ${money(e.amt)}`, 'Envelope', 'win'); }
-    if (e.k === 'buy' && my) this.flash(ITEMS[e.item].name, '', money(-price(e.item, w.day)));
+    if (e.k === 'buy' && my) {
+      this.purchase = e.item;
+      this.flash(ITEMS[e.item].name, '', money(-price(e.item, w.day)));
+    }
     if (e.k === 'plate' && my) this.gain(e.amt, 'Clean plate');
     if ((e.k === 'shove' || e.k === 'throw') && e.hit === me) this.say(e.p, w, e.k === 'shove' ? 'shoved you' : 'hit you with a shoe');
     if (e.k === 'bounce') { if (e.hit === me) this.say(e.p, w, 'has a rope: you bounced'); else if (my) this.say(e.hit, w, 'bounced off you'); }
@@ -129,7 +132,12 @@ export class Hud {
       else if (e.of === me) this.say(e.p, w, `has ${money(e.amt)} of yours`, '', 'lose');
     }
     if (e.k === 'paid') { if (my) this.gain(-e.amt, 'The shark is paid'); else this.say(e.p, w, 'paid the shark'); }
-    if (e.k === 'dragged') { if (my) this.flash('Dragged off', 'lose', e.amt ? `The shark takes your ${money(e.amt)}` : ''); else this.say(e.p, w, 'could not pay', '', 'lose'); }
+    if (e.k === 'dragged') {
+      if (my) {
+        this.news.clear();
+        this.flash('Dragged off', 'lose', e.amt ? `The shark took ${money(e.amt)}` : '');
+      } else this.say(e.p, w, 'could not pay', '', 'lose');
+    }
     if (e.k === 'take' && my) this.note('Bring it to the shark');
     if (e.k === 'parcel') this.note('An envelope for the shark');
     if (e.k === 'spot') this.note(`${PLACES[e.s].name} ${LIT}`);
@@ -137,7 +145,7 @@ export class Hud {
     if (e.k === 'nolimit') this.flash('No limit', 'win');
     if (e.k === 'bell' || e.k === 'morning' || e.k === 'night' || e.k === 'over') this.news.clear();
     if (e.k === 'bell') this.flash('Midnight', 'lose');
-    if (e.k === 'morning') this.flash(`Night ${w.day}`, '', `Have ${money(due(w))} at midnight`);
+    if (e.k === 'morning') this.flash(`${money(due(w))} by midnight`, '');
   }
   private gain(amt: number, what: string, none = ''): void {
     this.flash(none || `${amt > 0 ? '+' : ''}${money(amt)}`, amt > 0 ? 'win' : amt < 0 ? 'lose' : '', what);

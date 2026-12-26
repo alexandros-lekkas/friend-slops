@@ -1,3 +1,4 @@
+import { screen } from '../../screen';
 import type { Panel } from '../../ui/panels';
 import { el } from '../../ui/dom';
 import { money } from '../../money';
@@ -16,19 +17,25 @@ export const panel = (): Panel => ({
       const sound = ui.sound();
       if (sound) scrub(sound);
     };
-    const b = big('Hold to scrub', 'go', () => { if (last < 0) wash(); });
+    const b = big('Hold to scrub', 'go', wash);
     b.disabled = w.phase !== 'day' || !left;
     b.onpointerdown = (e) => {
       if (e.button || !e.isPrimary || b.disabled) return;
       b.setPointerCapture(e.pointerId);
       held = true;
+      last = -1;
     };
-    b.onlostpointercapture = () => { held = false; last = -1; };
+    // A long press ends with a click too. Never start the next plate with it.
+    b.addEventListener('click', (e) => {
+      if (e.detail && last >= 0) e.stopImmediatePropagation();
+      last = -1;
+    }, true);
+    b.onlostpointercapture = () => { held = false; };
     b.onpointercancel = b.onpointerup = () => { held = false; };
     plate.append(count);
     ui.live.push((n) => {
       const current = n.players[p.id].scrub;
-      if (current < progress) held = false; // Lift to start another plate.
+      if (current < progress || !screen.getElementById('pause')?.hidden || document.hidden) held = false;
       if (progress !== current) {
         progress = current;
         plate.style.setProperty('--grime', String(left ? 1 - current / SCRUBS : 0));

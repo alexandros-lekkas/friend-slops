@@ -9,12 +9,12 @@ import { fine } from '../../render/fittings';
 import { board, labels, loft, outline, pane, pipe, LACQUER, NIGHT } from '../../render/deco';
 import { BINS, DROP, ROWS, binOf } from './rules';
 
-const PEG = 0.38, DROP_ROW = 0.24, BALL = 0.082, MOST = 72;
+const PEG = 0.38, DROP_ROW = 0.24, BALL = 0.096, MOST = 72;
 /** The field behind the pegs: beams from where the balls fall, and a little light round every peg. */
 const field = () => paint(1050, 850, (g, w) => {
   const px = (x: number) => (x + 2.1) * 250, py = (y: number) => (4.3 - y) * 250;
   const deep = g.createRadialGradient(w / 2, py(4), 20, w / 2, py(3.2), 640);
-  deep.addColorStop(0, '#7d46a8'); deep.addColorStop(0.45, '#50266f'); deep.addColorStop(1, '#2a123e');
+  deep.addColorStop(0, '#593183'); deep.addColorStop(0.45, '#391b56'); deep.addColorStop(1, '#2a123e');
   g.fillStyle = deep; g.fillRect(0, 0, w, 850);
   g.fillStyle = '#c79aff26';
   for (let i = -5; i <= 5; i++) { const a = i * 0.135; g.beginPath(); g.moveTo(w / 2, py(4)); g.arc(w / 2, py(4), 900, Math.PI / 2 - a - 0.034, Math.PI / 2 - a + 0.034); g.fill(); }
@@ -24,7 +24,7 @@ const field = () => paint(1050, 850, (g, w) => {
     g.fillStyle = halo; g.fillRect(x - 32, y - 28, 64, 66);
   }
 });
-const HEAT = ['#34437f', '#5743a0', '#8a3f9c', '#b8326c', '#df5a2c', '#eca92f'];
+const HEAT = ['#292040', '#442959', '#75234c', '#a42e40', '#b8561d', '#a87516'];
 
 export function scene(tables: Tables, ids: number[]): Scene {
   const matrix = new THREE.Matrix4(), color = new THREE.Color();
@@ -38,23 +38,24 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const balls = pool(new THREE.SphereGeometry(BALL, fine(14, 10), fine(10, 7)), new THREE.MeshStandardMaterial({ roughness: 0.3, emissive: 0x2a2a2a }));
   balls.castShadow = true;
   // Mine have a bright edge.
-  const halos = pool(new THREE.SphereGeometry(BALL * 1.28, fine(14, 10), fine(10, 7)), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
+  const halos = pool(new THREE.SphereGeometry(BALL * 1.43, fine(14, 10), fine(10, 7)), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
+  const sparks = pool(new THREE.OctahedronGeometry(0.045), new THREE.MeshBasicMaterial());
   let me = -1;
 
   const lean = new THREE.Matrix4().makeRotationX(-0.543);
   const sheet = paint(BINS.length * 160, 112, (g) => BINS.forEach((pay, i) => {
     g.fillStyle = HEAT[Math.abs(i - 5)]; g.fillRect(i * 160, 0, 160, 112);
     g.fillStyle = '#ffffff30'; g.fillRect(i * 160, 0, 160, 7);
-    g.font = `${pay < 1 || pay % 1 ? 50 : 60}px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = '#1a0a1acc'; g.strokeText(`${pay}×`, i * 160 + 80, 60);
-    g.fillStyle = '#fff6e2'; g.fillText(`${pay}×`, i * 160 + 80, 60);
+    g.font = `900 86px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = '#1a0a1acc'; g.strokeText(`${pay}×`, i * 160 + 80, 59, 138);
+    g.fillStyle = '#fff6e2'; g.fillText(`${pay}×`, i * 160 + 80, 59, 138);
   }));
-  const tags = labels(sheet, BINS.length, BINS.map((_, i) => ({ at: lean.clone().setPosition((i - 5) * PEG, 1.08, 0.434), w: 0.335, h: 0.235 })));
+  const tags = labels(sheet, BINS.length, BINS.map((_, i) => ({ at: lean.clone().setPosition((i - 5) * PEG, 1.08, 0.434), w: 0.37, h: 0.31 })));
   tables.add(tags, PLINKO.x, 0, PLINKO.z);
   const flat = tags.geometry.attributes.position.clone(), at = tags.geometry.attributes.position, glow = tags.geometry.attributes.color;
 
   const picture = field();
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.4), new THREE.MeshStandardMaterial({ map: picture, emissiveMap: picture, emissive: 0x9a9a9a, roughness: 0.6 }));
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.4), new THREE.MeshStandardMaterial({ map: picture, emissiveMap: picture, emissive: 0x6a6a6a, roughness: 0.6 }));
   back.receiveShadow = true;
   tables.add(back, PLINKO.x, 2.6, PLINKO.z - 0.225);
 
@@ -129,7 +130,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const now = w.clock;
       const p = w.tables[ids[0]];
       const hit = new Map<number, number>();
-      let n = 0, own = 0;
+      let n = 0, own = 0, trail = 0;
       for (const b of p.bets) {
         const t = Math.max(0, now - b.out!);
         const u = Math.min(ROWS, (t / DROP) * ROWS);
@@ -137,14 +138,26 @@ export function scene(tables: Tables, ids: number[]): Scene {
         const x = (upto: number) => { let sum = 0; for (let i = 0; i < upto; i++) sum += (b.pick >> i) & 1 ? 0.5 : -0.5; return sum * PEG; };
         const from = x(row), to = x(Math.min(ROWS, row + 1));
         const y = 3.92 - (row + (row < ROWS ? f * f : 0)) * DROP_ROW * 1.08 + (row > 0 && row < ROWS ? Math.sin(f * Math.PI) * 0.085 : 0);
-        if (t >= DROP) hit.set(binOf(b.pick), Math.min(hit.get(binOf(b.pick)) ?? 9, t - DROP));
+        if (b.pay !== undefined) hit.set(binOf(b.pick), Math.max(0, Math.min(hit.get(binOf(b.pick)) ?? 9, t - DROP)));
         if (n >= MOST) continue;
         matrix.makeTranslation(PLINKO.x + from + (to - from) * f, Math.max(1.3, y), PLINKO.z - 0.03);
         balls.setMatrixAt(n, matrix);
         balls.setColorAt(n++, color.set(colorOf(w, b.p)));
-        if (b.p === me) { halos.setMatrixAt(own, matrix); halos.setColorAt(own++, color.setHex(0xfff2d0).multiplyScalar(1.3)); }
+        if (b.p === me) {
+          halos.setMatrixAt(own, matrix);
+          halos.setColorAt(own++, color.setHex(0xfff2d0).multiplyScalar(1.3));
+          // The last three impacts fade in the ball's wake. Never light a future fork.
+          for (let i = row; i > 0 && i > row - 3 && trail < MOST; i--) {
+            const age = t - i * DROP / ROWS;
+            if (age >= 0.9) continue;
+            const size = 1 - age / 0.9;
+            matrix.makeScale(size * 1.3, size * 2.1, size).setPosition(PLINKO.x + x(i), 3.92 - i * DROP_ROW * 1.08, PLINKO.z - 0.02);
+            sparks.setMatrixAt(trail, matrix);
+            sparks.setColorAt(trail++, color.setHex(0xffdf8f).multiplyScalar(size * 2.4));
+          }
+        }
       }
-      for (const [mesh, count] of [[balls, n], [halos, own]] as const) {
+      for (const [mesh, count] of [[balls, n], [halos, own], [sparks, trail]] as const) {
         mesh.count = count;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -153,8 +166,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
       BINS.forEach((_, i) => {
         const since = hit.get(i), up = since === undefined ? 0 : Math.sin(Math.min(1, since / 0.8) * Math.PI) ** 0.5;
         for (let j = i * 4; j < i * 4 + 4; j++) {
-          const grow = 1 + up * 0.45, x = (i - 5) * PEG;
-          at.setXYZ(j, x + (flat.getX(j) - x) * grow, 1.06 + (flat.getY(j) - 1.06) * grow + up * 0.13, flat.getZ(j) + up * 0.12);
+          const grow = 1 + up * 0.2, x = (i - 5) * PEG;
+          at.setXYZ(j, x + (flat.getX(j) - x) * grow, 1.06 + (flat.getY(j) - 1.06) * (1 + up * 0.45) + up * 0.14, flat.getZ(j) + up * 0.12);
           const c = since === undefined ? 0.88 : 1 + up * 0.5;
           glow.setXYZ(j, c, c, c);
         }

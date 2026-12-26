@@ -13,7 +13,7 @@ export const groups = (cards: number[]): [rank: number, times: number][] => {
 /** Which of the HANDS it is. */
 export function kind(cards: number[]): number {
   const all = groups(cards), [first, second] = all.map(([, n]) => n), ranks = all.map(([r]) => r);
-  const flush = new Set(cards.map((c) => Math.floor(c / 13))).size === 1;
+  const flush = cards.length === 5 && new Set(cards.map((c) => Math.floor(c / 13))).size === 1;
   const straight = first === 1 && (ranks[0] - ranks[4] === 4 || ranks.join() === '14,5,4,3,2');
   if (flush && straight) return ranks[4] === 10 ? 0 : 1;
   if (first === 4) return 2;
@@ -39,13 +39,18 @@ export function title(cards: number[]): string {
   if (hand === 2) return `Four ${many(a)}`;
   return hand === 9 ? `${ONE[a]} high` : HANDS[hand];
 }
-/** What is worth keeping, as bits: a made hand, whatever is paired, four of one suit, or else the two highest cards. */
-export function suggest(cards: number[]): number {
-  const bits = (keep: (c: number, i: number) => boolean) => cards.reduce((n, c, i) => n | Number(keep(c, i)) << i, 0), hand = kind(cards);
-  if (hand <= 5 && hand !== 2) return 31;
-  if (hand < 9) return bits((c) => cards.filter((d) => face(d) === face(c)).length > 1);
-  const suit = [0, 1, 2, 3].find((s) => cards.filter((c) => Math.floor(c / 13) === s).length === 4);
-  if (suit !== undefined) return bits((c) => Math.floor(c / 13) === suit);
-  const high = groups(cards)[1][0];
-  return bits((c) => rank(c) >= high);
+
+/** Any five of the seven, including just the board. The order breaks ties consistently for the lights. */
+export function bestFive(cards: number[]): number[] {
+  if (cards.length <= 5) return cards;
+  let best: number[] = [], high = -1;
+  for (let a = 0; a < cards.length - 4; a++)
+    for (let b = a + 1; b < cards.length - 3; b++)
+      for (let c = b + 1; c < cards.length - 2; c++)
+        for (let d = c + 1; d < cards.length - 1; d++)
+          for (let e = d + 1; e < cards.length; e++) {
+            const five = [cards[a], cards[b], cards[c], cards[d], cards[e]], score = strength(five);
+            if (score > high) { best = five; high = score; }
+          }
+  return best;
 }

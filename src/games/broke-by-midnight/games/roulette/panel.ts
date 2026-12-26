@@ -130,9 +130,9 @@ export function panel(): Panel {
         board.ready = performance.now();
         board.frame();
       });
-      if (top) left.append(ui.stakes(w));
-      else left.append(el('div', 'money', `Bet ${money(sum(mine.map((b) => [b.pick, b.amt])))}`));
       const held = mine.map((b): Stake => [b.pick, b.amt]);
+      if (top) left.append(ui.stakes(w));
+      else left.append(el('div', 'money', `Bet ${money(sum(held))}`));
       const tool = (text: string, on: boolean, does: () => void, name = text) => {
         const b = button(text, 'tool', does);
         b.setAttribute('aria-label', name);
@@ -143,9 +143,9 @@ export function panel(): Panel {
       if (mine.length || !last.length) tool('×2', mine.length > 0 && sum(held) <= top, () => send(held), 'Double all');
       else tool('Repeat', sum(last) <= top, () => send(last));
       tool('Clear', mine.length > 0, () => { done = []; ui.act({ k: 'back' }); });
-      const spin = main('', mine.length > 0 && !mine.every((b) => b.stood), roll), time = el('b');
+      const spin = main('', mine.length > 0 && !mine.every((b) => b.stood), roll), time = el('b', 'countdown');
       const first = !mine.length;
-      spin.append(el('span', '', first ? 'Tap the felt' : 'Spin'), time);
+      spin.append(el('span', '', first ? 'Pick a spot' : 'Spin'), time);
       if (first) spin.classList.add('prompt');
       ui.live.push((w) => {
         const q = w.tables[p.at];
@@ -153,7 +153,7 @@ export function panel(): Panel {
           spin.disabled = w.players.some((o) => o.here && o.at === p.at && o.cash && !q.bets.some((b) => b.p === o.id));
           spin.firstElementChild!.textContent = spin.disabled ? 'Waiting' : 'Spin';
         }
-        time.textContent = q.phase === 'count' ? String(Math.max(0, Math.ceil(q.until - w.clock))) : '';
+        time.textContent = q.phase === 'count' ? `${Math.max(0, Math.ceil(q.until - w.clock))}s` : '';
       });
     },
   };

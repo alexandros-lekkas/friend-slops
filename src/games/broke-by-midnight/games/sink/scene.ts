@@ -7,7 +7,7 @@ import { board, pane, pipe } from '../../render/deco';
 import { rounded, slab, sweep } from '../../render/joinery';
 import { BRASS, fielded, fine, IVORY, panel, WALNUT } from '../../render/fittings';
 
-const TOP = 0.935, HIGH = 0.027, CLEAN = new THREE.Color(0xfdf8ee), DIRTY = new THREE.Color(0xcdb083), GOOD = new THREE.Color(0xffdf9c);
+const TOP = 0.935, HIGH = 0.027, CLEAN = new THREE.Color(0xfdf8ee), DIRTY = new THREE.Color(0x9a6b3b), GOOD = new THREE.Color(0xffdf9c);
 /** Two piles side by side, filled one after the other. */
 const spot = (i: number, side: number): [number, number, number] => [side * (i % 30 < 15 ? 1.08 : 1.42) + Math.sin(i * 3) * 0.006, TOP + (i % 15) * HIGH, i % 30 < 15 ? 0.32 : -0.2 + Math.cos(i * 2) * 0.006];
 
@@ -119,9 +119,9 @@ export function scene(tables: Tables): Scene {
     },
     // Whoever washes beside me would stand between me and the basin.
     hide(pose, eye) { return Math.hypot(pose.x - eye.x, pose.z - eye.z) < 1.3; },
-    camera({ x, z, eye, box }) {
+    camera({ x, z, eye, box, portrait }) {
       eye.y = 1.72;
-      box(x, 1.12, z, 1.32, 0.55, 0.54);
+      box(x, 1.12, z, portrait ? 2.25 : 1.32, 0.55, 0.54);
     },
   };
 }

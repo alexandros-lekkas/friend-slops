@@ -32,17 +32,28 @@
 
 /* The brass rail belongs to these seven tables. The rest of the casino shares its finishes. */
 #panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses]) {
-  border: 3px solid transparent;
+  border: 4px solid transparent;
+  border-radius: 24px 24px 17px 17px;
   background:
+    linear-gradient(175deg, #fff5cd24, transparent 23%) padding-box,
+    linear-gradient(#ffc67d38, transparent 9px, transparent 90%, #1203038c) padding-box,
     repeating-linear-gradient(178deg, transparent 0 2px, #ffc98606 3px, #25080826 4px 5px) padding-box,
     radial-gradient(ellipse at 42% -20%, #5e291e, #361317 64%, #200c10) padding-box,
     var(--rim) border-box;
-  box-shadow: inset 0 0 0 2px #260b0b, inset 0 0 0 3px #d5934b44, inset 0 2px 12px #160506cc, 0 3px 0 #673713, 0 6px 18px #130505a8;
+  box-shadow: inset 0 0 0 2px #260b0b, inset 0 0 0 3px #d5934b77, inset 0 3px 14px #160506dd, 0 1px 0 #fcd589, 0 5px 0 #673713, 0 6px 18px #130505a8;
   grid-template-columns: minmax(0, 1fr);
   color: var(--bone);
   font-variant-numeric: tabular-nums;
 
-  & h2 { font-size: 19px; color: #ffe3a2; text-shadow: 0 2px 1px #1a0606; }
+  & h2 {
+    display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 900;
+    color: #ffe3a2; text-shadow: 0 1px 0 #965724, 0 2px 0 #381012, 0 3px 4px #130504;
+  }
+  & h2::before {
+    content: ''; width: 10px; height: 10px; transform: rotate(45deg);
+    background: conic-gradient(#ffdf94 25%, #ae6927 0 50%, #d49237 0 75%, #ffefb7 0);
+    box-shadow: 1px 1px 0 #321108, 0 0 0 2px #31120e, 0 0 0 3px #cf8a38;
+  }
   & header { gap: 8px; }
   & .close { display: grid; place-content: center; padding: 0; color: #f7dab0; }
   & .close .icon { width: 30px; height: 30px; background: #21090988; border: 1px solid #e6ad6255; border-radius: 50%; font-size: 21px; }
@@ -60,7 +71,7 @@
   & .tool { --face: var(--walnut); padding-inline: 9px; font-size: 15px; }
   & .wedge { --face: linear-gradient(#ffffff26, transparent 55%, #18070650), linear-gradient(var(--c), var(--c)); }
   & :is(.big, .tool):disabled { opacity: 1; filter: saturate(0.52) brightness(0.76); box-shadow: inset 0 2px 4px #15080877; }
-  & :is(.big, .tool):active:enabled { transform: translateY(2px); box-shadow: inset 0 2px 4px #18040499; }
+  & .tool:active:enabled { transform: translateY(2px); box-shadow: inset 0 2px 4px #18040499; }
   & :is(.close, .tool, .chip):hover:enabled { filter: brightness(1.18); }
   & .stakes { width: 100%; max-width: 366px; min-width: 0; gap: 6px; align-items: center; flex-wrap: nowrap; }
   & .chip {
@@ -73,21 +84,34 @@
     box-shadow: inset 0 0 0 1px #220908, inset 0 0 0 2px #ffc78566, 0 3px 0 #270b09, 0 4px 5px #150304aa;
     transition: transform 0.1s, filter 0.1s;
   }
-  & .chip.all { --stripe: #962336; width: auto; flex: 1; max-width: 104px; background: var(--lacquer) padding-box, var(--rim) border-box; border-width: 2px; }
+  & .chip:nth-child(2) { --stripe: #1c7766; }
+  & .chip:nth-child(3) { --stripe: #566698; }
+  & .chip:nth-child(4) { --stripe: #923746; }
+  & .chip.all { width: auto; flex: 1; max-width: 104px; background: var(--lacquer) padding-box, var(--rim) border-box; border-width: 2px; }
   & .chip.on {
-    --stripe: #c43a28; color: #34140a;
+    color: #34140a;
     background: var(--cream) padding-box, repeating-conic-gradient(from -10deg, #fff2c3 0 20deg, var(--stripe) 20deg 45deg) border-box;
-    transform: translateY(-2px); outline: 2px solid #ffd974;
+    transform: translateY(-2px); outline-offset: 1px; outline: 2px solid #ffd974;
     box-shadow: inset 0 0 0 1px #824222, 0 4px 0 #902615, 0 0 11px #ffa335ad;
   }
-  & button:focus-visible, & summary:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+  & :is(button, summary):focus-visible { outline: 3px solid white; outline-offset: 2px; }
   & .chip:active { transform: translateY(2px); }
   & .table-rules { position: absolute; top: 7px; left: 47%; width: auto; }
   & .table-rules summary { display: grid; place-items: center; min-height: 44px; padding-inline: 12px; color: #f4d7ae; font-size: 15px; }
   & .table-rules[open] { inset: 4px; background: #341517; border-radius: 14px; padding: 6px 12px; display: flex; align-items: center; gap: 8px; max-width: none; z-index: 3; color: var(--ink); }
   & .table-rules[open] summary { border: 1px solid var(--brass); border-radius: 12px; }
   & .table-rules p { margin: 0; }
+  & :is(.status, .wait):not(:empty)::after { content: 's'; }
   & .wait { color: #ffda84; }
+
+  & .close .icon { box-shadow: inset 0 2px 4px #130303, 0 1px 0 #976237; }
+  & .big:not(:disabled) { box-shadow: inset 0 0 0 2px #390e0988, inset 0 4px 4px #fff3bd4d, 0 1px 0 #f5bb60, 0 4px 0 #6b3314, 0 6px 5px #15030499; }
+  & .close:hover { color: white; }
+  & .big:enabled:active { transform: translateY(3px); box-shadow: inset 0 2px 5px #1904078c; }
+  @media (max-width: 640px), (max-height: 520px) {
+    & h2::before { width: 8px; height: 8px; }
+    & h2 { font-size: 17px; }
+  }
   & .money { font-size: clamp(18px, 5vw, 23px); }
   @media (max-width: 365px), (max-height: 520px) {
     & .chip { font-size: 13px; height: 40px; }
@@ -109,7 +133,7 @@
 #panel .lanes { display: grid; height: 100%; gap: 6px; grid-template-columns: 2fr 3fr; }
 #panel .lanes .big { padding: 3px; font-size: 17px; }
 #panel[data-kind=craps] .said { left: 52%; right: 60px; justify-content: flex-end; gap: 8px; }
-#panel[data-kind=craps] .table-rules { left: 145px; }
+#panel[data-kind=craps] .table-rules { left: 161px; }
 #panel[data-kind=craps] .table-rules[open] { inset: 4px; }
 @media (max-width: 640px), (max-height: 520px) and (orientation: landscape) {
   #panel[data-kind=craps] .pair { grid-template-columns: minmax(0, 1fr); }
@@ -122,4 +146,35 @@
     & ol li { position: relative; transform: none; order: calc(-1 * var(--row)); }
     & .face { width: 23px; height: 23px; }
   }
+}
+
+#panel .countdown:not(:empty) { font: 900 15px/1 var(--head); color: #ffeab8; background: #13060666; border-radius: 12px; padding: 4px 7px; }
+#panel .moves .whole small { font-size: 15px; }
+#panel .lanes .big { display: grid; place-content: center; line-height: 1.15; }
+#panel .lanes small { display: block; font-size: 13px; font-weight: 800; color: #fff2d6; }
+/* A win sits next to the balance, off the wheel, the dealer and the dice. */
+:host(.seated) #hud:has(#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])) {
+  & #flash { width: auto; top: 24px; left: calc(50% + 94px); font-size: 28px; }
+  & #cash { font-size: 40px; }
+  @media (max-width: 640px) and (orientation: portrait) {
+    & #flash { top: 16px; left: 36%; font-size: 23px; }
+    & #cash { font-size: 34px; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    & #flash { top: 12px; left: calc((100% - var(--side)) / 2 + 76px); font-size: 21px; }
+    & #cash { font-size: 30px; }
+  }
+}
+#panel .showdown {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 900; color: #ffe6ac; text-align: center; gap: 12px;
+}
+#panel .showdown .cards { gap: 4px; }
+#panel .showdown .card { width: 30px; height: 44px; border-radius: 5px; box-shadow: 0 2px 0 #b5965f, 0 3px 6px #180708; }
+#panel .showdown .card b { font-size: 18px; }
+#panel .showdown .card .icon { font-size: 15px; }
+#panel[data-kind=craps] .pass-to { overflow-x: auto; }
+#panel[data-kind=craps] .pass-to button { flex-shrink: 0; }
+@media (max-height: 520px) and (orientation: landscape) {
+  #panel .showdown { grid-row: 1 / -1; flex-direction: column; }
 }

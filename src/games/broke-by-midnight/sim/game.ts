@@ -6,7 +6,7 @@ import * as rules from '../games/rules';
 import type { Luck, TableRules } from '../games/types';
 import { payRound, type Due } from './settle';
 import { drop, tonight } from './tonight';
-import { bump, regulars, whereabouts } from './regulars';
+import { bump, makeRoom, regulars, whereabouts } from './regulars';
 import { rivals } from './rivals';
 import { pickUp, spill, sweep } from './floor';
 import { collect, drag, prowl } from './shark';
@@ -59,6 +59,11 @@ export class Game {
       const free = players.findIndex((p) => !p.here && !this.world.tables.some((t) => t.bets.some((b) => b.p === p.id && b.pay === undefined)));
       id = free < 0 ? players.length : free;
     }
+    if (players[id]) {
+      // A replacement is not the previous occupant. Loose chips may still be picked up.
+      for (const c of this.world.chips) if (c.of === id) c.of = -1;
+      this.shoes = this.shoes.filter((s) => s.from !== id && s.hit !== id);
+    }
     this.cool.delete(id);
     const p: Player = {
       id, name, look, here: true, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, pitch: 0,
@@ -82,6 +87,7 @@ export class Game {
     const p = this.world.players[id];
     if (!p) return;
     this.stand(p);
+    drop(this, p);
     p.here = false;
     this.payOut();
   }
@@ -111,7 +117,7 @@ export class Game {
   private take(id: number, a: Act): void {
     const w = this.world;
     const p = w.players[id];
-    if (!p?.here || !a) return;
+    if (!p?.here || !a || typeof a.k !== 'string') return;
     if (a.k === 'leave') return this.stand(p);
     if (a.k === 'ready') {
       if (w.phase !== 'night' || p.ready) return;
@@ -125,6 +131,9 @@ export class Game {
       else if (w.phase === 'over') this.morning(1);
       return;
     }
+    if (w.phase === 'night' || w.phase === 'over' || w.dragging) return;
+    // Finish hands already in play. Nobody changes seats or knocks another player off after the bell.
+    if (w.phase === 'last' && (a.k === 'sit' || a.k === 'throw' || a.k === 'shove')) return;
     if (a.k === 'shove') return this.shove(p);
     if (a.k === 'throw') return this.throwShoe(p);
     if (a.k === 'sit') return this.sit(p, a.s);
@@ -137,9 +146,12 @@ export class Game {
   }
 
   private sit(p: Player, s: number): void {
+    if (!Number.isInteger(s)) return;
     const place = PLACES[s];
     if (!place || p.at >= 0) return;
     const taken = new Set(this.world.players.filter((q) => q.here && q.at === s).map((q) => q.seat));
+    // A house guest playing a live hand keeps their place until it ends.
+    for (const h of this.world.tables[s].poker?.hands ?? []) if (h.p < 0 && !h.out && h.won === undefined) taken.add(h.seat);
     let best = -1, near = 5;
     place.seats.forEach((seat, i) => {
       // A guest's stool is the last choice, but they do give it up.
@@ -148,10 +160,12 @@ export class Game {
       if (!taken.has(i) && far < near) [best, near] = [i, far];
     });
     if (best < 0) return;
+    makeRoom(this.world, s, best);
     this.seat(p, s, best);
   }
 
   private seat(p: Player, s: number, n: number): void {
+    drop(this, p);
     const { x, z, yaw } = PLACES[s].seats[n];
     Object.assign(p, { at: s, seat: n, x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw });
   }
@@ -252,7 +266,7 @@ export class Game {
     const w = this.world, t = w.tables[p.at];
     if (w.phase !== 'day' && w.phase !== 'lobby') return;
     // Too much is refused and never cut: nobody should bet something else than they chose.
-    if (!Number.isInteger(amt) || amt < Math.min(LEAST, p.cash) || amt < 1 || amt > most(w, p.at, p.id) || !Number.isInteger(choice)) return;
+    if (!Number.isSafeInteger(amt) || amt < Math.min(LEAST, p.cash) || amt < 1 || amt > most(w, p.at, p.id) || !Number.isInteger(choice)) return;
     if (rule.maxPick === undefined || choice < 0 || choice > rule.maxPick || rule.valid?.(t, choice) === false) return;
     if (rule.bet) return rule.bet(this, t, p, amt, choice);
     if (t.phase !== 'open' && t.phase !== 'count') return;
@@ -287,6 +301,7 @@ export class Game {
   }
 
   settle(s: number, bet: Bet, times: number): void {
+    if (bet.pay !== undefined) return;
     bet.pay = Math.floor(bet.amt * times + 1e-6);
     this.due.push({ s, bet });
   }
@@ -408,6 +423,16 @@ export class Game {
 
 /** What the party code needs from this game. */
 export const RULES: Rules<World, Act, Event> = {
+  valid: (a) => a.k !== 'start',
   create: (world) => new Game(world),
+  visible(w, key, seat) {
+    if (key !== 'tables' || !w.tables.some((t) => t.poker?.hands.length)) return;
+    return w.tables.map((t) => {
+      const k = t.poker;
+      if (!k) return t;
+      const hands = k.hands.map((h) => h.p === seat || (k.showing && !h.out) ? h : { ...h, cards: [52, 52] });
+      return { ...t, poker: { ...k, hands } };
+    });
+  },
   predict: (body, me, input, _clock, world) => { if (!world.dragging || !me.short) walk(world, body, me, input); },
 };

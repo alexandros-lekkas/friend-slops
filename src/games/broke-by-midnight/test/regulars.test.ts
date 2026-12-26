@@ -59,6 +59,7 @@ describe('guests of the house', () => {
     run(g, 0.5);
     expect(w.regulars![0].at).toBe(s);
     goTo(g, 0, s);
+    expect(w.regulars![0].at).not.toBe(s);
     run(g, 0.3);
     expect(w.regulars![0].at).not.toBe(s);
     run(g, 3);
@@ -92,4 +93,21 @@ describe('guests of the house', () => {
     run(next, 20);
     expect(next.world.regulars).toHaveLength(Math.min(REGULARS, 6 - 2));
   });
+});
+
+it('keeps a house guest and their purse until the hand ends when a friend joins in their look', () => {
+  const g = started(4), w = g.world, s = at('poker'), t = w.tables[s];
+  goTo(g, 0, s);
+  g.act(0, { k: 'again' });
+  for (let i = 0; i < 60 * 20 && !t.poker?.hands.length; i++) g.step();
+  const hand = t.poker!.hands.find((h) => h.p < 0)!;
+  const guest = w.regulars!.find((r) => r.look === -1 - hand.p)!;
+  expect(guest).toBeDefined();
+  g.join('Late', guest.look);
+  run(g, 0.3);
+  expect(w.regulars).toContain(guest);
+  for (let i = 0; i < 60 * 90 && hand.won === undefined; i++) g.step();
+  expect(hand.won).toBeDefined();
+  run(g, 0.3);
+  expect(w.regulars).not.toContain(guest);
 });

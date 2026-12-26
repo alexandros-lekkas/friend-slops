@@ -160,7 +160,10 @@ export function scene(tables: Tables, ids: number[]): Scene {
       for (const x of [-3.3, 3.3]) k.box('metal', BRASS, 0.14, 2.9, 0.4, { x, y: 2.78, z: -1.85 });
       stools(ids[0]);
     },
-    camera: counterCamera,
+    camera(shot) {
+      counterCamera(shot);
+      if (shot.portrait) shot.box(shot.x, 1.25, shot.target.z, 2.05, 0.85, 0.24);
+    },
     frame(w) {
       const now = w.clock;
       water.uniforms.t.value = now;
