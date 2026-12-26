@@ -36,12 +36,13 @@ export function cloth(piece: 'CUSHION' | 'CAP' | 'WOOL') {
     uniforms: { bloom: { value: false }, sun: { value: new THREE.Vector3() }, fibre: { value: fibre } },
     vertexShader: `
       #include <morphtarget_pars_vertex>
-      varying vec3 n, paint, local;
+      varying vec3 n, paint, local, axis;
       void main() {
         vec3 transformed = position, objectNormal = normal;
         #include <morphtarget_vertex>
         #include <morphnormal_vertex>
         n = normalize(normalMatrix * objectNormal);
+        axis = normal;
         paint = color;
         local = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.);
@@ -50,41 +51,55 @@ export function cloth(piece: 'CUSHION' | 'CAP' | 'WOOL') {
       uniform bool bloom;
       uniform vec3 sun;
       uniform sampler2D fibre;
-      varying vec3 n, paint, local;
+      varying vec3 n, paint, local, axis;
       void main() {
         vec3 N = normalize(n);
         vec3 dye = paint;
-        vec2 uv0 = (local.xy + local.z * vec2(.38, -.43)) * 3.55;
+        vec2 uv0 = (local.xy + local.z * vec2(.38, -.43)) * 1.92;
         #ifdef CAP
           float a = atan(local.x, local.z);
           float y = local.y;
-          float bands = sin((y - .045) * 29.);
-          float stripe = smoothstep(-.06, .06, bands) * step(.044, y);
-          dye = mix(paint, vec3(1., .86, .65), stripe);
+          float bands = sin((y - .063) * 29.);
+          float stripe = smoothstep(-.06, .06, bands) * step(.063, y);
+          dye = mix(paint, vec3(1., .79, .53), stripe);
           uv0 = vec2(a * .795775, y * 4.);
-          if (y < .045) {
+          // Opposing slants on adjacent wales, with a tighter rib at the fold.
+          float knit = 44. * a + 2.5 * abs(fract(48. * y) - .5);
+          dye *= 1. + .24 * cos(knit) * (1. - smoothstep(.5, 2., fwidth(knit)));
+          if (y < .064) {
             float rib = cos(82. * a + y * 16.);
             dye *= 1. + rib * .2;
             N.x += .13 * sin(82. * a + y * 16.);
           }
         #endif
-        vec4 f = texture2D(fibre, uv0);
+        #ifdef CUSHION
+          // Wrap the cloth around the padded edge without stretching the threads in profile.
+          vec3 weight = pow(abs(axis), vec3(4.));
+          weight /= max(.001, weight.x + weight.y + weight.z);
+          vec3 uvw = local * 2.3;
+          vec4 f = texture2D(fibre, uvw.zy) * weight.x + texture2D(fibre, uvw.xz) * weight.y + texture2D(fibre, uvw.xy) * weight.z;
+        #else
+          vec4 f = texture2D(fibre, uv0);
+        #endif
         float nap = texture2D(fibre, uv0 * .51 + vec2(.31, .62)).a - .5;
-        N.xy += (f.gb - .5) * .79;
+        N.xy += (f.gb - .5) * 1.09;
         N = normalize(N);
         vec3 light = normalize(sun + vec3(0., .14, .21));
         float key = dot(N, light);
         float soft = smoothstep(-.93, .97, key);
         float rim = pow(1. - clamp(N.z, 0., 1.), 3.);
         vec3 c = dye * mix(vec3(.47, .31, .23), vec3(1.1, 1.09, 1.04), soft);
-        float pile = .57 * (f.r - .5) + .21 * nap;
+        float pile = .75 * (f.r - .5) + .48 * nap;
         c *= 1. + pile;
-        c += vec3(1., .77, .44) * rim * (.12 + .45 * soft) * (1. + 2. * pile);
+        c += vec3(1., .77, .44) * rim * (.075 + .24 * soft) * (1. + 2.5 * pile);
         #ifdef CUSHION
-          c *= 1. - .32 * smoothstep(.63, .82, local.y - .47 * local.x);
+          float under = local.y - .50 * local.x;
+          c *= 1. - .56 * smoothstep(.565, .765, under);
+          c *= 1. + .115 * (texture2D(fibre, local.xy * .11).r - .5);
+          c += vec3(.08, .055, .025) * smoothstep(.78, .97, rim) * (1. + 2. * nap);
         #endif
         #ifdef WOOL
-          c *= .56 + .5 * smoothstep(.111, .162, length(local));
+          c *= .39 + .7 * smoothstep(.102, .152, length(local));
         #endif
         if (bloom) c *= dye.b > .5 ? vec3(.87) : vec3(.56, .61, .47);
         gl_FragColor = vec4(c, 1.);
