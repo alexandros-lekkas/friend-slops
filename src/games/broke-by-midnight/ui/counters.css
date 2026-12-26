@@ -34,6 +34,7 @@
   box-shadow: inset 0 0 0 2px #260b0b, inset 0 0 0 3px #d5934b44, inset 0 2px 12px #160506cc, 0 3px 0 #673713, 0 6px 18px #130505a8;
   & h2 { font-size: 19px; color: #ffe3a2; white-space: nowrap; text-shadow: 0 2px 1px #1a0606; }
   & header { gap: 8px; }
+  & header .wait { font-variant-numeric: tabular-nums; color: #ffe2a8; }
   & .close { display: grid; place-content: center; padding: 0; color: #f7dab0; }
   & .close .icon { width: 36px; height: 36px; background: #21090988; border: 1px solid #e6ad6255; border-radius: 50%; font-size: 23px; }
   & .big {
@@ -75,7 +76,7 @@
 #panel[data-kind=hilo] [open] summary { color: #ffdc94; }
 #panel[data-kind=rocket] .only:disabled { font-size: 20px; }
 #panel[data-kind=shark] .big:disabled:not(.paid) {
-  color: #ffb79b; background: #210e0fcc; border-color: #3a1614; box-shadow: inset 0 2px 6px #100707b0;
+  color: #ff9a8f; background: #210e0fcc; border-color: #3a1614; box-shadow: inset 0 2px 6px #100707b0;
 }
 #panel[data-kind=rocket] .grab { background: var(--cream) padding-box, var(--rim) border-box; color: var(--cocoa); }
 #panel[data-kind=rocket]:has(.grab) .line .money { color: #ffdf97; }
@@ -84,4 +85,8 @@
   #hud #panel:is([data-kind=rocket], [data-kind=mines], [data-kind=hilo], [data-kind=plinko]) .line .chip {
     font-size: 12px; border-width: 2px; padding-inline: 1px;
   }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast.clink svg { animation: raise-glasses 650ms ease-out; }
+  @keyframes raise-glasses { 25%, 45% { transform: translateY(-9px) scale(1.35); } }
 }
