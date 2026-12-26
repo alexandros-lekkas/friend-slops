@@ -16,6 +16,25 @@ export const cuts = {
   guest: (look: number): Cut => [2, 3, 6, 9].includes(look) ? 'plume' : 'boater',
 };
 
+/** House hats replace the regular accessories. Croupiers, the broker and the shark all borrow
+ * the same cuts of hair as the friends, trimmed under the crown, with their own colours. */
+export const house = {
+  moustache: { look: 1, color: '#462630', crown: 1.435 },
+  silver: { look: 4, color: '#cba68d', crown: 1.404 },
+  bob: { look: 6, color: '#352635', crown: 1.405 },
+  waves: { look: 9, color: '#643536', crown: 1.6 },
+  beard: { look: 5, color: '#322537', crown: 1.382 },
+};
+export function houseHead(wear: 'guest' | 'staff', look: number): keyof typeof house {
+  const cut = cuts[wear](look);
+  if (cut === 'shark') return 'beard';
+  if (cut === 'counter') return 'silver';
+  if (cut === 'plume') return 'waves';
+  if (cut === 'bar') return 'moustache';
+  if (cut === 'dealer') return look === 3 ? 'bob' : 'moustache';
+  return look === 4 ? 'silver' : look === 1 ? 'moustache' : 'bob';
+}
+
 const bow = (at: V, angle = 0, size = 1) => put(join(
   mirror(put(egg([0, 0, 0], [0.054, 0.041, 0.022]), [0.049, 0, 0], [0, -0.15, 0.23])),
   egg([0, 0, 0.014], [0.026, 0.029, 0.024])), at, [0, 0, angle], size);
@@ -39,7 +58,7 @@ function hat(cut: Cut, main: string): Part[] {
     add(INK, low(join(brim, crown)));
     add('#ce2543', low(join(ribbon, bow)), 'leather');
   } else if (cut === 'boater' || cut === 'counter' || cut === 'bar') {
-    const wide = cut === 'boater', r = wide ? 0.275 : 0.206, y = wide ? 1.407 : cut === 'bar' ? 1.486 : 1.38;
+    const wide = cut === 'boater', r = wide ? 0.275 : cut === 'bar' ? 0.252 : 0.206, y = wide ? 1.407 : cut === 'bar' ? 1.41 : 1.38;
     const cap = loft([[0, r, r], [0.13, r * 0.96, r * 0.96], [0.16, r * 0.9, r * 0.9]], 2, 0.018);
     const jaunty = (s: Shape) => put(s, [0, y, -0.024], [-0.08, 0, wide ? -0.11 : 0.14]);
     add(wide ? '#f5cb78' : SILK, jaunty(wide ? join(cap, egg([0, 0.012, 0], [0.369, 0.023, 0.369])) : cap));

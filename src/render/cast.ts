@@ -5,7 +5,7 @@
  * tools/people.mjs bakes heads (src/people/person0.bin ...) and clothes (plaza.bin ...) apart, and `dress` puts one of each together when it is
  * loaded. Clothes are baked with white skin and with the marks `MAIN` and `DEEP`, which take the colours of whoever wears them.
  */
-import { cuts, evening } from './evening';
+import { cuts, evening, house, houseHead } from './evening';
 import { GEAR } from './accessories';
 import { PEOPLE, type Someone } from '../people';
 export { PEOPLE } from '../people';
@@ -376,29 +376,37 @@ export const wearing = (wear: Wear, look: number): string => `${wear}${((look % 
 function pattern(wear: Wear, look: number): string {
   return wear === 'island' || wear === 'plaza' ? wear : wear + cuts[wear](look);
 }
-export function filesOf(key: string): { wear: Wear; clothes: string; uses: number; head: string; who: Someone } | undefined {
+export function filesOf(key: string): { wear: Wear; clothes: string; uses: number; head: string; heads: number; who: Someone } | undefined {
   const [, wear, n] = /^([a-z]+)(\d+)$/.exec(key) ?? [];
   if (!WEARS.includes(wear as Wear) || !PEOPLE[Number(n)]) return undefined;
   const clothes = pattern(wear as Wear, Number(n));
-  return { wear: wear as Wear, clothes, uses: patterns.get(clothes)!.uses, head: `person${Number(n)}`, who: PEOPLE[Number(n)] };
+  const head = headKey(wear as Wear, Number(n));
+  return { wear: wear as Wear, clothes, uses: patterns.get(clothes)!.uses, head, heads: heads.get(head)!, who: PEOPLE[Number(n)] };
 }
 /** What tools/people.mjs bakes. */
+const headKey = (wear: Wear, look: number) => wear === 'staff' || wear === 'guest' ? `personHouse${houseHead(wear, look)}` : `person${look}`;
+const heads = new Map<string, number>();
 const patterns = new Map<string, { wear: Wear; look: number; uses: number }>();
 for (const wear of WEARS) PEOPLE.forEach((_, look) => {
+  const head = headKey(wear, look);
+  heads.set(head, (heads.get(head) ?? 0) + 1);
   const name = pattern(wear, look), old = patterns.get(name);
   if (old) old.uses++;
   else patterns.set(name, { wear, look, uses: 1 });
 });
-export const BAKED = [...patterns.keys(), ...PEOPLE.map((_, i) => `person${i}`)];
+export const BAKED = [...patterns.keys(), ...heads.keys()];
 const plain = { frame: BASE, build: BUILD, rough: 0.7, eyes: EYES };
 /** An outfit for a dressed person, or for one of the two halves. The other half only throws its shade then. */
 export function castOutfit(key: string): Outfit | undefined {
   const marks: Tint = { main: MAIN, deep: DEEP, trousers: '#808080' };
   const n = /^person(\d+)$/.exec(key)?.[1];
-  if (n !== undefined && PEOPLE[Number(n)]) {
+  const role = key.startsWith('personHouse') ? house[key.slice('personHouse'.length) as keyof typeof house] : undefined;
+  if (role || (n !== undefined && PEOPLE[Number(n)])) {
     const chest = loft([[0.8, 0.17, 0.14], [0.89, 0.156, 0.124], [0.95, 0.122, 0.1], [1.0, 0.084, 0.084], [1.06, 0.066, 0.066]]);
-    const who = PEOPLE[Number(n)];
-    return { ...plain, most: 23500, parts: [headOf(who.skin), ...hairOf(who), ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
+    const who = role ? { ...PEOPLE[role.look], gear: undefined, color: role.color } : PEOPLE[Number(n)];
+    const hair = hairOf(who);
+    if (role) for (const part of hair) part.shape = below(part.shape, role.crown);
+    return { ...plain, most: role ? 9800 : 23500, parts: [headOf(who.skin), ...hair, ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
   }
   const cut = patterns.get(key);
   if (cut) {

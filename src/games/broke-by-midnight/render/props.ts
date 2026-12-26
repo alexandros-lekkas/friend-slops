@@ -10,7 +10,7 @@ const [AT, UP, ONE] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vecto
 const Q = new THREE.Quaternion(), E = new THREE.Euler();
 let stack: THREE.Group | undefined;
 /** All chips in the stack share one material and one draw call. */
-export function chips(): THREE.Group {
+function chips(): THREE.Group {
   if (!stack) {
     const k = new Kit();
     for (let i = 0; i < 3; i++) {
