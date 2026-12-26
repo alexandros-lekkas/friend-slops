@@ -331,7 +331,7 @@ export class Plaza {
       const wide = w > h, off = wide ? -0.68 : -1.32, back = wide ? 5.02 : 5.92, sway = sin(performance.now() / 4000) * 0.12;
       camera.fov = wide ? 51 : 61;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
-      camera.lookAt(this.place.out(me.x + (wide ? -1.87 : 0.62), ground(me.x, me.z) + (wide ? 1.16 : 0.44), me.z - 4, this.eye));
+      camera.lookAt(this.place.out(me.x + (wide ? -1.87 : 0.62), ground(me.x, me.z) + (wide ? 1.27 : 0.52), me.z - 4, this.eye));
       this.from.copy(this.eye);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();

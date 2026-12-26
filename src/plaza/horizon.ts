@@ -11,7 +11,7 @@ export function horizon() {
   canvas.height = canvas.width / 4;
   c.scale(canvas.width / 4096, canvas.width / 4096);
   const sky = c.createLinearGradient(0, 0, 0, 1024);
-  for (const [at, color] of [[0, '#5181b4'], [0.43, '#599bd5'], [0.58, '#b8d9f4'], [0.68, '#b9c9b9'], [1, '#b1c9d1']] as const) sky.addColorStop(at, color);
+  for (const [at, color] of [[0, '#509fe6'], [0.43, '#6fbaf6'], [0.58, '#c5e1f8'], [0.68, '#b9c9b9'], [1, '#b1c9d1']] as const) sky.addColorStop(at, color);
   c.fillStyle = sky;
   c.fillRect(0, 0, 4096, 1024);
 
@@ -31,10 +31,10 @@ export function horizon() {
       arc(px, py, r);
     }
   }
-  for (const [i, tone] of ['#699bb3', '#557f91', '#497564', '#435d39'].entries()) {
+  for (const [i, tone] of ['#79aed2', '#678fae', '#607f86', '#496c45'].entries()) {
     const hill = (x: number) => {
       const a = x * TAU / 4096;
-      return 391 + i * 46 + 39 * Math.cos(a * 3 + i * 0.4) + 32 * Math.sin(a * 9 + i * 7) + 16 * Math.sin(a * 18 - i)
+      return 401 + i * 39 + 21 * Math.cos(a * 3 + i * 0.4) + 23 * Math.sin(a * 9 + i * 7) + 11 * Math.sin(a * 18 - i)
         + 37 * Math.max(0, -Math.cos(a)) ** 7;
     };
     c.fillStyle = tone;
@@ -47,7 +47,7 @@ export function horizon() {
       const y = hill(x), r = (7 + i * 3) * (0.45 + luck(x + 16));
       c.fillStyle = tone;
       if (luck(x + i) > 0.87) {
-        const h = 1.64 * r;
+        const h = 1.23 * r;
         for (let k = -1; k < 2; k++) arc(x + k * r, y - h + Math.abs(k) * r * 0.58, r * 1.08);
         arc(x, y - h * 0.3, r * 1.24);
       }

@@ -8,7 +8,7 @@ import { hasFar, tuft, type Plant } from '../render/plants';
 import { PLAIN } from '../render/surface';
 import { draws, shades, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
-import { blossom, bracken } from './meadow';
+import { blossom, bracken, deadfall } from './meadow';
 import { daylight, earth } from './day';
 import { GATES, TREES, ROCKS, TORCHES, inland, land, terraceAt } from './layout';
 
@@ -89,7 +89,7 @@ export async function grove(root: THREE.Group) {
   }
   for (const side of [-1, 1]) {
     for (let i = 0; i < 10; i++) {
-      if (side < 0 && i < 7) continue;
+      if (side < 0 || i > 5) continue;
       const z = i * 0.73 + 5.4, x = side * (2.65 + 0.83 * cos(i * 0.64));
       add('fern', x, z, 0.39 + 0.28 * rand(i));
       if (i % 3 === 0) add('blossom', x, z, 0.38 + 0.21 * rand(i));
@@ -99,12 +99,17 @@ export async function grove(root: THREE.Group) {
     // Tall leaves enclose the view from the sand but keep clear of the landing party.
     for (let i = 0; i < 4; i++) {
       const z = 10.1 + i * 0.96, x = side * (3.15 + 0.18 * cos(i * 2.4));
-      add('bracken', x, z, 0.68 + 0.19 * i, land(x, z) - 0.07);
-      add('blossom', x - side * 0.73, z, 1.08 + 0.4 * rand(z));
+      if (i !== 2) add('bracken', x, z, 0.76 + 0.11 * i, land(x, z) - 0.07);
+      if (i === 0 || i === 3) for (let j = 0; j < 3; j++) {
+        add('blossom', x - side * (0.32 + 0.47 * j), z - 0.35 * sin(j * 3.9), 0.81 + 0.48 * rand(z + j));
+      }
       if (i > 1) add('shroom', x - side * 1.19, z + side * 0.23, 0.14 + 0.11 * rand(i), land(x - side * 1.19, z + side * 0.23), 1.53);
     }
   }
-  for (const [x, z] of [[-2.46, 12.31], [2.41, 10.36], [-3.35, 3.19], [6.8, 1.3]]) {
+  for (const [x, z] of [[-3.15, 8.52], [3.14, 10.1], [2.76, 12.54], [-4.6, 11.4]]) {
+    add('rock', x, z, 1.07, land(x, z) - 0.21, 0.73);
+  }
+  for (const [x, z] of [[-2.14, 12.07], [1.71, 11.08], [-3.35, 3.19], [6.8, 1.3]]) {
     verge.at([x, land(x, z) + 0.09, z], z, () => {
       for (let i = 0; i < 3; i++) verge.at([i * 0.18, 0, i % 2 * 0.22], [0.9, i, 0.32], () => {
         verge.blob([0, 0, 0], [0.078, 0.116, 0.078], { color: '#b57232', pattern: WOOD_X, fine: 6 });
@@ -113,7 +118,7 @@ export async function grove(root: THREE.Group) {
       });
     });
   }
-  root.add(verge.mesh());
+  deadfall(verge);
   await breathe();
   for (let i = 0; i < 10; i++) {
     const z = i * 0.92 - 0.74, x = 13.45 + 0.37 * sin(z);
@@ -139,12 +144,14 @@ export async function grove(root: THREE.Group) {
   for (const side of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
       const x = -11.85 + side * (2.79 + rand(i) * 1.75), z = -6.84 - 0.58 * i;
-      const h = 0.48 + i * 0.63;
-      add('rock', x, z, 1.16 + rand(i + 1) * 0.52, h, 0.96 + rand(i + 91) * 0.34);
-      add('fern', x - side * 0.66, z, 0.97, h + 1.02);
-      if (i % 3 === 0) add('blossom', x - side * 0.48, z + 0.17, 0.79, h + 1.22);
+      const h = 0.17 + i * 0.62, r = 1.01 + rand(i + 1) * 0.54;
+      verge.blob([x, h, z], [r, r * 0.86, r * 1.15], { color: '#88806e', pattern: STONE, lump: 0.07, fine: 9 });
+      verge.blob([x, h + 0.63 * r, z], [0.88 * r, 0.34 * r, 0.89 * r], { color: '#7c8936', fine: 7 });
+      add('fern', x - side * 0.66, z, 0.69, h + r * 0.76);
+      if (i % 3 === 0) add('blossom', x - side * 0.48, z + 0.17, 0.79, h + r * 0.82);
     }
   }
+  root.add(verge.mesh());
   for (const r of ROCKS.slice(0, 5)) {
     add('rock', r.x - 0.32, r.z, r.r * 0.98, 0.05, r.top * 0.58);
   }
@@ -159,7 +166,7 @@ export async function grove(root: THREE.Group) {
       add('rock', x, z, 1.7, land(x, z), 1.2 + 0.6 * rand(i));
       bed(x, z + 1.6, 1.3);
     }
-    for (let i = 0; i < 5; i++) bed(side * (3.85 + rand(i) * 1.4), 7.7 + i, 0.68);
+    for (let i = 0; i < 3; i++) bed(side * (4.11 + rand(i) * 1.4), 7.7 + i, 0.68);
   }
   for (let i = 0; i < (PLAIN ? 570 : 1340); i++) {
     const x = rand(i + 23) * 30 - 11, z = rand(i + 4716) * 31 - 17, r = hypot(x, z);
@@ -184,7 +191,7 @@ export async function grove(root: THREE.Group) {
     const g = kind === 'grass' ? tuft(5, 2) : kind === 'bracken' ? bracken() : kind === 'blossom' ? blossom() : shapeOf(kind, hasFar(kind));
     if (kind === 'grass') {
       const tint = g.getAttribute('color');
-      for (let i = 0; i < tint.count; i++) tint.setXYZ(i, tint.getX(i) * 2.1, tint.getY(i) * 1.57, tint.getZ(i) * 0.69);
+      for (let i = 0; i < tint.count; i++) tint.setXYZ(i, tint.getX(i) * 1.86, tint.getY(i) * 1.43, tint.getZ(i) * 0.69);
     }
     slim(g);
     const mesh = new THREE.InstancedMesh(g, daylight, matrices.length);
