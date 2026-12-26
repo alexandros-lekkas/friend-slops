@@ -59,6 +59,11 @@ export class Game {
       const free = players.findIndex((p) => !p.here && !this.world.tables.some((t) => t.bets.some((b) => b.p === p.id && b.pay === undefined)));
       id = free < 0 ? players.length : free;
     }
+    if (players[id]) {
+      // A replacement is not the previous occupant. Loose chips may still be picked up.
+      for (const c of this.world.chips) if (c.of === id) c.of = -1;
+      this.shoes = this.shoes.filter((s) => s.from !== id && s.hit !== id);
+    }
     this.cool.delete(id);
     const p: Player = {
       id, name, look, here: true, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, pitch: 0,
@@ -82,6 +87,7 @@ export class Game {
     const p = this.world.players[id];
     if (!p) return;
     this.stand(p);
+    drop(this, p);
     p.here = false;
     this.payOut();
   }
@@ -156,6 +162,7 @@ export class Game {
   }
 
   private seat(p: Player, s: number, n: number): void {
+    drop(this, p);
     const { x, z, yaw } = PLACES[s].seats[n];
     Object.assign(p, { at: s, seat: n, x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw });
   }
@@ -291,6 +298,7 @@ export class Game {
   }
 
   settle(s: number, bet: Bet, times: number): void {
+    if (bet.pay !== undefined) return;
     bet.pay = Math.floor(bet.amt * times + 1e-6);
     this.due.push({ s, bet });
   }
