@@ -20,7 +20,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const CUPS = POKER_ANGLES.flatMap((deg) => [-1, -0.94, -0.6, -0.2, 0.2, 0.6, 0.94, 1].map((s) => deg * rad + s * HALF));
   const top = halfMoon(1.72, -0.04, 0.2, 2, CUPS);
   const k = tables.side.from(x, 0, z);
-  // Six shallow, round cushions that meet in a seam between the seats. The edge at the cloth stays one clean line.
+  // Eight shallow, round cushions that meet in a seam between the seats. The edge at the cloth stays one clean line.
   rail(k, top, { wide: 0.25, swell: ([a, b]) => {
     const at = Math.atan2(a, b), near = Math.min(...POKER_ANGLES.map((deg) => Math.abs(at - deg * rad))) / HALF;
     return [near < 1 ? 0.06 * (1 - near ** 2) : 0, 0];
@@ -56,7 +56,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     tables.card(c, cx, y + hop * 0.12, cz, turn + (1 - Math.min(1, s)) * 2, up, hop * 0.03);
   };
   // Seven cards in front of me, and at most two per opponent around the rail.
-  const light = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.208, 0.292).rotateX(-Math.PI / 2),
+  const light = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.221, 0.306).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xffce44 }), 22);
   light.frustumCulled = false;
   const matrix = new THREE.Matrix4();
@@ -122,8 +122,10 @@ export function scene(tables: Tables, ids: number[]): Scene {
         if (k.showing && show > 1.15) turned.add(h.p);
         h.cards.forEach((c, j) => {
           const side = j ? 1 : -1;
-          const at: Spot = mineNow ? [x + side * 0.116, z + 1.37] : before(h.seat, 1.42, side * 0.085);
-          const turn = mineNow ? side * -0.07 : a;
+          // Leave a full pair's width clear in front of the viewer, even at an eight-way showdown.
+          const turn = mineNow ? side * -0.07 : (Math.sign(a) * 19 + (h.seat - (a < 0 ? 3 : 4)) * 19) * rad;
+          const at: Spot = mineNow ? [x + side * 0.116, z + 1.37] :
+            [x + 1.42 * Math.sin(turn) + side * 0.1 * Math.cos(turn), z + 1.42 * Math.cos(turn) - side * 0.1 * Math.sin(turn)];
           const age = k.round === 1 ? since - (j * k.hands.length + i) * 0.045 : 2;
           const up = h.won && lit.has(c) ? ease(0, 0.32, since) : 0, y = 0.91 + j * 0.004 + up * 0.04;
           if (h.out) {
@@ -133,6 +135,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
             if (up) gold(at[0], y - 0.002, at[1], turn);
             fly(c, DECK, at, age / 0.31, turn, y);
           } else if (k.showing) {
+            lying.push([at[0], y, at[1]]);
             if (up) gold(at[0], y - 0.002, at[1], turn);
             tables.flip(c, at[0], y, at[1], turn, Math.min(1, Math.max(0, show - j * 0.15)));
           } else if (age < 0.33) fly(52, DECK, home, age / 0.33, a);

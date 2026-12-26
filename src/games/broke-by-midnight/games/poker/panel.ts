@@ -7,7 +7,7 @@ import { nameOf, who } from '../friends';
 import { keys } from '../keys';
 import { Tags } from '../tags';
 import { cardBoxes, mine, signs, turned } from './cards';
-import { bigBlind, canRaise, pot, smallBlind, toCall } from './rules';
+import { REVEAL, bigBlind, canRaise, pot, smallBlind, toCall } from './rules';
 
 const SAID = { check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise', 'all in': 'All in', fold: 'Fold' };
 const signed = (n: number) => n ? `${n > 0 ? '+' : ''}${money(n)}` : 'Push';
@@ -84,7 +84,7 @@ export function panel(): Panel {
         line.textContent = k.showing ? 'Showdown' : !p.cash ? 'All in' : h.bet ? `Bet ${money(h.bet)}` : streets[k.round - 1];
         ui.live.push((world) => {
           const q = world.tables[p.at], a = q.poker!, hand = a.hands[a.turn];
-          const text = hand ? `${now ? 'Your turn' : nameOf(world, hand.p)} · ${Math.max(0, Math.ceil(q.until - world.clock))}` : '';
+          const text = hand ? `${now ? 'Your turn' : nameOf(world, hand.p)} · ${Math.max(0, Math.ceil(q.until - world.clock - 1e-6))}` : '';
           if (status.textContent !== text) status.textContent = text;
         });
       } else {
@@ -97,16 +97,20 @@ export function panel(): Panel {
       // Recalculate hand names only on a new snapshot, not on every frame.
       const names = new Map<number, string>();
       for (const q of k?.hands ?? []) if (q.p === p.id || (k!.showing && !q.out)) names.set(q.p, title(bestFive([...k!.board, ...q.cards])));
+      // Keep the old name until the new face can actually be read.
+      const prior = h && k?.board.length ? title(bestFive([...k.board.slice(0, -1), ...h.cards])) : '';
       ui.live.push((world) => {
         mine.p = p.id;
         mine.seen = performance.now();
         if (k?.hands.length) {
           const at = signs.get('pot'), total = pot(k);
           if (at && k.round < 5) tags.set('pot', at, 'pot', String(total), () => ['Pot ', el('em', 'win', money(total))]);
+          const age = world.clock - k.since;
+          const ready = k.showing || k.round === 5 || age >= (k.round === 1 ? 1 : (k.round === 2 ? (k.board.length - 1) * REVEAL : 0) + 0.3);
           for (const q of k.hands) {
             const place = signs.get(q.p), my = q.p === p.id, now = k.hands[k.turn] === q;
             if (!place || q.out) continue;
-            const label = (my || turned.has(q.p)) ? names.get(q.p) : now ? nameOf(world, q.p) : q.did ? SAID[q.did] : '';
+            const label = my && !ready ? prior : (my || turned.has(q.p)) ? names.get(q.p) : now ? nameOf(world, q.p) : q.did ? SAID[q.did] : '';
             const amount = q.won || q.bet;
             tags.set(String(q.p), place, `${my ? 'me' : ''}${now ? ' now' : ''}${q.won ? ' winner' : ''}`, `${label}|${amount}|${q.seat}`, () => [
               ...(my ? [] : [who(world, q.p)]), ...(q.seat === t.button ? [el('b', 'dealer-button', 'D')] : []),

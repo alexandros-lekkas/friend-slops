@@ -31,8 +31,8 @@ export class Tags {
   place(keep: Box[] = []): void {
     const panel = screen.getElementById('panel')!.getBoundingClientRect(), side = panel.left > innerWidth * 0.55;
     const right = (side ? panel.left : innerWidth) - 6, left = side ? 118 : 6, low = (side ? innerHeight : panel.top) - 6;
-    const high = (screen.getElementById('top')?.getBoundingClientRect().bottom ?? 60) + (innerWidth < 641 ? 34 : 8);
-    const taken = [...screen.querySelectorAll('#feed > *, #ranks li, #ask:not([hidden])')].map((e): Box => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+    const high = (screen.getElementById('bar')?.getBoundingClientRect().bottom ?? 60) + (innerWidth < 641 ? 34 : 8);
+    const taken = [...screen.querySelectorAll('#flash > *, #ranks li, #ask:not([hidden])')].map((e): Box => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     for (const [key, tag] of this.list) {
       if (!tag.used) { tag.e.remove(); this.list.delete(key); continue; }
       tag.used = false;

@@ -2,7 +2,8 @@
 .runner { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 9px; background: #3a1a22; border-left: 8px solid var(--c); }
 .runner:hover:not(.shut) { background: #55262f; }
 .runner.shut { opacity: 0.75; cursor: default; }
-.runner.refused { background: #7a1626; opacity: 1; }
+#panel[data-kind=horses] .line { position: relative; }
+.refusal:not(:empty) { position: absolute; inset: 0; display: grid; place-items: center; background: #481720; color: #ffe3a2; border-radius: 12px; pointer-events: none; }
 .runner b { color: var(--gold); min-width: 30px; text-align: right; }
 .friends { display: flex; margin-left: auto; padding-left: 4px; }
 .friends .who + .who { margin-left: -5px; }
