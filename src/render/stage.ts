@@ -19,6 +19,7 @@ import { rand, surface } from './kit';
 import { crafted } from './crafts';
 import { shapeOf } from './land';
 import { MOON_WAY } from './mist';
+import { LitScene, NIGHT, WARM, night } from './light';
 import { SCENERY, makeBoat, makeLantern, makeTotem, thingsReady, type Totem } from './models';
 import { makePier } from './landmarks';
 import { Particles, Shape, look } from './particles';
@@ -53,7 +54,6 @@ interface Shot {
 }
 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const WARM = new THREE.Color('#ffb670');
 const COLD = new THREE.Color('#9fbcff');
 const DEEP = new THREE.Color('#ff7a2c');
 const glow = (color: string) => new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_MAP, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
@@ -300,12 +300,12 @@ const TREES: [DecorKind, number, number, number, number][] = [
 const PACE = [1, 0.85, 0.72, 0.6, 0.5].map((size) => ({ size }));
 
 export class Stage {
-  private scene = new THREE.Scene();
+  private scene = new LitScene({ ...night, fog: [NIGHT.clone().multiplyScalar(0.7), 0.015], lamps: [15, 1.7] });
   private camera = new THREE.PerspectiveCamera(42, 1, 0.1, 150);
-  private moon: THREE.DirectionalLight;
-  private fog: THREE.FogExp2;
+  private moon = this.scene.moon;
+  private fog = this.scene.fog;
   private sky = makeSky();
-  private lights: THREE.PointLight[] = [];
+  private lights = this.scene.lights;
   private bits = new Particles();
   private camp = new Place(FAR, 0, TURN);
   private tufts = grass();
@@ -325,7 +325,7 @@ export class Stage {
   private embers = [0, 1].map(() => glow('#ff7a1c'));
   private maw = glow('#ff5a1c');
   private halo = glow('#7f9fd8');
-  private fill: THREE.HemisphereLight;
+  private fill = this.scene.ambient;
   private air: { fill: number; moon: number; mist: THREE.Color };
   private now?: Show;
   private drawn?: Show;
@@ -361,27 +361,12 @@ export class Stage {
   private wake!: () => void;
 
   constructor(private view: View) {
-    const { renderer, moon, ambient, fog } = view.tools;
-    this.exposure = renderer.toneMappingExposure;
+    this.exposure = this.scene.mood.exposure;
     this.ready = new Promise((done) => (this.wake = done));
-    this.moon = moon.clone();
-    this.moon.shadow = moon.shadow.clone();
-    this.fog = fog.clone() as THREE.FogExp2;
-    // Clear and dark close by. The mist belongs further back.
-    this.fog.density = 0.015;
-    this.fog.color.multiplyScalar(0.7);
-    this.scene.fog = this.fog;
     this.stare.renderOrder = 4;
     this.sky.material.uniforms.moon.value = this.high;
-    this.fill = ambient.clone();
     this.air = { fill: this.fill.intensity, moon: this.moon.intensity, mist: this.fog.color.clone() };
-    this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.camp.root, this.water.root, this.bits.mesh, this.stare);
-    // As many as in a match, so both use the same shaders.
-    for (let i = 0; i < (PLAIN ? 3 : 6); i++) {
-      const light = new THREE.PointLight(WARM, 0, 15, 1.7);
-      this.lights.push(light);
-      this.scene.add(light);
-    }
+    this.scene.add(this.sky, this.camp.root, this.water.root, this.bits.mesh, this.stare);
     this.bits.lamps = this.lights;
     addEventListener('pointermove', (e) => {
       this.mouse = { x: e.clientX / innerWidth, y: e.clientY / pictureHeight(), seen: this.clock };
@@ -1617,9 +1602,7 @@ export class Stage {
 
   private light(now: Show, sea: boolean, place: Place, people: Actor[], time: number): void {
     const centre = sea ? place.out(this.ship.x, 0, this.ship.y - 3) : place.out(0, 0, -2);
-    this.moon.position.copy(centre).addScaledVector(MOON_WAY, 60);
-    this.moon.target.position.copy(centre);
-    this.moon.target.updateMatrixWorld();
+    this.scene.aim(centre.x, centre.y, centre.z);
     const list: { at: THREE.Vector3; power: number; cold?: boolean; deep?: boolean }[] = [];
     const night = now === 'menu' || now === 'lobby';
     if (sea) {

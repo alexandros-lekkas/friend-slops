@@ -11,7 +11,7 @@ import { GONE, IN_BOAT, ON_GROUND, REACH, isPart, type PartKind, type Player, ty
 import { knotFor, marksOf, turnsOf } from '../sim/knots';
 import { showKnot } from './knots';
 import { BOAT, CAMP, LAMPS, LAVA, MAP, SIZE, clearLine, dist, landHeight, walled, CANNONS, ROPES, TABLES, type LooseKind } from '../sim/island';
-import { MOON_WAY } from './mist';
+import { FILL, LitScene, MOON, NIGHT, WARM, night } from './light';
 import { WAKES } from '../sim/musket';
 import { gunSparks } from './musket';
 import { preyLamps } from './hunter';
@@ -72,8 +72,6 @@ import { leaving } from './firstperson';
 import { Covered } from './covered';
 import { Worn } from './worn';
 
-/** Everything is lit for this. Colours of light below are as they look at exposure 1. */
-const EXPOSURE = 1.6;
 /** Milliseconds a match waits at most until everything is on the card. */
 const SMOOTH = 20000;
 const AWAY = new THREE.Vector3();
@@ -81,15 +79,11 @@ const UP = new THREE.Vector3(0, 1, 0);
 /** Seconds somebody may keep their pose unseen or far off. */
 const RESTED = 0.101;
 const BACK = new THREE.Quaternion();
-const NIGHT = new THREE.Color('#324660').multiplyScalar(0.68 / EXPOSURE);
-const BLOOD = new THREE.Color('#33212f').multiplyScalar(0.6 / EXPOSURE);
+const BLOOD = new THREE.Color('#33212f').multiplyScalar(0.6 / night.exposure);
 const MOONLIT = new THREE.Color('#3d6690');
-const MOON = new THREE.Color('#a4bbea');
 const MOON_RED = new THREE.Color('#ea3420');
 const HEAD = new THREE.Vector3();
-const FILL = new THREE.Color('#566fa0');
 const FILL_RED = new THREE.Color('#645a80');
-const WARM = new THREE.Color('#ffb670');
 const FIRE = new THREE.Color('#ff8a2c');
 const SPIRIT = new THREE.Color('#9fb2d0');
 const COLD = new THREE.Color('#9dbbe6');
@@ -140,12 +134,12 @@ const NEST_WAY = new THREE.Vector3();
 
 export class View {
   private renderer: THREE.WebGLRenderer;
-  scene = new THREE.Scene();
+  readonly scene = new LitScene(night);
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.06, 150);
-  moon = new THREE.DirectionalLight(MOON, 0.55);
-  ambient = new THREE.HemisphereLight(FILL, '#262430', 0.55);
-  fog = new THREE.FogExp2(NIGHT, 0.02);
-  lights: THREE.PointLight[] = [];
+  readonly moon = this.scene.moon;
+  readonly ambient = this.scene.ambient;
+  readonly fog = this.scene.fog;
+  readonly lights = this.scene.lights;
   readonly land = new Land();
   readonly creatures = new Creatures();
   private sky = makeSky();
@@ -281,23 +275,11 @@ export class View {
     canvas.dataset.card = String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.CustomToneMapping;
-    this.renderer.toneMappingExposure = EXPOSURE;
+    this.renderer.toneMappingExposure = night.exposure;
     this.renderer.info.autoReset = false;
     if (!PLAIN) this.post = this.passes = new (LIFT.post ?? Post)(this.renderer);
-    this.scene.fog = this.fog;
-    this.moon.castShadow = true;
-    this.moon.shadow.mapSize.setScalar(PLAIN ? 1024 : 2048);
-    this.moon.shadow.bias = -0.0005;
-    this.moon.shadow.normalBias = 0.05;
-    Object.assign(this.moon.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120 });
     thriftyScene(this.scene);
-    this.scene.add(this.stare.mesh, this.sky, this.ambient, this.moon, this.moon.target, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
-    // The number of lights never changes, because that would rebuild every shader.
-    for (let i = 0; i < (PLAIN ? 3 : 6); i++) {
-      const light = new THREE.PointLight(WARM, 0, 7.5, 1.7);
-      this.lights.push(light);
-      this.scene.add(light);
-    }
+    this.scene.add(this.stare.mesh, this.sky, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
     LIFT.lamps?.(this);
     // Whoever I am, and then everybody else.
     setTimeout(() => sculptAhead([lookKey({ role: 'survivor', look: Number(localStorage.getItem('look')) || 0 }, 'clown')]));
@@ -950,7 +932,7 @@ export class View {
     // Down or hidden your eyes get used to the dark, so there is still something to watch.
     const strain = mine?.status === 'down' ? 2.8 : mine && mine.hiding >= 0 ? 1.4 : 1;
     this.strain += (strain - this.strain) * (1 - Math.exp(-1.5 * dt));
-    renderer.toneMappingExposure = EXPOSURE * (this.still?.film ?? this.strain * this.finale.bright) * 1.3 ** settings.light;
+    renderer.toneMappingExposure = night.exposure * (this.still?.film ?? this.strain * this.finale.bright) * 1.3 ** settings.light;
     this.lurk();
     // Under water the Fisherman has two lights of his own: guise.ts.
     const eyes = seen && hunter !== mine && hunter!.status === 'up' && hunter!.guise !== SUNK && !posing(hunter!) ? this.people[hunter!.id].root.getObjectByName('eyes') : undefined;
@@ -1220,8 +1202,7 @@ export class View {
     // Move in whole steps so shadow edges do not crawl.
     const x = Math.round(centre.x * 2) / 2;
     const z = Math.round(centre.z * 2) / 2;
-    this.moon.position.set(x + MOON_WAY.x * 60, y + MOON_WAY.y * 60, z + MOON_WAY.z * 60);
-    this.moon.target.position.set(x, y, z);
+    this.scene.aim(x, y, z);
 
     this.totem.root.getWorldDirection(this.gaze).multiplyScalar(0.6);
     const sparks: Spark[] = [];
