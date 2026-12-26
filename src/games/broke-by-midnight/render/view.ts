@@ -22,7 +22,6 @@ import { GOLD, light, SOFT } from './light';
 import { babble } from '../people/feelings';
 import { deeds, duty, stance } from './stances';
 import { gaze, mood, stirs, weight, windfall as isWindfall } from './moods';
-import { OwnHands, PUSH } from './ownhands';
 import { BARMAN, BOSS, Human, LOOKS, PAWN } from './people';
 import { Regulars } from './regulars';
 import { Tables } from './tables';
@@ -50,10 +49,7 @@ export class View {
   private crown = new Crown();
   private regulars: Regulars;
   private ring = { shape: new THREE.TorusGeometry(0.09, 0.02, 8, 24), paint: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6dff9a).multiplyScalar(1.8) }) };
-  private hands: OwnHands;
   /** The last push was a throw, with one hand. */
-  private throws = false;
-  private shove = 0;
   shake = 0;
   private bob = 0;
   private offset = new THREE.Vector2();
@@ -78,7 +74,6 @@ export class View {
     this.hemi = light(this.scene, r, weak);
     this.scene.add(buildCasino(weak, this.tables.list), this.tables.root, this.tables.sideRoot, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak)).root);
-    this.camera.add((this.hands = new OwnHands(weak)));
 
     for (const [kind, scene] of this.tables.byKind) {
       if (!scene.staff) continue;
@@ -179,16 +174,15 @@ export class View {
       }
       if (e.p !== me) this.effects.float(`${net > 0 ? '+' : ''}${money(net)}`, net > 0 ? '#ffd23c' : net < 0 ? '#ff5a5a' : '#ffffff', at.x, at.y + 2.55, at.z, share > 0.3);
     }
-    for (const [i, act, delay] of deeds(e, w)) if (i === me) this.hands.does(act, delay); else this.people.get(i)?.human.does(act, delay);
+    for (const [i, act, delay] of deeds(e, w)) if (i !== me) this.people.get(i)?.human.does(act, delay);
     for (const [i, feeling, seconds] of stirs(e, w)) this.people.get(i)?.human.feel(feeling, seconds);
     if (e.k === 'net' && isWindfall(w, e.p, e.pay - e.stake, e.stake)) this.staff.find((s) => s.place === e.s)?.human.feel('shock', 0.8);
-    if (e.k === 'shove') { if (e.p === me) { this.shove = PUSH; this.throws = false; } if (e.hit === me) this.shake = 0.5; }
+    if (e.k === 'shove' && e.hit === me) this.shake = 0.5;
     if (e.k === 'throw' && at) {
       const from = new THREE.Vector3(at.x, at.y + 1.4, at.z);
       const hit = poses[e.hit];
       const to = hit ? new THREE.Vector3(hit.x, hit.y + 1.2, hit.z) : from.clone().add(new THREE.Vector3(Math.sin(at.yaw) * 9, -1.2, Math.cos(at.yaw) * 9));
       this.effects.throwShoe(from, to, flight(e, w.clock), !!hit);
-      if (e.p === me) { this.shove = PUSH; this.throws = true; }
       if (e.hit === me) this.shake = 0.6;
     }
     for (const scene of this.tables.list) scene.event?.(this, e, w, me, at);
@@ -243,7 +237,6 @@ export class View {
       this.tables.frame(w ?? IDLE(performance.now() / 1000));
       this.tonight.frame();
       for (const { human, tag, wave } of this.people.values()) human.root.visible = tag.visible = wave.visible = false;
-      this.hands.visible = false;
       if (cast) (this.stage ??= new Stage(this.scene, this.weak)).frame(dt, cast, this.camera, this.mouse);
     }
     this.staffFrame(dt, w, session?.poses);
@@ -324,12 +317,6 @@ export class View {
     this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy), blend);
     if (this.offset.lengthSq() > 1) cam.setViewOffset(innerWidth, innerHeight, this.offset.x, this.offset.y, innerWidth, innerHeight);
     else if (cam.view) cam.clearViewOffset();
-
-    this.hands.wear(LOOKS[p.look % LOOKS.length].key);
-    this.shove = Math.max(0, this.shove - dt);
-    this.hands.visible = true;
-    const high = Math.tan((cam.fov * Math.PI) / 360), px = (2 * high) / innerHeight;
-    this.hands.frame(dt, { step: this.bob, walk: Math.min(1, speed / 4), run: Math.max(0, Math.min(1, (speed - 4.8) / 1.6)), rise: place ? 0 : pose.vy, seated: this.seatedness, since: PUSH - this.shove, throws: this.throws, carries: w.tonight.parcel?.by === session.me, yaw, pitch, clock: w.clock, tall, down: Math.max(0, p.down - w.clock), view: high, aside: this.offset.x * px, up: -this.offset.y * px });
   }
 
   private m = new THREE.Matrix4();
