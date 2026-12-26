@@ -342,7 +342,10 @@ async function play(next: Session): Promise<void> {
   // Behind another window no picture ever comes, and the island is built all the same.
   await within(200, new Promise((done) => requestAnimationFrame(() => setTimeout(done, 30))));
   await view.begin(next.world, next.me, (share) => waiting.step(share)).catch((error) => {
-    if (session === next) showMenu('home', 'The match could not start. Reload the page.');
+    if (session === next) {
+      showMenu('home', 'The match could not start.');
+      $('note').append(Object.assign(document.createElement('button'), { className: 'reload', textContent: 'Reload', onclick: () => location.reload() }));
+    }
     throw error;
   });
   if (session !== next) return;
@@ -1134,6 +1137,8 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
   tellList();
   // From here the big button opens a room of one's own again, so it says so.
   guestOf = '';
+  delete $('host').dataset.room;
+  $('host').ariaLabel = null;
   $('host').textContent = 'Play';
   askName();
   // Who you are is asked right here. With a keyboard one can type at once.
@@ -1407,6 +1412,8 @@ addEventListener('hashchange', () => {
 const goesIn = (code: string) => knowsRoom(code) || (!!nameBox.value && !voice.on);
 function askFirst(code: string): void {
   guestOf = code;
+  $('host').dataset.room = code;
+  $('host').ariaLabel = 'Join ' + code;
   $('host').textContent = 'Join';
 }
 if (controls.touch) holdRoom(() => lobby?.code);

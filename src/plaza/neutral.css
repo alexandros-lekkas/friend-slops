@@ -77,13 +77,19 @@ body[data-plaza] {
   #home h1 span { display: block; }
   #home h1 span + span { font-size: 1.14em; color: #ffda4b; }
   #home #post { width: 100%; display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(12px, 2.4vh, 20px) 10px; }
-  #home #post #alone { display: contents; }
+  #menu #home #post #alone { display: contents; }
+  #menu #home #post #alone .btn::before { display: none; }
+  #menu #home #post { padding: 0; }
+  #menu #post #host[data-room] { gap: 12px; font-size: clamp(24px, 4.2vh, 32px); }
+  #menu #host[data-room]::after { content: attr(data-room); letter-spacing: .05em; }
+  #menu #note .reload { display: block; min-height: 44px; margin: 4px auto -6px; color: #075f9d; text-decoration: underline; }
+  #menu #post #host:focus-visible { outline: 4px solid #006cb5; outline-offset: 5px; }
   #home #post #alone::before { content: none; }
   #menu #post :is(#host, #rejoin) { grid-column: 1/-1; width: 100%; height: clamp(54px, 11vh, 86px); font-size: clamp(28px, 5vh, 40px); }
   #menu #post #host:not(.main) { font-size: 22px; height: 48px; }
   #menu #post #host:not(.main)::before, #menu #post #host:not(.main)::after { display: none; }
-  #menu #post :is(#learn, #practice).btn { width: 100%; min-width: 0; padding: 0 8px; height: clamp(46px, 7.5vh, 56px); font-size: clamp(16px, 2.5vh, 20px); }
-  #menu #home:has(#rejoin:not([hidden]), #note:not(:empty)) { gap: 18px; }
+  #menu #home #post :is(#learn, #practice).btn { width: 100%; min-width: 0; padding: 0 8px; margin: 0; color: var(--ui-ink); height: clamp(46px, 7.5vh, 56px); font-size: clamp(16px, 2.5vh, 20px); }
+  #menu #home:has(#rejoin:not([hidden]), #note:not(:empty)) { gap: 24px; }
 
   /* Room list and entry. Only the list scrolls. */
   #menu:has(:is(#games, #join, #school):not([hidden])) { background: var(--shade); }
@@ -93,9 +99,12 @@ body[data-plaza] {
     align-items: center; justify-content: center; padding: 0; gap: 22px; width: auto;
   }
   #menu :is(#games, #join) .post { align-items: center; gap: 14px; width: min(312px, 86vw); flex: none; }
-  #menu :is(#games, #join) .btn { width: 100%; --h: 54px; }
+  #menu :is(#games, #join) .btn { color: var(--ui-ink); margin: 0; width: 100%; --h: 54px; }
+  #menu #join .btn:disabled { color: #607181; }
   #menu :is(#games, #join) .btn.main { --h: clamp(56px, 9vh, 72px); font-size: clamp(23px, 4vh, 28px); }
   #menu :is(#games, #join, #school) .btn.out, #manual > .btn.main { width: 134px; --h: 48px; font-size: 19px; }
+  #menu #games #joiner { font-size: 20px; color: var(--ui-ink); }
+  #menu #games .post .btn { margin: 0; }
   #menu #games { flex-flow: row; gap: clamp(30px, 5vw, 66px); }
   #open, #settings .sets, #guide .board, #tidings .banner {
     border: 0; border-radius: 26px; background: var(--frost); box-shadow: var(--frame);
@@ -110,13 +119,26 @@ body[data-plaza] {
   #rooms .game:disabled { background: #dce6ed; box-shadow: none; color: #526675; padding-right: 40px; }
   #rooms .game b { font-weight: inherit; }
   #rooms .game span { font: 900 16px/1.1 var(--ui-hand); }
-  #rooms .game small { font-size: 14px; opacity: 1; color: var(--ui-moss); }
+  #rooms .game small { font-size: 15px; opacity: 1; color: var(--ui-moss); }
   #rooms :is(.on, :disabled) small { color: #5a667b; }
   #rooms .game::after { border-width: 3px 3px 0 0; }
-  #open #none, #open #roomHint { color: var(--ui-ink); font: 800 20px/1.3 var(--ui-hand); }
+  #games #open #none, #open #roomHint { color: var(--ui-ink); font: 800 20px/1.3 var(--ui-hand); }
   #open #roomHint { font-size: 16px; }
   #menu #join { gap: 16px; }
-  #join .title { margin: 0; font: 900 28px/1.1 var(--ui-hand); color: white; text-shadow: 0 2px 4px #17314c; }
+  /* Folded ribbon ends and a pressed star seal. */
+  #join .title, #open h2 {
+    position: relative; align-self: center; display: flex; align-items: center; gap: 10px;
+    margin: 0; padding: 0 34px; min-height: 48px; color: var(--ui-ink);
+    font: 900 22px/1.1 var(--ui-hand); text-shadow: 0 1px #fff8;
+    background: var(--honey); clip-path: polygon(0 0,100% 0,calc(100% - 13px) 50%,100% 100%,0 100%,13px 50%);
+  }
+  #join .title::before, #open h2::before {
+    content: '★'; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+    font: 900 18px/1 system-ui; color: #98621b; background: #fff3ae;
+    box-shadow: inset 0 0 0 2px #e4a329, 0 0 0 2px #fff9d2, 0 3px 0 #cc8e26;
+  }
+  #open h2 { margin: 2px auto 10px; min-height: 44px; font-size: 19px; }
+  #open:has(#rooms:empty) h2 { display: none; }
   .slots { border: none; border-radius: 18px; padding: 4px 10px; background: var(--frost); box-shadow: var(--frame); }
   #join #tiles { --size: min(60px, 14vw, 15vh); width: 100%; margin: 4px 0 10px; }
   .slots i { rotate: none; translate: none; font-family: var(--ui-hand); font-weight: 900; text-shadow: none; }
@@ -145,7 +167,9 @@ body[data-plaza] {
   @media (max-height: 500px) {
     #menu #home { left: max(var(--l), 6vw); gap: 22px; }
     #menu #home h1 { font-size: min(7.5vw, 14vh); }
-    #menu #home:has(#rejoin:not([hidden]), #note:not(:empty)) h1 { font-size: 10vh; }
+    #menu #home:has(#rejoin:not([hidden]), #note:not(:empty)) h1 { display: block; font-size: 10vh; }
+    #menu #home:has(#note:not(:empty)) { gap: 12px; }
+    #menu #home #post { gap: 12px 10px; }
     #menu #games .post { width: min(262px, 38vw); }
     #games #open { padding: 6px; }
     #menu #join, #menu #join .post { gap: 12px; }
@@ -153,6 +177,8 @@ body[data-plaza] {
 
   /* A gold tab and dark ink keep settings legible over any part of the plaza. */
   :is(#guide, #manual, #tidings, #settings) { background: var(--shade); }
+  #settings { inset: 0; }
+  #settings .categories button:focus-visible { outline-offset: 1px; }
   #settings .sets { padding: clamp(16px, 3.5vmin, 32px); }
   #settings :is(.set, .categories button, .picks span, .key-help) { text-shadow: none; font-family: var(--ui-hand); font-weight: 800; }
   .categories { gap: 6px; border-radius: 30px; background: #dceaf1; padding: 5px; }
@@ -160,7 +186,7 @@ body[data-plaza] {
   #settings .categories [aria-pressed=true] { border: 0; background: var(--honey); padding: 0; box-shadow: var(--lift); font-weight: 900; }
   #settings .set { font-size: clamp(16px, 2.6vmin, 20px); }
   #settings .set + .set { border-top: 1px solid #bbd2df80; }
-  #settings .picks span { color: #536978; font-size: clamp(15px, 2.45vmin, 18px); min-height: 44px; }
+  #settings .picks span { color: #536978; font-size: clamp(16px, 2.45vmin, 18px); min-height: 44px; }
   #settings .picks input:checked + span { color: #714306; font-weight: 900; }
   #settings .picks input:checked + span::after { background: var(--rim); border-radius: 4px; rotate: none; }
   #settings .key { border: 0; background: white; border-radius: 10px; box-shadow: var(--lift); color: var(--ui-ink); font: 900 18px var(--ui-hand); text-shadow: none; padding-bottom: 0; }
@@ -192,6 +218,7 @@ body[data-plaza] {
   #offer .shut::before { background: var(--gloss); box-shadow: var(--lift); }
   #offer b { background: var(--honey); box-shadow: 0 0 0 3px white; }
   #guide .board { padding: min(5vw, 36px); }
+  &:has(#manual:not([hidden])) #menu > :not(#scene) { visibility: hidden; }
   #manual { background: #173854e8; --ui-paper: white; --ui-cut: Nunito, sans-serif; }
   #manual :is(b, strong, .six, kbd) { font-family: var(--ui-hand); font-weight: 800; }
   #manual .cap:not(.blank) { border: 0; border-radius: 12px; background: var(--gloss); box-shadow: var(--lift); }
@@ -200,13 +227,14 @@ body[data-plaza] {
   #manual .mouse :is(rect, path) { stroke: #648398; }
   #manual .mouse > svg { filter: drop-shadow(0 4px #a5bace); }
   #manual #thumbs :is(button, .chart, .talk) { background: var(--gloss); color: var(--ui-ink); box-shadow: var(--lift); border-radius: 50%; }
+  #manual #thumbs .stick i { background: var(--gloss); border-radius: 50%; }
   #manual #thumbs .act { background: var(--honey); }
   #manual #thumbs strong { top: calc(100% + 6px); font-size: 15px; }
   #manual #thumbs .stick strong { top: 62px; }
   #manual #thumbs .stick strong + strong { top: auto; }
   #tidings { padding: calc(var(--t) + 8px) 0 calc(var(--b) + 8px); }
   #tidings .banner { padding: 0; overflow: hidden; width: min(940px, 100% - 2 * (var(--r) + var(--step) + 12px)); }
-  #tidings .roll { mask: none; scrollbar-color: #9bb9cb transparent; }
+  #tidings .roll { margin: 0; mask: none; scrollbar-color: #9bb9cb transparent; }
   #tidings .cloth { border: 0; margin: 0; padding: clamp(16px, 4vw, 48px); }
   #tidings .cloth::before, #tidings .cloth::after, #tidings h2::before, #tidings .shots > div::after { display: none; }
   #tidings .head { margin: 0 0 12px; gap: 12px; flex-wrap: wrap; }
@@ -226,7 +254,7 @@ body[data-plaza] {
 
   /* Same motion and focus across all controls. A focus ring stays distinct from a selection. */
   @media (hover: hover) {
-    #menu .btn.btn:enabled:hover, #settings button:hover, #listed:hover, #rooms .game:enabled:hover, #chapters button:hover {
+    #menu #post .btn:enabled:hover, #menu .btn.btn:enabled:hover, #settings button:hover, #listed:hover, #rooms .game:enabled:hover, #chapters button:hover {
       --near: 1.035; filter: none; color: #734508; box-shadow: var(--lift), 0 0 0 4px var(--rim);
     }
     #settings .picks label:hover span { color: #754600; }
@@ -236,16 +264,16 @@ body[data-plaza] {
     outline: 4px solid #006cb5; outline-offset: 3px; filter: none;
   }
   #chapters button:focus-visible, #rooms .game:focus-visible { outline-offset: -4px; }
-  #menu .btn.btn:enabled:is(:active, .down), #settings button:active, #rooms .game:enabled:active, #listed:active {
+  #menu #post .btn:enabled:is(:active, .down), #menu .btn.btn:enabled:is(:active, .down), #settings button:active, #rooms .game:enabled:active, #listed:active {
     --near: .96; transition-duration: 55ms; box-shadow: inset 0 3px 8px #18394b45, 0 0 0 3px var(--rim);
   }
   @media (prefers-reduced-motion: no-preference) {
     #menu .panel:not([hidden]) > :not(.post, ul, .btn), #menu .panel:not([hidden]) .post > :not(.btn), #settings .sets:not([hidden]), #tidings .banner {
-      animation: plaza-in 210ms ease-out backwards;
+      animation: plaza-in 180ms ease-out backwards; animation-delay: 0s !important;
     }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 }
-@keyframes plaza-in { from { opacity: 0; translate: 0 6px; } }
+@keyframes plaza-in { from { opacity: 0; scale: .98; } }

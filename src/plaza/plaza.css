@@ -47,10 +47,10 @@ body[data-plaza=on] {
   #lobby #room { left: var(--l); top: var(--t); align-items: center; flex-direction: row; gap: 16px; }
   #room .room-key > span { display: none; }
   #lobby #room #code { --size: clamp(28px, 5vmin, 40px); border-radius: 14px; padding: 4px 12px; }
-  #lobby #room #invite { --h: 46px; width: auto; padding: 0 16px; font-size: 17px; gap: 6px; --icon: 22px; }
+  #lobby #room #invite { background: var(--gloss); --h: 46px; width: auto; padding: 0 16px; font-size: 17px; gap: 6px; --icon: 22px; }
   #lobby .row { left: var(--l); bottom: var(--b); gap: 10px; flex-direction: row; }
   #lobby .row .btn.round { width: 48px; height: 48px; --icon: 25px; }
-  #lobby .row #leave { --h: 46px; font-size: 17px; }
+  #lobby .row #leave { background: var(--gloss); --h: 46px; font-size: 17px; }
   #lobby .row #listed {
     position: fixed; right: var(--r); left: auto; bottom: var(--b); margin: 0; translate: none;
     border: 0; border-radius: 99px; background: var(--gloss); box-shadow: var(--lift); min-height: 46px;
@@ -61,14 +61,14 @@ body[data-plaza=on] {
   #listed i::after { background: white; box-shadow: 0 1px 3px #0005; }
   #lobby .wave > span { filter: none; }
   .wave b, #emotes::after { background: white; box-shadow: var(--lift); padding: 6px 12px; border-radius: 30px; font: 900 17px/1.2 var(--ui-hand); text-shadow: none; }
-  #lobby .voice:is([data-mic=off], [data-mic=no]) { color: white; }
-  #lobby .voice::before { inset: 5px; }
-  #lobby .voice[data-mic=mic] { color: var(--ui-moss); }
+  #menu #lobby .voice:is([data-mic=off], [data-mic=no]) { color: white; }
+  #menu #lobby .voice::before { inset: 5px; }
+  #menu #lobby .voice[data-mic=mic] { color: var(--ui-moss); }
   #lobby .voice[data-mic=no]::after {
     content: attr(aria-label); position: absolute; bottom: calc(100% + 10px); left: -38px; padding: 8px 12px;
     font: 800 15px var(--ui-hand); color: var(--ui-blood); background: white; box-shadow: var(--lift); border-radius: 16px;
   }
-  #lobby .voice[data-mic=no]:not(:hover, :focus)::after { display: none; }
+  #lobby .voice[data-mic=no]:not(:hover, :focus)::after { animation: voice-hint 3s forwards; }
   #members .sign {
     border: none; border-radius: 16px; background: white; box-shadow: 0 2px 4px #16394e4d;
     font: 900 18px/1 var(--ui-hand); padding: 0 12px; height: 36px; transform: none; filter: none;
@@ -76,11 +76,13 @@ body[data-plaza=on] {
   #members .sign::before { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -7px; border: 7px solid transparent; border-top-color: white; }
   #members .speaks .sign { box-shadow: 0 0 0 4px var(--ui-moss); }
   #members .hush { color: white; margin-right: -6px; }
+  #members .hush::after { inset: -14px; }
   #members .been { display: none; }
-  #menu #lobby #wait { top: calc(var(--t) + 76px); left: 50%; translate: -50% 0; max-width: min(85vw, 380px); }
+  #menu #lobby #wait { width: max-content; top: calc(var(--t) + 76px); left: 50%; translate: -50% 0; max-width: min(85vw, 380px); }
   #lobby.seeks .post { position: absolute; inset: var(--t) var(--r) var(--b) var(--l); display: flex; align-items: center; justify-content: center; gap: 16px; }
   #menu #lobby.seeks :is(#wait, #retry, .row) { position: static; translate: none; width: auto; }
   #menu #lobby.seeks #retry { width: 220px; --h: 56px; font-size: 23px; }
+  #lobby.seeks .row #leave { position: static; }
   #lobby.seeks #room, #menu:has(.seeks) #self { display: none; }
 
   @media (max-width: 940px) {
@@ -94,11 +96,14 @@ body[data-plaza=on] {
     #lobby .row { bottom: calc(var(--b) + 60px); }
     #lobby .row #leave { bottom: calc(var(--b) + 60px); }
     #menu #self #name { max-width: min(220px, 100vw - 150px); }
-    #menu #lobby #wait { top: calc(var(--t) + 180px); }
+    #menu #lobby #wait { width: max-content; top: calc(var(--t) + 180px); }
   }
 }
 body[data-plaza] {
   #emotes { background: var(--shade); }
+  @media (max-height: 500px) {
+    #emotes { top: calc(-1 * env(safe-area-inset-bottom)); }
+  }
   #emotes button { background: var(--gloss); box-shadow: var(--lift); }
   #emotes button > span { inset: 7%; background: linear-gradient(#80cbf8, #e1f4ff); box-shadow: inset 0 2px 5px #16394e42; }
   #emotes button:is(.on, :focus-visible, :hover) > span { box-shadow: 0 0 0 4px var(--rim); filter: brightness(1.18); }
@@ -115,8 +120,19 @@ body[data-plaza] {
 }
 #slop::before, #slop::after { content: ''; position: absolute; left: var(--tip, 50%); top: 100%; width: 26px; height: 18px; margin-left: -13px; background: var(--rim); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 #slop::after { background: white; margin-top: -5px; }
+/* The title camera holds Slop at the left of the player on a tall phone. */
+@media (orientation: portrait) {
+  body[data-plaza=home] #slop {
+    translate: none !important; left: var(--l); top: calc(var(--t) + min(29vw, 15vh) + 22px);
+    --tip: 36% !important; padding: 8px 14px; font-size: 15px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  body[data-plaza=home] #slop { top: 22px; padding: 7px 14px; }
+}
 #slop span + span { opacity: 0; }
 body:not([data-plaza]) #slop { display: none; }
+@keyframes voice-hint { 0%, 85% { opacity: 1; } to { visibility: hidden; opacity: 0; } }
 @keyframes slop { from { scale: .8; opacity: 0; } }
 /* Through a gate and back. */
 #wipe { position: fixed; z-index: 9; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }

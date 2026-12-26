@@ -67,7 +67,7 @@
         } catch (e) {}
       </script>
       <div class="panel" id="games" hidden>
-        <div id="open"><div role="status"><p id="none"></p><p id="roomHint"></p></div><ul id="rooms" aria-label="Open games"></ul></div>
+        <div id="open"><h2>Open games</h2><div role="status"><p id="none"></p><p id="roomHint"></p></div><ul id="rooms" aria-label="Open games"></ul></div>
         <div class="post">
         <button class="btn main" id="make">Host a game</button>
         <button class="btn" id="joiner">Join by code</button>
@@ -152,12 +152,22 @@
       (function () {
         var note = document.getElementById('note');
         function up() { return document.body.getAttribute('data-up'); }
-        function say(words) { if (!up()) note.textContent = words; }
+        function say(words) {
+          if (up()) return;
+          note.textContent = words;
+          if (broken) {
+            var reload = document.createElement('button');
+            reload.className = 'reload';
+            reload.textContent = 'Reload';
+            reload.onclick = function () { location.reload(); };
+            note.appendChild(reload);
+          }
+        }
         var broken = false;
         function stuck(e) {
           if (up() || broken || (e.target && e.target !== window && e.target.tagName !== 'SCRIPT') || /WebGL/.test(note.textContent)) return;
           broken = true;
-          say('The game cannot start here. Reload, or try a newer browser.');
+          say('Can’t start here. Try a newer browser.');
         }
         addEventListener('error', stuck, true);
         addEventListener('unhandledrejection', stuck);
