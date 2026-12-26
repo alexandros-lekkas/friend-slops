@@ -87,6 +87,7 @@ export class Fit {
   update(scene: LitScene, dt: number, busy = 0, menu = false): void {
     if (scene !== this.active) {
       this.active?.leave();
+      scene.enter(this.renderer);
       this.active = scene;
       this.frame = 0;
       quality.between();

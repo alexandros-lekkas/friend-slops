@@ -1,29 +1,32 @@
-/**
- * The light of the still room, worked out beforehand by tools/light.mjs. Two pictures: how much falls on the floor, and how much
- * passes through the air in six directions at 72 by 14 by 52 points. Everything that is lit reads them by where it is, so
- * people grow warm under a table's lamp and dark in a corner, like the furniture. It costs three lookups instead of a dozen lamps.
- */
+/** Two light maps for a still room. The floor is flat, the air records six directions at every grid point.
+ * People walk into the pools of light, just like the furniture under them. */
 import * as THREE from 'three';
-import air from './baked/air.webp?url';
-import floor from './baked/floor.webp?url';
-import { GRID, MOST } from './lamps';
 
-const { nx, ny, nz } = GRID;
-/** Until the pictures are here: a plain dim room. */
-const DIM = 90;
+export interface Bake {
+  air: string; floor: string;
+  grid: { x: number; y: number; z: number; w: number; h: number; d: number; nx: number; ny: number; nz: number };
+  most: number;
+  /** Diffuse strength, lamp strength and limits of reflections. */
+  levels: [number, number, number, number];
+}
 
-// Materials copy what their shaders read. These stay one and the same for all.
-class SharedAir extends THREE.Data3DTexture { override clone(): this { return this; } }
-class SharedFloor extends THREE.DataTexture { override clone(): this { return this; } }
-class SharedLevels extends THREE.Vector4 { override clone(): this { return this; } }
+const pixels = async (url: string) => {
+  const picture = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const g = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height }).getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(picture, 0, 0);
+  picture.close();
+  return g.getImageData(0, 0, g.canvas.width, g.canvas.height);
+};
 
-const airLight = new SharedAir(new Uint8Array(4).fill(DIM), 1, 1, 1), floorLight = new SharedFloor(new Uint8Array(4).fill(DIM), 1, 1);
-for (const t of [airLight, floorLight]) { t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; }
-/** How strong the baked light is, how it scales the shadow-throwing lamp, and the least and the most that brass mirrors. */
-export const LEVELS = new SharedLevels(2.9 * Math.PI, 1.7, 0.3, 1.4);
-
-const vec = (...n: number[]) => `vec3( ${n.map((v) => v.toFixed(4)).join(', ')} )`;
-const READ = `
+/** The material hooks exist only while this room is on screen, even for materials shared with another scene. */
+export function bakedLight({ air, floor, grid: GRID, most: MOST, levels }: Bake) {
+  const { nx, ny, nz } = GRID;
+  const dim = () => new Uint8Array(4).fill(90);
+  const airLight = new THREE.Data3DTexture(dim(), 1, 1, 1), floorLight = new THREE.DataTexture(dim(), 1, 1);
+  for (const t of [airLight, floorLight]) { t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; }
+  const roomLevels = { value: new THREE.Vector4(...levels) };
+  const vec = (...n: number[]) => `vec3( ${n.map((v) => v.toFixed(4)).join(', ')} )`;
+  const READ = `
 uniform highp sampler3D airLight;
 uniform sampler2D floorLight;
 uniform vec4 roomLevels;
@@ -49,31 +52,7 @@ vec3 roomLight( vec3 p, vec3 n, out float pool ) {
 }
 `;
 
-// The island also changes how lamps work. Keep this hall's changes on its own materials.
-const chunks: Record<string, string> = {};
-const lit = new WeakSet<THREE.Material>();
-function bake(material: THREE.Material): void {
-  if (lit.has(material)) return;
-  lit.add(material);
-  const before = material.onBeforeCompile;
-  const key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key;
-  material.onBeforeCompile = (shader, renderer) => {
-    before.call(material, shader, renderer);
-    if (!shader.fragmentShader.includes('#include <lights_pars_begin>')) return;
-    Object.assign(shader.uniforms, { airLight: { value: airLight }, floorLight: { value: floorLight }, roomLevels: { value: LEVELS } });
-    for (const [name, source] of Object.entries(chunks)) shader.fragmentShader = shader.fragmentShader.replace(`#include <${name}>`, source);
-  };
-}
-export function lightRoom(scene: THREE.Scene): void {
-  scene.traverseVisible((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    if (Array.isArray(o.material)) o.material.forEach(bake);
-    else bake(o.material);
-  });
-}
-
-export function bakedLight(): void {
+  const chunks: Record<string, string> = {};
   for (const name of ['lights_pars_begin', 'lights_fragment_begin', 'lights_fragment_maps', 'lights_fragment_end'] as const) chunks[name] = THREE.ShaderChunk[name];
   const change = (name: string, from: string, to: string) => {
     if (!chunks[name].includes(from)) throw Error(`three.js changed ${name}`);
@@ -98,17 +77,11 @@ export function bakedLight(): void {
 	reflectedLight.directDiffuse *= litScale; reflectedLight.indirectDiffuse *= litScale; reflectedLight.directSpecular *= litScale; reflectedLight.indirectSpecular *= litScale;
 `;
 
-  const pixels = async (url: string) => {
-    const picture = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    const g = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height }).getContext('2d', { willReadFrequently: true })!;
-    g.drawImage(picture, 0, 0);
-    return g.getImageData(0, 0, picture.width, picture.height);
-  };
   void pixels(floor).then(({ data, width, height }) => {
     floorLight.dispose();
     floorLight.image = { data: new Uint8Array(data.buffer), width, height };
     floorLight.needsUpdate = true;
-  });
+  }).catch(() => undefined);
   void pixels(air).then(({ data, width }) => {
     // Heights lie side by side in the picture, and on top of each other in the texture.
     const to = new Uint8Array(nx * nz * ny * 6 * 4);
@@ -119,5 +92,38 @@ export function bakedLight(): void {
     airLight.dispose();
     airLight.image = { data: to, width: nx, height: nz, depth: ny * 6 };
     airLight.needsUpdate = true;
-  });
+  }).catch(() => undefined);
+
+  const id = `:bake:${airLight.id}`;
+  const restore = new Map<THREE.Material, () => void>();
+  const bake = (m: THREE.Material) => {
+    if (restore.has(m) || !(m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshLambertMaterial || m instanceof THREE.MeshPhongMaterial)) return;
+    const { onBeforeCompile, customProgramCacheKey } = m, key = m.customProgramCacheKey();
+    const undo = () => {
+      m.removeEventListener('dispose', undo);
+      restore.delete(m);
+      Object.assign(m, { onBeforeCompile, customProgramCacheKey, needsUpdate: true });
+    };
+    m.addEventListener('dispose', undo);
+    restore.set(m, undo);
+    m.customProgramCacheKey = () => key + id;
+    m.onBeforeCompile = (shader, renderer) => {
+      onBeforeCompile.call(m, shader, renderer);
+      Object.assign(shader.uniforms, { airLight: { value: airLight }, floorLight: { value: floorLight }, roomLevels });
+      for (const [name, source] of Object.entries(chunks)) shader.fragmentShader = shader.fragmentShader.replace(`#include <${name}>`, source);
+    };
+    m.needsUpdate = true;
+  };
+  return {
+    apply(scene: THREE.Scene) {
+      scene.traverseVisible((o) => {
+        if (o instanceof THREE.Mesh) Array.isArray(o.material) ? o.material.forEach(bake) : bake(o.material);
+      });
+    },
+    leave() {
+      for (const undo of restore.values()) undo();
+      airLight.dispose();
+      floorLight.dispose();
+    },
+  };
 }

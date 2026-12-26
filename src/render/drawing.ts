@@ -97,6 +97,7 @@ export class Drawing {
     const read = o.dots && this.previous === scene && post && post.scene.samples > 0 && !r.extensions.has('WEBGL_multisampled_render_to_texture');
     if (this.previous !== scene || !moon.shadow.map) this.beat = 0;
     this.previous = undefined;
+    scene.baked?.apply(scene);
     sunlight.value.set(scene.sunlight);
     r.info.reset();
     r.toneMappingExposure = mood.exposure * (o.bright ?? 1) * 1.3 ** settings.light;

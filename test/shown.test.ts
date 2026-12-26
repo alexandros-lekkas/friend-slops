@@ -83,6 +83,33 @@ it('drops the previous shadow on a switch and restores the canvas even if a draw
   expect([bound, r.shadowMap.autoUpdate, r.toneMappingExposure]).toEqual([target, false, 2]);
 });
 
+it('uses the room light only on the visit, including materials that first appear later', () => {
+  const grid = { x: 0, y: 0, z: 0, w: 1, h: 1, d: 1, nx: 1, ny: 1, nz: 1 };
+  const scene = new LitScene({ ...night, baked: { air: '', floor: '', most: 1, grid, levels: [1, 1, 1, 1] } });
+  const a = new THREE.MeshStandardMaterial(), b = new THREE.MeshLambertMaterial();
+  const first = a.onBeforeCompile, key = a.customProgramCacheKey();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), [a, b]);
+  scene.add(mesh);
+  mesh.visible = false;
+  scene.baked!.apply(scene);
+  expect(a.onBeforeCompile).toBe(first);
+  mesh.visible = true;
+  for (let visit = 0; visit < 2; visit++) {
+    scene.baked!.apply(scene);
+    expect(a.customProgramCacheKey()).not.toBe(key);
+    const shader = { uniforms: {}, fragmentShader: '#include <lights_pars_begin>' };
+    a.onBeforeCompile(shader as never, {} as never);
+    expect(shader.fragmentShader).toContain('vec3 roomLight(');
+    const drop = vi.spyOn((shader.uniforms as { airLight: { value: THREE.Texture } }).airLight.value, 'dispose').mockClear();
+    b.dispose();
+    expect(b.onBeforeCompile).toBe(first);
+    scene.leave();
+    expect(drop).toHaveBeenCalledOnce();
+    expect(a.onBeforeCompile).toBe(first);
+    expect(a.customProgramCacheKey()).toBe(key);
+  }
+});
+
 it('the field of view shows only while the board is open', () => {
   const stage = stageOf({ view: { redress() {}, tuning: true }, wide: 0, chosen: quality.version });
   const wait = () => { for (let i = 0; i < 60; i++) (stage.heed as (dt: number) => void)(0.05); };

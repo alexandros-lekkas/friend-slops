@@ -1308,6 +1308,7 @@ let approaching: Promise<Casino> | undefined;
 function prepareCasino(): Promise<Casino> {
   return approaching ??= import('./games/broke-by-midnight/entrance')
     .then(({ Casino }) => casino = new Casino({
+      drawing: view,
       room: () => lobby,
       outside: () => stage.plaza?.comeOut(),
       finish: finishCasino,

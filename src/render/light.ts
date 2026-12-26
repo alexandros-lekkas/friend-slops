@@ -1,5 +1,6 @@
 /** A place supplies colours in sRGB and strengths in linear light. Its lights belong to its own scene, including during warm-up. */
 import * as THREE from 'three';
+import { bakedLight, type Bake } from './baked';
 import { MOON_WAY } from './mist';
 import { PLAIN, quality } from './quality';
 import { folk } from './shade';
@@ -19,6 +20,8 @@ export interface Mood {
   air?: number;
   glow?: number;
   zenith?: Color;
+  baked?: Bake;
+  reflections?: [room: THREE.Scene, intensity: number];
 }
 
 export const NIGHT = new THREE.Color('#324660').multiplyScalar(0.68 / 1.6);
@@ -32,9 +35,12 @@ export class LitScene extends THREE.Scene {
   readonly lights: THREE.PointLight[] = [];
   readonly direction: THREE.Vector3;
   readonly sunlight: number[];
+  private mirror?: THREE.WebGLRenderTarget;
+  readonly baked;
 
   constructor(readonly mood: Mood) {
     super();
+    this.baked = mood.baked && bakedLight(mood.baked);
     this.direction = mood.direction ? new THREE.Vector3(...mood.direction).normalize() : MOON_WAY;
     this.sunlight = [...this.direction.toArray().map((v) => +v.toFixed(4)), mood.air ?? 1];
     this.fog = new THREE.FogExp2(...mood.fog);
@@ -54,8 +60,22 @@ export class LitScene extends THREE.Scene {
     this.add(this.ambient, moon, moon.target, ...this.lights);
   }
 
+  enter(renderer: THREE.WebGLRenderer): void {
+    if (!this.mood.reflections) return;
+    const [room, intensity] = this.mood.reflections, pm = new THREE.PMREMGenerator(renderer);
+    try {
+      this.mirror = pm.fromScene(room, 0.03);
+      this.environment = this.mirror.texture;
+      this.environmentIntensity = intensity;
+    } finally { pm.dispose(); }
+  }
+
   /** Props and models can stay warm between visits. The large shadow targets are needed only on screen. */
   leave(): void {
+    this.baked?.leave();
+    this.mirror?.dispose();
+    this.mirror = undefined;
+    this.environment = null;
     // Shared material uniforms describe only the picture about to be drawn.
     folk.fill(0);
     veil.deep.value = null;
