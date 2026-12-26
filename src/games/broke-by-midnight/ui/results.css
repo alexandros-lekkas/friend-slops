@@ -21,7 +21,7 @@
 #totals b { font-weight: 900; font-variant-numeric: tabular-nums; }
 #receipt .loss { color: #ffafa8; }
 #totals .me .loss { color: #951e30; }
-#receipt footer { display: flex; justify-content: space-evenly; gap: 10px; color: #ffe4ab; padding-block: 4px; }
+#receipt footer { display: flex; justify-content: space-evenly; gap: 10px; color: #ffe4ab; padding-block: 4px; font-size: 18px; text-wrap: balance; }
 #receipt .btn { justify-self: center; --h: 46px; }
 @media (min-width: 650px) {
   #receipt article:has(.many) { width: min(720px, 100%); }
@@ -31,7 +31,7 @@
   #receipt article { max-height: 61dvh; gap: 6px; padding: 12px; }
   #totals { gap: 3px; }
   #totals li { font-size: 16px; padding-block: 3px; gap: 6px; }
-  #receipt footer { font-size: 15px; }
+  #receipt footer { font-size: 16px; }
 }
 @media (max-height: 580px) and (orientation: landscape) {
   #receipt { padding-bottom: 8px; }

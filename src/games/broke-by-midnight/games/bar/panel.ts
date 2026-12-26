@@ -3,7 +3,7 @@ import type { Panel } from '../../ui/panels';
 /** A free toast. The clock keeps running and the money stays in your pocket. */
 export const panel = (): Panel => ({
   service: true,
-  build({ ui, body, big }) {
+  build({ ui, w, body, big }) {
     const toast = big('Cheers!', 'gold toast', () => {
       ui.act({ k: 'toast' });
       toast.classList.remove('clink');
@@ -18,6 +18,7 @@ export const panel = (): Panel => ({
       <use href="#glass"/><use href="#glass" x="34"/>
       <path class="spark" d="M32 0v-8M26 2l-5-6M38 2l5-6" fill="none" stroke="#996210" stroke-width="3" stroke-linecap="round"/>
     </svg>`);
+    toast.disabled = w.phase !== 'day';
     body.push(toast);
   },
 });
