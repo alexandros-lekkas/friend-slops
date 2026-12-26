@@ -39,7 +39,7 @@ function place(g: Game, t: Table, p: Player, mine: Bet[], list: unknown): void {
   for (const b of bets) {
     if (!Array.isArray(b)) return;
     const [choice, amt] = b;
-    if (!Number.isInteger(choice) || !BETS[choice] || !Number.isInteger(amt) || amt < (held.has(choice) ? 1 : Math.max(1, Math.min(LEAST, p.cash)))) return;
+    if (!Number.isInteger(choice) || !BETS[choice] || !Number.isSafeInteger(amt) || amt < (held.has(choice) ? 1 : Math.max(1, Math.min(LEAST, p.cash)))) return;
     sum += amt;
   }
   const top = most(w, p.at, p.id);
@@ -58,6 +58,8 @@ function place(g: Game, t: Table, p: Player, mine: Bet[], list: unknown): void {
 }
 
 function takeBack(g: Game, t: Table, mine: Bet[], choice?: number, amt?: number): void {
+  // Without a pick this means the entire stake, never a partial refund on several bets.
+  if (choice === undefined && amt !== undefined) return;
   for (const b of mine) {
     if (choice !== undefined && b.pick !== choice) continue;
     const some = amt ?? b.amt;

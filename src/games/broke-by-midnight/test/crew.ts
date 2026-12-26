@@ -7,10 +7,10 @@ import { rocketAt } from '../games/rocket/rules';
 import { at, dice } from './helpers';
 
 /**
- * How somebody plays. careful: a share of their money on each round, and enough put aside once they can pay.
+ * Careful risks a fraction of their cash. Only steady puts the debt aside. A zero stake sits the night out.
  * bold: always all they may put down. lit false: never goes to the lit table. dawdler: washes plates and never bets.
  */
-export interface Plan { stake: number; lit?: boolean; keeps?: boolean; washes?: boolean }
+export interface Plan { stake: number; lit?: boolean; keeps?: boolean; washes?: boolean; clumsy?: boolean; cheats?: boolean }
 export const CAREFUL: Plan = { stake: 0.15 }, STEADY: Plan = { stake: 0.15, keeps: true }, BOLD: Plan = { stake: 1 }, MEDIUM: Plan = { stake: 0.4 };
 
 function stake(w: World, p: Player, plan: Plan): number {
@@ -23,7 +23,7 @@ function stake(w: World, p: Player, plan: Plan): number {
 }
 
 /** A whole run. Gives back who was best after each night, and at the end. */
-export function play(seed: number, plans: Plan[], from = 0): { g: Game; leaders: number[]; short: number[] } {
+export function play(seed: number, plans: Plan[], from = 0): { g: Game; leaders: number[]; short: number[]; cash: number[][]; stuck: number[] } {
   const luck = dice(seed * 977 + 5), g = new Game(undefined, dice(seed));
   const w = g.world, leaders: number[] = [], short: number[] = [];
   plans.forEach((_, i) => g.join(`P${i}`, i));
@@ -35,13 +35,25 @@ export function play(seed: number, plans: Plan[], from = 0): { g: Game; leaders:
     Object.assign(w.players[id], { x: seat.x, z: seat.z });
     g.act(id, { k: 'sit', s });
   };
+  const cash: number[][] = [], stuck: number[] = [];
+  const broke = plans.map(() => 0);
+  const bank = plans.map(() => 0);
   let was = w.phase;
   for (let n = 0; n < 60 * 60 * 40; n++) {
     g.step();
+    for (const e of g.events) if (e.k === 'dragged' || e.k === 'paid') bank[e.p] = e.amt;
     g.events = [];
     if (w.phase !== was) {
       was = w.phase;
-      if (was === 'night' || was === 'over') { leaders.push(standings(w)[0].p); short.push(w.players.filter((p) => p.short).length); }
+      if (was === 'night' || was === 'over') {
+        leaders.push(standings(w)[0].p);
+        short.push(w.players.filter((p) => p.short).length);
+        cash.push(w.players.map((p) => bank[p.id] + p.cash));
+        bank.fill(0);
+        // Thirty seconds with no cash, no bets in play and no plates left to wash.
+        stuck.push(broke.filter((n) => n >= 60).length);
+        broke.fill(0);
+      }
       if (was === 'over') break;
     }
     if (n % 30) continue;
@@ -49,6 +61,15 @@ export function play(seed: number, plans: Plan[], from = 0): { g: Game; leaders:
     if (w.phase !== 'day') continue;
     for (const p of w.players) {
       const plan = plans[p.id], own = games[(p.id + from + w.day) % games.length];
+      if (!plan.stake && !plan.washes) continue;
+      if (!p.cash && !w.pile && !riding(w, p.id)) broke[p.id]++;
+      else broke[p.id] = 0;
+      if (plan.cheats) {
+        g.act(p.id, { k: 'bet', amt: -100, pick: 0 });
+        g.act(p.id, { k: 'back', amt: 1e6 });
+        g.act(p.id, { k: 'bet', amt: p.cash + 1, pick: 0 });
+      }
+      if (plan.clumsy && luck() < 0.6) continue;
       // Most people go where the light is, sooner or later.
       const s = plan.lit !== false && games.includes(w.tonight.spot) ? w.tonight.spot : own;
       if (p.at < 0) { if (w.clock > p.down + 1) go(p.id, plan.washes || p.cash < LEAST ? at('sink') : s); continue; }
@@ -66,5 +87,5 @@ export function play(seed: number, plans: Plan[], from = 0): { g: Game; leaders:
       else if (kind === 'blackjack' && t.phase === 'run') act(count(mine.cards!) < 15 ? 'hit' : 'stand');
     }
   }
-  return { g, leaders, short };
+  return { g, leaders, short, cash, stuck };
 }
