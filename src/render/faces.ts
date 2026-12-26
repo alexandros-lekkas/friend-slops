@@ -515,17 +515,23 @@ export class Face {
 
   /** `lid` is the blink, 1 open. */
   update(p: Player, mood: Mood, dt: number, time: number, lid: number, first: boolean, ghost: boolean): void {
-    const { feeling, eyes, ball: mesh } = this;
-    let look: Look = feeling.update(p, mood, dt, time);
+    const { feeling } = this;
+    const look = feeling.update(p, mood, dt, time);
     // Nobody blinks at what frightens them.
     if (STARES.has(feeling.name) || feeling.slip > 0.2) lid = max(lid, 1);
+    this.express(look, time, feeling.resting, lid, first, ghost);
+  }
+
+  /** Games supply a look from their own events. The head, blinking, lids and distance rules stay the same. */
+  express(look: Look, time: number, resting = false, lid = 1, first = false, ghost = false): void {
+    const { eyes, ball: mesh } = this;
     eyes.visible = !first;
     // Its map takes some milliseconds: made now, a slice in every picture, and not in the one where somebody screams.
     if (this.body.ready && !this.body.outfit.eyes.glow && time !== charted && !charts.has(this.body.geometry)) {
       charted = time;
       chartOf(this.body.geometry, this.neck, this.y, this.x, this.h, 24000);
     }
-    const idle = (feeling.resting && (lid > 0.97 || ghost)) || first || this.far > NEAR || this.drawn-- <= 0 || !this.body.ready;
+    const idle = (resting && (lid > 0.97 || ghost)) || first || this.far > NEAR || this.drawn-- <= 0 || !this.body.ready;
     if (idle) {
       if (!this.idle) mesh.geometry = this.rest;
       if (this.skin) this.skin.visible = false;

@@ -1,32 +1,15 @@
-/** My own hands: they hang ready, swing as I walk, push, throw and carry, lie on the table and have their part in luck. Shapes come from src/people/arms.ts. */
+/** My own hands: they hang ready, swing as I walk, push, throw and carry, lie on the table and have their part in luck. The hands are shared with the island. */
 import * as THREE from 'three';
 import type { Act } from '../people/acts';
-import { MANNERS } from '../people/manners';
-import type { Key } from '../people/outfits';
-import { unpack } from '../people/pack';
+import { castHands } from '../../../render/ownarms';
+import { skinned } from '../../../render/skin';
+import { chips } from './props';
+import { manner } from '../people/manners';
 import { ease, lerp as mix, Spring, step, swell } from '../people/row';
-import { skinned } from '../people/skin';
-
-const FILES = import.meta.glob<string>('../people/own/*.bin', { query: '?url', import: 'default', eager: true });
 const MATERIAL = skinned(new THREE.MeshStandardMaterial({ vertexColors: true }));
 /** Drawn this much smaller and nearer, which looks the same and keeps them out of walls and tables. */
 const NEAR = 0.55;
 type Pose = 'rest' | 'push';
-
-/** Files hold the right arm. `side` 0 is the left one, its mirror image. */
-function sided({ position, normal, color, index }: ReturnType<typeof unpack>['near'], side: number, last: number): THREE.BufferGeometry {
-  const [p, n, list] = [position.slice(), normal.slice(), side ? index.slice(0, last) : index.slice()];
-  if (!side) {
-    for (let i = 0; i < p.length; i += 3) { p[i] *= -1; n[i] *= -1; }
-    for (let i = 0; i < list.length; i += 3) [list[i + 1], list[i + 2]] = [list[i + 2], list[i + 1]];
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(color, 4));
-  g.setIndex(new THREE.BufferAttribute(list, 1));
-  return g;
-}
 
 /** What I am doing, as the camera knows it. */
 export interface Doing {
@@ -124,6 +107,7 @@ const DEEDS: Partial<Record<Act, (add: Blend, t: number, right: boolean, glad: n
 };
 
 export class OwnHands extends THREE.Group {
+  private stack = chips();
   private look = '';
   private sides = [0, 1].map(() => ({ group: new THREE.Group(), rest: new THREE.Mesh(), push: new THREE.Mesh() }));
   private lag = { x: 0, y: 0 };
@@ -146,6 +130,9 @@ export class OwnHands extends THREE.Group {
   constructor(weak: boolean) {
     super();
     this.scale.setScalar(NEAR);
+    this.stack.visible = false;
+    this.stack.position.set(0, -0.104, 0.015);
+    this.sides[1].group.add(this.stack);
     for (const { group, rest, push } of this.sides) {
       for (const m of [rest, push]) { m.material = MATERIAL; m.receiveShadow = !weak; m.frustumCulled = m.visible = false; group.add(m); }
       this.add(group);
@@ -156,22 +143,12 @@ export class OwnHands extends THREE.Group {
   wear(key: string): void {
     if (this.look === key) return;
     this.look = key;
-    ({ glad: this.glad, sorry: this.sorry } = MANNERS[key as Key]);
+    ({ glad: this.glad, sorry: this.sorry } = manner(key));
     for (const { rest, push } of this.sides) for (const m of [rest, push]) { m.geometry.dispose(); m.geometry = new THREE.BufferGeometry(); }
-    void this.fetch(key);
-  }
-  private async fetch(key: string): Promise<void> {
-    for (let wait = 500; this.look === key; wait = Math.min(15000, wait * 2)) {
-      try {
-        const file = await fetch(FILES[`../people/own/${key}.bin`]);
-        if (!file.ok || !file.body) throw Error(String(file.status));
-        const { person, near, far } = unpack(new Uint8Array(await new Response(file.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));
-        if (this.look !== key) return;
-        const { last } = person as unknown as { last: number[] };
-        this.sides.forEach((s, side) => { s.rest.geometry = sided(near, side, last[0]); s.push.geometry = sided(far, side, last[1]); });
-        return;
-      } catch { await new Promise((done) => setTimeout(done, wait)); }
-    }
+    void castHands(key).then(parts => {
+      if (this.look !== key) { parts.forEach(g => g.dispose()); return; }
+      this.sides.forEach(({ rest, push }, i) => { rest.geometry = parts[i + 2]; push.geometry = parts[i]; });
+    });
   }
 
   /** Something done once, by name as everybody else's body does it. A push and a throw come with `since`. */
@@ -210,6 +187,7 @@ export class OwnHands extends THREE.Group {
     const { hold, run } = this, t = d.since;
     const push = swell(t, 0, 0.09, 0.17, 0.42), after = Math.sin(Math.max(0, t - 0.3) * 14) * Math.exp(-Math.max(0, t - 0.3) * 7) * step(0.28, 0.36, t) * step(PUSH, PUSH - 0.1, t);
 
+    this.stack.visible = this.act === 'bet' && this.t >= 0 && this.t < 0.39 && d.seated > 0.7;
     this.sides.forEach(({ group, rest, push: flat }, i) => {
       const side = i ? 1 : -1;
       const p = d.throws && !i ? 0 : push;

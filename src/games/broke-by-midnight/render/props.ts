@@ -1,4 +1,4 @@
-/** What people hold: a glass (holds.ts, `drink`) and a fan of cards (`cards`). Drawn once, shared by everybody. */
+/** What people hold: a glass, a fan of cards and a stack of chips. Drawn once, shared by everybody. */
 import * as THREE from 'three';
 import { HAND, handOf } from '../people/bones';
 import { DRINKS, sip, type Hold } from '../people/holds';
@@ -8,6 +8,25 @@ import { Kit } from '../party/kit';
 
 const [AT, UP, ONE] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const Q = new THREE.Quaternion(), E = new THREE.Euler();
+let stack: THREE.Group | undefined;
+/** All chips in the stack share one material and one draw call. */
+export function chips(): THREE.Group {
+  if (!stack) {
+    const k = new Kit();
+    for (let i = 0; i < 3; i++) {
+      const y = i * 0.015;
+      k.tube('satin', i === 1 ? 0x164f74 : 0xc92236, 0.043, 0.043, 0.014, { y }, 20);
+      k.tube('satin', 0xffe6bc, 0.028, 0.028, 0.015, { y }, 20);
+      for (let j = 0; j < 6; j++) {
+        const a = i + j * Math.PI / 3;
+        k.box('satin', 0xffe6bc, 0.014, 0.012, 0.008, { x: 0.04 * Math.sin(a), z: 0.04 * Math.cos(a), y, ry: a }, 0);
+      }
+    }
+    stack = k.build(false);
+  }
+  return stack.clone();
+}
+
 const made: Partial<Record<Hold, THREE.Group>> = {};
 const PROPS: Partial<Record<Hold, () => THREE.Group>> = {
   drink: () => new Kit()
@@ -27,11 +46,18 @@ const PROPS: Partial<Record<Hold, () => THREE.Group>> = {
 };
 
 export class Prop {
+  private stack?: THREE.Group;
   private what?: Hold;
   private mesh?: THREE.Object3D;
 
   /** After the bones are where they should be. */
-  frame(root: THREE.Object3D, rig: Rig, hold: Hold | undefined, now: number, own: number): void {
+  frame(root: THREE.Object3D, rig: Rig, hold: Hold | undefined, now: number, own: number, chip?: number): void {
+    if (chip !== undefined) {
+      if (!this.stack) root.add((this.stack = chips()));
+      this.palm(rig, chip, 0.071, 0.067);
+      this.stack.position.copy(AT);
+      this.stack.visible = true;
+    } else if (this.stack) this.stack.visible = false;
     if (hold !== this.what) {
       this.mesh?.removeFromParent();
       this.mesh = undefined;
@@ -52,7 +78,8 @@ export class Prop {
       this.palm(rig, 0, 0.06 * size, 0.02 * size);
       UP.copy(AT);
       this.palm(rig, 1, 0.06 * size, 0.02 * size);
-      mesh.position.addVectors(AT, UP).multiplyScalar(0.5);
+      if (chip === undefined) mesh.position.addVectors(AT, UP).multiplyScalar(0.5);
+      else mesh.position.copy(chip ? UP : AT);
       mesh.position.y -= 0.02 * size;
       mesh.quaternion.setFromEuler(E.set(-0.35, 0, 0));
     }
@@ -65,5 +92,5 @@ export class Prop {
     ONE.x += s ? inside : -inside;
     AT.add(ONE.applyQuaternion(Q));
   }
-  dispose(): void { this.mesh?.removeFromParent(); }
+  dispose(): void { this.mesh?.removeFromParent(); this.stack?.removeFromParent(); }
 }

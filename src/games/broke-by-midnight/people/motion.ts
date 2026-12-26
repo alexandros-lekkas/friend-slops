@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { Kind } from '../sim/room';
 import { ACTS, LASTS, stance as footing, type Act, type Doing } from './acts';
-import { ARM, CHEST, FINGERS, FOOT, FORE, HAIR, HAND, HEAD, HIPS, SHIN, SKIRT, THIGH, TIE, handOf } from './bones';
+import { ARM, CHEST, FINGERS, FOOT, FORE, HAND, HEAD, HIPS, SHIN, SKIRT, THIGH, handOf } from './bones';
 import { clearWay, falling, FALL, RISE, rising } from './floor';
 import { holding, type Hold } from './holds';
 import type { Manner } from './manners';
@@ -103,10 +103,8 @@ export class Motion {
   private dip = new Spring(0, 14, 0.62);
   private lookW = new Spring(0, 9, 0.88);
   private lookP = new Spring(0, 9, 0.9);
-  /** Loose things: cloth ahead and aside, what hangs from the neck, hair. */
+  /** Cloth ahead and aside. */
   private cloth = [new Spring(0, 11, 0.32), new Spring(0, 11, 0.32)];
-  private tie = [new Spring(0, 12, 0.24), new Spring(0, 12, 0.24)];
-  private hair = [new Spring(0, 17, 0.28), new Spring(0, 17, 0.28)];
   private slow = { x: 0, z: 0 };
   private lastVy = 0;
   private free = [1, 1];
@@ -147,9 +145,8 @@ export class Motion {
     this.carry(act === 'shove' || act === 'throw' ? 30 : 13);
   }
   get doing(): Act | undefined { return this.act; }
-  /** Lying down, 0 to 1. */
-  get lying(): number { return this.mode === 'fall' || this.mode === 'rise' ? clamp(1 - this.pose[C.hy] / this.b.tall, 0, 1) : 0; }
-
+  /** The hand holding chips until the fingers open. */
+  chip?: number;
   update(dt: number, root: THREE.Object3D, s: Stance): void {
     const { b, steps } = this;
     const { w, size } = b;
@@ -194,6 +191,7 @@ export class Motion {
     const resting = (rests[0] ? 1 : 0) + (rests[1] ? 2 : 0);
     if (resting !== this.resting) { this.resting = resting; if (!fresh) this.carry(11); }
     if (rests[0] && !rests[1]) doing.lead = 0;
+    this.chip = this.act === 'bet' && doing.table && doing.t >= 0 && doing.t < 0.39 && !s.down ? doing.lead : undefined;
     const idle: Idle = { now: s.now, own: this.own, calm: this.calm, tense: this.tense, rests: rests.map(Boolean) };
     b.phase = 0;
     b.stand();
@@ -227,7 +225,7 @@ export class Motion {
       if (fresh) { this.pose.set(w); this.gap.fill(0); this.gapV.fill(0); } else this.carry(mode === 'fall' ? 26 : was === 'air' ? 20 : mode === 'seat' ? 10 : 11);
     }
     this.settle(dt, mode === 'foot' && was === 'foot');
-    this.loose(pushA, pushS, walk, s.vy, dt);
+    this.loose(pushA, pushS, walk, dt);
     this.bend(mode);
   }
 
@@ -446,17 +444,13 @@ export class Motion {
     for (const s of [0, 1]) this.free[s] = 1 - 0.6 * w[C.flat + s];
   }
 
-  /** Cloth and hair come a little after the body. */
-  private loose(pushA: number, pushS: number, walk: { vx: number; vz: number }, vy: number, dt: number): void {
+  /** Hems come a little after the body. */
+  private loose(pushA: number, pushS: number, walk: { vx: number; vz: number }, dt: number): void {
     const { speedOf, heading } = this;
     const ahead = walk.vx * sin(heading) + walk.vz * cos(heading), side = walk.vx * cos(heading) - walk.vz * sin(heading);
     const beat = speedOf[C.hy];
     this.cloth[0].step(clamp(ahead * 0.03 + pushA * 0.06 + beat * 0.12, -0.4, 0.45), dt);
     this.cloth[1].step(clamp(-side * 0.03 - pushS * 0.06 - speedOf[C.hx] * 0.25, -0.35, 0.35), dt);
-    this.tie[0].step(clamp(pushA * 0.08 + beat * 0.2 + vy * 0.03, -0.3, 0.5), dt);
-    this.tie[1].step(clamp(-pushS * 0.07 - speedOf[C.hx] * 0.3 - speedOf[C.cw] * 0.05, -0.35, 0.35), dt);
-    this.hair[0].step(clamp(-pushA * 0.018 - beat * 0.07 - speedOf[C.np] * 0.012, -0.09, 0.09), dt);
-    this.hair[1].step(clamp(pushS * 0.018 + speedOf[C.nw] * 0.01, -0.09, 0.09), dt);
   }
 
   // --- From the row to the bones --------------------------------------------------------------------------
@@ -475,9 +469,6 @@ export class Motion {
     // Cloth hangs down whatever the hips do, except over knees.
     const sits = mode === 'seat' ? 1 : 0;
     bones[SKIRT].quaternion.copy(turn(TMP, lerp(-w[C.hp] * 0.5 + this.cloth[0].x, -0.5, sits), 0, -w[C.hr] * 0.7 + this.cloth[1].x));
-    const hang = clamp(-(w[C.hp] + w[C.cp]), -1.1, 0.02);
-    bones[TIE].quaternion.copy(turn(TMP, min(0.02, (this.lying > 0.5 ? 0 : hang) - max(0, this.tie[0].x)), 0, -(w[C.hr] + w[C.cr]) + this.tie[1].x));
-    bones[HAIR].quaternion.copy(turn(TMP, this.hair[0].x, 0, this.hair[1].x));
 
     const lying = mode === 'fall' || mode === 'rise';
     for (const s of [0, 1]) {

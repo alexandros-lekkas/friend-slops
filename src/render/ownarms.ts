@@ -50,6 +50,13 @@ function sided(m: Mould, side: number, skin?: THREE.Color, slim = false): THREE.
   return g;
 }
 
+/** The same bare hands for games with their own first-person motion. Order matches OwnArms.parts. */
+export async function castHands(key: string): Promise<THREE.BufferGeometry[]> {
+  const skin = new THREE.Color(filesOf(key)!.who.skin);
+  const { open, fist } = await fetched(key);
+  return [0, 1, 2, 3].map(i => sided(i < 2 ? open : fist ?? open, i % 2, skin, i > 1));
+}
+
 /** The skin on this character's forearms, as the finished body has it. */
 function skinOf(body: THREE.BufferGeometry): THREE.Color {
   const [bone, much, color] = [body.getAttribute('skinIndex'), body.getAttribute('skinWeight'), body.getAttribute('color')];

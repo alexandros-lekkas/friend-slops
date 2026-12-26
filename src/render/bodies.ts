@@ -70,7 +70,7 @@ export function makeBody(key: string, _fine?: number, later = false): Body {
   waiting++;
   const cast = filesOf(key);
   const shaped = cast
-    ? Promise.all([piece(cast.clothes, PEOPLE.length, later), piece(cast.head, WEARS.length, later)]).then(([clothes, head]): Record<string, Mould> => ({ body: dress(clothes, head, cast.who) }))
+    ? Promise.all([piece(cast.clothes, cast.uses, later), piece(cast.head, WEARS.length, later)]).then(([clothes, head]): Record<string, Mould> => ({ body: dress(clothes, head, cast.who) }))
     : shapes('moulds', FILES[`../people/${key}.bin`], later);
   void Promise.all([shaped, painted]).then(([m]) => {
     // Baked models split head weights across two joints. Only the Junkman needs the second for his lamp.

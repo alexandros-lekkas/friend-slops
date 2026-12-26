@@ -113,11 +113,5 @@ export class Feeling {
   }
 }
 
-/** Small on the screen a face has to say more with less: everything it does grows, `k` 0 to 1. */
-export function bold(l: Look, k: number): Look {
-  if (k <= 0) return l;
-  return { ...l, wide: 1 + (l.wide - 1) * (1 + 0.5 * k), tall: 1 + (l.tall - 1) * (1 + 0.5 * k), tilt: l.tilt * (1 + 0.25 * k), mouth: l.mouth * (1 + 0.45 * k), up: l.up * (1 + 0.8 * k), down: l.down * (1 + 0.7 * k) };
-}
-
 /** Speech, when all that is known is that somebody talks. */
 export const babble = (t: number): number => 0.25 + 0.75 * abs(sin(t * 9.1) * sin(t * 5.7 + 1));
