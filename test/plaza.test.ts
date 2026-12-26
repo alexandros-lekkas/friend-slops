@@ -31,7 +31,7 @@ it('walks straight from arrival through either gate', () => {
   for (const g of GATES) {
     const w = somebody(), [x, z] = padOf(g);
     const far = Math.hypot(x, z - ARRIVE);
-    for (let i = 0; i < 450; i++) walk(w, { ...still, x: x / far, z: (z - ARRIVE) / far }, 1 / 60);
+    for (let i = 0; i < 450 && !throughGate(w.x, w.z); i++) walk(w, { ...still, x: x / far, z: (z - ARRIVE) / far }, 1 / 60);
     expect(throughGate(w.x, w.z)).toBe(g);
   }
 });
