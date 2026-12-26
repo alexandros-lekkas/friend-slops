@@ -115,10 +115,10 @@ export const EYE = new THREE.MeshStandardMaterial({ color: '#e2e0dc', emissive: 
 EYE.onBeforeCompile = (s) => {
   s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(mix(normal, vec3(0.0, 0.3, 0.95), 0.88));');
 };
-/** Eyes for daylight: they shine by themselves no more, and are a warmer white. */
+/** Eyes for daylight: dark, so they show on every skin. In the night of a game they are white and shine. */
 export const DAY = EYE.clone();
 DAY.onBeforeCompile = EYE.onBeforeCompile;
-DAY.color.set('#f0e9dc');
+DAY.color.set('#1d1412');
 DAY.emissiveIntensity = 0;
 const GLOW = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.2, 1.0), fog: false });
 /** The Junkman's one eye, behind wire: dim, and bright only when he has seen somebody or strikes. */
