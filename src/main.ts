@@ -1,4 +1,6 @@
 import './kept';
+import type { Casino } from './games/broke-by-midnight/entrance';
+import { BROKE } from './plaza/layout';
 import type { GateGame } from './games/gate';
 import { swallowing } from './sim/meal';
 import './carry';
@@ -663,6 +665,7 @@ function picture(now: number): void {
   last = now;
   if (!loading) run(now);
   drawnAt = now;
+  if (casino && showCasino(dt)) return;
   controls.fingers?.among(!!lobby);
   const time = now / 1000;
   view.tuning = settingsBoard.isOpen;
@@ -1287,7 +1290,49 @@ const totem: GateGame<Session> = {
   end: finish,
 };
 $('start').onclick = () => { if (lobby) totem.start(lobby); };
+let casino: Casino | undefined;
+let approaching: Promise<Casino> | undefined;
+function prepareCasino(): Promise<Casino> {
+  return approaching ??= import('./games/broke-by-midnight/entrance')
+    .then(({ Casino }) => casino = new Casino(() => stage.plaza?.comeOut()))
+    .catch((err) => { approaching = undefined; throw err; });
+}
+function showCasino(dt: number): boolean {
+  const plaza = stage.plaza;
+  if (!casino) return false;
+  if (lobby && !session && plaza?.inside?.game === 'broke-by-midnight' && stage.showing === 'lobby') {
+    if (!casino.visible) {
+      stage.onPlaza = plaza.hands.on = false;
+      delete document.body.dataset.plaza;
+      document.body.dataset.inside = 'broke-by-midnight';
+      $('menu').hidden = true;
+      sound.mute(true);
+    }
+    plaza.idle();
+    casino.lobby(dt, lobby);
+    plaza.wipe.open();
+    return true;
+  }
+  if (casino.visible) {
+    casino.hide();
+    $('menu').hidden = !!session;
+    totem.sound(settings.sounds, settings.music);
+  }
+  return false;
+}
+
 stage.onFound = (plaza) => {
+  if (BROKE) {
+    const ready = plaza.ready;
+    plaza.approach = (gate) => {
+      if (gate.game === 'broke-by-midnight') void prepareCasino().catch(() => plaza.slop.say('Try again in a moment!'));
+    };
+    plaza.ready = (gate) => {
+      if (gate.game !== 'broke-by-midnight') return ready(gate);
+      plaza.approach?.(gate);
+      return !!casino;
+    };
+  }
   plaza.tell = (bytes) => lobby?.place(bytes);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
 };
@@ -1448,7 +1493,7 @@ if (invited.length === 5) {
 // What was pressed before all this was here (index.html). Not when the link has already taken them into the room.
 if (!lobby && !entering) document.getElementById(document.body.dataset.pressed ?? '')?.click();
 // For scripts, and for public/playlog.js to say what was going on.
-Object.assign(window, { game: () => ({ opening, ready, where: where(), ears: sound.health, doing: loading ? 'loading' : !playing ? 'menu' : finished ? 'results' : 'match', portrait, reactions, studio, idleInput, session, lobby, controls, view, stage, voice, reel, ending, places: PLACES, screens: duelScreens, decor: DECOR, hides: HIDING_SPOTS, locks: LOCKS, cannons: () => CANNONS, boat: BOAT, pier: PIER, land: landHeight, isle: { ROOFS, SPARE, BRIDGES, FALLS, STREAMS, ROADS, SPOTS } }) });
+Object.assign(window, { game: () => ({ casino, opening, ready, where: where(), ears: sound.health, doing: loading ? 'loading' : !playing ? 'menu' : finished ? 'results' : 'match', portrait, reactions, studio, idleInput, session, lobby, controls, view, stage, voice, reel, ending, places: PLACES, screens: duelScreens, decor: DECOR, hides: HIDING_SPOTS, locks: LOCKS, cannons: () => CANNONS, boat: BOAT, pier: PIER, land: landHeight, isle: { ROOFS, SPARE, BRIDGES, FALLS, STREAMS, ROADS, SPOTS } }) });
 requestAnimationFrame(draw);
 setTimeout(() => void warmUp().finally(() => stage.settle()), 200);
 // The copy for playing offline is the whole game: it waits until the menu and its people have come, and never gets in the way of a match that loads.
