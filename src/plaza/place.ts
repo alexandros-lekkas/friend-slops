@@ -120,6 +120,7 @@ function garden(flowers: Sway[]): THREE.Mesh {
   return swaying(parts, spots, flowers);
 }
 const TREES: [turn: number, scale: number][] = [[-0.45, 1.05], [0.45, 0.9], [1.1, 1.1], [1.32, 0.85], [2.2, 1.1], [2.5, 0.85], [2.75, 1], [-2.2, 1], [-2.46, 1.15], [-2.75, 0.85]];
+
 /** Fat clouds round about and below, and a sky from deep to pale. */
 export function clouds(): THREE.InstancedMesh {
   const puff = (seed: number) => Array.from({ length: 7 }, (_, i) => ball(1, 12).scale(1 + rand(seed + i) * 0.8, 0.8 + rand(seed + i + 9) * 0.5, 0.9).translate((i - 3) * 1.05, 0.35 * sin(i * 0.9), rand(seed + i + 20) * 1.1));

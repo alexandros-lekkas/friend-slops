@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { PEOPLE } from '../people';
 import { Emote } from '../sim/emotes';
 
-const { sin, cos, hypot, min, PI } = Math;
+const { sin, cos, hypot, min, max, PI } = Math;
 const gap = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
 const approach = (from: number, to: number, dt: number) => from + (to - from) * (1 - Math.exp(-(to > from ? 7 : 2.8) * dt));
 interface Point { x: number; z: number }
@@ -123,8 +123,10 @@ function sheet() {
   const tile = (n: number) => c.setTransform(1, 0, 0, 1, n * 128 + 64, 64);
   tile(DUST);
   for (let i = 0; i < 36; i++) wash(sin(72 * i) * 32, cos(5 * i) * 18, 19 + sin(9 * i) * 10, i % 4 ? '#ffdd9e50' : '#ffecc87d');
+  for (let i = 0; i < 80; i++) wash(sin(125 * i) * 47, cos(5 * i) * 35, 1 + i % 4, '#a2602aa0');
   tile(TUFT);
-  wash(0, 0, 60, '#293d20dc');
+  wash(0, 5, 58, '#243718e0');
+  path('M-16 -46 Q12 -58 23 -38 Q31 -22 14 26 Q-2 48 -22 31 Q-39 -24 -16 -46', '#34421c88');
   for (let i = 0; i < 16; i++) {
     c.save();
     c.translate(sin(i * 5) * 28, cos(i * 8) * 27);
@@ -192,13 +194,13 @@ class Scraps {
   }
 
   private color = new THREE.Color();
-  protected add(tile: number, x: number, y: number, z: number, w: number, h: number, yaw: number, alpha: number, flat = false, slope = 0, tint = '#ffffff') {
+  protected add(tile: number, x: number, y: number, z: number, w: number, h: number, yaw: number, alpha: number, flat = false, slope = 0, tint = '#ffffff', skew = 0) {
     if (alpha < 0.01 || this.n >= this.pos.count) return;
     const c = cos(yaw), s = sin(yaw), { r, g, b } = this.color.set(tint);
     for (let i = 0; i < 4; i++) {
-      const u = +(i === 1 || i === 2), v = +(i >= 2), across = (u - 0.5) * w, up = (v - 0.5) * h;
+      const u = +(i === 1 || i === 2), v = +(i >= 2), across = (u - 0.5) * w + (1 - v) * skew, up = (v - 0.5) * h;
       this.pos.setXYZ(this.n, x + c * across + (flat ? s * up : 0), y + (flat ? 0 : up + slope * across), z - s * across + (flat ? c * up : 0));
-      this.uv.setXY(this.n, (tile + u) / 8, v);
+      this.uv.setXY(this.n, (tile + 0.035 + u * 0.93) / 8, v);
       this.tint.setXYZW(this.n++, r, g, b, alpha);
     }
   }
@@ -227,24 +229,32 @@ export class Toys extends Scraps {
     const { site, play } = this;
     play.step(bodies, time, dt);
     for (const t of play.traces) {
-      const alpha = 1 - (time - t.born) / 2.4;
+      const alpha = 1 - ((time - t.born) / 3.2) ** 2;
       if (alpha <= 0) continue;
       const y = site.height(t.x, t.z) + 0.008;
-      this.add(TUFT, t.x, y, t.z, 0.32, 0.42, t.yaw, alpha * 0.78, true);
-      if (t.petal) this.add(PETAL, t.x + 0.09 * t.foot, y, t.z, 0.12, 0.17, t.yaw + t.foot, alpha, true);
+      this.add(TUFT, t.x, y, t.z, 0.39, 0.53, t.yaw, alpha, true);
+      if (t.petal) this.add(PETAL, t.x + 0.09 * t.foot, y, t.z, 0.19, 0.24, t.yaw + t.foot, alpha, true);
     }
     for (const b of bodies) {
       if (b.room) continue;
       const m = play.seen.get(b)!;
       const t = (time - m.landed) / 0.85;
       if (t < 1) this.dust(m.origin, t, m.double, yaw, motion);
+      if (motion && play.party > 0.01 && b.actor.p.emote === Emote.dance) {
+        const hop = (time / 1.04) % 1;
+        for (let i = 0; i < 9; i++) {
+          const a = i * 2.4 + hop * 1.7, r = 0.32 + hop * 0.95;
+          const x = b.x + sin(a) * r, z = b.z + cos(a) * r;
+          this.add(i % 4 ? PETAL : FLOWER, x, site.height(x, z) + (0.24 + i * 0.06) * sin(PI * hop), z, 0.25, 0.26, yaw, play.party * sin(PI * hop), false, 0.5 * sin(a));
+        }
+      }
       const age = (time - m.cheer) / 1.35;
       if (age < 1) {
         const rise = motion ? age : 0.42;
-        for (let i = 0; i < 8; i++) {
-          const arc = rise * 3 + i * 0.55, side = 0.68 + 0.21 * sin(arc);
-          const size = i ? 0.075 + 0.04 * sin(i) : 0.32;
-          this.add(i ? PETAL : FLOWER, b.x - cos(b.yaw) * side, b.y + 1.7 + 0.74 * rise - i * 0.083, b.z + sin(b.yaw) * side, size, size, yaw, min(1, sin(PI * age) * 2), false, sin(arc));
+        for (let i = 0; i < 6; i++) {
+          const arc = rise * 5 - i * 0.8, side = 0.53 + 0.32 * rise + 0.18 * sin(arc);
+          const size = i ? 0.16 + 0.045 * sin(i) : 0.46;
+          this.add(i ? PETAL : FLOWER, b.x - cos(b.yaw) * side, b.y + 1.65 + 1.05 * rise - i * 0.114, b.z + sin(b.yaw) * side, size, size, yaw, min(1, sin(PI * age) * 2), false, 0.27 * sin(arc));
         }
       }
     }
@@ -252,10 +262,10 @@ export class Toys extends Scraps {
     site.flowers.forEach((f, i) => {
       const k = motion && play.bloom[i] > 0.01 ? play.bloom[i] : 0;
       const a = beat + 0.38 * gap(site.floor, f);
-      f.bend(k * 0.7 * sin(a), k * (0.55 + 0.45 * cos(2 * a)), k * 0.25 * sin(i + a));
+      f.bend(k * 1.1 * sin(a), k * (0.7 + 0.5 * cos(2 * a)), k * 0.36 * sin(i + a));
       if (!k) return;
       const u = (time * 0.63 + i * 0.77) % 1;
-      this.add(PETAL, f.x + 0.45 * sin(i + u * 4), site.height(f.x, f.z) + 0.2 + u, f.z + u * 0.4, 0.125, 0.16, yaw + u * 5, k * sin(PI * u), false, sin(a));
+      this.add(PETAL, f.x + 0.45 * sin(i + u * 4), site.height(f.x, f.z) + 0.2 + u, f.z + u * 0.4, 0.21, 0.25, yaw + sin(u * 5), k * sin(PI * u), false, 0.52 * sin(a));
     });
     site.flags.forEach((f, i) => {
       const k = motion && play.flags > 0.01 ? play.flags : 0, a = beat - gap(site.floor, f) * 0.85;
@@ -264,20 +274,23 @@ export class Toys extends Scraps {
     if (motion && play.party > 0.01) for (let i = 0; i < 48; i++) {
       const u = (time * 0.39 + i * 0.41) % 1, r = site.floor.radius * (0.6 + u * 0.65);
       const x = site.floor.x + sin(i * 2.4 + u * 0.3) * r, z = site.floor.z + cos(i * 2.4 + u * 0.3) * r;
-      this.add(i % 3 ? PETAL : LEAF, x, site.height(x, z) + sin(u * PI) * 0.85, z, 0.18, 0.22, yaw + u * 5, sin(PI * u) * play.party, false, sin(i + beat));
+      this.add(i % 3 ? PETAL : LEAF, x, site.height(x, z) + sin(u * PI) * 0.85, z, 0.24, 0.26, yaw + sin(u * 5), sin(PI * u) * play.party, false, sin(i + beat));
     }
     for (const { room, a, b } of site.gates) {
       const turn = Math.atan2(a.z - b.z, b.x - a.x), span = gap(a, b);
       const height = (u: number) => a.y + (b.y - a.y) * u - 1.35 * u * (1 - u);
       const along = (u: number, tile: number, w: number, h: number, tint?: string) => {
+        const sway = motion ? (0.04 + 0.29 * play.flags) * sin(beat - 7 * u) : 0;
         const slope = (b.y - a.y - 1.35 * (1 - 2 * u)) / span;
-        this.add(tile, a.x + (b.x - a.x) * u, height(u) - (tile === CLOTH ? h / 2 : 0), a.z + (b.z - a.z) * u, w, h, turn, 1, false, slope, tint);
+        this.add(tile, a.x + (b.x - a.x) * u, height(u) - (tile === CLOTH ? h / 2 : 0), a.z + (b.z - a.z) * u, w, h, turn, 1, false, slope, tint, tile === CLOTH ? sway : 0);
       };
-      for (let i = 0; i < 16; i++) along((i + 0.5) / 16, ROPE, span / 16 + 0.008, 0.042);
+      for (let i = 0; i < 16; i++) along((i + 0.5) / 16, ROPE, span / 16 + 0.008, 0.07);
+      // A faded tie on either end catches the dance even before anyone has gone through.
+      for (const u of [0.035, 0.965]) along(u, CLOTH, 0.31, 0.48, '#af7646');
       let i = 0;
       for (const friend of bodies) if (friend.room === room) {
         const up = motion ? play.seen.get(friend)!.raised : 1;
-        along((++i - 0.25) / 8, CLOTH, span * 0.111, up * (0.78 + (motion ? 0.04 * sin(time * 2 + i) : 0)), PEOPLE[friend.actor.p.look].tint.main);
+        along(++i / 8, CLOTH, span * 0.117, up * (0.84 + (motion ? 0.04 * sin(time * 2 + i) : 0)), PEOPLE[friend.actor.p.look].tint.main);
       }
     }
     this.send();
@@ -290,11 +303,11 @@ export class Toys extends Scraps {
       const a = i * PI / 14, d = r * (1 + sin(i * 41) * 0.04);
       const x = at.x + sin(a) * d, z = at.z + cos(a) * d, y = this.site.height(x, z) + 0.012;
       const fade = (1 - t) * (0.8 + 0.2 * sin(i * 13));
-      this.add(DUST, x, y, z, r * 0.54, 0.32 + t * 0.4, a, fade, true);
+      this.add(DUST, x, y, z, max(0.45, r * 0.55), 0.42 + t * 0.28, a, fade * 0.84, true, 0, '#9e693c');
       if (motion && i % 2) {
-        const h = 0.26 + 0.18 * cos(13 * i) + t * 0.24;
-        this.add(DUST, x, y + h * 0.31, z, h * 1.35, h, yaw, fade * 0.82);
-        if (i % 3 === 1) this.add(LEAF, x, y + 0.4 * sin(t * PI), z, 0.13, 0.15, yaw + u * 4, fade, false, sin(i + u * 4));
+        const h = 0.42 + 0.22 * cos(13 * i) + t * 0.24;
+        this.add(DUST, x, y + h * 0.35, z, h * 1.28, h, yaw, fade);
+        if (i % 3 === 1) this.add(LEAF, x, y + 0.4 * sin(t * PI), z, 0.21, 0.22, yaw + sin(u * 4), fade, false, sin(i + u * 4));
       }
     }
   }
