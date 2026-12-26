@@ -1,6 +1,7 @@
 /** A marquee with a clock at midnight, between two stacks of chips. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { WORDMARK } from '../games/broke-by-midnight/ui/icons';
 import { ball, box, shape, tube } from '../render/kit';
 import { SMOOTH } from '../render/patterns';
 import { RADIUS, along, type Gate } from './layout';
@@ -23,10 +24,19 @@ export function marquee(g: Gate): THREE.Mesh {
   for (let i = 0; i < 12; i++) add(ball(0.08), red, Math.sin(i * Math.PI / 6) * 1.1, 4.75 + Math.cos(i * Math.PI / 6) * 1.1, 1.19);
   add(box(0.14, 0.95, 0.12), green, 0, 5.2, 1.2);
   add(ball(0.15), red, 0, 4.75, 1.25);
+  // Keep the name above Slop's speech bubble when a friend first arrives.
+  add(box(8.1, 2.85, 0.38), gold, 0, 7.55);
+  add(box(7.92, 2.67, 0.43), '#54152c', 0, 7.55);
   const sign = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshStandardMaterial({ vertexColors: true }));
   const [x, z] = along(g.turn, RADIUS - 3);
   sign.position.set(x, 0, z);
   sign.rotation.y = -g.turn;
   sign.castShadow = sign.receiveShadow = true;
+  const svg = WORDMARK.replace('<svg ', '<svg width="723" height="230" color="#fff1ce" ');
+  const map = new THREE.TextureLoader().load('data:image/svg+xml,' + encodeURIComponent(svg));
+  map.colorSpace = THREE.SRGBColorSpace;
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(7.1, 2.26), new THREE.MeshBasicMaterial({ map, transparent: true, fog: false }));
+  title.position.set(0, 7.55, 0.24);
+  sign.add(title);
   return sign;
 }

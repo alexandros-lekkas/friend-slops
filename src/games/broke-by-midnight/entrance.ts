@@ -267,7 +267,9 @@ export class Casino implements GateGame<TableSession> {
     if (this.intermission) return this.lobby(dt, now / 1000);
     this.results.hide();
     $('door').hidden = true;
-    if (!controls.active && !busy && !this.paused) this.pause();
+    // Chrome can grant the lock a frame after Start or after leaving a table.
+    if (!controls.active && !controls.locking && !busy && !this.paused) this.pause();
+    if (this.paused && controls.active && !controls.forced) controls.unlock();
     const talking = this.app.talking(), seat = this.reach();
     this.hud.frame(s, seat >= 0 ? (controls.touch ? '' : 'E  ') + PLACES[seat].name : '', dt, talking);
     hall.classList.toggle('seated', this.seated);
