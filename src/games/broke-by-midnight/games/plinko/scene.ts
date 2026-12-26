@@ -46,11 +46,13 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const sheet = paint(BINS.length * 160, 112, (g) => BINS.forEach((pay, i) => {
     g.fillStyle = HEAT[Math.abs(i - 5)]; g.fillRect(i * 160, 0, 160, 112);
     g.fillStyle = '#ffffff30'; g.fillRect(i * 160, 0, 160, 7);
-    g.font = `900 86px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = '#1a0a1acc'; g.strokeText(`${pay}×`, i * 160 + 80, 59, 138);
-    g.fillStyle = '#fff6e2'; g.fillText(`${pay}×`, i * 160 + 80, 59, 138);
+    g.fillStyle = '#170b16'; g.fillRect(i * 160, 0, 7, 112);
+    g.fillStyle = '#ffc48566'; g.fillRect(i * 160 + 7, 0, 4, 112);
+    g.font = `900 82px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = '#1a0a1acc'; g.strokeText(`${pay}×`, i * 160 + 85, 59, 130);
+    g.fillStyle = '#fff6e2'; g.fillText(`${pay}×`, i * 160 + 85, 59, 130);
   }));
-  const tags = labels(sheet, BINS.length, BINS.map((_, i) => ({ at: lean.clone().setPosition((i - 5) * PEG, 1.08, 0.434), w: 0.37, h: 0.31 })));
+  const tags = labels(sheet, BINS.length, BINS.map((_, i) => ({ at: lean.clone().setPosition((i - 5) * PEG, 1.08, 0.434), w: 0.376, h: 0.32 })));
   tables.add(tags, PLINKO.x, 0, PLINKO.z);
   const flat = tags.geometry.attributes.position.clone(), at = tags.geometry.attributes.position, glow = tags.geometry.attributes.color;
 

@@ -110,7 +110,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       g.fillStyle = s < 0 ? '#332147' : '#65132d'; g.beginPath(); g.roundRect(x - 0.61, 0.34, 1.22, 0.34, 0.06); g.fill();
       g.fillStyle = INK;
       for (const [by, thick] of [[0, 0.014], [0.026, 0.005]]) { g.lineWidth = thick; g.beginPath(); g.roundRect(x - 0.61 + by, 0.34 + by, 1.22 - by * 2, 0.34 - by * 2, 0.06 - by); g.stroke(); }
-      g.beginPath(); g.moveTo(x - 0.085, 0.442 + s * 0.036); g.lineTo(x + 0.085, 0.442 + s * 0.036); g.lineTo(x, 0.442 - s * 0.05); g.fill();
+      g.beginPath(); g.moveTo(x - 0.113, 0.442 + s * 0.036); g.lineTo(x + 0.113, 0.442 + s * 0.036); g.lineTo(x, 0.442 - s * 0.05); g.fill();
     }
   });
   watch(tables.cloth(moved(box(0.18), HILO.x, Z), TOP, print, 3.3, 1.82, HILO.x, Z));

@@ -14,7 +14,11 @@
 #bar #due { font-size: 16px; gap: 5px; margin-top: 1px; }
 #bar #due .icon { font-size: 18px; }
 #bar.hunted { box-shadow: 0 0 0 2px #d54131, 0 0 18px #fb5039; }
-#bar.hunted #due .icon { animation: beat 0.6s infinite alternate; }
+#bar.hunted #due .icon { position: relative; }
+:host(:not(.seated)) #bar.hunted #due .icon::after {
+  content: ''; position: absolute; inset: -6px; background: #ffba68; transform: rotate(var(--bearing, 0rad));
+  clip-path: polygon(50% 0, 66% 20%, 34% 20%);
+}
 #hud #ranks { left: max(20px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 96px); }
 #ranks li { background: linear-gradient(90deg, #210d13ed, #210d13df); padding-right: 12px; border-radius: 26px; }
 #hud #golden { left: auto; right: 16px; top: max(74px, calc(env(safe-area-inset-top) + 60px)); font-size: 15px; transform: none; }
