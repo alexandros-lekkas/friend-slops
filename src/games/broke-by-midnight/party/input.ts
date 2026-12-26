@@ -95,11 +95,15 @@ export class Controls {
 
   get active(): boolean { return this.forced || this.touching || screen.pointerLockElement === this.canvas; }
 
+  locking = false;
   async lock(): Promise<void> {
-    if (this.forced) return;
+    if (this.active || this.locking) return;
     if (this.touch) { this.touching = true; this.onLock?.(true); return; }
     // Chrome refuses for about a second after Escape.
-    try { await this.canvas.requestPointerLock(); } catch { this.onLock?.(this.active); }
+    this.locking = true;
+    try { await this.canvas.requestPointerLock(); }
+    catch { this.onLock?.(this.active); }
+    finally { this.locking = false; }
   }
   unlock(): void {
     this.down.clear();

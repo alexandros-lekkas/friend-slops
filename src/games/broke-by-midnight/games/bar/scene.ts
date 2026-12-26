@@ -126,8 +126,10 @@ export function scene(tables: Tables, [place]: number[]): Scene {
     },
     camera({ eye, target, box, x }) {
       eye.y = 1.62;
-      target.set(eye.x + (x - eye.x) * 0.5, 1.7, -HALF_Z);
-      box(target.x, 1.95, -HALF_Z + 0.4, 3.4, 1.5, 0.3);
+      eye.x += (x - eye.x) * 0.7;
+      eye.z += 0.5;
+      target.set(x - 0.5, 1.52, BAR.z - 0.75);
+      box(target.x, 1.54, target.z, 2.45, 1.64, 0.2);
     },
   };
 }

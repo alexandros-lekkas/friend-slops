@@ -1,0 +1,61 @@
+/* A brass rail above the playing area. The camera reads its lower edge. */
+#bar {
+  position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left));
+  display: flex; align-items: center; padding: 6px 16px; gap: 14px; border-radius: 20px;
+  background: linear-gradient(160deg, #462626, #1d0f15 65%) padding-box, var(--rim) border-box;
+  border: 2px solid transparent; box-shadow: inset 0 0 0 2px #1a0909, inset 0 4px 4px #ffcd8b30, 0 3px 0 #30140d, 0 6px 9px #0e020680;
+  font-variant-numeric: tabular-nums; text-align: center; text-shadow: 0 2px 2px #17050a;
+}
+#bar #top, #bar #time { position: static; transform: none; text-align: center; }
+#bar #time { display: grid; gap: 2px; padding-left: 14px; border-left: 1px solid #ba824777; }
+#bar #day { font-size: 15px; color: #e7c9a8; }
+#bar #clock { font: 900 24px/1 var(--head); }
+#bar #cash { font: 900 32px/1 var(--head); color: #ffda7c; }
+#bar #due { font-size: 16px; gap: 5px; margin-top: 1px; }
+#bar #due .icon { font-size: 18px; }
+#bar.hunted { box-shadow: 0 0 0 2px #d54131, 0 0 18px #fb5039; }
+#bar.hunted #due .icon { animation: beat 0.6s infinite alternate; }
+#hud #ranks { left: max(20px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 96px); }
+#ranks li { background: linear-gradient(90deg, #210d13ed, #210d13a3); padding-right: 12px; border-radius: 26px; }
+#hud #golden { left: auto; right: 16px; top: max(74px, calc(env(safe-area-inset-top) + 60px)); font-size: 15px; transform: none; }
+#hud #flash { position: absolute; display: grid; top: max(18px, env(safe-area-inset-top)); left: 50%; width: max-content; max-width: 40vw; translate: -50% 0; text-align: center; }
+#hud #flash div {
+  padding: 8px 18px; font: 800 17px/1.2 Nunito, sans-serif; color: #fff4e3;
+  background: linear-gradient(#3e1a20f5, #1d0b12f5); border: 1px solid #daaa63;
+  box-shadow: inset 0 0 0 2px #230e10, 0 4px 10px #0007; border-radius: 16px;
+  animation: notice 200ms ease-out; overflow-wrap: anywhere;
+}
+#hud #flash .personal { font-size: 26px; font-weight: 900; }
+#hud #flash .win { color: #ffdc7f; }
+#hud #flash .lose { color: #ffaba2; }
+#hud #flash small { display: block; color: var(--bone); font-size: 15px; line-height: 1.15; margin-top: 2px; }
+@keyframes notice { from { opacity: 0; transform: translateY(-8px) scale(0.9); } }
+@media (max-width: 760px), (max-height: 520px) {
+  #bar { padding: 5px 10px; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); border-radius: 16px; gap: 9px; }
+  #bar #time { padding-left: 9px; }
+  #bar #clock { font-size: 19px; }
+  #bar #day, #bar #due { font-size: 13px; }
+  #bar #cash { font-size: 24px; }
+  #bar #due .icon { font-size: 14px; }
+  #hud #ranks { top: calc(max(8px, env(safe-area-inset-top)) + 78px); left: max(12px, env(safe-area-inset-left)); }
+  #hud #golden { top: max(66px, calc(env(safe-area-inset-top) + 60px)); right: 10px; font-size: 13px; padding: 3px 9px; }
+  #hud #flash { top: max(72px, calc(env(safe-area-inset-top) + 66px)); left: auto; right: max(10px, env(safe-area-inset-right)); translate: none; max-width: 55vw; }
+  #hud #flash div { padding: 6px 12px; font-size: 14px; border-radius: 12px; }
+  #hud #flash .personal { font-size: 20px; }
+  #hud #flash small { font-size: 14px; }
+  #hud #golden:not([hidden]) ~ #flash { margin-top: 26px; }
+  :host(.seated) #hud :is(#bag, #ask) { display: none; }
+  :host(.seated) #hud #ranks li { padding: 0; }
+}
+@media (max-width: 640px) {
+  :host(.seated) #hud:has(#flash:not(:empty), #golden:not([hidden])) #ranks { visibility: hidden; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  :host(.seated) #hud #ranks { --step: clamp(24px, 8vh, 36px); }
+  :host(.seated) #hud #ranks .face { width: min(26px, 6vh); height: min(26px, 6vh); }
+  :host(.seated) #hud #flash, :host(.seated) #hud #golden { right: 10px; top: max(8px, env(safe-area-inset-top)); max-width: 40vw; }
+  :host(.seated) #hud #flash .personal { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud #flash div, #bar #clock, #bar.hunted #due .icon { animation: none; }
+}
