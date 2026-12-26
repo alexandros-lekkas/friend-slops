@@ -128,7 +128,7 @@ it('even for legacy looks, their face is a picture that is there', async () => {
   expect(names.filter((n) => !/%|cleanLook/.test(n))).toEqual(['voice.ts: f.look']);
 });
 
-describe('on hair that swings', () => {
+describe('flowers on hair', () => {
   beforeAll(ready);
 
   it('flowers sit where they would if the hair were part of the head', () => {
@@ -148,7 +148,7 @@ describe('on hair that swings', () => {
     expect(loose).toBeGreaterThan(1000);
   });
 
-  it('holds what is under it, and lets go when it is not worn', () => {
+  it('keeps the hair still with or without the garland', () => {
     /** How far the top and the sides of the big curls go while they run and jump. */
     const run = (dress: (person: InstanceType<typeof Person>) => void) => {
       const p = { id: 0, role: 'survivor', look: 0, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 6, yaw: 0, aim: 0, speed: 6, hp: 3, food: 0, stamina: 100, grounded: true, pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern: false } as unknown as Player;
@@ -165,10 +165,8 @@ describe('on hair that swings', () => {
     };
     const free = run(() => {});
     const held = run((q) => (q.wears = true));
-    expect(free[0]).toBeGreaterThan(0.01);
-    expect(held[0]).toBeLessThan(1e-6);
-    expect(held[1]).toBeCloseTo(free[1] / 10, 5);
-    expect(held[1]).toBeGreaterThan(0);
+    expect(free).toEqual([0, 0]);
+    expect(held).toEqual(free);
     // When they are hidden because their light is out, nothing may tell that they are there.
     expect(run((q) => { q.wears = q.dark = true; })).toEqual(free);
   });

@@ -1,4 +1,4 @@
-/** Hair swings and never flies off: whatever the pictures do, it stays near the head, comes to rest as sculpted, and is the same on every machine. */
+/** Hair stays with the head. Loose clothes settle where they were sculpted, at every frame rate. */
 import { LOOK_IDS } from '../src/people';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
@@ -39,9 +39,9 @@ function rig(key: string) {
 }
 
 describe('hair', () => {
-  it('keeps hair and hats within a few centimetres even when landing and turning', () => {
-    let most = 0;
+  it('keeps hair fixed and hats close when landing and turning', () => {
     for (const k of LOOKS) {
+      let most = 0;
       const r = rig(k);
       for (let f = 0; f < 240; f++) {
         r.root.position.set(0.3 * Math.sin(f / 9), 0.3 * Math.abs(Math.sin(f / 7)), Math.min(f, 120) * 0.1);
@@ -49,8 +49,11 @@ describe('hair', () => {
         r.hair.update(r.root, r.bones, 1 / 60, f / 60, false);
         for (const v of r.off().slice(0, 5)) most = Math.max(most, v.length());
       }
+      if (k === 'clown' || k === 'fisherman') {
+        expect(most, k).toBeGreaterThan(0);
+        expect(most, k).toBeLessThan(0.055);
+      } else expect(most, k).toBe(0);
     }
-    expect(most).toBeLessThan(0.055);
   });
 
   it('has the shape it was sculpted in when nothing moves', async () => {
@@ -106,18 +109,12 @@ describe('hair', () => {
     }
   });
 
-  it('lags behind a start, goes on at a stop, and hangs down head over heels', () => {
-    const r = rig('hermit');
+  it('lets the cords move under a still head in the plaza', () => {
+    const r = rig('plaza3');
     r.hair.update(r.root, r.bones, 1 / 60, 0, false);
     for (let f = 0; f < 6; f++) { r.root.position.z += 0.1; r.hair.update(r.root, r.bones, 1 / 60, 0, false); }
-    expect(r.off()[1].z).toBeLessThan(-0.01);
-    for (let f = 0; f < 120; f++) { r.root.position.z += 0.1; r.hair.update(r.root, r.bones, 1 / 60, 0, false); }
-    for (let f = 0; f < 6; f++) r.hair.update(r.root, r.bones, 1 / 60, 0, false);
-    expect(r.off()[0].z).toBeGreaterThan(0.007);
-    r.root.rotation.x = Math.PI;
-    for (let f = 0; f < 200; f++) r.hair.update(r.root, r.bones, 1 / 60, 0, false);
-    // Towards the top of the head, which is down now.
-    expect(r.off()[1].y).toBeGreaterThan(0.009);
+    expect(r.off().slice(0, 5).every(v => v.length() === 0)).toBe(true);
+    expect(r.far()).toBeGreaterThan(0.01);
   });
 
   it('is the same at 20 and at 144 pictures a second', () => {
@@ -163,7 +160,7 @@ describe('hair', () => {
       id, role, look: 3, status: 'up', x, y: 0, z: 0, vx: 0, vy: 0, vz: 6, yaw: 0, aim: 0, speed: 6, hp: 3, food: 0, stamina: 100, tired: false, guise: HIMSELF, emote: 0,
       grounded: true, pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern: false,
     }) as unknown as Player;
-    for (const [away, moves] of [[8, true], [40, false]] as const) {
+    for (const away of [8, 40]) {
       const [clown, friend] = [who(0, 'killer', 0), who(1, 'survivor', 1)];
       const camera = new THREE.PerspectiveCamera();
       const people = [new Person(makeBody('clown'), true), new Person(makeBody(bodyOf('3')), false)];
@@ -185,16 +182,16 @@ describe('hair', () => {
         }
       }
       expect((people[0] as unknown as { body: { key: string } }).body.key).toBe('island3');
-      for (const m of most) if (moves) expect(m).toBeGreaterThan(0.005); else expect(m).toBeLessThan(1e-6);
+      expect(most).toEqual([0, 0]);
     }
   });
 
-  it('starts at rest after a respawn', () => {
+  it('settles the clown’s hat and ruff at respawn', () => {
     const p = {
       id: 0, role: 'survivor', look: 3, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 6, yaw: 0, aim: 0, speed: 6, hp: 3, food: 0, stamina: 100, tired: false,
       grounded: true, pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern: false,
     } as unknown as Player;
-    const person = new Person(makeBody(bodyOf('3')), false);
+    const person = new Person(makeBody('clown'), true);
     const { bones } = person as unknown as { bones: THREE.Bone[] };
     const far = () => Math.max(...bones.slice(LOCK).map((b, n) => b.position.distanceTo(bones[heldBy(LOCK + n)].position)));
     let most = 0;

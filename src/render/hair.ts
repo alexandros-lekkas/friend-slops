@@ -40,8 +40,9 @@ export class Hair {
 
   constructor(key: string, private size: number) {
     const [head, chest] = stylesOf(key);
-    // A snug fit at the roots and under a hat. Keep the weight of things worn round the neck.
-    this.styles = [head && { ...head, quick: head.quick + 14, calm: 0.82, far: Math.min(0.033, head.far * 0.25), kick: 0.45, bounce: 1, sway: 1 }, chest];
+    // Hair stays with the head. The clown's hat and the point of the fisherman's hood can give a little.
+    const hat = key === 'clown' || key === 'fisherman' ? head : undefined;
+    this.styles = [hat && { ...hat, quick: hat.quick + 14, calm: 0.82, far: Math.min(0.033, hat.far * 0.25), kick: 0.45, bounce: 1, sway: 1 }, chest];
   }
 
   /** The next picture starts with everything at rest. */
