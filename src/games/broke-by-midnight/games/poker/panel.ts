@@ -86,7 +86,7 @@ export function panel(): Panel {
         }
         const status = el('div', 'status');
         body.push(status);
-        line.textContent = !p.cash ? 'All in' : h.bet ? `Bet ${money(h.bet)}` : streets[k.round - 1];
+        line.textContent = h.allIn ? 'All in' : h.bet ? `Bet ${money(h.bet)}` : streets[k.round - 1];
         ui.live.push((world) => {
           const q = world.tables[p.at], a = q.poker!, hand = a.hands[a.turn];
           const text = hand ? `${now ? 'Your turn' : nameOf(world, hand.p)} · ${Math.max(0, Math.ceil(q.until - world.clock - 1e-6))}` : '';
