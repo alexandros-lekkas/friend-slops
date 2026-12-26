@@ -2,7 +2,6 @@
  * The round place everybody stands on between two games: what is where, and how one walks about on it.
  * x goes right, z towards you as you arrive. The middle is 0, 0. No three.js, so tests can walk here too.
  */
-import { hypot } from '../sim/exact';
 import { RUN, slide, stride, TICK, type Walker } from '../sim/stride';
 export { WALK, RUN, type Walker } from '../sim/stride';
 
@@ -52,11 +51,7 @@ export function walk(w: Walker, push: Push, dt: number): void {
   // Split slow pictures so a jump keeps its height and nobody steps across a post.
   const steps = Math.max(1, Math.ceil(dt / TICK));
   const input = { mx: push.x, mz: push.z, sprint: push.run, jump: push.jump };
-  for (let i = 0; i < steps; i++) {
-    stride(w, input, dt / steps);
-    fence(w);
-  }
-  w.speed = hypot(w.vx, w.vz);
+  for (let i = 0; i < steps; i++) stride(w, input, dt / steps, fence);
 }
 
 function fence(w: Walker): void {

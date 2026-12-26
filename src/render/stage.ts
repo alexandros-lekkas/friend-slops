@@ -10,7 +10,7 @@ import { calledOff, type Player, type World } from '../sim/game';
 import { album } from '../album';
 import { PHOTO, framed, hangPhotos } from './photos';
 import { standing } from '../sheets';
-import type { Walker } from '../sim/stride';
+import { walker, type Walker } from '../sim/stride';
 import { nameAt, type Spot } from './onename';
 import { ease } from './follow';
 import { EMOTE_TIME, Emote } from '../sim/emotes';
@@ -118,8 +118,6 @@ export class Actor {
   readonly person: Person;
   readonly lamp?: THREE.Object3D;
   mood: Mood = { scared: 0 };
-  goal: At;
-  face = 0;
   speed = 1.9;
   shown = true;
   /** Still on the plaza, and not at the fire. */
@@ -130,20 +128,16 @@ export class Actor {
   private x: number;
   private z: number;
 
-  constructor(private place: Place, readonly key: string, at: At, face: number, lantern = false, private seed = Math.random() * 99) {
-    const killer = key in KILLERS;
+  constructor(private place: Place, readonly key: string, public goal: At, public face: number, lantern = false, private seed = Math.random() * 99) {
+    [this.x, this.z] = goal;
+    const killer = key in KILLERS, yaw = face + place.turn;
+    place.out(this.x, 0, this.z, this.spot);
     this.p = {
-      id: Math.floor(seed * 7), role: killer ? 'killer' : 'survivor', look: numberOf(key), status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, grounded: true, pose: 0, poseTime: 0, limp: 0,
+      id: Math.floor(seed * 7), role: killer ? 'killer' : 'survivor', look: numberOf(key), status: 'up', ...walker(this.spot.x, this.spot.z, yaw), aim: yaw, pose: 0, poseTime: 0, limp: 0,
       q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, stamina: 100, hold: 0, ledge: 0, food: 0, lantern, snared: 0, hp: 3, emote: 0, tilt: 0,
     } as unknown as Player;
     this.person = new Person(makeBody(key), killer);
     if (lantern && !killer) this.lamp = makeLantern();
-    [this.x, this.z] = at;
-    this.goal = at;
-    this.face = face;
-    this.p.yaw = this.p.aim = face + place.turn;
-    place.out(this.x, 0, this.z, this.spot);
-    Object.assign(this.p, { x: this.spot.x, z: this.spot.z });
   }
   readonly spot = new THREE.Vector3();
   enter(scene: THREE.Object3D): this {
@@ -965,7 +959,8 @@ export class Stage {
         plaza.idle();
         // The first pictures of it still come out half made.
         if (this.drawn === now && ++this.settled > 4) plaza.wipe.open();
-        this.friends.forEach((a, i) => (a.away = !plaza.here[i]));
+        const here = plaza.here;
+        this.friends.forEach((a, i) => (a.away = !here[i]));
       }
       // The camp only when there is no plaza to be had.
       else if (!this.campOnly) return false;

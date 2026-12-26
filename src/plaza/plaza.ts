@@ -120,10 +120,14 @@ export class Plaza {
     });
     const mine = this.bodies[this.me];
     if (title && mine) mine.yaw = 0;
-    this.hands.let();
     // Keys walk from the first moment. The name is written once somebody taps it.
     if (!title) (document.activeElement as HTMLElement | null)?.blur?.();
-    Object.assign(this.hands, { yaw: !title && back && mine ? mine.yaw : Math.PI, pitch: 0, turned: -9 });
+    this.face(!title && back && mine ? mine.yaw : Math.PI);
+  }
+
+  private face(yaw: number): void {
+    this.hands.let();
+    Object.assign(this.hands, { yaw, pitch: 0, turned: -9 });
     this.lastTold = '';
     this.look(0, true);
   }
@@ -224,12 +228,7 @@ export class Plaza {
     if (b === this.bodies[this.me]) room ? this.slop.hush() : this.slop.say('Welcome back!', true);
     const nth = this.bodies.indexOf(b), from = GATES[b.room - 1], place = room || !from ? arrival(nth) : outside(from, nth);
     Object.assign(b, walker(), place, { room, heard: undefined });
-    if (b === this.bodies[this.me]) {
-      this.hands.let();
-      Object.assign(this.hands, { yaw: place.yaw, pitch: 0, turned: -9 });
-      this.lastTold = '';
-      this.look(0, true);
-    }
+    if (b === this.bodies[this.me]) this.face(place.yaw);
   }
   /** While I am in a game's lobby the others still have to hear that I am. */
   idle(): void { this.share(performance.now() / 1000); }

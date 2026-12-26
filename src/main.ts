@@ -829,13 +829,14 @@ function signs(): void {
   } else if (!$('lobby').hidden) {
     // Who has not come in from the plaza yet has no place at the fire.
     const here = stage.plaza?.inside && stage.plaza.here;
-    [...$('members').children].forEach((row, i) => {
+    const rows = [...$('members').children] as HTMLElement[];
+    hangSigns(rows.map((row, i) => {
       row.classList.toggle('off', !!here && !here[i]);
       const { wish } = lobby?.who[i] ?? {};
-      if (wish) (row as HTMLElement).dataset.wish = wish;
-      else delete (row as HTMLElement).dataset.wish;
-    });
-    hangSigns(([...$('members').children] as HTMLElement[]).map((row) => (row.classList.contains('mine') ? $('self') : row)), stage.spots());
+      if (wish) row.dataset.wish = wish;
+      else delete row.dataset.wish;
+      return row.classList.contains('mine') ? $('self') : row;
+    }), stage.spots());
     naming.seen();
   } else if (!$('home').hidden) hangSigns([$('self')], stage.spots().slice(0, 1));
 }
