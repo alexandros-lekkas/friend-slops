@@ -91,7 +91,7 @@ function garden(): THREE.Mesh {
   }
   return made(parts);
 }
-const TREES: [turn: number, scale: number][] = [[-0.45, 1.05], [0.45, 0.9], [1.1, 1.1], [1.32, 0.85], [2.2, 1.1], [2.5, 0.85], [2.75, 1], [-2.2, 1], [-2.46, 1.15], [-2.75, 0.85]];
+const TREES: [turn: number, scale: number][] = [[-0.16, 1.05], [0.16, 0.9], [1.1, 1.1], [1.32, 0.85], [2.2, 1.1], [2.5, 0.85], [2.75, 1], [-2.2, 1], [-2.46, 1.15], [-2.75, 0.85]];
 
 /** Fat clouds round about and below, and a sky from deep to pale. */
 export function clouds(): THREE.InstancedMesh {
