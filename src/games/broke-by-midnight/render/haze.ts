@@ -1,0 +1,122 @@
+/** Air under the pendant lamps. A veil of smoke and a few bright drifting specks, in two draws. */
+import * as THREE from 'three';
+import { JACK, POKER, ROULETTE, SLOT_Z, TRACK } from '../sim/room';
+
+export function haze(weak: boolean) {
+  const lamps = [
+    [ROULETTE.x, 3.6, ROULETTE.z, 1.24], [JACK.x, 4.14, JACK.z - 0.4, 1.24], [POKER.x, 3.6, POKER.z - 0.4, 1.24],
+    [-4, 4.12, 5.2, 1.58], [4, 4.12, 5.2, 1.58],
+    ...[12.3, 14.4, 16.5].map((x) => [x, 2.32, -10.9, 0.46]),
+  ];
+  const root = new THREE.Group(), time = { value: 0 };
+  const beam = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.66, 1.68, 1, 16, 1, true), new THREE.ShaderMaterial({
+    uniforms: { time },
+    vertexShader: `
+      varying vec3 eye, norm, at;
+      varying float h;
+      void main() {
+        vec4 p = instanceMatrix * vec4(position, 1.);
+        at = p.xyz;
+        p = modelViewMatrix * p;
+        eye = -p.xyz; norm = normalMatrix * normal; h = uv.y;
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `
+      varying vec3 eye, norm, at;
+      varying float h;
+      uniform float time;
+      void main() {
+        float d = smoothstep(0., .87, h) * (1.-smoothstep(.88, 1., h));
+        float a = max(0., dot(normalize(norm), normalize(eye)));
+        float wisp = sin(4.*at.x + 7.*at.y + sin(3.*at.z + time*.55) + time*.4);
+        d *= a*a * smoothstep(1., 3., length(eye)) * (1. + .17*wisp);
+        gl_FragColor = vec4(1., .43, .14, .032 * d);
+        #include <colorspace_fragment>
+      }`,
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+  }), lamps.length);
+  const dots: number[] = [];
+  lamps.forEach(([x, y, z, span], i) => {
+    beam.setMatrixAt(i, new THREE.Matrix4().makeScale(span, y, span * 0.82).setPosition(x, y / 2, z));
+    for (let j = 0; j < (weak ? 13 : 32); j++) {
+      const t = i * 36 + j, a = t * 2.4, r = (t * 13 % 29) / 28;
+      dots.push(x + Math.sin(a) * r * span, y * (0.32 + (t * 31 % 53) / 85), z + Math.cos(a) * r * span);
+    }
+  });
+  const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)), new THREE.ShaderMaterial({
+    uniforms: { time },
+    vertexShader: `
+      uniform float time;
+      varying float glow;
+      void main() {
+        float seed = dot(position, vec3(24., 73., 33.));
+        float t = time * .53 + seed;
+        vec4 p = modelViewMatrix * vec4(position + vec3(.16*sin(t), .21*cos(t*.62), .1*cos(t)), 1.);
+        glow = (.44 + .34*sin(t * 2.3)) * smoothstep(.7, 2., -p.z);
+        gl_Position = projectionMatrix * p;
+        gl_PointSize = clamp((10. + 5.*sin(seed)) / -p.z, 1., 5.);
+      }`,
+    fragmentShader: `
+      varying float glow;
+      void main() {
+        gl_FragColor = vec4(1., .71, .35, glow * (1. - smoothstep(.06, .5, distance(gl_PointCoord, vec2(.5)))));
+        #include <colorspace_fragment>
+      }`,
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+  }));
+  // Small amber halos at the actual bulbs, all in one draw. No full-screen blur on the felt or clock.
+  const lights: number[] = [];
+  const halo = (x: number, y: number, z: number, size: number, power: number, chase = -1) => lights.push(x, y, z, size, power, chase);
+  for (const [x, y, z] of lamps) halo(x, y - 0.13, z, y < 3 ? 1.15 : 2.85, y < 3 ? 0.45 : 0.18);
+  for (const [x, y, z] of lamps.slice(0, 3)) {
+    for (const offset of [-0.78, -0.39, 0, 0.39, 0.78]) halo(x + offset, y - 0.04, z + 0.16, 1.26, 0.22);
+  }
+  for (const x of [-4, 4]) for (const [r, y, n] of [[1.2, 4.35, 18], [0.84, 4.1, 12], [0.48, 3.85, 8]]) {
+    for (let i = 0; i < n; i++) {
+      const a = i * Math.PI * 2 / n;
+      halo(x + r * Math.cos(a), y + 0.09, 5.2 + r * Math.sin(a), 0.59, 0.25);
+    }
+  }
+  SLOT_Z.forEach((z, i) => {
+    for (let j = -2; j <= 2; j++) halo(-16.88, 2.2 + [0.4, 0.27, 0.15][Math.abs(j)], z - j * 0.176, 0.63, 0.56, i * 6 + j + 2);
+  });
+  for (const x of [12.4, 14.55, 16.7]) for (const y of [1.13, 1.69, 2.25, 2.81]) halo(x, y, -12.9, 2.2, 0.24);
+  halo(TRACK.x, 2.12, TRACK.z, 3.8, 0.21);
+  const bulbs = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry();
+  bulbs.setIndex(quad.index);
+  bulbs.setAttribute('position', quad.attributes.position);
+  const rows = new THREE.InstancedInterleavedBuffer(new Float32Array(lights), 6);
+  bulbs.setAttribute('at', new THREE.InterleavedBufferAttribute(rows, 3, 0));
+  bulbs.setAttribute('lamp', new THREE.InterleavedBufferAttribute(rows, 3, 3));
+  bulbs.instanceCount = lights.length / 6;
+  const glow = new THREE.Mesh(bulbs, new THREE.ShaderMaterial({
+    uniforms: { time },
+    vertexShader: `
+      uniform float time;
+      attribute vec3 at, lamp;
+      varying vec2 offset;
+      varying float strength;
+      void main() {
+        vec4 p = modelViewMatrix * vec4(at, 1.);
+        p.z += .095;
+        p.xy += position.xy * lamp.x;
+        offset = position.xy * 2.;
+        strength = lamp.y * smoothstep(.5, 1.9, -p.z);
+        if (lamp.z >= 0.) strength *= .12 + .88 * pow(.5 + .5 * cos(time * 3. - lamp.z * 1.11), 4.);
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `
+      varying vec2 offset;
+      varying float strength;
+      void main() {
+        float a = max(0., 1. - length(offset));
+        gl_FragColor = vec4(1., .42, .105, a*a*a * strength);
+        #include <colorspace_fragment>
+      }`,
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+  }));
+  glow.frustumCulled = false;
+  root.add(beam, dust, glow);
+  return { root, time };
+}

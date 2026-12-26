@@ -1,7 +1,7 @@
 /** The place behind the menus: a felt table by the entrance, the crew at its rail, the casino behind them. Buttons lie on the felt (ui/menu.css). */
 import * as THREE from 'three';
 import { Kit, paint } from '../party/kit';
-import { DISPLAY } from './art';
+import { DISPLAY, nap } from './art';
 import { Crown } from './crown';
 import { BRASS, WALNUT } from './fittings';
 import { Human, LOOKS } from './people';
@@ -29,10 +29,10 @@ interface Spot { angle: number; back: number; high: number }
 /** Where each of `n` stands: the turn from the middle, how far behind the rail, and how high. */
 function places(n: number, choosing: boolean, tall: boolean): Spot[] {
   if (choosing) { const a = tall ? 0.2 : 0.235, back = tall ? 0.7 : 0.35; return [[0, 0], [-a, back], [a, back]].map(([angle, behind]) => ({ angle, back: behind, high: 0 })); }
-  const front = n <= 3 || (!tall && n === 4) ? n : Math.ceil(n / 2), gap = tall ? 0.22 : 0.26;
+  const front = n <= 3 || (!tall && n === 4) ? n : Math.ceil(n / 2), gap = tall ? 0.217 : 0.26;
   // Two rows, the second in the gaps of the first, on a step or nobody would see them.
   const off = n - front === front ? gap / 4 : 0;
-  return Array.from({ length: n }, (_, i) => i < front ? { angle: (i - (front - 1) / 2) * gap - off, back: 0, high: 0 } : { angle: (i - front - (n - front - 1) / 2) * gap + off, back: 0.95, high: 0.4 });
+  return Array.from({ length: n }, (_, i) => i < front ? { angle: (i - (front - 1) / 2) * gap - off, back: 0, high: 0 } : { angle: (i - front - (n - front - 1) / 2) * gap + off, back: 0.91, high: tall ? 0.67 : 0.49 });
 }
 /** The same after a night, by rank. */
 function ranked(n: number, tall: boolean): Spot[] {
@@ -57,8 +57,8 @@ export class Stage {
 
   constructor(scene: THREE.Scene, private weak: boolean) {
     // Turned so that the shark's tank is seen between the people.
-    this.root.position.set(0.5, 0, 12);
-    this.root.rotation.y = 0.36;
+    this.root.position.set(-2.6, 0, 12);
+
     const k = new Kit();
     // Its own cloth, painted with its light, with a thin line of brass along the rail and the light in the middle.
     const cloth = paint(1024, 1024, (g, w) => {
@@ -66,7 +66,14 @@ export class Stage {
       for (const [at, color] of [[0, '#0b4a39'], [0.5, '#0a4434'], [0.86, '#063226'], [1, '#021a14']] as const) light.addColorStop(at, color);
       g.fillStyle = light;
       g.fillRect(0, 0, w, w);
-      g.strokeStyle = '#a87c36';
+      g.strokeStyle = '#bd9846';
+      for (let i = 0; i < 96; i++) {
+        g.save(); g.translate(c, c); g.rotate(i * Math.PI / 48);
+        g.fillStyle = i % 4 ? '#b495505c' : '#cda058a8';
+        g.beginPath(); g.moveTo(0, -453); g.lineTo(4, -441); g.lineTo(0, i % 4 ? -433 : -415); g.lineTo(-4, -441); g.fill();
+        g.restore();
+      }
+      nap(g, 0.58);
       for (const [r, wide] of [[0.925, 5], [0.908, 2]]) { g.lineWidth = wide; g.beginPath(); g.arc(c, c, c * r, 0, 7); g.stroke(); }
     });
     cloth.anisotropy = 4;
@@ -75,7 +82,7 @@ export class Stage {
     top.position.y = HIGH - 0.03;
     this.root.add(top);
     const [r, y] = [FAR, HIGH - 0.025];
-    k.turned('metal', BRASS, Array.from({ length: 11 }, (_, i): [number, number] => { const a = -0.5 + (i / 10) * (Math.PI + 1); return [r + Math.cos(a) * 0.052, y + Math.sin(a) * 0.04]; }), {}, 110);
+    k.turned('metal', BRASS, Array.from({ length: 7 }, (_, i): [number, number] => { const a = -0.5 + (i / 6) * (Math.PI + 1); return [r + Math.cos(a) * 0.052, y + Math.sin(a) * 0.04]; }), {}, 72);
     k.turned('wood', WALNUT, [[1.8, 0], [1.9, 0.05], [2.45, 0.72], [FAR + 0.02, 0.86], [FAR + 0.02, HIGH - 0.04]], {}, 72);
     this.root.add(k.build());
     scene.add(this.root);
@@ -103,6 +110,7 @@ export class Stage {
     const fresh = !this.lens || !this.root.visible;
     this.root.visible = true;
     const tall = innerWidth < innerHeight, spots = (podium ? ranked(crew.length, tall) : places(crew.length, choosing, tall)).slice(0, crew.length);
+    this.root.rotation.y = tall ? -0.135 : 0.16;
     if (podium) this.steps ??= this.build();
     if (this.steps) { this.steps.visible = Boolean(podium); this.steps.position.y = tall && crew.length > 3 ? LIFT : 0; }
     // Whoever is wanted under another number stays where they are.
@@ -117,8 +125,8 @@ export class Stage {
     const widest = Math.max(...spots.map((s) => Math.abs(s.angle)), 0), aspect = innerWidth / innerHeight;
     // Whoever stands highest has to fit between the words and the rail.
     const peak = Math.max(...spots.map((s, i) => { const one = this.crew.get(crew[i].id); return (s.high + (one ? this.top(one) : 1.8) + (crew[i].crown ? 0.14 : 0) - EYE) / (BODY + s.back); }));
-    const words = podium ? (tall ? 0.27 : 0.3) : choosing ? (tall ? 0.31 : innerHeight < 520 ? 0.17 : 0.3) : tall ? 0.2 : 0.15;
-    const lens = Math.max(tall ? 0.56 : choosing ? 0.3 : 0.33, tall ? Math.tan(widest * 0.8 + 0.1) / aspect : Math.tan(widest + 0.15) / aspect, (peak + (EYE - HIGH) / FAR) / 2 / (rail - words));
+    const words = podium ? 0.085 : choosing ? (tall ? 0.31 : innerHeight < 520 ? 0.17 : 0.3) : tall ? 0.2 : 0.15;
+    const lens = Math.max(tall ? 0.545 : choosing ? 0.3 : 0.465, Math.tan(widest + (tall ? 0.119 : 0.15)) / aspect, (peak + (EYE - HIGH) / FAR) / 2 / (rail - words));
     const quick = fresh || calm.matches ? 1 : 1 - Math.exp(-5 * dt);
     this.lens += (lens - this.lens) * quick;
     this.rail += (rail - this.rail) * quick;

@@ -52,6 +52,7 @@ export class Tonight {
     column.position.z = HIGH / 2;
     this.halo.add(column);
     this.loose = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.022, 14), new THREE.MeshStandardMaterial({ roughness: 0.4, emissive: 0x2a1606 }), LOOSE);
+    this.loose.count = 0;
     this.loose.setColorAt(0, new THREE.Color());
     this.loose.frustumCulled = false;
     this.root.add(this.beam, this.envelope, this.halo, this.loose);

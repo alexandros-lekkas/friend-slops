@@ -6,10 +6,12 @@ import { LitScene } from '../../../render/light';
 import { detail, paint } from '../party/kit';
 import type { Session } from '../party/session';
 import type { Body } from '../party/types';
-import { standings, type Act, type Event, type World } from '../sim/world';
+import { DAY, standings, type Act, type Event, type World } from '../sim/world';
 import { PLACES } from '../sim/room';
 import { frameTable } from './framing';
 import * as art from './art';
+import { watch } from './watch';
+import { haze } from './haze';
 import { buildCasino } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
@@ -28,6 +30,7 @@ import { options } from '../options';
 
 interface Coin { p: THREE.Vector3; v: THREE.Vector3; r: number; life: number; color: number; size: number }
 const COINS = 420;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
   readonly scene = new LitScene(casino);
@@ -42,6 +45,8 @@ export class View {
   private effects = new Effects(this.scene);
   private tonight = new Tonight();
   private stage?: Stage;
+  private clock = watch();
+  private mist: ReturnType<typeof haze>;
   private crown = new Crown();
   private regulars: Regulars;
   private ring = { shape: new THREE.TorusGeometry(0.09, 0.02, 8, 24), paint: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6dff9a).multiplyScalar(1.8) }) };
@@ -59,12 +64,16 @@ export class View {
     detail.low = weak;
     this.tables = new Tables();
     this.scene.background = new THREE.Color(0x0a0508);
-    this.scene.add(buildCasino(weak, this.tables.list), this.tables.root, this.tables.sideRoot, this.camera);
+    this.mist = haze(weak);
+    this.clock.root.position.set(0, 3.68, 2.55);
+    this.scene.add(this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak)).root);
 
     for (const [kind, scene] of this.tables.byKind) {
       if (!scene.staff) continue;
-      const [style, x, z, yaw, y] = scene.staff;
+      const [style, centre, z, yaw, y] = scene.staff;
+      // Stand at the shoe, leaving a clear sightline to the desk from the entrance.
+      const x = kind === 'blackjack' ? centre + 0.78 : centre;
       const place = PLACES.findIndex((p) => p.kind === kind);
       const human = new Human(style, weak);
       human.root.position.set(x, y, z);
@@ -74,6 +83,7 @@ export class View {
     }
 
     this.coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.014, 12), new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.75, emissive: 0x332200 }), COINS);
+    this.coinMesh.count = 0;
     this.coinMesh.setColorAt(0, new THREE.Color());
     this.coinMesh.frustumCulled = false;
     this.scene.add(this.coinMesh);
@@ -173,7 +183,7 @@ export class View {
         one.human.live(dt, stance(w, i, pose, talking.has(i), one.human.gazes ? one.human.gaze : undefined));
         const inShot = seated && mySeat === p.at && this.tables.byKind.get(PLACES[p.at].kind)?.hide?.(pose, this.camera.position);
         // Nobody is seen from inside.
-        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < 0.6 && Math.abs(this.camera.position.y - pose.y - 1.2) < 1;
+        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < 1.05 && Math.abs(this.camera.position.y - pose.y - 1.2) < 1;
         one.human.root.visible = !mine && !inShot && !inside;
         one.tag.position.set(pose.x, pose.y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
@@ -198,12 +208,21 @@ export class View {
       for (const { human, tag, wave } of this.people.values()) human.root.visible = tag.visible = wave.visible = false;
       if (cast) (this.stage ??= new Stage(this.scene, this.weak)).frame(dt, cast, this.camera, this.mouse);
     }
+    if (!calm.matches) this.mist.time.value += dt;
+    const time = w?.clock ?? this.mist.time.value;
+    // One minute on the wall for each minute on the HUD. In the lobby it is always five to.
+    const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
+    this.clock.tick(left * 60, time);
     this.staffFrame(dt, w, session?.poses);
     this.crown.wear(w && !cast ? this.richest(w) : undefined);
     const seat = w?.players[session!.me]?.at ?? -1;
-    this.regulars.frame(dt, cast ? undefined : w, this.camera.position, (at, pose) => seat >= 0 && at === seat && !!this.tables.byKind.get(PLACES[seat].kind)?.hide?.(pose as Body, this.camera.position));
+    this.regulars.frame(dt, cast ? undefined : w, this.camera.position, (at, pose) =>
+      Math.hypot(pose.x - this.camera.position.x, pose.z - this.camera.position.z) < 1.05 ||
+      (seat >= 0 && at === seat && !!this.tables.byKind.get(PLACES[seat].kind)?.hide?.(pose as Body, this.camera.position)));
     this.bits(dt);
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+    this.tables.chairs.sort(this.camera);
     drawing.draw(scene, camera, performance.now() / 1000);
   }
 
@@ -252,7 +271,7 @@ export class View {
     const speed = place ? 0 : Math.hypot(pose.vx, pose.vz);
     this.bob += speed * dt * 2.3;
     this.lean += ((down ? 0.3 : 0) - this.lean) * (1 - Math.exp(-10 * dt));
-    const eye = down ? 0.8 : 1.6 - this.seatedness * 0.02;
+    const eye = down ? 0.8 : 1.54 + this.seatedness * 0.04;
     const want = new THREE.Vector3(pose.x, pose.y + eye + Math.cos(this.bob) ** 2 * 0.03 * Math.min(1, speed / 4), pose.z);
     const framing = place && !down ? frameTable(place, want, this.tables.byKind.get(place.kind)!.camera, this.mouse) : undefined;
     // Following on foot is exact. Sitting down and falling glide.
@@ -269,8 +288,8 @@ export class View {
     if (this.shake && options.shake) { cam.rotateX((Math.random() - 0.5) * 0.09 * this.shake); cam.rotateZ((Math.random() - 0.5) * 0.12 * this.shake); }
     const tall = innerWidth < innerHeight;
     const blend = 1 - Math.exp(-12 * dt);
-    cam.fov += ((framing?.fov ?? (tall ? 88 : 74) * options.wide) + Math.max(0, speed - 5) * 1.6 - cam.fov) * blend;
-    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy), blend);
+    cam.fov += ((framing?.fov ?? (tall ? 96 : 74) * options.wide) + Math.max(0, speed - 5) * 1.6 - cam.fov) * blend;
+    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy ?? (tall && !down ? innerHeight * 0.047 : 0)), blend);
     if (this.offset.lengthSq() > 1) cam.setViewOffset(innerWidth, innerHeight, this.offset.x, this.offset.y, innerWidth, innerHeight);
     else if (cam.view) cam.clearViewOffset();
   }
