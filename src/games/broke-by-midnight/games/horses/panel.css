@@ -13,3 +13,8 @@
   .runners { gap: 2px; width: 300px; }
   #panel[data-kind=horses] .runner { padding: 2px 12px; min-height: 34px; }
 }
+#panel .runner { min-height: 44px; padding-block: 4px; border-left-width: 12px; box-shadow: inset 0 1px 0 #fbc28938, 0 2px 3px #160605; }
+#panel .runner.backed:not(.lost, .won) { opacity: 1; background: #663626; box-shadow: inset 0 0 0 2px #f4c578; }
+#panel .runner em { position: static; margin-left: auto; font-size: 14px; }
+.runner.backed .friends { margin-left: 0; }
+@media (max-height: 520px) { #panel[data-kind=horses] .runner { min-height: 38px; } }

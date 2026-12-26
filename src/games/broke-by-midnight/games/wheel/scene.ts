@@ -119,6 +119,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       k.box('metal', BRASS, 0.2, 0.13, 0.22, { y: HIGH + 1.68, z: 0 }, 0.03);
       k.box('metal', BRASS, 0.13, 0.1, 0.14, { y: HIGH + 1.44, z: 0.09 }, 0.03);
     },
+    hide(pose, eye) { return Math.abs(pose.x - eye.x) < 1.35; },
     camera({ x, z, eye, box }) {
       eye.set(x + (eye.x - x) * 0.2, 2, z + 3.6);
       box(x, 2.1, z, 2.7, 3.2, 0.16);

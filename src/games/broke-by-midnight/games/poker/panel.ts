@@ -54,11 +54,12 @@ export function panel(): Panel {
   function news(w: World, s: number, me: number): [words: string, tone: string] {
     const t = w.tables[s], k = t.poker, h = k?.hands.find((q) => q.p === me), time = Math.max(0, Math.ceil(t.until - w.clock));
     if (w.phase !== 'day' && w.phase !== 'lobby' && !k?.hands.length) return ['Closed', ''];
-    if (!k?.hands.length) return [k?.in.includes(me) ? 'Waiting for the others' : '', ''];
+    if (!k?.hands.length) return [k?.in.includes(me) ? 'Waiting for the others' : 'Five-card draw', ''];
     if (k.round === 5) {
       const net = h ? h.won! - h.all : 0, best = k.hands.reduce((a, b) => (b.won! > a.won! ? b : a));
       return h?.won ? [signed(net), net > 0 ? 'win' : ''] : [`${nameOf(w, best.p)} wins ${money(best.won!)}`, ''];
     }
+    if (k.round === 4) return ['Showdown', ''];
     if (k.round === 2) return h && !h.out && h.drew === undefined ? [`Tap cards to swap · ${time}`, ''] : ['New cards', ''];
     const now = k.hands[k.turn];
     return now ? (now.p === me ? [`Your turn · ${time}`, 'win'] : [`${nameOf(w, now.p)}’s turn`, '']) : ['', ''];
