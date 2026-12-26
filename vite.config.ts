@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, globSync, readFileSync, writeFileSync } from 'node:fs';
 import { addons } from 'three-speedrun/vite';
 import { defineConfig, type Plugin } from 'vite';
+import { packs, roomVersion } from './tools/packs.mjs';
 import { lean } from './tools/lean.mjs';
 import { lighten } from './tools/lighten.mjs';
 
@@ -23,18 +24,28 @@ const rootIcon: Plugin = {
 const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png)$|^art\/(share\.jpg|icon-(192|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
+const imports = new Map<string, string[]>();
 const offlineFiles: Plugin = {
   name: 'offline-files',
+  generateBundle(_, bundle) {
+    imports.clear();
+    for (const chunk of Object.values(bundle)) if (chunk.type === 'chunk') {
+      imports.set(chunk.fileName, [...chunk.imports, ...chunk.viteMetadata?.importedCss ?? []]);
+    }
+  },
   apply: 'build',
   closeBundle() {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
     const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'index.html' && !UNUSED.test(f)).sort();
-    const hash = createHash('sha256');
-    for (const f of [...files, 'index.html']) hash.update(readFileSync(`${out}/${f}`));
+    const { groups, versions, sizes } = packs(['index.html', ...files], imports, (name: string) => readFileSync(`${out}/${name}`));
+    console.log('Offline bytes (Brotli 4)', sizes);
     const worker = readFileSync('public/sw.js', 'utf8')
-      .replace("'BUILD'", JSON.stringify(hash.digest('hex').slice(0, 12)))
-      .replace("['/']", JSON.stringify(['/', ...files.map((f) => `/${f}`)]));
+      .replace("'BUILD'", JSON.stringify(versions.page))
+      .replace("['/']", JSON.stringify(groups.page))
+      .replace('const PACKS = {};', 'const PACKS = ' + JSON.stringify(Object.fromEntries(
+        Object.keys(groups).filter((name) => name !== 'page').map((name) => [name, { version: versions[name], files: groups[name] }])
+      )) + ';');
     writeFileSync(`${out}/sw.js`, worker);
   },
 };
@@ -92,10 +103,10 @@ const earlyFiles: Plugin = {
   transformIndexHtml: {
     order: 'post',
     handler(_html, { bundle }) {
-      const first = new Set(['totem.bin', 'plaza.bin', 'person0.bin', 'person2.bin', 'person3.bin']);
+      const first = new Set(['totem.bin', 'plaza.bin', 'person0.bin']);
       const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => first.has(n))).map((f) => f.fileName).sort();
       // Asked for by the page itself and picked up in shapes.ts. Safari does not find what a preload link has fetched, and fetches it again.
-      const children = `window.fetch&&(window.early={},${JSON.stringify(names.map((name) => `/${name}`))}.forEach(function(f){early[f]=fetch(f,{priority:'low'}).catch(function(){})}))`;
+      const children = `!location.hash&&!location.search.includes('resume=')&&window.fetch&&(window.early={},${JSON.stringify(names.map((name) => `/${name}`))}.forEach(function(f){early[f]=fetch(f,{priority:'low'}).catch(function(){})}))`;
       return [{ tag: 'script', children, injectTo: 'body' as const }];
     },
   },
@@ -126,7 +137,7 @@ const rightTime: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [place, policy, rootIcon, rightTime, physicsFile, lightFiles, earlyFiles, offlineFiles],
+  plugins: [roomVersion(), place, policy, rootIcon, rightTime, physicsFile, lightFiles, earlyFiles, offlineFiles],
   // It starts workers by an address next to its own files, which moving them in advance would lose. What it takes from three is prepared with ours, or there would be two.
   optimizeDeps: { exclude: ['three-speedrun'], include: ['three', ...addons()] },
   worker: { format: 'es', plugins: () => [physicsFile] },

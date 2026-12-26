@@ -2,6 +2,33 @@
 // The build fills in the version and the file list (see vite.config.ts).
 const CACHE = `hungry-totem-${'BUILD'}`;
 const FILES = ['/'];
+const PACKS = {};
+const packName = (id) => 'slops/' + id + '/' + PACKS[id].version;
+const saving = new Map();
+// Two low-priority transfers at a time. Share an in-flight request with a real
+// visit, including the first visit before the worker took control.
+const pending = new Map();
+async function get(cache, path) {
+  const saved = await cache.match(path);
+  if (saved) return saved;
+  if (!pending.has(path)) pending.set(path, (async () => {
+    const file = (path.startsWith('/assets/') && await caches.match(path))
+      || await fetch(path, { cache: path.startsWith('/assets/') ? 'force-cache' : 'default', priority: 'low' });
+    if (file.ok) await cache.put(path, file.clone()).catch(() => undefined);
+    return file;
+  })().finally(() => pending.delete(path)));
+  return (await pending.get(path)).clone();
+}
+async function fill(id) {
+  const cache = await caches.open(packName(id));
+  const files = PACKS[id].files.values();
+  const next = async () => { for (const path of files) await get(cache, path); };
+  await Promise.all([next(), next()]);
+}
+function keep(id) {
+  if (!saving.has(id)) saving.set(id, fill(id).finally(() => saving.delete(id)));
+  return saving.get(id);
+}
 // The photograph behind the menu. There are many, and a device shows one: only that one is kept.
 const PHOTO = /^\/art\/home-[a-z]+-\d+\.webp$/;
 const pathOf = (request) => new URL(request.url).pathname;
@@ -22,7 +49,14 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  const [last, ...older] = (await caches.keys()).filter((name) => name !== CACHE).reverse();
+  const keys = await caches.keys();
+  const [last, ...older] = keys.filter((name) => name.startsWith('hungry-totem-') && name !== CACHE).reverse();
+  // A release of one game never evicts another. Keep the previous generation
+  // of each for an open room and the one-use resume page below.
+  for (const id of Object.keys(PACKS)) {
+    const old = keys.filter((name) => name.startsWith('slops/' + id + '/') && name !== packName(id));
+    for (const name of old.slice(0, -1)) await caches.delete(name);
+  }
   for (const name of older) await caches.delete(name);
   // A page of the version before may be open still. It may ask for more of its code, which the server no longer has.
   const before = last && await caches.open(last);
@@ -32,6 +66,11 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 })()));
 // The first page came before this worker and says which photograph it shows. The browser has it already: nothing is downloaded.
 self.addEventListener('message', (e) => {
+  const id = e.data?.game;
+  if (Object.hasOwn(PACKS, id)) {
+    e.waitUntil(keep(id).catch(() => undefined));
+    return;
+  }
   const path = e.data?.photo;
   if (PHOTO.test(path)) e.waitUntil(fetch(path, { cache: 'only-if-cached', mode: 'same-origin' }).then((file) => file.ok && keepPhoto(path, file)).catch(() => undefined));
   // Everybody has their own pictures on the wheel of emotes. Kept are those of who you are, and of the killer you were last.
@@ -58,6 +97,8 @@ self.addEventListener('fetch', (e) => {
         return match;
       }
     }
+    const id = Object.keys(PACKS).find((name) => PACKS[name].files.includes(url.pathname));
+    if (id) return get(await caches.open(packName(id)), url.pathname);
     const as = { ignoreSearch: true, ignoreVary: true };
     const saved = await (await caches.open(CACHE)).match(e.request, as) ?? await caches.match(e.request, as);
     // Built files have a hash in their name, so a saved copy is never out of date.
