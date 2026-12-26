@@ -4,13 +4,14 @@ import { settings } from '../settings';
 import { Fit } from './fit';
 import { LIFT } from './lift';
 import type { LitScene } from './light';
+import { sunlight } from './mist';
 import type { Particles } from './particles';
 import { Post, type Air, type Glow } from './post';
 import { PHONE, PLAIN, ULTRA, quality } from './quality';
 import { SMOOTHED, onScreen } from './smooth';
 import { warm } from './warm';
 
-type Picture = Partial<Omit<Air, 'mist' | 'time' | 'fine'>> & {
+type Picture = Partial<Omit<Air, 'mist' | 'time' | 'fine' | 'direction' | 'glow'>> & {
   bright?: number; glows?: Glow[]; fresh?: boolean; every?: number;
   /** A reflection, soft particles or walls that the camera can look through. */
   water?: THREE.Object3D; dots?: Particles; paint?: () => void;
@@ -96,6 +97,7 @@ export class Drawing {
     const read = o.dots && this.previous === scene && post && post.scene.samples > 0 && !r.extensions.has('WEBGL_multisampled_render_to_texture');
     if (this.previous !== scene || !moon.shadow.map) this.beat = 0;
     this.previous = undefined;
+    sunlight.value.set(scene.sunlight);
     r.info.reset();
     r.toneMappingExposure = mood.exposure * (o.bright ?? 1) * 1.3 ** settings.light;
     shadowMap.autoUpdate = !!o.fresh || this.beat++ % Math.max(o.every ?? 1, quality.now.every) === 0;
@@ -110,8 +112,8 @@ export class Drawing {
       if (o.water) LIFT.mirror?.(r, scene, camera, o.water, post.scene);
       r.setRenderTarget(post.scene);
       paint();
-      const { dread = 0, ghost = 0, red = 0, hunter = nobody, walls, part, camp = true, clear } = o;
-      post.draw(camera, moon, o.glows ?? [], { mist: fog.color, time, fine: quality.now.fine, dread, ghost, red, hunter, walls, part, camp, clear });
+      const { dread = 0, ghost = 0, red = 0, hunter = nobody, walls, part, camp = true } = o;
+      post.draw(camera, moon, o.glows ?? [], { mist: fog.color, time, fine: quality.now.fine, dread, ghost, red, hunter, walls, part, camp, direction: scene.direction, glow: mood.glow });
       if (read) o.dots?.smoke(r, camera, dread, ghost);
       this.previous = scene;
     } finally {

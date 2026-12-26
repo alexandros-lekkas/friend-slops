@@ -1,6 +1,6 @@
 /** How surfaces look up close. */
 import * as THREE from 'three';
-import { MIST_AT, MOON_WAY } from './mist';
+import { MIST_AT } from './mist';
 import { LIFT } from './lift';
 import { PLAIN } from './quality';
 import { CHEAP, GRAINS } from './thrift';
@@ -460,6 +460,7 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
               }
             }
             else if (worn < 7.5) { c = tile(8, 0.62, side, pdx, pdy); c *= c * 0.6 + 0.4; }
+            else if (worn < 8.5) c = tile(1, 0.32, side, pdx, pdy);
             else if (worn < 9.5) c = tile(6, 0.55, side, pdx, pdy);
             else if (worn < 11.5) { c = tile(5, 0.3, side, pdx, pdy); mossy = 0.8; }
             else if (worn < 12.5) { c = tile(9, 0.8, side, pdx, pdy); }
@@ -627,7 +628,7 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
             const vec3 LEAF_FILL = vec3(0.09, 0.145, 0.168);
           #endif
           outgoingLight += night() * diffuseColor.rgb * mix(vec3(0.04, 0.055, 0.08) * (1.0 + 1.2 * stony), LEAF_FILL, leafy) * (0.72 + 0.4 * vUp);
-          outgoingLight += night() * diffuseColor.rgb * pow(fogColor, vec3(2.2)) * mix(1.5 - 0.9 * vUp, 7.0, leafy);
+          outgoingLight += night() * diffuseColor.rgb * sunlight.w * pow(fogColor, vec3(2.2)) * mix(1.5 - 0.9 * vUp, 7.0, leafy);
           vec3 toFire = hearth.xyz - cameraPosition - vFogWay;
           float fireFar = length(toFire);
           if (fireFar < 21.0) {
@@ -652,7 +653,7 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
                 outgoingLight += skin * (0.25 + glance) * vec3(0.022, 0.03, 0.041);
               #else
               const float STREAK = 0.16;
-              float disc = max(dot(back, vec3(${MOON_WAY.toArray().map((v) => v.toFixed(4)).join(', ')})), 0.0);
+              float disc = max(dot(back, sunlight.xyz), 0.0);
               // Trees stand in it too, so the sky shows only in torn pieces.
               float gaps = smoothstep(0.4, 0.66, noise3(vec3(vRest.xz * 0.55 + back.xz * 1.6, 40.0)));
               outgoingLight += skin * (0.25 + glance) * (vec3(0.034, 0.043, 0.056) * (0.25 + 1.0 * gaps) + fogColor * (0.25 * pow(disc, 5.0) + 8.0 * pow(disc, 60.0) + 60.0 * pow(disc, 900.0)));

@@ -5,8 +5,7 @@ import type { DecorKind } from '../sim/island';
 import { ball, box, rand, shape, solid, surface, tube } from '../render/kit';
 import { shapeOf } from '../render/land';
 import { SCENERY, makeTotem, type Totem } from '../render/models';
-import { MOSSY, SMOOTH } from '../render/patterns';
-import { PLAIN } from '../render/surface';
+import { GROUND, MOSSY, WORN, WOOD_Z } from '../render/patterns';
 import { draws, shades, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
 import { FLOOR, GATES, PAD, RADIUS, along, padOf, type Gate } from './layout';
@@ -15,28 +14,26 @@ const { sin, cos, PI, hypot, max, round } = Math;
 type Spot = [x: number, z: number, scale: number, turn: number];
 type Geo = THREE.BufferGeometry;
 
-/** Painted wood and smooth plastic, as clean as from the box. */
-const toy = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide });
 const made = (parts: Geo[], shadow = true): THREE.Mesh => {
-  const mesh = new THREE.Mesh(mergeGeometries(parts)!, toy);
+  const mesh = new THREE.Mesh(mergeGeometries(parts)!, surface);
   mesh.castShadow = shadow;
   mesh.receiveShadow = true;
   return mesh;
 };
-const part = (g: Geo, color: THREE.ColorRepresentation, at?: [number, number, number], turn?: [number, number, number], size?: [number, number, number] | number) => shape(g, color, SMOOTH, { at, turn, size });
+const part = (g: Geo, color: THREE.ColorRepresentation, at?: [number, number, number], turn?: [number, number, number], size?: [number, number, number] | number) => shape(g, color, WORN, { at, turn, size });
 
 const [CREAM, NAVY, GOLD, WHITE, RED] = ['#fff1d0', '#25356e', '#f6bd3a', '#ffffff', '#e8453c'];
 
 /** A slice of a ring lying flat. */
-const slice = (inner: number, outer: number, color: string, y: number, from = 0, wide = PI * 2) =>
-  part(new THREE.RingGeometry(inner, outer, max(2, round(wide * 16)), 1, from, wide).rotateX(-PI / 2), color, [0, y, 0]);
+const slice = (inner: number, outer: number, color: string, y: number, from = 0, wide = PI * 2, pattern = WORN) =>
+  shape(new THREE.RingGeometry(inner, outer, max(2, round(wide * 16)), 1, from, wide).rotateX(-PI / 2), color, pattern, { at: [0, y, 0] });
 /** Something flat with an outline of its own, as thick as `h`. x to the right, the other to where one walks. */
 const slab = (points: [number, number][], h: number, color: string) => {
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth: h, bevelEnabled: false });
-  return part(g.rotateX(-PI / 2), color);
+  return shape(g.rotateX(-PI / 2), color, WOOD_Z);
 };
 
-/** The round floor, the lawns in two greens, and a coloured way with teeth to each gate. */
+/** The round floor, the grass, and a coloured way with teeth to each gate. */
 function* floor(): Generator<THREE.Mesh> {
   const rim = RADIUS + 1.5;
   const parts: Geo[] = [
@@ -47,12 +44,7 @@ function* floor(): Generator<THREE.Mesh> {
   for (let i = 0; i < 12; i++) parts.push(slice(0, FLOOR - 0.9, i % 2 ? '#ffd98a' : '#ffb45e', 0.01, (i / 12) * PI * 2, PI / 12));
   for (let i = 0; i < 40; i++) parts.push(part(tube(0.13, 0.13, 0.03, 10), GOLD, [sin((i / 40) * PI * 2) * (FLOOR + 0.55), 0.01, cos((i / 40) * PI * 2) * (FLOOR + 0.55)]));
   yield made(parts, false);
-  const lawn: Geo[] = [], [inner, outer] = [FLOOR + 1.35, RADIUS - 0.75];
-  for (let r = 0; r < 7; r++) for (let a = 0; a < 48; a++) {
-    const [r0, r1] = [0, 1].map((n) => inner + ((r + n) / 7) * (outer - inner));
-    lawn.push(slice(r0, r1, (r + a) % 2 ? '#58c03c' : '#6bd04b', 0, (a / 48) * PI * 2, PI / 24));
-  }
-  yield made(lawn, false);
+  yield made([slice(FLOOR + 1.35, RADIUS - 0.75, '#617b40', 0, 0, PI * 2, GROUND)], false);
   // Scallops round the edge, over a belly in stripes: from the side one sees that it floats.
   const edge: Geo[] = [];
   for (let i = 0; i < 48; i++) edge.push(part(new THREE.CylinderGeometry(1.36, 1.36, 0.7, 14), i % 2 ? '#3f8fe0' : RED, [sin((i / 48) * PI * 2) * rim, -0.4, cos((i / 48) * PI * 2) * rim]));
@@ -92,40 +84,6 @@ function garden(): THREE.Mesh {
   return made(parts);
 }
 const TREES: [turn: number, scale: number][] = [[-0.45, 1.05], [0.45, 0.9], [1.1, 1.1], [1.32, 0.85], [2.2, 1.1], [2.5, 0.85], [2.75, 1], [-2.2, 1], [-2.46, 1.15], [-2.75, 0.85]];
-
-/** Fat clouds round about and below, and a sky from deep to pale. */
-export function clouds(): THREE.InstancedMesh {
-  const puff = (seed: number) => Array.from({ length: 7 }, (_, i) => ball(1, 12).scale(1 + rand(seed + i) * 0.8, 0.8 + rand(seed + i + 9) * 0.5, 0.9).translate((i - 3) * 1.05, 0.35 * sin(i * 0.9), rand(seed + i + 20) * 1.1));
-  const mesh = new THREE.InstancedMesh(mergeGeometries(puff(3))!, new THREE.MeshStandardMaterial({ color: WHITE, roughness: 1, emissive: '#bfe4ff', emissiveIntensity: 0.35, fog: false }), PLAIN ? 22 : 40);
-  const m = new THREE.Object3D();
-  for (let i = 0; i < mesh.count; i++) {
-    const a = i * 2.4, low = i % 3 !== 0, r = low ? 30 + rand(i) * 55 : 58 + rand(i) * 40;
-    m.position.set(sin(a) * r, low ? -6 - rand(i + 40) * 9 : 9 + rand(i + 40) * 24, cos(a) * r);
-    m.rotation.y = rand(i + 70) * 6;
-    m.scale.setScalar((low ? 2.4 : 1.7) * (0.8 + rand(i + 90)));
-    m.updateMatrix();
-    mesh.setMatrixAt(i, m.matrix);
-  }
-  mesh.frustumCulled = false;
-  return mesh;
-}
-export function heaven(): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    vertexShader: 'varying vec3 way; void main() { way = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 way; void main() {
-      float y = normalize(way).y;
-      vec3 c = mix(vec3(0.42, 0.80, 0.95), vec3(0.035, 0.24, 0.80), smoothstep(-0.02, 0.62, y));
-      c = mix(c, vec3(0.62, 0.89, 0.97), smoothstep(0.06, -0.35, y));
-      gl_FragColor = vec4(c * 0.62, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`,
-  }));
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -1;
-  return mesh;
-}
 
 /** All of one kind from a game's own scenery, drawn in one go. */
 function crowd(kind: DecorKind, list: Spot[]): THREE.InstancedMesh {
@@ -207,10 +165,8 @@ export async function build(): Promise<Built> {
     root.add(mesh);
     await breathe();
   }
-  for (const make of [garden, clouds]) {
-    root.add(make());
-    await breathe();
-  }
+  root.add(garden());
+  await breathe();
   const pads: Pad[] = [], fires: Built['fires'] = [], torches: Spot[] = [];
   let totem!: Totem;
   for (const g of GATES) {

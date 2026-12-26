@@ -20,7 +20,8 @@ import { Hands } from './hands';
 import { GATES, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { Wipe } from './wipe';
-import { build, heaven, type Built } from './place';
+import { makeSky } from '../render/sky';
+import { build, type Built } from './place';
 
 export interface Friend { look: number; name: string; peer?: string }
 export interface Spot { x: number; y: number; feet: number; id: number; /** Behind the camera, or too far to read. */ hidden?: boolean }
@@ -28,10 +29,9 @@ export interface Spot { x: number; y: number; feet: number; id: number; /** Behi
 const { sin, cos, exp, min, max, hypot, atan2 } = Math;
 const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
 const DEEP = new THREE.Color('#ff7a2c');
-/** From behind whoever arrives, over their left shoulder. */
 const day: Mood = {
-  direction: [-0.42, 0.78, 0.5], sun: ['#fff3dc', 3.1], sky: ['#d8efff', '#b7d59a', 1.1],
-  fog: ['#a8e2f5', 0.0002], lamps: [26, 1.5], exposure: 1.6 * 1.12,
+  direction: [-40, 45, 8], sun: ['#ffe5bb', 2.6], sky: ['#d8efff', '#b69974', 1.1],
+  fog: ['#bbd6dd', 0.0045], zenith: '#488fc2', lamps: [26, 1.5, 1], exposure: 1.12, air: 0.025, glow: 0.95,
 };
 /** Far outside every island, and away from the camp. */
 const [X, Z] = [3000, 1500];
@@ -44,7 +44,7 @@ export class Plaza {
   private scene = new LitScene(day);
   private camera = new THREE.PerspectiveCamera(60, 1, 0.1, 160);
   private place = new Place(X, Z, 0);
-  private sky = heaven();
+  private sky = makeSky(this.scene.direction, day.zenith);
   private glare: Glow[] = [];
   private fires?: Fires;
   private built?: Built;
@@ -325,16 +325,12 @@ export class Plaza {
     this.scene.aim(centre.x, centre.y, centre.z);
     const hungry = GATES[0], [px, pz] = padOf(hungry);
     const [mx, mz] = along(hungry.turn, RADIUS - 1.6);
-    const list: { at: THREE.Vector3; power: number; color: THREE.Color }[] = [
-      { at: place.out(mx, 1.9, mz), power: 3, color: DEEP },
-    ];
-    this.scene.lights.forEach((l, i) => {
-      const s = list[i];
-      l.intensity = s ? s.power * (1 + sin(time * 11) * 0.06 + sin(time * 23) * 0.04) : 0;
-      if (!s) return;
-      l.color.copy(s.color);
-      l.position.copy(s.at);
-    });
+    const lamp = this.scene.lights[0];
+    lamp.intensity = 3 * (1 + sin(time * 11) * 0.06 + sin(time * 23) * 0.04);
+    lamp.color.copy(DEEP);
+    place.out(mx, 1.9, mz, lamp.position);
+    this.sky.material.uniforms.haze.value = this.scene.fog.color;
+    this.sky.material.uniforms.time.value = time;
     this.glare = built.fires.map((f) => { const p = place.out(f.x, f.y + 0.4, f.z); return { x: p.x, y: p.y, z: p.z, color: WARM, tight: 0.6, power: 0.004 }; });
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
 
@@ -376,7 +372,7 @@ export class Plaza {
     this.light(time);
     this.shadeUnder();
     this.view.redress(scene, camera, this.view.tuning);
-    this.view.draw(scene, camera, time, { glows: this.glare, clear: true });
+    this.view.draw(scene, camera, time, { glows: this.glare });
   }
 
   /** Where names hang, in CSS pixels, in the order of the list. */

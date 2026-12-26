@@ -15,7 +15,10 @@ export interface Mood {
   fog: [color: Color, density: number];
   exposure: number;
   direction?: [number, number, number];
-  lamps?: [reach: number, decay: number];
+  lamps?: [reach: number, decay: number, count?: number];
+  air?: number;
+  glow?: number;
+  zenith?: Color;
 }
 
 export const NIGHT = new THREE.Color('#324660').multiplyScalar(0.68 / 1.6);
@@ -28,10 +31,12 @@ export class LitScene extends THREE.Scene {
   override fog: THREE.FogExp2;
   readonly lights: THREE.PointLight[] = [];
   readonly direction: THREE.Vector3;
+  readonly sunlight: number[];
 
   constructor(readonly mood: Mood) {
     super();
     this.direction = mood.direction ? new THREE.Vector3(...mood.direction).normalize() : MOON_WAY;
+    this.sunlight = [...this.direction.toArray().map((v) => +v.toFixed(4)), mood.air ?? 1];
     this.fog = new THREE.FogExp2(...mood.fog);
     this.ambient = new THREE.HemisphereLight(...mood.sky);
     const moon = this.moon = new THREE.DirectionalLight(...mood.sun);
@@ -42,7 +47,10 @@ export class LitScene extends THREE.Scene {
     Object.assign(moon.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120 });
     this.aim(0, 0, 0);
     // Keep the number of lamps fixed, even when some go out, so the shaders stay the same.
-    if (mood.lamps) for (let i = 0; i < (PLAIN ? 3 : 6); i++) this.lights.push(new THREE.PointLight(WARM, 0, ...mood.lamps));
+    if (mood.lamps) {
+      const [reach, decay, count = PLAIN ? 3 : 6] = mood.lamps;
+      for (let i = 0; i < count; i++) this.lights.push(new THREE.PointLight(WARM, 0, reach, decay));
+    }
     this.add(this.ambient, moon, moon.target, ...this.lights);
   }
 

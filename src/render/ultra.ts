@@ -7,10 +7,9 @@ import type * as THREE from 'three';
 import type { Air, Post as Picture } from './post';
 import type { Tools } from './tools';
 
-export default function ultra({ THREE, LIFT, MIST, MOON_WAY, Post, pass, quality, landHeight }: Tools): void {
+export default function ultra({ THREE, LIFT, MIST, Post, pass, quality, landHeight }: Tools): void {
 const HDR = { type: THREE.HalfFloatType, depthBuffer: false } as const;
 const THRIFTY = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, depthBuffer: false } as const;
-const way3 = `vec3(${MOON_WAY.toArray().map((v) => v.toFixed(4)).join(', ')})`;
 /** Switches, for measuring what each thing costs and shows. */
 const ON = { shafts: 1, shade: 1, bloom: 1, lamps: 1, kick: 1, leaves: 1, moon: 1, sea: 1 };
 /** How much of each, for trying in a running page. */
@@ -258,7 +257,7 @@ const AIR = `
     float reachAll = min(z * stretch, 34.0 + 5.0 * max(eye.y - 6.0, 0.0));
     float before = 0.6;
     const float STEPS = 20.0;
-    for (float i = 0.0; i < STEPS; i++) {
+    for (float i = 0.0; i < STEPS && sunlight.w > 0.0; i++) {
       float t1 = 0.6 + pow((i + 1.0) / STEPS, 1.5) * (reachAll - 0.6);
       float t = mix(before, t1, speck);
       float dt = max(t1 - before, 0.0);
@@ -279,13 +278,13 @@ const AIR = `
       float inside = smoothstep(-0.5, -0.38, -max(edgeward.x, edgeward.y));
       float sun = inside > 0.0 && s.z < 1.0 ? inside * texture(shade, vec3(s.xy, s.z - 0.002)) : 0.0;
       float left = exp(-veil);
-      veil += thick * dt;
+      veil += thick * dt * sunlight.w;
       float catches = left * dt * exp(-max(up, 0.0) / 7.0) * (0.25 + 0.9 * puff + 0.9 * wisp * wisp) * exp(-t * 0.03) * smoothstep(1.0, 6.0, t);
       beam += catches * sun;
       could += catches * inside;
     }
     float past = exp(-veil);
-    float toward = dot(way, ${way3});
+    float toward = dot(way, sunlight.xyz);
     // Mist throws light onwards: brightest towards the moon, and still there from the side.
     const float g = 0.55;
     float onward = (1.0 - g) * (1.0 - g) / (1.0 + g * g - 2.0 * g * toward);
@@ -347,9 +346,9 @@ class Ultra extends Post {
       sum /= all;
       gl_FragColor = vec4(c * sum.a + sum.rgb, 1.0);
     }`);
-  private less = pass({ from: { value: null }, px: { value: new THREE.Vector2() }, veil: { value: 1 } }, `uniform sampler2D from; uniform vec2 px; uniform float veil;
+  private less = pass({ from: { value: null }, px: { value: new THREE.Vector2() }, veil: { value: 1 }, over: { value: 0.42 } }, `uniform float over; uniform sampler2D from; uniform vec2 px; uniform float veil;
     // At first only what is bright, as on high, and a little of everything: the lens is never quite clean.
-    vec3 get(vec2 o) { vec3 c = min(texture2D(from, uv0 + o * px).rgb, vec3(3.0)); float m = max(c.r, max(c.g, c.b)); return veil < 1.0 ? c * (max(m - 0.42, 0.0) / (m + 0.35) + veil) : c; }
+    vec3 get(vec2 o) { vec3 c = min(texture2D(from, uv0 + o * px).rgb, vec3(3.0)); float m = max(c.r, max(c.g, c.b)); return veil < 1.0 ? c * (max(m - over, 0.0) / (m + 0.35) + veil) : c; }
     void main() { gl_FragColor = vec4(get(vec2(0.0)) * 0.5 + (get(vec2(1.0)) + get(vec2(-1.0, 1.0)) + get(vec2(1.0, -1.0)) + get(vec2(-1.0))) * 0.125, 1.0); }`);
   private more = pass({ from: { value: null }, px: { value: new THREE.Vector2() } }, `uniform sampler2D from; uniform vec2 px;
     void main() { vec2 h = px * 0.5; gl_FragColor = vec4((texture2D(from, uv0 + h).rgb + texture2D(from, uv0 - h).rgb + texture2D(from, uv0 + vec2(h.x, -h.y)).rgb + texture2D(from, uv0 + vec2(-h.x, h.y)).rgb) * 0.2125, 1.0); }`,
@@ -434,6 +433,7 @@ class Ultra extends Post {
     join.uniforms.clip.value.copy(u.clip.value);
     this.run(join, this.whole);
     let from = this.whole;
+    less.uniforms.over.value = o.glow ?? 0.42;
     for (const to of this.wide) {
       less.uniforms.from.value = from.texture;
       less.uniforms.px.value.set(1 / from.width, 1 / from.height);
