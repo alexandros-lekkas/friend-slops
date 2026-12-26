@@ -34,6 +34,7 @@ function others(e: Event & { k: 'net' }, w: World): [player: number, act: Act, d
 
 /** What an event makes somebody do, who, and how many seconds later. */
 export function deeds(e: Event, w: World): [player: number, act: Act, delay?: number][] {
+  if (e.k === 'toast') return [[e.p, 'cheer']];
   if (e.k === 'shove') return [[e.p, 'shove']];
   if (e.k === 'throw') return [[e.p, 'throw']];
   if (e.k === 'roll') return [[e.p, w.players[e.p] && PLACES[e.s].kind === 'craps' ? 'roll' : 'bet']];
