@@ -96,7 +96,7 @@ describe('the casino cast', () => {
     w.regulars = [];
     for (const p of w.players) { goTo(game, p.id, s); game.act(p.id, { k: 'again' }); }
     const poker = w.tables[s].poker!;
-    for (let i = 0; i < 600 && poker.turn < 0; i++) game.step();
+    for (let i = 0; i < 600 && (poker.turn < 0 || poker.hands[poker.turn].p < 0); i++) game.step();
     const id = poker.hands[poker.turn].p, p = w.players[id];
     const actor = new Human(LOOKS[p.look]);
     const pose = stance(w, id, p, false);
