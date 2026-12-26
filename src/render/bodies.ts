@@ -6,7 +6,7 @@ import { clothesOf } from './clothes';
 import { PEOPLE, WEARS, dress, filesOf, wearing } from './cast';
 import { HAIR } from './weights';
 import { HEAD, outfitFor, type Mould } from './mould';
-import { KILLERS, type Outfit } from './outfits';
+import type { Outfit } from './outfits';
 import { shapes } from './shapes';
 import { skinned } from './skin';
 import { slim } from './thrift';
@@ -91,21 +91,5 @@ export function makeBody(key: string, _fine?: number, later = false): Body {
 /** For the model pages in tools/. */
 export const bodiesReady = () => waiting === 0;
 
-/**
- * Fetch everybody while the player is still in the menu, so matches start sooner: `first` those who stand there already,
- * then, a look at a time and after everything else, the others.
- */
-export function sculptAhead(first: readonly string[] = []): void {
-  const now = first.map((key) => makeBody(key));
-  const keys = [...PEOPLE.map((_, i) => wearing('island', i)), ...Object.keys(KILLERS)].filter((key) => !made.has(key));
-  const next = () => {
-    if (now.some((body) => !body.ready)) return void setTimeout(next, 100);
-    const key = keys.shift();
-    if (key === undefined) return;
-    now[0] = makeBody(key, undefined, true);
-    setTimeout(next, 60);
-  };
-  setTimeout(next, 300);
-}
 /** Who plays on the island, as makeBody wants them: people in their holiday clothes, or the killer. */
 export const lookKey = (p: { role: string; look: number }, killer: KillerLook) => (p.role === 'killer' ? killer : wearing('island', cleanLook(p.look)));

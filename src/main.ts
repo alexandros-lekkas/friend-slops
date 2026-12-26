@@ -1,4 +1,5 @@
 import './kept';
+import type { GateGame } from './games/gate';
 import { swallowing } from './sim/meal';
 import './carry';
 import { garland } from './garland';
@@ -7,31 +8,33 @@ import { asSeen } from './sim/gimmick';
 import { Doze } from './doze';
 import { MOVED } from './sim/bored';
 import { Sound } from './audio';
-import { Quiet } from './quiet';
-import { $, Hud } from './hud';
+import type { Quiet } from './quiet';
+import type { Hud } from './hud';
 import { Emoting } from './emotes';
 import { Controls } from './input';
 import { Lobby, cleanCode, codeReady, fillWithBots, newCode, whyOf, type Member } from './net/lobby';
-import { GuestSession, HostSession, type Session } from './net/session';
-import { Reactions } from './react';
-import { Portrait } from './render/portrait';
+import { GuestSession, HostSession, matchCode, type Session } from './games/match';
+import { Display } from './render/display';
+import { GATES, padOf } from './plaza/layout';
+import { gamesAt, keepGames, keepGame } from './games/load';
+import type { Reactions } from './react';
+import type { Portrait } from './render/portrait';
 import { lookKey } from './render/person';
-import { Hunter } from './render/hunter';
-import { Interact } from './render/interact';
-import { Aiming } from './render/aiming';
+import type { Hunter } from './render/hunter';
+import type { Interact } from './render/interact';
+import type { Aiming } from './render/aiming';
 import { pocketOf } from './sim/gadgets';
 import { gunOf } from './sim/musket';
 import { heard } from './render/motion';
 import { Stage } from './render/stage';
 import { PLAIN, SOFT, ULTRA, quality } from './render/quality';
 import { tools } from './render/tools';
-import { View } from './render/view';
+import type { View } from './render/view';
 import { breathe, gently, rest, share, within } from './render/warm';
-import { surveying } from './sim/path';
 import { Loading } from './loading';
 import { ready } from './start/ready';
 import { Behind } from './start/behind';
-import { Opening } from './opening/film';
+import type { Opening } from './opening/film';
 import { mended } from './mended';
 import { Manual } from './manual';
 import { DuelScreens } from './duel';
@@ -39,23 +42,22 @@ import { LOOKS, SEATS, callOf, fillBots, fillRoom, fillWhom, hangNames, hangOnPl
 import type { Tip } from './lines';
 import { lookOut } from './sim/arrive';
 import { wakesUp } from './sim/balloon';
-import { Game, MAX_PLAYERS, REVEAL_TIME, TICK, idleInput, type GameEvent, type Role } from './sim/game';
-import { BOAT, BRIDGES, CANNONS, DECOR, FALLS, HIDING_SPOTS, LOCKED, LOCKS, PIER, PLACES, ROADS, ROOFS, SPARE, SPOTS, STREAMS, dist, landHeight, prepareIsland } from './sim/island';
+import { MAX_PLAYERS, REVEAL_TIME, TICK, idleInput, type GameEvent, type Role } from './sim/game';
+import { BOAT, BRIDGES, CANNONS, DECOR, FALLS, HIDING_SPOTS, LOCKS, PIER, PLACES, ROADS, ROOFS, SPARE, SPOTS, STREAMS, dist, landHeight, prepareIsland } from './sim/island';
 import { Deck, card, inDeck, matchNight } from './deck';
 import { askedLock, begun, booming, escaping, hanging, nextIsland, nightOver, toBang, toLearn, wanted } from './nights';
 import { engine, physicsReady } from './sim/physics';
 import { startTicker } from 'three-speedrun';
 import { Pace } from './pace';
 import type { ChapterCard } from './sim/school/chapter';
-import { fillSchool } from './school';
-import { Tutorial } from './tutorial';
+import type { Tutorial } from './tutorial';
 import { Naming } from './naming';
 import { HouseBoard } from './house';
 import { islandFor, keptRules, seatsFor } from './rules';
 import { padMenu } from './padmenu';
 import { follow, hush, settings, silent } from './settings';
 import { SettingsBoard } from './settings-board';
-import { Bargain } from './render/weight';
+import type { Bargain } from './render/weight';
 import { otherLook } from './twins';
 import { icon, shake, slots } from './ui';
 import { cleanLook, plain } from './safe';
@@ -67,7 +69,7 @@ import { getRelaySockets } from 'trystero';
 import { Diary } from './diary';
 import { note, noted } from './note';
 import { whereIs, type Where } from './where';
-import { Door } from './reel/door';
+import type { Door } from './reel/door';
 import type { ShowTime } from './show/show';
 import { showTonight } from './tonight';
 import { Comeback } from './comeback';
@@ -98,18 +100,16 @@ if (ULTRA) await import('./render/ultra').then((m) => m.default(tools)).catch((e
 // creating the GL context and constructing the live set.
 const touchStart = navigator.maxTouchPoints > 0;
 if (touchStart) await breathe();
-let view: View;
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+let display: Display;
 try {
-  view = new View($<HTMLCanvasElement>('view'));
+  display = new Display($<HTMLCanvasElement>('view'));
 } catch (error) {
   $('home').querySelectorAll('input, button').forEach((e) => ((e as HTMLButtonElement).disabled = true));
   $('note').textContent = 'This browser has 3D graphics (WebGL) turned off. Turn on hardware acceleration or try another browser.';
   throw error;
 }
 if (touchStart) await breathe();
-const hud = new Hud();
-const quiet = new Quiet();
-hud.see = (x, y, z) => view.spot(x, y, z);
 /** The camp behind the menu is up, or it takes too long. */
 let settled = () => {};
 Sound.after = new Promise<void>((done) => (settled = done));
@@ -118,20 +118,47 @@ const sound = new Sound();
 const waiting = new Loading();
 /** The live sets behind the menu, the room and the results. */
 if (touchStart) await breathe();
-const stage = new Stage(view);
+const stage = new Stage(display);
 
 /** The best moments, after a match. */
-const reel = new Door(view, sound, $('again'));
 /** The end of a match, one thing at a time. */
 let ending: ShowTime | undefined;
 const duelScreens = new DuelScreens((look) => waiting.alone(look));
+let prepared: Promise<void> | undefined;
+let view: View;
+let hud: Hud;
+let quiet: Quiet;
+let reel: Door;
+let opening: Opening;
+let aiming: Aiming;
+let interact: Interact;
+let hunter: Hunter;
+let reactions: Reactions;
+let portrait: Portrait;
+let tutorial: Tutorial;
+let bargain: Bargain;
+/** The gate, Practice and a host calling us in all use the same instance. */
+function hungry(): Promise<void> {
+  settled();
+  sound.game();
+  return prepared ??= Promise.all([gamesAt['hungry-totem'](), matchCode()]).then(([game]) => {
+    ({ view, hud, quiet, reel, opening, aiming, interact, hunter, reactions, portrait, tutorial, bargain } = game.setUp(display, sound, voice, controls));
+    keepGame('hungry-totem');
+    stage.view = view;
+    stage.prepareCamp();
+    void theShow().catch(() => undefined);
+  }).catch((error) => {
+    prepared = undefined;
+    $('wait').textContent = 'Reconnect to load Hungry Totem.';
+    throw error;
+  });
+}
+
 const theShow = () => import('./show/show');
-// Long before it is needed, like the reel: after a release the server may not have the files of this page any more.
-setTimeout(() => void theShow().catch(() => undefined), 8000);
 function curtain(): void {
   ending?.end();
   ending = emotes.crowd = undefined;
-  reel.close();
+  reel?.close();
 }
 
 garland.enter('');
@@ -141,7 +168,6 @@ let playing = false;
 let finished = false;
 /** The island is still being built. */
 let loading = false;
-const opening = new Opening(view);
 /** What the totem has to say waits until the film is over. */
 let unsaid: GameEvent[] = [];
 let practiceRole: Role = 'survivor';
@@ -151,30 +177,17 @@ const pace = new Pace();
 const voice = new Voice({
   around: () => ({ lobby, session, loading, playing: playing && !finished, calling: !!session && !document.hidden && controls.pocketed && controls.held('KeyR') && !controls.wheel?.open }),
   dip: (to) => sound.dip(to),
-  see: (x, y, z) => view.spot(x, y, z),
-  talkers: view.talkers,
-  levels: view.levels,
+  see: (x, y, z) => display.spot(x, y, z),
+  talkers: display.talkers,
+  levels: display.levels,
 });
 
-reel.voices = (from, to) => voice.keep.spoken(from, to);
-reel.agrees = (seat) => voice.agrees(seat);
-// Somebody took their yes back: every film with a voice in it goes.
-voice.keep.follow(() => reel.reel?.forgetVoices());
-
-const aiming = new Aiming();
-const interact = new Interact(view, matchMedia('(hover: none) and (pointer: coarse)').matches, (what) => sound.sign(what));
-const hunter = new Hunter(view, matchMedia('(hover: none) and (pointer: coarse)').matches);
-/** Faces that pop up at big moments. */
-const reactions = new Reactions();
-const portrait = new Portrait(view.tools, $('hud'));
-sound.ears((i, run) => hunter.trod(i, run));
-const controls = new Controls(view.element, (locked) => {
+const controls = new Controls(display.element, (locked) => {
   $('pause').hidden = locked || !playing || finished || ready.open;
   $('callin').hidden = !lobby || !!session?.world.duel;
   offerEnd();
   if (locked) sound.wake();
 });
-controls.lead = view.eye.lead;
 controls.forced = params.has('test') && !controls.touch;
 if (controls.touch) {
   document.body.classList.add('fingers');
@@ -185,12 +198,9 @@ const whole = new Whole(controls.touch);
 /** What changed since last time. */
 const whatsNew = new WhatsNew();
 
-const emotes = new Emoting(controls, view.element, stage, () => ({ session, lobby, playing: playing && !finished && !loading, look: stage.worn(lobby?.me ?? 0) ?? look }));
+const emotes = new Emoting(controls, display.element, stage, () => ({ session, lobby, playing: playing && !finished && !loading, look: stage.worn(lobby?.me ?? 0) ?? look }));
 
 /** How to play, only for whoever asks for it: no match and no room begins with it. */
-const tutorial = new Tutorial(view, controls.touch, (key) => { controls.press(key); setTimeout(() => controls.lift(key), 80); });
-/** What the totem asks of you, and what you owe it. */
-const bargain = new Bargain(controls.touch, (key) => { controls.press(key); setTimeout(() => controls.lift(key), 80); });
 /** Opens a chapter. It ends by the door, back where the chapters are. */
 async function learn(card: ChapterCard, pick?: string, from?: string): Promise<void> {
   if (!(await raiseFor(card.map, card.size)) || lobby) return;
@@ -239,6 +249,7 @@ type Screen = 'home' | 'games' | 'join' | 'solo' | 'school' | 'lobby';
 let hero = '';
 /** Who stands on the card: your own body, or the killer you play. */
 function pose(key: string): void {
+  void hungry();
   if (key !== hero) stage.hero((hero = key));
   stage.show('card');
 }
@@ -247,7 +258,9 @@ function show(screen: Screen, why = ''): void {
   if (screen === 'games') games.open(why);
   else games.close();
   for (const id of ['home', 'games', 'join', 'solo', 'school', 'lobby']) $(id).hidden = id !== screen;
-  if (screen === 'school') fillSchool($('chapters'), learn);
+  if (screen === 'school') void import('./school').then(({ fillSchool }) => {
+    if (!$('school').hidden) fillSchool($('chapters'), learn);
+  });
   $('self').hidden = screen !== 'home' && screen !== 'lobby';
   askName();
   if (screen === 'solo') pose(lookKey({ role: 'survivor', look }, 'clown'));
@@ -265,7 +278,7 @@ async function swap(): Promise<void> {
 
 function showMenu(screen: Screen = 'home', note = ''): void {
   // Once done, How to play goes back beside Practice (index.html).
-  if (Tutorial.seen) {
+  if (localStorage.getItem('taught')) {
     $('alone').prepend($('learn'));
   }
   whole.menu(cleanCode(location.hash).length === 5);
@@ -286,7 +299,7 @@ function showMenu(screen: Screen = 'home', note = ''): void {
   ready.close();
   duelScreens.leave();
   for (const id of ['hud', 'pause', 'end', 'card']) $(id).hidden = true;
-  opening.end();
+  opening?.end();
   $('menu').hidden = false;
   show(screen, note);
   // A word about what went wrong is read first.
@@ -294,6 +307,7 @@ function showMenu(screen: Screen = 'home', note = ''): void {
 }
 
 async function play(next: Session): Promise<void> {
+  if (!view) await hungry();
   const goesOn = playing && !loading && !!session && mended(session, next, finished);
   session = next;
   next.tape = reel.tape;
@@ -314,7 +328,7 @@ async function play(next: Session): Promise<void> {
   view.trails = toLearn() > 0;
   playing = true;
   finished = false;
-  opening.end();
+  opening?.end();
   unsaid = [];
   const mine = next.world.players[next.me];
   controls.yaw = mine.aim;
@@ -402,8 +416,6 @@ async function play(next: Session): Promise<void> {
   note('step', { what: 'in the match', ms: performance.now() });
 }
 
-/** The island already standing behind the menu, for the first practice. */
-let spare: number | undefined;
 /** The deck of whoever plays alone. A room has its own. */
 const deck = new Deck(localStorage.getItem('deck'), () => inDeck(crowd()));
 const anyMap = () => {
@@ -429,14 +441,11 @@ async function raiseIsland(isle: number, size: number): Promise<void> {
 async function raiseFor(isle: number, size: number, running = true): Promise<boolean> {
   const turn = ++asked;
   raising = true;
-  standing = '';
   session = undefined;
   controls.lay();
   // Browsers allow this only right after a click.
   void controls.lock();
-  await raiseIsland(isle, size);
-  // Whoever runs a match needs the physics engine. Guests do not wait for it.
-  if (running) await engine();
+  await Promise.all([hungry(), raiseIsland(isle, size), running && engine()]);
   if (turn === asked) raising = false;
   return turn === asked && !session;
 }
@@ -451,61 +460,12 @@ void physicsReady.then(async () => {
 gently(() => stage.covers && !session && !raising && !loading);
 // The menu's own picture first, however long a slow computer takes. Two at once and both stand still.
 const setReady = Promise.race([stage.ready, new Promise<void>((done) => setTimeout(done, 20000))]);
-void setReady.then(() => settled());
-// Four people at the fire weigh as much as the engine, and they are seen first.
-void setReady.then(async () => {
-  // A guest does not need it to begin, so a match that loads has the line to itself. Whoever runs one asks for it at once.
-  while (raising || loading) await new Promise((done) => setTimeout(done, 1000));
-  return engine();
-});
-/** Get the graphics card going on a match nobody plays, while people are still in the menu. */
-async function warmUp(): Promise<void> {
-  // The set behind the menu first: it uses the same shaders.
-  await setReady;
-  waiting.ahead(look);
-  if (session || asked) return;
-  // Somebody who came by a link has the island of that room already.
-  if (standing) return;
-  await standBy((spare = anyMap()), islandFor({}, 5));
-}
-/** The island that stands or is being built behind the menu or the room. */
-let standing = '';
-async function standBy(isle: number, size: number): Promise<void> {
-  const key = `${isle}/${size}`;
-  if (session || raising || standing === key) return;
-  standing = key;
-  // One after the other: the ground of one island is never drawn on the next.
-  const before = building;
-  let done = () => {};
-  building = new Promise<void>((ok) => (done = ok));
-  await before;
-  try { await stand(isle, size, () => !session && !raising && standing === key); } finally { done(); }
-}
-let building: Promise<unknown> = setReady;
-async function stand(isle: number, size: number, wanted: () => boolean): Promise<void> {
-  if (!wanted()) return;
-  const me = { ...member(), bot: false };
-  await raiseIsland(isle, size);
-  if (!wanted()) return;
-  await view.ahead();
-  if (!wanted()) return;
-  // The computer players' map of it is remembered, so the match does not make it again.
-  for (const _ of surveying()) await rest();
-  if (!wanted()) return;
-  // Only its island is looked at, nothing in it ever moves.
-  const still = new Game(fillWithBots([me], 5), seed(), isle, undefined, size, undefined, true);
-  await rest();
-  // Nobody waits for this one.
-  if (wanted()) await view.begin(still.world, 0, undefined, 300000);
-}
-
+void setReady.then(() => { settled(); stage.settle(); });
 async function practice(role: Role): Promise<void> {
   practiceRole = role;
   const me = { ...member(), bot: false, wants: role };
   const tonight = deck.tonight(toLearn() > 0);
-  // Since the spare one was built the night may have changed.
-  const isle = spare !== undefined && spare >= LOCKED === !!card(tonight).house ? spare : anyMap();
-  spare = undefined;
+  const isle = anyMap();
   waiting.begin(role);
   if (!(await raiseFor(isle, islandFor({}, crowd()))) || lobby) return;
   deck.took(tonight);
@@ -520,12 +480,12 @@ async function practice(role: Role): Promise<void> {
 }
 
 const askEnd = sure($<HTMLButtonElement>('calloff'), () => {
-  if (session instanceof HostSession) session.callOff();
+  if (session && session instanceof HostSession) session.callOff();
   $('pause').hidden = true;
 });
 /** Whoever runs a room's match can go straight to its ending, for everybody in it. Alone, Leave does as much. */
 function offerEnd(): void {
-  const may = !!lobby && session instanceof HostSession && session.mayCallOff;
+  const may = !!lobby && !!session && session instanceof HostSession && session.mayCallOff;
   askEnd.calm();
   $('calloff').hidden = !may;
   $('calloff').textContent = lobby && may && (session as HostSession).crowd ? 'End for all' : 'End match';
@@ -571,7 +531,7 @@ function finish(): void {
 
 let wall = Date.now();
 addEventListener('online', () => lobby?.online());
-const away = new Away((x, y, z) => view.spot(x, y, z));
+const away = new Away((x, y, z) => display.spot(x, y, z));
 /** When the last picture was drawn, on the picture's own clock. */
 let drawnAt = 0;
 ready.go = () => void controls.lock();
@@ -611,18 +571,7 @@ function run(now: number): void {
   if (studio.still || (alone && still > 30)) pace.forget();
   // Behind the loading picture the match may fall behind, but the page may not stand still.
   while (!(loading && performance.now() - begun > 8) && pace.step()) {
-    const keys = playing && !finished && opening.hold(controls.read());
-    // What is pressed at the loading picture moves nobody.
-    const input = keys && !loading && !ready.open ? keys : idleInput(controls.yaw);
-    input.here = ready.here(playing && !loading, !document.hidden);
-    if (session && playing && !finished) {
-      if (!loading) diary.uses(input);
-      interact.press(input, session.world, session.me);
-    }
-    if (finished && ending?.takeWant()) input.act = true;
-    if (session && playing && !finished) doze.step(session.world, session.me, input);
-    // While somebody is awaited nobody moves. A host sees to that itself.
-    if (lobby?.hosting || !lobby?.awaited) session?.tick(input);
+    if (session) totem.tick();
     still = alone ? still + 1 : 0;
     // The engine may start while the pause is open.
     if (!$('calloff').hidden && !(session as HostSession | undefined)?.mayCallOff) offerEnd();
@@ -632,6 +581,21 @@ function run(now: number): void {
     if ($('hud').classList.contains('mapped')) diary.uses({ map: true });
     observe();
   }
+}
+
+function islandTick(): void {
+  const keys = playing && !finished && opening.hold(controls.read());
+  // What is pressed at the loading picture moves nobody.
+  const input = keys && !loading && !ready.open ? keys : idleInput(controls.yaw);
+  input.here = ready.here(playing && !loading, !document.hidden);
+  if (session && playing && !finished) {
+    if (!loading) diary.uses(input);
+    interact.press(input, session.world, session.me);
+  }
+  if (finished && ending?.takeWant()) input.act = true;
+  if (session && playing && !finished) doze.step(session.world, session.me, input);
+  // While somebody is awaited nobody moves. A host sees to that itself.
+  if (lobby?.hosting || !lobby?.awaited) session?.tick(input);
 }
 
 let last = performance.now();
@@ -669,23 +633,29 @@ function picture(now: number): void {
   drawnAt = now;
   controls.fingers?.among(!!lobby);
   const time = now / 1000;
-  view.tuning = settingsBoard.isOpen;
+  display.tuning = settingsBoard.isOpen;
   // A chapter of How to play is a lesson, played alone.
-  view.hunted = !!session && !session.world.lesson;
+  display.hunted = !!session && !session.world.lesson;
   emotes.dress();
   away.update(lobby, playing && !finished && !loading ? session : undefined, time);
   if (!session || loading) {
-    tutorial.update(undefined, time);
+    tutorial?.update(undefined, time);
     // The menu moves as smoothly as the screen can. Loading pictures move slowly: 30 a second, and loading gets the rest.
     idle += dt;
     if (idle < (!document.hasFocus() ? 0.06 : session ? 0.03 : 0)) return;
     if (session && ready.open) ready.update(session.world, session.me, !!lobby?.awaited);
     else if (session) waiting.people(session.world.players, session.me);
-    else if ($('card').hidden) stage.render(idle, time);
+    else if ($('card').hidden) totem.lobby(idle, time);
     idle = 0;
     signs();
     return;
   }
+  totem.frame(dt, now);
+}
+
+function islandFrame(dt: number, now: number): void {
+  if (!session) return;
+  const time = now / 1000;
   if (reel.step(now)) return;
   // The card with your role still covers it: the time to find out how much this machine can draw.
   quality.unseen = !$('card').hidden;
@@ -806,7 +776,7 @@ function picture(now: number): void {
       since.ears = 0;
     }
     // The first night has no results.
-    if (world.phase === 'over' && !finished && !world.lesson) finish();
+    if (world.phase === 'over' && !finished && !world.lesson) totem.end();
   }
   emotes.update();
   if (playing && !finished && $('card').hidden) stage.show();
@@ -833,10 +803,17 @@ function signs(): void {
     hangSigns([$('self')], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden && stage.onPlaza) {
+    const walking = stage.plaza!.walking;
+    if (walking && !prepared && navigator.onLine) for (const gate of GATES) {
+      if (gate.game !== 'hungry-totem') continue;
+      const [x, z] = padOf(gate);
+      if (Math.hypot(x - walking.x, z - walking.z) < 8) approach();
+    }
     stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !emotes.open && !seeking && !raising;
     hangOnPlaza([...$('members').children] as HTMLElement[], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden) {
+    if ($('wait').textContent === gateWait) $('wait').textContent = '';
     // Who has not come in from the plaza yet has no place at the fire.
     const here = stage.plaza?.inside && stage.plaza.here;
     [...$('members').children].forEach((row, i) => {
@@ -1016,7 +993,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
   const hosting = made || isHost(code, key);
   const old = hosting ? keptMatch(code, key) : undefined;
   // A match that was on goes on at once.
-  if (old) await engine();
+  if (old) await Promise.all([hungry(), engine()]);
   if (turn !== entering) return;
   lobby?.close();
   garland.enter(code);
@@ -1055,6 +1032,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     },
     members(list, running, called = false) {
       reached(false);
+      if (!running || !called) void stage.found();
       without = running && !called;
       offerSeat();
       gather(list);
@@ -1069,7 +1047,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       $('hold2').textContent = waitFor(list);
       if (!hosting && !running && (session || !$('card').hidden)) showMenu('lobby');
     },
-    ahead: (isle, size) => void standBy(isle, size),
+    called: () => void hungry(),
     raise(world, me) {
       waiting.begin(world.players[me].role, world.killerLook, false, !!world.lesson, world.players.length);
       duelScreens.card(world, me);
@@ -1078,7 +1056,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     start(next) {
       remember(code);
       rememberPage(code);
-      void play(next);
+      totem.session(next);
     },
     keep(pack) {
       keepRoom(code, key);
@@ -1132,6 +1110,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       const chose = !!seeking?.picked;
       reached(true, whyOf(reason));
       lobby = undefined;
+      void stage.found();
       tellList();
       history.replaceState(history.state, '', location.pathname + location.search);
       if (finished) {
@@ -1154,8 +1133,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
   // Whoever holds a key down to talk would write it into the name.
   naming.open(!controls.touch && !(voice.on && settings.push));
   // Practice takes another one from here on.
-  if (lobby.hosting) lobby.prepare(SEATS, spare);
-  spare = undefined;
+  if (lobby.hosting) lobby.prepare(SEATS);
 }
 
 /** Two versions of the game met in a room. Whoever has the old page gets the new one, a host only when no match is on. */
@@ -1199,6 +1177,7 @@ function leaveRoom(): void {
   tellList();
   history.replaceState(history.state, '', location.pathname + location.search);
   showMenu();
+  void stage.found();
 }
 
 /** Someone sent a link: the one big button joins them. */
@@ -1284,9 +1263,26 @@ $('retry').onclick = async () => {
 $('quit').onclick = leaveRoom;
 $('home2').onclick = leaveRoom;
 $('outside').onclick = () => stage.plaza?.comeOut();
-$('start').onclick = async () => {
-  const room = lobby;
-  if (room && await raiseFor(...room.ahead(SEATS)) && room === lobby) room.start(SEATS);
+const totem: GateGame<Session> = {
+  lobby: (dt, time) => stage.render(dt, time),
+  async start(room) {
+    if (await raiseFor(...room.ahead(SEATS)) && room === lobby) room.start(SEATS);
+  },
+  session: play,
+  tick: islandTick,
+  frame: islandFrame,
+  sound: (effects, music) => sound.levels(effects, music),
+  end: finish,
+};
+$('start').onclick = () => { if (lobby) totem.start(lobby); };
+const gateWait = 'Loading…';
+function approach(): void {
+  void hungry().catch(() => undefined);
+  if (lobby?.hosting) void engine().catch(() => undefined);
+}
+stage.onGate = () => {
+  approach();
+  if (!$('wait').textContent) $('wait').textContent = gateWait;
 };
 stage.onFound = (plaza) => {
   plaza.tell = (bytes) => lobby?.place(bytes);
@@ -1296,14 +1292,12 @@ stage.onFound = (plaza) => {
 const duels = true;
 function showDuel(): void {
   $('duel').hidden = !duels || !lobby?.mayDuel;
-  if (duels && lobby) waiting.runner(look);
+  if (duels && lobby && view) waiting.runner(look);
 }
 /** From the results of a match back to the room. */
 function toRoom(room: Lobby): void {
   room.finish();
   showMenu('lobby');
-  // The room has told everybody the next island, but this page still had the last match then.
-  void standBy(...room.ahead(SEATS));
 }
 async function duel(): Promise<void> {
   const room = lobby;
@@ -1378,7 +1372,7 @@ $('gear').onclick = $('tune').onclick = () => settingsBoard.open();
 $('sound').innerHTML = $('hush').innerHTML = icon('sound');
 $('sound').onclick = $('hush').onclick = () => hush(!silent());
 follow(() => {
-  sound.levels(settings.sounds, settings.music);
+  totem.sound(settings.sounds, settings.music);
   for (const id of ['sound', 'hush']) $(id).setAttribute('aria-pressed', String(!silent()));
 });
 // Beside the way out it needs no board of its own.
@@ -1440,10 +1434,11 @@ const invited = cleanCode(location.hash) || (controls.touch ? heldRoom() : '');
 // From here the buttons work. Until then the script in index.html answers.
 document.body.dataset.up = 'yes';
 // Without a graphics card nothing here can help. The browser's own switch can: said once.
-const drawnBy = view.element.dataset.card ?? '';
+const drawnBy = display.element.dataset.card ?? '';
 const slowNote = SOFT.test(drawnBy) && !params.has('test') && !localStorage.getItem('soft') ? 'Slow? Turn on graphics acceleration in your browser settings.' : '';
 if (slowNote) localStorage.setItem('soft', '1');
 showMenu('home', slowNote);
+if (invited.length !== 5 || !goesIn(invited)) void stage.found();
 if (invited.length === 5) {
   if (goesIn(invited)) void openRoom(invited, false);
   else {
@@ -1455,12 +1450,6 @@ if (invited.length === 5) {
 // What was pressed before all this was here (index.html). Not when the link has already taken them into the room.
 if (!lobby && !entering) document.getElementById(document.body.dataset.pressed ?? '')?.click();
 // For scripts, and for public/playlog.js to say what was going on.
-Object.assign(window, { game: () => ({ opening, ready, where: where(), ears: sound.health, doing: loading ? 'loading' : !playing ? 'menu' : finished ? 'results' : 'match', portrait, reactions, studio, idleInput, session, lobby, controls, view, stage, voice, reel, ending, places: PLACES, screens: duelScreens, decor: DECOR, hides: HIDING_SPOTS, locks: LOCKS, cannons: () => CANNONS, boat: BOAT, pier: PIER, land: landHeight, isle: { ROOFS, SPARE, BRIDGES, FALLS, STREAMS, ROADS, SPOTS } }) });
+Object.assign(window, { game: () => ({ opening, ready, where: where(), ears: sound.health, doing: loading ? 'loading' : !playing ? 'menu' : finished ? 'results' : 'match', portrait, reactions, studio, idleInput, session, lobby, controls, view: view ?? display, stage, voice, reel, ending, places: PLACES, screens: duelScreens, decor: DECOR, hides: HIDING_SPOTS, locks: LOCKS, cannons: () => CANNONS, boat: BOAT, pier: PIER, land: landHeight, isle: { ROOFS, SPARE, BRIDGES, FALLS, STREAMS, ROADS, SPOTS } }) });
 requestAnimationFrame(draw);
-setTimeout(() => void warmUp().finally(() => stage.settle()), 200);
-// The copy for playing offline is the whole game: it waits until the menu and its people have come, and never gets in the way of a match that loads.
-function keepCopy(): void {
-  if (loading || raising || (session && !playing)) return void setTimeout(keepCopy, 4000);
-  void navigator.serviceWorker.register('/sw.js');
-}
-if (import.meta.env.PROD && 'serviceWorker' in navigator) setTimeout(keepCopy, 9000);
+keepGames(stage.ready, () => stage.onPlaza && !stage.plaza?.walking?.speed && !session && !raising && !loading);

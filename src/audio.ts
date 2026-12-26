@@ -84,6 +84,12 @@ export class Sound {
   private bored = new Bored();
   private score!: Score;
   private worker?: Worker;
+  private entered = false;
+  game(): void {
+    if (this.entered) return;
+    this.entered = true;
+    this.worker?.postMessage({ game: true });
+  }
   /** Speech has a worker of its own, or an early tip would wait behind the menu music. */
   private mouth?: Worker;
   private waiting: Extract<Made, { t: 'sound' }>[] = [];
@@ -168,14 +174,15 @@ export class Sound {
     }
     try {
       // One that breaks is replaced, once.
-      const hire = (job: '' | 'mouth', heard: (m: Made) => void, left: (next?: Worker) => void, again = true): Worker => {
+      const hire = (job: '' | 'mouth' | 'plaza', heard: (m: Made) => void, left: (next?: Worker) => void, again = true): Worker => {
         const w = new Worker(new URL('./audio/worker.ts', import.meta.url), { type: 'module', name: `${this.small ? 'small' : 'all'} ${job}`.trim() });
+        if (job === 'plaza' && this.entered) w.postMessage({ game: true });
         w.onmessage = ({ data }: MessageEvent<Made>) => heard(data);
         w.onerror = () => { w.terminate(); left(again ? hire(job, heard, left, false) : undefined); };
         return w;
       };
       // Whoever begins now has not been told yet that a match goes on.
-      const begin = () => void (this.worker = hire('', (m) => { if (m.t === 'done') { done(); this.worker?.terminate(); } else this.take(m); }, (next) => { this.worker = next; this.eased = false; if (!next) done(); }), this.eased = false);
+      const begin = () => void (this.worker = hire(Sound.after && !offline ? 'plaza' : '', (m) => { if (m.t === 'done') { done(); this.worker?.terminate(); } else this.take(m); }, (next) => { this.worker = next; this.eased = false; if (!next) done(); }), this.eased = false);
       if (Sound.after) void Sound.after.then(begin);
       else begin();
       this.mouth = hire('mouth', (m) => {

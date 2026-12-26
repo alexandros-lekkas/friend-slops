@@ -15,7 +15,7 @@ import { FOLK, folk } from '../render/shade';
 import { onScreen } from '../render/smooth';
 import { Actor, Place } from '../render/stage';
 import { PLAIN, PRONE, SEEN, WIND } from '../render/surface';
-import type { View } from '../render/view';
+import type { Display } from '../render/display';
 import { warm } from '../render/warm';
 import { Hands } from './hands';
 import { GATES, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
@@ -70,7 +70,7 @@ export class Plaza {
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
   ready: (gate: Gate) => boolean = () => false;
 
-  constructor(private view: View) {
+  constructor(private view: Display) {
     const { renderer, moon, ambient, fog } = view.tools;
     this.exposure = renderer.toneMappingExposure;
     this.moon = moon.clone();
@@ -229,6 +229,7 @@ export class Plaza {
   }
 
   /** The gate I have gone through, and who else is in there. */
+  get walking(): Walker | undefined { return this.title ? undefined : this.bodies[this.me]; }
   get inside(): Gate | undefined {
     return this.title ? undefined : GATES[(this.bodies[this.me]?.room ?? 0) - 1];
   }

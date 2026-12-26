@@ -2,19 +2,21 @@
  * Everything that tumbles: crates, thrown items and people who have been knocked over.
  * Only the host runs this. Guests are sent where things ended up.
  */
-import RAPIER from '@dimforge/rapier3d-compat';
+import type Rapier from '@dimforge/rapier3d-compat';
 import { EDGE, GRID, HEIGHTS, SOLIDS, clamp, landHeight, type Solid } from './island';
 import { Pose, angleBetween, holdPoint, type Mover } from './move';
 import { PROP_SIZE, type Prop, type Quat } from './props';
 import { TIED } from './knots';
 
+let RAPIER: typeof Rapier;
 let start: (() => void) | undefined;
 /** Resolves when the physics engine can be used. */
 export const physicsReady = new Promise<void>((done, failed) => {
-  // On a page it is a megabyte that nobody needs before a match, so it comes when it is asked for, or by itself after a while.
-  start = () => void RAPIER.init().then(() => { here = true; done(); }, failed);
-  if (typeof document === 'undefined') start();
-  else setTimeout(() => void engine(), 90000);
+  start = () => void import('@dimforge/rapier3d-compat').then((m) => {
+    RAPIER = m.default;
+    return RAPIER.init();
+  }).then(() => { here = true; done(); }, failed);
+  if (typeof self === 'undefined' || location.pathname.startsWith('/tools/')) { start(); start = undefined; }
 });
 /** Fetches it, when nobody has yet. */
 export function engine(): Promise<void> {
@@ -46,13 +48,13 @@ const ON_ITS_SIDE = { x: 0, y: 0, z: Math.sin(-0.65), w: Math.cos(-0.65) };
 
 export class Physics {
   private world = new RAPIER.World({ x: 0, y: -22, z: 0 });
-  private props: RAPIER.RigidBody[];
-  private items: RAPIER.RigidBody[];
+  private props: Rapier.RigidBody[];
+  private items: Rapier.RigidBody[];
   private tied = new Set<number>();
   /** What does not stand but lies: the musket. */
   private long = new Set<number>();
-  private people: RAPIER.RigidBody[];
-  private dolls: RAPIER.RigidBody[];
+  private people: Rapier.RigidBody[];
+  private dolls: Rapier.RigidBody[];
 
   private kinds: Prop['kind'][];
   /** For how many ticks each prop has hardly moved. */
@@ -115,7 +117,7 @@ export class Physics {
     });
   }
 
-  private loose(p: Prop): RAPIER.RigidBody {
+  private loose(p: Prop): Rapier.RigidBody {
     const { world } = this;
     const turn = p.kind === 'log' ? { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 } : { x: 0, y: Math.sin(p.x), z: 0, w: Math.cos(p.x) };
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y + 0.35, p.z).setRotation(turn)
@@ -179,7 +181,7 @@ export class Physics {
     }
   }
 
-  private shutters = new Map<string, RAPIER.Collider>();
+  private shutters = new Map<string, Rapier.Collider>();
   /** Steps to work out whatever lies still: a gate has moved, and something may have leant on it. */
   private stir = 0;
   /** Gates and boards that are in the way right now, and no others. */
@@ -419,7 +421,7 @@ const UP: Spin = { x: 0, y: 1, z: 0 };
 const AXES: Spin[] = [{ x: 1, y: 0, z: 0 }, UP, { x: 0, y: 0, z: 1 }];
 
 /** Adds the turn that brings whichever of the body's own axes is nearest `to` onto it. */
-function level(body: RAPIER.RigidBody, own: Spin[], to: Spin, spin: Spin): void {
+function level(body: Rapier.RigidBody, own: Spin[], to: Spin, spin: Spin): void {
   const { x, y, z, w } = body.rotation();
   let near = 0;
   let a = to;
@@ -439,7 +441,7 @@ function level(body: RAPIER.RigidBody, own: Spin[], to: Spin, spin: Spin): void 
   spin.z += (a.x * to.y - a.y * to.x) * k;
 }
 
-function read(body: RAPIER.RigidBody, to: Spot): void {
+function read(body: Rapier.RigidBody, to: Spot): void {
   if (body.isSleeping()) return;
   float(body);
   const at = body.translation();
@@ -451,7 +453,7 @@ function read(body: RAPIER.RigidBody, to: Spot): void {
 }
 
 /** Things bob on the sea. */
-function float(body: RAPIER.RigidBody): void {
+function float(body: Rapier.RigidBody): void {
   const at = body.translation();
   if (at.y > 0.05 || landHeight(at.x, at.z) > -0.3) return;
   const v = body.linvel();

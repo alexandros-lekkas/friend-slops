@@ -38,6 +38,7 @@ import { FOLK, folk } from './shade';
 import { PLAIN, PRONE, WIND, rimmed } from './surface';
 import { draws, shades, slim, whole } from './thrift';
 import { breathe, warm } from './warm';
+import type { Display } from './display';
 import type { View } from './view';
 import type { DecorKind } from '../sim/island';
 import type { Friend, Plaza } from '../plaza/plaza';
@@ -360,8 +361,9 @@ export class Stage {
   readonly ready: Promise<void>;
   private wake!: () => void;
 
-  constructor(private view: View) {
-    const { renderer, moon, ambient, fog } = view.tools;
+  view!: View;
+  constructor(private display: Display) {
+    const { renderer, moon, ambient, fog } = display.tools;
     this.exposure = renderer.toneMappingExposure;
     this.ready = new Promise((done) => (this.wake = done));
     this.moon = moon.clone();
@@ -386,14 +388,22 @@ export class Stage {
     addEventListener('pointermove', (e) => {
       this.mouse = { x: e.clientX / innerWidth, y: e.clientY / pictureHeight(), seen: this.clock };
     }, { passive: true });
-    void this.build();
+
   }
 
   // --- Sets ------------------------------------------------------------------------------------------
 
+  private preparing = false;
+  private seating?: { look: number; name: string }[];
+  prepareCamp(): void {
+    if (this.preparing) return;
+    this.preparing = true;
+    if (this.seating) this.setFriends(this.seating);
+    void this.build();
+  }
+
   private async build(): Promise<void> {
     performance.mark('stage: start');
-    await this.found();
     // Nothing from the island has to arrive for the first walk.
     await thingsReady('bonfire', 'lantern', 'totem');
     performance.mark('stage: things here');
@@ -439,10 +449,11 @@ export class Stage {
     }
     await breathe();
     // What nobody will come back for.
-    this.dropped.position.set(-1.15, 0.1, 0.75);
-    this.dropped.rotation.set(0, 0.6, 1.35);
+    const dropped = makeLantern();
+    dropped.position.set(-1.15, 0.1, 0.75);
+    dropped.rotation.set(0, 0.6, 1.35);
     const bag = crowd('suitcase', [['suitcase', -1.9, 0.1, 1, 0.7]]);
-    this.left.add(this.dropped, bag);
+    this.left.add(dropped, bag);
     camp.root.add(this.left);
     this.haunted();
     this.loaded = true;
@@ -490,9 +501,9 @@ export class Stage {
     if (this.plaza) this.plaza.hands.on = false;
     if (!what) {
       this.below = undefined;
-      this.view.share(1);
+      this.display.share(1);
       this.pace = new Governor(this.pace.step, PACE, 1 / 50);
-    } else this.view.share(PACE[this.pace.step].size);
+    } else this.display.share(PACE[this.pace.step].size);
     this.late = 0;
     delete document.body.dataset.finale;
     if (what !== 'end') this.here = undefined;
@@ -520,11 +531,15 @@ export class Stage {
   private founding?: Promise<void>;
   /** For whoever wants to say something to it before it is there. */
   onFound?: (plaza: Plaza) => void;
-  private found(): Promise<void> {
+  onGate?: () => void;
+  found(): Promise<void> {
     return (this.founding ??= (async () => {
       const [{ Plaza }] = await Promise.all([import('../plaza/plaza'), thingsReady('totem')]);
-      const plaza = new Plaza(this.view);
-      plaza.ready = () => this.loaded;
+      const plaza = new Plaza(this.display);
+      plaza.ready = () => {
+        if (!this.loaded) this.onGate?.();
+        return this.loaded;
+      };
       if (this.company) plaza.setFriends(...this.company);
       await plaza.build();
       this.plaza = plaza;
@@ -533,6 +548,7 @@ export class Stage {
     })().catch((error) => {
       // The camp does as well.
       this.campOnly = true;
+      this.onGate?.();
       console.error(error);
     }));
   }
@@ -553,7 +569,7 @@ export class Stage {
       delete document.body.dataset.inside;
     }
     // While the game behind the gate is being made ready every picture is late, and that says nothing about the plaza.
-    if (this.loaded && this.pace.frame(dt, this.busy)) this.view.share(PACE[this.pace.step].size);
+    if (this.pace.frame(dt, this.busy)) this.display.share(PACE[this.pace.step].size);
     this.below?.();
     this.below = undefined;
     const began = performance.now();
@@ -575,6 +591,11 @@ export class Stage {
 
   /** Everybody in the room, you first. Whoever is new walks in out of the dark. */
   setFriends(list: { look: number; name: string }[]): void {
+    if (!this.preparing) {
+      this.seating = list;
+      return;
+    }
+    this.seating = undefined;
     const keys = list.slice(0, SEATS.length).map((m) => keyOf(m.look));
     this.friends.slice(keys.length).forEach((a) => {
       if (a.before) this.leave(a.before);
@@ -661,7 +682,7 @@ export class Stage {
     }
     a.update(0.016, this.clock, []);
     await breathe();
-    const { renderer, post } = this.view.tools;
+    const { renderer, post } = this.display.tools;
     await warm(renderer, this.scene, this.camera, post?.scene, here);
     return here();
   }
@@ -876,7 +897,6 @@ export class Stage {
     return a?.key;
   }
   private riders: { a: Actor; seat: At }[] = [];
-  private dropped = makeLantern();
   private left = new THREE.Group();
   /** A little warmth on the log where somebody could still sit. */
   private free: THREE.Sprite[] = [];
@@ -982,7 +1002,7 @@ export class Stage {
       if (opening && !this.open(people)) return false;
     }
     // Too many pixels for this machine: fewer. A hopeless one draws every other frame, so that the buttons still answer.
-    if (!opening && this.pace.frame(dt, this.busy)) this.view.share(PACE[this.pace.step].size);
+    if (!opening && this.pace.frame(dt, this.busy)) this.display.share(PACE[this.pace.step].size);
     this.slow += ((dt > 1 / 22 ? 1 : 0) - this.slow) * min(1, dt);
     this.skip = !this.skip && this.slow > 0.6;
     this.owed += dt;
@@ -1062,8 +1082,8 @@ export class Stage {
   private compiled?: boolean;
 
   private async compile(): Promise<void> {
-    const { renderer, post } = this.view.tools;
-    const all = Promise.all([warm(renderer, this.scene, this.camera, post?.scene), post?.compile()]).then(() => (this.now === 'menu' ? this.view.early() : undefined));
+    const { renderer, post } = this.display.tools;
+    const all = Promise.all([warm(renderer, this.scene, this.camera, post?.scene), post?.compile()]).then(() => (this.now === 'menu' ? this.view?.early() : undefined));
     await Promise.race([all, new Promise((done) => setTimeout(done, 15000))]);
   }
 
@@ -1090,7 +1110,7 @@ export class Stage {
       return [low ? { x: feet.x, y: feet.y + 68, feet: feet.y + 68, id: 0 } : { ...head, feet: feet.y, id: 0 }];
     }
     if (this.now === 'end' && this.here) return this.view.finale.people.map((p) => {
-      const [head, foot] = [p.y + this.view.finale.tall(p), p.y].map((y) => this.view.spot(p.x, y, p.z));
+      const [head, foot] = [p.y + this.view.finale.tall(p), p.y].map((y) => this.display.spot(p.x, y, p.z));
       return { x: head.x, y: head.y, feet: foot.y, id: p.id };
     });
     const at = (x: number, y: number, z: number) => { const v = new THREE.Vector3(x, y, z).project(this.camera); return [(v.x / 2 + 0.5) * innerWidth, (0.5 - v.y / 2) * pictureHeight()]; };
@@ -1730,18 +1750,18 @@ export class Stage {
   private heed(dt: number): void {
     if (this.chosen !== quality.chosen) {
       this.chosen = quality.chosen;
-      this.view.tools.fit.resize();
+      this.display.tools.fit.resize();
       this.tufts.count = tuftsNow(this.tufts);
     }
-    this.view.redress(this.scene, this.camera, this.view.tuning);
-    this.wide += ((this.view.tuning ? settings.fov - 72 : 0) - this.wide) * ease(9, dt);
+    this.display.redress(this.scene, this.camera, this.display.tuning);
+    this.wide += ((this.display.tuning ? settings.fov - 72 : 0) - this.wide) * ease(9, dt);
   }
   private chosen = 0;
   /** The field of view shows here only while the settings board is open: this picture is composed for its own. */
   private wide = 0;
 
   private draw(time: number): void {
-    const { renderer, post, fit } = this.view.tools;
+    const { renderer, post, fit } = this.display.tools;
     const { scene, camera } = this;
     // What this picture takes tells how a match will run, before there is one.
     if (this.now === 'menu' && this.beat % (quality.asks ? 2 : 8) === 0) fit.clock((measured, exact) => {

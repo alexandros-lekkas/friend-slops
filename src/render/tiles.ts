@@ -64,10 +64,13 @@ async function paint(): Promise<void> {
 }
 
 /** Without a picture a surface is just plain, so the game does not depend on them. */
-export let tilesReady = paint();
+let pending: Promise<void> | undefined;
+export function tilesReady(): Promise<void> {
+  return pending ??= paint();
+}
 
 // When the card loses its memory they are painted again. Nothing empty is sent meanwhile.
 if (typeof document !== 'undefined') {
   document.addEventListener('webglcontextlost', () => { if (!tiles.image.data) Object.assign(tiles, { version: 0 }); }, true);
-  document.addEventListener('webglcontextrestored', () => { if (!tiles.image.data) tilesReady = paint(); }, true);
+  document.addEventListener('webglcontextrestored', () => { if (!tiles.image.data) pending = paint(); }, true);
 }

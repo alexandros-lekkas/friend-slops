@@ -30,7 +30,7 @@ import { AWAY, Cord, LIFT, faceAt, seatAt, type Desk } from './toil';
 
 export { heard, moodOf, type Mood } from './motion';
 export { inFront } from './firstperson';
-export { bodiesReady, lookKey, makeBody, sculptAhead, type Body } from './bodies';
+export { bodiesReady, lookKey, makeBody, type Body } from './bodies';
 
 /** Side 0 is the left hand (+x), side 1 the right. */
 const sideOf = (v: V, side: number): THREE.Vector3 => new THREE.Vector3(side ? -v[0] : v[0], v[1], v[2]);
