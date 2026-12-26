@@ -91,11 +91,11 @@ export class ActionHands extends THREE.Group {
     return true;
   }
 
-  place(eye: THREE.PerspectiveCamera, side: number, x: number, y: number, z: number, pitch: number, twist: number, roll: number, pose: HandPose, to = pose, mix = 0): void {
+  place(eye: THREE.PerspectiveCamera, side: number, x: number, y: number, z: number, pitch: number, twist: number, roll: number, pose: HandPose, to = pose, mix = 0, worldScale?: number): void {
     const { palm, arm } = this, dir = side ? 1 : -1;
     const e = eye.projectionMatrix.elements;
     const fit = Math.min(1, eye.aspect * 1.34);
-    const scale = fit / (0.73 * e[5]);
+    const scale = worldScale ?? fit / (0.73 * e[5]);
     const depth = Math.max(z, eye.near + 0.24 * scale);
     this.visible = true;
     palm.position.set((x * dir + e[8]) * depth / e[0], (y * fit + fit - 1 + e[9]) * depth / e[5], -depth);

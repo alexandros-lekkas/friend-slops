@@ -774,6 +774,7 @@ export class View {
       const lamp = this.lanterns[i];
       lamp.visible = person.root.visible && person.lampOut && p.pose < Pose.barrel;
       inFront(lamp, person.first);
+      lamp.scale.setScalar(person.lampScale);
       lamp.position.copy(person.handAt);
       lamp.quaternion.copy(person.lampTurn);
       // Your flame cowers and leans away when the killer is close, also from behind.
@@ -1066,6 +1067,7 @@ export class View {
       obj.visible = there;
       // Out of your hands it grows back to its own size as it flies.
       obj.scale.setScalar(obj.scale.x + (1 - obj.scale.x) * (1 - Math.exp(-5 * dt)));
+      if (item.holder === ON_GROUND && obj.userData.inFront && this.people[item.thrower]?.first) this.people[item.thrower].release(item.hot > 0.5);
       const goes = item.holder === ON_GROUND && leaving(obj, item, !!this.people[item.thrower]?.first, dt, item.kind === 'snare');
       if (item.holder < 0) inFront(obj, false);
       if (isPart(item)) {

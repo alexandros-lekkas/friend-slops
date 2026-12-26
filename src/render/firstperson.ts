@@ -1,5 +1,5 @@
 /**
- * What you hold, through your own eyes: no hands, only the thing itself, low on the right. Each thing hangs from the
+ * What you hold, through your own eyes: hands come up for actions, things rest low on the right. Each thing hangs from the
  * camera with its own weight: heavy ones sit lower, come later when you turn and swing slower.
  * Places are given from the eye: +x right, +y up, +z ahead.
  */
@@ -12,6 +12,8 @@ import type { ItemKind, Player } from '../sim/game';
 import { clamp, floorHeight } from '../sim/island';
 import { Pose, angleBetween, climbing, WALK } from '../sim/move';
 import { HELD, type Body as Shape } from './bodies';
+import { IslandHands } from './islandhands';
+import { filesOf } from './cast';
 import { OwnArms } from './ownarms';
 import { openHand } from './signs';
 import { OwnSigns } from './ownsigns';
@@ -39,7 +41,7 @@ interface Way {
   /** 0 weighs nothing, 1 takes both arms. */
   heavy: number;
 }
-const LANTERN: Way = { at: [0.57, -0.28, 0.96], long: 1, turn: [0, 0, 0], heavy: 0.3 };
+const LANTERN: Way = { at: [0.75, -0.53, 0.96], long: 1, turn: [0, 0, 0], heavy: 0.3 };
 const WAYS: Partial<Record<ItemKind, Way>> = {
   'fuel can': { at: [0.56, -0.74, 1.02], long: 0.52, turn: [-0.12, 3.62, 0.08], heavy: 0.85 },
   battery: { at: [0.56, -0.74, 1.04], long: 0.47, turn: [-0.12, 3.5, 0.1], heavy: 1 },
@@ -349,6 +351,11 @@ export class FirstPerson {
   /** Where the hook was let go, in the person's own space. */
   readonly let = vec();
   private arms?: OwnArms;
+  private hands?: IslandHands;
+  lampScale = 1;
+
+  dispose(): void { this.hands?.dispose(); }
+  release(hard: boolean): void { this.hands?.letGo(hard); }
   private signs = new OwnSigns();
   private wet = 0;
   /** Crawling: how far the hands are on the ground, and which one pulls. */
@@ -369,6 +376,10 @@ export class FirstPerson {
   /** Out of sight. */
   hide(): void {
     this.root.visible = false;
+    this.hands?.reset();
+    this.passing = undefined;
+    for (const o of this.things.values()) o.visible = false;
+    for (const o of Object.values(this.food)) o.visible = false;
     this.fresh = true;
     if (this.weapon) inFront(this.weapon, false);
     if (this.claw) this.claw.visible = false;
@@ -403,6 +414,7 @@ export class FirstPerson {
 
   /** Something small went from the ground into your hand, or out of it into a mouth (`to`). Places are in the world. */
   pass(kind: ItemKind, at: THREE.Vector3, turn: THREE.Quaternion, to?: THREE.Vector3): void {
+    if (to) this.hands?.feed(); else this.hands?.take();
     this.passing = { kind, t: 0, at: at.clone(), turn: turn.clone(), to: to?.clone() };
   }
 
@@ -441,9 +453,12 @@ export class FirstPerson {
     const wide = min(tall * eye.aspect, 1.42);
     const upright = eye.aspect < 1;
     // Thumbs and their buttons need the corner of a phone.
-    const inX = FINGERS && !upright ? 0.85 : 1;
+    const inX = FINGERS && !upright ? 0.63 : 1;
     // Upright there is little room to the side: everything is further off, and what is short sits above the thumbs.
     const far = upright ? 1.5 : 1;
+    const frame = tall / 0.73 * min(1, eye.aspect * 1.24);
+    const small = frame * (upright ? 1.18 : FINGERS ? 0.63 : 0.81);
+    this.lampScale = small * 0.8;
     const [px, py] = [(x: number, z: number) => x * wide * inX * z, (y: number, z: number) => y * tall * z];
 
     // --- A swing, a punch or a throw moves your whole view ---
@@ -540,7 +555,11 @@ export class FirstPerson {
     const put = (w: Weight, at: Way['at'], turn: Way['turn']) => {
       w.push(0, 0, shove);
       const z = at[2] * far;
-      w.carry(px(at[0] * (upright ? 1.15 : 1), z), upright ? 0.17 * tall * z * (w === this.lamp ? -1 : w === this.hug ? -3.9 : -2) : py(at[1], z), z, turn, body, dt);
+      const lamp = w === this.lamp;
+      const gun = w === this.hug && this.loaded === 'musket';
+      const x = gun ? at[0] : at[0] * (lamp ? 1 : 1.26);
+      const y = upright && !gun ? (lamp ? -0.28 - (this.asked ? 0.8 : 0) : -0.43) : at[1];
+      w.carry(px(x, z), py(y, z), z, turn, body, dt, upright ? 0.47 : 0.72);
     };
     // The lantern waits until what you let go is out of its way.
     this.after = p.carry >= 0 ? 0.24 : max(0, this.after - dt);
@@ -556,7 +575,7 @@ export class FirstPerson {
       this.hug.show(!(climbing(p) && p.pose !== Pose.climb), dt);
       put(this.hug, hold.at, hold.turn);
       out(this.load, this.hug.at);
-      this.loadLong = hold.long;
+      this.loadLong = hold.long * (this.loaded === 'musket' ? min(1, small * 1.18, (this.hug.at.z - eye.near) * 1.42) : small);
       this.loadTurn.copy(root.quaternion).multiply(this.hug.turn);
     }
 
@@ -564,7 +583,8 @@ export class FirstPerson {
     this.bite.show(eats, dt);
     const dish = WAYS[snack]!;
     // With the lantern out it comes up beside it.
-    put(this.bite, [p.lantern ? dish.at[0] * 0.42 : dish.at[0], dish.at[1] - (p.lantern ? 0.1 : 0), dish.at[2]], dish.turn);
+    const foodSide = p.lantern ? -1 : 1;
+    put(this.bite, [foodSide * dish.at[0], -0.75, dish.at[2]], dish.turn);
     out(this.snack, this.bite.at);
     for (const kind of ['coconut', 'fish'] as const) {
       const on = kind === snack && this.bite.up > 0.03;
@@ -578,7 +598,7 @@ export class FirstPerson {
       thing.visible = on;
       if (!on) continue;
       const { middle, long } = sizeOf(thing);
-      const k = dish.long / long;
+      const k = dish.long * small / long;
       thing.scale.setScalar(k);
       thing.quaternion.copy(root.quaternion).multiply(this.bite.turn);
       thing.position.copy(this.snack).sub(X.copy(middle).multiplyScalar(k).applyQuaternion(thing.quaternion));
@@ -598,7 +618,7 @@ export class FirstPerson {
       }
       const { at, turn, long } = WAYS[kind] ?? dish;
       const { middle, long: whole } = sizeOf(thing);
-      const mine = P.set(px(at[0] * (p.lantern ? 0.42 : 1) * (upright ? 1.15 : 1), at[2] * far), py(at[1], at[2] * far) + body.breath, at[2] * far);
+      const mine = P.set(px(at[0] * 1.26 * foodSide, at[2] * far), py(upright ? -0.43 : isSnack(kind) ? -0.75 : at[1], at[2] * far) + body.breath, at[2] * far);
       const u = passing.t / (to ? 0.2 : 0.24);
       // Into the hand it slows down, into a mouth it gets faster. A bandage or powder is looked at for a moment, then put away.
       const k = clamp(to ? 1 - u * u : 1 - (1 - min(1, u)) ** 2, 0, 1);
@@ -608,7 +628,7 @@ export class FirstPerson {
       out(X, mine);
       const mid = X.lerp(there, 1 - k);
       if (to) mid.y += 0.12 * sin(min(1, u) * PI);
-      const size = (long / whole) * k + (1 - k) * (to ? 0.6 : 1);
+      const size = (long * small / whole) * k + (1 - k) * (to ? 0.6 : 1);
       TO.copy(root.quaternion).multiply(Q.setFromEuler(E.set(turn[0] - away * 0.6, turn[1], turn[2], 'YXZ')));
       thing.quaternion.copy(INV).multiply(passing.turn).slerp(TO, k);
       if (to) thing.quaternion.copy(TO);
@@ -622,11 +642,27 @@ export class FirstPerson {
       }
     }
     this.cling(p, person, dt, clamp(px(1, 1) / 0.92, 0.55, 1));
-    this.reach(p, m, up, swims, body, dt, time, px(1, 1), upright, eye.position.y - person.position.y);
+    if (!this.hands && this.shape?.ready && filesOf(this.shape.key)) this.root.add(this.hands = new IslandHands(this.shape));
+    if (this.hands) {
+      this.hands.draw(eye, p, m, dt, fresh, m.punch - this.late, this.edge, this.hold, this.tall);
+      if (p.using) {
+        const side = toySide(p), k = side ? 1 : -1;
+        if (ownHold(p, this.pocket, k, 1, upright, body, time)) {
+          const v = this.pocket.at;
+          const x = (0.66 + (Math.abs(v.x) - 0.28) * 2.45) * inX;
+          const y = upright ? -0.37 : -0.61;
+          const z = -v.z * (upright ? 1.32 : 1.15);
+          v.set(k * px(x, z), py(y + (v.y + 0.2) * 1.65, z), -z);
+          this.toy.copy(v).applyQuaternion(root.quaternion).add(root.position);
+        }
+      }
+    } else this.reach(p, m, up, swims, body, dt, time, px(1, 1), upright, eye.position.y - person.position.y);
     this.fresh = false;
   }
 
-  /** Your own arms: only while you punch, swing or swim. They move all in one piece, from elbows you never see. */
+  private pocket = { at: vec(), ahead: vec(), back: vec(), fist: false };
+
+  /** The killers' bespoke gloves and mechanical limbs come from their own bakes. */
   private reach(p: Player, m: Motion, up: boolean, swims: boolean, body: Body, dt: number, time: number, wide: number, upright: boolean, high: number): void {
     if (!this.arms && this.shape?.ready) {
       // Made with the first frame, behind the loading card, so the first blow does not stutter.
@@ -638,12 +674,12 @@ export class FirstPerson {
     if (claw && !claw.geometry.index && arms.parts[1].geometry.index) claw.geometry = arms.parts[1].geometry;
     this.wet += ((swims ? 1 : 0) - this.wet) * (1 - exp(-(swims ? 5 : 9) * dt));
     // Down, you see your own hands on the ground, and they pull you along.
-    const crawls = p.status === 'down' && p.heldBy < 0;
+    const crawls = p.status === 'down' && p.heldBy < 0 && p.speed > 0.03;
     this.pull = crawls ? this.pull + p.speed * 4.2 * dt : 0;
     this.prone += ((crawls && p.limp <= 0 ? 1 : 0) - this.prone) * (1 - exp(-7 * dt));
     if (!crawls) this.prone = 0;
     const big = m.isKiller;
-    const swimming = this.wet > 0.02;
+    const swimming = swims && p.speed > 0.03;
     const punching = up && !big && !swims && m.punch - this.late < PUNCHED;
     // A narrow picture brings the hands closer together.
     const near = clamp(wide / 0.92, 0.5, 1);
@@ -853,7 +889,7 @@ export class FirstPerson {
     w.quaternion.copy(root.quaternion).multiply(blade.turn).multiply(TO.setFromRotationMatrix(BASIS.makeBasis(X, Y, Z)));
     this.tip.set(now[3], now[4], -now[5]).normalize().applyQuaternion(blade.turn);
     this.grip = on && !m.throwing ? step(list[0][0] - 0.05, list[0][0] + 0.2, t) * (1 - step(end - 0.06, end + 0.2, t)) : 0;
-    w.visible = blade.up > 0.03 && !empty && !!w.geometry.index;
+    w.visible = blade.up > 0.03 && !empty && !!w.geometry.index && (!this.claw || busy > 0 || rakes > 0);
     inFront(w, true);
     // --- A soft smear behind the blow ---
     if (!this.trail) { this.trail = new Trail(); w.parent!.add(this.trail.mesh); }

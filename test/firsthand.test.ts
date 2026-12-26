@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { beforeAll, expect, it, vi } from 'vitest';
 import './measure';
+import type { IslandHands } from '../src/render/islandhands';
 import type { Player } from '../src/sim/game';
 import { Emote } from '../src/sim/emotes';
 
@@ -9,10 +10,9 @@ const { FirstPerson, leaving, sizeOf, EYE_AT } = await import('../src/render/fir
 const { makeBody, bodiesReady } = await import('../src/render/person');
 const { Motion } = await import('../src/render/motion');
 const { outfitFor } = await import('../src/render/mould');
-const { fetched } = await import('../src/render/signs');
 
 const DT = 1 / 60;
-type Inside = { arms?: { parts: THREE.Mesh[]; root?: THREE.Group }; things?: Map<string, THREE.Object3D>; food: Record<string, THREE.Object3D>; pass?: (...a: unknown[]) => void };
+type Inside = { hands?: IslandHands; things?: Map<string, THREE.Object3D>; food: Record<string, THREE.Object3D>; pass?: (...a: unknown[]) => void };
 async function eyes(more: Partial<Player> = {}) {
   const body = makeBody('0');
   while (!bodiesReady()) await new Promise((r) => setTimeout(r, 5));
@@ -29,7 +29,7 @@ async function eyes(more: Partial<Player> = {}) {
   const go = () => { time += DT; m.punch += DT; own.update(p, m, person, cam, DT, time, 'coconut'); person.updateMatrixWorld(true); };
   const inside = own as unknown as Inside;
   go();
-  for (let i = 0; i < 400 && !inside.arms?.parts[3].geometry.index; i++) { await new Promise((r) => setTimeout(r, 5)); go(); }
+  expect(inside.hands).toBeDefined();
   for (let i = 0; i < 60; i++) go();
   const seen = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3()).project(cam);
   return { own, m, p, go, cam, person, inside, seen };
@@ -51,11 +51,10 @@ it('a punch is drawn back, lands in the middle, stays there and never shows the 
   const at: (THREE.Vector3 | undefined)[] = [];
   for (let i = 0; i < 26; i++) {
     go();
-    const fist = inside.arms!.parts[3];
-    at.push(fist.visible ? seen(fist) : undefined);
-    if (!fist.visible) continue;
-    fist.geometry.computeBoundingBox();
-    const end = new THREE.Vector3(0, 0, fist.geometry.boundingBox!.min.z).applyMatrix4(fist.matrixWorld).project(cam);
+    const hand = inside.hands!.pair[1];
+    at.push(hand.visible ? seen(hand.palm) : undefined);
+    if (!hand.visible) continue;
+    const end = new THREE.Vector3(0, -0.29, 0).applyMatrix4(hand.arm.matrixWorld).project(cam);
     expect(end.z < 1 && Math.abs(end.x) < 1.05 && Math.abs(end.y) < 1.05).toBe(false);
   }
   // Two pictures low on the right, before it goes.
@@ -68,17 +67,16 @@ it('a punch is drawn back, lands in the middle, stays there and never shows the 
 
 it('waving, pointing, beckoning, hushing and thumb up have a hand of their own', async () => {
   const { p, go, inside } = await eyes();
-  // Until the shapes of the hands are there, however slow the machine is.
-  while (!fetched()) await new Promise((r) => setTimeout(r, 5));
+  const pair = inside.hands!.pair;
   for (const emote of [Emote.wave, Emote.point, Emote.come, Emote.hush, Emote.thumb]) {
     p.emote = emote;
     for (let i = 0; i < 40; i++) go();
-    const shown = (inside.arms!.root?.children ?? []).filter((o) => o.visible && (o as THREE.Mesh).isMesh);
-    expect(shown.length, `emote ${emote}`).toBe(2);
-    expect(inside.arms!.parts.some((o) => o.visible)).toBe(false);
+    expect(pair.map(o => o.visible), `emote ${emote}`).toEqual([false, true]);
+    const pose = pair[1].palm.morphTargetInfluences!;
+    expect(pose.every(Number.isFinite)).toBe(true);
     p.emote = 0;
     for (let i = 0; i < 60; i++) go();
-    expect(inside.arms!.root!.children.some((o) => o.visible && (o as THREE.Mesh).isMesh)).toBe(false);
+    expect(pair.some(o => o.visible)).toBe(false);
   }
 });
 
@@ -135,4 +133,20 @@ it('whoever is punched jerks in the same picture, away from the fist', () => {
   const side = still();
   side.takes(1, 0);
   expect(side.hitR.x).toBeLessThan(-0.05);
+});
+
+
+it('walking, floating and lying still never summon hands, even after an action', async () => {
+  const { p, go, own, inside } = await eyes();
+  const shown = () => inside.hands!.pair.some(o => o.visible);
+  for (const [status, pose] of [['up', 0], ['up', 5], ['down', 0], ['ghost', 0]] as const) {
+    Object.assign(p, { status, pose, speed: 0, heldBy: -1 });
+    go();
+    expect(shown()).toBe(false);
+    p.speed = 2;
+    for (let i = 0; i < 20; i++) go();
+    expect(shown()).toBe(pose === 5 || status === 'down');
+  }
+  own.hide();
+  expect(shown()).toBe(false);
 });

@@ -77,3 +77,26 @@ it('keeps projected contact points through zoom and an off-centre view', () => {
   }
   hands.dispose();
 });
+
+it('stays clear of the lens throughout the stroke on a phone and a wide screen', () => {
+  const hands = new ActionHands(hoodie);
+  const v = new THREE.Vector3();
+  for (const [fov, aspect] of [[53, 844 / 390], [72, 16 / 9], [88, 390 / 844], [100, 1]]) {
+    const view = new THREE.PerspectiveCamera(fov, aspect, 0.08, 100);
+    for (const [name, track] of Object.entries(ACTIONS)) {
+      let closest = -Infinity;
+      for (let t = 0; t < track.at(-1)![0]; t += 1 / 30) {
+        hands.sample(view, track, t);
+        hands.updateMatrixWorld(true);
+        for (const mesh of [hands.palm, hands.arm]) {
+          for (let i = 0; i < mesh.geometry.attributes.position.count; i += 29) {
+            mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
+            closest = Math.max(closest, v.z);
+          }
+        }
+      }
+      expect(closest, `${name} at ${fov}°`).toBeLessThan(-view.near);
+    }
+  }
+  hands.dispose();
+});

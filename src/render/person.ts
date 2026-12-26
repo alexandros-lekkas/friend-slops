@@ -332,6 +332,7 @@ export class Person {
 
   /** Before this person is dropped: their own shapes leave the graphics card. */
   dispose(): void {
+    this.own?.dispose();
     this.face.dispose();
     this.lamp?.dispose();
     this.mark?.dispose();
@@ -693,6 +694,7 @@ export class Person {
     const { belly, toe, steps, gun, girth } = this.motion;
     this.motion = Object.assign(new Motion(this.f, this.body.key, this.size), { belly, toe, steps, gun, girth });
     this.gun = new GunHold();
+    this.own?.dispose();
     if (this.own) this.root.remove(this.own.root);
     this.own = undefined;
     this.started = false;
@@ -734,6 +736,8 @@ export class Person {
   }
   /** Your own fist lands. */
   lands(): void { this.own?.lands(); }
+  get lampScale(): number { return this.first && this.own ? this.own.lampScale : 1; }
+  release(hard: boolean): void { this.own?.release(hard); }
 
   /** Something small comes into your hand, or leaves it for a mouth, through your own eyes. */
   pass(...how: Parameters<FirstPerson['pass']>): void { this.own?.pass(...how); }
