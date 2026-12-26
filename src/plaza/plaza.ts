@@ -21,7 +21,7 @@ import { Hands } from './hands';
 import { GATES, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { Wipe } from './wipe';
-import { MASTHEAD, TOP, build, heaven, star, type Built } from './place';
+import { build, heaven, type Built } from './place';
 
 export interface Friend { look: number; name: string; peer?: string }
 export interface Spot { x: number; y: number; feet: number; id: number; /** Behind the camera, or too far to read. */ hidden?: boolean }
@@ -36,9 +36,6 @@ const SUN = new THREE.Vector3(-0.42, 0.78, 0.5).normalize();
 const [X, Z] = [3000, 1500];
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
-/** The three who hold up the light in the middle, by look, from below. */
-const TOWER = ['plaza0', 'plaza2', 'plaza3'];
-const TALL = 1.85;
 
 interface Body extends Walker { /** 0 is the plaza, and then the gates from 1. */ room: number; actor: Actor; key: string; peer: string; /** Theirs, as last heard, and when. */ heard?: Walker & { room: number }; at: number; before?: Actor }
 
@@ -54,9 +51,6 @@ export class Plaza {
   private glare: Glow[] = [];
   private fires?: Fires;
   private built?: Built;
-  private tower: Actor[] = [];
-  private stack = new THREE.Group();
-  private star = new THREE.Mesh(star(0.95, 0.3), new THREE.MeshStandardMaterial({ color: '#ffc93c', emissive: '#ff9d1c', emissiveIntensity: 0.35, roughness: 0.35 }));
   private bodies: Body[] = [];
   private me = 0;
   private exposure: number;
@@ -93,7 +87,7 @@ export class Plaza {
     // The air is clear here, on phones too, where the haze would be drawn over the lawn.
     this.fog.density = 0.0002;
     this.scene.fog = this.fog;
-    this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.stack, this.star, this.slop.root, ...this.slop.loose);
+    this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.slop.root, ...this.slop.loose);
     addEventListener('pointerup', (e) => this.touched(e));
     // As many as in a match, so both use the same shaders.
     for (let i = 0; i < (PLAIN ? 3 : 6); i++) {
@@ -108,17 +102,6 @@ export class Plaza {
     this.place.root.add(built.root);
     this.fires = new Fires(built.fires.map((f) => { const p = this.place.out(f.x, f.y, f.z); return { x: p.x, y: p.y, z: p.z, size: f.size }; }));
     this.scene.add(this.fires.mesh);
-    // They stand in a world of their own that is twice as large, and are moved to the middle of this one.
-    this.stack.scale.setScalar(TALL);
-    this.stack.position.set(X * (1 - TALL), TOP, Z * (1 - TALL));
-    this.tower = TOWER.map((key, i) => {
-      const a = new Actor(this.place, key, [0, 0], i === 1 ? 0.25 : -0.12, false, i + 0.4);
-      a.lift = i * 1.36;
-      this.stack.add(a.person.root);
-      return a;
-    });
-    this.star.position.copy(this.place.out(0, MASTHEAD + 2.2, 0));
-    for (let n = 0; n < 200 && this.tower.some((a) => !a.ready); n++) await new Promise((done) => setTimeout(done, 40));
     this.move(0.016, 0);
     this.look(0.016, true);
     this.light(0);
@@ -169,13 +152,9 @@ export class Plaza {
   played = false;
   private said = new Set<string>();
   private lonely = 9;
-  private closed = false;
   private watch(dt: number): void {
     const { slop } = this, mine = this.bodies[this.me];
     if (this.title || !mine || mine.room) return;
-    const closed = GATES.some((g) => !g.game && onPad(g, mine.x, mine.z));
-    if (closed && !this.closed) slop.say('Not open yet. Soon!', true);
-    this.closed = closed;
     if (this.bodies.length > 1 || this.said.has('alone')) return;
     if ((this.lonely -= dt) > 0) return;
     this.said.add('alone');
@@ -318,10 +297,6 @@ export class Plaza {
       }
       b.actor.person.root.visible &&= ready;
     });
-    this.tower.forEach((a) => a.update(dt, time, []));
-    // They wave and cheer by turns, as statues at a fair do.
-    const turn = Math.floor(time / 7) % 6;
-    this.tower.forEach((a, i) => { a.mood.act = i === 2 || turn === i * 2 ? 'win' : undefined; });
     this.share(now);
   }
 
@@ -378,7 +353,7 @@ export class Plaza {
     this.moon.position.copy(centre).addScaledVector(SUN, 60);
     this.moon.target.position.copy(centre);
     this.moon.target.updateMatrixWorld();
-    const hungry = GATES.find((g) => g.game)!, [px, pz] = padOf(hungry);
+    const hungry = GATES[0], [px, pz] = padOf(hungry);
     const [mx, mz] = along(hungry.turn, RADIUS - 1.6);
     const list: { at: THREE.Vector3; power: number; color: THREE.Color }[] = [
       { at: place.out(mx, 1.9, mz), power: 3, color: DEEP },
@@ -392,7 +367,6 @@ export class Plaza {
     });
     this.glare = built.fires.map((f) => { const p = place.out(f.x, f.y + 0.4, f.z); return { x: p.x, y: p.y, z: p.z, color: WARM, tight: 0.6, power: 0.004 }; });
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
-    this.star.rotation.y = time * 0.6;
 
     // The stone looks at whoever is nearest.
     const near = this.bodies.filter((b) => !b.room).reduce<Body | undefined>((a, b) => (!a || hypot(b.x - px, b.z - pz) < hypot(a.x - px, a.z - pz) ? b : a), undefined);
