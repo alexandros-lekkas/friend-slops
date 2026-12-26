@@ -464,7 +464,7 @@ export class Motion {
   fist = 1;
   /** Counts every foot that lands, for dust and sound. */
   steps = 0;
-  /** Loose cloth and packs: how far each trails, forward and sideways. Hair has its own (hair.ts). */
+  /** Loose cloth and packs: how far each trails, forward and sideways. */
   readonly cloth = [new Spring(0, 11, 0.32), new Spring(0, 11, 0.32)];
   readonly pack = [new Spring(0, 19, 0.32), new Spring(0, 19, 0.32)];
 
