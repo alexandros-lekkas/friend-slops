@@ -25,7 +25,7 @@ Compare whole frames without menus (1280 × 720 game captures, full daylight pai
 
 - **Camp.** The 16 × 12 m centred on the menu fire contains 343 grass tufts at full detail, 14 bushes/ferns/flowers and four props in `stage.TREES` (1.79, .073 and .021 per m²). Cluster them at the margins. Island grass samples .72 m squares, thins at 7.5 m and ends at 21 m. On low use 1.1, 5 and 11 m.
 - **Triangles per instance.** Use near/far counts from `plants.ts` as budgets. Grass tuft .5 m tall 280/40, fern 1.3 m 1,320/96, palm 7.5 m 3,426/733, jungle tree 14 m 8,892/2,649. Rock 2,132, boulder 6,016. Instance repeats and simplify shadows.
-- **People.** One rig, bald height 1.58 m, skull radius .222 before 1.08× scaling. In `cast.ts`, allow 23,500 triangles for head and gear, 34,000 for clothes and body.
+- **People.** One rig, bald height 1.58 m, skull radius .222 before 1.22× head scaling, body height scaled by 1.02 and width by 1.08. In `cast.ts`, allow 23,500 triangles for head and gear, 34,000 for clothes and body.
 
 ## Ten fixes at walking height
 
