@@ -29,7 +29,7 @@ import { NEXT_BLOW, Prowl, absent, bound, unarmed, LEAP, STRIKE, struckBy } from
 import { GHOST_EYE, REVIVE, frightens, guardedFriend, hurlFar, hurls } from './offer';
 import { Flocks } from './flock';
 import { Toll } from './toll';
-import { TAKES, carriedBy } from './current';
+import { TAKES, carriedBy, currentAt } from './current';
 import { FACE_WAIT, Gimmick, HIMSELF, LONG_LINE, STIFF, decoyOf, lineHolds, masked, posing, reins } from './gimmick';
 import { Physics } from './physics';
 import { Nooses, nooseAhead, nooseOf, type Noose } from './noose';
@@ -2161,19 +2161,21 @@ export class Game {
   /** Nobody can keep a part out at sea for ever, whoever they are. A moment back near land does not start it over. */
   private tide(part: Item, dt: number): void {
     const p = this.world.players[part.holder];
-    const out = Math.max(0, (this.adrift.get(part.id) ?? 0) + (p && inlandAt(p.x, p.z) < FAR_OUT ? dt : -dt / 2));
+    // A loose part can bob forever in a current too strong for the crew to fetch it (botbody.ts).
+    const far = p ? inlandAt(p.x, p.z) < FAR_OUT : part.holder === ON_GROUND && part.lost <= 0 && part.y < 0 && currentAt(part.x, part.z).deep;
+    const out = Math.max(0, (this.adrift.get(part.id) ?? 0) + (far ? dt : -dt / 2));
     this.adrift.set(part.id, out);
-    if (p && out >= SEA_TAKES) this.overboard(p, part);
+    if (out >= SEA_TAKES) this.overboard(p, part);
   }
 
   /** Out of their hands, and later on the beach nearest to here. */
-  private overboard(p: Player, part: Item): void {
+  private overboard(p: Player | undefined, part: Item): void {
     this.adrift.delete(part.id);
     this.taken.add(part.id);
-    this.release(p, 0, 0);
+    if (p) this.release(p, 0, 0);
     this.physics.takeItem(part.id);
     Object.assign(part, { hot: 0, lost: 6 });
-    this.sound('splash', p);
+    this.sound('splash', p ?? part);
   }
 
   /** Down he goes, and up where the others are. */
