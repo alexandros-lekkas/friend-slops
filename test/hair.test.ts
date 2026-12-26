@@ -160,41 +160,41 @@ describe('hair', () => {
 
   it('does not tell a borrowed face from a friend, near or far', () => {
     const who = (id: number, role: string, x: number) => ({
-      id, role, look: 5, status: 'up', x, y: 0, z: 0, vx: 0, vy: 0, vz: 6, yaw: 0, aim: 0, speed: 6, hp: 3, food: 0, stamina: 100, tired: false, guise: HIMSELF, emote: 0,
+      id, role, look: 3, status: 'up', x, y: 0, z: 0, vx: 0, vy: 0, vz: 6, yaw: 0, aim: 0, speed: 6, hp: 3, food: 0, stamina: 100, tired: false, guise: HIMSELF, emote: 0,
       grounded: true, pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern: false,
     }) as unknown as Player;
     for (const [away, moves] of [[8, true], [40, false]] as const) {
       const [clown, friend] = [who(0, 'killer', 0), who(1, 'survivor', 1)];
       const camera = new THREE.PerspectiveCamera();
-      const people = [new Person(makeBody('clown'), true), new Person(makeBody(bodyOf('5')), false)];
+      const people = [new Person(makeBody('clown'), true), new Person(makeBody(bodyOf('3')), false)];
       for (const q of people) Object.assign(q, { view: camera, watched: true });
       const real = { phase: 'play', killerLook: 'clown', players: [clown, friend], items: [] } as never;
-      const seen = { phase: 'play', killerLook: 'clown', players: [{ ...clown, role: 'survivor', look: 5 }, friend], items: [] } as never;
+      const seen = { phase: 'play', killerLook: 'clown', players: [{ ...clown, role: 'survivor', look: 3 }, friend], items: [] } as never;
       const guises = new Guises();
       const group = new THREE.Group();
       const most = [0, 0];
       for (let f = 0; f < 120; f++) {
-        if (f === 1) clown.guise = 5;
+        if (f === 1) clown.guise = 3;
         for (const q of [clown, friend]) q.z += 0.1;
         camera.position.set(0.5, 2, clown.z - away);
         guises.update(seen, real, 1, people, group, camera, false, 1 / 60, f / 60);
-        for (const [i, q] of [{ ...clown, role: 'survivor', look: 5 } as Player, friend].entries()) {
+        for (const [i, q] of [{ ...clown, role: 'survivor', look: 3 } as Player, friend].entries()) {
           people[i].update(q, 1 / 60, f / 60);
           const { bones } = people[i] as unknown as { bones: THREE.Bone[] };
           if (f > 60) most[i] = Math.max(most[i], ...bones.slice(LOCK).map((b, n) => b.position.distanceTo(bones[heldBy(LOCK + n)].position)));
         }
       }
-      expect((people[0] as unknown as { body: { key: string } }).body.key).toBe('island5');
+      expect((people[0] as unknown as { body: { key: string } }).body.key).toBe('island3');
       for (const m of most) if (moves) expect(m).toBeGreaterThan(0.005); else expect(m).toBeLessThan(1e-6);
     }
   });
 
   it('starts at rest after a respawn', () => {
     const p = {
-      id: 0, role: 'survivor', look: 5, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 6, yaw: 0, aim: 0, speed: 6, hp: 3, food: 0, stamina: 100, tired: false,
+      id: 0, role: 'survivor', look: 3, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 6, yaw: 0, aim: 0, speed: 6, hp: 3, food: 0, stamina: 100, tired: false,
       grounded: true, pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern: false,
     } as unknown as Player;
-    const person = new Person(makeBody(bodyOf('5')), false);
+    const person = new Person(makeBody(bodyOf('3')), false);
     const { bones } = person as unknown as { bones: THREE.Bone[] };
     const far = () => Math.max(...bones.slice(LOCK).map((b, n) => b.position.distanceTo(bones[heldBy(LOCK + n)].position)));
     let most = 0;
