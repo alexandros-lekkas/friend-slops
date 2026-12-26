@@ -12,6 +12,9 @@ type Program = { isReady(): boolean; getUniforms(): unknown };
 const OFF = new URLSearchParams(location.search).get('warm') === 'off';
 /** Milliseconds of work before the page gets a turn. */
 const SPEND = 6;
+/** A batch of little props can be followed by the whole forest. Limit the
+ * vertices sent in one turn too, letting a larger single shape go alone. */
+const VERTICES = 150_000;
 /** A layer nothing else uses. */
 const LAYER = 30;
 const STAND_IN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -272,8 +275,14 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     const began = performance.now();
     // A new shader costs the card most at its first use: one for each picture, while somebody looks.
     if (onShow() && at < first.length) many = 1;
-    const batch = line.slice(at, at + many);
-    at += many;
+    const start = at;
+    let vertices = 0;
+    while (at < line.length && at - start < many) {
+      vertices += line[at].geometry.attributes.position?.count ?? 0;
+      if (at > start && vertices > VERTICES) break;
+      at++;
+    }
+    const batch = line.slice(start, at);
     const back: (() => void)[] = [];
     for (const o of batch) {
       const { frustumCulled, layers: { mask } } = o;
