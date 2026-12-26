@@ -208,6 +208,16 @@ function organ(note: number, rng: Rng): Wave {
 /** The Hermit: a thigh bone on a skull. */
 const knuckle = (note: number, rng: Rng) => { const f = midi(note); return blend(0.4, [strike([[f, 1, 0.16], [f * 2.42, 0.5, 0.09], [f * 4.31, 0.22, 0.04]], 0.36, 0.0009)], [strike([[310, 0.5, 0.11], [742, 0.25, 0.06]], 0.2, 0.001), 0, 0.6], [thud(rng, 900, 3200, 0.012), 0, 0.12]); };
 
+/** A soft reed. The pitch settles just after the tongue releases, then rocks on held notes. */
+function reed(note: number, rng: Rng): Wave {
+  const f = midi(note);
+  const x = tone((t) => f * (1 - 0.022 * Math.exp(-t / 0.019) + 0.004 * clamp01((t - 0.16) * 4) * Math.sin(31 * t)),
+    1.5, [1, 0.16, 0.24, 0.04, 0.08, 0.02, 0.03]);
+  mix(x, filter(hiss(1.5, rng), 'band', 1450, 0.8), 0, 0.075);
+  return shape(x, (t) => Math.min(1, t / 0.018) * (0.78 + 0.22 * Math.exp(-t * 12)) * clamp01((1.5 - t) / 0.28));
+}
+
+export const REEDS = [63, 69, 75];
 export const TINES = [51, 57, 62, 68, 74, 80, 86];
 export const STONES = [45, 50, 56, 62];
 export const SQUEEZES = [44, 50, 56];
@@ -220,6 +230,8 @@ export const SHELLS = [38, 44, 50];
 const each = (kind: string, notes: number[], make: (note: number) => Made) => Object.fromEntries(notes.map((n) => [`${kind}-${n}`, make(n)]));
 
 export const INSTRUMENTS: Record<string, Made> = {
+  ...each('reed', REEDS, (n) => ({ lufs: -21, make: (rng) => reed(n, rng) })),
+  clap: { lufs: -23, make: (rng) => blend(0.2, [thud(rng, 680, 3700, 0.045)], [thud(rng, 850, 4200, 0.058), 0.011], [thud(rng, 600, 3200, 0.15), 0.024, 0.7]) },
   ...each('wood', WOODS, (n) => ({ lufs: -20, make: (rng) => wood(n, rng) })),
   ...each('bass', BASSES, (n) => ({ lufs: -20, make: (rng) => bass(n, rng) })),
   ...each('shell', SHELLS, (n) => ({ lufs: -20, make: (rng) => shell(n, 1.7, rng) })),

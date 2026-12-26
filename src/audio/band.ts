@@ -34,6 +34,7 @@ export class Band {
   /** Drums and bass, which share the bottom with his boots. */
   private floor: GainNode;
   private next = -1;
+  private outside = false;
   private fogs?: { src: AudioBufferSourceNode; gain: GainNode }[];
   private fogSince = 0;
   private sounding: number[] = [];
@@ -100,18 +101,19 @@ export class Band {
   private get at(): number { return Math.max(this.next, this.mix.now); }
 
   /** With the engine going, in the menu and at the end the whole band plays at once. Next to a quiet night that was ten decibels too much. */
-  private get held(): number { return this.busy ? 0.8 : this.mood.place === 'boat' ? 0.7 : this.mood.place === 'menu' ? 0.8 : 1; }
+  private get held(): number { return this.busy ? 0.8 : this.mood.place === 'boat' ? 0.7 : this.mood.place === 'menu' || this.mood.place === 'plaza' ? 0.8 : 1; }
 
   /** Call it often. It keeps a little ahead of the clock, and further ahead in the menu, where it is called less. */
   update(): void {
     const { mix, mood } = this;
     const { now } = mix;
+    if (mood.place === 'plaza') this.until = -1;
     if (!mix.has(READY)) return;
     if (mood.place === 'silent' && !this.busy) this.next = -1;
     else {
       // After a hitch, or a while in another tab, go on from here instead of catching up.
       if (this.next < now) this.next = now + 0.02;
-      const ahead = mood.place === 'menu' || this.busy ? 0.3 : 0.2;
+      const ahead = mood.place === 'menu' || mood.place === 'plaza' || this.busy ? 0.3 : 0.2;
       while (this.next < now + ahead) this.step();
       return;
     }
@@ -121,7 +123,15 @@ export class Band {
   private step(): void {
     const { mix, next } = this;
     const step = this.smith.next({ ...this.mood, left: Math.max(0, this.mood.left - (next - mix.now)) });
-    step.cut?.forEach((layer) => this.cut(layer, next));
+    const outside = this.mood.place === 'plaza';
+    if (outside !== this.outside) {
+      // One clock through the gate. Crossfade even long samples already scheduled on the other side.
+      this.outside = outside;
+      for (const layer of Object.keys(this.strips) as Layer[]) this.cut(layer, next, true);
+      for (const { src } of this.fogs ?? []) src.stop(next + 0.6);
+      this.fogs = undefined;
+      this.sounding = [];
+    } else step.cut?.forEach((layer) => this.cut(layer, next));
     this.sounding = this.sounding.filter((t) => t > next);
     for (const m of step.notes) {
       if (mix.light && this.sounding.length >= MOST_LIGHT && m.gain < 0.3) continue;
@@ -147,13 +157,18 @@ export class Band {
   }
 
   /** Lets go of everything a layer is playing, while its next note starts clean. */
-  private cut(layer: Layer, at: number): void {
+  private cut(layer: Layer, at: number, fadeIn = false): void {
     const { ctx } = this.mix;
     const strip = this.strips[layer];
     const old = strip.into;
     const fresh = new GainNode(ctx, { gain: LAYERS[layer].gain });
+    if (fadeIn) {
+      fresh.gain.setValueAtTime(0, at);
+      fresh.gain.setTargetAtTime(LAYERS[layer].gain, at, 0.065);
+    }
     fresh.connect(strip.top ?? strip.pan);
-    if (strip.echo) fresh.connect(strip.echo);
+    // The open plaza has no night echo. Everything stays on the music slider.
+    if (strip.echo && !this.outside) fresh.connect(strip.echo);
     strip.into = fresh;
     old.gain.setTargetAtTime(0, at, 0.09);
     if (!this.mix.hand) setTimeout(() => old.disconnect(), 2500);

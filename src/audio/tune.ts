@@ -1,5 +1,5 @@
 /**
- * All the music, as notes on paper. No sound and no clock here: `band.ts` plays it, a test can print it.
+ * Hungry Totem's music, as notes on paper. No sound and no clock here: `band.ts` plays it, a test can print it.
  *
  * Everything comes from one six-note call that fits the words "hun-gry to-tem, feed me": two knocks, a jump up, a landing
  * half a step below where it began, and two steps down. That crooked landing (A flat) is the danger note. It is what the
@@ -10,6 +10,7 @@
  *
  * Seven steps to a bar, 2 + 2 + 3, so it always limps. The game asks for one step at a time, so the music can turn on the next step.
  */
+import { plazaStep } from './plaza';
 import type { Rng } from './dsp';
 
 export interface FluteLine { step: number; slow?: number; notes: [at: number, note: number, long: number, strong?: number][] }
@@ -28,7 +29,8 @@ export interface Note {
 }
 export interface Step { seconds: number; notes: Note[]; /** Layers to end now, in the middle of whatever they were saying. */ cut?: Layer[]; /** The mist, 0 to 1, and how wrong it is. */ fog: number; bad: number }
 export interface Mood {
-  place: 'silent' | 'menu' | 'match' | 'boat';
+  place: 'silent' | 'plaza' | 'menu' | 'match' | 'boat';
+  home?: boolean;
   /** The killer: 0 far, 1 beside you. */
   near: number;
   /** Running for your life, 0 to 1. */
@@ -64,7 +66,7 @@ const CREEP = 0.205;
 const RUN = 0.158;
 
 /** What each place needs to sound as loud as it should. */
-const LOUD: Record<Mood['place'], number> = { silent: 1, menu: 1.3, match: 0.92, boat: 0.98 };
+const LOUD: Record<Mood['place'], number> = { silent: 1, plaza: 1, menu: 1.3, match: 0.92, boat: 0.98 };
 
 export type Tune = [at: number, note: number, long: number, strong?: number][];
 /** Eight bars. The first is the call. The last leaves room for two taps on a log. */
@@ -131,6 +133,7 @@ const HITS: Record<string, [string, number]> = { d: ['skin-deep', 0.8], l: ['ski
 interface Cue { at: number; note: Note }
 
 export class Tunesmith {
+  private plaza = 0;
   private n = 0;
   private bar = 0;
   private place: Mood['place'] = 'silent';
@@ -192,6 +195,7 @@ export class Tunesmith {
   next(mood: Mood): Step {
     const out: Step = { seconds: CALM, notes: [], fog: 0, bad: 0 };
     if (mood.place !== this.place) this.enter(mood, out);
+    if (this.place === 'plaza') return plazaStep(this.plaza++, !!mood.home);
     const busy = this.aside > 0;
     if (this.ending > 0) this.long = CALM;
     else if (this.place === 'menu') this.menu(out);
@@ -234,6 +238,13 @@ export class Tunesmith {
     this.breath = 0;
     this.spent = this.pressed = false;
     this.moonlit = this.act = 0;
+    if (from === 'plaza') this.seen = 0;
+    if (mood.place === 'plaza') {
+      // Return on a downbeat, even if we left halfway through a bar.
+      this.plaza = Math.ceil(this.plaza / 8) * 8;
+      this.cues = [];
+      this.aside = this.ending = 0;
+    }
     if (mood.place === 'boat') {
       const bars = Math.max(2, Math.round(mood.left / 1.5));
       this.boat = { steps: bars * 7, k: 0 };

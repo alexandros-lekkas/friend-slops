@@ -367,11 +367,12 @@ export class Sound {
     }
     const over = this.overAt >= 0 && mix.now - this.overAt > 1;
     const { band } = this.score;
-    if ((!playing || over) && !band.busy) {
-      band.mood = { ...band.mood, place: 'menu' };
+    const plaza = offlineClock(mix.ctx) ? undefined : document.body.dataset.plaza;
+    if (plaza || ((!playing || over) && !band.busy)) {
+      band.mood = { ...band.mood, place: plaza ? 'plaza' : 'menu', home: plaza === 'home' };
       band.loud(over && playing ? 0.6 : 0.85, 2);
     }
-    this.night(!playing);
+    this.night(!playing && !plaza);
     // Also while the pictures stutter: the band must not trip over a slow one.
     band.update();
     if (!playing) mix.update();
