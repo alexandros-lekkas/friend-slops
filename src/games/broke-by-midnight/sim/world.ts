@@ -26,6 +26,8 @@ export const SPOT = 30;
 export const SCRUBS = 12;
 export const PLATE = 1 / 150;
 export const PILE = 30;
+/** Five plates per friend at the opening bell. Joining the room again never restocks the sink. */
+export const pileFor = (friends: number) => Math.min(PILE, friends * 5);
 /** The most one person may have on a table, by night. In the last minute there is no limit. */
 export const LIMITS = [100, 200, 400, 1000, 2000];
 export const NO_LIMIT = 60;
