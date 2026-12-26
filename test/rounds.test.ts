@@ -6,7 +6,8 @@ import { Browser, FakeNet, run } from './fakenet';
 import { sameLuck } from './play';
 
 beforeAll(() => physicsReady);
-beforeEach(() => void (sameLuck(), vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout', 'Date'] })));
+// Newer Nodes have a store for the session: the evening of one test would go on in the next.
+beforeEach(() => void (globalThis.sessionStorage?.clear(), sameLuck(), vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout', 'Date'] })));
 afterEach(() => void vi.useRealTimers());
 const all = ['a', 'b', 'c'];
 

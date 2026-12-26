@@ -12,7 +12,7 @@ it('moves down settings one row at a time even when the switches sit far to the 
   });
   const first = box(0, 0), slider = box(300, 60, true), switcher = box(470, 120), last = box(300, 180);
   const board = { querySelectorAll: () => [first, slider, switcher, last] };
-  const page = { activeElement: null as unknown, getElementById: (id: string) => id === 'settings' ? board : null, querySelector: () => null };
+  const page = { body: { dataset: {} }, activeElement: null as unknown, getElementById: (id: string) => id === 'settings' ? board : null, querySelector: () => null };
   vi.stubGlobal('document', page);
   const down = { axes: [0, 0], buttons: { 13: { pressed: true } } } as unknown as Gamepad;
   for (const want of [slider, switcher, last]) {

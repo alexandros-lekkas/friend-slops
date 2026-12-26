@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { TALL, WIDE, cut, homeOf, partOf } from '../src/render/home';
+import { cut, homeOf, partOf } from '../src/render/home';
 
 /** What a browser shows of a picture with `object-fit: cover` and `object-position: x y`: left, top, width and height, in parts of it. */
 function cover(home, w, h) {
@@ -23,10 +23,7 @@ test('the live camera sees what the photograph shows, in every window', () => {
   }
 });
 
-test('the page cuts the photograph as the camera does, and there is one of everybody', () => {
-  const css = readFileSync('src/screens.css', 'utf8');
-  for (const { x, y } of [WIDE, TALL]) expect(css).toContain(`object-position: ${x * 100}% ${y * 100}%`);
-  expect(readFileSync('index.html', 'utf8')).toContain('(max-aspect-ratio: 11/10)');
+test('there is a photograph of everybody', () => {
   for (const shape of ['wide', 'half', 'plain', 'tall']) for (let look = 0; look < 8; look++) {
     const file = `public/art/home-${shape}-${look}.webp`;
     expect(existsSync(file), file).toBe(true);

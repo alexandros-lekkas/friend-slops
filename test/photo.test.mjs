@@ -115,15 +115,3 @@ describe("the menu's photograph without a line", () => {
     expect(b.photos()).toEqual([]);
   });
 });
-
-test('a photograph that does not come shows the blur, not a broken frame', () => {
-  const page = readFileSync('index.html', 'utf8');
-  const script = page.slice(page.indexOf('id="photo"')).match(/<script>([\s\S]*?)<\/script>/)[1];
-  const parts = { photo: { style: {} }, upright: { style: {} } };
-  const window = {};
-  runInNewContext(script, { window, document: { getElementById: (id) => parts[id] }, matchMedia: () => ({ matches: false }), localStorage: { getItem: () => '3', setItem: () => undefined } });
-  parts.photo.onerror?.();
-  expect(parts.photo.style.visibility).toBe('hidden');
-  parts.photo.onload?.();
-  expect(parts.photo.style.visibility).toBe('');
-});

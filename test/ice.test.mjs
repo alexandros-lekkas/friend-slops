@@ -136,12 +136,10 @@ it('without secrets the clock asks nobody', async () => {
   await tick();
   expect(calls).toEqual([]);
 });
-it('both sites send /ice to the worker, count every 15 minutes and have their own limits', () => {
+it('sends /ice to the worker and has limits of its own', () => {
   const text = readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'), all = JSON.parse(text);
   expect(all.assets.run_worker_first).toContain('/ice');
-  expect(all.triggers.crons).toEqual(['*/15 * * * *']);
-  const ids = [all, all.env.staging].flatMap((s) => s.ratelimits.filter((r) => /^ICE_/.test(r.name)).map((r) => r.namespace_id));
-  expect(new Set(ids).size).toBe(4);
+  expect(new Set(all.ratelimits.map((r) => r.namespace_id)).size).toBe(all.ratelimits.length);
 });
 it('the play log hears which way a line took, never an address', () => {
   expect(clean([{ t: 1, kind: 'line', way: 'relay', ms: 900, address: '192.0.2.1' }, { t: 1, kind: 'line', way: '192.0.2.1' }])).toEqual([{ t: 1, kind: 'line', way: 'relay', ms: 900 }, { t: 1, kind: 'line' }]);

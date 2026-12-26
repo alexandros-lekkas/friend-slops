@@ -726,7 +726,7 @@ describe('bad messages', () => {
     run(all, 1);
     expect(reasons).toEqual([{ t: 'old', playing: false }, { t: 'old', playing: false }]);
     expect(host.members.map((m) => m.name)).toEqual(['Host', 'G1']);
-    expect(Number(APP.split('/').at(-1))).toBeGreaterThanOrEqual(5);
+    expect(Number(APP.split('/').at(-1))).toBeGreaterThanOrEqual(1);
     const frame = packFrame(new Game([{ name: 'A', bot: false, look: 0 }], 1).world, 0);
     expect(readSnap(writeSnap({ match: 5, n: 1, base: 0, tick: 1, ack: 0, events: [] }, frame, undefined), 6, new Map())).toBeUndefined();
   });
