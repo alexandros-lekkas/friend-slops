@@ -1,4 +1,5 @@
 /** The balloon: a second way out, for one or two. */
+import { LOOKS } from '../src/people';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Game, IN_BOAT, calledOff, didWin, type Player } from '../src/sim/game';
 import { thumbOffer } from '../src/thumb';
@@ -324,7 +325,7 @@ describe('the balloon', () => {
     const alone = signs(undefined, [c]);
     const real = signs(c, []);
     expect(real).toHaveLength(2);
-    him.guise = c.look % 8;
+    him.guise = c.look % LOOKS;
     // The Clown in their face beside the basket, the real one far away: the same picture as with the real one.
     expect(signs(him, [c])).toEqual(real);
     // And when he stands elsewhere it says nothing of him.

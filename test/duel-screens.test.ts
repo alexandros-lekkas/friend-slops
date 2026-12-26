@@ -1,3 +1,4 @@
+import { LOOK_IDS } from '../src/people';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import page from '../index.html?raw';
 import { DuelScreens, clockOf, timesOf, waitsBy, whyLine } from '../src/duel';
@@ -68,7 +69,8 @@ it('shows a time only where it decides, and the crown on one side only', () => {
 });
 
 it('has everybody running alone, and the button only beside Start', () => {
-  expect(Object.keys(import.meta.glob('../public/art/run-?.webp'))).toHaveLength(8);
+  const files = import.meta.glob('../public/art/run-*.webp');
+  for (const id of LOOK_IDS) expect(files).toHaveProperty([`../public/art/run-${id}.webp`]);
   expect(page).toMatch(/id="start" hidden>Start<\/button><button class="btn" id="duel" hidden>/);
 });
 

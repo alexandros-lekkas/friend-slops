@@ -1,3 +1,4 @@
+import { LOOKS } from '../src/people';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { physicsReady } from '../src/sim/physics';
 import { Browser, FakeNet, run } from './fakenet';
@@ -42,11 +43,11 @@ describe('another name, another character', () => {
     const { net, all, one } = room(2);
     const word = 'Bartholomew';
     for (let i = 1; i <= word.length; i++) {
-      one.lobby.change({ name: word.slice(0, i), look: i % 8 });
+      one.lobby.change({ name: word.slice(0, i), look: i % LOOKS });
       run(all, 0.05, () => expect(one.lobby.who[1].name.length).toBe(i));
     }
     run(all, 1);
-    for (const b of all) expect(b.members[1]).toMatchObject({ name: word, look: 3 });
+    for (const b of all) expect(b.members[1]).toMatchObject({ name: word, look: word.length % LOOKS });
     net.keep = true;
     run(all, 2);
     expect(net.log).toHaveLength(0);
