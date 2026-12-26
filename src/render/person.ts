@@ -113,7 +113,16 @@ const SHADE = new THREE.MeshDepthMaterial({ side: THREE.BackSide });
 export const EYE = new THREE.MeshStandardMaterial({ color: '#e2e0dc', emissive: '#ffffff', emissiveIntensity: 0.18, roughness: 1 });
 // An even white, as drawn: the whole oval takes the light of its middle, or one half goes grey like a bead.
 EYE.onBeforeCompile = (s) => {
-  s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(mix(normal, vec3(0.0, 0.3, 0.95), 0.88));');
+  s.vertexShader = 'varying vec2 vOval;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOval = uv;');
+  s.fragmentShader = 'varying vec2 vOval;\n' + s.fragmentShader
+    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(mix(normal, vec3(0.0, 0.3, 0.95), 0.88));')
+    .replace('#include <opaque_fragment>', `
+      // A soft window reflection in daylight, a warm edge to separate white eyes from a lit cheek at night.
+      float spot = length((vOval - vec2(-0.25, 0.41)) * vec2(1.0, 1.8));
+      float blur = clamp(fwidth(spot), 0.035, 0.35);
+      if (diffuse.r < 0.1) outgoingLight += vec3(0.82, 0.85, 0.9) * (1.0 - smoothstep(0.205 - blur, 0.205 + blur, spot));
+      else outgoingLight *= mix(vec3(1.0), vec3(0.47, 0.32, 0.28), smoothstep(0.83, 0.98, dot(vOval, vOval)));
+      #include <opaque_fragment>`);
 };
 /** Eyes for daylight: dark, so they show on every skin. In the night of a game they are white and shine. */
 export const DAY = EYE.clone();

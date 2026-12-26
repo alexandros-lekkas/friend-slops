@@ -1145,19 +1145,21 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     // As high as a body falls in that time, so nobody floats and nobody bounces.
     const up = min(0.027, 0.75 * flight * flight) + 0.007;
     const bob = m * quiet * (soar > 0 ? -cos(TAU * q2) * lerp(-0.008, up, soar) : cos(TAU * q2) * 0.008);
+    // Bend under the planted foot. The airborne part of the stride keeps its ballistic height.
+    const load = this.killer ? 0 : m * soar * (0.5 + 0.5 * cos(TAU * q2));
     // The side that carries.
     const over = cos(a - PI * duty) * m;
     const narrow = this.killer ? (key === 'fisherman' ? 0.04 : key === 'hermit' ? 0.034 : 0.024) : lerp(0.02, 0.008, soar) * 1.2;
     w[C.hx] = over * narrow + shift * 0.056 - roll * 0.12;
-    w[C.hy] = f.waist - 0.06 - way[W.crouch] + bob - dip - abs(shift) * 0.016 - fear * 0.03 + breath * 0.003 * still;
+    w[C.hy] = f.waist - 0.06 - way[W.crouch] + bob - 0.029 * load - dip - abs(shift) * 0.016 - fear * 0.03 + breath * 0.003 * still;
     w[C.hz] = -dip * 0.15;
     const pant = this.pant * 0.26 * still * (1 - fear);
     // Into a hill, and back from one going down.
-    w[C.hp] = lean + dip * 0.45 + fear * 0.04 + (this.hill < 0 ? this.hill * 0.4 : 0.6 * max(this.hill, this.grade)) * m * forwards;
+    w[C.hp] = lean + 0.065 * load * forwards + dip * 0.45 + fear * 0.04 + (this.hill < 0 ? this.hill * 0.4 : 0.6 * max(this.hill, this.grade)) * m * forwards;
     w[C.hw] = -lead * way[W.hips] - this.spinning * 0.024;
     // The hip over the lifted leg hangs a little lower.
     w[C.hr] = over * (this.killer ? 0.035 : 0.03) + shift * 0.075 + roll;
-    w[C.cp] = way[W.hunch] + breath * (0.02 + 0.037 * this.pant) + dip * 1.2 + fear * 0.12 + pant - bob * 0.5;
+    w[C.cp] = way[W.hunch] + breath * (0.02 + 0.037 * this.pant) + dip * 1.2 + fear * 0.12 + pant - bob * 0.5 + 0.042 * load;
     w[C.cw] = shift * 0.07 + lead * (way[W.hips] + way[W.chest] * 0.6) + this.spinning * 0.026;
     w[C.cr] = -over * (this.killer ? 0.02 : 0.032) - shift * 0.1 - roll * 0.4;
     // Across a hill the upper leg needs room: hips up and over that way, shoulders level.
