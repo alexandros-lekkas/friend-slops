@@ -18,7 +18,7 @@ const OWN = { fisherman: [1.5, 0.15, 'held'], clown: [1.6, 0.3, 'body'], hermit:
 export const PLATES = {};
 for (const who of ['0', '1', '2', '3', '4', '5', '6', '7', ...Object.keys(OWN)]) {
   // Some go round slower or faster than others, and two dance at half the pace (src/render/manners.ts).
-  const own = { come: { 0: 0.45, 5: 0.75, 6: 0.45, 7: 0.75 }, dance: { 5: 0.95, 7: 0.95 } };
+  const own = { come: { 0: 0.45, 4: 0.75, 6: 0.45, 7: 0.75 }, dance: { 4: 0.95, 7: 0.95 } };
   ACTS.forEach(([name, at, yaw], i) => (PLATES[`${who}-${name}`] = { who, emote: i + 1, at: own[name]?.[who] ?? at, yaw }));
   if (OWN[who]) PLATES[`${who}-own`] = { who, emote: 9, at: OWN[who][0], yaw: OWN[who][1] };
 }

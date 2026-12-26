@@ -67,8 +67,9 @@ Object.assign(window, {
     return canvas.toDataURL('image/png');
   },
   /** One picture of the whole body, and where in it the parts are that a cut must have, as [left, top, right, bottom] in pixels. */
-  plate(at: number): { picture: string; parts: Record<string, number[]> } {
-    while (now!.time < at + 0.4) tick(1 / 60);
+  async plate(at: number): Promise<{ picture: string; parts: Record<string, number[]> }> {
+    // One after the other, or signs.ts makes no second hand.
+    while (now!.time < at + 0.4) { tick(1 / 60); await undefined; }
     shoot(cam);
     const { person } = now!;
     const parts: Record<string, number[]> = {};
