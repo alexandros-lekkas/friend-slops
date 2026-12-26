@@ -22,7 +22,7 @@ const middle = (b: Element) => { const r = b.getBoundingClientRect(); return [r.
 export function padMenu(pad: Gamepad | undefined, now: number): void {
   const down = new Set([0, 1].filter((n) => pad?.buttons[n]?.pressed));
   // On the plaza the stick walks (src/plaza/hands.ts), unless a board is open in front of it.
-  const walks = !!document.body.dataset.plaza && !document.querySelector(':is(#emotes, #guide, #manual, #settings, #house, #tidings):not([hidden])');
+  const walks = document.body.dataset.plaza === 'on' && !document.querySelector(':is(#emotes, #guide, #manual, #settings, #house, #tidings):not([hidden])');
   const way = pad ? WAYS.findIndex(([x, y, n]) => pad.buttons[n]?.pressed || (!walks && pad.axes[0] * x + pad.axes[1] * y > 0.6)) : -1;
   const fresh = [...down].filter((n) => !pressed.has(n));
   pressed = down;
@@ -41,7 +41,7 @@ export function padMenu(pad: Gamepad | undefined, now: number): void {
   const [x, y] = WAYS[way] ?? [0, 0];
   // A long sheet is turned, not walked over.
   const roll = document.querySelector('#tidings:not([hidden]) .roll');
-  if (roll && y) return roll.scrollBy({ top: y * 90, behavior: 'smooth' });
+  if (roll && y) return roll.scrollBy({ top: y * 90, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   if (!at) return (all.find((b) => b.matches('.main')) ?? all[0])?.focus({ focusVisible: true } as FocusOptions);
   if (x && at.matches('.range')) return nudge(at as HTMLInputElement, x);
   const [ax, ay] = middle(at);

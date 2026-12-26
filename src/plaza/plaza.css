@@ -1,70 +1,135 @@
-/* The room on the plaza: the boards make way for the picture. What belongs to a game shows only before its gate. */
-#knob { position: fixed; z-index: 3; left: -62px; top: -62px; width: 124px; height: 124px; border: 3px solid #fff6; border-radius: 50%; background: #0003; pointer-events: none; }
-#knob i { position: absolute; left: 34px; top: 34px; width: 50px; height: 50px; border-radius: 50%; background: #fff9; }
+/* Before the first picture. */
+#scene { background: linear-gradient(#1f7fdc, #8fdcf5 72%, #e8fbff) !important; }
+#knob { position: fixed; z-index: 3; left: -62px; top: -62px; width: 124px; height: 124px; border: 3px solid #fff9; border-radius: 50%; background: #19395940; pointer-events: none; }
+#knob i { position: absolute; left: 34px; top: 34px; width: 50px; height: 50px; border-radius: 50%; background: #fffc; }
 #members > .off { visibility: hidden; }
-body[data-plaza]:not([data-plaza=home]) {
-  #view { touch-action: none; }
-  #menu::after { display: none; }
-  #lobby { position: absolute; inset: 0; width: auto; height: auto; padding: 0; display: block; pointer-events: none; }
-  #lobby[hidden] { display: none; }
-  #lobby .post { position: static; display: block; width: auto; }
-  #lobby .post::before, #bots, #whom, #told { display: none; }
-  #lobby .post > * { position: absolute; margin: 0; }
-  #lobby #room { left: 18px; top: 14px; --w: 250px; flex-direction: column; align-items: flex-start; gap: 0; }
-  #lobby #room .room-key > span { display: none; }
-  #lobby #room #invite { --h: 48px; width: 170px; min-width: 0; margin: 0 0 0 4px; font-size: 19px; --icon: 21px; }
-  #lobby .row { left: 14px; bottom: 14px; --k: 0.4; flex-direction: row; gap: 6px; }
-  #lobby .row .btn { margin: 0; scale: 1; }
-  #lobby .row .btn.round { width: 54px; height: 54px; }
-  #lobby .row #leave { --h: 48px; min-width: 0; width: auto; font-size: 19px; }
-  #lobby .row #listed { position: static; translate: none; order: 9; margin: 0; transform-origin: 0 50%; scale: 0.86; }
-  /* You, at the foot of the picture: over your own head it would hide where you go. */
-  #self { left: 50%; top: auto; bottom: 14px; translate: 0 !important; transform: translateX(-50%); scale: 0.82; transform-origin: 50% 100%; }
-  #self label::before { display: none; }
-  /* In the room behind a gate, and only for the host: which rules, and begin. */
-  #lobby .begin { left: 50%; bottom: 26px; translate: -50% 0; display: flex; align-items: center; gap: 12px; }
-  #lobby .begin .btn.main { --h: 78px; width: min(420px, 50vw); margin: 0; font-size: 36px; }
-  #lobby .begin #duel { --h: 60px; width: auto; min-width: 0; margin: 0; }
-  #lobby #tonight { right: 16px; left: auto; bottom: 14px; --h: 58px; width: 230px; margin: 0; font-size: 20px; --icon: 32px; }
-  #lobby #wait, #lobby #retry { left: 50%; top: 22%; translate: -50% 0; margin: 0; }
-  #lobby #retry { top: 34%; }
-}
-body[data-plaza=on] #lobby :is(.begin, #tonight, #roles, #outside) { display: none; }
-/* In a game's lobby the way out leads to the plaza, and from there out of the room. */
 body:not([data-inside]) #lobby :is(#roles, #outside), body[data-inside] #lobby #leave { display: none; }
-@media (max-width: 720px), (max-height: 480px) {
-  body[data-plaza]:not([data-plaza=home]) {
-    #lobby #room { left: 8px; top: 8px; --w: 190px; }
-    #lobby .row { left: 8px; bottom: 74px; flex-direction: column-reverse; align-items: flex-start; }
-    #self { bottom: 8px; scale: 0.72; }
-    #lobby .begin { bottom: 74px; width: calc(100vw - 32px); justify-content: center; }
-    #lobby .begin .btn.main { --h: 62px; flex: 0 1 340px; width: auto; font-size: 28px; }
-    #lobby #tonight { right: 8px; bottom: 74px; width: 180px; }
+
+body[data-plaza] {
+  #menu #self {
+    left: 50%; top: auto; bottom: var(--b); translate: none !important;
+    transform: translateX(-50%); gap: 9px; margin: 0; z-index: 2;
   }
-}
-@media (max-height: 480px) {
-  body[data-plaza]:not([data-plaza=home]) {
-    #lobby :is(.row, #tonight) { bottom: 8px; }
-    #lobby .row { flex-flow: row nowrap; align-items: center; }
-    #self { left: 57%; }
-  }
-}
-/* You, at your own feet, with the arrows to be somebody else. */
-body[data-plaza=home] {
-  #self { left: auto; right: 31vw; top: auto; bottom: 26px; translate: 0 !important; transform: translateX(50%); }
+  #menu #self .btn { width: 46px; height: 46px; --icon: 22px; }
   #self label::before { display: none; }
+  #menu #self label::after { top: 50%; right: 10px; translate: 0 -50%; width: 18px; height: 22px; filter: grayscale(1); }
+  #menu #self #name {
+    height: 46px; padding: 0 34px 0 22px; min-width: 116px; max-width: min(230px, 100vw - 150px);
+    border: 0; border-radius: 30px; background: var(--gloss); box-shadow: var(--lift); transform: none;
+    color: var(--ui-ink); font: 900 max(16px, 19px * var(--fit, 1))/1 var(--ui-hand); filter: none;
+  }
+  #self .my-face, #self .been { display: none !important; }
+  #menu #self:is(.opens, .asks) #name { box-shadow: var(--lift), 0 0 0 4px var(--rim); }
+  #menu #self #name::selection { color: white; background: #1767a6; }
+  &.typing #menu #self:has(#name:focus) { position: fixed; transform: translate(-50%, -50%); bottom: auto; }
+  &.typing #menu #join { top: var(--from, 0px); bottom: auto; height: var(--seen, 50vh); gap: 6px; }
+  &.typing #menu #join #tiles { --size: clamp(32px, var(--seen) * .28, 54px); }
+  &.typing #menu #join .btn.main { --h: 46px; }
+  #menu :is(#wait, #note):not(:empty) {
+    background: var(--frost); border: none; box-shadow: var(--lift); color: var(--ui-ink); border-radius: 20px;
+    padding: 12px 18px; width: fit-content; max-width: 100%; font: 800 17px/1.3 var(--ui-hand); text-align: center;
+    text-shadow: none; text-wrap: balance; overflow-wrap: anywhere;
+  }
+  #menu #note:not(:empty) { border-left: 6px solid var(--rim); }
 }
-@media (max-aspect-ratio: 11/10) { body[data-plaza=home] #self { right: 50%; bottom: auto; top: 69%; } }
-/* What the star says. */
-#slop { position: fixed; z-index: 2; left: 0; top: 0; width: max-content; max-width: min(300px, 70vw); padding: 12px 22px 13px; border-radius: 26px; background: #fff; box-shadow: 0 0 0 3px #ffd23e, 0 8px 18px #0b3a5a40; color: #55585c; font: 800 20px/1.25 Nunito, sans-serif; text-align: center; pointer-events: none; animation: slop 0.32s cubic-bezier(0.3, 1.7, 0.5, 1); }
-#slop::after { content: ''; position: absolute; left: var(--tip, 50%); top: calc(100% - 3px); width: 22px; height: 15px; margin-left: -11px; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+body[data-plaza=home] #menu #self { left: 69%; }
+@media (max-aspect-ratio: 11/10) {
+  body[data-plaza=home] #menu #self { position: relative; inset: auto; transform: none; }
+}
+
+/* Walking. Keep the centre open, especially under the left thumb. */
+body[data-plaza=on] {
+  #view { touch-action: none; }
+  #menu #lobby { inset: 0; width: auto; height: auto; padding: 0; display: block; pointer-events: none; }
+  #lobby .post { position: static; display: block; width: auto; }
+  #lobby :is(.begin, #tonight, #bots, #whom, #told) { display: none; }
+  #lobby .post > * { position: absolute; margin: 0; }
+  #lobby #room { left: var(--l); top: var(--t); align-items: center; flex-direction: row; gap: 16px; }
+  #room .room-key > span { display: none; }
+  #lobby #room #code { --size: clamp(28px, 5vmin, 40px); border-radius: 14px; padding: 4px 12px; }
+  #lobby #room #invite { --h: 46px; width: auto; padding: 0 16px; font-size: 17px; gap: 6px; --icon: 22px; }
+  #lobby .row { left: var(--l); bottom: var(--b); gap: 10px; flex-direction: row; }
+  #lobby .row .btn.round { width: 48px; height: 48px; --icon: 25px; }
+  #lobby .row #leave { --h: 46px; font-size: 17px; }
+  #lobby .row #listed {
+    position: fixed; right: var(--r); left: auto; bottom: var(--b); margin: 0; translate: none;
+    border: 0; border-radius: 99px; background: var(--gloss); box-shadow: var(--lift); min-height: 46px;
+    color: var(--ui-ink); font: 800 16px var(--ui-hand); gap: 7px; padding: 0 14px;
+  }
+  #listed i { background: #7b8d9f; box-shadow: inset 0 2px 3px #18394b54; }
+  #listed[aria-checked=true] i { background: var(--ui-moss); }
+  #listed i::after { background: white; box-shadow: 0 1px 3px #0005; }
+  #lobby .wave > span { filter: none; }
+  .wave b, #emotes::after { background: white; box-shadow: var(--lift); padding: 6px 12px; border-radius: 30px; font: 900 17px/1.2 var(--ui-hand); text-shadow: none; }
+  #lobby .voice:is([data-mic=off], [data-mic=no]) { color: white; }
+  #lobby .voice::before { inset: 5px; }
+  #lobby .voice[data-mic=mic] { color: var(--ui-moss); }
+  #lobby .voice[data-mic=no]::after {
+    content: attr(aria-label); position: absolute; bottom: calc(100% + 10px); left: -38px; padding: 8px 12px;
+    font: 800 15px var(--ui-hand); color: var(--ui-blood); background: white; box-shadow: var(--lift); border-radius: 16px;
+  }
+  #lobby .voice[data-mic=no]:not(:hover, :focus)::after { display: none; }
+  #members .sign {
+    border: none; border-radius: 16px; background: white; box-shadow: 0 2px 4px #16394e4d;
+    font: 900 18px/1 var(--ui-hand); padding: 0 12px; height: 36px; transform: none; filter: none;
+  }
+  #members .sign::before { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -7px; border: 7px solid transparent; border-top-color: white; }
+  #members .speaks .sign { box-shadow: 0 0 0 4px var(--ui-moss); }
+  #members .hush { color: white; margin-right: -6px; }
+  #members .been { display: none; }
+  #menu #lobby #wait { top: calc(var(--t) + 76px); left: 50%; translate: -50% 0; max-width: min(85vw, 380px); }
+  #lobby.seeks .post { position: absolute; inset: var(--t) var(--r) var(--b) var(--l); display: flex; align-items: center; justify-content: center; gap: 16px; }
+  #menu #lobby.seeks :is(#wait, #retry, .row) { position: static; translate: none; width: auto; }
+  #menu #lobby.seeks #retry { width: 220px; --h: 56px; font-size: 23px; }
+  #lobby.seeks #room, #menu:has(.seeks) #self { display: none; }
+
+  @media (max-width: 940px) {
+    #lobby .row #listed { bottom: auto; top: calc(var(--t) + var(--step)); right: var(--r); }
+    #lobby .row #leave { position: fixed; right: var(--r); bottom: var(--b); }
+    #menu #self #name { max-width: min(190px, 100vw - var(--l) - var(--r) - 350px); }
+  }
+  @media (max-aspect-ratio: 11/10), (max-width: 620px) {
+    #lobby #room { flex-direction: column; gap: 14px; }
+    #lobby .row #listed { top: auto; bottom: calc(var(--b) + 120px); left: var(--l); right: auto; }
+    #lobby .row { bottom: calc(var(--b) + 60px); }
+    #lobby .row #leave { bottom: calc(var(--b) + 60px); }
+    #menu #self #name { max-width: min(220px, 100vw - 150px); }
+    #menu #lobby #wait { top: calc(var(--t) + 180px); }
+  }
+}
+body[data-plaza] {
+  #emotes { background: var(--shade); }
+  #emotes button { background: var(--gloss); box-shadow: var(--lift); }
+  #emotes button > span { inset: 7%; background: linear-gradient(#80cbf8, #e1f4ff); box-shadow: inset 0 2px 5px #16394e42; }
+  #emotes button:is(.on, :focus-visible, :hover) > span { box-shadow: 0 0 0 4px var(--rim); filter: brightness(1.18); }
+  #emotes::after { color: var(--ui-ink); }
+  #emotes[data-name=""]::after { display: none; }
+  &:has(#emotes:not([hidden])) #menu > :not(#scene) { visibility: hidden; }
+  &:has(:is(#settings, #guide, #manual, #tidings, #emotes, #games, #join, #school):not([hidden]), #wait:not(:empty), #note:not(:empty)) #slop { visibility: hidden; }
+}
+#slop {
+  position: fixed; z-index: 2; left: 0; top: 0; width: max-content; max-width: min(312px, 68vw);
+  padding: 12px 20px; border-radius: 24px; background: white; box-shadow: 0 0 0 3px var(--rim), 0 6px 14px #14334b42;
+  color: var(--ui-ink); font: 900 clamp(16px, 2.7vmin, 20px)/1.25 var(--ui-hand); text-align: center; text-wrap: balance;
+  pointer-events: none; transform-origin: var(--tip) bottom; animation: slop 240ms var(--ui-spring);
+}
+#slop::before, #slop::after { content: ''; position: absolute; left: var(--tip, 50%); top: 100%; width: 26px; height: 18px; margin-left: -13px; background: var(--rim); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+#slop::after { background: white; margin-top: -5px; }
 #slop span + span { opacity: 0; }
-#slop[hidden], body:not([data-plaza]) #slop { display: none; }
-@keyframes slop { from { scale: 0.4; opacity: 0; } }
-@media (max-width: 720px), (max-height: 480px) { #slop { padding: 8px 16px 9px; border-radius: 20px; font-size: 16px; } }
+body:not([data-plaza]) #slop { display: none; }
+@keyframes slop { from { scale: .8; opacity: 0; } }
 /* Through a gate and back. */
 #wipe { position: fixed; z-index: 9; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
 #wipe::before { content: ''; position: absolute; width: 160vmax; height: 160vmax; border-radius: 50%; translate: -50% -50%; box-shadow: 0 0 0 100vmax var(--wipe); transition: width 0.34s cubic-bezier(0.5, 0, 0.3, 1), height 0.34s cubic-bezier(0.5, 0, 0.3, 1); }
 #wipe.shut::before { width: 0; height: 0; }
 #wipe.shut { pointer-events: auto; }
 #wipe[hidden] { display: none; }
+
+/* These are in camp. Keep the carved buttons, mark the choice separately from focus. */
+#roles .btn[aria-checked=true] { position: relative; }
+#roles .btn[aria-checked=true]::after {
+  content: '✓'; position: absolute; right: 0; bottom: 0; display: grid; place-items: center;
+  width: 22px; height: 22px; border-radius: 50%; background: var(--ui-lamp); color: var(--ui-ink);
+  font: 900 16px/1 system-ui; box-shadow: 0 0 0 2px var(--ui-edge); text-shadow: none;
+}
+#roles .btn:focus-visible { outline: 3px solid var(--ui-paper); outline-offset: 1px; border-radius: 50%; opacity: 1; }

@@ -19,6 +19,15 @@ export class Board {
       says(b, `${name}|${tell}`);
       this.parts.append(b);
     }
+    this.parts.addEventListener('keydown', (event) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const buttons = [...this.parts.querySelectorAll('button')];
+      const next = buttons[(buttons.indexOf(event.target as HTMLButtonElement) + step + buttons.length) % buttons.length];
+      next.focus();
+      next.click();
+    });
     before.before(this.parts);
     this.show();
   }
