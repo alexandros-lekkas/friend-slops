@@ -1,0 +1,31 @@
+/* The panel of the card tables. One size and one place in every phase: my money on the left, a row of places for buttons on the right. */
+#panel[data-kind]:has(.table-deck) { width: min(780px, calc(100vw - 16px)); gap: 2px; padding: 4px 14px 12px; }
+.table-deck { width: 100%; min-height: 54px; display: grid; grid-template-columns: 352px 1fr; align-items: center; gap: 12px; }
+.table-deck .left { display: flex; min-width: 0; min-height: 44px; align-items: center; }
+#panel .table-deck .stakes { flex-wrap: nowrap; gap: 5px; } #panel .table-deck .chip { padding-inline: 10px; min-height: 40px; white-space: nowrap; }
+.table-deck .money { font: 900 24px/1 var(--head); } .money.win { color: var(--gold); } .money.lose { color: #ff8a80; }
+.table-deck .moves { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; height: 54px; }
+#panel .moves .big { position: relative; min-height: 0; height: 54px; padding: 4px; font-size: 18px; line-height: 1.05; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#panel .moves .big:disabled { opacity: 0.3; } #panel .moves .whole:disabled { opacity: 0.75; }
+#panel .moves.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.moves small { font: 800 13px/1.2 Nunito, sans-serif; }
+#panel .moves .whole { grid-column: 1 / -1; flex-direction: row; gap: 9px; font-size: 22px; } .moves .whole b { font-weight: 900; } .moves .whole b:empty { display: none; }
+#panel .moves .half { grid-column: span 2; font-size: 16px; }
+/* The letters are for people with keys. */
+body:not(.touch) #panel [data-key]::before { content: attr(data-key); position: absolute; left: 6px; top: 4px; font: 800 10px/1 Nunito, sans-serif; opacity: 0.6; }
+.status { position: absolute; top: 18px; left: 124px; right: 60px; text-align: center; font: 800 15px/1.2 Nunito, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .table-deck { grid-template-columns: 1fr; gap: 8px; } .table-deck .left { justify-content: center; min-height: 46px; }
+  #panel .moves .big { font-size: 16px; } #panel .moves .half { font-size: 15px; }
+}
+/* Short landscape: a column on the right, the buttons two by two. */
+@media (max-height: 520px) and (orientation: landscape) {
+  #panel[data-kind]:has(.table-deck) { width: var(--side); padding: 4px 10px 10px; }
+  .table-deck { grid-template-columns: 1fr; gap: 8px; } .table-deck .left { justify-content: center; } .table-deck .money { font-size: 21px; white-space: nowrap; }
+  #panel .table-deck .chip { padding-inline: 6px; min-height: 36px; }
+  .table-deck .moves { grid-template-columns: repeat(2, minmax(0, 1fr)); height: 100px; } #panel .moves .big { height: 46px; }
+  #panel .moves.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #panel .moves.three > :nth-child(2):not(:last-child) { grid-row: 1; grid-column: 1 / -1; }
+  #panel .moves .whole { height: 100px; }
+  .status { left: 108px; right: 56px; font-size: 13px; top: 20px; }
+}

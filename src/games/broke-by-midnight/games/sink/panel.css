@@ -1,0 +1,7 @@
+.plate { position: relative; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle, #fbf7ee 52%, #ded4c0 54%, #fbf7ee 60%); box-shadow: 0 4px 0 #0005; }
+.plate::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; opacity: var(--grime); background:
+  radial-gradient(circle at 34% 36%, #6b3f1c 0 17%, #0000 19%), radial-gradient(circle at 64% 30%, #8a5a24 0 11%, #0000 13%),
+  radial-gradient(circle at 60% 66%, #5a3216 0 21%, #0000 23%), radial-gradient(circle at 28% 68%, #97702f 0 9%, #0000 11%); }
+.rack { display: flex; gap: 4px; }
+.rack i { width: 7px; height: 26px; border-radius: 4px; background: #fbf7ee; }
+.rack i.gone { opacity: 0.2; }
