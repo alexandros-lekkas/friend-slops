@@ -23,7 +23,7 @@ export const serve = (dir) => new Promise((done) => {
     if (path === 'ice') return void res.writeHead(200, { 'content-type': 'application/json' }).end('{"iceServers":[]}');
     try {
       const body = await readFile(join(dir, path.endsWith('/') ? path + 'index.html' : path));
-      res.writeHead(200, { ...headers(new URL(req.url, 'http://x').pathname), 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
+      res.writeHead(200, { ...headers(new URL(req.url, 'http://x').pathname), 'content-type': TYPES[path.endsWith('/') ? '.html' : extname(path)] ?? 'application/octet-stream' }).end(body);
     } catch { res.writeHead(404).end(); }
   }).listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${server.address().port}`));
   server.unref();
