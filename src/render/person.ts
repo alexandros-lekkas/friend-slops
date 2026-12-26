@@ -9,7 +9,7 @@ import { UP as CLIMBS, perchOf } from '../sim/trees';
 import { deckAt } from './bridges';
 import { ARM, CHEST, FOOT, FORE, HEAD, HIPS, KILLER_SCALE, SHIN, THIGH } from './mould';
 import { layOnWave } from './swimmer';
-import { ARMED, LOOSE, sways, untie, type Body } from './bodies';
+import { ARMED, type Body } from './bodies';
 import { Face } from './faces';
 import { FirstPerson, NEAR_LIGHT, inFront, sizeOf, type Snack } from './firstperson';
 import { C, Motion, beside, step, TURNED, type Mood } from './motion';
@@ -19,10 +19,8 @@ import type { V } from './sculpt';
 import { Signs } from './signs';
 import { settle } from './still';
 import { PLAIN, rimmed } from './surface';
-import { CHEAP, roomFor, thrifty } from './thrift';
+import { roomFor, thrifty } from './thrift';
 import { BETWEEN, HAIR, HALF, PACK, SKIRT, finished } from './weights';
-import { Hair } from './hair';
-import { LOCK, LOCKS } from './locks';
 import { Grasp, type Build } from './grasp';
 import { Girth } from './girth';
 import { GunHold } from './musket';
@@ -43,8 +41,6 @@ export function pivots(f: Frame): THREE.Vector3[] {
   list.push(new THREE.Vector3(0, f.waist, 0), new THREE.Vector3(0, f.neck + 0.16, 0), new THREE.Vector3(0, f.neck - 0.12, -0.12));
   // The bones that turn half as far sit in the same joints.
   for (const joint of [f.shoulder, f.elbow, f.hip, f.knee]) for (const s of [0, 1]) list.push(sideOf(joint, s));
-  // Locks turn where what they hang on does (hair.ts).
-  if (LOOSE) for (let n = 0; n < LOCKS; n++) list.push(list[n < 5 ? HEAD : CHEST].clone());
   return list;
 }
 
@@ -139,8 +135,6 @@ const SHELL = rimmed(new THREE.MeshStandardMaterial({ colorWrite: false, transpa
 /** Your own body in your own view: it only throws a shadow. */
 const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, fog: false });
 
-/** Metres within which hair moves. */
-const SWAYS = CHEAP ? 14 : 25;
 /** How far their feet would stand under the bough they sit on. */
 const BOUGH = 0.5;
 /** Seconds until somebody who fell is turned the way they look. */
@@ -200,39 +194,9 @@ export class Person {
   private flowers?: THREE.Mesh;
   /** They come down from above: how much of the way is left, 1 to 0. */
   private falls = 0;
-  /**
-   * Low can be chosen while playing: hair settles onto head and chest, then its bones leave the skeleton, and nothing is worked out for
-   * them. When it moves again the bones come back at rest. The shape is everybody's who looks the same, so it follows them again only
-   * a picture later, when all have them. Says whether the locks are there.
-   */
-  private sway(dt: number): boolean {
-    this.tied = clamp(this.tied + (sways() ? -1 : 1) * (dt / 0.3), 0, 1);
-    const { skeleton } = this.mesh;
-    const [had, has] = [skeleton.bones.length > LOCK, this.tied < 1];
-    if (had !== has) {
-      const locks = this.bones.slice(LOCK);
-      if (has) this.root.add(...locks);
-      else this.root.remove(...locks);
-      skeleton.bones = has ? this.bones : this.bones.slice(0, LOCK);
-      skeleton.boneInverses = has ? this.inverse : this.inverse.slice(0, LOCK);
-      this.hair!.still();
-    }
-    if (had === has) untie(this.mesh.geometry, has);
-    else if (!has) untie(this.mesh.geometry, false);
-    return has;
-  }
-  /** Back towards what they hang on. */
-  private tie(much: number): void {
-    for (let n = 0; n < LOCKS; n++) {
-      const [lock, on] = [this.bones[LOCK + n], this.bones[n < 5 ? HEAD : CHEST]];
-      lock.position.lerp(on.position, much);
-      lock.quaternion.slerp(on.quaternion, much);
-    }
-  }
   private mesh: THREE.SkinnedMesh;
   private bones: THREE.Bone[];
   private rest: THREE.Vector3[];
-  private inverse: THREE.Matrix4[];
   /** For arms and legs: which way each bone points at rest, and how long it is. */
   /** One arm holds what they carry while the other pulls them up. */
   private tucks = 0;
@@ -254,9 +218,6 @@ export class Person {
   private straight = [1, -1].map(() => new THREE.Quaternion());
   private f: Frame;
   motion: Motion;
-  private hair?: Hair;
-  /** How far the locks are back in one piece with the head, 0 to 1: at 1 they are out of the skeleton too. */
-  private tied = 0;
   private hands = [vec(), vec()];
   /** Where each knee and elbow pointed a frame ago, and points now, seen from hips or chest. */
   private bends = LIMBS.map(() => [vec(NaN), vec(NaN)]);
@@ -302,8 +263,6 @@ export class Person {
     this.straight.forEach((q, s) => q.setFromAxisAngle(UP, (s ? 1 : -1) * (TURNED[body.key] ?? 0)));
     this.motion = new Motion(this.f, body.key, this.size);
     const { hook, strap } = body.outfit;
-    // The bone of the hair carries his lamp, if he has one.
-    if (LOOSE && !hook) this.hair = new Hair(body.key, this.size);
     this.rest = pivots(this.f);
     if (hook) this.rest[HAIR].set(...hook);
     if (strap) this.rest[PACK].set(...strap);
@@ -314,7 +273,7 @@ export class Person {
       const way = end.clone().sub(this.rest[b]);
       this.along[b] = { long: way.length(), way: way.normalize() };
     }
-    this.inverse = this.rest.map((r) => new THREE.Matrix4().makeTranslation(-r.x, -r.y, -r.z));
+    const inverse = this.rest.map((r) => new THREE.Matrix4().makeTranslation(-r.x, -r.y, -r.z));
     this.mesh = new THREE.SkinnedMesh(body.geometry, body.material);
     this.mesh.customDepthMaterial = SHADE;
     if (killer) this.mesh.renderOrder = LAST;
@@ -323,7 +282,7 @@ export class Person {
     thrifty(this.mesh, 0.35);
     this.root.visible = false;
     this.root.add(this.mesh, ...this.bones);
-    this.mesh.bind(new THREE.Skeleton(this.bones, this.inverse), new THREE.Matrix4());
+    this.mesh.bind(new THREE.Skeleton(this.bones, inverse), new THREE.Matrix4());
     this.root.scale.setScalar(this.size);
     const e = body.outfit.eyes;
     this.face = new Face(body, body.key === 'junkman' ? (this.lamp = GLOW.clone()) : e.glow ? GLOW : body.key.startsWith('plaza') ? DAY : EYE, proportion(body.outfit, [0, e.y, 0], true)[1] - this.f.neck, this.f.neck, killer);
@@ -520,7 +479,7 @@ export class Person {
     if (p.grip < 0 || p.grip >= PERSON) { this.motion.lifts.on = false; this.fetched = 0; }
     this.stain(p.paint ?? 0);
     if (this.first && this.view) {
-      this.pose(p, dt, time, loose);
+      this.pose(p, dt, loose);
       if (!this.own) this.root.add((this.own = new FirstPerson(this.body.key, this.weapon, this.body)).root);
       this.own.away = this.hookOut;
       if (this.unpacks) this.own.unpacks = true;
@@ -534,7 +493,7 @@ export class Person {
     } else {
       this.own?.hide();
       this.lampOut = p.lantern && !this.killer && p.status === 'up' && (p.carry < 0 || labour.lamp !== 'hand') && p.grip < 0 && !loose;
-      this.pose(p, dt, time, loose);
+      this.pose(p, dt, loose);
       if (this.fold || this.folded) {
         this.folded = !!this.fold;
         this.root.updateMatrixWorld();
@@ -1042,7 +1001,6 @@ export class Person {
       this.up = 9;
       this.lay = NaN;
       this.motion.restart(p, this.root);
-      this.hair?.still();
       this.bob.set(NaN, 0, 0);
       // Limbs do not come from where they were.
       for (const v of [...this.hands, ...this.bends.flat()]) v.x = NaN;
@@ -1102,7 +1060,7 @@ export class Person {
   private lay = NaN;
 
   /** From the row of numbers to bones. */
-  private pose(p: Player, dt: number, time: number, loose: boolean): void {
+  private pose(p: Player, dt: number, loose: boolean): void {
     const { f, rest, motion: m } = this;
     // Your own view starts afresh.
     this.swing = this.first || this.wasFirst ? 99 : SWING * dt;
@@ -1136,12 +1094,6 @@ export class Person {
     this.loose(SKIRT, HIP_AT, HIP_Q, HIPS, m.cloth);
     this.set(HAIR, this.at(TO, rest[HAIR], HEAD, HEAD_Q, NECK_AT), HEAD_Q);
     if (this.swings && !this.first) this.swings.update(WAY.copy(TO).multiplyScalar(this.size).applyQuaternion(this.root.quaternion).add(this.root.position), this.root.quaternion, HEAD_Q, dt, this.bones[HAIR].quaternion);
-    // Their owner sees none of it, nor does anybody far off.
-    if (this.hair && this.sway(dt)) {
-      const seen = !this.first && !(this.watched && this.view && this.view.position.distanceTo(this.centre) > SWAYS);
-      this.hair.update(this.root, this.bones, dt, time, p.pose === Pose.swim, seen);
-      if (this.tied) this.tie(this.tied);
-    }
     this.loose(PACK, CHEST_AT, CHEST_Q, CHEST, m.pack);
     this.shove();
     // Slide the bedroll down the back a little as the swimmer lies flat.

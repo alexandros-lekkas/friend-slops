@@ -6,7 +6,6 @@
 import * as THREE from 'three';
 import '../src/render/shade';
 import { PEOPLE, wearing } from '../src/render/cast';
-import { LOCK } from '../src/render/locks';
 import { KILLERS } from '../src/render/outfits';
 import { Person, bodiesReady, makeBody } from '../src/render/person';
 import { quality } from '../src/render/quality';
@@ -65,9 +64,8 @@ for (let f = 0; f < Number(q.get('frames') ?? (speed ? 80 : 60)); f++) for (cons
 }
 // Nobody looks about on a picture that is there to compare them.
 if (pose === 'stand') for (const { person } of people) {
-  const { bones, rest } = person as unknown as { bones: THREE.Bone[]; rest: THREE.Vector3[] };
+  const { bones } = person as unknown as { bones: THREE.Bone[] };
   bones[2].quaternion.identity();
-  for (let n = LOCK; n < LOCK + 5 && bones[n]; n++) { bones[n].quaternion.identity(); bones[n].position.copy(bones[2].position).add(rest[n]).sub(rest[2]); }
 }
 const near = Number(q.get('near') ?? 0);
 const cam = new THREE.PerspectiveCamera(near ? 13 : 20, w / h, 0.1, 60);
