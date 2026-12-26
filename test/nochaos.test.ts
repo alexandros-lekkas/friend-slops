@@ -11,7 +11,7 @@ vi.mock('../src/deck', async (real) => {
   now.nights.push(...deck.NIGHTS);
   return { ...deck, NIGHTS: now.nights, card: (n: Night) => ((n as string) === 'chaos' ? { on: false, host: true } : deck.card(n)) };
 });
-vi.mock('../src/screens', () => ({ facePicture: () => new Thing(), fit: () => '1' }));
+vi.mock('../src/screens', () => ({ facePicture: () => new Thing(), whoPicture: () => new Thing(), fit: () => '1' }));
 
 /** As much of a page as the board needs. It keeps everything that was ever written on it. */
 let written: string[];
