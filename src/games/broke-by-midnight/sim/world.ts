@@ -11,7 +11,7 @@ export const DAYS = 5;
 export const LOANS = [250, 500, 1000, 2500, 5000];
 export const INTEREST = 0.1;
 export const NIGHT = 14;
-export const GOLDEN = 25;
+export const GOLDEN = 60;
 /** The table in the light pays double: this much more on what somebody wins. In golden hour every table is lit. */
 export const BOOST = 1;
 
