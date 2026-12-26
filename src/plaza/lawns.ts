@@ -1,187 +1,214 @@
-/** The grassy terraces, the yellow brick walk, and the quieter side trails. */
+/** A small piece of jungle. Use the same plants, earth, rock and light response as the match,
+ * without touching the map being built behind the plaza. */
 import * as THREE from 'three';
-import { rand, surface } from '../render/kit';
-import { FOLIAGE, PLASTER, STONE, WORN } from '../render/patterns';
+import { rand } from '../render/kit';
+import { shapeOf } from '../render/land';
+import { GROUND } from '../render/patterns';
+import { bundle, crown } from '../render/leaf';
+import { tuft } from '../render/plants';
 import { PLAIN } from '../render/surface';
-import { Bed, DARK, GOLD, HONEY, MILK, RED, TAU, WOOD, type Point } from './garden-kit';
-import { BRIDGES, FLOOR, GATES, PINES, TERRACE, arch, brook, hillside, soil, span, wet } from './layout';
+import { breathe } from '../render/warm';
+import { daylight, earth } from './day';
+import { BLOCKS, CLIMB, GATES, TREE, TRUNKS, along, fade, pool, soil } from './layout';
 
-const { sin, cos, abs, hypot, max, min, atan2 } = Math;
-const trail = (points: number[][]) => new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z)));
-const ways = [
-  trail([[0, 5.94], [-2.7, 5.25], [-4.6, 3.5], [-6.4, -2], [-9.55, -10.7], [-13, -15]]),
-  trail([[1.7, 4], [4, 3.6], [11, 3.6], [14, 2.8], [17.6, 3.1]]),
-  trail([[-4.5, 3.4], [-8, 2], [-13, 3.6], [-17.6, 3.1]]),
-  trail([[-6.3, -2], [-5, -6.3], [-1.6, -9.6], [3, -10], [8, -10], [11.4, -13.1]]),
-  trail([[0, 13], [5, 14], [12, 14], [15.3, 10.1], [14, 3]]),
-];
-const lines = ways.map((w) => w.getSpacedPoints(21));
-function edge(x: number, z: number) {
-  let d = min(hypot(x, z - 1.65) - FLOOR - 0.4, z > 5 ? abs(x) - 2 : 20);
-  for (let i = 0; i < lines.length; i++) {
-    let best = 100;
-    for (const p of lines[i]) best = min(best, (x - p.x) ** 2 + (z - p.z) ** 2);
-    d = min(d, Math.sqrt(best) - (i ? 1.05 : 1.62));
-  }
-  return d;
+const { sin, cos, abs, hypot, min, max } = Math;
+const patch = (x: number, z: number) => 0.48 + 0.22 * sin(0.82 * x + 0.62 * z) + 0.21 * cos(z * 0.73 - x * 0.54) + 0.09 * sin(x * 3 + z);
+function path(x: number, z: number) {
+  const arrive = abs(x + 2.55 * sin((z - 10) * 0.37));
+  const lane = abs(x + 0.63 * z - 1.23 * sin(z * 0.44) - 1.15);
+  const casino = abs(x - 0.95 * z + 0.75 * cos(z * 0.6));
+  const earthy = fade((2 - arrive) / 1.45) * fade((z - 1) / 5);
+  return max(earthy, fade((2.35 - lane) / 1.96) * fade((2 - z) / 6), fade((2.13 - casino) / 1.9) * fade((-z - 1) / 5));
 }
-const turf = new THREE.Color('#8ebd47'), moss = new THREE.Color('#40835a'), sand = new THREE.Color('#c59255'), pebbles = new THREE.Color('#466863');
-const patch = (x: number, z: number) => 0.49 + 0.23 * sin(0.86 * x + 0.5 * z) + 0.17 * cos(z * 1.3 - x * 0.47) + 0.1 * sin(x * 3 + z);
+function hill(x: number, z: number) {
+  const d = hypot(x, z);
+  return soil(x, z) + fade((d - 24) / 19) * (1 + patch(x * 0.23, z * 0.23) * 3) + fade((d - 38) / 20) * (3 + patch(x * 0.16, z * 0.16) * 8);
+}
 
-/** Keep the edge lumpy but the earth unbroken, including underneath the brook and stairs. */
-export function lawn() {
-  const pos: number[] = [], colors: number[] = [], indices: number[] = [];
-  const rings = PLAIN ? 54 : 86, count = PLAIN ? 128 : 212, c = new THREE.Color();
-  for (let j = 0; j <= rings + 3; j++) for (let i = 0; i < count; i++) {
-    const a = i * TAU / count, lip = 22.4 + 0.52 * sin(9*a) + 0.42 * cos(15*a);
-    const r = j > rings ? lip - [0, 0.15, 2, 15][j-rings] : j / rings * (21.5 + (lip - 21.5) * (j / rings) ** 7);
-    const x = sin(a)*r, z = cos(a)*r, p = patch(x, z);
-    const road = edge(x, z), bank = wet(x, z);
-    const y = soil(x, z) - (abs(x) < 1.96 && z > 5.85 && z < 9.65 ? 0.19 : 0);
-    pos.push(x, y - (j > rings ? [0, 0.6, 3.5+p, 9+p][j-rings] : 0), z);
-    c.copy(turf).lerp(moss, min(1, p + 0.32 * max(0, -z / 12)));
-    c.lerp(sand, min(1, max(0, 0.48 - 1.9 * road + rand(i+j*count)*0.4)));
-    c.lerp(pebbles, min(1, max(0, 0.65 - bank * 1.5)));
-    if (j > rings) c.set(j === rings + 1 ? '#645035' : '#6d5957');
-    c.multiplyScalar((0.82 + 0.32*rand(i+j*count)) * (0.65 + 0.35 * min(1, r / 7 + z / 9 + 0.65)));
-    colors.push(c.r, c.g, c.b, j > rings ? STONE : WORN);
-    const v = j * count + i, n = j * count + (i+1)%count;
-    if (j) indices.push(v-count, v, n, v-count, n, n-count);
+/** More vertices in the hollow than on the hills across the valley. */
+export async function lawn() {
+  const pos: number[] = [],
+    colors: number[] = [],
+    indices: number[] = [],
+    mix: number[] = [];
+  const extent = PLAIN ? 41 : 62,
+    width = extent * 2 + 1;
+  const at = (i: number) => (i * 18) / (extent - 11) + Math.sign(i) * max(0, abs(i) - extent + 11) ** 2 * 0.48;
+  const c = new THREE.Color(),
+    light = new THREE.Color('#a9a44f'),
+    dark = new THREE.Color('#435326'),
+    stone = new THREE.Color('#4f583f');
+  for (let j = -extent; j <= extent; j++) {
+    if (j % 16 === 0) await breathe();
+    const z = at(j);
+    for (let i = -extent; i <= extent; i++) {
+      const x = at(i),
+        r = hypot(x, z),
+        p = patch(x, z),
+        y = hill(x, z),
+        road = path(x, z) * fade((21 - r) / 4),
+        rock = fade((r - 16) / 8);
+      pos.push(x, y, z);
+      c.copy(dark)
+        .lerp(light, p * 0.79 * (1 - rock))
+        .lerp(stone, rock * 0.58);
+      let ao = 1;
+      for (const b of BLOCKS) ao = min(ao, 0.43 + 0.57 * fade((hypot(x - b.x, z - b.z) - b.r) / 2.6));
+      c.multiplyScalar(ao * (0.96 + 0.28 * rand(i + j * width)));
+      colors.push(c.r, c.g, c.b, GROUND + 0.38 * road);
+      mix.push(road, 0, max(rock, fade((3.83 - pool(x, z)) / 0.78)), 9);
+      const n = (j + extent) * width + i + extent;
+      if (j > -extent && i > -extent) indices.push(n - width - 1, n - 1, n, n - width - 1, n, n - width);
+    }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  geo.setAttribute('soil', new THREE.Float32BufferAttribute(mix, 4));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, surface);
+  const mesh = new THREE.Mesh(geo, earth);
   mesh.receiveShadow = true;
+  mesh.renderOrder = 5;
   return mesh;
 }
 
-function pave(b: Bed, curve: THREE.CatmullRomCurve3, wide: boolean) {
-  const count = Math.ceil(curve.getLength() / (wide ? 0.54 : 0.74));
-  const stone = (t: number, aside: number): Point => {
-    const v = curve.getPointAt(t), dir = curve.getTangentAt(t);
-    const x = v.x + dir.z * aside, z = v.z - dir.x * aside;
-    return [x, hillside(x,z) + (wide ? 0.06 : 0.04), z];
+type Plant = 'palm' | 'tree' | 'giant' | 'jungle' | 'fern' | 'flower' | 'blades' | 'rock' | 'grass' | 'ridge' | 'leaves' | 'flowers';
+type Stand = [x: number, z: number, size: number, turn: number, y: number];
+/** A thicket is one draw. Keep the distant hillside shapes out of the shadow pass. */
+export async function forest(root: THREE.Group) {
+  const groups = new Map<Plant, Stand[]>();
+  const add = (kind: Plant, x: number, z: number, size: number, turn: number, y = hill(x, z) - 0.055) => {
+    if (!groups.has(kind)) groups.set(kind, []);
+    groups.get(kind)!.push([x, z, size, turn, y]);
   };
-  for (let i = 0; i < count; i++) {
-    const [x,y,z] = stone((i+0.5)/count,0);
-    if (wet(x,z) < 1.35 || (!wide && (hypot(x,z-1.65) < 4 || i%7===6))) continue;
-    const cols = wide ? [-1.57,-1.34,-0.48,0.48,1.34,1.57] : [-0.77,0.76];
-    for (let n=1; n<cols.length; n++) {
-      const kerb = wide && (n === 1 || n === 5);
-      const left = cols[n-1]+0.014, right = cols[n]-0.014, t0=(i+0.025)/count, t1=(i+0.975)/count;
-      const a=stone(t0,left), d=stone(t0,right), c=stone(t1,right), e=stone(t1,left);
-      const color = kerb ? i%4===0 ? '#e37a32' : '#f7be62' : wide ? ['#ffe2a1','#edc487','#f9d895'][Math.floor(rand(i+n*28)*3)] : '#d1b281';
-      b.face(a,d,c,color,WORN,e);
-      if (kerb) {
-        const [u,v] = n===1 ? [a,e] : [d,c];
-        b.face(u,v,[v[0],v[1]-0.14,v[2]],'#c08b52',WORN,[u[0],u[1]-0.14,u[2]]);
+  for (let i = 0; i < (PLAIN ? 52 : 92); i++) {
+    const a = 2.399 * i,
+      r = 24 + rand(i + 99) * 25;
+    const x = r * sin(a),
+      z = r * cos(a);
+    if (GATES.some((g) => cos(g.turn + a + Math.PI) > 0.93) && r < 30) continue;
+    add('ridge', x, z, 1.77 + rand(i + 55) * 1.75, i, hill(x, z) + 0.4);
+  }
+  add('giant', TREE.x - 3.85, TREE.z - 2.1, 1.64, -1.7, 2.4);
+  TRUNKS.forEach(([x, z], i) => add(i % 3 ? 'palm' : 'jungle', x, z, 1.2 + rand(i) * 0.39, i));
+  for (let i = 0; i < (PLAIN ? 27 : 51); i++) {
+    const a = 2.399 * i,
+      r = 18.45 + rand(i + 8) * 14;
+    if (r < 21 && GATES.some((g) => cos(g.turn - a) > 0.88)) continue;
+    add(i % 3 === 0 ? 'tree' : 'palm', r * sin(a), -r * cos(a), 0.79 + rand(i + 95) * 0.68, i);
+  }
+  for (const g of GATES)
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const [x, z] = along(g.turn, 13.2 + i * 1.12, s * (4.56 + rand(i) * 1.22));
+        add(i % 2 ? 'blades' : 'flower', x, z, 1.1 + 0.42 * rand(i + 13), i);
       }
+      const [x, z] = along(g.turn, 18, s * 5.2);
+      if (x > 8 || x < -11) add('palm', x, z, 1.27, s * 2);
     }
-    if (wide && i%5===3) {
-      const dir = curve.getTangentAt((i+0.5)/count), a = atan2(dir.x,dir.z);
-      for (const s of [-1,1]) b.box(x+s*0.17*cos(a),y+0.012,z-s*0.17*sin(a),0.46,0.03,0.11,'#cc5525',PLASTER,a+s*-0.58);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const z = 8.5 + i * 0.98,
+        x = s * (2.45 + rand(i + s) * 1.57);
+      add(i === 2 ? 'flowers' : i % 2 ? 'fern' : 'leaves', x, z, 0.72 + rand(i) * 0.31, i);
     }
   }
-}
-
-export function paths() {
-  const b = new Bed();
-  ways.forEach((c,i) => pave(b,c,i===0));
-  for (let i=0;i<7;i++) {
-    const y = (i+1)*0.18, z = 9.34-i*0.53;
-    b.box(0,y-0.18,z,3.85,0.36,0.56,'#e1ab6f',WORN);
-    b.box(0,y-0.03,z+0.24,3.89,0.06,0.13,'#ffe7b6',WORN);
-    for(const s of [-1,1]) b.box(s*2.03,y-0.17,z,0.28,0.69,0.56,'#b5926d',STONE);
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * 6.28,
+      x = 0.65 + cos(a) * 4.3,
+      z = -10.1 + sin(a) * 3.25;
+    if (z < -8.9) add('fern', x, z, 0.83 + rand(i) * 0.45, i);
+    if (z < -11) add('rock', x, z - 1.6, 0.9 + rand(i) * 0.4, i, 1.44);
   }
-  for(let i=0;i<19;i++) {
-    const z=9.95+i*0.64;
-    for(let n=-2;n<=2;n++) b.box(n*0.82,-0.068,z,0.806,0.19,0.63,n===-2||n===2?'#e4ab63':i>9?HONEY:i%3===0?'#f4d493':'#f9dea9',i>9?2:WORN);
+  for (let i = 0; i < (PLAIN ? 104 : 186); i++) {
+    const a = i * 2.39,
+      r = 7.6 + rand(i + 87) * 12.8,
+      x = r * sin(a),
+      z = r * cos(a);
+    if (
+      GATES.some((g) => abs(x * cos(g.turn) + z * sin(g.turn)) < 3.8 && x * sin(g.turn) - z * cos(g.turn) > 10) ||
+      path(x, z) > 0.07 ||
+      pool(x, z) < 3 ||
+      CLIMB.some((p) => hypot(x - p.x, z - p.z) < p.r + 0.45) ||
+      (abs(x) < 3.8 && z > 6)
+    )
+      continue;
+    const k = 0.56 + 0.84 * rand(i + 423);
+    if (i % 17 === 0) add('rock', x, z, k * 0.83, i);
+    else add(i % 7 === 0 ? 'flower' : i % 2 ? 'blades' : 'fern', x, z, k, i);
   }
-  for (let i=0;i<68;i++){
-    const a=i/68*TAU;
-    b.box(3.84*sin(a),TERRACE,1.65+3.84*cos(a),0.34,0.065,0.29,i%4?MILK:GOLD,WORN,a);
+  for (let i = 0; i < (PLAIN ? 1170 : 2650); i++) {
+    const a = i * 2.399,
+      r = Math.sqrt(rand(i + 531)) * 14.5,
+      x = r * sin(a),
+      z = r * cos(a);
+    if (path(x, z) > 0.43 || pool(x, z) < 3.1) continue;
+    add('grass', x, z, 0.33 + 0.4 * rand(i + 3), i, soil(x, z));
   }
-  for(const z of BRIDGES) {
-    const x=brook(z), l=span(z), n=20;
-    for(let i=0;i<n;i++) {
-      const k=x-l+(i+0.5)*2*l/n, h=arch(k,z);
-      b.box(k,h-0.08,z,2*l/n-0.008,0.16,2.52,i%3 ? HONEY : '#c87c3e',3,0,Math.atan((x-k)/l**2));
-    }
-    for(const s of [-1,1]) {
-      const end=(i:number, height:number):Point=>{const k=x-l+i*l/4;return [k,arch(k,z)+height,z+1.12*s]};
-      for(let i=0;i<=8;i++) {
-        const [u,y,v]=end(i,0);
-        if(i%2===0) {
-          b.box(u,y+0.15,v,0.17,1.42,0.17,RED);
-          b.oval(u,y+0.9,v,0.145,0.115,0.145,GOLD,PLASTER,1);
-        }
-        if(i) for (const h of [0.76,-0.19]) b.beam(end(i-1,h),end(i,h),h>0?0.065:0.14,h>0?RED:DARK);
+  const cull: ((f: THREE.Frustum) => void)[] = [];
+  for (const [kind, list] of groups) {
+    await breathe();
+    const geo =
+      kind === 'grass'
+        ? tuft(5, 2)
+        : kind === 'ridge'
+          ? bundle(
+              crown(
+                [
+                  [
+                    [0, 0, 0],
+                    [1.28, 1.04, 1.28],
+                  ],
+                ],
+                { seed: 21, leaves: PLAIN ? 11 : 21, long: 0.87, wide: 0.28, dark: '#112119', light: '#4b6334', core: [7, 4] }
+              )
+            )
+          : kind === 'flowers'
+            ? shapeOf('flower', PLAIN)
+            : kind === 'leaves'
+              ? shapeOf('blades', PLAIN)
+              : shapeOf(kind, kind !== 'rock' && (kind !== 'giant' || PLAIN));
+    const mesh = new THREE.InstancedMesh(geo, daylight, list.length);
+    const spot = new THREE.Object3D();
+    list.forEach(([x, z, k, a, y], i) => {
+      spot.position.set(x, y, z);
+      spot.rotation.y = a;
+      spot.scale.setScalar(k);
+      spot.updateMatrix();
+      mesh.setMatrixAt(i, spot.matrix);
+    });
+    mesh.name = kind;
+    mesh.receiveShadow = true;
+    mesh.castShadow = kind === 'giant' || kind === 'jungle';
+    if (!mesh.castShadow) {
+      // Only copy visible instances. Testing the whole thicket's one bounding sphere
+      // would send every leaf on the far hillside to the card for every picture.
+      geo.computeBoundingSphere();
+      const bounds: THREE.Sphere[] = [];
+      const original = mesh.instanceMatrix.array.slice();
+      for (let i = 0; i < list.length; i++) {
+        mesh.getMatrixAt(i, spot.matrix);
+        bounds.push(geo.boundingSphere!.clone().applyMatrix4(spot.matrix));
       }
+      mesh.frustumCulled = false;
+      cull.push((f) => {
+        let used = 0;
+        for (let i = 0; i < bounds.length; i++)
+          if (f.intersectsSphere(bounds[i])) {
+            mesh.instanceMatrix.array.set(original.subarray(i * 16, i * 16 + 16), used++ * 16);
+          }
+        mesh.count = used;
+        mesh.instanceMatrix.needsUpdate = true;
+      });
     }
+    root.add(mesh);
   }
-  return b.mesh();
-}
-
-/** Folded leaves, grass tips, five-petal flowers. */
-export function sprig(b: Bed, x:number,y:number,z:number,r:number,a:number,color:string,tip:string) {
-  const u=cos(a)*r,v=sin(a)*r;
-  const mid:Point=[x+u*0.4,y+r*0.84,z+v*0.4], end:Point=[x+u,y+r*0.66,z+v];
-  for(const s of [-1,1]) b.face([x,y,z],[x+u*0.52-s*v*0.21,y+r*0.61,z+v*0.52+s*u*0.21],end,color,FOLIAGE+0.35,mid,tip);
-}
-export function bloom(b: Bed, x:number,y:number,z:number,r:number,color:string) {
-  for(let i=0;i<5;i++){
-    const a=i*TAU/5, u=sin(a)*r,v=cos(a)*r;
-    b.face([x,y,z],[x+u*0.72-v*0.4,y+0.22*r-v*0.55,z+v*0.72+u*0.4],[x+u,y+0.4*r-v*0.78,z+v],color,FOLIAGE+0.15,[x+u*0.72+v*0.4,y+0.22*r-v*0.55,z+v*0.72-u*0.4]);
-  }
-  b.oval(x,y+0.1*r,z,r*0.31,r*0.24,r*0.31,GOLD,PLASTER,1);
-}
-export function meadow(start:number) {
-  const b = new Bed();
-  for(let i=start;i< (PLAIN?2300:5200);i+=4) {
-    const a=rand(i)*TAU,r=21.5*Math.sqrt(rand(i+23008)),x=sin(a)*r,z=cos(a)*r,y=soil(x,z),d=edge(x,z);
-    if (wet(x,z)<0.06 || d < -0.19 || hypot(x,z-1.65)<FLOOR || (d>0.8 && patch(x,z)<0.35)) continue;
-    const green = i%2?'#4f9e3d':'#70ae36';
-    for(let j=0;j< (PLAIN?4:7);j++) {
-      const k=a+j*2.4, h=0.07+rand(i+j)*0.22, u=x+sin(k)*0.15,v=z+cos(k)*0.15;
-      b.face([u-0.04,y-0.04,v],[u+0.04,y-0.04,v],[u+cos(k)*h*0.5,y+h,v+sin(k)*0.13],green,FOLIAGE+0.45,undefined,'#cdda53');
-    }
-    if (i%6<2 && patch(x,z)>0.42) {
-      const h=0.14+rand(i+8)*0.18;
-      for(let j=0;j<4;j++) sprig(b,x,y,z,h,j*1.58+a,'#1c713c','#94c342');
-      bloom(b,x,y+h,z,0.115+0.06*rand(i+7),[MILK,'#ff815e','#ffbc28','#fff8e4','#bf8bff'][Math.floor((sin(x)+sin(z)+2)*1.24)]);
-    }
-    if(d<0.24 && i%5===0)b.oval(x,y,z,0.17,0.08,0.12,'#ba965e',WORN,1,a);
-  }
-  return b.mesh(false);
-}
-
-export function outskirts() {
-  const b=new Bed();
-  for(let i=0;i<112;i++) {
-    const a=i/112*TAU,r=21.4+rand(i),x=sin(a)*r,z=cos(a)*r,y=hillside(x,z);
-    if(wet(x,z)<0.4) continue;
-    b.oval(x,y-2.7,z,1.55,2.72+rand(i)*0.52,1.68,'#847365',STONE,2,a);
-    if(GATES.some(g=>cos(g.turn-atan2(x,-z))>0.96)||abs(x)<3)continue;
-    b.oval(x,y,z,1.1,0.52+rand(i+61),1.1,'#398156',FOLIAGE,2,a);
-  }
-  for(const [x,z] of PINES) {
-    const y=soil(x,z), h=4.5+rand(x+z)*3;
-    b.beam([x,y-0.35,z],[x,y+h*0.87,z],0.42,WOOD,13,0.1,9);
-    for(let i=0;i<4;i++) {
-      const w=(4.8-i)*h*0.068, low=y+h*(0.26+0.15*i);
-      b.beam([x,low,z],[x,low+0.39*h,z],w,['#19645a','#258058','#449442','#7db33b'][i],FOLIAGE+0.35,0.07,9);
-      for(let j=0;j<9;j++) {
-        const a=j*TAU/9+i;
-        sprig(b,x+sin(a)*w*0.9,low-0.22,z+cos(a)*w*0.9,w*0.36,1.57-a,'#2b7453','#6dac48');
-      }
-    }
-    for(let i=0;i<7;i++) {
-      const a=i*2.4;
-      b.oval(x+sin(a)*0.8,y+0.2,z+cos(a)*0.8,0.68,0.4,0.56,i%2?'#42852f':'#729c36',FOLIAGE,1,a);
-    }
-  }
-  return b.mesh();
+  const f = new THREE.Frustum(),
+    vp = new THREE.Matrix4();
+  return (camera: THREE.Camera) => {
+    vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld);
+    f.setFromProjectionMatrix(vp);
+    for (const pick of cull) pick(f);
+  };
 }
