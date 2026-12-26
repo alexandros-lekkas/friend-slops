@@ -47,7 +47,7 @@ export type Ware = 'shoe' | 'glove' | 'rope' | 'coffee';
 export const ITEMS: Record<Ware, { name: string; does: string; share: number; stock: number }> = {
   shoe: { name: 'Shoes', does: 'Three to throw', share: 0.03, stock: 6 },
   glove: { name: 'Spring glove', does: 'One big shove', share: 0.04, stock: 6 },
-  rope: { name: 'Velvet rope', does: 'Bounces one back', share: 0.04, stock: 6 },
+  rope: { name: 'Velvet rope', does: 'Reflects a hit', share: 0.04, stock: 6 },
   coffee: { name: 'Espresso', does: 'Fast all night', share: 0.05, stock: 6 },
 };
 
