@@ -130,7 +130,7 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
           }
         #endif`)
       .replace('#include <roughnessmap_fragment>', `
-        float roughnessFactor = flesh ? 0.5 + 0.12 * WORN : cloth ? 0.95 : hide ? 0.48 - 0.2 * dirt : metal ? 0.42 : hair ? 0.49 : gloss ? 0.24 : 0.85;
+        float roughnessFactor = flesh ? 0.5 + 0.12 * WORN : cloth ? 0.95 : hide ? 0.48 - 0.2 * dirt : metal ? 0.42 : hair ? 0.565 : gloss ? 0.24 : 0.85;
         roughnessFactor = mix(roughnessFactor, 0.18, slime);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal ? 0.55 : 0.0;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -201,7 +201,7 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         #include <opaque_fragment>
         ${holed ? 'gl_FragColor = vec4(gl_FragColor.rgb, sunk);' : ''}`);
   };
-  material.customProgramCacheKey = () => `person21v${worn}${holed}`;
+  material.customProgramCacheKey = () => `person22v${worn}${holed}`;
   return material;
 }
 
