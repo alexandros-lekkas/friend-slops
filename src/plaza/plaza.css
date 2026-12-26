@@ -51,6 +51,7 @@ body:not([data-inside]) #lobby :is(#roles, #outside), body[data-inside] #lobby #
   body[data-plaza]:not([data-plaza=home]) {
     #lobby :is(.row, #tonight) { bottom: 8px; }
     #lobby .row { flex-flow: row nowrap; align-items: center; }
+    #lobby .row #listed { position: absolute; left: 0; bottom: calc(100% + 4px); }
     #self { left: 57%; }
   }
 }
