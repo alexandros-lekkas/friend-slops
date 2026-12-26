@@ -1,11 +1,17 @@
 import type { TableRules } from '../types';
 import type { Game } from '../../sim/game';
-import type { Bet, Table } from '../../sim/world';
+import { payout } from '../../sim/settle';
+import type { World, Bet, Table } from '../../sim/world';
 
 export const TILES = 25;
 export const BOMBS = 4;
 /** Fair: what you win grows exactly as fast as it gets dangerous. */
 export const minesPay = (opened: number) => { let m = 1; for (let i = 0; i < opened; i++) m *= (TILES - i) / (TILES - BOMBS - i); return Math.floor(m * 100) / 100; };
+
+export function takeMines(w: World, s: number, b: Bet): number {
+  const pay = Math.floor(b.amt * minesPay(b.cards!.length) + 1e-6);
+  return b.pay ?? payout(w, s, b.amt, pay);
+}
 
 /** The tile that blew up, or -1. Insurance may still have paid the stake back. */
 export const bombAt = (t: Table) => t.phase === 'done' && t.result.length ? t.result[0] : -1;

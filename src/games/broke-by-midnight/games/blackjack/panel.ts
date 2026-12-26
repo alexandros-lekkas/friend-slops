@@ -84,7 +84,7 @@ export function panel(): Panel {
       }
       if (t.phase === 'done') {
         left.append(mine.length ? el('div', `money ${tone(net(mine))}`, signed(net(mine))) : ui.stakes(w));
-        return deal(mine.length > 0 && !again, () => { again = true; ui.act({ k: 'again' }); });
+        return deal(mine.length > 0 && p.cash > 0 && w.phase !== 'last' && !again, () => { again = true; ui.act({ k: 'again' }); });
       }
       if (active) {
         left.append(held(mine));
@@ -105,9 +105,12 @@ export function panel(): Panel {
       }
       const asked = t.phase === 'run' ? t.bets.find((b) => b.p !== p.id && turn(t, b.p) === b && w.players[b.p].at === p.at) : undefined;
       const canBet = (w.phase === 'day' || w.phase === 'lobby') && p.cash > 0;
-      const side = asked && canBet && !mine.some((b) => b.pick === BUST);
+      const side = asked && canBet && ui.amount() > 0 && !mine.some((b) => b.pick === BUST);
       left.append(side || !mine.length ? ui.stakes(w) : held(mine));
-      if (!asked) return;
+      if (!asked) {
+        if (t.phase === 'deal') moves.append(el('div', 'dealer-turn', 'Dealer’s turn'));
+        return;
+      }
       // My hand is done: tell a friend what to do, and bet on the dealer breaking.
       const said = asked.hints?.find(([q]) => q === p.id)?.[1];
       for (const [text, hit] of [['Hit!', true], ['Stand!', false]] as const) {

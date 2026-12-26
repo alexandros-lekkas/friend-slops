@@ -68,8 +68,10 @@ describe('a hand among friends', () => {
     expect(turn(g).p).toBe(first);
     g.act(first, { k: 'raise' });
     expect(mine(g, first)).toMatchObject({ did: 'bet', all: 3 * a });
+    expect(g.events.at(-1)).toEqual({ k: 'bet', p: first, s: S, amt: 2 * a });
     g.act(second, { k: 'raise' });
     expect(mine(g, second)).toMatchObject({ did: 'raise', all: 5 * a });
+    expect(g.events.at(-1)).toEqual({ k: 'bet', p: second, s: S, amt: 4 * a });
     g.act(turn(g).p, { k: 'fold' });
     g.act(first, { k: 'call' });
     expect(K(g).round).toBe(2);
