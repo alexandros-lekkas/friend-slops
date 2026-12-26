@@ -29,7 +29,7 @@ Show the local hand only for an act, then withdraw it. Use the accepted action o
 
 | Table | Act and contact |
 | --- | --- |
-| Roulette | Push chips from the near rail when a local stake starts its half-second slide. One push per batch. On Undo or Clear sweep back as the chips disappear. The dealer spins. |
+| Roulette | Drop chips over the chosen spot as the stake grows. Release 0.16 s before landing. One push per batch. On Undo or Clear sweep back as the chips disappear. The dealer spins. |
 | Blackjack | Place chips on Deal, Double, Split or a bust bet when the stake grows. On Hit tap the felt as the card leaves the shoe and take the edge when it lands 0.30 s later. On Stand sweep once across the near edge. |
 | Poker | Push on ante, call or raise as the stack grows. Knock once on Check. On Fold or Swap slide the discards away as they leave the fan. Take replacements as they land. No hand while choosing cards. |
 | Street Craps | Push chips as on roulette. Only the shooter scoops the dice at the start of the throw and releases them 0.18 s later at the near rail. |
