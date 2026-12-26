@@ -1,0 +1,1 @@
+.who { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--c); color: var(--on); font: 900 12px/1 Nunito, sans-serif; font-style: normal; box-shadow: 0 0 0 2px #1a0b10; }
