@@ -95,8 +95,8 @@ const HAIR_MOTION: Partial<Record<Haircut, Hang>> = {
   brush: { ...CURLS, quick: 15, calm: 0.22, far: 0.05, loose: (_x, y, z, _r, kind) => (kind === HAIR ? 0.6 * max(step(1.6, 1.7, y), step(1.1, 1.03, y) * step(0.1, 0.17, z)) : 0) },
   bob: { ...CURLS, quick: 12, calm: 0.17, far: 0.13, sway: 1.5, in: 0.25, loose: (_x, y, _z, _r, kind) => (kind === HAIR ? 0.8 * step(1.36, 1.15, y) : 0) },
   locs: { ...CURLS, quick: 11, calm: 0.15, far: 0.2, bounce: 2, sway: 1.6, in: 0.2, loose: (_x, y, _z, _r, kind) => (kind === HAIR || kind === METAL ? 0.85 * step(1.48, 1.2, y) : 0) },
-  messy: { ...CURLS, quick: 14, calm: 0.18, far: 0.09, bounce: 1.65, loose: (_x, y, _z, _r, kind) => kind === HAIR ? step(1.48, 1.68, y) : 0 },
-  waves: { ...CURLS, quick: 9, calm: 0.18, far: 0.19, long: 0.48, hinge: 0.25, sway: 1.8, kick: 2, bounce: 1.9, flare: 0.42, loose: (_x, y, _z, _r, kind) => kind === HAIR ? step(1.43, 1.07, y) : 0 },
+  messy: { ...CURLS, quick: 14, calm: 0.18, far: 0.115, bounce: 2.2, kick: 1.8, loose: (_x, y, _z, _r, kind) => kind === HAIR ? step(1.45, 1.65, y) : 0 },
+  waves: { ...CURLS, quick: 9, calm: 0.18, far: 0.19, long: 0.42, hinge: 0.29, sway: 1.8, kick: 2, bounce: 2.2, flare: 0.8, loose: (_x, y, _z, _r, kind) => kind === HAIR ? step(1.43, 1.07, y) : 0 },
 };
 PEOPLE.forEach(({ hair }, i) => { STYLES[`person${i}`] = [HAIR_MOTION[hair]]; });
 Object.assign(STYLES, {

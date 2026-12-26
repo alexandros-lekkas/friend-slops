@@ -120,8 +120,8 @@ EYE.onBeforeCompile = (s) => {
       // A soft window reflection in daylight, a warm edge to separate white eyes from a lit cheek at night.
       float spot = length((vOval - vec2(-0.25, 0.41)) * vec2(1.0, 1.8));
       float blur = clamp(fwidth(spot), 0.035, 0.35);
-      if (diffuse.r < 0.1) outgoingLight += vec3(0.82, 0.85, 0.9) * (1.0 - smoothstep(0.205 - blur, 0.205 + blur, spot));
-      else outgoingLight *= mix(vec3(1.0), vec3(0.47, 0.32, 0.28), smoothstep(0.83, 0.98, dot(vOval, vOval)));
+      if (diffuse.r < 0.1) outgoingLight += vec3(0.82, 0.85, 0.9) * (1.0 - smoothstep(0.245 - blur, 0.245 + blur, spot));
+      else outgoingLight *= mix(vec3(1.0), vec3(0.47, 0.32, 0.28), smoothstep(0.65, 0.95, dot(vOval, vOval)));
       #include <opaque_fragment>`);
 };
 /** Eyes for daylight: dark, so they show on every skin. In the night of a game they are white and shine. */

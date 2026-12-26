@@ -73,7 +73,7 @@ export const PEOPLE: readonly Someone[] = [
   },
   {
     skin: '#f3bf9e', hair: 'waves', color: '#b17a46', brow: 'round', freckles: '#cf8461',
-    tint: { main: '#eb625d', deep: '#be3b4e', trousers: '#536b91' }, print: 'blossom',
+    tint: { main: '#fb7965', deep: '#db5245', trousers: '#536b91' }, print: 'blossom',
     manner: { big: 1.06, quick: 1.1, high: 1.08, free: 'hip', legs: 'roll' },
     voice: { pitch: 207, size: 1.11, rough: 0.08, breath: 0.11, slow: 0.92, lively: 1.18 },
   },
