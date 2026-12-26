@@ -76,6 +76,6 @@ export function music(shots) {
         pip(1.84);
     }
   }
-  for (let i = 0; i < mix.length; i++) mix[i] = 0.87 * Math.tanh(mix[i] * 1.72);
+  for (let i = 0; i < mix.length; i++) mix[i] = 0.69 * Math.tanh(mix[i] * 1.72);
   return Buffer.from(mix.buffer);
 }
