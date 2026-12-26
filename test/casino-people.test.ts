@@ -93,10 +93,10 @@ describe('the casino cast', () => {
 
   it('shows card backs through a bet and releases the chips before the arm comes back', () => {
     const game = started(7, 3), s = at('poker'), w = game.world;
-    w.regulars = [];
     for (const p of w.players) { goTo(game, p.id, s); game.act(p.id, { k: 'again' }); }
     const poker = w.tables[s].poker!;
-    for (let i = 0; i < 600 && poker.turn < 0; i++) game.step();
+    // A guest may act first. Wait for a seated friend to handle the cards.
+    for (let i = 0; i < 1200 && (poker.turn < 0 || poker.hands[poker.turn].p < 0); i++) game.step();
     const id = poker.hands[poker.turn].p, p = w.players[id];
     const actor = new Human(LOOKS[p.look]);
     const pose = stance(w, id, p, false);
