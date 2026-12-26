@@ -58,6 +58,10 @@ Adding a game is straightforward, and it looks and feels good from the first day
 
 A grassy clearing in Hungry Totem's own jungle, by day, that feels like a part of that map: grass, worn stone and earth ways, rocks, big trees, hills in the haze. A place to hang about with friends: somewhere to sit together, an open middle, and a parkour over rocks, roots, logs, ropes and ledges up to a view worth the climb. The stone mouth of Hungry Totem and the front door of the casino both belong to the place. The bar for its feel is a painting: `bar/day-target.jpg` in `~/.cache/friend-slops-swarm/`.
 
+## Hands in first person
+
+No idle hands on the screen, in any game. Hands come in only for an action (take, throw, pay, deal, pull, wave, eat), quickly and with weight, and leave again. What somebody carries may stay in view, low at the side, because it tells them something. One shared set of hands and actions, in the person's own skin and sleeves.
+
 ## The look: Hungry Totem's own
 
 The plaza, the people and Slop must look as if the makers of Hungry Totem's island had made them for the same game: the same fidelity, materials, shapes and depth, by day. That island and its camp are the bar, not toys on a green plate. Rich surfaces with grain, wear, moss, stitches and folds; big shapes first, then middling, then small; things that overlap in front, middle and far; air and light with a direction; a colour scheme, not every colour at once. Flat even green, plain balls and boxes, stripes and bunting everywhere are signs that it has failed.
