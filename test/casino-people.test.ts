@@ -73,6 +73,24 @@ describe('the casino cast', () => {
     actor.dispose();
   });
 
+  it('plants both palms on the loan desk between taps', () => {
+    const actor = new Human(BOSS);
+    actor.root.position.y = -0.12;
+    for (let frame = 0; frame < 60; frame++) actor.live(1 / 60, { job: 'boss', now: 2 + frame / 60 });
+    actor.root.updateMatrixWorld(true);
+    const mesh = actor.root.children.find(o => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh;
+    const { skinIndex, skinWeight } = mesh.geometry.attributes;
+    const bottom = [Infinity, Infinity], p = new THREE.Vector3();
+    for (let i = 0; i < skinIndex.count; i++) {
+      const side = skinIndex.getY(i) - HAND;
+      if (side < 0 || side > 1 || skinWeight.getX(i) > 0.1) continue;
+      mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld);
+      if (p.z > 0.4) bottom[side] = Math.min(bottom[side], p.y);
+    }
+    for (const y of bottom) expect(Math.abs(y - 0.91)).toBeLessThan(0.02);
+    actor.dispose();
+  });
+
   it('shows card backs through a bet and releases the chips before the arm comes back', () => {
     const game = started(7, 3), s = at('poker'), w = game.world;
     w.regulars = [];

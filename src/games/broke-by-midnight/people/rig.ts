@@ -61,11 +61,17 @@ export class Rig {
 
   /** The cast bakes the whole forearm on one joint. In this game the palm can turn and curl independently.
    * Each casino look owns its geometry. All players in that outfit share the same wrist weights. */
-  fitHands(geometry: THREE.BufferGeometry): void {
+  fitHands(geometry: THREE.BufferGeometry, boss: boolean): void {
     if (fitted.has(geometry)) return;
     fitted.add(geometry);
     const { position, color, skinIndex, skinWeight } = geometry.attributes;
     for (let i = 0; i < position.count; i++) {
+      if (boss) {
+        // Pad the pinstripes, the lapels and the chain together. The collar and hat stay put.
+        const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+        const round = Math.max(0, 1 - ((y - 0.742) / 0.27) ** 2) * (1 - THREE.MathUtils.smoothstep(Math.abs(x), 0.175, 0.235));
+        position.setXYZ(i, x * (1 + 0.19 * round), y, z * (1 + 0.53 * round));
+      }
       if (Math.floor(color.getW(i) / 2 + 0.02) !== 1) continue;
       const side = position.getX(i) < 0 ? 1 : 0;
       const fore = FORE + side;

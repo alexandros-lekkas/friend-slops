@@ -20,7 +20,7 @@ import { Steps, W } from './steps';
 const { abs, atan2, cos, exp, hypot, max, min, PI, sin } = Math;
 
 /** The top of every stool, and of the shark's chair from where his feet are drawn. */
-const SEAT = 0.6, THRONE = 0.74;
+const SEAT = 0.6, THRONE = 0.42;
 
 export type Job = 'dealer' | 'boss' | 'pawn';
 /** What somebody is doing, as the world says it. The place of the body itself is that of `root`. */
@@ -299,14 +299,15 @@ export class Motion {
       const over = cos(a - PI * duty) * m;
       const { sway } = this.manner;
       w[C.hx] = over * lerp(0.054, 0.023, soar) * sway * size - roll * 0.12;
-      w[C.hy] = tall - way[W.crouch] * size + bob * this.manner.bounce - dip + breath * 0.005 * still;
+      const land = m * size * step(0.52, 0.65, q) * step(0.95, 0.65, q);
+      w[C.hy] = tall - way[W.crouch] * size - 0.017 * land + bob * this.manner.bounce - dip + breath * 0.005 * still;
       w[C.hz] = post - dip * 0.15;
       w[C.hp] = way[W.lean] * m + lean + dip * 0.5;
       w[C.hw] = -lead * way[W.hips] - this.spin * 0.02;
       w[C.hr] = over * 0.065 * sway + roll;
       w[C.cp] = way[W.hunch] + breath * 0.028 + dip * 1.3 - bob * 1.05;
-      w[C.cw] = lead * (way[W.hips] + way[W.chest] * 1.4) + this.spin * 0.024;
-      w[C.cr] = -over * 0.145 * sway - roll * 0.4;
+      w[C.cw] = lead * (way[W.hips] + way[W.chest] * 1.72) + this.spin * 0.024;
+      w[C.cr] = -over * 0.17 * sway - roll * 0.4;
       w[C.np] = way[W.lean] * 0.2 * m + dip * 0.7 + breath * 0.006;
       w[C.nr] = roll * 0.3;
       if (rests[0] || rests[1]) { w[C.hp] += 0.12; w[C.cp] += 0.12; }
@@ -387,7 +388,7 @@ export class Motion {
     const { b } = this;
     if (s.job === 'boss') {
       if (!b.phase) this.near += ((s.look ? 1 : 0) - this.near) * ease(2, dt);
-      return lending(b, s.now, 1.035, 0.35, this.near);
+      return lending(b, s.now, this.near);
     }
     if (s.job === 'pawn') {
       b.add(C.hp, 0.06); b.add(C.cp, 0.05);

@@ -8,6 +8,21 @@ import { Kit } from '../party/kit';
 
 const AT = new THREE.Vector3(), ONE = new THREE.Vector3();
 const Q = new THREE.Quaternion(), E = new THREE.Euler();
+let signet: THREE.Group | undefined;
+/** The band and stone turn with the palm. */
+export function rings(rig: Rig): void {
+  signet ??= new Kit()
+    .add('satin', 0xffc240, new THREE.TorusGeometry(0.055, 0.011, 5, 12).rotateX(Math.PI / 2))
+    .ball('satin', 0xffc240, 0.031, { x: 0.056, sx: 0.52 }, 8)
+    .ball('satin', 0xb51b30, 0.021, { x: 0.065, sx: 0.63 }, 7).build(false);
+  for (const i of [0, 1]) {
+    const ring = signet.clone(), side = i ? -1 : 1;
+    ring.position.set(side * 0.013, -0.062, 0.01);
+    ring.rotation.set(-0.15, i * Math.PI, 0.19 * side);
+    rig.bones[HAND + i].add(ring);
+  }
+}
+
 let stack: THREE.Group | undefined;
 /** All chips in the stack share one material and one draw call. */
 function chips(): THREE.Group {

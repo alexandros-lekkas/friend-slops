@@ -15,7 +15,7 @@ import { Arrive } from '../people/arrive';
 import { manner } from '../people/manners';
 import { Motion, STILL, type Stance } from '../people/motion';
 import { Rig } from '../people/rig';
-import { Prop } from './props';
+import { Prop, rings } from './props';
 
 export interface Style { key: string; own: number }
 const style = (wear: 'casino' | 'guest' | 'staff', look: number): Style => ({ key: wearing(wear, look), own: (look * 0.618 + 0.17) % 1 });
@@ -27,7 +27,7 @@ export const BARMAN = style('staff', 1), PAWN = style('staff', 4), BOSS = style(
 // The room adds its own lighting to materials. Keep those changes out of the plaza and island.
 const NIGHT = EYE.clone();
 NIGHT.onBeforeCompile = EYE.onBeforeCompile;
-NIGHT.emissiveIntensity = 0.47;
+NIGHT.emissiveIntensity = 0.25;
 
 // The red carpet throws warm light up under the chin. Cool fill from the long mirrors keeps
 // skin tones distinct even under a hat. The same light must reach the moving eyelids.
@@ -47,8 +47,8 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
       if (flesh) {
         // The soft lamp must reach the forearms even on the inside of a bent elbow.
         outgoingLight *= vec3(0.79, 0.99, 1.09);
-        float fill = 0.15 + 0.24 * smoothstep(4.0, 15.0, vViewPosition.z);
-        outgoingLight = max(outgoingLight, paint * fill * vec3(1.0, 0.91, 0.81));
+        float fill = 0.18 + 0.35 * smoothstep(4.0, 15.0, vViewPosition.z);
+        outgoingLight = max(outgoingLight, paint * sqrt(paint) * fill * vec3(1.0, 0.91, 0.81));
         outgoingLight += base * vec3(0.09, 0.29, 0.46) * (0.32 + windowLight);
       }
       if (hair) {
@@ -65,11 +65,12 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
           float tile = fract(dot(floor(row), vec2(0.38197, 0.719)));
           float lamp = dot(normal, normalize(vec3(0.38 - tile, 0.54, 1.0)));
           float fleck = 1.0 - smoothstep(0.12, 0.49, length(fract(row) - 0.5));
-          outgoingLight += (0.32 + base) * smoothstep(0.89, 0.995, lamp) * seen * fleck * open * 2.6;
+          outgoingLight += (0.17 + base) * smoothstep(0.91, 0.995, lamp) * seen * fleck * open * 1.65;
         }
       #endif
       if (cloth || hair || hide) {
         outgoingLight += base * vec3(0.09, 0.15, 0.21) * windowLight;
+        outgoingLight += base * 0.3 * smoothstep(6.0, 16.0, vViewPosition.z) * open;
         outgoingLight += vec3(0.065, 0.094, 0.135) * edge * edge * windowLight;
       }
       #include <opaque_fragment>`);
@@ -96,9 +97,14 @@ export class Human {
   constructor(readonly s: Style, private weak = false) {
     this.root.rotation.order = 'YXZ';
     // The proprietor alone towers over the players, even behind the loan desk.
-    if (s === BOSS) this.root.scale.set(1.63, 1.3, 1.34);
     this.body = makeBody(s.key);
     this.rig = new Rig(this.root, finished(this.body.outfit));
+    if (s === BOSS) {
+      this.root.scale.set(2.94, 2, 2.12);
+      this.head.scale.set(0.47, 0.67, 0.65);
+      this.head.position.y -= 0.039;
+      rings(this.rig);
+    }
     this.motion = new Motion(this.rig, s.own, manner(s.key));
     this.feeling = new Feeling(s.own * 23);
   }
@@ -107,7 +113,7 @@ export class Human {
 
   private dress(): void {
     const { geometry, material, outfit } = this.body;
-    this.rig.fitHands(geometry);
+    this.rig.fitHands(geometry, this.s === BOSS);
     const mesh = new THREE.SkinnedMesh(geometry, mirrors(material, filesOf(this.s.key)?.clothes));
     mesh.castShadow = mesh.receiveShadow = !this.weak;
     roomFor(mesh, 0.88, 1.48);
