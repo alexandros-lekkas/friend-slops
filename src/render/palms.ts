@@ -22,7 +22,7 @@ const SHAPES = {
   fist:  [1, 1, 0, [-83, 55, -39], [-38, 101, -68]],
   pinch: [0.97, 0.66, 0.14, [-85, 68, -58], [-64, 124, -106]],
   point: [1, 0.02, 0.1, [-85, 49, -30], [-64, 87, -53]],
-  thumb: [1, 1, 0, [-102, 52, -11], [-147, 63, -22]],
+  thumb: [1, 1, 0, [-102, 52, -11], [-155, 61, -22]],
 } satisfies Record<string, [number, number, number, Point, Point]>;
 export type HandPose = keyof typeof SHAPES;
 export const POSES = Object.keys(SHAPES) as HandPose[];
@@ -40,8 +40,8 @@ function palm(pose: HandPose): Net {
   // Clockwise round the wrist when seen from the elbow. The left edge opens for the thumb.
   const row = (y: number, width: number, depth: number, arch: number, light = 1) =>
     [1, -1].flatMap(s => [-1, -0.56, 0, 0.56, 1].map(u => add(u * width * s, y - arch * u * u, s * depth * (1 - 0.42 * u * u), s < 0 && y > 0 ? light * (0.86 - 0.42 * curl) : light)));
-  const elbow = row(-295, 63, 61, 0, 0.8), fore = row(-147, 65, 63, 0, 0.96);
-  const heel = row(-43, 46, 44, 0, 0.89), wrist = row(0, 46, 44, 0, 0.78);
+  const elbow = row(-295, 56, 55, 0, 0.68), fore = row(-156, 59, 57, 0, 0.95);
+  const heel = row(-43, 43, 43, 0, 0.86), wrist = row(0, 43, 43, 0, 0.81);
   const low = row(23, 63, 47, 1), high = row(82, 79, 38, 7), web = row(105, 77, 29, 13, 0.63);
   faces.push([...elbow].reverse());
   join(elbow, fore); join(fore, heel);
@@ -68,16 +68,20 @@ function palm(pose: HandPose): Net {
   for (let i = 0; i < 4; i++) {
     let edge = [web[i], web[i + 1], web[8 - i], web[9 - i]];
     const bent = i === 0 ? index : curl + (i - 1) * 0.048 * (1 - curl);
-    const length = [0.95, 1.03, 0.96, 0.78][i];
+    const length = [0.96, 1.03, 0.95, 0.73][i];
     let x = (i - 1.5) * 38, y = 103 - (i - 1.5) ** 2 * 4, z = 0;
-    for (const [dy, dz, angle, radius] of [[30, 7, 0.35, 25], [14, 22, 1.16, 24], [-6, 26, 2.05, 23], [-23, 11, 2.9, 22], [-15, -6, 3.6, 19], [-8, -9, 3.94, 7]]) {
+    for (const [dy, dz, angle, radius] of [[30, 7, 0.35, 25], [14, 22, 1.16, 24], [-6, 26, 2.05, 23], [-23, 11, 2.9, 22], [-12, -6, 3.6, 19], [-11, -11, 3.94, 6]]) {
       const along = Math.hypot(dy, dz);
       x += spread * (i - 1.32) * along * 0.28;
       y += (along + (dy - along) * bent) * length;
       z -= (dz * bent + along * (1 - bent) * (0.04 + 0.025 * i)) * length;
       const r = radius * (i === 3 ? 0.91 : 1);
-      const next = [[-1,1],[1,1],[1,-1],[-1,-1]].map(([a,b]) =>
-        add(x + a * r, y + b * r * sin(angle * bent), z + b * r * cos(angle * bent), b < 0 ? 0.88 - 0.46 * bent : 1 - 0.21 * bent * Math.max(0, angle - 2)));
+      const next = [[-1,1],[1,1],[1,-1],[-1,-1]].map(([a,b]) => {
+        const inner = a > 0 ? i < 3 : i > 0;
+        const shade = inner ? 0.26 * Math.max(0, 1 - angle * spread * 0.45) : 0;
+        const light = b < 0 ? 0.89 - 0.43 * bent : 1 - 0.22 * bent * Math.max(0, angle - 2);
+        return add(x + a * r, y + b * r * sin(angle * bent), z + b * r * cos(angle * bent), light - shade);
+      });
       join(edge, next);
       edge = next;
     }

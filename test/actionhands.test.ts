@@ -100,3 +100,20 @@ it('stays clear of the lens throughout the stroke on a phone and a wide screen',
   }
   hands.dispose();
 });
+
+it('mirrors the prop with the fingers in the same frame', () => {
+  const hand = new ActionHands(hoodie);
+  const view = new THREE.PerspectiveCamera(72, 390 / 844, 0.06, 80);
+  const at = new THREE.Vector3();
+  for (const slot of ['pinch', 'point', 'grip', 'palm'] as const) {
+    hand.sample(view, ACTIONS.chips, 0.29);
+    const right = hand.contact(slot, at).clone();
+    hand.sample(view, ACTIONS.chips, 0.29, 0);
+    hand.contact(slot, at);
+    expect(at.x).toBeCloseTo(-right.x);
+    expect(at.y).toBeCloseTo(right.y);
+    expect(at.z).toBeCloseTo(right.z);
+    expect(at.z).toBeLessThan(-view.near);
+  }
+  hand.dispose();
+});

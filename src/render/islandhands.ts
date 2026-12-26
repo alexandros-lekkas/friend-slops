@@ -13,7 +13,7 @@ const low = ACTIONS.take[0];
 const JAB: HandAction = [
   [0,'fist',0.53,-1.23,0.39,46,19,21],
   [0.03,'fist',0.47,-0.89,0.37,42,19,21],
-  [0.078,'fist',0.04,-0.34,0.51,57,9,24],
+  [0.062,'fist',0.04,-0.34,0.51,57,9,24],
   [0.145,'fist',0.045,-0.35,0.5,59,8,26],
   [0.24,'fist',0.28,-0.69,0.43,41,23,19],
   [0.36,'fist',0.63,-1.57,0.4,47,30,18],
@@ -31,6 +31,11 @@ const LOWER: HandAction = [
   low, [0.063,'palm',0.71,-1.01,0.46,60,131,12], [0.126,'grip',0.67,-0.94,0.52,66,103,12],
   [0.25,'open',0.51,-1,0.57,70,126,16], [0.44,'palm',0.6,-1.6,0.4,47,114,11],
 ];
+const HELM: HandAction = [
+  low, [0.14,'palm',0.58,-0.73,0.44,25,57,4], [0.22,'grip',0.51,-0.55,0.47,50,45,21],
+  [0.44,'grip',0.29,-0.68,0.4,32,89,66], [0.56,'grip',0.27,-0.71,0.39,24,109,66],
+  [0.68,'open',0.51,-0.47,0.48,35,142,12], [0.92,'palm',0.71,-1.69,0.43,43,117,6],
+];
 const POINT: HandAction = [
   low, [0.21,'point',0.35,-0.49,0.54,51,11,30], [0.91,'point',0.34,-0.51,0.51,56,9,32],
   [1.1,'point',0.4,-0.56,0.44,36,12,23], [1.29,'point',0.32,-0.46,0.55,49,7,31],
@@ -42,13 +47,14 @@ const HUSH: HandAction = [
   [2.32,'point',0.14,-0.65,0.42,11,75,3], [2.7,'palm',0.51,-1.68,0.46,28,46,15],
 ];
 
-const point = new THREE.Vector3(), turn = new THREE.Quaternion();
+const point = new THREE.Vector3(), pad = new THREE.Vector3(), turn = new THREE.Quaternion();
 
 export class IslandHands extends THREE.Group {
   readonly pair: ActionHands[];
   private previous = 0;
-  // Centre of the thing being lifted, measured in the picture.
-  readonly load = new THREE.Vector3(0.7, -0.74, 0.18);
+  private supporting?: ActionHands;
+  private contact = 0;
+  private side = 1;
   private gesture = 0;
   private held = false;
   private elapsed = 0;
@@ -64,7 +70,26 @@ export class IslandHands extends THREE.Group {
   }
 
   dispose(): void { for (const hand of this.pair) hand.dispose(); }
+  /** Once the item has been placed, match the fingers to its lower rim in projection.
+   * Keep the wrist at its own depth, even when the item is several metres away. */
+  support(eye: THREE.Camera, thing: THREE.Object3D, centre: THREE.Vector3, height: number): void {
+    const hand = this.supporting;
+    if (!hand || !this.contact) return;
+    point.copy(centre).multiply(thing.scale).applyQuaternion(thing.quaternion).add(thing.position);
+    point.sub(eye.position).applyQuaternion(turn.copy(eye.quaternion).invert());
+    if (point.z > -0.1) return;
+    point.y -= height * thing.scale.y * 0.4;
+    const palm = hand.palm;
+    pad.set(-0.027, 0.17, -0.042).multiply(palm.scale).applyQuaternion(palm.quaternion).add(palm.position);
+    point.multiplyScalar(pad.z / point.z).sub(pad);
+    point.z = 0;
+    point.clampLength(0, 0.24 * palm.scale.y);
+    palm.position.addScaledVector(point, this.contact);
+    hand.arm.position.copy(palm.position);
+  }
+
   reset(): void {
+    this.supporting = undefined;
     this.previous = this.gesture = this.moving = this.crawl = 0;
     this.lifting = 9;
     this.release = undefined;
@@ -75,11 +100,13 @@ export class IslandHands extends THREE.Group {
   letGo(hard: boolean): void { this.release = hard ? RELEASE : LOWER; this.lifting = 9; }
   feed(): void { this.release = GIVE; this.lifting = 9; }
 
-  draw(eye: THREE.PerspectiveCamera, p: Player, m: Motion, dt: number, fresh: boolean, punch: number, edge: THREE.Vector3[], hold: number, size: number): void {
+  draw(eye: THREE.PerspectiveCamera, p: Player, m: Motion, dt: number, fresh: boolean, punch: number, edge: THREE.Vector3[], hold: number, size: number, helm: boolean): void {
+    this.supporting = undefined;
     for (const hand of this.pair) hand.visible = false;
     const held = p.carry >= 0 || p.grip >= 0;
     if (held && !this.held && !fresh) this.take();
     if (m.toss < this.previous && !fresh && !this.release) this.letGo(true);
+    if (!this.release) this.side = p.lantern && !held ? 0 : 1;
     this.previous = m.toss;
     this.held = held;
     this.lifting += dt;
@@ -100,7 +127,7 @@ export class IslandHands extends THREE.Group {
         point.copy(edge[s]).sub(eye.position).applyQuaternion(turn).divideScalar(size);
         if (point.z > -eye.near - 0.16) continue;
         const hand = this.pair[s];
-        hand.place(eye, s, 0, 0, -point.z, 67, 3, 5, 'palm', 'open', hold, min(1.21, (-point.z - eye.near) / 0.25));
+        hand.place(eye, s, 0, 0, -point.z, 71, 5, -12, 'palm', 'grip', 0.17 * hold, min(1.16, (-point.z - eye.near) / 0.25));
         const lift = 1 - hold;
         hand.palm.position.copy(point);
         hand.palm.position.y -= 0.055 + 0.55 * lift;
@@ -123,7 +150,7 @@ export class IslandHands extends THREE.Group {
     }
     if (p.pose === Pose.dive || p.pose === Pose.slide || p.pose === Pose.rise) return;
     if (punch < 0.36) { this.pair[m.fist].sample(eye, JAB, max(0, punch), m.fist); return; }
-    const s = p.lantern && !held ? 0 : 1, hand = this.pair[s];
+    const s = this.side, hand = this.pair[s];
     const t = this.elapsed, end = EMOTE_TIME[this.gesture];
     if (this.gesture > 0 && this.gesture <= Emote.thumb && t < end) {
       const up = step(0, 0.24, t) * (1 - step(end - 0.3, end, t));
@@ -134,21 +161,21 @@ export class IslandHands extends THREE.Group {
         hand.place(eye, s, (0.53 + 0.075 * swing) * (1 - five), -1.64 + 1.15 * up - 0.09 * five,
           0.45 + 0.09 * five, 12 + 6 * five, 7 + 7 * swing, (13 - 21 * late) * (1 - five), 'palm', 'open', up);
       } else if (this.gesture === Emote.come) {
-        const beat = max(0, t - 0.24) / 0.6, pull = beat < 3 ? sin(PI * (beat % 1)) ** 2 : 0;
-        hand.place(eye, s, 0.43 + 0.05 * pull, -1.63 + 1.13 * up, 0.47 - 0.045 * pull, 25 - 21 * pull, 177, 14,
-          'point', 'fist', pull);
+        const beat = max(0, t - 0.24) / 0.81, pull = beat < 2 ? sin(PI * (beat % 1)) ** 2 : 0;
+        hand.place(eye, s, 0.49 + 0.02 * pull, -1.63 + 1.10 * up, 0.45 - 0.04 * pull, 15 - 24 * pull, 132 - 10 * pull, 27,
+          'point', 'pinch', pull);
       } else hand.sample(eye, this.gesture === Emote.point ? POINT : this.gesture === Emote.hush ? HUSH : ACTIONS.thumb, this.gesture === Emote.thumb ? t * 1.02 / end : t, s);
     } else if (this.release) {
-      hand.sample(eye, this.release, m.toss, s);
-    } else if (this.lifting < 0.56) {
-      // Let the fingertips peek round the bottom instead of travelling across the face of the object.
-      const t = this.lifting, reach = step(0, 0.21, t) * (1 - step(0.34, 0.56, t));
-      const fit = min(1, eye.aspect * 1.34);
-      const { x, y, z: radius } = this.load;
-      const to = (y - radius + 1) / fit - 1.20;
-      hand.place(eye, s, x + 0.087 + 0.07 * (1 - reach), -1.69 + (to + 1.69) * reach,
-        0.46 + 0.05 * reach, 55 + 7 * reach, 111 + 32 * reach, 15 + 8 * reach, 'palm', 'open', 0.4 * reach);
-    }
-    else if (p.hold > 0) hand.sample(eye, ACTIONS.pull, p.hold, s);
+      if (hand.sample(eye, this.release, m.toss, s)) {
+        this.supporting = hand;
+        this.contact = step(0, 0.035, m.toss) * (1 - (this.release === LOWER ? step(0.15, 0.23, m.toss) : step(0.085, 0.14, m.toss)));
+      }
+    } else if (this.lifting < 0.68) {
+      const t = this.lifting, reach = step(0, 0.2, t) * (1 - step(0.46, 0.68, t));
+      this.contact = reach;
+      this.supporting = hand;
+      hand.place(eye, s, 0.81 - 0.06 * reach, -1.69 + (eye.aspect < 1 ? 0.99 : 0.61) * reach,
+        0.46 + 0.06 * reach, 55 + 9 * reach, 113 + 18 * reach, 21 + 5 * reach, 'palm', 'grip', 0.18 * reach);
+    } else if (p.hold > 0) hand.sample(eye, helm ? HELM : ACTIONS.pull, p.hold, s);
   }
 }

@@ -24,7 +24,7 @@ async function eyes(more: Partial<Player> = {}) {
   cam.position.set(0, 1.5, 0.1);
   cam.rotation.y = Math.PI;
   cam.updateMatrixWorld(true);
-  const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, status: 'up', role: 'survivor', limp: 0, carry: -1, grip: -1, lantern: false, food: 0, stun: 0, windup: 0, hold: 0, grounded: true, pose: 0, emote: 0, fuse: 0, ...more } as unknown as Player;
+  const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, status: 'up', role: 'survivor', limp: 0, carry: -1, grip: -1, lantern: false, food: 0, stun: 0, windup: 0, hold: 0, grounded: true, pose: 0, emote: 0, fuse: 0, ram: 0, ...more } as unknown as Player;
   let time = 0;
   const go = () => { time += DT; m.punch += DT; own.update(p, m, person, cam, DT, time, 'coconut'); person.updateMatrixWorld(true); };
   const inside = own as unknown as Inside;
@@ -149,4 +149,28 @@ it('walking, floating and lying still never summon hands, even after an action',
   }
   own.hide();
   expect(shown()).toBe(false);
+});
+
+it('rests a load low at the side and frees the hand after the pickup', async () => {
+  const { own, inside, p, go, cam } = await eyes();
+  p.carry = 0;
+  let showed = false;
+  for (const aspect of [390 / 844, 844 / 390, 16 / 9]) {
+    cam.aspect = aspect;
+    cam.updateProjectionMatrix();
+    for (const kind of ['fuel can', 'battery', 'propeller', 'totem', 'cake', 'musket'] as const) {
+      own.take(kind);
+      for (let i = 0; i < 80; i++) {
+        go();
+        showed ||= inside.hands!.pair.some(hand => hand.visible);
+      }
+      const centre = own.load.clone().project(cam);
+      expect(centre.x, kind).toBeGreaterThan(0.35);
+      expect(centre.x, kind).toBeLessThan(0.8);
+      expect(centre.y, kind).toBeLessThan(-0.25);
+      expect(centre.y, kind).toBeGreaterThan(aspect < 1 ? -0.5 : -0.85);
+      expect(inside.hands!.pair.some(hand => hand.visible)).toBe(false);
+    }
+  }
+  expect(showed).toBe(true);
 });

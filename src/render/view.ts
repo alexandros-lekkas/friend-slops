@@ -1083,6 +1083,7 @@ export class View {
         // Hugged to the chest, where everyone can see who has what.
         this.people[item.holder].hold(obj, holder.yaw, item.kind);
         obj.visible = holder.hiding < 0;
+        if (holder.id === me && self?.first) self.support(obj);
       } else if (item.holder === IN_BOAT) {
         AHEAD.copy(obj.position);
         turn.copy(obj.quaternion);
@@ -1091,6 +1092,7 @@ export class View {
         this.rocking.fly(i, obj, AHEAD, turn, dt);
       } else {
         if (!goes) glide(obj, item, lieAt(item.x, item.z, item.y));
+        else if (item.thrower === me && self?.first) self.support(obj);
         const special = item.kind === 'totem' || (isPart(item) && (!hunting || world.bloodMoon));
         glow.visible = special && obj.visible && !goes;
         if (glow.visible && isPart(item)) glow.material.color.copy(GLOWING[item.kind as PartKind]);

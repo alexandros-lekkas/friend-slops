@@ -419,7 +419,7 @@ export class FirstPerson {
   }
 
   /** `eye` is the camera, already where it will be this frame. */
-  update(p: Player, m: Motion, person: THREE.Object3D, eye: THREE.PerspectiveCamera, dt: number, time: number, snack: Snack): void {
+  update(p: Player, m: Motion, person: THREE.Object3D, eye: THREE.PerspectiveCamera, dt: number, time: number, snack: Snack, helm = false): void {
     const { root, kick, fresh } = this;
     EYE_AT.copy(eye.position);
     root.visible = true;
@@ -453,7 +453,7 @@ export class FirstPerson {
     const wide = min(tall * eye.aspect, 1.42);
     const upright = eye.aspect < 1;
     // Thumbs and their buttons need the corner of a phone.
-    const inX = FINGERS && !upright ? 0.63 : 1;
+    const inX = FINGERS && !upright ? 0.59 : 1;
     // Upright there is little room to the side: everything is further off, and what is short sits above the thumbs.
     const far = upright ? 1.5 : 1;
     const frame = tall / 0.73 * min(1, eye.aspect * 1.24);
@@ -557,8 +557,8 @@ export class FirstPerson {
       const z = at[2] * far;
       const lamp = w === this.lamp;
       const gun = w === this.hug && this.loaded === 'musket';
-      const x = gun ? at[0] : at[0] * (lamp ? 1 : 1.26);
-      const y = upright && !gun ? (lamp ? -0.28 - (this.asked ? 0.8 : 0) : -0.375) : at[1];
+      const x = gun ? at[0] * 1.13 : at[0] * (lamp ? 1 : 1.22);
+      const y = !upright ? at[1] : gun ? at[1] + 0.15 * step(0.21, 0.49, at[0]) : lamp ? -0.28 - (this.asked ? 0.8 : 0) : -0.375;
       w.carry(px(x, z), py(y, z), z, turn, body, dt, upright ? 0.47 : 0.72);
     };
     // The lantern waits until what you let go is out of its way.
@@ -575,7 +575,7 @@ export class FirstPerson {
       this.hug.show(!(climbing(p) && p.pose !== Pose.climb), dt);
       put(this.hug, hold.at, hold.turn);
       out(this.load, this.hug.at);
-      this.loadLong = hold.long * (this.loaded === 'musket' ? min(1, small * 1.18, (this.hug.at.z - eye.near) * 1.42) : small);
+      this.loadLong = hold.long * (this.loaded === 'musket' ? min(1, small * (upright ? 0.83 : 1.06), (this.hug.at.z - eye.near) * 1.42) : small);
       this.loadTurn.copy(root.quaternion).multiply(this.hug.turn);
     }
 
@@ -618,7 +618,7 @@ export class FirstPerson {
       }
       const { at, turn, long } = WAYS[kind] ?? dish;
       const { middle, long: whole } = sizeOf(thing);
-      const mine = P.set(px(at[0] * 1.26 * foodSide, at[2] * far), py(upright ? -0.375 : isSnack(kind) ? -0.75 : at[1], at[2] * far) + body.breath, at[2] * far);
+      const mine = P.set(px(at[0] * 1.22 * foodSide, at[2] * far), py(upright ? -0.375 : isSnack(kind) ? -0.75 : at[1], at[2] * far) + body.breath, at[2] * far);
       const u = passing.t / (to ? 0.2 : 0.24);
       // Into the hand it slows down, into a mouth it gets faster. A bandage or powder is looked at for a moment, then put away.
       const k = clamp(to ? 1 - u * u : 1 - (1 - min(1, u)) ** 2, 0, 1);
@@ -644,12 +644,9 @@ export class FirstPerson {
     this.cling(p, person, dt, clamp(px(1, 1) / 0.92, 0.55, 1));
     if (!this.hands && this.shape?.ready && filesOf(this.shape.key)) this.root.add(this.hands = new IslandHands(this.shape));
     if (this.hands) {
-      const item = this.loaded ? WAYS[this.loaded] : passing ? WAYS[passing.kind] : dish;
-      if (item) {
-        const [x, y, z] = item.at;
-        this.hands.load.set(x * 1.26 * inX, upright ? -0.375 : item === dish ? -0.75 : y, item.long * small * 0.35 / (tall * z * far));
-      }
-      this.hands.draw(eye, p, m, dt, fresh, m.punch - this.late, this.edge, this.hold, this.tall);
+      this.hands.draw(eye, p, m, dt, fresh, m.punch - this.late, this.edge, this.hold, this.tall, helm);
+      const snackMesh = passing ? this.things.get(passing.kind) : this.food[snack];
+      if (snackMesh?.visible && free) this.support(snackMesh, person);
       if (p.using) {
         const side = toySide(p), k = side ? 1 : -1;
         if (ownHold(p, this.pocket, k, 1, upright, body, time)) {
@@ -665,6 +662,17 @@ export class FirstPerson {
     this.fresh = false;
   }
 
+  support(thing: THREE.Object3D, parent?: THREE.Object3D): void {
+    if (!this.hands || !this.eye) return;
+    const { middle, long, side } = sizeOf(thing);
+    if (!parent) return this.hands.support(this.eye, thing, middle, side?.y ?? long);
+    const local = this.local;
+    local.position.copy(thing.position).multiply(parent.scale).applyQuaternion(parent.quaternion).add(parent.position);
+    local.quaternion.multiplyQuaternions(parent.quaternion, thing.quaternion);
+    local.scale.copy(thing.scale).multiply(parent.scale);
+    this.hands.support(this.eye, local, middle, side?.y ?? long);
+  }
+  private local = new THREE.Object3D();
   private pocket = { at: vec(), ahead: vec(), back: vec(), fist: false };
 
   /** The killers' bespoke gloves and mechanical limbs come from their own bakes. */
@@ -826,7 +834,7 @@ export class FirstPerson {
       return 0;
     };
     const mid = far(0) || 0.4;
-    const wide = 0.21 * this.tall * near;
+    const wide = 0.21 * this.tall * (this.hands ? max(0.78, near) : near);
     this.edge.forEach((at, s) => {
       const side = s ? wide : -wide, d = (far(side) || mid) + (near < 0.8 ? 0.09 : 0.03);
       at.set(p.x + sn * d - cs * side, p.ledge + 0.04, p.z + cs * d + sn * side);
