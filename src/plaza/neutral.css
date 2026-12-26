@@ -140,7 +140,7 @@ body[data-plaza] {
   #open h2 { margin: 2px auto 10px; min-height: 44px; font-size: 19px; }
   #games #open:has(#rooms:empty) { box-shadow: var(--lift); }
   @media (min-aspect-ratio: 11/10) {
-    #games #open:has(#rooms:empty) { flex-basis: 472px; box-shadow: none; background: none; color: white; }
+    #games #open:has(#rooms:empty) { box-shadow: none; background: none; }
     #games #open:has(#rooms:empty) [role=status] { align-self: center; width: min(312px, 100%); background: var(--frost); box-shadow: var(--lift); border-radius: 22px; }
     #offer .shut { right: -40px; }
   }
@@ -152,7 +152,7 @@ body[data-plaza] {
   #tiles.wrong i.invalid:not(.none) { color: var(--ui-blood); }
   #tiles.wrong { --rim: var(--ui-blood); }
   #menu #school { gap: 16px; }
-  #school:not(:has(.whos)) h2 { display: none; }
+  #school:not(:has(.whos)) h2 span + span, #school:has(.whos) h2 span:first-child { display: none; }
   #school h2 { flex: none; }
   #school #chapters { width: 100%; justify-content: center; padding: 12px; scrollbar-width: thin; }
   #chapters .chapter > button { border: 0; padding: 8px; border-radius: 18px; font-family: var(--ui-hand); font-weight: 900; background: var(--gloss); box-shadow: var(--lift); }
@@ -164,11 +164,12 @@ body[data-plaza] {
     #menu #gear { top: calc(var(--t) + var(--step)); right: var(--r); }
     #menu #whole { top: calc(var(--t) + 2 * var(--step)); right: var(--r); }
     #menu:has(#home:not([hidden])) #fresh.btn { left: var(--l); right: auto; }
-    #menu:has(#offer:not([hidden])) #fresh.btn { top: calc(var(--t) + 2 * var(--step) + 6px); }
+    #menu:has(#offer:not([hidden])) #fresh.btn { left: auto; right: var(--r); top: calc(var(--t) + 2 * var(--step)); }
+    #menu:has(#whole:not([hidden])):has(#offer:not([hidden])) #fresh.btn { top: calc(var(--t) + 3 * var(--step)); }
     #menu:has(#home:not([hidden])) { display: flex; flex-direction: column-reverse; align-items: center; gap: 16px; padding-bottom: var(--b); }
     #menu #home { position: static; width: min(340px, 88vw); }
     #menu #home h1 { position: absolute; top: calc(var(--t) + 4px); left: 50%; transform: translateX(-50%) rotate(-6deg); font-size: min(15vw, 8vh); }
-    #menu #games { flex-direction: column; gap: 26px; }
+    #menu #games { flex-direction: column; justify-content: flex-end; gap: 26px; }
     #games #open { width: min(470px, 94%); flex: 0 1 auto; }
     #rooms { gap: 7px; }
     #rooms .game { font-size: 19px; min-height: 62px; }
@@ -192,7 +193,8 @@ body[data-plaza] {
     #school h2 { min-height: 40px; font-size: 18px; }
     #school #chapters.whos { --card: min(23%, 36vh); }
     #menu #school { gap: 6px; }
-    #school #chapters:not(.whos) img { aspect-ratio: 2.6; }
+    #school #chapters:not(.whos) { --card: min(32%, 49vh); padding-block: 9px; }
+    #school #chapters:not(.whos) img { aspect-ratio: 3.2; }
     #school #chapters .chapter span { padding: 7px 0 3px; }
     #menu #join, #menu #join .post { gap: 12px; }
   }
@@ -225,8 +227,8 @@ body[data-plaza] {
     background: linear-gradient(to right, #e8a223 var(--track), #bdd3df var(--track)) center / 100% 10px no-repeat;
     border-radius: 12px; filter: none;
   }
-  #settings .range::-webkit-slider-thumb { width: 34px; height: 34px; margin: -7px 0 0; border-radius: 50%; background: var(--gloss); box-shadow: var(--lift); }
-  #settings .range::-moz-range-thumb { width: 34px; height: 34px; border-radius: 50%; background: var(--gloss); box-shadow: var(--lift); }
+  #settings .range::-webkit-slider-thumb { width: 34px; height: 34px; margin: -7px 0 0; border-radius: 50%; background: var(--gloss); box-shadow: var(--lift), 0 0 0 1px #7995aa; }
+  #settings .range::-moz-range-thumb { width: 34px; height: 34px; border-radius: 50%; background: var(--gloss); box-shadow: var(--lift), 0 0 0 1px #7995aa; }
   @media (max-aspect-ratio: 11/10) {
     #settings { padding: calc(var(--t) + var(--step) + 10px) 20px var(--b); }
     #settings .sets { padding: 14px; }
@@ -308,7 +310,7 @@ body[data-plaza] {
       border-radius: 50%; width: 32px; height: 32px; font: 900 19px var(--ui-hand); background: var(--ui-moss);
       color: white; box-shadow: 0 0 0 3px white, 0 3px 6px #14334b55;
     }
-    #settings > .round::after { content: 'B'; background: var(--ui-blood); left: -9px; top: auto; bottom: -7px; width: 24px; height: 24px; font-size: 16px; }
+    #settings > .round::after { content: 'B'; background: var(--ui-blood); left: -12px; top: auto; bottom: -10px; width: 28px; height: 28px; font-size: 18px; }
     #menu [data-back]::before { content: 'B'; background: var(--ui-blood); }
   }
   @media (prefers-reduced-motion: no-preference) {
