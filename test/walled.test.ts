@@ -25,7 +25,7 @@ it('a guest hears it early, and at the end not that the code may be wrong', asyn
   await vi.advanceTimersByTimeAsync(22000);
   stuck();
   await vi.advanceTimersByTimeAsync(20000);
-  expect(said.at(-1)).toMatch(/same Wi-Fi/);
+  expect(said.at(-1)).toMatch(/another network or share a hotspot/);
 });
 it('with nobody there it may be the code', async () => {
   const { said } = page(false, false);

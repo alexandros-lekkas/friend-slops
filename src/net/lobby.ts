@@ -210,7 +210,7 @@ const DUEL_REST = 9000;
 const DUEL_FILM = 4000;
 const WHY = {
   lost: 'Could not reach that room. Check the code, or both reload the page.',
-  blocked: 'Your networks do not let you connect. Try the same Wi-Fi, or one phone\'s hotspot.',
+  blocked: 'Could not connect. Try another network or share a hotspot.',
   offline: 'Could not get online. Check your connection.',
   full: 'That room is full. Press Play to open your own.',
   old: 'You and your friend have different versions. Both reload the page.',

@@ -1110,7 +1110,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     },
     stuck(yes) {
       const mine = !lobby || lobby.hosting;
-      if (yes) $('wait').textContent = `${mine ? 'A friend cannot get in' : 'Still trying'}. Try the same Wi-\u2060Fi.`;
+      if (yes) $('wait').textContent = `${mine ? 'A friend cannot get in' : 'Still trying'}. Try another network.`;
       else if (mine) $('wait').textContent = '';
     },
     waiting() {
