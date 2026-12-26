@@ -237,8 +237,8 @@ body:has(#pause:not([hidden]), #end:not([hidden]), #card:not([hidden])) #hud { o
   .out { --h: 56px; }
   #members:has(li:nth-child(3)) .sign { --s: 15px; height: 31px; padding: 0 13px 1px 16px; }
   /* In a crowd your own sign makes way as well. */
-  body[data-stage=lobby]:has(#members li:nth-child(5)) #self:not(.opens) #name:not(:focus) { height: 36px; min-width: 70px; padding: 0 25px 1px 16px; font-size: calc(17px * var(--fit, 1)); }
-  body[data-stage=lobby]:has(#members li:nth-child(5)) #self:not(.opens) label:not(:focus-within)::after { top: 6px; right: 6px; width: 16px; height: 19px; }
+  body[data-stage=lobby]:not([data-plaza]):has(#members li:nth-child(5)) #self:not(.opens) #name:not(:focus) { height: 36px; min-width: 70px; padding: 0 25px 1px 16px; font-size: calc(17px * var(--fit, 1)); }
+  body[data-stage=lobby]:not([data-plaza]):has(#members li:nth-child(5)) #self:not(.opens) label:not(:focus-within)::after { top: 6px; right: 6px; width: 16px; height: 19px; }
 }
 /* --- Phones on their side, and other low windows ------------------------------------------------------------------------ */
 @media (max-height: 520px) {
@@ -351,11 +351,11 @@ body:has(#pause:not([hidden]), #end:not([hidden]), #card:not([hidden])) #hud { o
 }
 
 /* Only in a crowd, where another sign can push ours away from our camper. */
-body[data-stage=lobby]:has(#members li:nth-child(5)) #self:not(.opens) label:not(:focus-within) {
+body[data-stage=lobby]:not([data-plaza]):has(#members li:nth-child(5)) #self:not(.opens) label:not(:focus-within) {
   display: flex;
   align-items: center;
 }
-body[data-stage=lobby]:has(#members li:nth-child(5)) #self:not(.opens) label:not(:focus-within) .my-face {
+body[data-stage=lobby]:not([data-plaza]):has(#members li:nth-child(5)) #self:not(.opens) label:not(:focus-within) .my-face {
   position: absolute;
   left: 3px;
   z-index: 2;
@@ -364,7 +364,7 @@ body[data-stage=lobby]:has(#members li:nth-child(5)) #self:not(.opens) label:not
   background: var(--portrait) center / contain no-repeat;
   pointer-events: none;
 }
-body[data-stage=lobby]:has(#members li:nth-child(5)) #self:not(.opens) #name:not(:focus) { padding-left: 37px; filter: brightness(1.16); }
+body[data-stage=lobby]:not([data-plaza]):has(#members li:nth-child(5)) #self:not(.opens) #name:not(:focus) { padding-left: 37px; filter: brightness(1.16); }
 #join .main:disabled { filter: saturate(0.35) brightness(0.96); }
 @media (max-height: 440px) and (min-aspect-ratio: 11/10) {
   #home:has(#rejoin:not([hidden])) h1 { width: min(124px, 29vh); }
