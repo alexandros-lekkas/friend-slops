@@ -119,16 +119,21 @@ export interface Hand {
   did?: 'check' | 'call' | 'bet' | 'raise' | 'all in' | 'fold';
   at: number;
   due?: number;
-  /** New cards they took. */
-  drew?: number;
+  /** The winning five, only after the showdown. */
+  best?: number[];
   won?: number;
 }
 export interface Poker {
   /** Players who want to be dealt in, hand after hand. */
   in: number[];
   hands: Hand[];
-  /** 1 bets, 2 new cards, 3 bets again, 4 cards on the table, 5 the pot is won. */
+  /** The shared cards in order, never dealt ahead of the reveal. */
+  board: number[];
+  /** 0 waiting, 1 preflop, 2 flop, 3 turn, 4 river, 5 paid. */
   round: number;
+  deadline: number;
+  minimum: number;
+  showing?: boolean;
   since: number;
   /** Whose turn it is, or -1. */
   turn: number;
@@ -219,9 +224,9 @@ export type Act =
   /** Tell a friend what to do with their hand. */
   | { k: 'hint'; p: number; hit: boolean }
   /** Poker: nothing or as much as the others, more, or give up. */
-  | { k: 'call' | 'raise' | 'fold' }
-  /** Which poker cards to keep, as bits. The others are swapped. */
-  | { k: 'keep'; bits: number }
+  | { k: 'call' | 'fold' }
+  /** Raise by this many chips beyond the call. Default to the smallest legal raise. */
+  | { k: 'raise'; amt?: number }
   /** Hand the dice to another bettor. */
   | { k: 'pass'; p: number }
   | { k: 'open'; tile: number }

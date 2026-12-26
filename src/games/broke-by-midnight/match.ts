@@ -34,7 +34,7 @@ function valid(a: Act): boolean {
     case 'move': return Number.isSafeInteger(a.pick);
     case 'hint': return Number.isSafeInteger(a.p) && typeof a.hit === 'boolean';
     case 'pass': return Number.isSafeInteger(a.p);
-    case 'keep': return Number.isSafeInteger(a.bits);
+    case 'raise': return a.amt === undefined || (Number.isSafeInteger(a.amt) && a.amt > 0);
     case 'open': return Number.isSafeInteger(a.tile);
     case 'bets': return Array.isArray(a.bets);
     default: return typeof a.k === 'string';
