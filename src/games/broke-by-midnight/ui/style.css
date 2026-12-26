@@ -1,7 +1,7 @@
 :host { --ink: #fff4dc; --dim: #cdb9a0; --gold: #ffd23c; --red: #ff5a5a; --board: #1a0b10f2; --line: #d9a24a55; --brass: #e0a83c; --head: Nunito, sans-serif; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-:host { height: 100%; overflow: hidden; background: #0a0508; color: var(--ink); font: 800 16px Nunito, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+:host { height: 100%; overflow: hidden; color: var(--ink); font: 800 16px Nunito, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
 button, input { font: inherit; color: inherit; border: 0; background: none; }
 button { cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; opacity: 0.4; }

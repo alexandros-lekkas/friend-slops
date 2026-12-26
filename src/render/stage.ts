@@ -12,7 +12,7 @@ import { PHOTO, framed, hangPhotos } from './photos';
 import { standing } from '../sheets';
 import { EMOTE_TIME, Emote } from '../sim/emotes';
 import type { Omen } from './omens';
-import { GLOW_MAP, makeSky } from './sky';
+import { GLOW_MAP } from './sky';
 import { ASH_FALL, Fires, LANTERN } from './effects';
 import { TURN, cut, homeOf, partOf, type At } from './home';
 import { rand, surface } from './kit';
@@ -300,7 +300,7 @@ export class Stage {
   private camera = new THREE.PerspectiveCamera(42, 1, 0.1, 150);
   private moon = this.scene.moon;
   private fog = this.scene.fog;
-  private sky = makeSky();
+  private sky = this.scene.sky!;
   private lights = this.scene.lights;
   private bits = new Particles();
   private camp = new Place(FAR, 0, TURN);
@@ -360,7 +360,7 @@ export class Stage {
     this.stare.renderOrder = 4;
     this.sky.material.uniforms.moon.value = this.high;
     this.air = { fill: this.fill.intensity, moon: this.moon.intensity, mist: this.fog.color.clone() };
-    this.scene.add(this.sky, this.camp.root, this.water.root, this.bits.mesh, this.stare);
+    this.scene.add(this.camp.root, this.water.root, this.bits.mesh, this.stare);
     this.bits.lamps = this.lights;
     addEventListener('pointermove', (e) => {
       this.mouse = { x: e.clientX / innerWidth, y: e.clientY / pictureHeight(), seen: this.clock };
@@ -1609,9 +1609,6 @@ export class Stage {
       if (s) l.position.copy(s.at);
     });
     this.glare = list.filter((l) => !l.cold).map(({ at, power }) => ({ x: at.x, y: at.y, z: at.z, color: WARM, tight: 0.6, power: power * 0.0009 }));
-    const { haze, time: clock } = this.sky.material.uniforms;
-    haze.value.copy(this.fog.color);
-    clock.value = time;
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
 
     // The light in the killer's eyes.
@@ -1672,7 +1669,6 @@ export class Stage {
       this.chosen = quality.version;
       this.tufts.count = tuftsNow(this.tufts);
     }
-    this.view.redress(this.scene, this.camera, this.view.tuning);
     this.wide += ((this.view.tuning ? settings.fov - 72 : 0) - this.wide) * ease(9, dt);
   }
   private chosen = 0;

@@ -4,10 +4,10 @@ import { bakedLight, type Bake } from './baked';
 import { MOON_WAY } from './mist';
 import { PLAIN, quality } from './quality';
 import { folk } from './shade';
-import { veil } from './sky';
+import { makeSky, veil } from './sky';
 import { FACED, HEARTH, NEST, PRONE, SEEN } from './surface';
 import { TREADS } from './tread';
-import { HOLE, VEIL } from './skin';
+import { HOLE, SKIN_LIGHT, VEIL } from './skin';
 
 type Color = THREE.ColorRepresentation;
 export interface Mood {
@@ -19,7 +19,9 @@ export interface Mood {
   lamps?: [reach: number, decay: number, count?: number];
   air?: number;
   glow?: number;
-  zenith?: Color;
+  skin?: [number, number, number];
+  /** Moonlight by default, a colour for day, false indoors. */
+  zenith?: Color | false;
   baked?: Bake;
   reflections?: [room: THREE.Scene, intensity: number];
 }
@@ -37,6 +39,7 @@ export class LitScene extends THREE.Scene {
   readonly sunlight: number[];
   private mirror?: THREE.WebGLRenderTarget;
   readonly baked;
+  readonly sky;
 
   constructor(readonly mood: Mood) {
     super();
@@ -44,6 +47,11 @@ export class LitScene extends THREE.Scene {
     this.direction = mood.direction ? new THREE.Vector3(...mood.direction).normalize() : MOON_WAY;
     this.sunlight = [...this.direction.toArray().map((v) => +v.toFixed(4)), mood.air ?? 1];
     this.fog = new THREE.FogExp2(...mood.fog);
+    if (mood.zenith !== false) {
+      this.sky = makeSky(this.direction, mood.zenith);
+      this.sky.material.uniforms.haze.value = this.fog.color;
+      this.add(this.sky);
+    }
     this.ambient = new THREE.HemisphereLight(...mood.sky);
     const moon = this.moon = new THREE.DirectionalLight(...mood.sun);
     moon.castShadow = true;
@@ -61,6 +69,7 @@ export class LitScene extends THREE.Scene {
   }
 
   enter(renderer: THREE.WebGLRenderer): void {
+    if (this.mood.skin) SKIN_LIGHT.value.set(...this.mood.skin);
     if (!this.mood.reflections) return;
     const [room, intensity] = this.mood.reflections, pm = new THREE.PMREMGenerator(renderer);
     try {
@@ -77,6 +86,7 @@ export class LitScene extends THREE.Scene {
     this.mirror = undefined;
     this.environment = null;
     // Shared material uniforms describe only the picture about to be drawn.
+    SKIN_LIGHT.value.setScalar(1);
     folk.fill(0);
     veil.deep.value = null;
     veil.reach.value.z = PRONE.value = FACED.value.z = NEST.eye.value.w = HOLE.value.w = VEIL.value = 0;

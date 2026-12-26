@@ -203,7 +203,6 @@ export class View {
     this.regulars.frame(dt, cast ? undefined : w, this.camera.position, (at, pose) => seat >= 0 && at === seat && !!this.tables.byKind.get(PLACES[seat].kind)?.hide?.(pose as Body, this.camera.position));
     this.bits(dt);
     this.camera.updateProjectionMatrix();
-    drawing.redress(scene, camera, drawing.tuning);
     drawing.draw(scene, camera, performance.now() / 1000);
   }
 

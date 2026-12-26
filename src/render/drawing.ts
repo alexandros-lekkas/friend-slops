@@ -12,7 +12,7 @@ import { SMOOTHED, onScreen } from './smooth';
 import { warm } from './warm';
 
 type Picture = Partial<Omit<Air, 'mist' | 'time' | 'fine' | 'direction' | 'glow'>> & {
-  bright?: number; glows?: Glow[]; fresh?: boolean; every?: number;
+  bright?: number; glows?: Glow[]; fixed?: boolean; fresh?: boolean; every?: number;
   /** A reflection, soft particles or walls that the camera can look through. */
   water?: THREE.Object3D; dots?: Particles; paint?: () => void;
 };
@@ -56,10 +56,11 @@ export class Drawing {
    */
   redress(scene: THREE.Scene, camera: THREE.PerspectiveCamera, ahead = false): void {
     if (this.hunted) return;
+    if (this.other && this.other.scene !== scene) this.other = undefined;
     const right = quality.bare === !this.post;
     if (right && (!ahead || PHONE || ULTRA)) return;
     const bare = right !== quality.bare;
-    if (this.other?.bare !== bare || this.other.scene !== scene) this.make(bare, scene, camera);
+    if (this.other?.bare !== bare) this.make(bare, scene, camera);
     if (right || !this.other!.ready) return;
     this.dress(this.dressFor(bare));
     // What it was until now is there as well.
@@ -91,13 +92,15 @@ export class Drawing {
 
   /** Set all frame state here. A warm-up, portrait or a second place can use the canvas again in the very same turn. */
   draw(scene: LitScene, camera: THREE.PerspectiveCamera, time: number, o: Picture = {}): void {
+    scene.baked?.apply(scene);
+    if (!o.fixed && !this.fit.size) this.redress(scene, camera, this.tuning);
     const { renderer: r, post } = this, { moon, fog, mood } = scene;
     const { toneMappingExposure, shadowMap, autoClear } = r, { autoUpdate } = shadowMap;
     const target = r.getRenderTarget();
     const read = o.dots && this.previous === scene && post && post.scene.samples > 0 && !r.extensions.has('WEBGL_multisampled_render_to_texture');
     if (this.previous !== scene || !moon.shadow.map) this.beat = 0;
     this.previous = undefined;
-    scene.baked?.apply(scene);
+    if (scene.sky) scene.sky.material.uniforms.time.value = time;
     sunlight.value.set(scene.sunlight);
     r.info.reset();
     r.toneMappingExposure = mood.exposure * (o.bright ?? 1) * 1.3 ** settings.light;
