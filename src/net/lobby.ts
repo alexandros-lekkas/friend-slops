@@ -139,6 +139,8 @@ export interface LobbyEvents {
   emote?(who: number, seat: number, emote: number): void;
   /** Where one of them stands between two games. */
   place?(peer: string, bytes: Uint8Array): void;
+  /** Ordered game messages. Only between the current host and admitted members. */
+  gate?(peer: string, data: unknown): void;
   /** The duel is off, because this one has gone. Back to the room. */
   off?(who: string): void;
   closed(reason: string): void;
@@ -402,6 +404,12 @@ export class Lobby {
       told: (peer, message) => {
         // Not even a late word from somebody who has left: they would sit here for ever.
         if (!open() || !this.near.has(peer) || !message || typeof message !== 'object') return;
+        if ((message as { t?: string }).t === 'gate') {
+          if (this.hosting ? this.guests.has(peer) && this.limit(peer).tossed.ok() : peer === this.hostPeer && peer === this.proved) {
+            this.on.gate?.(peer, (message as { data?: unknown }).data);
+          }
+          return;
+        }
         if (!this.hosting) {
           // Two came at once, and the first to let me in has me.
           if (!this.hostPeer && this.hosts.has(peer) && (message as FromHost).t === 'lobby') this.proved = peer;
@@ -1307,6 +1315,13 @@ export class Lobby {
   place(bytes: Uint8Array): void {
     if (this.closed) return;
     for (const { peer } of this.who) if (peer && this.near.has(peer)) this.link.toss(peer, bytes);
+  }
+
+  /** Guests can write only to the host. Passing the empty string addresses the host. */
+  gate(peer: string, data: object): void {
+    if (this.closed || this.host || this.guest) return;
+    if (this.hosting ? !this.guests.has(peer) : peer || !this.hostPeer) return;
+    this.link.tell(peer || this.hostPeer, { t: 'gate', data });
   }
 
   /** What is special about each match of this room (deck.ts). */
