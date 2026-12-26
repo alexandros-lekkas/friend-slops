@@ -36,6 +36,11 @@ it.each([true, false])('Hop the Line, with jump = %s', async (jump) => {
       follow.update(camera, runner, keys, dt);
       camera.updateMatrixWorld();
       sign = nameAt(camera, runner, 0);
+      expect(sign.hidden).toBe(false);
+      expect(sign.x).toBeGreaterThan(0);
+      expect(sign.x).toBeLessThan(innerWidth / 2);
+      expect(sign.y).toBeGreaterThan(0);
+      expect(sign.feet).toBeLessThan(innerHeight);
     },
     sound(effects) { sound = effects; },
     end() { actor.dispose(); pace.forget(); },
@@ -51,7 +56,6 @@ it.each([true, false])('Hop the Line, with jump = %s', async (jump) => {
     game.frame(2 * TICK, frame / 30);
   }
   expect(result).toBe(jump ? 'Cleared' : 'Try again');
-  expect(sign).toMatchObject({ hidden: false });
   expect(project(camera, 0, 0, -2).behind).toBe(false);
   game.sound(0.5);
   expect(sound).toBe(0.5);
