@@ -62,6 +62,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const post = new THREE.CylinderGeometry(0.062, 0.062, 1.13, fine(12, 8), 1, true).translate(0, 0.565, 0);
       const lamp = pipe([[0, 0, 0], [0, 0.5, 0], [0, 0.98, 0]], 0.032, 1, 8);
       const face = board(pane(1.08, 1.08, 0.04), 0.03, 0.008);
+      const socket = board(frame(0.184, 0.156, 0.006, 0.038), 0.008, 0, 1);
       const edge = board(frame(1.14, 1.12, 0.03, 0.05), 0.045, 0.01);
       const plate = board(pane(1.16, 0.5, 0.05), 0.03, 0.02);
       const rim = board(frame(1.24, 0.58, 0.03, 0.07), 0.024, 0.008);
@@ -91,6 +92,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         for (let i = -3; i <= 3; i++) k.box('satin', i % 2 ? 0x1d1712 : 0xe5a42c, 0.222, 0.15, 0.1, { x: i * 0.219, y: 0.835, z: 0.665 }, 0.026);
         // Front of the game.
         k.add('metal', BRASS, edge, { y: 1.45, z: 0.08 }).add('satin', NIGHT, face, { y: 1.45, z: 0.085 });
+        for (let i = 0; i < TILES; i++) k.add('metal', BRASS, socket, { x: across(i), y: up(i), z: FACE + 0.002 });
         for (const x of [-0.635, 0.635]) {
           k.add('metal', BRASS, post, { x, y: 0.9, z: 0.07 });
           k.box('metal', 0x8a5c24, 0.085, 1.06, 0.04, { x, y: 1.44, z: 0.118 }, 0.016);
@@ -138,7 +140,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
           // The one I point at comes out to meet me, and goes in under my finger.
           const mineNow = mine.s === s && mine.over === i && !safe && !hit;
           // A tile that was opened sinks into the board and lights up.
-          put(tiles, n * TILES + i, s, i, mineNow && !mine.held ? 0.014 : 0, hit ? 0xff3b30 : safe ? 0xffde90 : 0x169768, hit ? 1.25 + Math.sin(w.clock * 20) * 0.3 : safe ? 1.05 : mineNow ? mine.held ? 1.15 : 1.5 : b || bomb >= 0 ? 0.95 : 0.8, mineNow && !mine.held ? 1.05 : 1, safe || hit ? 0.35 : mineNow && mine.held ? 0.5 : 1);
+          put(tiles, n * TILES + i, s, i, mineNow && !mine.held ? 0.014 : 0, hit ? 0xff3b30 : safe ? 0xffde90 : 0x169768, hit ? 1.25 + Math.sin(w.clock * 20) * 0.3 : safe ? 1.05 : mineNow ? mine.held ? 0.55 : 1.9 : b || bomb >= 0 ? 0.95 : 0.8, mineNow && !mine.held ? 1.05 : 1, safe || hit ? 0.35 : mineNow && mine.held ? 0.25 : 1);
           if (safe) {
             const rise = i === open.at(-1) ? pop : 0;
             put(gems, gem++, s, i, 0.03 + rise * 0.04, 0x007759, 1 + rise * 1.5, 1 + rise * 0.32);

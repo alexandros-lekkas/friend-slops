@@ -54,6 +54,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
   }));
   const scale = labels(text, MARKS.length, MARKS.map((m) => ({ at: new THREE.Matrix4().makeTranslation(-1.27, lift(m), 0.097), w: 0.51, h: 0.309 })));
   tables.add(scale, ROCKET.x, 0, ROCKET.z);
+  const lights = scale.geometry.attributes.color;
+  let lit = -1;
 
   // Everybody who rides has a bead that climbs beside the rocket and stays where they got out.
   const beads = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.052, 2), new THREE.MeshBasicMaterial(), 24);
@@ -139,6 +141,15 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const now = w.clock;
       const k = w.tables[ids[0]];
       const m = rocketHeight(k, now);
+      const next = k.phase === 'run' ? MARKS.findIndex((mark) => mark > m) : -1;
+      if (lit !== next) {
+        lit = next;
+        MARKS.forEach((_, i) => {
+          const value = lit < 0 ? 1 : i === lit ? 1.65 : 0.64;
+          for (let j = 0; j < 4; j++) lights.setXYZ(4 * i + j, value, value, value);
+        });
+        lights.needsUpdate = true;
+      }
       rocket.visible = k.phase !== 'done';
       flame.visible = k.phase === 'run';
       flame.scale.set(1.15, 1.4 + Math.sin(now * 47) * 0.3, 1.15);
