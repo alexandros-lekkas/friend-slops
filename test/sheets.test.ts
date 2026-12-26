@@ -82,6 +82,7 @@ it('the page asks for it with every picture, also in the menu, while a match loa
 it('while a new person is made ready, the wheel stays with the one who still stands there', async () => {
   const { standing } = await import('../src/sheets');
   expect(standing({ key: '3', shown: true })).toBe(3);
+  expect(standing({ key: 'island3', shown: true })).toBe(3);
   expect(standing({ key: '4', shown: false, before: { key: '3' } })).toBe(3);
   expect(standing({ key: '4', shown: false })).toBe(4);
   expect(readFileSync(at('src/main.ts'), 'utf8')).toContain('look: stage.worn(lobby?.me ?? 0) ?? look }');

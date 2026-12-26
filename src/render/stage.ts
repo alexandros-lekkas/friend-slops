@@ -130,7 +130,7 @@ export class Actor {
   constructor(private place: Place, readonly key: string, at: At, face: number, lantern = false, private seed = Math.random() * 99) {
     const killer = key in KILLERS;
     this.p = {
-      id: Math.floor(seed * 7), role: killer ? 'killer' : 'survivor', look: Number(key) || 0, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, grounded: true, pose: 0, poseTime: 0, limp: 0,
+      id: Math.floor(seed * 7), role: killer ? 'killer' : 'survivor', look: numberOf(key), status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, grounded: true, pose: 0, poseTime: 0, limp: 0,
       q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, stamina: 100, hold: 0, ledge: 0, food: 0, lantern, snared: 0, hp: 3, emote: 0, tilt: 0,
     } as unknown as Player;
     this.person = new Person(makeBody(key), killer);
@@ -259,11 +259,14 @@ function roomLeft(): Room {
   return room;
 }
 /** Where little room is left, they stand closer together. */
+/** Somebody in the clothes of the island, and back from there to their number. */
+function keyOf(look: number): string { return lookKey({ role: 'survivor', look }, 'clown'); }
+const numberOf = (key?: string): number => Number(key?.at(-1)) || 0;
 let tight = false;
 const seatOf = ([x, z]: At): At => (tight ? [x * 0.78, z] : [x, z]);
 const HABITS: (Habit | undefined)[] = ['cheer', 'warm', 'talk', 'afraid', 'talk', 'cheer', 'talk', 'afraid'];
 /** The others in the menu, whoever of these is not you: who warms their hands, who sits, who has turned round. */
-const CAST = ['5', '1', '3', '4'];
+const CAST = [5, 1, 3, 4].map(keyOf);
 /** Everything about the opening picture is settled, chance included, so that it is the same as its photograph. */
 const settled = <T>(seed: number, make: () => T): T => dice(seed)(make);
 /** The same chance, for work done in several goes. */
@@ -431,7 +434,7 @@ export class Stage {
     this.scene.add(this.fires.mesh);
     for (const [i, key] of CAST.entries()) {
       await breathe();
-      this.cast.push(this.enter(settled(Number(key) * 40, () => new Actor(camp, key, [i, -1], 0, i === 1, Number(key) + 0.3))));
+      this.cast.push(this.enter(settled(numberOf(key) * 40, () => new Actor(camp, key, [i, -1], 0, i === 1, numberOf(key) + 0.3))));
     }
     await breathe();
     // What nobody will come back for.
@@ -447,7 +450,7 @@ export class Stage {
 
   /** Which of them stands out there goes by who you are, so the photograph knows. In a room it is the one the host asked for. */
   private haunted(): void {
-    const kinds = Object.keys(KILLERS), kind = (this.now === 'lobby' && this.rules.killer) || kinds[(Number(this.friends[0]?.key) || 0) % kinds.length];
+    const kinds = Object.keys(KILLERS), kind = (this.now === 'lobby' && this.rules.killer) || kinds[numberOf(this.friends[0]?.key) % kinds.length];
     if (this.hunter?.key === kind) return;
     if (this.hunter) this.leave(this.hunter);
     this.hunter = this.enter(settled(7, () => new Actor(this.camp, kind, LAIRS[0], 0.3, false, 0.7)));
@@ -568,7 +571,7 @@ export class Stage {
 
   /** Everybody in the room, you first. Whoever is new walks in out of the dark. */
   setFriends(list: { look: number; name: string }[]): void {
-    const keys = list.slice(0, SEATS.length).map((m) => String(((m.look % LOOKS) + LOOKS) % LOOKS));
+    const keys = list.slice(0, SEATS.length).map((m) => keyOf(m.look));
     this.friends.slice(keys.length).forEach((a) => {
       if (a.before) this.leave(a.before);
       this.leave(a);
@@ -588,7 +591,7 @@ export class Stage {
       if (old && !live) this.leave(old);
       const side = SEATS[i][0] < 0 ? -1 : 1;
       const from: At = old ? old.at : i ? seatOf([side * ENTRY[0], ENTRY[1] - rand(i) * 0.5]) : seatOf(SEATS[i]);
-      const a = this.enter(settled(Number(key) * 40 + i, () => new Actor(this.camp, key, from, atan2(-SEATS[i][0], 1.7 - SEATS[i][1]), i % 2 === 0, Number(key) + 0.3)));
+      const a = this.enter(settled(numberOf(key) * 40 + i, () => new Actor(this.camp, key, from, atan2(-SEATS[i][0], 1.7 - SEATS[i][1]), i % 2 === 0, numberOf(key) + 0.3)));
       // Nobody is shown half ready, and nothing waits for them.
       if (live) {
         a.shown = false;
@@ -663,9 +666,9 @@ export class Stage {
   private prepare(): Promise<void> {
     return (this.racking ??= (async () => {
       for (const step of [1, LOOKS - 1]) {
-        const key = String((Number(this.friends[0]?.key) + step) % LOOKS);
+        const key = keyOf((numberOf(this.friends[0]?.key) + step) % LOOKS);
         if (this.now !== 'menu' || !this.friends[0] || this.rack.has(key) || this.friends[0].key === key) continue;
-        const a = this.enter(settled(Number(key) * 40, () => new Actor(this.camp, key, SEATS[0], 0, true, Number(key) + 0.3)));
+        const a = this.enter(settled(numberOf(key) * 40, () => new Actor(this.camp, key, SEATS[0], 0, true, numberOf(key) + 0.3)));
         a.shown = false;
         if (!(await this.dress(a))) continue;
         if (this.rack.has(key) || this.friends[0]?.key === key) this.leave(a);
@@ -769,7 +772,7 @@ export class Stage {
     [this.taken, this.shotAt] = [false, 0];
     if (this.here) return;
     const away = world.players.filter((p) => p.status === 'escaped').sort((a, b) => +(b.id === me) - +(a.id === me));
-    const key = (p: Player) => (p.role === 'killer' ? lookKey(p, world.killerLook) : String(((p.look % LOOKS) + LOOKS) % LOOKS));
+    const key = (p: Player) => lookKey(p, world.killerLook);
     const rest = world.players.filter((p) => p.status !== 'escaped');
     const add = (place: Place, p: Player, at: At, face: number, y = 0, lantern = false) => {
       const a = this.enter(new Actor(place, key(p), at, face, lantern));
@@ -1139,7 +1142,7 @@ export class Stage {
     const key = Array.from({ length: LOOKS }, (_, i) => String(i)).find((k) => free(k) && !cast.some((a) => a.key === k));
     if (!key) return;
     this.hiring = true;
-    const a = this.enter(new Actor(this.camp, key, ENTRY, 0, false, Number(key) + 0.3));
+    const a = this.enter(new Actor(this.camp, key, ENTRY, 0, false, numberOf(key) + 0.3));
     a.shown = false;
     void this.dress(a).then((done) => {
       this.hiring = false;

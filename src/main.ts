@@ -244,7 +244,7 @@ function show(screen: Screen, why = ''): void {
   if (screen === 'school') fillSchool($('chapters'), learn);
   $('self').hidden = screen !== 'home' && screen !== 'lobby';
   askName();
-  if (screen === 'solo') pose(String(look));
+  if (screen === 'solo') pose(lookKey({ role: 'survivor', look }, 'clown'));
   else stage.show(screen === 'lobby' ? 'lobby' : 'menu');
   if (screen !== 'lobby') onlyMe();
 }
@@ -849,6 +849,10 @@ nameBox.value = localStorage.getItem('name') ?? '';
 /** Whoever you were given the first time, you stay. */
 let look = nth(localStorage.getItem('look') ?? Math.floor(Math.random() * LOOKS), LOOKS);
 localStorage.setItem('look', String(look));
+const board = new Board($('whom'), (to) => {
+  wish = to;
+  lobby?.change(member());
+});
 function wear(next: number): void {
   look = (next + LOOKS) % LOOKS;
   localStorage.setItem('look', String(look));
@@ -864,6 +868,7 @@ function onlyMe(): void {
 /** Everybody in the room. */
 function gather(list: Member[] = lobby?.who.length ? lobby.who : [member()]): void {
   fillRoom(list, lobby?.me ?? 0, lobby?.faces);
+  board.wear(look);
   stage.setFriends(list);
   stage.gather(list.map((m, i) => ({ look: m.look, name: m.name, peer: lobby?.who[i]?.peer })), lobby?.me ?? 0);
   stage.remember(list.filter((_, i) => i !== (lobby?.me ?? 0)).map((m) => m.name));
@@ -1077,7 +1082,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     emote(who, seat, emote) {
       const key = stage.emote(stage.showing === 'end' ? seat : who, emote);
       const at = session?.world.players[seat];
-      const look = key ?? (at && (at.role === 'killer' ? session!.world.killerLook : String(((at.look % 8) + 8) % 8)));
+      const look = key ?? (at && lookKey(at, session!.world.killerLook));
       // From where they stand in the picture. You yourself are heard in the middle.
       const spots = stage.spots(), spot = seat === session?.me || who === lobby?.me ? undefined : stage.showing === 'end' ? spots.find((s) => s.id === seat) : spots[who];
       if (look) sound.call(who, look, emote, spot ? (spot.x / innerWidth) * 2 - 1 : 0);
@@ -1233,7 +1238,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-role]').forEach((b) => {
   const role = b.dataset.role as Role;
   b.onclick = () => practice(role);
   // The one you point at steps up to the fire.
-  b.onpointerenter = b.onfocus = () => pose(role === 'killer' ? 'fisherman' : String(look));
+  b.onpointerenter = b.onfocus = () => pose(role === 'killer' ? 'fisherman' : lookKey({ role: 'survivor', look }, 'clown'));
 });
 /** One screen back. What was asked for there and is still being built does not open any more. A loading picture stays until its match is there. */
 const back = () => (raising && $('card').hidden ? showMenu() : show(!$('join').hidden ? 'games' : !$('school').hidden && $('chapters').classList.contains('whos') ? 'school' : 'home'));
@@ -1256,10 +1261,6 @@ $('retry').onclick = async () => {
 };
 $('quit').onclick = leaveRoom;
 $('home2').onclick = leaveRoom;
-new Board($('whom'), (to) => {
-  wish = to;
-  lobby?.change(member());
-});
 $('outside').onclick = () => stage.plaza?.comeOut();
 $('start').onclick = async () => {
   const room = lobby;

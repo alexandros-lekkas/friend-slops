@@ -4,7 +4,7 @@ import { says } from '../told';
 import type { Wish } from './roles';
 
 const PARTS: [wish: Wish | undefined, name: string, tell: string, look: string][] = [
-  ['survivor', 'Survivor', 'You would rather flee.', '<img src="/art/face-6.webp" alt="">'],
+  ['survivor', 'Survivor', 'You would rather flee.', '<img src="/art/face-0.webp" alt="">'],
   ['killer', 'Killer', 'You would like to hunt.', '<img src="/art/face-fisherman.webp" alt="">'],
   [undefined, 'Surprise', 'Luck decides.', '<b>?</b>'],
 ];
@@ -20,6 +20,10 @@ export class Board {
     }
     before.before(this.parts);
     this.show();
+  }
+  /** The survivor is you. */
+  wear(look: number): void {
+    this.parts.querySelector('img')!.src = `/art/face-${look % 8}.webp`;
   }
   show(wish?: Wish): void {
     for (const b of this.parts.children as unknown as HTMLElement[]) b.ariaChecked = String(b.dataset.wish === (wish ?? ''));
