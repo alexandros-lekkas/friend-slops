@@ -453,7 +453,7 @@ const skinIndex = (() => {
 })();
 
 /** Where the mouth is between eyes and chin, 0 to 1. The bearded man's is under his moustache. */
-const MOUTH_AT: Record<string, number> = { 7: 0.5, 6: 0.6, 3: 0.72, person1: 0.8 };
+const MOUTH_AT: Record<string, number> = { 7: 0.5, 6: 0.6, 3: 0.72, person1: 0.8, person5: 0.52 };
 /** Small faces have mouths a little larger, or nobody could read them from a few steps away. */
 const MOUTH_SIZE: Record<string, number> = { 0: 1.12, 1: 1.3, 2: 1.12, 4: 1.25, 7: 1.35 };
 /** How far each killer's eyes may go: the clown's stay in the holes of his mask. */
@@ -773,7 +773,7 @@ export class Face {
     const my = this.y + (chart.chin - this.y) * (MOUTH_AT[this.who] ?? 0.58);
     // From ear to ear is as wide as it goes, on small faces too.
     const big = 1 + ((MOUTH_SIZE[this.who] ?? 1) - 1) * (1 - min(1, look.teeth));
-    const [beard, gone] = [this.body.key === '7', look.mouth <= 0.02];
+    const [beard, gone] = [this.body.key === '7' || this.who === 'person5', look.mouth <= 0.02];
     const W = max(look.mouth, 0.001) * u * big;
     const there = clamp((look.up + look.down - 0.04) / 0.16, 0, 1);
     // The bearded man shows a lower lip under the dark, as drawn, or nobody could find his mouth.

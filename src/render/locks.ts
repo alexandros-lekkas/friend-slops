@@ -90,6 +90,9 @@ Object.assign(STYLES, {
   person1: [{ ...CURLS, quick: 16, calm: 0.25, far: 0.06, loose: (_x, y, _z, _r, kind) => (kind === HAIR ? 0.7 * step(1.61, 1.72, y) : 0) }],
   person2: [{ ...CURLS, quick: 12, calm: 0.17, far: 0.12, in: 0.4, loose: (x, y, z, _r, kind) => (kind === HAIR ? 0.6 * step(1.42, 1.2, y) * max(step(0.05, -0.08, z), step(0.22, 0.3, abs(x))) : 0) }],
   person3: [{ ...CURLS, quick: 9.5, calm: 0.15, kick: 2, bounce: 2.4, sway: 2, far: 0.36, long: 0.5, hinge: 0.42, in: 0.3, flare: 0.3, loose: (_x, y, z, _r, kind) => (kind === HAIR ? step(-0.19, -0.33, z) * (0.3 + 0.7 * step(1.55, 1.12, y)) : 0) }],
+  person5: [{ ...CURLS, quick: 15, calm: 0.22, far: 0.05, loose: (_x, y, z, _r, kind) => (kind === HAIR ? 0.6 * max(step(1.6, 1.7, y), step(1.1, 1.03, y) * step(0.1, 0.17, z)) : 0) }],
+  person6: [{ ...CURLS, quick: 12, calm: 0.17, far: 0.13, sway: 1.5, in: 0.25, loose: (_x, y, _z, _r, kind) => (kind === HAIR ? 0.8 * step(1.36, 1.15, y) : 0) }],
+  person7: [{ ...CURLS, quick: 11, calm: 0.15, far: 0.2, bounce: 2, sway: 1.6, in: 0.2, loose: (_x, y, _z, _r, kind) => (kind === HAIR || kind === METAL ? 0.85 * step(1.48, 1.2, y) : 0) }],
   // The strings of the hood.
   plaza: [undefined, { ...STRING, quick: 12, calm: 0.22, far: 0.07, loose: (_x, y, z, _r, kind) => (kind === LEATHER || kind === METAL ? step(1.0, 0.87, y) * step(0.08, 0.13, z) : 0) }],
 } satisfies Record<string, [head?: Hang, chest?: Hang]>);
