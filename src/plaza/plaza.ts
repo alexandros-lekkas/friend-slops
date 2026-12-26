@@ -17,8 +17,9 @@ import { Actor, Place } from '../render/stage';
 import { PLAIN, PRONE, SEEN, WIND } from '../render/surface';
 import type { View } from '../render/view';
 import { warm } from '../render/warm';
+import { Emote } from '../sim/emotes';
 import { Hands } from './hands';
-import { GATES, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
+import { GATES, RADIUS, along, arrival, clearBehind, ground, seat, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { Wipe } from './wipe';
 import { build, heaven, type Built } from './place';
@@ -29,14 +30,12 @@ export interface Spot { x: number; y: number; feet: number; id: number; /** Behi
 const { sin, cos, exp, min, max, hypot, atan2 } = Math;
 const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
 const WARM = new THREE.Color('#ffb670');
-const DEEP = new THREE.Color('#ff7a2c');
 /** From behind whoever arrives, over their left shoulder. */
-const SUN = new THREE.Vector3(-0.42, 0.78, 0.5).normalize();
+const SUN = new THREE.Vector3(-0.59, 0.76, 0.35).normalize();
 /** Far outside every island, and away from the camp. */
 const [X, Z] = [3000, 1500];
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
-
 interface Body extends Walker { /** 0 is the plaza, and then the gates from 1. */ room: number; actor: Actor; key: string; peer: string; /** Theirs, as last heard, and when. */ heard?: Walker & { room: number }; at: number; before?: Actor }
 
 export class Plaza {
@@ -79,12 +78,12 @@ export class Plaza {
     this.moon.intensity = 3.1;
     this.fill = ambient.clone();
     this.fill.color.set('#d8efff');
-    this.fill.groundColor.set('#b7d59a');
+    this.fill.groundColor.set('#e5bd92');
     this.fill.intensity = 1.1;
     this.fog = fog.clone() as THREE.FogExp2;
-    this.fog.color.set('#a8e2f5');
+    this.fog.color.set('#535d6b');
     // The air is clear here, on phones too, where the haze would be drawn over the lawn.
-    this.fog.density = 0.0002;
+    this.fog.density = 0.0075;
     this.scene.fog = this.fog;
     this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.slop.root, ...this.slop.loose);
     addEventListener('pointerup', (e) => this.touched(e));
@@ -124,7 +123,7 @@ export class Plaza {
     this.hands.let();
     // Keys walk from the first moment. The name is written once somebody taps it.
     if (!title) (document.activeElement as HTMLElement | null)?.blur?.();
-    Object.assign(this.hands, { yaw: !title && back && mine ? mine.yaw : Math.PI, pitch: 0, turned: -9 });
+    Object.assign(this.hands, { yaw: !title && back && mine ? mine.yaw : Math.PI, pitch: 0.075, turned: -9 });
     this.lastTold = '';
     this.look(0, true);
   }
@@ -151,9 +150,13 @@ export class Plaza {
   played = false;
   private said = new Set<string>();
   private lonely = 9;
+  private closed = false;
   private watch(dt: number): void {
     const { slop } = this, mine = this.bodies[this.me];
     if (this.title || !mine || mine.room) return;
+    const closed = GATES.some((g) => !g.game && onPad(g, mine.x, mine.z));
+    if (closed && !this.closed) slop.say('Not open yet. Soon!', true);
+    this.closed = closed;
     if (this.bodies.length > 1 || this.said.has('alone')) return;
     if ((this.lonely -= dt) > 0) return;
     this.said.add('alone');
@@ -242,7 +245,7 @@ export class Plaza {
     Object.assign(b, place, { room, y: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, heard: undefined });
     if (b === this.bodies[this.me]) {
       this.hands.let();
-      Object.assign(this.hands, { yaw: place.yaw, pitch: 0, turned: -9 });
+      Object.assign(this.hands, { yaw: place.yaw, pitch: 0.075, turned: -9 });
       this.lastTold = '';
       this.look(0, true);
     }
@@ -279,8 +282,13 @@ export class Plaza {
         [b.vx, b.vz, b.speed, b.grounded] = still ? [0, 0, 0, true] : [h.vx, h.vz, b.speed + (h.speed - b.speed) * k, h.grounded];
       }
       const { p } = b.actor;
-      this.place.out(b.x, b.y, b.z, b.actor.spot);
-      Object.assign(p, { x: b.actor.spot.x, y: b.y, z: b.actor.spot.z, vx: b.vx, vy: b.vy, vz: b.vz, yaw: b.yaw, aim: b.yaw, speed: b.speed, grounded: b.grounded });
+      const rest = b.grounded && b.speed < 0.19 && seat(b.x,b.z,time);
+      const y = ground(b.x,b.z) + b.y;
+      if (rest && (!p.emote || p.emote === Emote.sit)) {
+        if (!p.emote) b.actor.act(Emote.sit, time);
+        this.place.out(rest.x,rest.y,rest.z,b.actor.spot);
+      } else this.place.out(b.x, y, b.z, b.actor.spot);
+      Object.assign(p, { x: b.actor.spot.x, y: b.actor.spot.y, z: b.actor.spot.z, vx: b.vx, vy: b.vy, vz: b.vz, yaw: rest ? 0 : b.yaw, aim: rest ? 0 : b.yaw, speed: b.speed, grounded: b.grounded });
       if (p.emote && (b.speed > 0.6 || time > b.actor.enough)) p.emote = 0;
       b.actor.person.update(p, dt, time, b.actor.mood);
       const ready = b.actor.ready;
@@ -317,10 +325,10 @@ export class Plaza {
     camera.fov = 58 + (settings.fov - 72) * 0.5 + (w < h ? 10 : 0);
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
-      const wide = w > h, off = wide ? -1.15 : 0, back = wide ? 4.1 : 5.4, sway = sin(performance.now() / 4000) * 0.12;
+      const wide = w > h, off = wide ? -1.15 : 0, back = wide ? 4.6 : 5.75, sway = sin(performance.now() / 4000) * 0.12;
       camera.fov = wide ? 48 : 56;
-      this.place.out(me.x + off + sway, 1.35, me.z + back, camera.position);
-      camera.lookAt(this.place.out(me.x + off, wide ? 1.75 : 0.75, me.z - 4, this.eye));
+      this.place.out(me.x + off + sway, 1.67, me.z + back, camera.position);
+      camera.lookAt(this.place.out(me.x + off, wide ? 1.82 : 0.68, me.z - 4, this.eye));
       this.from.copy(this.eye);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
@@ -332,12 +340,12 @@ export class Plaza {
     const clear = clearBehind(me.x, me.z, yaw, most);
     // In at once, out slowly.
     this.far = cut || clear < this.far ? clear : this.far + (clear - this.far) * ease(3, dt);
-    this.place.out(me.x, 1.62 + me.y * 0.6, me.z, this.eye);
+    this.place.out(me.x, ground(me.x, me.z) + 1.46 + me.y * 0.6, me.z, this.eye);
     if (cut) this.from.copy(this.eye);
     else this.from.lerp(this.eye, ease(16, dt));
     const back = this.far * cos(pitch);
-    camera.position.set(this.from.x - sin(yaw) * back, max(0.35, this.from.y + 0.35 + sin(pitch) * this.far), this.from.z - cos(yaw) * back);
-    camera.lookAt(this.from.x + sin(yaw) * 3, this.from.y + 0.35 - sin(pitch) * 2.2, this.from.z + cos(yaw) * 3);
+    camera.position.set(this.from.x - sin(yaw) * back, max(0.35, this.from.y + 0.86 + sin(pitch) * this.far), this.from.z - cos(yaw) * back);
+    camera.lookAt(this.from.x + sin(yaw) * 3, this.from.y + 0.18 - sin(pitch) * 2.2, this.from.z + cos(yaw) * 3);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     SEEN.value.set(this.from.x, this.from.z);
@@ -351,20 +359,10 @@ export class Plaza {
     this.moon.position.copy(centre).addScaledVector(SUN, 60);
     this.moon.target.position.copy(centre);
     this.moon.target.updateMatrixWorld();
-    const hungry = GATES[0], [px, pz] = padOf(hungry);
-    const [mx, mz] = along(hungry.turn, RADIUS - 1.6);
-    const list: { at: THREE.Vector3; power: number; color: THREE.Color }[] = [
-      { at: place.out(mx, 1.9, mz), power: 3, color: DEEP },
-    ];
-    this.lights.forEach((l, i) => {
-      const s = list[i];
-      l.intensity = s ? s.power * (1 + sin(time * 11) * 0.06 + sin(time * 23) * 0.04) : 0;
-      if (!s) return;
-      l.color.copy(s.color);
-      l.position.copy(s.at);
-    });
+    const hungry = GATES.find((g) => g.game)!, [px, pz] = padOf(hungry);
     this.glare = built.fires.map((f) => { const p = place.out(f.x, f.y + 0.4, f.z); return { x: p.x, y: p.y, z: p.z, color: WARM, tight: 0.6, power: 0.004 }; });
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
+    built.update(time);
 
     // The stone looks at whoever is nearest.
     const near = this.bodies.filter((b) => !b.room).reduce<Body | undefined>((a, b) => (!a || hypot(b.x - px, b.z - pz) < hypot(a.x - px, a.z - pz) ? b : a), undefined);
@@ -402,7 +400,7 @@ export class Plaza {
     this.watch(step);
     // It keeps to whoever hosts, first in the list, on everybody's screen. While they are in a game's lobby it comes to you.
     const mine = this.bodies[this.me], host = this.title || !this.bodies[0] || this.bodies[0].room ? mine : this.bodies[0], tall = innerWidth < pictureHeight();
-    this.slop.update(step, time, { x: host?.x ?? 0, z: host?.z ?? 9, yaw: !host || host === mine ? this.hands.yaw : host.yaw, title: this.title, tall, camera }, (x, y, z, into) => this.place.out(x, y, z, into));
+    this.slop.update(step, time, { x: host?.x ?? 0, z: host?.z ?? 9, yaw: !host || host === mine ? this.hands.yaw : host.yaw, title: this.title, tall, camera }, (x, y, z, into) => this.place.out(x, y + (host ? ground(host.x, host.z) : 0), z, into));
     this.slop.place(camera, innerWidth, pictureHeight());
     this.light(time);
     this.shadeUnder();
@@ -425,7 +423,7 @@ export class Plaza {
     const v = new THREE.Vector3();
     return this.bodies.map((b, id) => {
       const on = (y: number) => {
-        v.set(b.actor.spot.x, b.y + y, b.actor.spot.z).project(this.camera);
+        v.set(b.actor.spot.x, b.actor.spot.y + y, b.actor.spot.z).project(this.camera);
         return [(v.x / 2 + 0.5) * innerWidth, (0.5 - v.y / 2) * pictureHeight(), v.z];
       };
       const [, feet] = on(0), [x, y, deep] = on(1.9);
