@@ -19,6 +19,7 @@ import { PRONE, SEEN, WIND } from '../render/surface';
 import type { View } from '../render/view';
 import { shades, whole } from '../render/thrift';
 import { warm } from '../render/warm';
+import { X, Z } from './day';
 import { Hands } from './hands';
 import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
@@ -33,8 +34,6 @@ const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
 const WARM = new THREE.Color('#ffb670');
 /** From behind whoever arrives, over their left shoulder. */
 const SUN = new THREE.Vector3(-37, 46, 30).normalize();
-/** Far outside every island, and away from the camp. */
-const [X, Z] = [3000, 1500];
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
 interface Body extends Walker { /** 0 is the plaza, and then the gates from 1. */ room: number; actor: Actor; key: string; peer: string; /** Theirs, as last heard, and when. */ heard?: Walker & { room: number }; at: number; before?: Actor }
@@ -329,10 +328,10 @@ export class Plaza {
     camera.fov = 50 + (settings.fov - 72) * 0.5 + (w < h ? 10 : 0);
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
-      const wide = w > h, off = wide ? -0.68 : -1.32, back = wide ? 4.93 : 6.14, sway = sin(performance.now() / 4000) * 0.12;
-      camera.fov = wide ? 51 : 58;
+      const wide = w > h, off = wide ? -0.68 : -1.32, back = wide ? 5.02 : 5.92, sway = sin(performance.now() / 4000) * 0.12;
+      camera.fov = wide ? 51 : 61;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
-      camera.lookAt(this.place.out(me.x + (wide ? -2.06 : 0.63), ground(me.x, me.z) + (wide ? 1.16 : 0.44), me.z - 4, this.eye));
+      camera.lookAt(this.place.out(me.x + (wide ? -1.87 : 0.62), ground(me.x, me.z) + (wide ? 1.16 : 0.44), me.z - 4, this.eye));
       this.from.copy(this.eye);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();

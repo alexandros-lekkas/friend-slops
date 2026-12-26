@@ -4,6 +4,7 @@ import { clayed } from '../render/clay';
 import { shapeOf } from '../render/land';
 import { slim, thrifty } from '../render/thrift';
 import { breathe } from '../render/warm';
+import { woods } from './oak';
 import { grove, island } from './garden';
 import { lintel, midnight, temple } from './gates';
 import { horizon } from './horizon';
@@ -28,7 +29,7 @@ export type Built = Awaited<ReturnType<typeof build>>;
 /** Let the page draw and answer taps between jobs, including on the way to a match. */
 export async function build() {
   const root = new THREE.Group();
-  for (const make of [island, lagoon, falls, spray, horizon, midnight, lintel, crossings, camp]) {
+  for (const make of [island, lagoon, falls, spray, horizon, midnight, woods, lintel, crossings, camp]) {
     root.add(make());
     await breathe();
   }

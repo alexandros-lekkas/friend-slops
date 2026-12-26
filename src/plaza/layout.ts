@@ -11,7 +11,6 @@ export const ARRIVE = 11.6;
 /** A gate always leads to a playable game. */
 export interface Gate { turn: number; color: string; game: 'hungry-totem' | 'broke-by-midnight' }
 /** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
-export const BROKE = true;
 export const GATES: Gate[] = [
   { turn: 0, color: '#e0762a', game: 'hungry-totem' },
   { turn: 0.84, color: '#8f2d32', game: 'broke-by-midnight' },
@@ -29,20 +28,24 @@ export const onPad = (g: Gate, x: number, z: number): boolean => { const [px, pz
 export interface Block { x: number; z: number; r: number; tall?: boolean }
 const at = ([x, z]: [number, number], r: number, tall = false): Block => ({ x, z, r, tall });
 export const TORCHES = [[-4.5, -14.9], [4.5, -14.9]];
-export const PALMS = [
-  [-5.3, 10.9], [5.05, 11.5], [11.2, 7.3], [13.7, 3.2], [14, 8], [9, 14],
-  [-6.3, -11.2], [-8.4, -14.2], [-7.45, -18.3], [7, -17.6], [6, -13.1], [15.6, -4.7],
+/** Position and girth. Slender silver birches grow in pairs at the wood's edge. */
+export const TREES = [
+  [-6.38, 10.77, 1.05], [6.18, 11.76, 1.14], [13.7, 3.2, 1.42], [14, 8, 0.83], [9, 14, 1.19],
+  [-6.42, -13.6, 0.82], [-7.13, -14.2, 0.76], [-9.32, -20.3, 1.07], [9.44, -19.75, 1.14], [6.35, -13.9, 0.82],
+  [5.91, -13.2, 0.72], [16.4, -4.7, 1.28], [14.2, 9.91, 0.71],
 ];
 export const HULL = [-4.3, 13.42];
 export const BLOCKS: Block[] = [
+  at([-11.1, -17.12], 1.74, true),
   at([0, -21.6], 4.25, true),
   ...TORCHES.map(([x, z]) => at([x, z], 0.24)),
-  ...PALMS.map(([x, z]) => at([x, z], 0.34, true)),
+  ...TREES.map(([x, z, r]) => at([x, z], r < 0.87 ? 0.29 : r * 0.88, true)),
   ...[-1, 0, 1].map((s) => at([HULL[0] + s, HULL[1] - s * 0.37], 0.78)),
   ...[-1, 1].flatMap((s) => [
     at([4.75 * s, -17.6], 1.63, true),
-    at(along(GATES[1].turn, 18.5, s * 3.2), 1.35, true),
-    at(along(GATES[1].turn, 18.5, s * 5), 1.2, true),
+    at(along(GATES[1].turn, 15.77, s * 3.12), 0.65, true),
+    at(along(GATES[1].turn, 16.8, s * 3.63), 1.26, true),
+    at(along(GATES[1].turn, 18.5, s * 4.72), 1.26, true),
   ]),
 ];
 
@@ -54,7 +57,7 @@ const fade = (value: number) => {
 
 /** A sandy tongue runs out from the clearing. Negative beyond the waterline. */
 export function inland(x: number, z: number) {
-  return min(14.1 + 1.25 * sin(x * 0.57) - z, x + 8.2 - 1.3 * cos(z * 0.46) + 0.12 * z * z * fade(-z / 12));
+  return min(14.1 + 1.25 * sin(x * 0.57) - z, x + 8.2 - 1.3 * cos(z * 0.46) - 1.24 * fade((z - 1) / 3) * fade((9 - z) / 3) + 0.12 * z * z * fade(-z / 12));
 }
 export const LEVEL = 1.39;
 export function land(x: number, z: number): number {
@@ -69,7 +72,7 @@ export function land(x: number, z: number): number {
 export interface Rock { x: number; z: number; r: number; top: number }
 /** The smaller islands are stepping stones. A miss drops you into shallow water. */
 export const ROCKS: Rock[] = [
-  { x: -7.5, z: 4.5, r: 1.26, top: 0.81 },
+  { x: -7.05, z: 4.38, r: 1.47, top: 0.98 },
   { x: -10.1, z: 5.3, r: 0.96, top: 1.39 },
   { x: -12.8, z: 4.4, r: 1.11, top: 1.98 },
   { x: -15.1, z: 2.7, r: 1.27, top: 2.55 },
@@ -77,6 +80,7 @@ export const ROCKS: Rock[] = [
   { x: -14, z: -6.8, r: 1, top: 4.43 },
   { x: -11.1, z: -11.3, r: 2.2, top: 5.47 },
 ];
+export const LADDER = { x: -11.1, z: -12, start: ROCKS[6].top, rise: 0.37, run: 0.32, steps: 5 };
 export const BRIDGES = [[ROCKS[3], ROCKS[4]], [ROCKS[5], ROCKS[6]]];
 export function bridgeHeight(from: Rock, to: Rock, position: number) {
   // Start the slope at the lip of each rock so a walker never hits a wall at either end.
@@ -105,6 +109,10 @@ export function seatAt(x: number, z: number) {
 /** Everybody draws the same height under a player. Only the jump above it needs a byte. */
 export function ground(x: number, z: number): number {
   if (x < -5.8) {
+    const { x: centre, z: foot, run, start, rise, steps } = LADDER;
+    const d = foot - z, side = abs(x - centre);
+    if (d >= 0 && d < run * steps && side < 0.74) return start + (1 + Math.floor(d / run)) * rise;
+    if (d >= run * steps && d < run * steps + 1.67 && side < 1.84) return start + steps * rise;
     for (const rock of ROCKS) if (hypot(x - rock.x, z - rock.z) <= rock.r) return rock.top;
     for (const [a, b] of BRIDGES) {
       const dx = b.x - a.x, dz = b.z - a.z;
@@ -186,8 +194,11 @@ export function walk(w: Walker, push: Push, dt: number): void {
 /** How far the camera may stand behind somebody at x, z, looking along `yaw`, without being inside anything tall. */
 export function clearBehind(x: number, z: number, yaw: number, most: number): number {
   const [bx, bz] = [-Math.sin(yaw), -Math.cos(yaw)];
+  const level = ground(x, z);
   for (let far = 0.6; far <= most; far += 0.2) {
-    if (ground(x + bx * far, z + bz * far) > ground(x, z) + 1.45 || BLOCKS.some((b) => b.tall && Math.hypot(x + bx * far - b.x, z + bz * far - b.z) < b.r + 0.25)) return Math.max(0.6, far - 0.2);
+    const u = x + bx * far, v = z + bz * far;
+    const shelter = level >= LADDER.start && v < -15 && u < -8.65;
+    if (shelter || ground(u, v) > level + 1.45 || BLOCKS.some((b) => b.tall && Math.hypot(u - b.x, v - b.z) < b.r + 0.25)) return Math.max(0.6, far - 0.2);
   }
   return most;
 }

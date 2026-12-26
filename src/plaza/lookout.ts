@@ -22,11 +22,12 @@ export function lookout() {
   hat.blob([0, 0.73, -0.07], [0.056, 0.056, 0.056], { color: '#ffe49a', fine: 5 });
   crab.add(hat.mesh());
   for (let i = 0; i <= 6; i++) {
+    if (i === 3) continue;
     const turn = 1.76 + i * 0.48;
     const x = 1.96 * Math.sin(turn), z = 1.96 * Math.cos(turn);
     rail.tube([[x, -0.34, z], [x, 0.87, z]], 0.085, { color: '#795237' });
     rail.lathe([x, 0.63, z], [[0.09, 0], [0.14, 0.06], [0.09, 0.12]], 8);
-    if (i) rail.rope([x, 0.69, z], [1.96 * Math.sin(turn - 0.48), 0.69, 1.96 * Math.cos(turn - 0.48)], 0.13);
+    if (i && i !== 4) rail.rope([x, 0.69, z], [1.96 * Math.sin(turn - 0.48), 0.69, 1.96 * Math.cos(turn - 0.48)], 0.13);
   }
   root.add(rail.mesh(), crab);
   root.position.set(summit.x, summit.top, summit.z);

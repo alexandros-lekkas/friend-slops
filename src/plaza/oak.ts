@@ -1,0 +1,155 @@
+/** The woods. One shared mesh for the bark, one for the windblown sprays on the boughs. */
+import * as THREE from 'three';
+import { Clay } from '../render/clay';
+import { bundle, mixed, roll, stem } from '../render/leaf';
+import { GLOW, LIVING, SHINGLES, WOOD_X } from '../render/patterns';
+import { PLAIN, WIND } from '../render/surface';
+import { slim, thrifty } from '../render/thrift';
+import { daylight } from './day';
+import { headlands } from './garden';
+import { LADDER, TREES, land } from './layout';
+
+type Point = [number, number, number];
+const { sin, cos, PI } = Math;
+
+/** Leaf by leaf, from dark twigs to the gold tips that catch the sun. Each branch
+ * carries several intersecting sprays, so it has depth even when seen from above. */
+function spray() {
+  const canvas = document.createElement('canvas'), c = canvas.getContext('2d')!;
+  canvas.width = canvas.height = 256;
+  for (let i = 0; i < 86; i++) {
+    const a = i * 2.4, r = 99 * Math.sqrt(roll(i)), x = 128 + r * cos(a), y = 131 + r * sin(a);
+    const light = 0.19 + 0.64 * (1 - y / 256) + 0.17 * roll(i + 86);
+    for (let j = 0; j < 31; j++) {
+      const t = j * 2.4, d = Math.sqrt(roll(i * 83 + j)) * 24;
+      const k = light * (0.53 + 0.34 * roll(i + j) - 0.24 * sin(t));
+      c.fillStyle = '#' + mixed('#1c321e', '#e4e85b', k * k).getHexString();
+      c.beginPath();
+      c.ellipse(x + d * cos(t), y + d * sin(t), 4.5 + 5.3 * roll(i * 79 + j), 4.3, t, 0, PI * 2);
+      c.fill();
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.38, side: THREE.DoubleSide, vertexColors: true });
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.wind = WIND;
+    s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      transformed.xz += (.06 + uv.y*.12)*sin(wind*1.1 + position.zx*.91 + position.y);
+    `);
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+      #ifdef USE_FOG
+      float air = smoothstep(19.,63.,length(vFogWay));
+      outgoingLight = mix(outgoingLight,vec3(.32,.44,.51),air*.68);
+      #endif
+      #include <opaque_fragment>
+    `);
+  };
+  return mat;
+}
+
+export function woods() {
+  const root = new THREE.Group(), bark: THREE.BufferGeometry[] = [];
+  const xyz: number[] = [], uv: number[] = [], rgb: number[] = [], index: number[] = [];
+  function tuft(x: number, y: number, z: number, r: number, tint: THREE.Color) {
+    const a = roll(x + z) * PI;
+    for (let j = 0; j < 4; j++) {
+      const t = a + j * 1.047, tilt = j === 3 ? 0.78 + 0.2 * roll(z) : (roll(y + j) - 0.5) * 1.16;
+      const n = xyz.length / 3;
+      for (const v of [-1, 1]) for (const u of [-1, 1]) {
+        const side = u * r, front = v * r * sin(tilt), up = v * r * cos(tilt) * 0.83;
+        xyz.push(x + side * cos(t) - front * sin(t), y + up, z + side * sin(t) + front * cos(t));
+        const l = 1.05 + 0.29 * v + 0.15 * cos(t);
+        rgb.push(tint.r * l, tint.g * l, tint.b * l);
+        uv.push(0.5 + 0.5 * u, 0.5 + 0.5 * v);
+      }
+      index.push(n, n + 2, n + 3, n, n + 3, n + 1);
+    }
+  }
+  function tree(x: number, y: number, z: number, size: number, kind: 'oak' | 'birch' | 'far' | 'great') {
+    const birch = kind === 'birch', far = kind === 'far', great = kind === 'great';
+    const seed = x * 7 + z;
+    const limb = (path: Point[], width: number, end: number, sides: number) => {
+      const points = path.map(([u, h, v]): Point => [x + u * size, y + h * size, z + v * size]);
+      bark.push(stem(points,
+        (t, a) => size * (width + (end - width) * t) * (1 + 0.11 * cos(5 * a + 2 * t + x) + 0.05 * sin(8 * a + t)),
+        (t, a) => birch
+          ? mixed('#493d39', '#fffce5', sin(28 * t + 0.6 * cos(3 * a)) > 0.84 && sin(a + 14 * t) > -0.5 ? 0.12 : 0.78)
+          : mixed('#35211d', '#a06c45', 0.48 + 0.26 * cos(5 * a + t * 3 + x) + 0.11 * sin(11 * a - t * 6)),
+        { sides, rows: far ? 3 : great || width > 0.52 ? 10 : 5, more: (t, a) => 0.16 + 0.16 * cos(4 * t + a) }));
+    };
+    const angle = roll(seed) * 6.28, bend = birch ? 0.24 : 0.52, width = birch ? 0.25 : great ? 1.13 : 0.87;
+    const dx = cos(angle) * bend, dz = sin(angle) * bend;
+    limb([[0, -0.44, 0], [dx, 1.62, dz], [dx * 0.34, 3.2, dz * 0.62], [-dx, 4.9, -dz], [dx, 6.94, -dz]], width, width * 0.32, far ? 6 : great ? 16 : 10);
+    if (!far && !birch) for (let i = 0; i < 5; i++) {
+      const a = i * 1.26 + angle;
+      limb([[dx, 1.94, dz], [0.71 * cos(a), 0.48, 0.71 * sin(a)], [1.73 * cos(a), 0.06, 1.73 * sin(a)], [2.41 * cos(a + 0.17), -0.18, 2.41 * sin(a + 0.17)]], 0.39, 0.08, 6);
+    }
+    const tone = mixed('#adba7a', '#fffccc', roll(seed + 12)).multiplyScalar(birch ? 1.62 : 1.36);
+    const count = far ? 4 : birch ? 5 : 7;
+    for (let i = 0; i < count; i++) {
+      const a = angle + i * 2.4, reach = (birch ? 1.15 : 2.99) * (0.7 + 0.52 * roll(seed + i));
+      // The clearing is pruned back over the arch, the shelter and both paths.
+      const temple = z < -12 && Math.abs(x) < 15;
+      const inward = temple && x * cos(a) < 0;
+      const u = cos(a) * (inward ? Math.min(reach, (Math.abs(x) - 5.85) / size) : reach);
+      const v = sin(a) * reach * (great && sin(a) > 0 ? 0.29 : 1);
+      const h = 3.29 + i * 0.47 + (inward ? 0.64 : 0);
+      limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, h + 2.34, v]], width * 0.51, 0.11, far ? 4 : 7);
+      const n = far ? 2 : PLAIN ? 3 : 4;
+      for (let j = 0; j < n; j++) {
+        const b = j * 2.4 + a;
+        const radius = (birch ? 1.11 : far ? 2.09 : inward ? 1.14 : 1.65) * (0.79 + 0.45 * roll(seed + j * 11 + i));
+        tuft(x + (u + 0.61 * radius * cos(b)) * size, y + (h + 2.13 + j * 0.38) * size,
+          z + (v + 0.61 * radius * sin(b)) * size, radius * size, tone.clone().multiplyScalar(0.62 + 0.09 * i + 0.08 * j));
+      }
+    }
+    tuft(x, y + 8.53 * size, z, (birch ? 1.51 : 2.55) * size, tone);
+  }
+  for (const [x, z, r] of TREES) tree(x, land(x, z) - 0.15, z, r, r < 0.87 ? 'birch' : 'oak');
+  tree(-12.2, 1.45, -17.9, 1.98, 'great');
+  for (const { x, z, high, i } of headlands()) {
+    if (high > 1 || i % 2 === 0) tree(x, 0.58 * high, z, 0.88 + 0.91 * roll(i + 47), 'far');
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
+  g.setIndex(index);
+  const wood = new THREE.Mesh(bundle(bark), daylight);
+  wood.receiveShadow = true;
+  slim(wood.geometry);
+  thrifty(wood, 0.15);
+  root.add(wood, new THREE.Mesh(g, spray()), platform());
+  return root;
+}
+
+/** A plank ladder up the last root, to the little shelter above the falls. */
+function platform() {
+  const c = new Clay(44), { x, z, start, rise, run, steps } = LADDER;
+  const planks = { color: '#93633f', pattern: WOOD_X, rough: 0.015, bevel: 0.025 };
+  const top = start + rise * steps, back = z - run * steps;
+  for (let i = 0; i < steps; i++) c.box([x, start + rise * (i + 1) - 0.064, z - (i + 0.5) * run], [1.49, 0.13, run - 0.02], planks);
+  for (const s of [-1, 1]) {
+    c.beam([x + 0.66 * s, start - 0.12, z + 0.26], [x + 0.66 * s, top - 0.12, back], 0.15, 0.21, planks);
+    c.tube([[-12.2, 7.5, -17.9], [x + s * 1.52, 4.7, -13.6], [x + s * 2.18, 4.26, -10.8], [x + s * 2.78, 3.81, -8.97], [x + s * 3.71, 0.77, -7.3]], (t) => 1.1 - 0.98 * t, { color: '#644733', sides: 9, pattern: LIVING });
+    c.beam([x + s * 1.69, top - 0.24, back], [x + s * 1.69, top - 0.24, back - 2.54], 0.2, 0.21, planks);
+    c.beam([x + s * 1.69, top - 0.29, back], [x + s * 1.49, 4.5, -14.25], 0.21, 0.21, planks);
+    c.box([x + s * 0.96, top + 2.18, back - 2.31], [2.54, 0.24, 2.07], { ...planks, pattern: SHINGLES, color: '#70452d', turn: [0, 0, -0.51 * s] });
+    c.box([x + s * 1.68, top + 0.46, back - 0.17], [0.14, 1.06, 0.14], planks);
+    c.rope([x + s * 1.68, top + 0.87, back - 0.17], [x + s * 0.79, top + 0.87, back - 0.17], 0.1);
+    c.box([x + s * 0.79, top + 0.44, back - 0.17], [0.14, 1.02, 0.14], planks);
+  }
+  for (let i = 0; i < 9; i++) c.box([x, top - 0.07, back - 0.15 - i * 0.3], [3.68, 0.14, 0.284], planks);
+  for (let i = -4; i <= 4; i++) {
+    const h = 2.58 - Math.abs(i) * 0.22;
+    c.box([x + i * 0.38, top + h / 2, back - 2.47], [0.38, h, 1.56], { ...planks, color: '#915231' });
+  }
+  c.box([x, top + 1.37, back - 1.65], [1.29, 1.28, 0.14], { ...planks, color: '#4d3021' });
+  c.box([x, top + 1.37, back - 1.57], [1.03, 1.02, 0.12], { color: '#ffcb75', pattern: GLOW });
+  for (const turn of [0, PI / 2]) c.box([x, top + 1.37, back - 1.49], [1.17, 0.076, 0.09], { ...planks, turn: [0, 0, turn] });
+  const deck = c.mesh();
+  deck.castShadow = !PLAIN;
+  return deck;
+}
