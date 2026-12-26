@@ -189,3 +189,18 @@ it('does not wait for a player who left', () => {
   run(g, 9);
   expect(g.world.tables[s].phase === 'open' || t.bets.every((b) => b.pay !== undefined)).toBe(true);
 });
+
+it('counts doubles, splits and dealer bets towards the same table limit', () => {
+  const { g, w, t } = table(5, [7, 20], [9, 4]);
+  const p = w.players[0];
+  t.bets[0].amt = 60;
+  p.cash -= 50;
+  const before = p.cash;
+  g.act(0, { k: 'split' });
+  g.act(0, { k: 'double' });
+  g.act(0, { k: 'stand' });
+  g.act(0, { k: 'bets', bets: [[BUST, 41]] });
+  expect(p.cash).toBe(before);
+  g.act(0, { k: 'bets', bets: [[BUST, 40]] });
+  expect(p.cash).toBe(before - 40);
+});
