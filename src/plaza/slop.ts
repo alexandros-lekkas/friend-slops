@@ -75,11 +75,13 @@ export class Slop {
   get talking(): boolean { return this.shown < this.text.length; }
   /** Where it is in the picture, from 0 to 1 and downwards, for a finger that wants to touch it. */
   seen(camera: THREE.Camera, over = 0): THREE.Vector3 {
+    if (!this.root.visible) return new THREE.Vector3(-1, -1, 2);
     const p = this.root.position.clone().setY(this.root.position.y + over).project(camera);
     return p.set(p.x / 2 + 0.5, 0.5 - p.y / 2, p.z);
   }
 
   private read(dt: number): void {
+    const before = this.text ? this.shown : -1;
     if (!this.text) {
       const next = this.lines.shift();
       if (!next) return;
@@ -102,6 +104,7 @@ export class Slop {
       this.bubble.hidden = true;
       return;
     }
+    if (this.shown === before) return;
     this.words.textContent = this.text.slice(0, this.shown);
     // The bubble is as large as all of it from the start.
     this.rest.textContent = this.text.slice(this.shown);
@@ -118,7 +121,12 @@ export class Slop {
 
   /** Notice the start of an action, even for a guest whose jump comes over the wire without a vertical speed. */
   private watch(dt: number, me: Around): void {
-    if (me.title) return;
+    if (me.title) {
+      this.focus = undefined;
+      this.still = 0;
+      if (this.trick?.kind === 'doze') this.trick = undefined;
+      return;
+    }
     const signs = document.getElementById('members')?.children;
     let interest = 0;
     me.people.forEach((b, i) => {
@@ -158,6 +166,7 @@ export class Slop {
   /** Eyes catch the movement before the whole star follows. */
   private look(dt: number, turn: number): number {
     const { focus, at, glance, gaze } = this;
+    if (focus && !this.noticed.has(focus.peer)) this.stare = 0;
     if ((this.stare -= dt) <= 0) {
       this.focus = undefined;
       this.stare = 0.65 + Math.random() * 1.7;
@@ -196,7 +205,7 @@ export class Slop {
     }
     goal.y += sin(time * 2.1) * 0.085;
     goal.x += sin(time * 1.3) * 0.06;
-    goal.lerp(this.delta.set(me.x, 2.06, me.z), rest);
+    goal.lerp(this.delta.set(me.x, 1.91 + 0.012 * sin(time * 3.8), me.z), rest);
     if (!(goal.distanceToSquared(at) < 25)) {
       at.copy(goal);
       v.set(0, 0, 0);
@@ -209,7 +218,7 @@ export class Slop {
       this.squashing += (-this.squash * 240 - this.squashing * 12) * h;
       this.squash += this.squashing * h;
     }
-    const push = fly ? sin(PI * min(1, t / 0.15)) + sin(PI * clamp((t - 0.79) / 0.13, 0, 1)) : 0;
+    const push = fly ? sin(PI * min(1, t / 0.15)) + min(1, 1.35 * sin(PI * clamp((t - 0.77) / 0.15, 0, 1))) : 0;
     const bounce = fly ? sin(PI * clamp((t - 0.92) / 0.08, 0, 1)) : 0;
     const hop = (me.title ? 0.25 : kind === 'leap' ? 0.9 : 0.56) * rise - 0.125 * push + 0.046 * bounce;
     out(at.x, at.y + hop, at.z, root.position);
@@ -255,7 +264,7 @@ export class Slop {
       const gap = Math.abs(position.x - head.x * ratio);
       const clear = size * 1.1 + 0.4 * ratio;
       if (gap < clear && !title) {
-        const top = head.y * ratio + size * (1.14 - rest * 0.51);
+        const top = head.y * ratio + size * (1.14 - rest * 0.91);
         position.y = max(position.y, top - clear + Math.sqrt(clear ** 2 - gap ** 2));
       }
     }
@@ -265,10 +274,18 @@ export class Slop {
   /** After the camera: the bubble goes over it and stays in the picture. */
   place(camera: THREE.Camera, width: number, height: number): void {
     if (this.bubble.hidden) return;
-    const p = this.seen(camera, 1.48 * SIZE), b = this.bubble, half = b.offsetWidth / 2 + 10;
+    const p = this.seen(camera, 1.56 * this.root.scale.y), b = this.bubble, half = b.offsetWidth / 2 + 10;
+    if (p.z > 1 || p.x < 0 || p.x > 1 || p.y > 1 || p.y * height < b.offsetHeight + 20) return void (b.style.opacity = '0');
     const x = max(half, min(width - half, p.x * width)), y = max(b.offsetHeight + 24, min(height - 90, p.y * height));
+    // A clipped bubble over a menu looks like a button. Leave the controls and the player's face clear.
+    for (const id of ['gear', 'hush', 'room', 'self', 'settings', 'manual', 'open', 'tiles']) {
+      const el = document.getElementById(id);
+      if (!el || el.hidden) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width && rect.left < x + half && rect.right > x - half && rect.top < y && rect.bottom > y - b.offsetHeight - 22) return void (b.style.opacity = '0');
+    }
     b.style.translate = `calc(${x.toFixed(1)}px - 50%) calc(${y.toFixed(1)}px - 100% - 14px)`;
     b.style.setProperty('--tip', `${max(22, min(half * 2 - 42, p.x * width - x + half - 10)).toFixed(0)}px`);
-    b.style.opacity = p.z > 1 ? '0' : '1';
+    b.style.opacity = '1';
   }
 }

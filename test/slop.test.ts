@@ -66,3 +66,30 @@ it('stays clear of the lens through a cut, a wall and a return from a gate', () 
     }
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('sounds each letter when it appears, pauses for punctuation and stops when hushed', () => {
+  const part = () => ({ append() {}, textContent: '' });
+  const bubble = part(), words = part(), rest = part(), parts = [bubble, words, rest];
+  vi.stubGlobal('document', { createElement: () => parts.shift(), body: part() });
+  try {
+    const s = new Slop(), camera = new THREE.PerspectiveCamera();
+    camera.position.z = 5;
+    camera.updateMatrixWorld();
+    const me = { x: 0, z: 0, yaw: 0, title: true, tall: false, camera, people: [] };
+    const step = () => s.update(0.01, 0, me, (x, y, z, v) => v.set(x, y, z));
+    const beats: number[] = [];
+    let tick = 0;
+    s.voice = () => beats.push(tick);
+    s.say('A, B!');
+    for (; tick < 60; tick++) {
+      step();
+      expect(beats.length).toBe(words.textContent.replace(/[^A-Z]/g, '').length);
+    }
+    expect(beats).toHaveLength(2);
+    expect(beats[1] - beats[0]).toBeGreaterThan(25);
+    s.say('Again!');
+    s.hush();
+    for (; tick < 100; tick++) step();
+    expect(beats).toHaveLength(2);
+  } finally { vi.unstubAllGlobals(); }
+});

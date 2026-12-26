@@ -24,7 +24,7 @@ export function outline(turn: number, round = 0.218): number {
 }
 
 const THICK = 0.55;
-const sphere = (w = 24, h = 16) => new THREE.SphereGeometry(1, w, h);
+const sphere = (w = 20, h = 12) => new THREE.SphereGeometry(1, w, h);
 
 function tint(g: THREE.BufferGeometry, hex: number) {
   const c = new THREE.Color(hex), at = g.getAttribute('position');
@@ -60,8 +60,10 @@ function cushion() {
     const p = new THREE.Float32BufferAttribute(points, 3);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i);
+      // Both side points curl forward, so even edge-on the arms stand out from the belly.
+      const curl = THREE.MathUtils.smoothstep(Math.abs(x), 0.43, 0.9) * THREE.MathUtils.smoothstep(y, -0.21, 0.19);
       const bend = wave * THREE.MathUtils.smoothstep(x, 0.43, 1) * THREE.MathUtils.smoothstep(y, -0.3, 0.2);
-      p.setXYZ(i, x - 0.09 * bend, y + 0.34 * bend, p.getZ(i) + 0.16 * bend);
+      p.setXYZ(i, x - 0.09 * bend, y + 0.34 * bend, p.getZ(i) + 0.24 * curl + 0.08 * bend);
     }
     g.setAttribute('position', p);
     g.setIndex(index);
@@ -76,9 +78,9 @@ function cushion() {
 }
 
 function partyHat() {
-  const ring = (r: number, y: number, width: number) => tint(new THREE.TorusGeometry(r, width, 10, 36).rotateX(PI / 2).translate(0, y, 0), 0xffffff);
+  const ring = (r: number, y: number, width: number) => tint(new THREE.TorusGeometry(r, width, 8, 28).rotateX(PI / 2).translate(0, y, 0), 0xffffff);
   return mergeGeometries([
-    tint(new THREE.ConeGeometry(0.244, 0.48, 40).translate(0, 0.24, 0), 0xdf3027),
+    tint(new THREE.ConeGeometry(0.244, 0.48, 32).translate(0, 0.24, 0), 0xdf3027),
     ring(0.232, 0.008, 0.032), ring(0.158, 0.166, 0.033),
     tint(sphere().scale(0.104, 0.104, 0.104).translate(0, 0.468, 0), 0xffffff),
   ]);
@@ -90,18 +92,19 @@ const finish = new THREE.ShaderMaterial({
   uniforms: { bloom: { value: false } },
   vertexShader: `
     #include <morphtarget_pars_vertex>
-    varying vec3 n, paint;
+    varying vec3 n, paint, local;
     void main() {
       vec3 transformed = position, objectNormal = normal;
       #include <morphtarget_vertex>
       #include <morphnormal_vertex>
       n = normalize(normalMatrix * objectNormal);
       paint = color;
+      local = position;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.);
     }`,
   fragmentShader: `
     uniform bool bloom;
-    varying vec3 n, paint;
+    varying vec3 n, paint, local;
     void main() {
       vec3 N = normalize(n);
       float key = dot(N, vec3(-.44, .72, .54));
@@ -113,8 +116,13 @@ const finish = new THREE.ShaderMaterial({
       c += vec3(1., .96, .82) * (.13 * pow(glint, 14.) + .27 * pow(glint, 80.));
       if (bloom) {
         // The plaza brightens each channel, then scatters the brightest pixels across their neighbours.
-        c *= vec3(.51, .57, .41);
+        c *= paint.b > .9 ? vec3(1.) : vec3(.64, .69, .44);
         c += .26 * pow(glint, 55.);
+      }
+      // A tiny reflected window on each bead. It closes with the blink.
+      if (paint.r < .05) {
+        float spot = 1. - smoothstep(.10, .225, length((local.xy - vec2(-.26, .44)) * vec2(1., 1.7)));
+        c += .76 * spot * step(.0, local.z);
       }
       gl_FragColor = vec4(c, 1.);
       #include <colorspace_fragment>
