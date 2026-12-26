@@ -14,7 +14,7 @@ import {
 } from './cardroom';
 import { flower, leaf, palm, pineapple, rect, scatter, stitch, thread, type Brush, type Frame, type Outfit, type Part } from './dress';
 import type { Mould } from './mould';
-import { above, below, cut, egg, grow, join, limb, melt, mirror, put, type Shape } from './sculpt';
+import { above, below, brick, cut, egg, grow, join, limb, melt, mirror, put, type Shape } from './sculpt';
 import { bareFoot, ear, eyesOn, feet, folds, level, loft, onto, sandals, turned } from './tailor';
 
 const { abs, atan2, cos, hypot, max } = Math;
@@ -230,12 +230,18 @@ const [MAIN, DEEP] = ['#ff00ff', '#00ffff'];
 const WHITE = '#ffffff';
 
 /** A hoodie, plain trousers and trainers. */
-const plaza = ({ main, deep, trousers: low }: Tint): Clothes => {
+const plaza = ({ main, deep, trousers: low }: Tint, print: Print): Clothes => {
   const f = BASE;
   const body = loft([[0.6, 0.158, 0.132, 0, 0.004], [0.645, 0.17, 0.144, 0, 0.005], [0.72, 0.172, 0.148, 0, 0.006], [0.82, 0.168, 0.142, 0, 0.004], [0.89, 0.156, 0.124], [0.95, 0.122, 0.102], [1.0, 0.086, 0.086], [1.03, 0.076, 0.08]], 2.2, 0.018);
   const s = sleeve(f, ARM, 1.88, [0.022, 0.022, 0.026, 0.03, 0.032, 0.024]);
   const whole = melt(0.045, body, mirror(s.shape));
-  const cloth = folds(whole, [...tucked(0.61, 0.165, 0.145, 0.007), ...elbows(f, 0.078)]);
+  const cloth = folds(whole, [...tucked(0.61, 0.165, 0.145, 0.012), ...elbows(f, 0.078, 0.011)]);
+  // Unwrap each arm away from the torso to give it its own pair of bands.
+  const jersey = (x: number, y: number, z: number): [number, number] => {
+    const [u] = topWrap(x, y, z);
+    return abs(x) > 0.115 && s.shape(abs(x), y, z) < body(x, y, z)
+      ? [u + Math.sign(x) * 0.39, y + 0.39 * (abs(x) - 0.19)] : [u, y];
+  };
   const neck = egg([0, 1.035, 0.03], [0.078, 0.07, 0.1]);
   // The hood lies round the neck and hangs down behind, with its opening showing as a deep fold.
   const roll = mirror(tube([[0.004, 0.94, on(whole, 0, 0.94, 0.008)[2], 0.02], [0.05, 0.968, on(whole, 0.05, 0.968, 0.014)[2], 0.025], [0.096, 1.004, 0.062, 0.031], [0.119, 1.022, 0.0, 0.036], [0.104, 1.022, -0.066, 0.04], [0.05, 1.016, -0.114, 0.044], [0, 1.013, -0.126, 0.044]]));
@@ -256,9 +262,9 @@ const plaza = ({ main, deep, trousers: low }: Tint): Clothes => {
   return {
     parts: [
       ...flesh(WHITE, SKULL, f, 0.066, ARM, HAND).slice(1),
-      { color: WHITE, stuff: 'cloth', painted: true, wrap: topWrap, fine: 0.58, shape: above(cut(cloth, neck), 0.6) },
+      { color: WHITE, stuff: 'cloth', painted: true, wrap: jersey, fine: 0.58, shape: above(cut(cloth, neck), 0.6) },
       { color: main, on: 'chest', fine: 0.55, shape: hood },
-      { color: main, on: 'body', fine: 0.5, shape: pocket },
+      { color: WHITE, stuff: 'cloth', painted: true, wrap: topWrap, on: 'body', fine: 0.5, shape: pocket },
       { color: deep, on: 'body', fine: 0.42, shape: above(hem, 0.586) },
       { color: deep, on: 'arms', fine: 0.42, shape: mirror(wrist) },
       { color: '#f4efe6', stuff: 'leather', on: 'chest', fine: 0.4, shape: join(string(0.034, 0.12), string(-0.034, 0.105)) },
@@ -268,10 +274,36 @@ const plaza = ({ main, deep, trousers: low }: Tint): Clothes => {
     ],
     paint: (c, back) => {
       rect(c, main, -1, 0, 1, RAISED);
+      const stripe = print === 'hibiscus' ? '#fff1b7' : '#f8ead1';
+      for (const sign of [-1, 1]) {
+        c.save(); c.scale(sign, 1);
+        for (const y of [0.792, 0.841]) {
+          rect(c, stripe, 0.38, y, 0.9, y + 0.031);
+          stitch(c, y + 0.004, '#d7cabe', 0.38, 0.9);
+        }
+        if (!back && (print === 'orchids' || print === 'blossom')) {
+          c.translate(0.691, 0.831); flower(c, 0.065, '#ffdccf', '#ffbc28');
+        }
+        c.restore();
+      }
+      if (!back) {
+        thread(c, [[[-0.098, 0.699], [-0.052, 0.761], [0.052, 0.761], [0.098, 0.699]], [[-0.1, 0.656], [0.1, 0.656]]], deep, 0.004);
+        if (print === 'surf' || print === 'gold' || print === 'sails' || print === 'daisies') {
+          rect(c, '#90552f', 0.023, 0.67, 0.084, 0.73);
+          rect(c, '#dc9f56', 0.028, 0.675, 0.079, 0.725);
+          thread(c, [[[0.034, 0.716], [0.054, 0.683], [0.074, 0.716], [0.034, 0.716]]], '#71432c', 0.005);
+        }
+      }
       // Where sleeves are sewn on, and down the sides of the pocket.
       thread(c, [-1, 1].flatMap((k) => onto(cloth, topWrap, Array.from({ length: 9 }, (_, i) => { const a = -0.9 + (i / 8) * 2.1; return [k * (0.14 - cos(a) * 0.028), 0.912 + Math.sin(a) * 0.09]; }), back)), deep);
       stitch(c, 0.644, deep, -0.75, 0.75);
       rect(c, low, -1, RAISED, 1, 2);
+      for (const sign of [-1, 1]) {
+        c.save(); c.scale(sign, 1);
+        rect(c, deep, 0.213, RAISED + 0.12, 0.262, RAISED + 0.59);
+        rect(c, stripe, 0.219, RAISED + 0.12, 0.242, RAISED + 0.59);
+        c.restore();
+      }
       sewTrousers(c, back, legs, 0.62, 0.47, 0.158, 0.127, 'rgba(255,255,255,0.28)');
     },
   };
@@ -348,6 +380,10 @@ const island = ({ main, deep, trousers: low }: Tint, print: Print): Clothes => {
       { color: '#fff1da', stuff: 'gloss', on: 'chest', fine: 0.36, shape: shell },
       { color: WHITE, stuff: 'cloth', painted: true, wrap: lowWrap, on: 'legs', fine: 0.72, shape: cut(above(legs, 0.306), inside) },
       { color: WHITE, stuff: 'cloth', painted: true, wrap: lowWrap, on: 'legs', fine: 0.55, shape: cut(cuffed, inside) },
+      // Bellows pockets, with a folded flap, and a bead bracelet on the bare wrist.
+      { color: WHITE, stuff: 'cloth', painted: true, wrap: lowWrap, on: 'legs', fine: 0.55, shape: mirror(put(brick([0, 0, 0], [0.022, 0.068, 0.063], 0.014), [0.179, 0.433, 0.031], [0, -0.37, 0])) },
+      { color: WHITE, stuff: 'cloth', painted: true, wrap: lowWrap, on: 'legs', fine: 0.5, shape: mirror(put(brick([0, 0, 0], [0.021, 0.024, 0.067], 0.011), [0.19, 0.479, 0.036], [0, -0.37, 0])) },
+      { color: deep, stuff: 'gloss', on: 'arms', fine: 0.44, shape: balls(Array.from({ length: 14 }, (_, i) => { const a = i * Math.PI / 7; return [0.257 + 0.047 * cos(a), 0.611 + 0.01 * cos(a), 0.019 + 0.047 * Math.sin(a), 0.013]; })) },
       ...sandals('#3f3631', '#c79a63', deep, 0.107, 0.94),
     ],
     paint: (c, back) => {
@@ -357,6 +393,8 @@ const island = ({ main, deep, trousers: low }: Tint, print: Print): Clothes => {
       stitch(c, 0.583, deep, -0.75, 0.75);
       thread(c, [-1, 1].flatMap((k) => onto(cloth, topWrap, Array.from({ length: 9 }, (_, i) => { const a = -0.9 + (i / 8) * 2.1; return [k * (0.142 - cos(a) * 0.026), 0.912 + Math.sin(a) * 0.085]; }), back)), deep);
       rect(c, low, -1, RAISED, 1, 2);
+      rect(c, 'rgba(255,235,214,.24)', -0.75, RAISED + 0.29, 0.75, RAISED + 0.345);
+      stitch(c, RAISED + 0.464, '#d4c3a9');
       sewTrousers(c, back, legs, 0.62, 0.47, 0.158, 0.337, 'rgba(255,255,255,0.3)');
     },
   };
