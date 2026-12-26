@@ -1,3 +1,4 @@
+import { LOOK_IDS } from '../src/people';
 /** Ordered frames of every move from the side and the front, and numbers for foot slide, popping and cost. Driven by tools/strips.mjs. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -87,7 +88,7 @@ function knock(p: Player, way: number, power = 6): void {
 }
 const stand = (ps: Player[], t: number, dt: number) => { void t; for (const p of ps) { go(p, dt, 0); live(p, dt); } };
 const walk = (v: number) => (ps: Player[], _t: number, dt: number) => { for (const p of ps) { go(p, dt, v); live(p, dt); } };
-const S = ['0', '2', '5', '7', '4', '3', '6', '1'];
+const S = LOOK_IDS.map(String);
 const lit = (ps: Player[]) => { for (const p of ps) p.lantern = true; };
 const FLAT = (_x: number, _z: number, y: number) => (y > 1.9 ? 2 : 0);
 /** Along ground that goes up and down, as the game puts them on it. */

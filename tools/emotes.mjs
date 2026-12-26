@@ -2,6 +2,7 @@
  * Films the emotes. node tools/emotes.mjs [--out dir] [--only wave,own] [--who 0,3] [--lantern] [--gif] [--plates]
  * Gives one strip of frames for each emote and, with --gif, one GIF of all of them side by side.
  */
+import { LOOK_IDS } from '../src/people.ts';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,7 +12,8 @@ import { serve } from './serve.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, other) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : other);
-if (!process.env.SHOOT_LOCKED) process.exit(spawnSync(join(process.env.HOME, '.local/share/totem-climb/gpu-turn'), [process.execPath, ...process.argv.slice(1)], { stdio: 'inherit' }).status ?? 1);
+const turn = join(process.env.HOME, '.local/share/totem-climb/gpu-turn');
+if (!process.env.SHOOT_LOCKED && existsSync(turn)) process.exit(spawnSync(turn, [process.execPath, ...process.argv.slice(1)], { stdio: 'inherit' }).status ?? 1);
 const out = resolve(opt('out', 'out'));
 mkdirSync(out, { recursive: true });
 const temp = mkdtempSync(join(tmpdir(), 'totem-emotes-'));
@@ -28,7 +30,7 @@ const TAKES = [
   ['hook', 9, 4.4, 'fisherman'], ['bow', 9, 4.4, 'clown'], ['thump', 9, 4.4, 'hermit'],
 ];
 const only = opt('only', '')?.split(',').filter(Boolean);
-const who = opt('who', '0,1,2,3,4,5,6,7').split(',');
+const who = opt('who', LOOK_IDS.join(',')).split(',');
 const url = await serve(dist);
 const { chromium } = createRequire('/usr/local/lib/node_modules/')('playwright');
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=vulkan', '--ignore-gpu-blocklist'] });
@@ -47,7 +49,7 @@ if (args.includes('--plates')) {
   const wanted = opt('who', '')?.split(',').filter(Boolean);
   for (const [name, { who, emote, at, yaw }] of Object.entries(PLATES)) {
     if (wanted.length && !wanted.includes(who)) continue;
-    const near = who.length > 1 ? [1.12, 31, 0] : [0.98, 23.5, 0];
+    const near = Number.isNaN(Number(who)) ? [1.12, 31, 0] : [0.98, 23.5, 0];
     await page.evaluate((t) => window.begin(t), { who, emote, secs: 9, near, yaw, aim: 0, wide: 1400, tall: 1400 });
     const p = await page.evaluate((t) => window.plate(t), at);
     writeFileSync(join(out, `${name}.jpg`), Buffer.from(p.picture.split(',')[1], 'base64'));

@@ -58,7 +58,7 @@ import { SettingsBoard } from './settings-board';
 import { Bargain } from './render/weight';
 import { otherLook } from './twins';
 import { icon, shake, slots } from './ui';
-import { nth, plain } from './safe';
+import { cleanLook, plain } from './safe';
 import { Games, NO_ANSWER } from './games';
 import { showRoom } from './net/open';
 import { Voice } from './voice';
@@ -847,7 +847,9 @@ for (const key of ['deeds', 'things', 'wears']) localStorage.removeItem(key);
 const nameBox = $<HTMLInputElement>('name');
 nameBox.value = localStorage.getItem('name') ?? '';
 /** Whoever you were given the first time, you stay. */
-let look = nth(localStorage.getItem('look') ?? Math.floor(Math.random() * LOOKS), LOOKS);
+const savedLook = localStorage.getItem('look');
+let look = cleanLook(savedLook ?? Math.floor(Math.random() * LOOKS));
+if (savedLook === null) localStorage.setItem('dealt', '1');
 localStorage.setItem('look', String(look));
 const board = new Board($('whom'), (to) => {
   wish = to;

@@ -4,6 +4,8 @@
  * What this one of the four killers does that the others cannot comes between, while the first friend still has a heart left.
  * Opened at the step 'trick', for another of the four, there is only that, the boat, and playing on.
  */
+import { cleanLook } from '../../safe';
+import { LOOK_IDS } from '../../people';
 import { BOAT_REACH, GONE, IN_BOAT, ON_GROUND, REACH, TICK, idleInput, isPart, type Game, type Input, type KillerLook, type Player, type Seat } from '../game';
 import { BOAT, HIDING_SPOTS, clearLine, dist, floorAt, landHeight, pierPoint, type Vec2 } from '../island';
 import { Body, angleTo } from '../botbody';
@@ -514,7 +516,7 @@ export const KILLER: ChapterCard = {
   size: FIRST_SIZE,
   picks: ['fisherman', 'clown', 'hermit', 'junkman'],
   seats: (me) => {
-    const free = [0, 1, 2, 3, 4, 5, 6, 7].filter((l) => l !== me.look % 8);
+    const free = LOOK_IDS.filter((l) => l !== cleanLook(me.look));
     const names = ['Gary', 'Linda', 'Kevin'].filter((n) => n !== me.name);
     return [{ ...me, bot: false, wants: 'killer' }, ...[0, 1].map((i): Seat => ({ name: names[i], bot: true, look: free[i * 3], wants: 'survivor' }))];
   },

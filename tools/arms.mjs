@@ -23,12 +23,16 @@ mkdirSync(out, { recursive: true });
 const server = await createServer({ configFile: false, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
 const load = (path) => server.ssrLoadModule(path);
 const THREE = await load('three');
+const { LOOK_IDS } = await load('/src/people.ts');
+const { dress, filesOf, wearing } = await load('/src/render/cast.ts');
 const [{ unpack }, { outfitFor }, { proportion }, { FirstPerson }, { Motion }] = await Promise.all(['pack', 'mould', 'outfits', 'firstperson', 'motion'].map((n) => load(`/src/render/${n}.ts`)));
 const [W, H, DT] = [960, 540, 1 / 60];
 const vec = (a, i) => new THREE.Vector3().fromBufferAttribute(a, i);
 
 function body(key) {
-  const all = unpack(new Uint8Array(inflateRawSync(readFileSync(`src/people/${key}.bin`))));
+  const file = (name) => unpack(new Uint8Array(inflateRawSync(readFileSync(`src/people/${name}.bin`))));
+  const cast = filesOf(key);
+  const all = cast ? { body: dress(file(cast.clothes).body, file(cast.head).body, cast.who) } : file(key);
   const geometry = (m) => {
     if (!m) return undefined;
     const g = new THREE.BufferGeometry();
@@ -121,9 +125,10 @@ function shapeOf(parts) {
   return `widest angle ${widest.toFixed(0)}, over 30: ${sharp}, open edges ${open}`;
 }
 
-for (const key of who.length ? who : ['0', '1', '2', '3', '4', '5', '6', '7', 'fisherman', 'hermit', 'clown']) {
+for (const id of who.length ? who : [...LOOK_IDS.map(String), 'fisherman', 'hermit', 'clown']) {
+  const big = Number.isNaN(Number(id));
+  const key = big ? id : wearing('island', Number(id));
   const made = body(key);
-  const big = key.length > 1;
   for (const what of big ? ['swim', 'blow'] : ['swim', 'float', 'punch']) {
     const swims = what === 'swim' || what === 'float';
     const person = new THREE.Group();

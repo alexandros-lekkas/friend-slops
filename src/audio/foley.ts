@@ -2,6 +2,7 @@
  * Bodies and things: feet, breath, cloth, lanterns, whatever is carried, thrown or dropped.
  * It watches the world and works out what must have made a noise, so guests need no extra messages.
  */
+import { cleanLook } from '../safe';
 import { Emote } from '../sim/emotes';
 import { masked, posing } from '../sim/gimmick';
 import { words } from '../render/manners';
@@ -277,7 +278,7 @@ export class Foley {
     }
     if (killer && world.phase === 'play') this.swung(p, was, dt, mine, world.players[me], world.killerLook);
     if (p.hp > was.hp && p.status === 'up' && was.status === 'up') mix.play(mine ? 'heal' : 'bandage', spot);
-    if (now.limp && !was.limp && p.status === 'up') mix.play(killer ? 'stunned' : 'oof', { ...spot, wait: killer ? 0.12 : 0, rate: killer ? 1 : 0.92 + (p.look % 8) * 0.024 });
+    if (now.limp && !was.limp && p.status === 'up') mix.play(killer ? 'stunned' : 'oof', { ...spot, wait: killer ? 0.12 : 0, rate: killer ? 1 : 0.92 + cleanLook(p.look) * 0.024 });
     if (now.shot && !was.shot) mix.play('stunned', { ...spot, wait: 0.3, rate: 0.8 });
     if (was.limp && !now.limp) mix.play('cloth', { ...spot, gain: 1.4 });
     if (now.pose !== was.pose && !now.limp) {
@@ -298,7 +299,7 @@ export class Foley {
       }
       now.stride = 0;
     }
-    if (now.air && !was.air && p.vy > 4 && !now.limp) mix.play('jump', { ...spot, gain: loud * this.gait(p.id).hop(this.time), rate: killer ? 0.55 : 0.92 + (p.look % 8) * 0.024 });
+    if (now.air && !was.air && p.vy > 4 && !now.limp) mix.play('jump', { ...spot, gain: loud * this.gait(p.id).hop(this.time), rate: killer ? 0.55 : 0.92 + cleanLook(p.look) * 0.024 });
 
     if (p.pose === Pose.swim) {
       this.stroke(now, moved / Math.max(dt, 1e-3), this.arms?.[i]?.cycle, dt, killer, loud, spot);
@@ -401,7 +402,7 @@ export class Foley {
     const { mix } = this;
     // The Clown himself sees and hears who he pretends to be.
     if (masked(p)) look = '';
-    const who = look || String(((masked(p) ? p.guise! : p.look) % 8 + 8) % 8);
+    const who = look || String(cleanLook(masked(p) ? p.guise! : p.look));
     const fresh = p.emote !== was.emote;
     now.acting = fresh ? 0 : was.acting + dt;
     if (fresh && p.emote === Emote.dance) {
@@ -461,7 +462,7 @@ export class Foley {
       const [dx, dz] = [killer.x - p.x, killer.z - p.z];
       const far = Math.hypot(dx, dz);
       if (far > 14 || (dx * Math.sin(p.aim) + dz * Math.cos(p.aim)) / (far + 0.01) < 0.5 || !clearLine({ x: p.x, y: p.y, z: p.z }, killer)) return;
-      if (this.time - t.sawAt > 25 && p.limp <= 0) this.mix.play('gasp', i === me ? { gain: 0.8, wait: 0.12 } : { at: p, wait: 0.12, rate: 0.93 + (p.look % 8) * 0.024 });
+      if (this.time - t.sawAt > 25 && p.limp <= 0) this.mix.play('gasp', i === me ? { gain: 0.8, wait: 0.12 } : { at: p, wait: 0.12, rate: 0.93 + cleanLook(p.look) * 0.024 });
       t.sawAt = this.time;
     });
   }
@@ -546,7 +547,7 @@ export class Foley {
     }
     const spent = p.tired ? 1 : clamp((55 - p.stamina) / 55, 0, 1);
     if (spent <= 0.05) { this.breath = 0.2; this.breaths = 0; return; }
-    this.mix.play(this.inhale ? 'breath-in' : 'breath-out', { gain: (0.35 + 0.65 * spent) * (1 - 0.5 * clamp((this.breaths++ - 6) / 8, 0, 1)), rate: 0.93 + (p.look % 8) * 0.02 });
+    this.mix.play(this.inhale ? 'breath-in' : 'breath-out', { gain: (0.35 + 0.65 * spent) * (1 - 0.5 * clamp((this.breaths++ - 6) / 8, 0, 1)), rate: 0.93 + cleanLook(p.look) * 0.02 });
     this.breath = (this.inhale ? 0.42 : 0.5) * (1.5 - 0.55 * spent);
   }
 

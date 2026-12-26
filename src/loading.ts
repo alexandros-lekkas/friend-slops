@@ -1,3 +1,4 @@
+import { cleanLook } from './safe';
 import './loading.css';
 import './who.css';
 /**
@@ -200,7 +201,7 @@ export class Loading {
   private ran?: { file: string; runner: HTMLImageElement; behind: HTMLImageElement };
   /** Fetched while two of them wait in the room, and again when somebody chooses another body. */
   runner(look: number, moving = false): HTMLImageElement {
-    const file = `/art/${moving && !CALM.matches ? 'go' : 'run'}-${((look % 8) + 8) % 8}.webp`;
+    const file = `/art/${moving && !CALM.matches ? 'go' : 'run'}-${cleanLook(look)}.webp`;
     if (this.ran?.file === file) return this.ran.runner;
     const [runner, behind] = [file, `${fileOf('survivor', tallNow())}-behind.webp`].map((src) => Object.assign(new Image(), { src, alt: '' }));
     runner.className = 'runner';

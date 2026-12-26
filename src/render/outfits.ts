@@ -295,5 +295,6 @@ function glasses(at: V, tilt: number, size: number): Part[] {
   ];
 }
 
-export const LOOKS = TOURISTS.length;
-export const tourist = (look: number): Outfit => TOURISTS[((look % LOOKS) + LOOKS) % LOOKS]();
+// The original standalone models are still used by the old sculpting tools.
+export { LOOKS } from '../people';
+export const tourist = (look: number): Outfit => TOURISTS[((look % TOURISTS.length) + TOURISTS.length) % TOURISTS.length]();

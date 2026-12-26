@@ -1,3 +1,4 @@
+import { PEOPLE, personNumber } from '../people';
 /**
  * Everybody makes the same gestures, each in their own way. It hangs on the body and on nothing else: whoever borrows a
  * face (sim/gimmick.ts) moves like its owner, and no browser is told more than it can see.
@@ -19,28 +20,8 @@ export interface Manner {
   counts: 1 | 2;
 }
 const PLAIN: Manner = { big: 1, high: 1, quick: 1, rounds: 3, stoop: 0, free: '', legs: '', counts: 1 };
-const PEOPLE: Partial<Manner>[] = [
-  // The one with the curls cannot stand still.
-  { quick: 1.2, rounds: 4, free: 'run', legs: 'run' },
-  // The moustache shows an arm whenever he has one to spare.
-  { big: 1.15, quick: 0.8, stoop: -0.14, free: 'flex' },
-  // Silver hair does not make a show of it, and keeps a hand to her hair.
-  { big: 0.7, high: 0.78, stoop: 0.1, free: 'hat' },
-  // The ponytail stands straight, a fist on the hip.
-  { big: 0.85, stoop: -0.1, free: 'hip' },
-  // The old man has a back to think of. He holds it, and takes his time.
-  { big: 0.55, high: 0.7, quick: 0.7, rounds: 2, stoop: 0.26, free: 'back', counts: 2 },
-  // The red beard dances like a dad: elbows in, all from the knees.
-  { big: 0.9, stoop: -0.05, free: 'elbow', legs: 'bob' },
-  // The black bob is the youngest: with both arms, and jumping.
-  { quick: 1.25, rounds: 4, free: 'both', legs: 'jump' },
-  // The one with the beads is in no hurry at all, a hand in the pocket.
-  { big: 1.1, quick: 0.65, rounds: 2, free: 'pocket', legs: 'roll', counts: 2 },
-];
-/** Which person a body is, by its name (`island3`, `plaza3`) or their number alone. No number for killers. */
-const person = (body: string): number | undefined => { const n = /\d$/.exec(body)?.[0]; return n === undefined ? undefined : Number(n); };
 /** By the name of the body. Killers have none of these: theirs are slow enough as they are. */
-export const mannerOf = (body: string): Manner => ({ ...PLAIN, ...PEOPLE[person(body) ?? -1] });
+export const mannerOf = (body: string): Manner => ({ ...PLAIN, ...PEOPLE[personNumber(body)]?.manner });
 
 /** When somebody says something with an emote: from and to in seconds after it begins, and how wide the mouth goes. */
 type Word = readonly [number, number, number];
@@ -48,7 +29,7 @@ type Word = readonly [number, number, number];
 const calls = (rounds: number): Word[] => Array.from({ length: rounds }, (_, i) => 0.23 + (1.89 * (i + 0.5)) / rounds).map((at, i) => [at, at + 0.2, i ? 0.7 : 1]);
 /** A voice for the emotes can start on the same times. Shushing and shivering go through closed lips, and a dance has its own face. */
 export function words(body: string, emote: number): readonly Word[] {
-  if (person(body) === undefined) return [];
+  if (Number.isNaN(personNumber(body))) return [];
   if (emote === 1) return [[0.3, 0.62, 1]];
   if (emote === 2) return [[0.28, 0.5, 0.9], [1.42, 1.6, 0.6]];
   if (emote === 3) return CALLS[mannerOf(body).rounds] ??= calls(mannerOf(body).rounds);

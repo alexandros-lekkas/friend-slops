@@ -2,16 +2,17 @@
  * The pictures of the emotes: a sheet for each person and each killer, on which they do every one themselves
  * (tools/emotes-sheet.mjs). A sheet is fetched for who you are, and for whoever cheers in the show.
  */
-import { LOOKS } from './hud-icons';
+import { cleanLook } from './safe';
+import { personNumber } from './people';
 import type { Player } from './sim/game';
 
 /** The name of somebody's sheet: the number of their look, or which killer they are. */
-export const sheetOf = (p: Pick<Player, 'role' | 'look'>, killer: string): string => (p.role === 'killer' ? killer : String(((p.look % LOOKS) + LOOKS) % LOOKS));
+export const sheetOf = (p: Pick<Player, 'role' | 'look'>, killer: string): string => (p.role === 'killer' ? killer : String(cleanLook(p.look)));
 /** The look of whoever is seen in one place: a new person is only shown when they are ready, until then the one before stays. The number is the end of their name, and a killer has none. */
-export const standing = (a: { key: string; shown: boolean; before?: { key: string } }): number => Number((a.shown ? a : a.before ?? a).key.match(/\d$/)?.[0]);
+export const standing = (a: { key: string; shown: boolean; before?: { key: string } }): number => personNumber((a.shown ? a : a.before ?? a).key);
 const file = (who: string) => `/art/emotes-${who}.webp`;
 /** Pictures on it: the eight, and what each killer has for himself. */
-const many = (who: string) => (who.length > 1 ? 9 : 8);
+const many = (who: string) => (!/^\d+$/.test(who) ? 9 : 8);
 
 const known = new Map<string, Promise<boolean>>();
 /** Says whether it came. One that did not is asked for again the next time. */

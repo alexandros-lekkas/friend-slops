@@ -1,5 +1,6 @@
 """Heads for the signs of the hud, out of the face pictures: thing-head-N.webp, and for places nobody has taken thing-head-0-none and -4-none.
 Run after tools/who.mjs has made face-N.webp:   python3 tools/heads.py"""
+import subprocess
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 SIZE = 160
@@ -26,7 +27,8 @@ def grown(alpha, by):
     return alpha.filter(ImageFilter.MaxFilter(2 * by + 1)).filter(ImageFilter.GaussianBlur(1.2)).point(lambda a: max(0, min(255, (a - 90) * 3)))
 
 
-for n in range(8):
+looks = subprocess.check_output(['node', '--input-type=module', '-e', 'import { LOOK_IDS } from "./src/people.ts"; console.log(LOOK_IDS.join(" "))'], text=True)
+for n in looks.split():
     bust(n, 2).save(f'{ART}thing-head-{n}.webp', quality=84, method=6)
 for n in (0, 4):
     im = bust(n, 12)

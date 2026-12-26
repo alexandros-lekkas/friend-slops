@@ -45,14 +45,7 @@
     <div id="hud" hidden></div>
 
     <main id="menu" class="screen">
-      <div id="scene" aria-hidden="true">
-        <script>
-          // `dealt`: nobody has chosen this one yet (src/twins.ts).
-          try {
-            if (localStorage.getItem('look') === null) { localStorage.setItem('look', String(Math.floor(Math.random() * 8))); localStorage.setItem('dealt', '1'); }
-          } catch (e) { /* A private window. */ }
-        </script>
-      </div>
+      <div id="scene" aria-hidden="true"></div>
       <div class="panel" id="home">
         <h1><span>Friend</span><span>Slops</span></h1>
         <div id="post" class="post">

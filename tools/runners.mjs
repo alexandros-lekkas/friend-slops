@@ -1,7 +1,8 @@
 /**
- * Draws who runs in a duel, for the card before a round: public/art/run-0.webp to run-7.webp.
+ * Draws who runs in a duel, for the card before a round: public/art/run-N.webp.
  * node tools/runners.mjs <folder> [--try]   --try: one body at several moments of a step.
  */
+import { LOOK_IDS } from '../src/people.ts';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -18,7 +19,7 @@ const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.stack?.slice(0, 500)));
 await page.goto(`${await serve(`${out}/dist`)}/tools/runners.html`);
 await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 60000 });
-const shots = process.argv.includes("--loop") ? Array.from({ length: 8 * 36 }, (_, i) => [Math.floor(i / 36), 1.6 + (i % 36) / 30, i % 36]) : process.argv.includes("--try") ? [1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.1, 2.2].map((at, i) => [i, at]) : [0, 1, 2, 3, 4, 5, 6, 7].map((who) => [who, Number(process.argv[3]) || 1.9]);
+const shots = process.argv.includes("--loop") ? Array.from({ length: LOOK_IDS.length * 36 }, (_, i) => [Math.floor(i / 36), 1.6 + (i % 36) / 30, i % 36]) : process.argv.includes("--try") ? [1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.1, 2.2].map((at, i) => [i, at]) : LOOK_IDS.map((who) => [who, Number(process.argv[3]) || 1.9]);
 for (const [who, at, frame] of shots) {
   const png = await page.evaluate(([w, a]) => window.shoot(w, 0.12, a, 5.6), [who, at]);
   if (frame !== undefined) { writeFileSync(`${out}/go-${who}-${String(frame).padStart(2, "0")}.png`, Buffer.from(png.split(",")[1], "base64")); continue; }

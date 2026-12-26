@@ -20,7 +20,7 @@ const rootIcon: Plugin = {
  * screen are fetched when it is put there, .woff is for browsers too old for the game, and nobody plays the licences.
  * Of the emotes on the wheel only your own are kept: src/sheets.ts tells the worker which.
  */
-const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png)$|^art\/(share\.jpg|icon-(192|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d\.webp|(run|go)-\d\.webp|emotes-[a-z\d]+\.webp)$/;
+const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png)$|^art\/(share\.jpg|icon-(192|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
 const offlineFiles: Plugin = {
@@ -85,7 +85,7 @@ const lightFiles: Plugin = {
   },
 };
 
-/** What the fire behind the menu needs comes while the browser is still reading the script, instead of after. Last in line, so it holds up nothing. */
+/** What the plaza behind the menu needs comes while the browser is still reading the script, instead of after. Last in line, so it holds up nothing. */
 const earlyFiles: Plugin = {
   name: 'early-files',
   apply: 'build',
@@ -93,7 +93,7 @@ const earlyFiles: Plugin = {
     order: 'post',
     handler(_html, { bundle }) {
       const things = new Set(globSync('src/things/*.bin').map((f) => f.split('/').pop()!));
-      const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => things.has(n) || /^[1345]\.bin$/.test(n))).map((f) => f.fileName).sort();
+      const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => things.has(n) || n === 'plaza.bin')).map((f) => f.fileName).sort();
       // Asked for by the page itself and picked up in shapes.ts. Safari does not find what a preload link has fetched, and fetches it again.
       const children = `window.fetch&&(window.early={},${JSON.stringify(names.map((name) => `/${name}`))}.forEach(function(f){early[f]=fetch(f,{priority:'low'}).catch(function(){})}))`;
       return [{ tag: 'script', children, injectTo: 'body' as const }];

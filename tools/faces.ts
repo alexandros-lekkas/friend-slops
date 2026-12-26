@@ -2,6 +2,7 @@
  * Quick portraits of everyone for public/art/face-*.webp. The keyart climb replaces them with rendered ones.
  * `make('plaza3')` is a person in the clothes of the plaza: node tools/who.mjs writes those to public/art/who-*.webp.
  */
+import { personNumber } from '../src/people';
 import * as THREE from 'three';
 import { LOCK } from '../src/render/locks';
 import { Person, bodiesReady, makeBody } from '../src/render/person';
@@ -36,7 +37,7 @@ const make = async (key: string): Promise<string> => {
   const killer = !cast && Number.isNaN(Number(key));
   const person = new Person(makeBody(key, 0.014), killer);
   while (!bodiesReady()) await new Promise((done) => setTimeout(done, 30));
-  const p = { id: 1, role: killer ? 'killer' : 'survivor', look: cast ? Number(key.at(-1)) : Number(key), status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: cast ? 0.24 : 0.12, aim: cast ? 0.24 : -0.1, speed: 0, grounded: true, pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, stamina: 100, hold: 0, ledge: 0, food: 0, snared: 0, hp: 3, emote: 0, tilt: 0 } as unknown as Player;
+  const p = { id: 1, role: killer ? 'killer' : 'survivor', look: personNumber(key), status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: cast ? 0.24 : 0.12, aim: cast ? 0.24 : -0.1, speed: 0, grounded: true, pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, stamina: 100, hold: 0, ledge: 0, food: 0, snared: 0, hp: 3, emote: 0, tilt: 0 } as unknown as Player;
   for (let f = 0; f < 40; f++) person.update(p, 1 / 60, 0.2);
   if (cast) straight(person);
   const scene = new THREE.Scene();

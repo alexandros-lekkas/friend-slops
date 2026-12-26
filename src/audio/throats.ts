@@ -1,12 +1,13 @@
+import { PEOPLE } from '../people';
 /**
  * What people call out while they emote: "hey!", "mm-hm", "brrr". No words, only a throat and a mouth, and everybody has
- * their own: the eight friends by their look, and the killers. A look's sounds are made once somebody wears it.
+ * their own: the friends by their look, and the killers. A look's sounds are made once somebody wears it.
  */
 import type { Recipe } from './bank';
 import { mannerOf } from '../render/manners';
 import { VOWELS, between, blank, clamp01, filter, hiss, level, line, mix, shape, sing, swell, type Rng, type Vowel, type Wave } from './dsp';
 
-interface Voice {
+export interface Voice {
   /** How high they talk, in hertz. */
   pitch: number;
   /** The throat: 1 is a grown man, more is smaller. */
@@ -23,14 +24,7 @@ interface Voice {
   breaks?: boolean;
 }
 export const VOICES: Record<string, Voice> = {
-  0: { pitch: 158, size: 1.06, rough: 0.12, breath: 0.1, slow: 0.86, lively: 1.1 }, // Curls: quick, short of breath
-  1: { pitch: 92, size: 0.86, rough: 0.3, breath: 0.05, slow: 1.2, lively: 0.75 }, // Moustache: from the chest
-  2: { pitch: 252, size: 1.12, rough: 0.55, breath: 0.09, slow: 1.18, lively: 1, shaky: 0.055 }, // Silver hair: old and shaky
-  3: { pitch: 226, size: 1.17, rough: 0.05, breath: 0.05, slow: 1, lively: 1.05 }, // Ponytail: clear, made to carry
-  4: { pitch: 104, size: 0.9, rough: 0.8, breath: 0.12, slow: 1.12, lively: 0.85 }, // Bald, in glasses: hoarse
-  5: { pitch: 121, size: 0.95, rough: 0.35, breath: 0.12, slow: 1.12, lively: 1.3 }, // Red beard: jolly
-  6: { pitch: 325, size: 1.36, rough: 0.06, breath: 0.1, slow: 0.82, lively: 1.35 }, // Black bob: a squeak
-  7: { pitch: 186, size: 1.12, rough: 0.16, breath: 0.12, slow: 0.95, lively: 1.15, breaks: true }, // Beads: a voice that breaks
+  ...Object.fromEntries(PEOPLE.map((p, i) => [i, p.voice])),
   fisherman: { pitch: 61, size: 0.7, rough: 1, breath: 0.1, slow: 1.5, lively: 0.6 },
   clown: { pitch: 236, size: 0.98, rough: 0.35, breath: 0.12, slow: 1.05, lively: 2.1 },
   hermit: { pitch: 82, size: 0.78, rough: 0.9, breath: 0.26, slow: 1.35, lively: 0.7 },
@@ -162,4 +156,4 @@ export const THROATS: Record<string, Recipe> = Object.fromEntries(Object.entries
   say(what, who), { lufs: LEVEL[what], takes: what === 'la' ? 2 : 3, near: 3.5, far: FAR[what] ?? 16, dull: what !== 'hush', make: (rng, k) => make(rng, k, who) },
 ])));
 /** What to ask for before somebody with this look can speak. The killers' come with all their other sounds. */
-export const throatOf = (name: string): string | undefined => /^say-\w+-(\d)$/.exec(name)?.[1];
+export const throatOf = (name: string): string | undefined => /^say-\w+-(\d+)$/.exec(name)?.[1];

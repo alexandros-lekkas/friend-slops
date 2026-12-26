@@ -2,6 +2,7 @@
  * What makes each killer his own. The Fisherman is at home in the sea, the Clown looks like one of you, the Hermit is gone
  * when he stands still among plants, the Junkman squats down and lies there as something you want. Pure logic: game.ts asks here, and `asSeen` is what the others' screens are given.
  */
+import { cleanLook } from '../safe';
 import { flew } from './balloon';
 import { cos, sin } from './exact';
 import { ON_GROUND, REACH, TRICKS, isPart, type Item, type PartKind, type Player, type World } from './game';
@@ -10,7 +11,7 @@ import { CAMP, DECOR, clearLine, dist, landHeight, type Vec2 } from './island';
 import { POSED, Pose, SHAPES } from './move';
 import { absent, waking } from './prowl';
 
-/** `Player.guise`: himself, or the look he wears (0 to 7), or one of these. */
+/** `Player.guise`: himself, or the look he wears, or one of these. */
 export const HIMSELF = -1;
 export const SUNK = 98;
 export const UNSEEN = 99;
@@ -20,7 +21,7 @@ export { POSED };
 export const THINGS = ['fuel can', 'battery', 'propeller', 'bandage'] as const;
 export const posing = (p: { guise?: number }) => (p.guise ?? HIMSELF) >= POSED && p.guise! < POSED + SHAPES;
 /** The friend whose face he has. With two in the same clothes the first one, for the name and for what they wear alike. */
-export const twinOf = (players: readonly Player[], k: Player): Player | undefined => players.find((q) => q.id !== k.id && ((q.look % 8) + 8) % 8 === k.guise);
+export const twinOf = (players: readonly Player[], k: Player): Player | undefined => players.find((q) => q.id !== k.id && cleanLook(q.look) === k.guise);
 
 /** How long a face lasts, and how long until the next one can be put on. */
 export const FACE_TIME = 14;
@@ -278,7 +279,7 @@ export class Gimmick {
     const mute = (q: Player) => Number(q.bot && dist(q, prey) > 25);
     const twin = others.filter((q) => q !== prey).sort((a, b) => mute(b) - mute(a) || dist(b, prey) - dist(a, prey))[0] ?? prey;
     if (!twin) return;
-    p.guise = ((twin.look % 8) + 8) % 8;
+    p.guise = cleanLook(twin.look);
     this.left = FACE_TIME;
     this.stride = 0;
   }

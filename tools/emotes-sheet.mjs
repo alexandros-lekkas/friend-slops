@@ -3,6 +3,7 @@
  *   node tools/emotes.mjs --plates --out DIR   takes the photographs
  *   node tools/emotes-sheet.mjs DIR [OUT]      cuts them and writes public/art/emotes-<who>.webp
  */
+import { LOOK_IDS, PEOPLE } from '../src/people.ts';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,10 +17,11 @@ const ACTS = [
 ];
 const OWN = { fisherman: [1.5, 0.15, 'held'], clown: [1.6, 0.3, 'body'], hermit: [1.0, 0.4, 'held'], junkman: [1.0, 0.3, 'body'] };
 export const PLATES = {};
-for (const who of ['0', '1', '2', '3', '4', '5', '6', '7', ...Object.keys(OWN)]) {
+for (const who of [...LOOK_IDS.map(String), ...Object.keys(OWN)]) {
   // Some go round slower or faster than others, and two dance at half the pace (src/render/manners.ts).
-  const own = { come: { 0: 0.45, 4: 0.75, 6: 0.45, 7: 0.75 }, dance: { 4: 0.95, 7: 0.95 } };
-  ACTS.forEach(([name, at, yaw], i) => (PLATES[`${who}-${name}`] = { who, emote: i + 1, at: own[name]?.[who] ?? at, yaw }));
+  const { rounds, counts } = PEOPLE[Number(who)]?.manner ?? {};
+  const own = { come: rounds === 4 ? 0.45 : rounds === 2 ? 0.75 : undefined, dance: counts === 2 ? 0.95 : undefined };
+  ACTS.forEach(([name, at, yaw], i) => (PLATES[`${who}-${name}`] = { who, emote: i + 1, at: own[name] ?? at, yaw }));
   if (OWN[who]) PLATES[`${who}-own`] = { who, emote: 9, at: OWN[who][0], yaw: OWN[who][1] };
 }
 

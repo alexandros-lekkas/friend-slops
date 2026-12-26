@@ -2,6 +2,7 @@
  * What the keys would do for one player right now, on what, and what is missing if they would do nothing. Pure logic, and
  * the only place that knows: signs on things, prompts and thumb buttons all ask here. It follows `act` and `useThings` in game.ts.
  */
+import { cleanLook } from '../safe';
 import { HANDLES, isKnot, knotFor, sidesOf } from './knots';
 import { cryAt, isAsked } from './weight';
 import {
@@ -69,7 +70,7 @@ export interface Offer {
 export const REVIVE = 3.5;
 /** A lie needs a friend within this far. */
 export const EARSHOT = 25;
-const face = (p: Player) => `face-${p.look % 8}`;
+const face = (p: Player) => `face-${cleanLook(p.look)}`;
 const top = (i: Item) => ({ x: i.x, z: i.z, y: i.y + (i.kind === 'totem' ? 1.15 : isPart(i) ? 0.75 : 0.45) });
 const over = (p: Player) => ({ x: p.x, z: p.z, y: p.y + (p.status === 'down' || p.limp > 0 ? 0.75 : heightOf(p) + 0.35) });
 const lies = (p: Player) => (i: Item) => i.holder === ON_GROUND && i.hot <= 0 && i.lost <= 0 && reach(p, i) < REACH;
@@ -116,7 +117,7 @@ function flyOffer(world: World, p: Player): Offer | undefined {
   if (does === 'climb') return { ...base, uses: 'next', text: 'Climb in' };
   // Whose face the Clown wears is as good as here, or its absence would tell who he is.
   const him = world.players.find(masked);
-  const left = seated(world).length < seatsFor(world.players.length) ? world.players.filter((q) => !q.seat && q.role !== 'killer' && (q.status === 'up' || q.status === 'down') && (dist(q, o.at) < 30 || (!!him && q.look % 8 === him.guise && dist(him, o.at) < 30))).map(face) : [];
+  const left = seated(world).length < seatsFor(world.players.length) ? world.players.filter((q) => !q.seat && q.role !== 'killer' && (q.status === 'up' || q.status === 'down') && (dist(q, o.at) < 30 || (!!him && cleanLook(q.look) === him.guise && dist(him, o.at) < 30))).map(face) : [];
   return { ...base, uses: 'next', behind: left.length ? left : undefined, hold: true, share: p.hold / cutTime(world), text: left.length ? 'Hold to fly without them' : 'Hold to fly' };
 }
 

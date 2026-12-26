@@ -1,4 +1,5 @@
 /** Draws the set poses of tools/rig.ts in Chrome. Called by `node tools/rig.mjs pictures`; start it through gpu-turn. */
+import { LOOK_IDS } from '../src/people.ts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -20,7 +21,7 @@ export default async function pictures(bodies, root, opt, args) {
     page.on('console', (m) => m.type() === 'error' && console.log('console', m.text().slice(0, 300)));
     await page.goto(`${url}/tools/rig.html`);
     await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 90000 });
-    for (const key of bodies.length ? bodies : ['0', '1', '2', '3', '4', '5', '6', '7', 'fisherman', 'clown', 'hermit']) {
+    for (const key of bodies.length ? bodies : [...LOOK_IDS.map(String), 'fisherman', 'clown', 'hermit']) {
       const jpg = await page.evaluate(([k, b, o]) => window.draw(k, b, o), [key, args.includes('--bones'), opt('poses', '').split(',').filter(Boolean)]);
       writeFileSync(join(out, `${key}${args.includes('--bones') ? '-bones' : ''}.jpg`), Buffer.from(jpg.split(',')[1], 'base64'));
     }

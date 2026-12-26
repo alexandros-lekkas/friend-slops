@@ -2,6 +2,8 @@
  * Which points of a body hang loose, and how what they hang on swings (hair.ts does the swinging). The worker that unpacks bodies
  * (shapes.worker.ts) hands them to their locks, so nothing here may need three.js.
  */
+import { PEOPLE } from '../people';
+import type { Haircut } from './cast';
 import type { Mould } from './mould';
 
 const { abs, max, min, sqrt } = Math;
@@ -84,15 +86,20 @@ export const STYLES: Record<string, [head?: Hang, chest?: Hang]> = {
 };
 
 /** The cast (cast.ts): what a head and what clothes let hang, by the file each is baked in. */
-Object.assign(STYLES, {
-  person0: [{ ...CURLS, quick: 13, calm: 0.16, far: 0.14, bounce: 1.6, up: 0.5, in: 0.3, loose: (_x, y, z, _r, kind) => (kind === HAIR ? 0.6 * max(step(1.52, 1.72, y), step(0.02, -0.16, z)) : 0) }],
+const HAIR_MOTION: Partial<Record<Haircut, Hang>> = {
+  curls: { ...CURLS, quick: 13, calm: 0.16, far: 0.14, bounce: 1.6, up: 0.5, in: 0.3, loose: (_x, y, z, _r, kind) => (kind === HAIR ? 0.6 * max(step(1.52, 1.72, y), step(0.02, -0.16, z)) : 0) },
   // Only the tip of the quiff.
-  person1: [{ ...CURLS, quick: 16, calm: 0.25, far: 0.06, loose: (_x, y, _z, _r, kind) => (kind === HAIR ? 0.7 * step(1.61, 1.72, y) : 0) }],
-  person2: [{ ...CURLS, quick: 12, calm: 0.17, far: 0.12, in: 0.4, loose: (x, y, z, _r, kind) => (kind === HAIR ? 0.6 * step(1.42, 1.2, y) * max(step(0.05, -0.08, z), step(0.22, 0.3, abs(x))) : 0) }],
-  person3: [{ ...CURLS, quick: 9.5, calm: 0.15, kick: 2, bounce: 2.4, sway: 2, far: 0.36, long: 0.5, hinge: 0.42, in: 0.3, flare: 0.3, loose: (_x, y, z, _r, kind) => (kind === HAIR ? step(-0.19, -0.33, z) * (0.3 + 0.7 * step(1.55, 1.12, y)) : 0) }],
-  person5: [{ ...CURLS, quick: 15, calm: 0.22, far: 0.05, loose: (_x, y, z, _r, kind) => (kind === HAIR ? 0.6 * max(step(1.6, 1.7, y), step(1.1, 1.03, y) * step(0.1, 0.17, z)) : 0) }],
-  person6: [{ ...CURLS, quick: 12, calm: 0.17, far: 0.13, sway: 1.5, in: 0.25, loose: (_x, y, _z, _r, kind) => (kind === HAIR ? 0.8 * step(1.36, 1.15, y) : 0) }],
-  person7: [{ ...CURLS, quick: 11, calm: 0.15, far: 0.2, bounce: 2, sway: 1.6, in: 0.2, loose: (_x, y, _z, _r, kind) => (kind === HAIR || kind === METAL ? 0.85 * step(1.48, 1.2, y) : 0) }],
+  quiff: { ...CURLS, quick: 16, calm: 0.25, far: 0.06, loose: (_x, y, _z, _r, kind) => (kind === HAIR ? 0.7 * step(1.61, 1.72, y) : 0) },
+  silver: { ...CURLS, quick: 12, calm: 0.17, far: 0.12, in: 0.4, loose: (x, y, z, _r, kind) => (kind === HAIR ? 0.6 * step(1.42, 1.2, y) * max(step(0.05, -0.08, z), step(0.22, 0.3, abs(x))) : 0) },
+  pony: { ...CURLS, quick: 9.5, calm: 0.15, kick: 2, bounce: 2.4, sway: 2, far: 0.36, long: 0.5, hinge: 0.42, in: 0.3, flare: 0.3, loose: (_x, y, z, _r, kind) => (kind === HAIR ? step(-0.19, -0.33, z) * (0.3 + 0.7 * step(1.55, 1.12, y)) : 0) },
+  brush: { ...CURLS, quick: 15, calm: 0.22, far: 0.05, loose: (_x, y, z, _r, kind) => (kind === HAIR ? 0.6 * max(step(1.6, 1.7, y), step(1.1, 1.03, y) * step(0.1, 0.17, z)) : 0) },
+  bob: { ...CURLS, quick: 12, calm: 0.17, far: 0.13, sway: 1.5, in: 0.25, loose: (_x, y, _z, _r, kind) => (kind === HAIR ? 0.8 * step(1.36, 1.15, y) : 0) },
+  locs: { ...CURLS, quick: 11, calm: 0.15, far: 0.2, bounce: 2, sway: 1.6, in: 0.2, loose: (_x, y, _z, _r, kind) => (kind === HAIR || kind === METAL ? 0.85 * step(1.48, 1.2, y) : 0) },
+  messy: { ...CURLS, quick: 14, calm: 0.18, far: 0.09, loose: (_x, y, _z, _r, kind) => kind === HAIR ? step(1.48, 1.68, y) : 0 },
+  waves: { ...CURLS, quick: 10, calm: 0.18, far: 0.13, long: 0.54, hinge: 0.18, sway: 1.5, loose: (_x, y, _z, _r, kind) => kind === HAIR ? step(1.33, 1.01, y) : 0 },
+};
+PEOPLE.forEach(({ hair }, i) => { STYLES[`person${i}`] = [HAIR_MOTION[hair]]; });
+Object.assign(STYLES, {
   // The strings of the hood.
   plaza: [undefined, { ...STRING, quick: 12, calm: 0.22, far: 0.07, loose: (_x, y, z, _r, kind) => (kind === LEATHER || kind === METAL ? step(1.0, 0.87, y) * step(0.08, 0.13, z) : 0) }],
 } satisfies Record<string, [head?: Hang, chest?: Hang]>);
@@ -132,7 +139,7 @@ function skinOf(m: Mould): (x: number, y: number, z: number) => number {
 export function hang(key: string, m: Mould): void {
   const [bone, much, at, color] = [m.skinIndex, m.skinWeight, m.position, m.color];
   if (!bone || !much) return;
-  const styles = STYLES[key] ?? [];
+  const styles = stylesOf(key);
   const toSkin = skinOf(m);
   const has = [0, 0];
   const take = [0, 0];

@@ -1,6 +1,6 @@
 /**
  * Sculpts everybody and saves them in src/people, a small file each. Run it after changing outfits.ts, arms.ts, mould.ts or sculpt.ts:
- *   npm run people [-- 0 clown ...]     DRAFT=1 is quicker and rougher
+ *   npm run people [-- --cast | person0 island ...]     DRAFT=1 is quicker and rougher
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -37,11 +37,11 @@ if (one) {
   writeFileSync(`src/people/${one}.bin`, file);
   console.log(one.padEnd(10), Object.entries(made).filter(([, m]) => m).map(([n, m]) => `${n} ${(m.index.length / 3000).toFixed(1)}k`).join(', '), `${Math.round(file.length / 1024)} KB`);
 } else {
-  const { KILLERS, LOOKS } = await server.ssrLoadModule('/src/render/outfits.ts');
+  const { KILLERS } = await server.ssrLoadModule('/src/render/outfits.ts');
   const { BAKED } = await server.ssrLoadModule('/src/render/cast.ts');
   mkdirSync('src/people', { recursive: true });
   // A killer without parts comes from Blender (tools/blender/killers), not from here.
-  const todo = args.length ? args : [...Object.keys(KILLERS).filter((k) => KILLERS[k]().parts.length), ...Array.from({ length: LOOKS }, (_, i) => String(i)), ...BAKED];
+  const todo = args[0] === '--cast' ? [...BAKED] : args.length ? args : [...Object.keys(KILLERS).filter((k) => KILLERS[k]().parts.length), ...BAKED];
   await Promise.all(Array.from({ length: Math.min(8, availableParallelism()) }, async () => {
     for (let who = todo.shift(); who; who = todo.shift()) {
       await new Promise((done) => spawn(process.execPath, ['tools/people.mjs', '--one', who], { stdio: 'inherit' }).on('exit', (code) => { if (code) process.exitCode = 1; done(); }));

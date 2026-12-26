@@ -1,4 +1,5 @@
 /** Everybody's finished shapes and materials, loaded from the files tools/people.mjs makes. */
+import { cleanLook } from '../safe';
 import * as THREE from 'three';
 import type { KillerLook } from '../sim/game';
 import { clothesOf } from './clothes';
@@ -11,7 +12,7 @@ import { LEVEL, quality } from './quality';
 import { skinned } from './skin';
 import { slim } from './thrift';
 
-const FILES = import.meta.glob<string>('../people/*.bin', { query: '?url', import: 'default', eager: true });
+const FILES = import.meta.glob<string>('../people/[a-z]*.bin', { query: '?url', import: 'default', eager: true });
 
 export interface Body {
   key: string;
@@ -50,6 +51,8 @@ export function untie(g: THREE.BufferGeometry, loose: boolean): void {
   if (now !== to) g.setAttribute('skinIndex', to);
 }
 
+// dress copies the arrays. Unpack each outfit just once, even when the whole plaza arrives together.
+const clothes = new Map<string, Promise<Mould>>();
 const made = new Map<string, Body>();
 let waiting = 0;
 
@@ -62,6 +65,8 @@ function fill(g: THREE.BufferGeometry, m: Mould): void {
 }
 
 export function makeBody(key: string, _fine?: number, later = false): Body {
+  // Model tools also accept bare look numbers. Use the same outfit as a match.
+  if (/^\d+$/.test(key)) key = wearing('island', Number(key));
   const old = made.get(key);
   if (old) return old;
   const outfit = outfitFor(key);
@@ -80,7 +85,8 @@ export function makeBody(key: string, _fine?: number, later = false): Body {
   waiting++;
   const file = (name: string) => shapes('moulds', FILES[`../people/${name}.bin`], later, LOOSE && !outfit.hook ? name : undefined);
   const cast = filesOf(key);
-  const shaped = cast ? Promise.all([file(cast.clothes), file(cast.head)]).then(([a, b]): typeof a => ({ body: dress(a.body, b.body, cast.who) })) : file(key);
+  if (cast && !clothes.has(cast.clothes)) clothes.set(cast.clothes, file(cast.clothes).then((m) => m.body));
+  const shaped = cast ? Promise.all([clothes.get(cast.clothes)!, file(cast.head)]).then(([a, b]): typeof b => ({ body: dress(a, b.body, cast.who) })) : file(key);
   void Promise.all([shaped, painted]).then(([m]) => {
     fill(body.geometry, m.body);
     slim(body.geometry);
@@ -114,4 +120,4 @@ export function sculptAhead(first: readonly string[] = []): void {
   setTimeout(next, 300);
 }
 /** Who plays on the island, as makeBody wants them: people in their holiday clothes, or the killer. */
-export const lookKey = (p: { role: string; look: number }, killer: KillerLook) => (p.role === 'killer' ? killer : wearing('island', p.look));
+export const lookKey = (p: { role: string; look: number }, killer: KillerLook) => (p.role === 'killer' ? killer : wearing('island', cleanLook(p.look)));

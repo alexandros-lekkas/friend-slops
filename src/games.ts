@@ -2,7 +2,7 @@
 import './games.css';
 import { cleanCode } from './net/lobby';
 import { watchRooms, type OpenRoom } from './net/open';
-import { nth, plain } from './safe';
+import { cleanLook, plain } from './safe';
 import { fit, whoPicture } from './screens';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -23,7 +23,7 @@ export function readable(rooms: unknown): OpenRoom[] {
     if (!r || typeof r.code !== 'string' || r.code.length !== 5) continue;
     const code = cleanCode(r.code), most = whole(r.most, 8), people = whole(r.people, 8);
     if (code.length !== 5 || found.has(code) || !people || !most) continue;
-    found.set(code, { code, host: plain(r.host, 14) || 'Tourist', look: nth(r.look, 8), people, most, playing: r.playing === true });
+    found.set(code, { code, host: plain(r.host, 14) || 'Tourist', look: cleanLook(r.look), people, most, playing: r.playing === true });
   }
   return [...found.values()];
 }

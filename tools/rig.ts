@@ -2,6 +2,7 @@
  * How well skin follows bones: stretch, limb length, and parts sinking into each other, for every body in every move.
  * `check` runs without a browser (tools/rig.mjs). In a browser (tools/rig.html) it draws set poses, with bones on top if asked.
  */
+import { LOOK_IDS } from '../src/people';
 import * as THREE from 'three';
 import { Person, bodiesReady, makeBody } from '../src/render/person';
 import { Motion } from '../src/render/motion';
@@ -10,8 +11,8 @@ import { MOVES, cast } from './reel';
 
 type Move = (typeof MOVES)[string];
 interface Inner { mesh: THREE.SkinnedMesh; weapon?: THREE.Mesh; rest: THREE.Vector3[]; hands: THREE.Vector3[]; size: number; f: { hand: number[]; shoulder: number[]; waist: number; neck: number } }
-export const BODIES = ['0', '1', '2', '3', '4', '5', '6', '7', 'fisherman', 'clown', 'hermit'];
-const KILLERS = BODIES.slice(8);
+export const BODIES = [...LOOK_IDS.map(String), 'fisherman', 'clown', 'hermit'];
+const KILLERS = BODIES.slice(LOOK_IDS.length);
 const DT = 1 / 60;
 const { min, max, hypot, abs } = Math;
 

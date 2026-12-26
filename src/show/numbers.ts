@@ -1,4 +1,5 @@
 /** One fact per player, picked by the host and shown on the crew board. */
+import { cleanLook } from '../safe';
 import type { World } from '../sim/game';
 import type { Show } from '../sim/show';
 import type { Candidate } from './awards';
@@ -52,7 +53,7 @@ export function drawNumbers(show: Pick<Show, 'numbers'> | undefined, world: Worl
   world.players.forEach((p, i) => {
     if (featured && !featured.includes(i)) return;
     const row = make('li', p.role, '');
-    const face = Object.assign(document.createElement('img'), { src: '/art/face-' + (p.role === 'killer' ? world.killerLook : p.look % 8) + '.webp', alt: '', loading: 'lazy', width: 40, height: 40 });
+    const face = Object.assign(document.createElement('img'), { src: '/art/face-' + (p.role === 'killer' ? world.killerLook : cleanLook(p.look)) + '.webp', alt: '', loading: 'lazy', width: 40, height: 40 });
     const name = make('b', i === me ? 'me' : '', i === me ? 'You' : p.name);
     name.title = p.name;
     const role = p.role === 'killer' ? 'Killer' : p.role === 'traitor' ? 'Traitor' : p.status === 'escaped' ? p.seat ? 'Balloon' : 'Escaped' : 'Left behind';

@@ -1,4 +1,6 @@
 /** What the survivors' chapters share: a friend, a killer who does as he is told, and hands that lay things ready. */
+import { cleanLook } from '../../safe';
+import { LOOK_IDS } from '../../people';
 import { GONE, IN_BOAT, ON_GROUND, idleInput, isFood, isPart, type Game, type Input, type Item, type Player, type Seat } from '../game';
 import { CAMP, HIDING_SPOTS, clearLine, dist, floorAt, landHeight, pierPoint, sizeFor, type Vec2 } from '../island';
 import { Body, angleTo } from '../botbody';
@@ -13,7 +15,7 @@ export type Spot = Vec2 & { y: number };
 /** You, a friend, whoever else is needed, and the killer last. */
 export const crewSeats = (thief: boolean) => (me: Seat): Seat[] => {
   const names = ['Linda', 'Kevin', 'Gary'].filter((n) => n !== me.name);
-  const looks = [0, 1, 2, 3, 4, 5, 6, 7].filter((l) => l !== me.look % 8);
+  const looks = LOOK_IDS.filter((l) => l !== cleanLook(me.look));
   return [
     { ...me, bot: false, wants: 'survivor' },
     { name: names[0], bot: true, look: looks[0], wants: 'survivor' },

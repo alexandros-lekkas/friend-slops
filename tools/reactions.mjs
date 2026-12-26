@@ -2,6 +2,7 @@
  * The faces that pop up (src/react.ts), from the real game. node tools/reactions.mjs [--out dir] [--dist dir] [--what hurt,joy] [--looks 0,1] [--phone] [--quality low]
  * Gives sheet.jpg: a row for each moment, from left to right through its second. --one: every person at the height of one moment.
  */
+import { LOOK_IDS } from '../src/people.ts';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -29,15 +30,16 @@ try {
   await press('#practice');
   await press('[data-role=survivor]');
   await page.waitForFunction(() => window.game().session?.world.phase === 'play' && document.getElementById('card').hidden, null, { timeout: 120000 });
-  await page.evaluate(async () => {
+  await page.evaluate(async (ids) => {
     const g = window.game();
     g.studio.still = true;
-    await g.portrait.begin(['0', '1', '2', '3', '4', '5', '6', '7']);
+    await g.portrait.begin(ids.map((i) => `island${i}`));
     const real = g.portrait.update.bind(g.portrait);
     g.portrait.updateReal = real;
     g.portrait.update = () => undefined;
     let [age, shown, clock] = [0, undefined, 50];
-    window.act = async (what, look, to) => {
+    window.act = async (what, id, to) => {
+      const look = `island${id}`;
       if (shown?.what !== what || shown.look !== look || to < age) { real(undefined, '', true, 0.016, clock); shown = { what, look, who: 0, at: clock }; age = 0; }
       const draw = g.portrait.draw;
       // Acted at the speed of a match, drawn only at the end.
@@ -49,10 +51,10 @@ try {
       while (g.portrait.waits) await new Promise((d) => setTimeout(d, 4));
       await new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
     };
-  });
+  }, LOOK_IDS);
   await page.addStyleTag({ content: '#react, #react * { animation: none !important; } #hud > :not(#react) { visibility: hidden !important; } body > :not(#view):not(#hud) { visibility: hidden !important; }' });
   const ages = { hurt: [0.03, 0.14, 0.3, 0.6, 1.1], terror: [0.05, 0.18, 0.4, 0.8, 1.2], tempted: [0.15, 0.7, 1.2, 1.7, 2.3] };
-  const looks = opt('looks', '0,1,2,3,4,5,6,7').split(',');
+  const looks = opt('looks', LOOK_IDS.join(',')).split(',');
   const whats = opt('what', 'hurt,terror,felled,saved,lost,joy,betrayed,tempted,left,phew').split(',');
   const shoot = async (name) => {
     const b = await page.locator('#react').boundingBox();
@@ -68,7 +70,7 @@ try {
     files.push(join(bits, f));
   }
   // What it costs, played as in a match: the whole drawing, its render and its reading back, and the match's own frame beside it.
-  console.log(JSON.stringify(await page.evaluate(async () => {
+  console.log(JSON.stringify(await page.evaluate(async (ids) => {
     const g = window.game();
     const { renderer } = g.view;
     const [all, render, read, plain, beside] = [[], [], [], [], []];
@@ -76,18 +78,18 @@ try {
     let mine = false;
     const timed = (f, list) => function (...a) { if (!mine) return f.apply(renderer, a); const t = performance.now(); const x = f.apply(renderer, a); list.push(performance.now() - t); return x; };
     renderer.render = timed(r, render);
-    const { face } = g.portrait.busts.get('0');
+    const { face } = g.portrait.busts.get('island0');
     const [look, shape] = [face.show, []];
     face.show = function (l) { const t = performance.now(); look.call(this, l); shape.push(performance.now() - t); };
     renderer.readRenderTargetPixelsAsync = timed(p, read);
-    const shown = { what: 'terror', look: '0', who: 0, at: 0 };
+    const shown = { what: 'terror', look: 'island0', who: 0, at: 0 };
     let clock = 0;
     for (let n = 0; n < 240; n++) {
       await new Promise((d) => requestAnimationFrame(d));
       const on = n % 80 >= 40;
       clock += 1 / 30;
       const t = performance.now();
-      if (on) { mine = true; shown.at = clock - ((n % 40) / 30); g.portrait.last = -1; g.portrait.updateReal(shown, '0', true, 1 / 30, clock); mine = false; all.push(performance.now() - t); }
+      if (on) { mine = true; shown.at = clock - ((n % 40) / 30); g.portrait.last = -1; g.portrait.updateReal(shown, 'island0', true, 1 / 30, clock); mine = false; all.push(performance.now() - t); }
       const b = performance.now();
       renderer.info.render && r.call(renderer, g.view.scene, g.view.camera);
       (on ? beside : plain).push(performance.now() - b);

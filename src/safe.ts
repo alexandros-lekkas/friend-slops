@@ -1,3 +1,4 @@
+import { LOOKS } from './people';
 /** Words from somewhere else: another browser, the address, a store. Everything that puts them on the page or takes them in uses this. */
 
 /** For words inside markup, also inside an attribute. Where there is no markup, `textContent` needs nothing. */
@@ -18,5 +19,9 @@ export const nth = (v: unknown, of: number): number => {
   return Number.isFinite(n) ? ((n % of) + of) % of : 0;
 };
 
-/** Older clients add multiples of eight for a badge. Keep only the character. */
-export const cleanLook = (value: unknown): number => nth(value, 8);
+/** Current IDs take precedence. Older clients packed a badge above the low three bits. */
+const BADGE_STRIDE = 1 << 3;
+export const cleanLook = (value: unknown): number => {
+  const n = Math.trunc(Number(value));
+  return n >= 0 && n < LOOKS ? n : nth(n, BADGE_STRIDE);
+};

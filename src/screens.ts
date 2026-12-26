@@ -1,4 +1,5 @@
 /** The screens around a match: name signs over the live scene, the room, pause and results. */
+import { cleanLook } from './safe';
 import { pictureHeight } from './glass';
 import { mark } from './still';
 import type { Member } from './net/lobby';
@@ -10,13 +11,13 @@ import { MAX_PLAYERS } from './sim/game';
 import { icon } from './ui';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-export const LOOKS = 8;
+export { LOOKS } from './people';
 /** A match never has fewer people than this; computer players fill the rest. */
 export const SEATS = 5;
 
-export const facePicture = (key: string | number) => Object.assign(document.createElement('img'), { src: `/art/face-${typeof key === 'number' ? key % 8 : key}.webp`, alt: '', width: 144, height: 144, decoding: 'async' });
+export const facePicture = (key: string | number) => Object.assign(document.createElement('img'), { src: `/art/face-${typeof key === 'number' ? cleanLook(key) : key}.webp`, alt: '', width: 144, height: 144, decoding: 'async' });
 /** The same person in the clothes of the plaza. */
-export const whoPicture = (look: number) => Object.assign(facePicture(look), { src: `/art/who-${look % 8}.webp` });
+export const whoPicture = (look: number) => Object.assign(facePicture(look), { src: `/art/who-${cleanLook(look)}.webp` });
 
 /** On a guest's post, where the host has Start: whom all wait for. */
 export function fillWhom(host?: Member): void {
@@ -243,7 +244,7 @@ export function fillRoom(list: Member[], me: number, faces: readonly (KillerLook
   const mine = $('self').querySelector('label')!;
   wearFace(mine, face(me));
   // In a crowd the sign may move aside. Keep a likeness beside the name.
-  if (list.length >= 5 && list[me]) mine.style.setProperty('--portrait', `url(/art/face-${list[me].look % LOOKS}.webp)`);
+  if (list.length >= 5 && list[me]) mine.style.setProperty('--portrait', `url(/art/face-${cleanLook(list[me].look)}.webp)`);
   const rows = [...$('members').children] as HTMLElement[];
   list.forEach((m, i) => {
     // A sign that hangs already stays, whatever is written on it now.

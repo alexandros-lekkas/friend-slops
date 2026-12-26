@@ -3,7 +3,7 @@
 const CACHE = `hungry-totem-${'BUILD'}`;
 const FILES = ['/'];
 // The photograph behind the menu. There are many, and a device shows one: only that one is kept.
-const PHOTO = /^\/art\/home-[a-z]+-\d\.webp$/;
+const PHOTO = /^\/art\/home-[a-z]+-\d+\.webp$/;
 const pathOf = (request) => new URL(request.url).pathname;
 async function keepPhoto(path, file) {
   const cache = await caches.open(CACHE);
@@ -35,14 +35,14 @@ self.addEventListener('message', (e) => {
   const path = e.data?.photo;
   if (PHOTO.test(path)) e.waitUntil(fetch(path, { cache: 'only-if-cached', mode: 'same-origin' }).then((file) => file.ok && keepPhoto(path, file)).catch(() => undefined));
   // Everybody has their own pictures on the wheel of emotes. Kept are those of who you are, and of the killer you were last.
-  const kind = /^\/art\/emotes-(\d|[a-z]+)\.webp$/.exec(e.data?.keep)?.[1];
+  const kind = /^\/art\/emotes-(\d+|[a-z]+)\.webp$/.exec(e.data?.keep)?.[1];
   if (!kind) return;
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     if (!await cache.match(e.data.keep)) await cache.add(e.data.keep);
     for (const { url } of await cache.keys()) {
-      const other = /\/art\/emotes-(\d|[a-z]+)\.webp$/.exec(url)?.[1];
-      if (other && other !== kind && (other.length > 1) === (kind.length > 1)) await cache.delete(url);
+      const other = /\/art\/emotes-(\d+|[a-z]+)\.webp$/.exec(url)?.[1];
+      if (other && other !== kind && /^\d+$/.test(other) === /^\d+$/.test(kind)) await cache.delete(url);
     }
   })().catch(() => undefined));
 });

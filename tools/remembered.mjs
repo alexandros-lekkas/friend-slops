@@ -1,5 +1,6 @@
 // Changes everything on the settings board, then the view, the look, the voice and a silenced friend, loads the page again and looks whether it all came back.
 //   node tools/remembered.mjs <unpacked build> [chrome|webkit|firefox]
+import { LOOK_IDS } from '../src/people.ts';
 import { createRequire } from 'node:module';
 import { serve } from './serve.mjs';
 const [dist, kind = 'chrome'] = process.argv.slice(2);
@@ -79,7 +80,7 @@ say(await p.evaluate(() => window.game().voice.silencedNames.has('Todd')), 'whoe
 // Broken or very old notes.
 for (const junk of ['null', '7', '{"a', '[1]', '\u0000', '-3']) {
   const q = await open(`for (const k of ${JSON.stringify(['name', 'look', 'practised', 'taught', 'nights', 'settings', 'voice', 'silenced', 'quality2', 'learned', 'signs', 'told', 'took', 'lock', 'worn', 'wholeShut', 'wholeLast', 'ended', 'rooms'])}) localStorage.setItem(k, ${JSON.stringify(junk)});`);
-  await up(q).then(() => q.waitForTimeout(150)).then(() => q.evaluate(() => /^[0-7]$/.test(localStorage.getItem('look')) && !document.querySelector('#menu').hidden)).then((ok) => say(ok, 'starts with every note being ' + JSON.stringify(junk)), (e) => say(false, 'does not start with ' + JSON.stringify(junk), String(e).slice(0, 200)));
+  await up(q).then(() => q.waitForTimeout(150)).then(() => q.evaluate((ids) => ids.includes(localStorage.getItem('look')) && !document.querySelector('#menu').hidden, LOOK_IDS.map(String))).then((ok) => say(ok, 'starts with every note being ' + JSON.stringify(junk)), (e) => say(false, 'does not start with ' + JSON.stringify(junk), String(e).slice(0, 200)));
   await q.context().close();
 }
 await b.close();

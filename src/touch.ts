@@ -2,6 +2,7 @@
  * The left thumb walks inside the ring and runs beyond it. The right thumb looks around
  * and has one big button that turns into whatever can be done now.
  */
+import { cleanLook } from './safe';
 import { hide, mark, stayed } from './still';
 import './touch.css';
 import { act, pictured } from './acts';
@@ -597,7 +598,7 @@ export class Touch {
     }
     if (!free) return undefined;
     const ear = listener(world.players, p);
-    if (ear) return { key: 'KeyE', picture: `${icon(`face-${ear.look % 8}`)}<em>${icon('no heart')}</em>`, name: 'Confess', tone: 'dark', hold: true, share: p.hold / CONFESS_TIME };
+    if (ear) return { key: 'KeyE', picture: `${icon(`face-${cleanLook(ear.look)}`)}<em>${icon('no heart')}</em>`, name: 'Confess', tone: 'dark', hold: true, share: p.hold / CONFESS_TIME };
     if (p.carry >= 0) return { ...plain('KeyG', 'drop', 'Drop'), lesson: 'drop', word: 'Drop', picture: `${portrait(world.items[p.carry].kind)}<em>${icon('down')}</em>` };
     const near = radiusOf(p) + 0.6;
     const [x, z] = [p.x + Math.sin(p.aim) * 1.05, p.z + Math.cos(p.aim) * 1.05];

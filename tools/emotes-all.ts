@@ -25,13 +25,13 @@ export interface Sheet { who: string[]; emote: number; times: number[]; secs: nu
 const body = (key: string): Person => {
   let one = people.get(key);
   if (!one) {
-    people.set(key, (one = new Person(makeBody(key.length > 1 ? key : lookKey({ role: 'survivor', look: Number(key) }, 'clown')), key.length > 1)));
+    people.set(key, (one = new Person(makeBody(Number.isNaN(Number(key)) ? key : lookKey({ role: 'survivor', look: Number(key) }, 'clown')), Number.isNaN(Number(key)))));
     scene.add(one.root);
   }
   return one;
 };
 const stander = (key: string, yaw: number, lantern: boolean) => ({
-  id: 1, role: key.length > 1 ? 'killer' : 'survivor', look: Number(key) || 0, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw, aim: yaw, speed: 0, grounded: true, pose: 0, poseTime: 0, limp: 0,
+  id: 1, role: Number.isNaN(Number(key)) ? 'killer' : 'survivor', look: Number(key) || 0, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw, aim: yaw, speed: 0, grounded: true, pose: 0, poseTime: 0, limp: 0,
   q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, stamina: 100, hold: 0, ledge: 0, food: 0, lantern, snared: 0, hp: 3, emote: 0, tilt: 0,
 }) as unknown as Player;
 
@@ -60,10 +60,10 @@ Object.assign(window, {
     for (const [row, key] of who.entries()) {
       people.forEach((q) => (q.root.visible = false));
       const person = body(key);
-      const p = stander(key, s.turn ?? 0, !!s.lantern && key.length < 2);
+      const p = stander(key, s.turn ?? 0, !!s.lantern && !Number.isNaN(Number(key)));
       p.aim = p.yaw + (s.aim ?? 0);
       p.tilt = s.tilt ?? 0;
-      look(s.view, key.length > 1, wide, tall);
+      look(s.view, Number.isNaN(Number(key)), wide, tall);
       const world = { players: [p] } as unknown as World;
       let t = -1.2;
       const tick = (dt: number) => {

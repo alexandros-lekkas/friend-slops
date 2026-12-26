@@ -1,4 +1,5 @@
 /** Powder kegs, heard (sim/powder.ts): a hiss that climbs until everybody knows it is time, the blast, and the same blast rolling over the hills. */
+import { cleanLook } from '../safe';
 import type { GameEvent, Player, World } from '../sim/game';
 import { dist } from '../sim/island';
 import { BURN, burning } from '../sim/powder';
@@ -45,7 +46,7 @@ export class KegSound {
       if (p.pose !== Pose.fly) { this.flying.delete(p.id); continue; }
       if (this.flying.has(p.id)) continue;
       this.flying.add(p.id);
-      mix.play('wail', { at: p, wait: 0.25, rate: 1.25 + (p.look % 8) * 0.04 });
+      mix.play('wail', { at: p, wait: 0.25, rate: 1.25 + cleanLook(p.look) * 0.04 });
     }
   }
 

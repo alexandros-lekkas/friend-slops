@@ -5,6 +5,7 @@
  *   ?only=3&near     one of them from the front, as large as in the reference pictures
  *   ?pose=run        any of the poses below, or `rest`: as sculpted, to measure against the pictures
  */
+import { LOOK_IDS } from '../src/people';
 import * as THREE from 'three';
 import { bodiesReady, lookKey, makeBody } from '../src/render/bodies';
 import { Person } from '../src/render/person';
@@ -30,7 +31,7 @@ async function sheet(): Promise<void> {
   const cam = new THREE.PerspectiveCamera(24, 1800 / 1150, 0.1, 100);
   const isKiller = (k: string) => Number.isNaN(Number(k));
   const near = q.has('near');
-  const names = near ? [only!] : only ? [only, only, only] : ['0', '1', '2', '3', '4', '5', '6', '7', 'fisherman', 'clown', 'hermit'];
+  const names = near ? [only!] : only ? [only, only, only] : [...LOOK_IDS.map(String), 'fisherman', 'clown', 'hermit'];
   const people = names.map((k, i) => {
     const killer = isKiller(k);
     const turn = only ? [0, 1.35, Math.PI][i] : Number(q.get('turn') ?? 0);

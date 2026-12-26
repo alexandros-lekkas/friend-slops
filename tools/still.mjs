@@ -1,11 +1,12 @@
 /**
  * The photographs behind the home screen, taken of the live scene itself: `node tools/still.mjs` after `npx vite build`.
- * One for each person you can be, each in the four shapes that index.html asks for. Run it again whenever the home scene, a body,
+ * One for each person you can be, each in four window shapes. Run it again whenever the home scene, a body,
  * the totem, the light or the sky has changed. `--check` takes a few and says how far they are from the ones in public/art.
  * `--dist <folder>`: a build somewhere else. Needs Chrome, a graphics card, Playwright and cwebp.
  */
+import { LOOK_IDS } from '../src/people.ts';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,7 +21,7 @@ const ART = new URL('../public/art/', import.meta.url).pathname;
 const SHOTS = [
   ['wide', [1920, 873], 1.5, 80, ''], ['plain', [1440, 655], 1, 80, '&quality=low'], ['tall', [540, 1170], 1.5, 80, 'phone'],
 ];
-const looks = check ? [0, 5] : [0, 1, 2, 3, 4, 5, 6, 7];
+const looks = check ? [0, 5] : LOOK_IDS;
 const url = await serve(dist);
 const work = mkdtempSync(join(tmpdir(), 'still-'));
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--ignore-gpu-blocklist', '--mute-audio', '--use-angle=vulkan', '--enable-features=Vulkan'] });
@@ -33,10 +34,9 @@ async function shape([name, [width, height], sharp, quality, how]) {
     const page = await context.newPage();
     page.on('pageerror', (e) => { console.error('page error', e.message); process.exitCode = 1; });
     await page.addInitScript((n) => { localStorage.setItem('look', String(n)); }, look);
-    // `hold`: stage.ts stops at the first moment.
     await page.goto(`${url}/?test&hold${phone ? '' : how}`);
     await page.addStyleTag({ content: 'body > :not(canvas#view) { visibility: hidden !important; } body *:not(canvas#view) { visibility: hidden !important; } canvas#view { visibility: visible !important; }' });
-    await page.waitForFunction(() => document.body.dataset.stage === 'menu', null, { timeout: 60000 });
+    await page.waitForFunction(() => document.body.dataset.stage === 'menu' && window.game().stage.plaza?.bodies[0]?.actor.ready, null, { timeout: 60000 });
     await page.waitForTimeout(150);
     const png = join(work, `${name}-${look}.png`);
     await page.screenshot({ path: png });
@@ -58,14 +58,6 @@ async function shape([name, [width, height], sharp, quality, how]) {
       const small = join(ART, `home-half-${look}.webp`);
       execFileSync('cwebp', ['-quiet', '-m', '6', '-sharp_yuv', '-q', '80', '-resize', '1440', '0', png, '-o', small]);
       sizes.push([`half-${look}`, statSync(small).size]);
-    }
-    // The blur that is there before anything else: in the page itself.
-    if (look === 0 && name !== 'plain') {
-      const tiny = join(work, `${name}-tiny.webp`);
-      execFileSync('cwebp', ['-quiet', '-m', '6', '-q', '40', '-resize', name === 'tall' ? '12' : '28', '0', png, '-o', tiny]);
-      const page = new URL('../index.html', import.meta.url).pathname;
-      const mark = name === 'tall' ? /(#scene \{ background-image: url\(")[^"]+/ : /(#scene \{ background: url\(")[^"]+/;
-      writeFileSync(page, readFileSync(page, 'utf8').replace(mark, `$1data:image/webp;base64,${readFileSync(tiny).toString('base64')}`));
     }
   }
   await context.close();

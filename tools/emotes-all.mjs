@@ -2,6 +2,7 @@
  * Every emote on every body from a friend's 6 m and from your own camera. node tools/emotes-all.mjs --out DIR [--tree OTHER ...]
  * [--only wave,sit] [--views friend,own,side] [--who 0,3] [--lantern] [--fine from,to]
  */
+import { LOOK_IDS } from '../src/people.ts';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -41,7 +42,7 @@ try {
     const [from, to] = opt('fine', `-0.05,${secs + 0.5}`).split(',').map(Number);
     const n = Number(opt('n', 14));
     const times = Array.from({ length: n }, (_, i) => from + ((to - from) * i) / (n - 1));
-    const kinds = [['killers', ['fisherman', 'clown', 'hermit']], ['people', emote === 9 ? [] : opt('who', '0,1,2,3,4,5,6,7').split(',')]];
+    const kinds = [['killers', ['fisherman', 'clown', 'hermit']], ['people', emote === 9 ? [] : opt('who', LOOK_IDS.join(',')).split(',')]];
     for (const view of views) for (const [kind, who] of kinds) {
       if (!who.length || (opt('kind') && opt('kind') !== kind)) continue;
       const data = await page.evaluate((s) => window.sheet(s), { who, emote, times, secs, view, lantern: args.includes('--lantern'), wide: kind === 'killers' ? 190 : 134, tall: 190, aim: 0, tilt: 0, turn: view === 'friend' ? 0.25 : 0 });

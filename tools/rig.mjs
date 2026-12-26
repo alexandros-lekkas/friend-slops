@@ -8,6 +8,7 @@
  * hands and shins sink no deeper than 4 cm into the body, what is held no deeper than 3 cm,
  * and no skin folds over onto itself.
  */
+import { LOOK_IDS } from '../src/people.ts';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -20,7 +21,7 @@ const args = process.argv.slice(2);
 const opt = (name, other) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : other);
 const root = resolve(opt('root', '.'));
 const words = args.filter((a, i) => !a.startsWith('--') && !['--root', '--json', '--moves', '--worst', '--out', '--poses', '--one', '--shots', '--close', '--size'].includes(args[i - 1]));
-const ALL = ['0', '1', '2', '3', '4', '5', '6', '7', 'fisherman', 'clown', 'hermit'];
+const ALL = [...LOOK_IDS.map(String), 'fisherman', 'clown', 'hermit'];
 
 if (args.includes('--one')) {
   // Paint and simpler shapes do not change how anybody moves.

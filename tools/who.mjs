@@ -3,6 +3,7 @@
  * holiday clothes, for the island. Run after a change to src/render/cast.ts, with a dev server running:
  *   node tools/who.mjs [http://localhost:5173] [--out public/art] [--wear island --name face]
  */
+import { LOOK_IDS } from '../src/people.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -23,7 +24,7 @@ await page.waitForTimeout(3000);
 await page.reload();
 await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 40000 });
 const name = opt('name', 'who');
-for (let n = 0; n < 8; n++) {
+for (const n of LOOK_IDS) {
   const file = Buffer.from((await page.evaluate((key) => window.make(key), `${opt('wear', 'plaza')}${n}`)).split(',')[1], 'base64');
   writeFileSync(join(out, `${name}-${n}.webp`), file);
   console.log(`${name}-${n}.webp`, `${(file.length / 1024).toFixed(1)} KB`);

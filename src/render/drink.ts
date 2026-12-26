@@ -1,4 +1,6 @@
 /** The energy drink as it is seen: at the mouth, in the hand while one runs, and the hiccups after it. */
+import { cleanLook } from '../safe';
+import { PEOPLE } from '../people';
 import * as THREE from 'three';
 import { numberOf } from '../sim/gadgets';
 import type { GameEvent, World } from '../sim/game';
@@ -54,7 +56,7 @@ const make = (): THREE.Object3D => {
 const sips = (since: number) => min(1, since / 0.22) * (1 - min(1, max(0, (since - GULP) / 0.25)));
 const mixed = (a: readonly number[], b: readonly number[], k: number): [number, number, number] => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 /** The mouth, from the neck. All heads are alike, but a full beard is in the way. */
-const mouth = (p: { look: number }): V => (p.look % 8 === 5 ? [0.05, 0.17, 0.25] : [0.05, 0.17, 0.215]);
+const mouth = (p: { look: number }): V => (PEOPLE[cleanLook(p.look)].extra === 'beard' ? [0.05, 0.17, 0.25] : [0.05, 0.17, 0.215]);
 
 holds('drink', {
   // At the mouth, and then low before the hip, where the arm swings a little as they run.

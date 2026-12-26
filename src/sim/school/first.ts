@@ -1,4 +1,6 @@
 /** The first chapter: find the part, mend the boat, hide, help, throw, and what a traitor does. The first night of old, for one. */
+import { cleanLook } from '../../safe';
+import { LOOK_IDS } from '../../people';
 import { ABOARD, BOAT_REACH, GONE, IN_BOAT, ON_GROUND, REACH, TICK, idleInput, isFood, isPart, nearestSpot, type Input, type Item, type Player } from '../game';
 import { BOAT, CAMP, HIDING_SPOTS, dist, floorAt, landHeight, pierPoint, sizeFor, type Vec2, gapTo, solidsAt } from '../island';
 import { Body, angleTo } from '../botbody';
@@ -375,7 +377,7 @@ export class FirstChapter extends Chapter {
 export const FIRST: ChapterCard = {
   id: 'first', title: 'Survive', map: FIRST_MAP, size: FIRST_SIZE,
   seats: (me) => {
-    const free = [0, 1, 2, 3, 4, 5, 6, 7].filter((l) => me.look % 8 !== l);
+    const free = LOOK_IDS.filter((l) => cleanLook(me.look) !== l);
     const name = ['Gary', 'Linda'].find((n) => n !== me.name)!;
     return [{ ...me, bot: false, wants: 'survivor' }, { name, bot: true, look: free[0], wants: 'traitor' }, { name: '', bot: true, look: 0, wants: 'killer' }];
   },

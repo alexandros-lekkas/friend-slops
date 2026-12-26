@@ -1,4 +1,5 @@
 /** In a game's lobby: what you would like to be, and the way back to the plaza. */
+import { cleanLook } from '../safe';
 import './roles.css';
 import { says } from '../told';
 import type { Wish } from './roles';
@@ -23,7 +24,7 @@ export class Board {
   }
   /** The survivor is you. */
   wear(look: number): void {
-    this.parts.querySelector('img')!.src = `/art/face-${look % 8}.webp`;
+    this.parts.querySelector('img')!.src = `/art/face-${cleanLook(look)}.webp`;
   }
   show(wish?: Wish): void {
     for (const b of this.parts.children as unknown as HTMLElement[]) b.ariaChecked = String(b.dataset.wish === (wish ?? ''));
