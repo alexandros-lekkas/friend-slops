@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { FORE, type Mould } from './mould';
+import { KILLERS } from './killers';
 import type { Frame } from './outfits';
 import { make, type Make } from './ownarms';
 import { unpack } from './pack';
@@ -43,7 +44,7 @@ export function fetched(): boolean {
 export const openHand = (): Mould | undefined => (fetched() ? shapes!.open : undefined);
 
 /** How big this person's hand is. */
-export const signSize = (key: string, m: Make): number => (key.length > 1 ? 1.62 : m.size * 1.12);
+export const signSize = (key: string, m: Make): number => (key in KILLERS ? 1.62 : m.size * 1.12);
 
 interface Bare { geometry: THREE.BufferGeometry; color: number[]; uv: number[] }
 const bare = new WeakMap<THREE.BufferGeometry, (Bare | undefined)[]>();

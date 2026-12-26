@@ -102,6 +102,8 @@ const LOOKS: Record<string, Look> = {
   5: { hand: 0.88, wrist: 0.031, arm: 0.039, long: 0.62 },
   6: { hand: 0.88, wrist: 0.033, arm: 0.042, long: 0.62 },
   7: { hand: 0.98, wrist: 0.037, arm: 0.048, long: 0.62 },
+  // Everybody in cast.ts.
+  cast: { hand: 0.96, wrist: 0.036, arm: 0.046, long: 0.62 },
   // Bare fists out of thick rolled sleeves.
   fisherman: {
     hand: 2.2, wrist: 0.084, arm: 0.1, long: 0.95, skin: '#48362f', plain: -0.46,

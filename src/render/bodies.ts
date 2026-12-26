@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { KillerLook } from '../sim/game';
 import { clothesOf } from './clothes';
+import { dress, filesOf } from './cast';
 import { outfitFor, type Mould } from './mould';
 import { KILLERS, LOOKS, type Outfit } from './outfits';
 import { shapes } from './shapes';
@@ -77,7 +78,10 @@ export function makeBody(key: string, _fine?: number, later = false): Body {
   };
   made.set(key, body);
   waiting++;
-  void Promise.all([shapes('moulds', FILES[`../people/${key}.bin`], later, LOOSE && !outfit.hook ? key : undefined), painted]).then(([m]) => {
+  const file = (name: string) => shapes('moulds', FILES[`../people/${name}.bin`], later, LOOSE && !outfit.hook ? name : undefined);
+  const cast = filesOf(key);
+  const shaped = cast ? Promise.all([file(cast.clothes), file(cast.head)]).then(([a, b]): typeof a => ({ body: dress(a.body, b.body, cast.who) })) : file(key);
+  void Promise.all([shaped, painted]).then(([m]) => {
     fill(body.geometry, m.body);
     slim(body.geometry);
     if (body.weapon) {

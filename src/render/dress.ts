@@ -31,6 +31,8 @@ export interface Part {
   stiff?: number;
   /** Its colour changes softly and gets the points for that. */
   stain?: boolean;
+  /** Is not made: it only hides what is in it and throws its shade on the rest. */
+  ghost?: boolean;
   /** Below 1 for thin or detailed parts. */
   fine?: number;
 }

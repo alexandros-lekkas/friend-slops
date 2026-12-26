@@ -6,6 +6,8 @@
  * Places are seen from the eye: +x right, +y up, -z ahead. Side 0 is the left arm, side 1 the right.
  */
 import * as THREE from 'three';
+import { filesOf } from './cast';
+import { KILLERS } from './killers';
 import type { Mould } from './mould';
 import { step } from './motion';
 import { shapes } from './shapes';
@@ -19,7 +21,7 @@ const FILES = import.meta.glob<string>('../hands/*.bin', { query: '?url', import
 
 /** Fetched once, for the one character you are. */
 const cache = new Map<string, Promise<Record<string, Mould>>>();
-const fetched = (key: string) => shapes('moulds', FILES[`../hands/${key}.bin`]);
+const fetched = (key: string) => shapes('moulds', FILES[`../hands/${filesOf(key) ? 'cast' : key}.bin`]);
 
 /** One side of a shape. Files hold the right one, with white where the skin goes. */
 function sided(m: Mould, side: number, skin?: THREE.Color, slim = false): THREE.BufferGeometry {
@@ -142,7 +144,7 @@ export class OwnArms {
 
   constructor(key: string, body: THREE.BufferGeometry, private material: THREE.Material) {
     // Killers' files have their own colours.
-    const skin = key.length > 1 ? undefined : skinOf(body);
+    const skin = key in KILLERS ? undefined : skinOf(body);
     for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(new THREE.BufferGeometry(), material);
       m.frustumCulled = m.visible = false;
@@ -151,7 +153,7 @@ export class OwnArms {
     }
     if (!cache.has(key)) cache.set(key, fetched(key));
     void cache.get(key)!.then((made) => this.parts.forEach((m, i) => {
-      m.geometry = sided((i % 2 ? undefined : made.other) ?? (i < 2 ? made.open : made.fist ?? made.open), i % 2, skin, i > 1 && key.length < 2);
+      m.geometry = sided((i % 2 ? undefined : made.other) ?? (i < 2 ? made.open : made.fist ?? made.open), i % 2, skin, i > 1 && !(key in KILLERS));
       if (!made.left || i % 2) return;
       const more = new THREE.Mesh(sided(made.left, 0), material);
       more.frustumCulled = false;

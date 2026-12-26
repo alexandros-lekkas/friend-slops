@@ -26,8 +26,9 @@ if (one) {
   const { unpackThing } = await server.ssrLoadModule('/src/render/thingfile.ts');
   const things = Object.fromEntries((outfitFor(one).bolted ?? []).map(({ thing }) => [thing, unpackThing(new Uint8Array(inflateRawSync(readFileSync(`src/things/${thing}.bin`))))]));
   const { stiff, ...made } = mouldBody(one, process.env.DRAFT ? 0.014 : 0.009, thin, things);
-  // Which bones move which skin.
-  reweigh(made.body, outfitFor(one), Number.isNaN(Number(one)), one);
+  // Which bones move which skin. A head for the cast is all head.
+  const { BAKED } = await server.ssrLoadModule('/src/render/cast.ts');
+  if (!one.startsWith('person')) reweigh(made.body, outfitFor(one), Number.isNaN(Number(one)) && !BAKED.includes(one), one);
   airy(made.body, finished(outfitFor(one)));
   if (stiff) made.body = bolt(made.body, stiff);
   const { most } = outfitFor(one);
@@ -37,9 +38,10 @@ if (one) {
   console.log(one.padEnd(10), Object.entries(made).filter(([, m]) => m).map(([n, m]) => `${n} ${(m.index.length / 3000).toFixed(1)}k`).join(', '), `${Math.round(file.length / 1024)} KB`);
 } else {
   const { KILLERS, LOOKS } = await server.ssrLoadModule('/src/render/outfits.ts');
+  const { BAKED } = await server.ssrLoadModule('/src/render/cast.ts');
   mkdirSync('src/people', { recursive: true });
   // A killer without parts comes from Blender (tools/blender/killers), not from here.
-  const todo = args.length ? args : [...Object.keys(KILLERS).filter((k) => KILLERS[k]().parts.length), ...Array.from({ length: LOOKS }, (_, i) => String(i))];
+  const todo = args.length ? args : [...Object.keys(KILLERS).filter((k) => KILLERS[k]().parts.length), ...Array.from({ length: LOOKS }, (_, i) => String(i)), ...BAKED];
   await Promise.all(Array.from({ length: Math.min(8, availableParallelism()) }, async () => {
     for (let who = todo.shift(); who; who = todo.shift()) {
       await new Promise((done) => spawn(process.execPath, ['tools/people.mjs', '--one', who], { stdio: 'inherit' }).on('exit', (code) => { if (code) process.exitCode = 1; done(); }));

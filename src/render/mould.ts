@@ -2,6 +2,7 @@
 import { apart } from './armpit';
 import { Color, Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import type { KillerLook } from '../sim/game';
+import { castOutfit } from './cast';
 import { KILLERS, proportion, tourist, type Frame, type Outfit, type Part } from './outfits';
 import { brick, join, polygonize, put, type Shape, type V } from './sculpt';
 import { coat, stuffOf } from './stuff';
@@ -31,7 +32,7 @@ export interface Mould {
   index: Uint32Array;
 }
 /** The Junkman has no body yet: until he is dealt he borrows the Hermit's. */
-export const outfitFor = (key: string): Outfit => (key in KILLERS ? KILLERS[key as KillerLook]() : tourist(Number(key)));
+export const outfitFor = (key: string): Outfit => (key in KILLERS ? KILLERS[key as KillerLook]() : castOutfit(key) ?? tourist(Number(key)));
 
 /** Drops the triangles that make no difference. Points stay where they are, so their attributes can be worked out after. */
 export type Thin = (index: Uint32Array, position: Float32Array, attributes: Float32Array, width: number, weights: number[], error: number) => Uint32Array;
@@ -309,6 +310,7 @@ function build(o: Outfit, fine: number, thin: Thin, things: Record<string, Thing
   const hard: number[] = [];
   const c = new Color();
   for (const [at, part] of o.parts.entries()) {
+    if (part.ghost) continue;
     const m = polygonize(part.shape, ...boxes[at], fine * (part.fine ?? 1));
     settle(part.shape, m.position, m.normal, fine * (part.fine ?? 1) * 0.35);
     const other = o.parts.map((q, i) => ({ shape: q.shape, lo: boxes[i][0], hi: boxes[i][1], q })).filter(({ q }) => q !== part && (part.stiff === undefined || q.stiff === part.stiff)).map((q) => ({ ...q, slack: o.loose && q.q.on !== part.on ? -o.loose : 0 }));

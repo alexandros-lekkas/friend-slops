@@ -1,0 +1,57 @@
+/** Everybody in the cast has one body: whoever they are and whatever they wear, only skin, hair and colours differ. */
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import './measure';
+
+vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
+const { Person, bodiesReady, makeBody } = await import('../src/render/person');
+const { BAKED, PEOPLE, WEARS, filesOf, wearing } = await import('../src/render/cast');
+
+const FILES = Object.keys(import.meta.glob('../src/people/*.bin'));
+const KEYS = WEARS.flatMap((wear) => PEOPLE.map((_, i) => wearing(wear, i)));
+beforeAll(async () => {
+  for (const key of KEYS) makeBody(key);
+  while (!bodiesReady()) await new Promise((r) => setTimeout(r, 5));
+});
+
+/** The points of a body made of `kind` (1 is skin, 6 hair). */
+function points(key: string, kind: number) {
+  const g = makeBody(key).geometry, at = g.getAttribute('position'), color = g.getAttribute('color'), bone = g.getAttribute('skinIndex'), much = g.getAttribute('skinWeight');
+  const out: { x: number; y: number; z: number; head: number; color: string }[] = [];
+  for (let i = 0; i < at.count; i++) {
+    if (Math.floor(color.getW(i) / 2 + 0.02) !== kind) continue;
+    let head = 0;
+    for (let k = 0; k < 4; k++) { const b = bone.getComponent(i, k); if (b === 2 || b === 14 || (b >= 24 && b < 29)) head += much.getComponent(i, k); }
+    out.push({ x: at.getX(i), y: at.getY(i), z: at.getZ(i), head, color: [0, 1, 2].map((k) => color.getComponent(i, k).toFixed(2)).join() });
+  }
+  return out;
+}
+
+describe('the cast', () => {
+  it('has a file for every head and all clothes', () => {
+    for (const name of BAKED) expect(FILES).toContain(`../src/people/${name}.bin`);
+    expect(filesOf('3')).toBeUndefined();
+    expect(filesOf('hermit')).toBeUndefined();
+    expect(wearing('plaza', PEOPLE.length + 1)).toBe('plaza1');
+  });
+  it.each(KEYS)('%s has the bones, the eyes and the head of everybody else', (key) => {
+    const [a, b] = [makeBody(KEYS[0]).outfit, makeBody(key).outfit];
+    expect(b.frame).toEqual(a.frame);
+    expect(b.eyes).toEqual(a.eyes);
+    expect(b.build).toEqual(a.build);
+    const chin = (k: string) => Math.min(...points(k, 1).filter((p) => p.head > 0.99).map((p) => p.y));
+    expect(chin(key)).toBeCloseTo(chin(KEYS[0]), 2);
+    const face = (k: string) => Math.max(...points(k, 1).filter((p) => p.head > 0.99).map((p) => p.z));
+    expect(face(key)).toBeCloseTo(face(KEYS[0]), 2);
+  });
+  it.each(KEYS)('%s has one skin from head to hand', (key) => {
+    expect(new Set(points(key, 1).map((p) => p.color)).size).toBe(1);
+  });
+  it.each(KEYS)('%s has no hair over the eyes', (key) => {
+    const { eyes, build } = makeBody(key).outfit, k = build!.head;
+    const over = points(key, 6).filter((p) => p.z > 0 && Math.abs(Math.abs(p.x) - eyes.x * k) < eyes.w * k && Math.abs(p.y - eyes.y * k) < eyes.h * k);
+    expect(over).toHaveLength(0);
+  });
+  it('can be put on the stage', () => {
+    for (const key of KEYS) expect(new Person(makeBody(key), false).ready, key).toBe(true);
+  });
+});

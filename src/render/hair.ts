@@ -4,7 +4,7 @@
  * from its roots (locks.ts). Upright and at rest the locks are where they were sculpted.
  */
 import * as THREE from 'three';
-import { CHEST, HEAD, LOCK, LOCKS, STYLES, step, type Hang } from './locks';
+import { CHEST, HEAD, LOCK, LOCKS, step, stylesOf, type Hang } from './locks';
 
 const { cos, exp, max, sin, sqrt } = Math;
 /** Metres a second and second that pull hair down. A little less than the world has, or it hangs like wet wool. */
@@ -39,7 +39,7 @@ export class Hair {
   private styles: [head?: Hang, chest?: Hang];
 
   constructor(key: string, private size: number) {
-    this.styles = STYLES[key] ?? [];
+    this.styles = stylesOf(key);
   }
 
   /** The next picture starts with everything at rest. */

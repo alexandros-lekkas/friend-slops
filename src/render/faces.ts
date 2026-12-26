@@ -12,6 +12,7 @@ import { clamp, clearLine } from '../sim/island';
 import { Pose, RUNS } from '../sim/move';
 import { WAKES } from '../sim/musket';
 import type { Body } from './bodies';
+import { whoOf } from './cast';
 import { speaks } from './manners';
 import type { Mood } from './motion';
 import { skinned } from './skin';
@@ -452,7 +453,7 @@ const skinIndex = (() => {
 })();
 
 /** Where the mouth is between eyes and chin, 0 to 1. The bearded man's is under his moustache. */
-const MOUTH_AT: Record<string, number> = { 7: 0.5, 6: 0.6, 3: 0.72 };
+const MOUTH_AT: Record<string, number> = { 7: 0.5, 6: 0.6, 3: 0.72, person1: 0.8 };
 /** Small faces have mouths a little larger, or nobody could read them from a few steps away. */
 const MOUTH_SIZE: Record<string, number> = { 0: 1.12, 1: 1.3, 2: 1.12, 4: 1.25, 7: 1.35 };
 /** How far each killer's eyes may go: the clown's stay in the holes of his mask. */
@@ -476,6 +477,7 @@ export class Face {
   /** The eyes alone. `view.ts` and `stage.ts` find them by this name. */
   readonly eyes = new THREE.Group();
   readonly feeling: Feeling;
+  private who: string;
   private ball: THREE.Mesh;
   private skin?: THREE.Mesh;
   private rest: THREE.BufferGeometry;
@@ -492,6 +494,7 @@ export class Face {
   constructor(private body: Body, white: THREE.Material, height: number, private neck: number, killer: boolean) {
     const e = body.outfit.eyes;
     const k = body.outfit.build?.head ?? 1;
+    this.who = whoOf(body.key);
     this.feeling = new Feeling(killer, HELD_BACK[body.key] ?? 1, body.key);
     [this.x, this.w, this.h, this.z] = [e.x * k, e.w * k, e.h * k, e.z * k];
     this.y = height;
@@ -587,7 +590,7 @@ export class Face {
   /** The middle of the mouth, from the head's bone, in the bone's own metres. */
   lips(): { y: number; z: number } {
     const chart = this.chart();
-    const y = this.y + (chart.chin - this.y) * (MOUTH_AT[this.body.key] ?? 0.58);
+    const y = this.y + (chart.chin - this.y) * (MOUTH_AT[this.who] ?? 0.58);
     return { y, z: spot(chart, 0, y)[0] };
   }
 
@@ -767,9 +770,9 @@ export class Face {
 
     // --- Mouth ---
     const u = this.x;
-    const my = this.y + (chart.chin - this.y) * (MOUTH_AT[this.body.key] ?? 0.58);
+    const my = this.y + (chart.chin - this.y) * (MOUTH_AT[this.who] ?? 0.58);
     // From ear to ear is as wide as it goes, on small faces too.
-    const big = 1 + ((MOUTH_SIZE[this.body.key] ?? 1) - 1) * (1 - min(1, look.teeth));
+    const big = 1 + ((MOUTH_SIZE[this.who] ?? 1) - 1) * (1 - min(1, look.teeth));
     const [beard, gone] = [this.body.key === '7', look.mouth <= 0.02];
     const W = max(look.mouth, 0.001) * u * big;
     const there = clamp((look.up + look.down - 0.04) / 0.16, 0, 1);

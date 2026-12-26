@@ -83,6 +83,22 @@ export const STYLES: Record<string, [head?: Hang, chest?: Hang]> = {
     { ...STRING, quick: 9, calm: 0.22, far: 0.11, loose: (_x, y, _z, r, kind) => (kind === WOOD ? step(1.25, 0.85, y) * step(0.2, 0.28, r) : 0) }],
 };
 
+/** The cast (cast.ts): what a head and what clothes let hang, by the file each is baked in. */
+Object.assign(STYLES, {
+  person0: [{ ...CURLS, quick: 13, calm: 0.16, far: 0.14, bounce: 1.6, up: 0.5, in: 0.3, loose: (_x, y, z, _r, kind) => (kind === HAIR ? 0.6 * max(step(1.52, 1.72, y), step(0.02, -0.16, z)) : 0) }],
+  // Only the tip of the quiff.
+  person1: [{ ...CURLS, quick: 16, calm: 0.25, far: 0.06, loose: (_x, y, _z, _r, kind) => (kind === HAIR ? 0.7 * step(1.61, 1.72, y) : 0) }],
+  person2: [{ ...CURLS, quick: 12, calm: 0.17, far: 0.12, in: 0.4, loose: (x, y, z, _r, kind) => (kind === HAIR ? 0.6 * step(1.42, 1.2, y) * max(step(0.05, -0.08, z), step(0.22, 0.3, abs(x))) : 0) }],
+  person3: [{ ...CURLS, quick: 9.5, calm: 0.15, kick: 2, bounce: 2.4, sway: 2, far: 0.36, long: 0.5, hinge: 0.42, in: 0.3, flare: 0.3, loose: (_x, y, z, _r, kind) => (kind === HAIR ? step(-0.19, -0.33, z) * (0.3 + 0.7 * step(1.55, 1.12, y)) : 0) }],
+  // The strings of the hood.
+  plaza: [undefined, { ...STRING, quick: 12, calm: 0.22, far: 0.07, loose: (_x, y, z, _r, kind) => (kind === LEATHER || kind === METAL ? step(1.0, 0.87, y) * step(0.08, 0.13, z) : 0) }],
+} satisfies Record<string, [head?: Hang, chest?: Hang]>);
+/** What hangs from somebody: from their own head, or a killer's, and from what they wear. */
+export function stylesOf(key: string): [head?: Hang, chest?: Hang] {
+  const [, wear, n] = /^([a-z]+)(\d+)$/.exec(key) ?? [];
+  return wear && wear !== 'person' ? [STYLES[`person${n}`]?.[0], STYLES[wear]?.[1]] : STYLES[key] ?? [];
+}
+
 /** Hair stays where it meets the skin, and is free this far from it, in metres. The skin under it is cut away: hair that slid off would leave a hole. */
 const [ROOTS, FREE] = [0.012, 0.16];
 
