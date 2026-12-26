@@ -111,7 +111,7 @@ export class Game {
   private take(id: number, a: Act): void {
     const w = this.world;
     const p = w.players[id];
-    if (!p?.here || !a) return;
+    if (!p?.here || !a || typeof a.k !== 'string') return;
     if (a.k === 'leave') return this.stand(p);
     if (a.k === 'ready') {
       if (w.phase !== 'night' || p.ready) return;
@@ -125,6 +125,9 @@ export class Game {
       else if (w.phase === 'over') this.morning(1);
       return;
     }
+    if (w.phase === 'night' || w.phase === 'over' || w.dragging) return;
+    // Finish hands already in play. Nobody changes seats or knocks another player off after the bell.
+    if (w.phase === 'last' && (a.k === 'sit' || a.k === 'throw' || a.k === 'shove')) return;
     if (a.k === 'shove') return this.shove(p);
     if (a.k === 'throw') return this.throwShoe(p);
     if (a.k === 'sit') return this.sit(p, a.s);
@@ -137,6 +140,7 @@ export class Game {
   }
 
   private sit(p: Player, s: number): void {
+    if (!Number.isInteger(s)) return;
     const place = PLACES[s];
     if (!place || p.at >= 0) return;
     const taken = new Set(this.world.players.filter((q) => q.here && q.at === s).map((q) => q.seat));
@@ -252,7 +256,7 @@ export class Game {
     const w = this.world, t = w.tables[p.at];
     if (w.phase !== 'day' && w.phase !== 'lobby') return;
     // Too much is refused and never cut: nobody should bet something else than they chose.
-    if (!Number.isInteger(amt) || amt < Math.min(LEAST, p.cash) || amt < 1 || amt > most(w, p.at, p.id) || !Number.isInteger(choice)) return;
+    if (!Number.isSafeInteger(amt) || amt < Math.min(LEAST, p.cash) || amt < 1 || amt > most(w, p.at, p.id) || !Number.isInteger(choice)) return;
     if (rule.maxPick === undefined || choice < 0 || choice > rule.maxPick || rule.valid?.(t, choice) === false) return;
     if (rule.bet) return rule.bet(this, t, p, amt, choice);
     if (t.phase !== 'open' && t.phase !== 'count') return;
@@ -408,6 +412,7 @@ export class Game {
 
 /** What the party code needs from this game. */
 export const RULES: Rules<World, Act, Event> = {
+  valid: (a) => a.k !== 'start',
   create: (world) => new Game(world),
   predict: (body, me, input, _clock, world) => { if (!world.dragging || !me.short) walk(world, body, me, input); },
 };

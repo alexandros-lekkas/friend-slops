@@ -43,7 +43,7 @@ export const rules: TableRules = {
   },
   act(g, t, p, a, bet) {
     if (!bet || t.phase !== 'run') return;
-    if (a.k === 'open') open(g, p.at, bet, a.tile);
+    if (a.k === 'open' && g.world.phase !== 'last') open(g, p.at, bet, a.tile);
     if (a.k === 'grab' && bet.cards!.length) cashMines(g, p.at, bet);
   },
   leave(g, t, s) {

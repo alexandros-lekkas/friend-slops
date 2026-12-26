@@ -24,9 +24,9 @@ export function horseAt(horse: number, winner: number, form: number, t: number):
 
 export const rules: TableRules = {
   maxPick: HORSES.length - 1, multiple: true, count: [9, 4],
-  act(_g, t, p, a) {
+  act(g, t, p, a) {
     // Until they are off, a bet can go to another horse as a whole.
-    if (a.k !== 'move' || t.phase !== 'count' || !HORSES[a.pick]) return;
+    if (a.k !== 'move' || t.phase !== 'count' || g.world.phase === 'last' || !Number.isInteger(a.pick) || !HORSES[a.pick]) return;
     const [bet, ...more] = t.bets.filter((b) => b.p === p.id);
     if (!bet) return;
     bet.pick = a.pick;
