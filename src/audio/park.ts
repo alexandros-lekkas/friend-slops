@@ -97,7 +97,7 @@ export class Park {
       if (!w.grounded) continue;
       const surface = this.map.surface(w.x, w.z);
       const strength = jump ? 1.04 : (steps % 2 ? 0.63 : 0.87) * (w.speed > 5 ? 1.1 : 1);
-      this.play('step-' + surface, { gain: gain * strength * (surface === 'water' ? 0.75 : 1), pan, rate: (jump ? 0.86 : 1.04) + Math.random() * 0.12 });
+      this.play(surface === 'stone' ? 'step-stone' : `plaza-step-${surface}`, { gain: gain * strength * (surface === 'water' ? 0.75 : 1), pan, rate: (jump ? 0.86 : 1.04) + Math.random() * 0.12 });
     }
     for (const [id, feet] of this.feet) if (feet.seen !== this.frame) {
       this.feet.delete(id);
@@ -114,11 +114,13 @@ export class Park {
     const { now } = this.mix;
     if (now >= this.bird) {
       this.play('plaza-bird', { pan: Math.random() * 1.4 - 0.7, rate: 0.85 + Math.random() * 0.35 });
-      this.bird = now + 4 + Math.random() * 8;
+      this.bird = now + 5 + Math.random() * 8;
+      this.flags = Math.max(this.flags, now + 1.6);
     }
     if (now >= this.flags) {
       this.play('plaza-flags', { pan: Math.random() - 0.5, rate: 0.8 + Math.random() * 0.4 });
       this.flags = now + 6 + Math.random() * 7;
+      this.bird = Math.max(this.bird, now + 2);
     }
     this.loop('fair', 1, -0.12, now);
     this.music = 1;
@@ -135,7 +137,7 @@ export class Park {
       for (const name of layers[sound]) {
         const band = name === 'drums' || name === 'midnight';
         this.loop(name, gain, pan, band ? now - this.band.plazaStart + 8 : now, band);
-        if (band) this.music = Math.min(this.music, 1 - 0.46 * gain);
+        if (band) this.music = Math.min(this.music, 1 - (name === 'drums' ? 0.36 : 0.46) * gain);
       }
     }
   }

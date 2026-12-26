@@ -49,7 +49,7 @@ it('hears the path, lawn, drum and an alternative park with a stream at the actu
   step();
   step();
   expect(names().filter((n) => /step-|hop|land/.test(n))).toEqual([
-    'step-stone', 'step-grass', 'step-planks', 'step-water', 'plaza-hop', 'plaza-land', 'step-water',
+    'step-stone', 'plaza-step-grass', 'plaza-step-planks', 'plaza-step-water', 'plaza-hop', 'plaza-land', 'plaza-step-water',
   ]);
 });
 
@@ -63,7 +63,7 @@ it('notices a friend once, tracks them across seats and outfits, and ignores act
   b.x = 15;
   b.actor.person.steps++;
   step([b, a]);
-  expect(heard.find((v) => v.name === 'step-grass')?.opts.pan).toBeGreaterThan(0);
+  expect(heard.find((v) => v.name === 'plaza-step-grass')?.opts.pan).toBeGreaterThan(0);
   Object.assign(a, body('a'));
   step([a, b]);
   a.room = 1;
@@ -71,7 +71,7 @@ it('notices a friend once, tracks them across seats and outfits, and ignores act
   a.grounded = false;
   step([a, b]);
   step([b]);
-  expect(names().filter((n) => /join|leave|step-|hop/.test(n))).toEqual(['plaza-join', 'step-grass', 'plaza-leave']);
+  expect(names().filter((n) => /join|leave|step-|hop/.test(n))).toEqual(['plaza-join', 'plaza-step-grass', 'plaza-leave']);
 });
 
 it('keeps my own jump and only the closest two in a crowd, including ties', () => {
