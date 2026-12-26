@@ -124,9 +124,9 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
           if (cloth || hide) diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.6, 0.72), WORN);
           if (cloth) {
             // Threads, only while they are wide enough to see.
-            vec3 thread = vRest * mix(545.0, 1500.0, WORN);
+            vec3 thread = vRest * mix(374.0, 1500.0, WORN);
             float seen = 1.0 - smoothstep(1.2, 3.2, length(fwidth(thread)));
-            if (seen > 0.0) diffuseColor.rgb *= 1.0 + 0.19 * seen * sin(thread.x + thread.z + 0.45 * sin(thread.y)) * sin(thread.y);
+            if (seen > 0.0) diffuseColor.rgb *= 1.0 + 0.225 * seen * sin(thread.x + thread.z + 0.45 * sin(thread.y)) * sin(thread.y);
           }
         #endif`)
       .replace('#include <roughnessmap_fragment>', `
@@ -137,7 +137,7 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         #ifndef PLAIN
           // The height is the same everywhere and only its strength differs, or it would jump where two parts meet.
           float bump = waves(vRest * vec3(19.0, 31.0, 19.0)) + WORN * waves(vRest * vec3(30.0, 44.0, 30.0));
-          vec2 slope = clamp(vec2(dFdx(bump), dFdy(bump)), -0.5, 0.5) * (cloth ? 0.004 : hide ? 0.003 : 0.0);
+          vec2 slope = clamp(vec2(dFdx(bump), dFdy(bump)), -0.5, 0.5) * (cloth ? 0.0058 : hide ? 0.003 : 0.0);
           vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition);
           vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1);
@@ -149,6 +149,14 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         // Round limbs: the sides that turn away are deeper, and on skin redder, whatever light there is. The pale rim comes on top.
         float aside = smoothstep(0.2, 0.95, edge) * (1.0 - WORN);
         diffuseColor.rgb *= mix(vec3(1.0), flesh ? vec3(0.72, 0.55, 0.46) : cloth || hair ? vec3(0.68, 0.66, 0.66) : vec3(1.0), aside);
+        // Keep a soft contact shadow under a brim, a chin or a turn of cloth, even in full sun.
+        if (WORN == 0.0 && (flesh || cloth || hair || hide)) {
+          float cover = smoothstep(0.0, 0.48, 1.0 - open);
+          float down = smoothstep(-0.2, 0.93, -dot(normal, viewMatrix[1].xyz));
+          diffuseColor.rgb *= (1.0 - 0.41 * cover) * (1.0 - 0.32 * down);
+          if (flesh) diffuseColor.rgb *= vec3(0.94, 0.83, 0.78);
+          if (cloth) diffuseColor.rgb *= mix(0.72, 0.95, smoothstep(0.47, 0.65, vRest.y));
+        }
         #include <lights_physical_fragment>
         fuzz = cloth || hair ? edge * edge * edge : flesh ? 1.2 * edge * edge * edge : 0.0;`)
       .replace('#include <aomap_fragment>', `
@@ -179,6 +187,11 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         vec3 reflected = mix(vec3(0.12, 0.17, 0.29), vec3(0.42, 0.215, 0.075), smoothstep(-0.2, 0.6, -normal.x));
         outgoingLight += min(glint, vec3(0.34)) * (flesh ? 0.24 : 0.65)
           + reflected * grazing * (hair ? 0.82 : flesh ? 0.43 : 0.34) * (1.0 - WORN);
+        // Preserve the pigments through the broad bounce of sky and ground in daylight.
+        if (WORN == 0.0 && (cloth || hair || flesh)) {
+          float grey = dot(outgoingLight, vec3(0.3, 0.55, 0.15));
+          outgoingLight = max(mix(vec3(grey), outgoingLight, 1.13), outgoingLight * 0.64);
+        }
         outgoingLight += vec3(0.02, 0.16, 0.035) * slime;
         if (glow) outgoingLight = paint * 1.7;${LIFT.folk ?? ''}
         // One pixel that is not a number, or far too bright, would become a white blot in the glow pass.
@@ -188,7 +201,7 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         #include <opaque_fragment>
         ${holed ? 'gl_FragColor = vec4(gl_FragColor.rgb, sunk);' : ''}`);
   };
-  material.customProgramCacheKey = () => `person20v${worn}${holed}`;
+  material.customProgramCacheKey = () => `person21v${worn}${holed}`;
   return material;
 }
 
