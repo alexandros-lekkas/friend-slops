@@ -240,7 +240,7 @@ export class Casino implements GateGame<TableSession> {
         }
       }
     }
-    this.view.frame(dt, s, new Set(), 0, 0, { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, podium: !!ranks.length });
+    this.view.frame(dt, s, new Set(), 0, 0, { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, podium: !!ranks.length && ranks[0].worth !== ranks[1]?.worth });
     this.audio?.frame(undefined);
   }
 
