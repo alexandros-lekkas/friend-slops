@@ -1,4 +1,5 @@
 /** Nothing of a body goes where it cannot: whoever crawls lies on the ground, not in it. */
+import { LOOK_IDS } from '../src/people';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Player } from '../src/sim/game';
@@ -12,7 +13,7 @@ const { Motion } = await import('../src/render/motion');
 
 const DT = 1 / 60;
 const FOOT = 11;
-const PEOPLE = ['0', '1', '2', '3', '4', '5', '6', '7'];
+const PEOPLE = LOOK_IDS.map(String);
 
 beforeAll(async () => {
   Motion.ground = () => 0;

@@ -31,7 +31,7 @@ function gap(tris: ArrayLike<number>, p: THREE.Vector3): number {
 it.each(['fisherman', 'clown', 'hermit', 'junkman', '0'])('%s holds on to a boulder', (who) => {
   drawnBy(() => shape);
   const game = started(3, 3), { world } = game;
-  const killer = who.length > 1, p = world.players.find((q) => (q.role === 'killer') === killer)!;
+  const killer = Number.isNaN(Number(who)), p = world.players.find((q) => (q.role === 'killer') === killer)!;
   if (killer) world.killerLook = who as KillerLook; else p.look = 0;
   // Each hand by itself: hanging, from the first picture on, and pulling.
   const gaps: number[][] = [[], [], [], []];
@@ -76,7 +76,7 @@ it.each(['fisherman', 'clown', 'hermit', 'junkman', '0'])('%s holds on to a boul
 it.each(['clown', '0'])('%s does not reach for a boulder that is only passed', (who) => {
   drawnBy(() => shape);
   const game = started(3, 3), { world } = game;
-  const killer = who.length > 1, p = world.players.find((q) => (q.role === 'killer') === killer)!;
+  const killer = Number.isNaN(Number(who)), p = world.players.find((q) => (q.role === 'killer') === killer)!;
   if (killer) world.killerLook = who as KillerLook; else p.look = 0;
   const person = new Person(makeBody(lookKey(p, who as KillerLook)), killer);
   // Past its flank and over its corner, jump held. "ahead" is how far the body is drawn off its place towards the stone.

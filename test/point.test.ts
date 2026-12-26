@@ -1,4 +1,5 @@
 /** The people of the camp, the character picker and the album are made up by stage.ts, not by a match: every emote must find all it reads, or one bad number blackens the whole picture. */
+import { LOOK_IDS } from '../src/people';
 import { beforeAll, expect, it, vi } from 'vitest';
 import type * as THREE from 'three';
 import { EMOTES } from '../src/sim/emotes';
@@ -11,7 +12,7 @@ Object.assign(globalThis, { addEventListener() {}, matchMedia: () => ({ matches:
 const { Actor } = await import('../src/render/stage');
 const { makeBody, bodiesReady } = await import('../src/render/person');
 
-const ALL = ['0', '1', '2', '3', '4', '5', '6', '7', 'fisherman', 'clown', 'hermit', 'junkman'];
+const ALL = [...LOOK_IDS.map(String), 'fisherman', 'clown', 'hermit', 'junkman'];
 const PLACE = { turn: 0.4, out: (x: number, y: number, z: number, to: THREE.Vector3) => to.set(x, y, z) };
 
 beforeAll(async () => {

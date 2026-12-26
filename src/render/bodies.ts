@@ -3,7 +3,7 @@ import { cleanLook } from '../safe';
 import * as THREE from 'three';
 import type { KillerLook } from '../sim/game';
 import { clothesOf } from './clothes';
-import { PEOPLE, dress, filesOf, wearing } from './cast';
+import { PEOPLE, WEARS, dress, filesOf, wearing } from './cast';
 import { outfitFor, type Mould } from './mould';
 import { KILLERS, type Outfit } from './outfits';
 import { shapes } from './shapes';
@@ -51,8 +51,18 @@ export function untie(g: THREE.BufferGeometry, loose: boolean): void {
   if (now !== to) g.setAttribute('skinIndex', to);
 }
 
-// dress copies the arrays. Unpack each outfit just once, even when the whole plaza arrives together.
-const clothes = new Map<string, Promise<Mould>>();
+// dress copies the arrays. Share the unpacked pieces until every combination using them has been made.
+const pieces = new Map<string, { body: Promise<Mould>; left: number }>();
+function piece(name: string, uses: number, later: boolean): Promise<Mould> {
+  let part = pieces.get(name);
+  if (!part) {
+    const body = shapes('moulds', FILES[`../people/${name}.bin`], later, LOOSE ? name : undefined).then((m) => m.body);
+    pieces.set(name, (part = { body, left: uses }));
+  }
+  if (--part.left === 0) pieces.delete(name);
+  return part.body;
+}
+
 const made = new Map<string, Body>();
 let waiting = 0;
 
@@ -83,10 +93,10 @@ export function makeBody(key: string, _fine?: number, later = false): Body {
   };
   made.set(key, body);
   waiting++;
-  const file = (name: string) => shapes('moulds', FILES[`../people/${name}.bin`], later, LOOSE && !outfit.hook ? name : undefined);
   const cast = filesOf(key);
-  if (cast && !clothes.has(cast.clothes)) clothes.set(cast.clothes, file(cast.clothes).then((m) => m.body));
-  const shaped = cast ? Promise.all([clothes.get(cast.clothes)!, file(cast.head)]).then(([a, b]): typeof b => ({ body: dress(a, b.body, cast.who) })) : file(key);
+  const shaped = cast
+    ? Promise.all([piece(cast.clothes, PEOPLE.length, later), piece(cast.head, WEARS.length, later)]).then(([clothes, head]): Record<string, Mould> => ({ body: dress(clothes, head, cast.who) }))
+    : shapes('moulds', FILES[`../people/${key}.bin`], later, LOOSE && !outfit.hook ? key : undefined);
   void Promise.all([shaped, painted]).then(([m]) => {
     fill(body.geometry, m.body);
     slim(body.geometry);
