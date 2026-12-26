@@ -213,7 +213,7 @@ export class Emoting {
   private at = -9999;
   /** Those not seen yet. When all have been, it begins anew. */
   private bag: number[] = [];
-  /** Any one of the eight, never the same twice running. */
+  /** A wave on the plaza. Elsewhere, one of eight without repeating. */
   private any(): void {
     this.teach();
     // The room shows one a second from each.

@@ -28,8 +28,8 @@ function prop(kind: 'rowboat' | 'torch') {
 
 /** Hang a plank from the oak just beside the path in. Both ropes turn at the bough. */
 function swing(root: THREE.Group): Playground['swing'] {
-  const [x, trunk] = TREES[1], z = trunk - 2.45, y = ground(x, z) + 0.49;
-  const length = 3.08, yaw = -Math.PI / 2;
+  const [tx, tz] = TREES[1], yaw = -1.13, length = 3.08;
+  const x = tx - 2.45 * Math.cos(yaw), z = tz + 2.45 * Math.sin(yaw), y = ground(x, z) + 0.49;
   const oak = new Clay(37), seat = new Clay(53);
   oak.tube([[2.45, -1.26, 0], [1.73, -0.37, 0], [0.83, 0, 0], [-0.73, 0, 0], [-1.44, 0.39, 0.1]],
     t => 0.34 - t * 0.25, { sides: 10, pattern: LIVING, color: '#674831' });
@@ -47,6 +47,11 @@ function swing(root: THREE.Group): Playground['swing'] {
     seat.blob([u, -0.19, 0], [0.065, 0.085, 0.068], { color: '#99734b', fine: 6 });
     seat.blob([u, -length - 0.15, 0], [0.086, 0.068, 0.082], { color: '#926738', fine: 6 });
     seat.box([0, -length - 0.05, side * 0.136], [1.46, 0.11, 0.27], plank);
+    // Shoes wear the lip smooth. Short dark splits run along the grain from each end.
+    seat.tube([[-0.65, -length - 0.026, side * 0.264], [0, -length - 0.021, side * 0.266], [0.65, -length - 0.03, side * 0.264]],
+      0.012, { color: '#cf9754', sides: 4, steps: 4 });
+    seat.tube([[side * 0.71, -length - 0.059, 0.27], [side * 0.55, -length - 0.066, 0.272], [side * 0.29, -length - 0.055, 0.27]],
+      t => 0.012 - 0.01 * t, { color: '#563421', sides: 4, steps: 4 });
   }
   const bough = oak.mesh(), board = seat.mesh();
   bough.position.set(x, y + length, z);

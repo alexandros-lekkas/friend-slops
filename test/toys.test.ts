@@ -125,10 +125,12 @@ it('a wave from a friend by the swing gives the rider a push', () => {
     const swing = new Ride({ x: 0, y: 1.8, z: 0, yaw: Math.PI / 2, length: 3 });
     const rider = friend(0, Emote.wave);
     for (let i = 0; i < 10; i++) swing.step([rider, helper], 0.1, true);
-    return swing.angle;
+    return { angle: swing.angle, leaves: swing.shower < 1 };
   }
   const ordinary = arc(friend(2));
-  expect(arc(friend(2, Emote.wave))).toBeGreaterThan(ordinary * 1.5);
-  expect(arc(friend(4, Emote.wave))).toBe(ordinary);
-  expect(arc({ ...friend(2, Emote.wave), room: 1 })).toBe(ordinary);
+  const pushed = arc(friend(2, Emote.wave));
+  expect(pushed.angle).toBeGreaterThan(ordinary.angle * 1.5);
+  expect([ordinary.leaves, pushed.leaves]).toEqual([false, true]);
+  expect(arc(friend(4, Emote.wave))).toEqual(ordinary);
+  expect(arc({ ...friend(2, Emote.wave), room: 1 })).toEqual(ordinary);
 });

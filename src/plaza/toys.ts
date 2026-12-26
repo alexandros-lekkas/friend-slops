@@ -26,6 +26,7 @@ export class Ride {
   rider?: Visitor;
   angle = 0;
   private amplitude = 0;
+  shower = 1;
   private phase = 0;
 
   constructor(private swing: Swing) {}
@@ -35,9 +36,12 @@ export class Ride {
     this.phase += dt * Math.sqrt(9.81 / s.length);
     // A friend can give the rider a push with the same button they use to wave.
     const push = this.rider && bodies.some(b => b !== this.rider && !b.room && b.actor.p.emote === Emote.wave && gap(b, s) < 3.5);
-    const target = push ? 0.39 : this.rider ? 0.21 : 0;
+    const target = push ? 0.44 : this.rider ? 0.21 : 0;
     this.amplitude = motion ? approach(this.amplitude, target, dt * 0.2) : 0;
-    this.angle = this.amplitude * sin(this.phase);
+    const next = this.amplitude * sin(this.phase);
+    // A hard push shakes leaves loose at the top of the arc.
+    this.shower = motion && Math.abs(next) > 0.32 && Math.abs(this.angle) <= 0.32 ? 0 : min(1, this.shower + dt / 1.55);
+    this.angle = next;
   }
   seat(b: Visitor) {
     if (b !== this.rider || !b.grounded || b.speed >= 0.12) return;
@@ -164,8 +168,8 @@ function sheet() {
     c.restore();
   }
   tile(TUFT);
-  wash(0, 5, 53, '#24371890');
-  path('M-24 -42 Q10 -63 23 -34 Q32 -18 18 2 L-23 4 Q-36 -18 -24 -42 M-22 17 L17 13 Q25 51 -1 51 Q-25 51 -22 17', '#293918cf');
+  wash(0, 5, 53, '#243718b0');
+  path('M-24 -42 Q10 -63 23 -34 Q32 -18 18 2 L-23 4 Q-36 -18 -24 -42 M-22 17 L17 13 Q25 51 -1 51 Q-25 51 -22 17', '#252d15ed');
   for (let i = 0; i < 16; i++) {
     c.save();
     c.translate((i % 2 ? 1 : -1) * (31 + sin(i) * 4), cos(i * 8) * 31);
@@ -285,12 +289,21 @@ export class Toys extends Scraps {
     const { site, play } = this;
     play.step(bodies, time, dt);
     site.swing.tilt(this.ride.angle);
+    if (motion && this.ride.shower < 1) {
+      const { x, y, z, length } = site.swing;
+      for (let i = 0; i < 7; i++) {
+        const u = this.ride.shower, a = i * 2.4 + u;
+        const r = 0.55 + u * (1.2 + 0.43 * sin(i));
+        this.add(LEAF, x + r * cos(a), y + length - u ** 1.6 * (length + 0.3 * sin(i)), z + r * sin(a),
+          0.24, 0.33, yaw + sin(i + u * 7), sin(PI * u), false, cos(a + 5 * u));
+      }
+    }
     for (const t of play.traces) {
-      const alpha = 1 - ((time - t.born) / 3.2) ** 2;
+      const alpha = 1 - ((time - t.born) / 3.8) ** 2;
       if (alpha <= 0) continue;
       site.press(t.x, t.z, alpha);
       const y = site.height(t.x, t.z) + 0.032;
-      this.add(TUFT, t.x, y, t.z, 0.37, 0.5, t.yaw + t.foot * 0.13, alpha, true);
+      this.add(TUFT, t.x, y, t.z, 0.45, 0.56, t.yaw + t.foot * 0.13, alpha, true);
       const u = min(1, (time - t.born) / 0.55);
       if (motion && u < 1) {
         const d = 0.14 + 0.47 * u, a = t.yaw + t.foot * 0.65;
