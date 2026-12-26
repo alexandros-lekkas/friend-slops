@@ -128,3 +128,26 @@ it('keeps wide and puzzled eyes above the cloth between vertices on both models'
     }
   }
 });
+
+it('fits both levels of detail and the shared cloth tile, including mipmaps, in 2 MB', () => {
+  const star = makeSlop(), seen = new Set<THREE.BufferGeometry>();
+  let bytes = 0;
+  const textures = new Set<THREE.DataTexture>();
+  for (const low of [false, true]) {
+    star.detail(low);
+    star.root.traverse(o => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const g: THREE.BufferGeometry = o.geometry;
+      if (seen.has(g)) return;
+      seen.add(g);
+      for (const a of Object.values(g.attributes)) bytes += a.array.byteLength;
+      bytes += g.index!.array.byteLength;
+      // WebGL packs each pose into an RGBA float texel per position and normal.
+      for (const pose of Object.values(g.morphAttributes).flat()) bytes += pose.count * 16;
+      if (o.material.uniforms?.fibre) textures.add(o.material.uniforms.fibre.value);
+    });
+  }
+  for (const { image } of textures) bytes += Math.floor(image.data!.byteLength * 4 / 3);
+  expect(textures.size).toBe(1);
+  expect(bytes).toBeLessThan(2_000_000);
+});

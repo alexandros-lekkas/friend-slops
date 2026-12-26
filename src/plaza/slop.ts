@@ -1,7 +1,8 @@
 /** Slop's life on the plaza. The model and the still poses live in mascot.ts. */
 import * as THREE from 'three';
 import { chirpOf } from './chirps';
-import { GATES, onPad, type Walker } from './layout';
+import { PHONE } from '../render/quality';
+import { along, GATES, onPad, RADIUS, type Walker } from './layout';
 import { Eyes, type Expression } from './eyes';
 import { makeSlop } from './mascot';
 
@@ -17,6 +18,7 @@ const TRICKS = { spin: 1.26, wheel: 1.28, wave: 1.6, leap: 1.08, bow: 1.15, wigg
 type Trick = keyof typeof TRICKS;
 const PLAY: Trick[] = ['spin', 'wheel', 'wave', 'leap', 'bow', 'wiggle', 'peek'];
 
+const enum Notice { Away, Arrived, Gate, Speaking, Emote, Jump }
 interface Friend extends Walker { room: number; peer: string; actor: { p: { emote: number } } }
 export interface Around {
   x: number; z: number; yaw: number; title: boolean; tall: boolean;
@@ -48,7 +50,7 @@ export class Slop {
   private roam = 8;
   private still = 0;
   private focus?: Friend;
-  private noticed = new Map<string, number>();
+  private noticed = new Map<string, Notice>();
   private tilted = 0;
   private wobble = 0;
   private crossing = 1;
@@ -138,23 +140,24 @@ export class Slop {
       return;
     }
     const signs = document.getElementById('members')?.children;
-    let interest = 0;
+    let interest = Notice.Away;
     me.people.forEach((b, i) => {
       const was = this.noticed.get(b.peer);
-      const event = b.room ? 0 : !b.grounded ? 5 : b.actor.p.emote ? 4 : signs?.[i]?.classList.contains('speaks') ? 3 : GATES.some(g => onPad(g, b.x, b.z)) ? 2 : 1;
+      const event = b.room ? Notice.Away : !b.grounded ? Notice.Jump : b.actor.p.emote ? Notice.Emote
+        : signs?.[i]?.classList.contains('speaks') ? Notice.Speaking : GATES.some(g => onPad(g, b.x, b.z)) ? Notice.Gate : Notice.Arrived;
       this.noticed.set(b.peer, event);
       if (b !== me.host && !b.room && b.speed > 0.8 && this.stare < .2 && hypot(b.x - me.x, b.z - me.z) < 3) {
         this.focus = b;
         this.stare = .85;
       }
-      if (!event || event === was || event <= interest || (event === 1 && (was || b === me.mine))) return;
+      if (!event || event === was || event <= interest || (event === Notice.Arrived && (was || b === me.mine))) return;
       interest = event;
       this.focus = b;
       this.stare = 1.35;
-      if (event === 5) this.start('leap');
-      else if (event === 4) this.start('wiggle');
-      else if (event === 2) this.start('bow');
-      else if (event === 1) this.start('wave');
+      if (event === Notice.Jump) this.start('leap');
+      else if (event === Notice.Emote) this.start('wiggle');
+      else if (event === Notice.Gate) this.start('bow');
+      else if (event === Notice.Arrived) this.start('wave');
     });
     for (const peer of this.noticed.keys()) if (!me.people.some(b => b.peer === peer)) this.noticed.delete(peer);
     const moving = !me.host?.grounded || me.host.speed > 0.2;
@@ -181,7 +184,10 @@ export class Slop {
   private look(dt: number, turn: number, me: Around, mood: Expression) {
     const { focus, at, glance } = this;
     if (focus && !this.noticed.has(focus.peer)) this.stare = 0;
-    if (me.title && (this.pointed -= dt) > 0) {
+    if (this.trick && this.trick.done < .145 && (this.trick.kind === 'spin' || this.trick.kind === 'wheel')) {
+      glance.set(.15, .06);
+      this.stare = .17;
+    } else if (me.title && (this.pointed -= dt) > 0) {
       const here = this.seen(me.camera);
       glance.set(clamp((this.pointer.x - here.x) * .55, -.17, .17), clamp((here.y - this.pointer.y) * .38, -.13, .13));
       this.stare = .15;
@@ -191,9 +197,11 @@ export class Slop {
       const span = this.text ? 0.035 : 0.15;
       glance.set((Math.random() * 2 - 1) * span, (Math.random() - 0.45) * span);
     } else if (focus && !focus.room) {
-      const dx = focus.x - at.x, dz = focus.z - at.z;
+      const gate = this.noticed.get(focus.peer) === Notice.Gate && GATES.find(g => onPad(g, focus.x, focus.z));
+      const [x, z] = gate ? along(gate.turn, RADIUS) : [focus.x, focus.z];
+      const dx = x - at.x, dz = z - at.z;
       const angle = atan2(dx, dz) - turn;
-      glance.set(clamp(atan2(sin(angle), cos(angle)), -1, 1) * 0.17, clamp((focus.y + 1.6 - at.y) / max(1, hypot(dx, dz)), -1, 1) * 0.14);
+      glance.set(clamp(atan2(sin(angle), cos(angle)), -1, 1) * 0.17, clamp(((gate ? 3 : focus.y + 1.6) - at.y) / max(1, hypot(dx, dz)), -1, 1) * 0.14);
     }
 
     if ((this.blink -= dt) < -0.15) this.blink = Math.random() < 0.15 ? 0.14 : 1.7 + Math.random() * 3;
@@ -241,7 +249,7 @@ export class Slop {
     }
     const push = fly ? sin(PI * min(1, t / 0.15)) + min(1, 1.35 * sin(PI * clamp((t - 0.69) / 0.15, 0, 1))) : 0;
     const bounce = fly ? sin(PI * clamp((t - 0.84) / 0.16, 0, 1)) : 0;
-    const hop = (me.title ? 0.25 : kind === 'leap' ? 0.9 : 0.56) * rise - 0.125 * push + 0.086 * bounce;
+    const hop = (me.title ? 0.25 : kind === 'leap' ? 0.9 : 0.56) * rise - 0.125 * push + 0.065 * bounce;
     out(at.x, at.y + hop, at.z, root.position);
     this.frame(me, out, rest);
     const eye = me.camera.position, turn = atan2(eye.x - root.position.x, eye.z - root.position.z);
@@ -256,11 +264,11 @@ export class Slop {
     this.tilted += (roll - this.tilted) * ease(9, dt);
     // The hat catches up a beat after the points do.
     this.wobble += ((push - bounce) * 0.25 - this.wobble) * ease(12, dt);
-    this.lag += ((tilt + this.wobble) * 0.31 - this.lag) * ease(10, dt);
-    this.doll.detail(me.tall || me.camera.aspect > 2 || root.position.distanceToSquared(eye) > 56);
+    this.lag += ((tilt + this.wobble) * 0.62 - this.lag) * ease(6.5, dt);
+    this.doll.detail(PHONE || me.tall || root.position.distanceToSquared(eye) > 56);
     this.doll.pose({
       ...eyes, wave, lag: this.lag,
-      stretch: clamp(-this.squash + rise * (0.06 + 0.13 * cos(PI * flight) ** 2) + 0.082 * bounce - 0.26 * push - rest * 0.11 + 0.022 * sin(time * 3.8), -0.27, 0.23),
+      stretch: clamp(-this.squash + rise * (0.06 + 0.13 * cos(PI * flight) ** 2) + 0.062 * bounce - 0.26 * push - rest * 0.11 + 0.022 * sin(time * 3.8), -0.27, 0.23),
       yaw: turn + this.eyes.turn.x * 4.4 + (kind === 'spin' ? twist : 0),
       pitch: -this.eyes.turn.y * 2.8 - rise * 0.2 + (kind === 'bow' ? pulse * 0.72 : 0) + (this.talking ? sin(time * 10) * 0.065 : 0),
       roll: roll + (kind === 'wheel' ? -twist : kind === 'peek' ? pulse * 0.46 : 0),
