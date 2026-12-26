@@ -211,8 +211,10 @@ export function regulars(g: Game): void {
   const list = (w.regulars ??= []);
   const worn = new Set(players(w).map((p) => p.look));
   const most = Math.max(0, Math.min(REGULARS, GUESTS.length - players(w).length));
-  // A friend who comes in wearing the same clothes takes over.
-  w.regulars = list.filter((r) => !worn.has(r.look)).slice(0, most);
+  // A late arrival can take a guest’s look, but a live hand still needs its owner to act and collect.
+  const playing = new Set(w.tables[POKER].poker?.hands.filter((h) => h.p < 0 && !h.out && h.won === undefined).map((h) => -1 - h.p));
+  let free = most - playing.size;
+  w.regulars = list.filter((r) => playing.has(r.look) || (!worn.has(r.look) && free-- > 0));
   for (let look = GUESTS.length - 1; look >= 0 && w.regulars.length < most; look--) {
     if (worn.has(look) || w.regulars.some((r) => r.look === look)) continue;
     const n = w.regulars.length;
