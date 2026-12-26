@@ -1,6 +1,6 @@
 /** Air under the pendant lamps. A veil of smoke and a few bright drifting specks, in two draws. */
 import * as THREE from 'three';
-import { JACK, POKER, ROULETTE } from '../sim/room';
+import { JACK, POKER, ROULETTE, SLOT_Z, TRACK } from '../sim/room';
 
 export function haze(weak: boolean) {
   const lamps = [
@@ -64,6 +64,56 @@ export function haze(weak: boolean) {
       }`,
     blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
   }));
-  root.add(beam, dust);
+  // Small amber halos at the actual bulbs, all in one draw. No full-screen blur on the felt or clock.
+  const lights: number[] = [];
+  const halo = (x: number, y: number, z: number, size: number, power: number, chase = -1) => lights.push(x, y, z, size, power, chase);
+  for (const [x, y, z] of lamps) halo(x, y - 0.13, z, y < 3 ? 1.15 : 3.2, y < 3 ? 0.53 : 0.13);
+  for (const x of [-4, 4]) for (const [r, y, n] of [[1.2, 4.35, 18], [0.84, 4.1, 12], [0.48, 3.85, 8]]) {
+    for (let i = 0; i < n; i++) {
+      const a = i * Math.PI * 2 / n;
+      halo(x + r * Math.cos(a), y + 0.09, 5.2 + r * Math.sin(a), 0.62, 0.34);
+    }
+  }
+  SLOT_Z.forEach((z, i) => {
+    for (let j = -2; j <= 2; j++) halo(-16.88, 2.2 + [0.4, 0.27, 0.15][Math.abs(j)], z - j * 0.176, 0.63, 0.56, i * 6 + j + 2);
+  });
+  for (const x of [12.4, 14.55, 16.7]) for (const y of [1.13, 1.69, 2.25, 2.81]) halo(x, y, -12.9, 2.2, 0.24);
+  halo(TRACK.x, 2.12, TRACK.z, 3.8, 0.21);
+  const bulbs = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry();
+  bulbs.setIndex(quad.index);
+  bulbs.setAttribute('position', quad.attributes.position);
+  const rows = new THREE.InstancedInterleavedBuffer(new Float32Array(lights), 6);
+  bulbs.setAttribute('at', new THREE.InterleavedBufferAttribute(rows, 3, 0));
+  bulbs.setAttribute('lamp', new THREE.InterleavedBufferAttribute(rows, 3, 3));
+  bulbs.instanceCount = lights.length / 6;
+  const glow = new THREE.Mesh(bulbs, new THREE.ShaderMaterial({
+    uniforms: { time },
+    vertexShader: `
+      uniform float time;
+      attribute vec3 at, lamp;
+      varying vec2 offset;
+      varying float strength;
+      void main() {
+        vec4 p = modelViewMatrix * vec4(at, 1.);
+        p.z += .095;
+        p.xy += position.xy * lamp.x;
+        offset = position.xy * 2.;
+        strength = lamp.y * smoothstep(.5, 1.9, -p.z);
+        if (lamp.z >= 0.) strength *= .12 + .88 * pow(.5 + .5 * cos(time * 3. - lamp.z * 1.11), 4.);
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `
+      varying vec2 offset;
+      varying float strength;
+      void main() {
+        float a = max(0., 1. - length(offset));
+        gl_FragColor = vec4(1., .42, .105, a*a*a * strength);
+        #include <colorspace_fragment>
+      }`,
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+  }));
+  glow.frustumCulled = false;
+  root.add(beam, dust, glow);
   return { root, time };
 }

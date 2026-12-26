@@ -70,7 +70,7 @@ export class View {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.12;
     this.scene.background = new THREE.Color(0x0a0508);
-    this.scene.fog = new THREE.FogExp2(0x3c2433, 0.021);
+    this.scene.fog = new THREE.FogExp2(0x18251e, 0.013);
     this.hemi = light(this.scene, r, weak);
     this.mist = haze(weak);
     this.clock.root.position.set(0, 3.68, 2.55);

@@ -91,7 +91,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
         calm.box('metal', BRASS, 0.095, h, 0.08, { x: at + f * 0.128, y: 4.86 + h / 2, z: 0.39, rz: -f * 0.12 }, 0);
       }
       const c = Math.cos(ry), n = Math.sin(ry);
-      wash(x + at * c + 0.23 * n, 2.75, z - at * n + 0.23 * c, 4.4, 4.2, 0xffcf9a, 0.13, ry);
+      wash(x + at * c + 0.23 * n, 2.75, z - at * n + 0.23 * c, 3.6, 3.1, 0xffb255, 0.12, ry);
     }
   }
   const paper = new THREE.Mesh(mergeGeometries(walls), new THREE.MeshStandardMaterial({ map: art.wallpaper(), roughness: 0.7 }));
@@ -175,6 +175,9 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   curtain(calm.from(-HALF_X, 0, 9, Math.PI / 2), 2.9, 3.7);
   sign('BROKE BY MIDNIGHT', 0xff3d5a, 0.95, 0, 3.85, HALF_Z - 0.35, Math.PI);
 
+  // Lamps behind the shelf and on either side of the bookie.
+  for (const y of [1.12, 1.68, 2.24, 2.8]) wash(14.55, y, -HALF_Z + 0.08, 7.3, 0.54, 0xffa232, 0.54, 0);
+  wash(HALF_X - 0.16, 2.1, 0, 5.7, 3, 0xffb451, 0.37, -Math.PI / 2);
   const lit = new THREE.InstancedMesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: art.pool(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), washes.length);
   washes.forEach(({ m, c }, i) => { lit.setMatrixAt(i, m); lit.setColorAt(i, c); });
   lit.renderOrder = -1;
