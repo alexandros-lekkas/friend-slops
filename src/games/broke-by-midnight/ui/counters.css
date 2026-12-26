@@ -21,3 +21,50 @@
   #panel .hi-low .big { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .clink :is(g, use), .riders .last .who { animation: none; } }
+
+/* The walnut cabinet runs around the controls, with a bright lip above each key. */
+#panel:is([data-kind=bar], [data-kind=shark], [data-kind=shop], [data-kind=sink], [data-kind=rocket], [data-kind=mines], [data-kind=hilo], [data-kind=plinko]) {
+  grid-template-columns: minmax(0, 1fr);
+  border: 3px solid transparent;
+  background: repeating-linear-gradient(175deg, #ffc88606, transparent 3px, #12020a22 5px) padding-box,
+    radial-gradient(ellipse at 42% -20%, #5e291e, #361317 64%, #200c10) padding-box, var(--rim) border-box;
+  box-shadow: inset 0 0 0 2px #260b0b, inset 0 0 0 3px #d5934b44, inset 0 2px 12px #160506cc, 0 3px 0 #673713, 0 6px 18px #130505a8;
+  & h2 { font-size: 19px; color: #ffe3a2; white-space: nowrap; text-shadow: 0 2px 1px #1a0606; }
+  & header { gap: 8px; }
+  & .close { display: grid; place-content: center; padding: 0; color: #f7dab0; }
+  & .close .icon { width: 30px; height: 30px; background: #21090988; border: 1px solid #e6ad6255; border-radius: 50%; font-size: 21px; }
+  & .big {
+    border: 2px solid transparent; border-radius: 16px;
+    box-shadow: inset 0 0 0 1px #280c0a99, inset 0 3px 3px #ffefcf38, 0 3px 0 #734018, 0 5px 5px #15030499;
+    font-weight: 900; font-variant-numeric: tabular-nums;
+  }
+  & .go:enabled { color: #fff6db; background: linear-gradient(#239264, #116740 55%, #08452c) padding-box, var(--rim) border-box; text-shadow: 0 1px 2px #082117; }
+  & .gold:enabled { background: var(--cream) padding-box, var(--rim) border-box; color: var(--cocoa); }
+  & .grab { background: linear-gradient(#d75a24, #ae2524) padding-box, var(--rim) border-box; }
+  & .big:active:enabled { box-shadow: inset 0 2px 4px #18040499; }
+  & .line .stakes { width: 100%; gap: 7px; align-items: center; }
+  & .line .chip {
+    min-width: 44px; padding: 0 6px; border: 4px solid transparent;
+    color: #ffedd2; font-weight: 900; font-size: clamp(13px, 3.8vw, 16px);
+    background: radial-gradient(ellipse at 50% 20%, #60332b, #381915 75%) padding-box,
+      repeating-conic-gradient(from -10deg, #f8d7a7 0 20deg, #8d5c4c 20deg 45deg) border-box;
+    box-shadow: inset 0 0 0 1px #220908, inset 0 0 0 2px #ffc78566, 0 3px 0 #270b09, 0 4px 5px #150304aa;
+  }
+  & .line .chip.all { padding-inline: 12px; background: var(--lacquer) padding-box, var(--rim) border-box; border-width: 2px; }
+  & .line .chip.on {
+    color: #34140a; background: var(--cream) padding-box, repeating-conic-gradient(from -10deg, #fff2c3 0 20deg, #c43a28 20deg 45deg) border-box;
+    transform: translateY(-2px); outline: 2px solid #ffd974; box-shadow: inset 0 0 0 1px #824222, 0 4px 0 #902615, 0 0 11px #ffa335ad;
+  }
+  & :is(button, summary):focus-visible { outline: 3px solid white; outline-offset: 2px; }
+  & .line:has(.chip:nth-last-child(5)) .chip { padding-inline: clamp(2px, 1vw, 6px); }
+  @media (max-width: 365px), (max-height: 520px) {
+    & .line .chip { font-size: 13px; padding-inline: 2px; }
+    & .line .stakes { gap: 4px; }
+    & .only { font-size: 20px; }
+  }
+}
+#panel[data-kind=shark] .big { display: flex; justify-content: center; align-items: center; gap: 8px; }
+#panel[data-kind=shark] .big.paid { color: #c8f5c2; background: linear-gradient(#184a38,#0f3026) padding-box, var(--rim) border-box; }
+#panel[data-kind=hilo] .table-rules[open] { position: absolute; inset: 5px; z-index: 1; background: #321319; border-radius: 12px; padding: 8px 14px; max-width: none; color: var(--bone); }
+#panel[data-kind=hilo] [open] summary { color: #ffdc94; }
+#panel[data-kind=rocket] .only:disabled { font-size: 20px; }

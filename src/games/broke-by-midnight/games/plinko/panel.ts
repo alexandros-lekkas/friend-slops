@@ -14,7 +14,8 @@ export const panel = (): Panel => ({
     for (let i = 0; i < MOST_BALLS; i++) row.append(el('i', i < MOST_BALLS - flying ? 'ready' : ''));
     const drop = place1('Drop');
     ui.live.push(() => {
-      const amt = ui.amount(), text = amt ? `Drop ${money(amt)}` : 'Drop';
+      const amt = ui.amount(), text = flying === MOST_BALLS ? 'All in play'
+        : amt ? `Drop ${money(amt)}` : flying ? 'In play' : 'No cash';
       if (drop.textContent !== text) drop.textContent = text;
       drop.disabled = !canBet || !amt || flying >= MOST_BALLS;
     });

@@ -9,6 +9,7 @@ import { moved, rounded, sweep, type Outline } from '../../render/joinery';
 import { INK, cloth } from '../../render/prints';
 import { DISPLAY, FACES } from '../../render/art';
 import { Stakes, chipColor, closer, ease, nearest, payday, type Spot } from '../chips';
+import { watch } from '../pins';
 import { HALF, boxes, times } from './boxes';
 import { HILO_FLIP, hiLoPay } from './rules';
 
@@ -50,8 +51,8 @@ class Slab {
   /** A rank, or nothing for its back. */
   show(text: string) {
     const draw = (screen: Screen, say: string, back: string) => screen.show(say + back, (g, w, h) => {
-      g.fillStyle = back; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#f7e7c4'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = say ? '#ffebc5' : back; g.fillRect(0, 0, w, h);
+      g.fillStyle = say ? '#361222' : '#f7e7c4'; g.textAlign = 'center'; g.textBaseline = 'middle';
       if (say) { g.font = `${say.length > 1 ? 150 : 190}px ${DISPLAY}`; g.fillText(say, w / 2, h / 2 + 10); return; }
       g.strokeStyle = INK; g.lineWidth = 5; g.strokeRect(22, 22, w - 44, h - 44);
       if (back === NIGHT) return;
@@ -98,7 +99,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       g.beginPath(); g.moveTo(x - 0.085, 0.442 + s * 0.036); g.lineTo(x + 0.085, 0.442 + s * 0.036); g.lineTo(x, 0.442 - s * 0.05); g.fill();
     }
   });
-  tables.cloth(moved(box(0.18), HILO.x, Z), TOP, print, 3.3, 1.82, HILO.x, Z);
+  watch(tables.cloth(moved(box(0.18), HILO.x, Z), TOP, print, 3.3, 1.82, HILO.x, Z));
   tables.rug(rounded(6, 4.6, [2.2, 1.6, 1.6, 2.2], 16), HILO.x, HILO.z + 0.35, 0x271540, 0x48102a);
   const up = new Slab(), next = new Slab(), LEFT = HILO.x - 0.4, RIGHT = HILO.x + 0.4, ROW = Z - 0.2;
   tables.root.add(up.root, next.root);
@@ -126,9 +127,10 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const near = close() * closer(), { box, eye } = shot;
       feltCamera({ ...shot, box: (_x, y, _z, w, h, d) => box(HILO.x + 0.04 * near, y, Z - 0.02 * near, w * (1 - near * 0.28), h, d * (1 - near * 0.2)) });
       if (shot.portrait) {
-        eye.x += (HILO.x - eye.x) * 0.85;
-        eye.y += 0.64;
-        eye.z -= 0.48;
+        eye.x = HILO.x;
+        eye.y = 3.45;
+        eye.z = Z + 0.85;
+        shot.target.set(HILO.x, TOP, Z);
       }
       eye.y -= near * 0.2; eye.z -= near * 0.34;
     },

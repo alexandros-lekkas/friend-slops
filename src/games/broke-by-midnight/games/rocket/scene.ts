@@ -52,7 +52,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const text = paint(MARKS.length * 160, 96, (g) => MARKS.forEach((m, i) => {
     g.fillStyle = '#150c10'; g.fillRect(i * 160, 0, 160, 96); g.font = `${m > 99 ? 58 : 76}px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe2a6'; g.fillText(`${m}×`, i * 160 + 80, 52);
   }));
-  const scale = labels(text, MARKS.length, MARKS.map((m) => ({ at: new THREE.Matrix4().makeTranslation(-1.27, lift(m), 0.097), w: 0.44, h: 0.264 })));
+  const scale = labels(text, MARKS.length, MARKS.map((m) => ({ at: new THREE.Matrix4().makeTranslation(-1.27, lift(m), 0.097), w: 0.51, h: 0.309 })));
   tables.add(scale, ROCKET.x, 0, ROCKET.z);
 
   // Everybody who rides has a bead that climbs beside the rocket and stays where they got out.
@@ -154,7 +154,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       if (gone < 0.8) {
         flash.position.copy(nose); shock.position.set(nose.x, nose.y, nose.z - 0.8);
         flash.scale.setScalar(2.2 + gone * 6);
-        flash.material.opacity = Math.max(0, 1 - gone / 0.45) ** 1.4;
+        flash.material.opacity = 0.65 * Math.max(0, 1 - gone / 0.45) ** 2.2;
         shock.scale.setScalar(0.8 + (1 - (1 - gone / 0.8) ** 3) * 4);
         shock.material.opacity = (1 - gone / 0.8) ** 1.6 * 0.8;
       }

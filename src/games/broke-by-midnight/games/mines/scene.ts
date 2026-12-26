@@ -20,9 +20,9 @@ function shaded(geo: THREE.BufferGeometry, face = 1): THREE.BufferGeometry {
 /** A cut stone with light behind it: a low dome, bright in the middle, with a shine at the top. */
 function jewel(): THREE.BufferGeometry {
   const W = 0.168, H = 0.142, line = pane(W, H, 0.034).extractPoints(fine(2, 1)).shape.filter((p, i, all) => p.distanceTo(all[(i + 1) % all.length]) > 1e-5);
-  const rings = [[0, 0, 0.3], [0, 0.014, 0.5], [0.011, 0.027, 0.86], [0.034, 0.036, 1.02]].filter((_, i) => i !== fine(-1, 1)).map(([cut, z, light]) => line.map(({ x, y }) =>
+  const rings = [[0, 0, 0.3], [0, 0.014, 0.28], [0.011, 0.027, 1.08], [0.022, 0.036, 0.65]].filter((_, i) => i !== fine(-1, 1)).map(([cut, z, light]) => line.map(({ x, y }) =>
     ({ at: [x * (1 - cut / (W / 2)), y * (1 - cut / (H / 2)), z], light: light + (cut === 0.011 ? Math.max(0, y / H) * 1.1 : cut ? 0 : y > 0 ? 0.12 : 0) })));
-  const top = { at: [0, -0.006, 0.041], light: 1.5 }, pos: number[] = [], color: number[] = [];
+  const top = { at: [0, -0.006, 0.041], light: 0.88 }, pos: number[] = [], color: number[] = [];
   const add = (...points: { at: number[]; light: number }[]) => { for (const p of points) { pos.push(...p.at); color.push(p.light, p.light, p.light); } };
   line.forEach((_, i) => {
     const j = (i + 1) % line.length;
@@ -134,8 +134,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
           // The one I point at comes out to meet me, and goes in under my finger.
           const mineNow = mine.s === s && mine.over === i && !safe && !hit;
           // A tile that was opened sinks into the board and lights up.
-          put(tiles, n * TILES + i, s, i, mineNow && !mine.held ? 0.014 : 0, hit ? 0xff3b30 : safe ? 0x8dffb4 : 0x2fa568, hit ? 1.25 + Math.sin(w.clock * 20) * 0.3 : safe ? 1.05 : mineNow ? mine.held ? 1.15 : 1.5 : b || bomb >= 0 ? 0.95 : 0.8, mineNow && !mine.held ? 1.05 : 1, safe || hit ? 0.35 : mineNow && mine.held ? 0.5 : 1);
-          if (safe) put(gems, gem++, s, i, 0.03, 0x0c5a38);
+          put(tiles, n * TILES + i, s, i, mineNow && !mine.held ? 0.014 : 0, hit ? 0xff3b30 : safe ? 0xffde90 : 0x169768, hit ? 1.25 + Math.sin(w.clock * 20) * 0.3 : safe ? 1.05 : mineNow ? mine.held ? 1.15 : 1.5 : b || bomb >= 0 ? 0.95 : 0.8, mineNow && !mine.held ? 1.05 : 1, safe || hit ? 0.35 : mineNow && mine.held ? 0.5 : 1);
+          if (safe) put(gems, gem++, s, i, 0.03, 0x0a6747);
         }
         if (bomb >= 0) put(bombs, blown++, s, bomb, 0.03, 0x2a0a10, 1, 1 + Math.sin(w.clock * 20) * 0.08, 0.7);
         screens[n].show(JSON.stringify([open.length, bomb, b && takeMines(w, s, b)]), (g, cw, ch) => {
