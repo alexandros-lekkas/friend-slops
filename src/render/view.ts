@@ -382,7 +382,7 @@ export class View {
     if (bare) return undefined;
     if (!this.passes) {
       this.passes = new (LIFT.post ?? Post)(this.renderer);
-      if (this.built) this.passes.build();
+      if (this.built) for (const _ of this.passes.build());
     }
     return this.passes;
   }
@@ -426,7 +426,7 @@ export class View {
     yield;
     yield* this.creatures.raise(this.land.root, shapeOf);
     yield;
-    this.passes?.build();
+    if (this.passes) yield* this.passes.build();
   }
 
   /** Builds the island a few milliseconds at a time, so the page never freezes. False when another island took its place meanwhile. */

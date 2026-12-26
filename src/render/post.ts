@@ -65,11 +65,13 @@ function clouds(): THREE.DataTexture {
  * face, so a hill stood in it like a cut box. Now it lies at the foot and the top stands clear.
  */
 const STEEP = 0.7;
-export function mistBed(heights: Float32Array, grid: number): Float32Array {
-  const bed = heights.map((h) => Math.max(h, 0));
+function* mistBed(heights: Float32Array, grid: number): Generator<void, Float32Array> {
+  const bed = new Float32Array(heights.length);
+  for (let i = 0; i < bed.length; i++) bed[i] = Math.max(heights[i], 0);
   const lean = (at: number, from: number, rise: number) => { if (bed[from] + rise < bed[at]) bed[at] = bed[from] + rise; };
   for (const way of [1, -1]) {
     for (let k = 0; k < bed.length; k++) {
+      if ((k & 16383) === 0) yield;
       const at = way > 0 ? k : bed.length - 1 - k, x = at % grid;
       const row = at - way * grid, inside = row >= 0 && row < bed.length;
       if (way > 0 ? x > 0 : x < grid - 1) lean(at, at - way, STEEP);
@@ -308,16 +310,22 @@ export class Post {
   }
 
   /** The shape of the ground, for mist to lie on. */
-  build(): void {
-    const u = this.airPass.uniforms;
-    this.bed?.dispose();
-    const bed = mistBed(HEIGHTS, GRID);
+  *build(): Generator<void> {
+    const [heights, grid, edge] = [HEIGHTS, GRID, EDGE];
+    const bed = yield* mistBed(heights, grid);
     // The real ground first, then the ground as the mist knows it.
-    const map = new THREE.DataTexture(Uint16Array.from({ length: GRID * GRID * 2 }, (_, i) => THREE.DataUtils.toHalfFloat((i % 2 ? bed : HEIGHTS)[i >> 1])), GRID, GRID, THREE.RGFormat, THREE.HalfFloatType);
+    const data = new Uint16Array(heights.length * 2);
+    for (let i = 0; i < heights.length; i++) {
+      if ((i & 16383) === 0) yield;
+      data[2 * i] = THREE.DataUtils.toHalfFloat(heights[i]);
+      data[2 * i + 1] = THREE.DataUtils.toHalfFloat(bed[i]);
+    }
+    const map = new THREE.DataTexture(data, grid, grid, THREE.RGFormat, THREE.HalfFloatType);
+    this.bed?.dispose();
     map.minFilter = map.magFilter = THREE.LinearFilter;
     map.needsUpdate = true;
     this.bed = map;
-    u.edge.value = EDGE;
+    this.airPass.uniforms.edge.value = edge;
   }
   private bed: THREE.Texture | null = null;
 
