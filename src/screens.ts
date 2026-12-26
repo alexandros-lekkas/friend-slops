@@ -15,6 +15,8 @@ export const LOOKS = 8;
 export const SEATS = 5;
 
 export const facePicture = (key: string | number) => Object.assign(document.createElement('img'), { src: `/art/face-${typeof key === 'number' ? key % 8 : key}.webp`, alt: '', width: 144, height: 144, decoding: 'async' });
+/** The same person in the clothes of the plaza. */
+export const whoPicture = (look: number) => Object.assign(facePicture(look), { src: `/art/who-${look % 8}.webp` });
 
 /** On a guest's post, where the host has Start: whom all wait for. */
 export function fillWhom(host?: Member): void {
@@ -22,7 +24,7 @@ export function fillWhom(host?: Member): void {
   const name = Object.assign(document.createElement('b'), { textContent: callOf(host) });
   name.style.setProperty('--fit', String(Math.max(0.5, Math.min(1, 7 / name.textContent!.length))));
   words.append('Waiting for ', name);
-  $('whom').replaceChildren(...(host ? [facePicture(host.look), words] : []));
+  $('whom').replaceChildren(...(host ? [whoPicture(host.look), words] : []));
 }
 /** One small machine for every computer player who will come along. */
 export function fillBots(n: number): void {

@@ -9,7 +9,7 @@ import type { Night } from './deck';
 import { COMPUTER, type Lobby } from './net/lobby';
 import { NIGHT, type Words } from './nightwords';
 import { CHAOS, cleanRules, keepRules, nightIn, nightsToChoose, sameRules, seatsFor, type Rules } from './rules';
-import { facePicture, fit } from './screens';
+import { facePicture, fit, whoPicture } from './screens';
 import type { KillerLook } from './sim/game';
 import { says, telling } from './told';
 import { capOf } from './settings';
@@ -240,7 +240,7 @@ export class HouseBoard {
     return [
       { id: 'who', name: 'Who hunts', other: lobby.picked !== undefined, all: [
         { look: houseSign('dice'), name: 'Anyone', tell: 'Luck decides who hunts.', now: lobby.picked === undefined, set: pick() },
-        ...lobby.who.map((m, i): Choice => ({ look: facePicture(m.look), name: m.name, tell: `${i === lobby.me ? 'You hunt' : 'This one hunts'}. Only you know.`, now: lobby.picked === i, set: () => {
+        ...lobby.who.map((m, i): Choice => ({ look: whoPicture(m.look), name: m.name, tell: `${i === lobby.me ? 'You hunt' : 'This one hunts'}. Only you know.`, now: lobby.picked === i, set: () => {
           // The places may have changed while the finger was down.
           const n = lobby.who.findIndex((w) => w.peer === m.peer && w.name === m.name);
           if (n >= 0) pick(n)();

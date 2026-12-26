@@ -3,7 +3,7 @@ import './games.css';
 import { cleanCode } from './net/lobby';
 import { watchRooms, type OpenRoom } from './net/open';
 import { nth, plain } from './safe';
-import { facePicture, fit } from './screens';
+import { fit, whoPicture } from './screens';
 
 const $ = (id: string) => document.getElementById(id)!;
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', textContent = ''): HTMLElementTagNameMap[K] => Object.assign(document.createElement(tag), { className, textContent });
@@ -89,7 +89,7 @@ export class Games {
       const name = make('b', '', r.host), much = make('span', '', `${r.people} of ${r.most}`);
       name.style.setProperty('--fit', fit(r.host, 11));
       much.append(make('small', '', full(r) ? 'full' : r.playing ? 'playing' : 'waiting'));
-      button.replaceChildren(facePicture(r.look), name, much);
+      button.replaceChildren(whoPicture(r.look), name, much);
       button.onclick = () => this.join(r.code, r.host);
       if (!was) { row.append(button); $('rooms').append(row); }
       this.rows.set(r.code, { row, says });
