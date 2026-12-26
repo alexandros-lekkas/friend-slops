@@ -55,7 +55,7 @@ export function listen(canvas: HTMLElement): void {
   let id = -1;
   const at = (e: PointerEvent) => { [x, y] = [e.clientX, e.clientY]; board.keyed = false; board.over = find(); };
   canvas.addEventListener('pointerdown', (e) => {
-    if (id >= 0) return;
+    if (id >= 0 || e.button !== 0) return;
     at(e);
     if (board.over < 0) return;
     id = e.pointerId;

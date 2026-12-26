@@ -3,7 +3,7 @@ import type { Panel } from '../../ui/panels';
 import { el } from '../../ui/dom';
 import { money } from '../../money';
 import { keys } from '../keys';
-import { BOMBS, minesPay } from './rules';
+import { BOMBS, takeMines } from './rules';
 import { board, listen, step } from './touch';
 
 const BOMB = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="14.5" r="7.5" fill="currentColor"/><path d="m15.5 9 2-2" stroke="currentColor" stroke-width="4"/><path d="M17.8 6.6c.6-2 2-2.8 3.4-2.4" fill="none" stroke="#ffd23c" stroke-width="2" stroke-linecap="round"/><path d="M6.4 13.4a4.4 4.4 0 0 1 3-3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -24,6 +24,10 @@ export function panel(): Panel {
     return true;
   });
   return {
+    clear() {
+      live = board.keyed = board.held = false;
+      board.s = board.over = -1;
+    },
     build({ ui, p, t, bet, body, open, big, place1, line }) {
       const status = el('div', 'danger');
       const bombs = el('span');
@@ -41,16 +45,20 @@ export function panel(): Panel {
           const left = el('b');
           ui.live.push((n) => {
             const s = Math.max(0, Math.ceil(n.tables[p.at].until - n.clock));
-            left.textContent = `0:${String(Math.min(59, s)).padStart(2, '0')}`;
+            left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
             left.classList.toggle('soon', s <= 10);
           });
           status.append(left);
         }
-        const take = big(`Take ${money(bet.amt * minesPay(bet.cards!.length))}`, 'gold only', () => ui.act({ k: 'grab' }));
+        const take = big('Pick a tile', 'gold only', () => ui.act({ k: 'grab' }));
         take.disabled = t.phase !== 'run' || !bet.cards!.length;
+        if (bet.cards!.length) ui.live.push((n) => {
+          const label = `${bet.pay === undefined ? 'Take' : 'Took'} ${money(takeMines(n, p.at, bet))}`;
+          if (take.textContent !== label) take.textContent = label;
+        });
         body.push(status, line(), take);
       } else {
-        const dig = place1('Dig');
+        const dig = place1(ui.amount() ? `Dig ${money(ui.amount())}` : 'No cash');
         board.can = () => true;
         // The first tile places the stake too.
         board.go = (tile) => { dig.click(); ui.act({ k: 'open', tile }); };
