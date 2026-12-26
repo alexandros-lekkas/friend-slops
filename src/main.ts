@@ -959,6 +959,7 @@ function seek(next?: typeof seeking): void {
   clearTimeout(patience);
   seeking = next;
   $('lobby').classList.toggle('seeks', !!next);
+  $('leave').toggleAttribute('data-back', !!next);
   $('retry').hidden = true;
   $('leave').textContent = !next ? 'Leave' : next.picked && !next.picked.host ? 'Edit code' : 'Back';
   if (!next) return;
@@ -1347,6 +1348,7 @@ $('more').onclick = async () => {
 $('resume').onclick = () => void controls.lock();
 /** All the controls of this device (manual.ts). */
 const manual = new Manual(controls.touch);
+$('controls').onclick = () => void manual.open();
 $('which').onclick = () => void manual.open(session?.world.players[session.me]?.role === 'killer');
 $('again').onclick = () => {
   if (!lobby) practice(practiceRole);

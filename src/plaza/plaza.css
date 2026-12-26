@@ -89,7 +89,13 @@ body[data-plaza=on] {
   #members .hush::after { inset: -14px; }
   #members .been { display: none; }
   #menu #lobby #wait { width: max-content; top: calc(var(--t) + 76px); left: 50%; translate: -50% 0; max-width: min(85vw, 380px); }
-  #lobby.seeks .post { position: absolute; inset: var(--t) var(--r) var(--b) var(--l); display: flex; align-items: center; justify-content: center; gap: 16px; }
+  #lobby.seeks .post {
+    position: absolute; inset: var(--t) var(--r) var(--b) var(--l); margin: auto;
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    width: min(390px, 85vw); height: fit-content; padding: 24px 20px; box-sizing: border-box;
+    background: var(--frost); box-shadow: var(--frame); border-radius: 26px;
+  }
+  #menu #lobby.seeks #wait:not(:empty) { font-size: 19px; padding: 0; background: none; box-shadow: none; }
   #menu #lobby.seeks :is(#wait, #retry, .row) { position: static; translate: none; width: auto; }
   #menu #lobby.seeks #retry { width: 220px; --h: 56px; font-size: 23px; }
   #lobby.seeks .row #leave { position: static; }
