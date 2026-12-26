@@ -31,7 +31,7 @@ Show the local hand only for an act, then withdraw it. Use the accepted action o
 | --- | --- |
 | Roulette | Drop chips over the chosen spot as the stake grows. Release 0.16 s before landing. One push per batch. On Undo or Clear sweep back as the chips disappear. The dealer spins. |
 | Blackjack | Place chips on Deal, Double, Split or a bust bet when the stake grows. On Hit tap the felt as the card leaves the shoe and take the edge when it lands 0.30 s later. On Stand sweep once across the near edge. |
-| Poker | Push on ante, call or raise as the stack grows. Knock once on Check. On Fold or Swap slide the discards away as they leave the fan. Take replacements as they land. No hand while choosing cards. |
+| Poker | Push on a call or raise as the stack grows. Knock once on Check. On Fold slide both hole cards away as they leave the rail. The dealer turns the five shared cards. |
 | Street Craps | Push chips as on roulette. Only the shooter scoops the dice at the start of the throw and releases them 0.18 s later at the near rail. |
 | Horses | Press the chosen ticket as its stake appears. Withdraw before the gates open. |
 | Money Wheel | Press the chosen multiplier when the stake appears. Keep clear of the pointer during the spin. |

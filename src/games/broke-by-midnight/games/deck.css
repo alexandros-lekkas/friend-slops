@@ -148,13 +148,6 @@
   }
 }
 
-/* The circle sits on the edge of a card that will leave the hand. */
-.discard {
-  position: absolute; left: 0; top: 0; display: grid; place-content: center;
-  width: 24px; height: 24px; border-radius: 50%; pointer-events: none;
-  background: #792329; border: 2px solid #ffda84; box-shadow: 0 2px 3px #190606ad;
-  color: #ffefc8; font: 900 18px/1 sans-serif;
-}
 #panel .countdown:not(:empty) { font: 900 15px/1 var(--head); color: #ffeab8; background: #13060666; border-radius: 12px; padding: 4px 7px; }
 #panel .moves .whole small { font-size: 15px; }
 #panel .lanes .big { display: grid; place-content: center; line-height: 1.15; }

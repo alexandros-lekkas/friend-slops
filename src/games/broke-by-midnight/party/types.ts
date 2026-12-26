@@ -19,6 +19,8 @@ export interface Sim<W extends PartyWorld, A, E> {
 export interface Rules<W extends PartyWorld, A, E> {
   /** Reject malformed network acts before handing them to the simulation. */
   valid?(act: A): boolean;
+  /** A replacement for a changed world field when its contents are private to a seat. */
+  visible?(world: W, key: string, seat: number): unknown;
   create(world?: W): Sim<W, A, E>;
   /** Moves my own body at once, before the host has answered. Must do what the host does. */
   predict(body: Body, me: W['players'][number], input: Input, clock: number, world: W): void;
