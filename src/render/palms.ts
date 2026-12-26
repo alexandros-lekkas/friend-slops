@@ -16,13 +16,13 @@ const { sin, cos } = Math;
 // Curl of the last three fingers and of the index, spread, then the joint and tip of the thumb.
 // Distances here in millimetres. The fourth coordinate of a point keeps the shade between digits.
 const SHAPES = {
-  open:  [0.04, 0, 1, [-95, 55, -14], [-116, 88, -25]],
+  open:  [0.105, 0.045, 1, [-95, 55, -14], [-116, 88, -25]],
   palm:  [0.28, 0.22, 0.55, [-89, 60, -35], [-92, 96, -61]],
   grip:  [0.81, 0.78, 0, [-84, 55, -50], [-52, 94, -83]],
   fist:  [1, 1, 0, [-83, 55, -39], [-38, 101, -68]],
-  pinch: [0.94, 0.51, 0.1, [-84, 60, -61], [-67, 117, -105]],
+  pinch: [0.97, 0.66, 0.14, [-85, 68, -58], [-64, 124, -106]],
   point: [1, 0.02, 0.1, [-85, 49, -30], [-64, 87, -53]],
-  thumb: [1, 1, 0, [-107, 50, -9], [-161, 52, -13]],
+  thumb: [1, 1, 0, [-102, 52, -11], [-147, 63, -22]],
 } satisfies Record<string, [number, number, number, Point, Point]>;
 export type HandPose = keyof typeof SHAPES;
 export const POSES = Object.keys(SHAPES) as HandPose[];
@@ -39,10 +39,10 @@ function palm(pose: HandPose): Net {
   };
   // Clockwise round the wrist when seen from the elbow. The left edge opens for the thumb.
   const row = (y: number, width: number, depth: number, arch: number, light = 1) =>
-    [1, -1].flatMap(s => [-1, -0.56, 0, 0.56, 1].map(u => add(u * width * s, y - arch * u * u, s * depth * (1 - 0.42 * u * u), light)));
-  const elbow = row(-295, 57, 55, 0), fore = row(-140, 58, 57, 0);
-  const heel = row(-33, 47, 45, 0), wrist = row(0, 47, 45, 0, 0.91);
-  const low = row(23, 63, 47, 1), high = row(82, 79, 38, 7), web = row(111, 77, 29, 13, 0.78);
+    [1, -1].flatMap(s => [-1, -0.56, 0, 0.56, 1].map(u => add(u * width * s, y - arch * u * u, s * depth * (1 - 0.42 * u * u), s < 0 && y > 0 ? light * (0.86 - 0.42 * curl) : light)));
+  const elbow = row(-295, 63, 61, 0, 0.8), fore = row(-147, 65, 63, 0, 0.96);
+  const heel = row(-43, 46, 44, 0, 0.89), wrist = row(0, 46, 44, 0, 0.78);
+  const low = row(23, 63, 47, 1), high = row(82, 79, 38, 7), web = row(105, 77, 29, 13, 0.63);
   faces.push([...elbow].reverse());
   join(elbow, fore); join(fore, heel);
   join(heel, wrist); join(wrist, low); join(low, high, 9); join(high, web);
@@ -67,17 +67,17 @@ function palm(pose: HandPose): Net {
 
   for (let i = 0; i < 4; i++) {
     let edge = [web[i], web[i + 1], web[8 - i], web[9 - i]];
-    const bent = i === 0 ? index : curl;
-    const length = [0.97, 1.06, 0.99, 0.82][i];
-    let x = (i - 1.5) * 38, y = 107 - (i - 1.5) ** 2 * 4, z = 0;
-    for (const [dy, dz, angle, radius] of [[34, 8, 0.35, 24], [17, 26, 1.16, 24], [-6, 32, 2.05, 23], [-23, 14, 2.9, 22], [-14, -2, 3.15, 19], [-9, -1, 3.18, 8]]) {
+    const bent = i === 0 ? index : curl + (i - 1) * 0.048 * (1 - curl);
+    const length = [0.95, 1.03, 0.96, 0.78][i];
+    let x = (i - 1.5) * 38, y = 103 - (i - 1.5) ** 2 * 4, z = 0;
+    for (const [dy, dz, angle, radius] of [[30, 7, 0.35, 25], [14, 22, 1.16, 24], [-6, 26, 2.05, 23], [-23, 11, 2.9, 22], [-15, -6, 3.6, 19], [-8, -9, 3.94, 7]]) {
       const along = Math.hypot(dy, dz);
-      x += spread * (i - 1.32) * along * 0.225;
+      x += spread * (i - 1.32) * along * 0.28;
       y += (along + (dy - along) * bent) * length;
       z -= (dz * bent + along * (1 - bent) * (0.04 + 0.025 * i)) * length;
       const r = radius * (i === 3 ? 0.91 : 1);
       const next = [[-1,1],[1,1],[1,-1],[-1,-1]].map(([a,b]) =>
-        add(x + a * r, y + b * r * sin(angle * bent), z + b * r * cos(angle * bent), b < 0 ? 1 - 0.25 * bent : 1));
+        add(x + a * r, y + b * r * sin(angle * bent), z + b * r * cos(angle * bent), b < 0 ? 0.88 - 0.46 * bent : 1 - 0.21 * bent * Math.max(0, angle - 2)));
       join(edge, next);
       edge = next;
     }
@@ -125,17 +125,20 @@ function sculpt() {
     g.computeVertexNormals();
     return g;
   });
-  return { shapes, shade: outline.points.map(p => p.w) };
+  return { shapes, shades: forms.map(form => form.points.map(p => p.w)) };
 }
 let mould: ReturnType<typeof sculpt> | undefined;
 export function fingers(skin: THREE.Color): THREE.BufferGeometry {
-  const { shapes, shade } = mould ??= sculpt();
+  const { shapes, shades } = mould ??= sculpt();
   const g = new THREE.BufferGeometry().setIndex(shapes[0].index);
   for (const key of ['position', 'normal'] as const) {
     g.setAttribute(key, shapes[0].attributes[key]);
     g.morphAttributes[key] = shapes.slice(1).map(s => s.attributes[key]);
   }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(shade.flatMap(open => coat('skin', skin, open)), 4));
+  // Contact shade changes as fingers hide the palm. Keep the same skin material as the face.
+  const colours = shades.map(values => new THREE.Float32BufferAttribute(values.flatMap(open => coat('skin', skin, open)), 4));
+  g.setAttribute('color', colours[0]);
+  g.morphAttributes.color = colours.slice(1);
   const joints = [], weights = [];
   for (let i = 0; i < g.attributes.position.count; i++) {
     const p = g.attributes.position.getY(i);

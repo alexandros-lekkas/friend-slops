@@ -457,7 +457,7 @@ export class FirstPerson {
     // Upright there is little room to the side: everything is further off, and what is short sits above the thumbs.
     const far = upright ? 1.5 : 1;
     const frame = tall / 0.73 * min(1, eye.aspect * 1.24);
-    const small = frame * (upright ? 1.18 : FINGERS ? 0.63 : 0.81);
+    const small = frame * (upright ? 0.94 : FINGERS ? 0.59 : 0.78);
     this.lampScale = small * 0.8;
     const [px, py] = [(x: number, z: number) => x * wide * inX * z, (y: number, z: number) => y * tall * z];
 
@@ -558,7 +558,7 @@ export class FirstPerson {
       const lamp = w === this.lamp;
       const gun = w === this.hug && this.loaded === 'musket';
       const x = gun ? at[0] : at[0] * (lamp ? 1 : 1.26);
-      const y = upright && !gun ? (lamp ? -0.28 - (this.asked ? 0.8 : 0) : -0.43) : at[1];
+      const y = upright && !gun ? (lamp ? -0.28 - (this.asked ? 0.8 : 0) : -0.375) : at[1];
       w.carry(px(x, z), py(y, z), z, turn, body, dt, upright ? 0.47 : 0.72);
     };
     // The lantern waits until what you let go is out of its way.
@@ -618,7 +618,7 @@ export class FirstPerson {
       }
       const { at, turn, long } = WAYS[kind] ?? dish;
       const { middle, long: whole } = sizeOf(thing);
-      const mine = P.set(px(at[0] * 1.26 * foodSide, at[2] * far), py(upright ? -0.43 : isSnack(kind) ? -0.75 : at[1], at[2] * far) + body.breath, at[2] * far);
+      const mine = P.set(px(at[0] * 1.26 * foodSide, at[2] * far), py(upright ? -0.375 : isSnack(kind) ? -0.75 : at[1], at[2] * far) + body.breath, at[2] * far);
       const u = passing.t / (to ? 0.2 : 0.24);
       // Into the hand it slows down, into a mouth it gets faster. A bandage or powder is looked at for a moment, then put away.
       const k = clamp(to ? 1 - u * u : 1 - (1 - min(1, u)) ** 2, 0, 1);
@@ -644,12 +644,17 @@ export class FirstPerson {
     this.cling(p, person, dt, clamp(px(1, 1) / 0.92, 0.55, 1));
     if (!this.hands && this.shape?.ready && filesOf(this.shape.key)) this.root.add(this.hands = new IslandHands(this.shape));
     if (this.hands) {
+      const item = this.loaded ? WAYS[this.loaded] : passing ? WAYS[passing.kind] : dish;
+      if (item) {
+        const [x, y, z] = item.at;
+        this.hands.load.set(x * 1.26 * inX, upright ? -0.375 : item === dish ? -0.75 : y, item.long * small * 0.35 / (tall * z * far));
+      }
       this.hands.draw(eye, p, m, dt, fresh, m.punch - this.late, this.edge, this.hold, this.tall);
       if (p.using) {
         const side = toySide(p), k = side ? 1 : -1;
         if (ownHold(p, this.pocket, k, 1, upright, body, time)) {
           const v = this.pocket.at;
-          const x = (0.66 + (Math.abs(v.x) - 0.28) * 2.45) * inX;
+          const x = 0.66 + (Math.abs(v.x) - 0.28) * 2.45;
           const y = upright ? -0.37 : -0.61;
           const z = -v.z * (upright ? 1.32 : 1.15);
           v.set(k * px(x, z), py(y + (v.y + 0.2) * 1.65, z), -z);
@@ -981,7 +986,9 @@ export function leaving(thing: THREE.Object3D, item: { x: number; y: number; z: 
   if (u >= 1) { userData.leaving = undefined; thing.scale.setScalar(1); shade(thing, 1); return false; }
   // A throw is off at once. Put down, it falls from where you held it, and only near the ground goes to where the game has it.
   const falls = go.long === 0.5;
-  const k = falls ? u * u : go.long < 0.4 ? u * (2 - u) : u * u * (3 - 2 * u);
+  // The palm catches the weight first. Meet the real projectile on the same frame as before.
+  const launch = clamp((go.t - 0.055) / (go.long - 0.055), 0, 1);
+  const k = falls ? u * u : go.long < 0.4 ? launch * (2 - launch) : u * u * (3 - 2 * u);
   shade(thing, min(0.999, NEAR_LIGHT + (1 - NEAR_LIGHT) * k));
   P.set(item.x, item.y, item.z);
   // Put down, it never rises before your eyes: it sinks from the hand at once.

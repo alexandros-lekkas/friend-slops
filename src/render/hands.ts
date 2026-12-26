@@ -20,7 +20,7 @@ export const ACTIONS = {
   push: [low, [0.09,'point',0.42,-0.61,0.42,32,8,26], [0.18,'point',0.27,-0.47,0.52,57,3,33], [0.24,'point',0.27,-0.49,0.51,60,2,34], out(0.47)],
   pull: [low, [0.17,'open',0.39,-0.43,0.51,46,25,24], [0.25,'grip',0.34,-0.43,0.54,53,32,28], [0.36,'grip',0.37,-0.47,0.51,41,38,25], [0.54,'grip',0.56,-0.73,0.36,20,53,14], out(0.78)],
   chips: [low, [0.13,'pinch',0.54,-0.54,0.39,20,33,45], [0.25,'pinch',0.44,-0.49,0.44,36,26,52], [0.37,'pinch',0.28,-0.62,0.54,64,16,38], [0.45,'palm',0.25,-0.63,0.55,66,8,41], out(0.71)],
-  cards: [low, [0.17,'open',0.32,-0.65,0.51,65,21,42], [0.25,'pinch',0.26,-0.69,0.54,72,16,40], [0.44,'pinch',0.39,-0.51,0.38,21,66,44], out(0.69)],
+  cards: [low, [0.17,'open',0.32,-0.65,0.51,65,21,42], [0.25,'pinch',0.25,-0.69,0.54,71,22,47], [0.34,'pinch',0.38,-0.64,0.5,53,66,54], [0.44,'pinch',0.59,-0.49,0.41,12,102,64], out(0.69)],
   knock: [low, [0.12,'fist',0.41,-0.43,0.43,31,42,18], [0.2,'fist',0.37,-0.61,0.49,55,43,21], [0.285,'fist',0.38,-0.48,0.46,33,45,19], [0.36,'fist',0.36,-0.62,0.49,56,41,23], [0.43,'fist',0.4,-0.57,0.46,44,40,22], out(0.65)],
   pay: [low, [0.17,'palm',0.48,-0.56,0.41,32,156,38], [0.29,'pinch',0.29,-0.48,0.51,43,135,42], [0.41,'open',0.23,-0.52,0.53,52,146,45], out(0.7)],
   eat: [low, [0.18,'palm',0.34,-0.61,0.46,40,144,36], [0.37,'grip',0.21,-0.68,0.34,8,104,50], [0.48,'grip',0.19,-0.71,0.33,1,112,57], out(0.74)],
@@ -34,6 +34,17 @@ export type HandName = keyof typeof ACTIONS;
 const rad = Math.PI / 180;
 const turn = new THREE.Euler(), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 const { lerp } = THREE.MathUtils;
+
+// Centres of the pads, or of what lies between them, in the sculpt's own coordinates.
+const GRASP = {
+  pinch: [-0.059, 0.139, -0.084],
+  grip: [0, 0.09, -0.06],
+  palm: [0, 0.107, -0.048],
+  point: [-0.061, 0.218, -0.008],
+} as const;
+
+// A turn stops one component, e.g. height at the top of an arc, while the others carry on.
+const tangent = (a: number, b: number) => a * b <= 0 ? 0 : 2 * a * b / (a + b);
 
 /** Give a game control over the time (e.g. at the moment a slot handle reaches its stop). */
 export class ActionHands extends THREE.Group {
@@ -86,7 +97,13 @@ export class ActionHands extends THREE.Group {
     while (track[i][0] < t) i++;
     const a = track[i - 1], b = track[i];
     const f = (t - a[0]) / (b[0] - a[0]), u = f * f * (3 - 2 * f);
-    const at = (k: 2 | 3 | 4 | 5 | 6 | 7) => lerp(a[k], b[k], u);
+    const pre = track[i - 2], after = track[i + 1], span = b[0] - a[0];
+    const at = (k: 2 | 3 | 4 | 5 | 6 | 7) => {
+      const rate = (b[k] - a[k]) / span;
+      const start = pre ? tangent((a[k] - pre[k]) / (a[0] - pre[0]), rate) : 0;
+      const end = after ? tangent(rate, (after[k] - b[k]) / (after[0] - b[0])) : 0;
+      return lerp(a[k], b[k], u) + span * f * (1 - f) * lerp(start, -end, f);
+    };
     this.place(eye, side, at(2), at(3), at(4), at(5), at(6), at(7), a[1], b[1], u);
     return true;
   }
@@ -118,6 +135,12 @@ export class ActionHands extends THREE.Group {
     axis.applyQuaternion(joint.copy(palm.quaternion).invert());
     axis.x *= dir;
     joint.setFromUnitVectors(up, axis);
+  }
+
+  /** Place a prop beside this group. Works before the first scene update, on either hand. */
+  contact(slot: keyof typeof GRASP, out: THREE.Vector3): THREE.Vector3 {
+    const { palm } = this;
+    return out.fromArray(GRASP[slot]).multiply(palm.scale).applyQuaternion(palm.quaternion).add(palm.position);
   }
 
   dispose(): void {
