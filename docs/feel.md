@@ -27,16 +27,18 @@ For a new game use [the one-page guide](adding-a-game.md). The walking regressio
 
 ## Cost in the same walkthrough
 
-Headless Chrome on a desktop GPU. The two phone sizes are emulated. For each scene, 100 animation frames, median calls and triangles, mean time between fresh pictures. Before is `c0fad9d`, after is `8d764a6` including the changes to the cast on main.
+Headless Chrome on a desktop GPU. The two phone sizes are emulated. For each scene, 100 animation frames, median calls and triangles, mean time between fresh pictures. Before is `c0fad9d`, after is `5353695` including the changes to the cast on main. Both runs drew at full resolution.
 
 | Scene | Calls, before → after | Triangles, before → after | ms, before → after |
 |---|---:|---:|---:|
-| Plaza 1280 × 720 | 73 → 53 | 270,036 → 240,876 | 35.0 → 34.7 |
-| Plaza 390 × 844 | 60 → 43 | 240,210 → 216,674 | 18.4 → 28.3 |
-| Plaza 844 × 390 | 63 → 43 | 245,834 → 216,674 | 21.5 → 28.8 |
-| Camp 1280 × 720 | 65 → 64 | 453,789 → 430,564 | 24.4 → 28.1 |
-| Camp 390 × 844 | 48 → 50 | 129,394 → 169,568 | 17.1 → 20.7 |
-| Camp 844 × 390 | 49 → 51 | 145,586 → 167,357 | 17.5 → 18.7 |
-| Island 1280 × 720 | 98 → 98 | 435,110 → 437,156 | 20.0 → 31.1 |
+| Plaza 1280 × 720 | 73 → 53 | 270,036 → 240,876 | 35.0 → 27.6 |
+| Plaza 390 × 844 | 60 → 43 | 240,210 → 216,674 | 18.4 → 20.4 |
+| Plaza 844 × 390 | 63 → 43 | 245,834 → 216,674 | 21.5 → 21.9 |
+| Camp 1280 × 720 | 65 → 64 | 453,789 → 326,933 | 24.4 → 19.1 |
+| Camp 390 × 844 | 48 → 48 | 129,394 → 131,308 | 17.1 → 17.2 |
+| Camp 844 × 390 | 49 → 50 | 145,586 → 157,979 | 17.5 → 17.0 |
+| Island 1280 × 720 | 98 → 98 | 435,110 → 436,742 | 20.0 → 17.1 |
 
-The closer camera shows less of the plaza. The second run shared a much busier machine, and the camp lowered its resolution on desktop and in portrait. The timings include that load. They cannot establish a speedup or a regression on a phone.
+The closer camera shows less of the plaza. Timing varied with other work on the same machine. On a busier run at `8d764a6`, the plaza had the same counts but took 34.7, 28.3 and 28.8 ms respectively. These timings cannot establish a speedup or a regression on a phone.
+
+TypeScript and CSS in `src` totalled 113,222 lines at the start, 112,865 on the merged main branch (`b5fecb1`) and 112,860 here. Tests and guides are counted separately.
