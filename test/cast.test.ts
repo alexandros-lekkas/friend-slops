@@ -8,9 +8,16 @@ const { BAKED, PEOPLE, WEARS, filesOf, wearing } = await import('../src/render/c
 
 const FILES = Object.keys(import.meta.glob('../src/people/*.bin'));
 const KEYS = WEARS.flatMap((wear) => PEOPLE.map((_, i) => wearing(wear, i)));
+const loaded: string[] = [];
 beforeAll(async () => {
+  const requests = vi.spyOn(globalThis, 'fetch');
   for (const key of KEYS) makeBody(key);
   while (!bodiesReady()) await new Promise((r) => setTimeout(r, 5));
+  for (const [url] of requests.mock.calls) {
+    const name = String(url).match(/\/people\/(\w+)\.bin/)?.[1];
+    if (name) loaded.push(name);
+  }
+  requests.mockRestore();
 });
 
 /** The points of a body made of `kind` (1 is skin, 6 hair). */
@@ -20,13 +27,16 @@ function points(key: string, kind: number) {
   for (let i = 0; i < at.count; i++) {
     if (Math.floor(color.getW(i) / 2 + 0.02) !== kind) continue;
     let head = 0;
-    for (let k = 0; k < 4; k++) { const b = bone.getComponent(i, k); if (b === 2 || b === 14 || (b >= 24 && b < 29)) head += much.getComponent(i, k); }
+    for (let k = 0; k < 4; k++) { const b = bone.getComponent(i, k); if (b === 2) head += much.getComponent(i, k); }
     out.push({ x: at.getX(i), y: at.getY(i), z: at.getZ(i), head, color: [0, 1, 2].map((k) => color.getComponent(i, k).toFixed(2)).join() });
   }
   return out;
 }
 
 describe('the cast', () => {
+  it('loads each head and outfit only once across all combinations', () => {
+    expect(loaded.sort()).toEqual([...BAKED].sort());
+  });
   it('has a file for every head and all clothes', () => {
     for (const name of BAKED) expect(FILES).toContain(`../src/people/${name}.bin`);
     expect(filesOf('3')).toBeUndefined();
@@ -44,12 +54,19 @@ describe('the cast', () => {
     expect(face(key)).toBeCloseTo(face(KEYS[0]), 2);
   });
   it.each(KEYS)('%s has one skin from head to hand', (key) => {
-    expect(new Set(points(key, 1).map((p) => p.color)).size).toBe(1);
+    const skin = points(key, 1);
+    const onCheek = (p: typeof skin[number]) => p.head > 0.99 && p.z > 0.07 && Math.abs(Math.abs(p.x) - 0.134) < 0.072 && Math.abs(p.y - 1.256) < 0.045;
+    // Only the two painted cheeks may vary. Every wrist and the whole neck match the forehead.
+    expect(new Set(skin.filter((p) => !onCheek(p)).map((p) => p.color)).size).toBe(1);
+    expect(new Set(skin.filter(onCheek).map((p) => p.color)).size).toBeGreaterThan(1);
   });
   it.each(KEYS)('%s has no hair over the eyes', (key) => {
     const { eyes, build } = makeBody(key).outfit, k = build!.head;
     const over = points(key, 6).filter((p) => p.z > 0 && Math.abs(Math.abs(p.x) - eyes.x * k) < eyes.w * k && Math.abs(p.y - eyes.y * k) < eyes.h * k);
     expect(over).toHaveLength(0);
+  });
+  it.each(KEYS)('%s stays under the triangle budget', (key) => {
+    expect(makeBody(key).geometry.index!.count / 3).toBeLessThanOrEqual(90_000);
   });
   it('can be put on the stage', () => {
     for (const key of KEYS) expect(new Person(makeBody(key), false).ready, key).toBe(true);

@@ -113,7 +113,7 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         #ifndef PLAIN
           if (cloth || hide) {
             dirt = waves(vRest * 11.0) * 0.8;
-            diffuseColor.rgb *= 1.0 + dirt * (hide ? 0.12 + 0.1 * WORN : 0.02 + 0.17 * WORN);
+            diffuseColor.rgb *= 1.0 + dirt * (hide ? 0.12 + 0.1 * WORN : 0.085 + 0.105 * WORN);
             // Mud climbs from the hem, and nothing they wear has kept its colour.
             float mud = WORN * smoothstep(1.15, 0.1, vRest.y + 0.35 * dirt) * 0.15;
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.08, 0.98, 0.84), 0.1 * WORN) * (1.0 - mud);
@@ -124,13 +124,13 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
           if (cloth || hide) diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.6, 0.72), WORN);
           if (cloth) {
             // Threads, only while they are wide enough to see.
-            vec3 thread = vRest * 1500.0;
+            vec3 thread = vRest * mix(545.0, 1500.0, WORN);
             float seen = 1.0 - smoothstep(1.2, 3.2, length(fwidth(thread)));
-            if (seen > 0.0) diffuseColor.rgb *= 1.0 + 0.13 * seen * (sin(thread.x + thread.z) * sin(thread.y));
+            if (seen > 0.0) diffuseColor.rgb *= 1.0 + 0.19 * seen * sin(thread.x + thread.z + 0.45 * sin(thread.y)) * sin(thread.y);
           }
         #endif`)
       .replace('#include <roughnessmap_fragment>', `
-        float roughnessFactor = flesh ? 0.5 + 0.12 * WORN : cloth ? 0.95 : hide ? 0.48 - 0.2 * dirt : metal ? 0.42 : hair ? 0.62 : gloss ? 0.24 : 0.85;
+        float roughnessFactor = flesh ? 0.5 + 0.12 * WORN : cloth ? 0.95 : hide ? 0.48 - 0.2 * dirt : metal ? 0.42 : hair ? 0.49 : gloss ? 0.24 : 0.85;
         roughnessFactor = mix(roughnessFactor, 0.18, slime);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal ? 0.55 : 0.0;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -168,9 +168,17 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
           vec3 low = base * (mix(vec3(0.075, 0.06, 0.07), vec3(0.10, 0.15, 0.24), up) + pow(fogColor, vec3(2.2)) * (2.2 - 1.8 * up));
           outgoingLight += low * (0.78 + 1.32 * WORN) * shut + vec3(0.1, 0.15, 0.25) * (1.95 + 1.05 * WORN) * edge * edge * edge * (0.25 + 0.75 * base) * up * open;
         #endif
+        // Skylight picks out the separate locks, especially on dark hair seen against the ground.
+        if (hair) outgoingLight += vec3(0.05, 0.066, 0.098) * edge * edge * open * saturate(0.55 + dot(normal, viewMatrix[1].xyz));
+        // Keep the grazing highlights outside the diffuse roll-off. Even dark hair catches the sky.
+        vec3 glint = (reflectedLight.directSpecular + reflectedLight.indirectSpecular) * (1.0 - WORN);
         // Never burnt out next to a lantern.
         float lum = dot(outgoingLight, vec3(0.3, 0.55, 0.15)) / dot(base, vec3(0.3, 0.55, 0.15));
         outgoingLight *= lum > 0.45 ? (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.8)) / lum : 1.0;
+        float grazing = edge * edge * edge * open;
+        vec3 reflected = mix(vec3(0.12, 0.17, 0.29), vec3(0.42, 0.215, 0.075), smoothstep(-0.2, 0.6, -normal.x));
+        outgoingLight += min(glint, vec3(0.34)) * (flesh ? 0.24 : 0.65)
+          + reflected * grazing * (hair ? 0.82 : flesh ? 0.43 : 0.34) * (1.0 - WORN);
         outgoingLight += vec3(0.02, 0.16, 0.035) * slime;
         if (glow) outgoingLight = paint * 1.7;${LIFT.folk ?? ''}
         // One pixel that is not a number, or far too bright, would become a white blot in the glow pass.

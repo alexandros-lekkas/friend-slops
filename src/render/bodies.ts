@@ -3,12 +3,11 @@ import { cleanLook } from '../safe';
 import * as THREE from 'three';
 import type { KillerLook } from '../sim/game';
 import { clothesOf } from './clothes';
-import { PEOPLE, dress, filesOf, wearing } from './cast';
-import { outfitFor, type Mould } from './mould';
+import { PEOPLE, WEARS, dress, filesOf, wearing } from './cast';
+import { HAIR } from './weights';
+import { HEAD, outfitFor, type Mould } from './mould';
 import { KILLERS, type Outfit } from './outfits';
 import { shapes } from './shapes';
-import { heldBy } from './locks';
-import { LEVEL, quality } from './quality';
 import { skinned } from './skin';
 import { slim } from './thrift';
 
@@ -28,31 +27,18 @@ export const HELD = skinned(new THREE.MeshStandardMaterial({ vertexColors: true 
 /** The killer's weapon: the same shader, but it goes into the dark with him. */
 export const ARMED = skinned(new THREE.MeshStandardMaterial({ vertexColors: true }), false, true);
 
-/** A page that began on low has no loose hair at all: everybody has the bones they had before there was any. */
-export const LOOSE = LEVEL !== 'low';
-let version = -1;
-let low = false;
-/** Whether hair moves now. Low can also be chosen while playing. */
-export function sways(): boolean {
-  if (version !== quality.version) { version = quality.version; low = quality.about.level === 'low'; }
-  return LOOSE && !low;
-}
-/** Which bones the points of a shape follow: with the locks, or with what those hang on instead. The weights are the same. */
-const joints = new WeakMap<THREE.BufferGeometry, { loose: THREE.BufferAttribute; tight: THREE.BufferAttribute }>();
-export function untie(g: THREE.BufferGeometry, loose: boolean): void {
-  const now = g.getAttribute('skinIndex') as THREE.BufferAttribute | undefined;
-  if (!now) return;
-  let both = joints.get(g);
-  if (!both) {
-    if (loose) return;
-    joints.set(g, (both = { loose: now, tight: new THREE.BufferAttribute((now.array as Uint16Array).map(heldBy), 4) }));
+// dress copies the arrays. Share the unpacked pieces until every combination using them has been made.
+const pieces = new Map<string, { body: Promise<Mould>; left: number }>();
+function piece(name: string, uses: number, later: boolean): Promise<Mould> {
+  let part = pieces.get(name);
+  if (!part) {
+    const body = shapes('moulds', FILES[`../people/${name}.bin`], later).then((m) => m.body);
+    pieces.set(name, (part = { body, left: uses }));
   }
-  const to = loose ? both.loose : both.tight;
-  if (now !== to) g.setAttribute('skinIndex', to);
+  if (--part.left === 0) pieces.delete(name);
+  return part.body;
 }
 
-// dress copies the arrays. Unpack each outfit just once, even when the whole plaza arrives together.
-const clothes = new Map<string, Promise<Mould>>();
 const made = new Map<string, Body>();
 let waiting = 0;
 
@@ -78,16 +64,18 @@ export function makeBody(key: string, _fine?: number, later = false): Body {
   const [map, painted] = clothesOf(key, outfit);
   const body: Body = {
     key, outfit, ready: false, geometry: shape(), weapon: outfit.weapon && shape(),
-    // The Hermit's rags are open where his hair hides it, until it swings: one sees their inside, not through him.
-    material: skinned(new THREE.MeshStandardMaterial({ vertexColors: true, map, side: LOOSE && key === 'hermit' ? THREE.DoubleSide : THREE.FrontSide }), outfit.eyes.glow),
+    material: skinned(new THREE.MeshStandardMaterial({ vertexColors: true, map }), outfit.eyes.glow),
   };
   made.set(key, body);
   waiting++;
-  const file = (name: string) => shapes('moulds', FILES[`../people/${name}.bin`], later, LOOSE && !outfit.hook ? name : undefined);
   const cast = filesOf(key);
-  if (cast && !clothes.has(cast.clothes)) clothes.set(cast.clothes, file(cast.clothes).then((m) => m.body));
-  const shaped = cast ? Promise.all([clothes.get(cast.clothes)!, file(cast.head)]).then(([a, b]): typeof b => ({ body: dress(a, b.body, cast.who) })) : file(key);
+  const shaped = cast
+    ? Promise.all([piece(cast.clothes, PEOPLE.length, later), piece(cast.head, WEARS.length, later)]).then(([clothes, head]): Record<string, Mould> => ({ body: dress(clothes, head, cast.who) }))
+    : shapes('moulds', FILES[`../people/${key}.bin`], later);
   void Promise.all([shaped, painted]).then(([m]) => {
+    // Baked models split head weights across two joints. Only the Junkman needs the second for his lamp.
+    const bones = m.body.skinIndex!;
+    if (!outfit.hook) for (let i = 0; i < bones.length; i++) if (bones[i] === HAIR) bones[i] = HEAD;
     fill(body.geometry, m.body);
     slim(body.geometry);
     if (body.weapon) {

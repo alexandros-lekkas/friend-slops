@@ -1,4 +1,5 @@
 /** Whoever stands before the lens in the show looks into it, not over it (src/show/show.ts). */
+import { LOOK_IDS } from '../src/people';
 import { beforeAll, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { Emote } from '../src/sim/emotes';
@@ -55,7 +56,7 @@ it('waves with the hand away from the killer, and dusts off both', () => {
 });
 
 it('lifts that hand as high as the other would go, whatever their own way of waving', () => {
-  for (let look = 0; look < 8; look++) {
+  for (const look of LOOK_IDS) {
     const top = [false, true].map((left) => {
       const p: Player = { ...stands(`${look}`), emote: Emote.wave };
       const person = new Person(makeBody(lookKey(p, 'fisherman')), false);

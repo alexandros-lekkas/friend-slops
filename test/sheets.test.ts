@@ -1,4 +1,5 @@
 /** On the wheel of emotes you see yourself: every person and every killer has a sheet, and the right one is shown. */
+import { LOOK_IDS } from '../src/people';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Controls } from '../src/input';
 import type { Stage } from '../src/render/stage';
@@ -55,7 +56,7 @@ beforeEach(() => {
   buttons = made.slice(-3);
 });
 
-it.each([0, 1, 2, 3, 4, 5, 6, 7])('look %i appears on the wheel and results button, with a hand on the phone and in the room', async (look) => {
+it.each(LOOK_IDS)('look %i appears on the wheel and results button, with a hand on the phone and in the room', async (look) => {
   now.look = look;
   await settle();
   const [phone, room, results] = buttons;
@@ -80,9 +81,14 @@ it('the page asks for it with every picture, also in the menu, while a match loa
   expect(inside).not.toMatch(/return/);
 });
 it('while a new person is made ready, the wheel stays with the one who still stands there', async () => {
-  const { standing } = await import('../src/sheets');
+  const { standing, putSheet } = await import('../src/sheets');
+  const sheet = new Bit();
+  putSheet(sheet as unknown as HTMLElement, '12');
+  expect(sheet.vars).toMatchObject({ '--of': '8', '--sheet': 'url(/art/emotes-12.webp)' });
   expect(standing({ key: '3', shown: true })).toBe(3);
   expect(standing({ key: 'island3', shown: true })).toBe(3);
+  expect(standing({ key: 'island12', shown: true })).toBe(12);
+  expect(standing({ key: 'plaza25', shown: false, before: { key: 'plaza14' } })).toBe(14);
   expect(standing({ key: '4', shown: false, before: { key: '3' } })).toBe(3);
   expect(standing({ key: '4', shown: false })).toBe(4);
   expect(readFileSync(at('src/main.ts'), 'utf8')).toContain('look: stage.worn(lobby?.me ?? 0) ?? look }');
@@ -123,7 +129,7 @@ it('the worker hears which one to keep, also one that comes later', async () => 
   worker = null;
 });
 
-it.each([['0', 8], ['1', 8], ['2', 8], ['3', 8], ['4', 8], ['5', 8], ['6', 8], ['7', 8], ['fisherman', 9], ['clown', 9], ['hermit', 9]])('the sheet of %s has %i square pictures and is no heavier than the one of before', (who, many) => {
+it.each([...LOOK_IDS.map((i): [string, number] => [String(i), 8]), ['fisherman', 9], ['clown', 9], ['hermit', 9]])('the sheet of %s has %i square pictures and is no heavier than the one of before', (who, many) => {
   const b = readFileSync(at(`public/art/emotes-${who}.webp`));
   expect(String.fromCharCode(...b.slice(12, 16))).toBe('VP8 ');
   const [wide, tall] = [(b[26] | (b[27] << 8)) & 0x3fff, (b[28] | (b[29] << 8)) & 0x3fff];
