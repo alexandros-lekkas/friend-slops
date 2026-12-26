@@ -1,5 +1,5 @@
 /**
- * npx vite build --minify false && node tools/smooth.mjs
+ * npx vite build --minify false --sourcemap && node tools/smooth.mjs
  *   --profiles desktop,slow,phone   --rounds 3   --seconds 120   --out directory   --dist dist
  * Use the unminified build for file and function names in Chrome CPU samples.
  * One local host, seven bots. No public room traffic. Play the start and end at
@@ -7,9 +7,11 @@
  * Gaps and main-thread CPU are per animation frame. GPU, calls and triangles are
  * per drawing frame. Heap is JS, VRAM is Chrome's GPU process on NVIDIA. A dash
  * means unavailable. Samples near a gap are clues, not proof of its cause.
+ * After forced GC, sessions counts surviving hosts. Undisposed counts drawn
+ * geometries collected without an explicit dispose, cumulative for the page.
  */
-import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire, SourceMap } from 'node:module';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { basename, join } from 'node:path';
 import { loadavg } from 'node:os';
@@ -26,7 +28,7 @@ const { values } = parseArgs({ options: {
 const { out } = values, rounds = Number(values.rounds), seconds = Number(values.seconds);
 if (![rounds, seconds].every(n => Number.isInteger(n) && n > 0) || values.profiles.split(',').some(p => !['desktop', 'phone', 'slow'].includes(p))) throw Error('Expected positive rounds and seconds and desktop, slow or phone');
 if (out) mkdirSync(out, { recursive: true });
-const { chromium } = createRequire('/usr/local/lib/node_modules/')('playwright');
+const { chromium } = await import('playwright').catch(() => createRequire('/usr/local/lib/node_modules/')('playwright'));
 const url = await serve(values.dist);
 const browser = await chromium.launch({ channel: 'chrome', args: [
   '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist',
@@ -51,7 +53,7 @@ function measure() {
     for (const e of list.getEntries()) if (e.styleAndLayoutStart)
       s.layouts.push([e.startTime, e.startTime + e.duration, e.startTime + e.duration - e.styleAndLayoutStart]);
   }).observe({ type: 'long-animation-frame' });
-  let calls = 0, tris = 0, linked = 0, first = 0, gl, timer, query;
+  let calls = 0, tris = 0, uploaded = 0, linked = 0, first = 0, gl, timer, query;
   const fresh = new WeakSet(), pending = [];
   const proto = WebGL2RenderingContext.prototype;
   const wrap = (name, before) => {
@@ -85,17 +87,42 @@ function measure() {
   wrap('drawElements', (m, n) => count(m, n));
   wrap('drawArraysInstanced', (m, _, n, k) => count(m, n, k));
   wrap('drawElementsInstanced', (m, n, _t, _o, k) => count(m, n, k));
+  wrap('bufferData', (_target, data) => { uploaded += data?.byteLength ?? 0; });
   wrap('linkProgram', p => { linked++; fresh.add(p); });
   wrap('useProgram', p => { if (fresh.delete(p)) first++; });
 
+  // Three's geometry counter alone cannot distinguish a cache from a shape
+  // which disappeared without the renderer ever hearing about it.
+  const shapes = new Map();
+  const released = ({ target }) => {
+    shapes.delete(target.id);
+    target.removeEventListener('dispose', released);
+  };
+  let lost = 0;
+  s.undisposed = () => {
+    for (const [id, ref] of shapes) if (!ref.deref()) {
+      shapes.delete(id);
+      lost++;
+    }
+    return lost;
+  };
   let last = performance.now(), phase = s.phase, round = 1;
   function frame() {
     const now = performance.now();
-    const f = Object.assign(gpu, { phase, round, start: last, ms: now - last, calls, tris, linked, first });
+    const f = Object.assign(gpu, { phase, round, start: last, ms: now - last, calls, tris, uploaded, linked, first });
     gpu = {};
     s.frames.push(f);
     if (!gl && window.game) {
-      gl = window.game().view.tools.renderer.getContext();
+      const { renderer } = window.game().view.tools;
+      const draw = renderer.renderBufferDirect;
+      renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+        if (!shapes.has(geometry.id)) {
+          shapes.set(geometry.id, new WeakRef(geometry));
+          geometry.addEventListener('dispose', released);
+        }
+        return draw.call(this, camera, scene, geometry, material, object, group);
+      };
+      gl = renderer.getContext();
       timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     }
     if (pending.length) {
@@ -111,7 +138,7 @@ function measure() {
     last = now;
     phase = s.phase;
     round = s.round;
-    calls = tris = linked = first = 0;
+    calls = tris = uploaded = linked = first = 0;
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -138,10 +165,11 @@ async function evening(profile) {
     const m = await metrics();
     const info = await page.evaluate(({ next, round }) => {
       const s = window.smooth;
+      const undisposed = s.phase === 'gc' ? s.undisposed() : undefined;
       s.phase = next;
       s.round = round;
       const { memory, programs } = game().view.tools.renderer.info;
-      return { ...memory, programs: programs.length, sessions: s.played?.filter(ref => ref.deref()).length ?? 0 };
+      return { ...memory, undisposed, programs: programs.length, sessions: s.played?.filter(ref => ref.deref()).length ?? 0 };
     }, { next, round: nextRound });
     const row = { round, phase, cpu: (m.TaskDuration - previous.TaskDuration) * 1000, heap: Math.round(m.JSHeapUsedSize / 1048576), nodes: m.Nodes, listeners: m.JSEventListeners, ...info, vram: await vram() };
     rows.push(row);
@@ -238,26 +266,23 @@ async function evening(profile) {
 }
 
 // DevTools timestamps and NavigationStart use the same monotonic clock.
-// Vite emits a source filename before each module in an unminified bundle.
+// A scope-hoisted bundle can mix several source files under one module comment.
 function attribution({ cpu, origin, layouts }) {
   const sources = new Map(), parents = new Map(), names = new Map();
   for (const n of cpu.nodes) {
     for (const c of n.children ?? []) parents.set(c, n.id);
-    const { functionName, url, lineNumber } = n.callFrame;
+    const { functionName, url, lineNumber, columnNumber } = n.callFrame;
     if (functionName === '(garbage collector)') names.set(n.id, 'GC');
     if (!url.includes('/assets/') || !url.endsWith('.js')) continue;
     const file = basename(url);
     if (!sources.has(file)) {
-      let path;
-      const lines = readFileSync(join(values.dist, 'assets', file), 'utf8').split('\n');
-      sources.set(file, lines.map(line => {
-        if (line.startsWith('// src/')) path = line.slice(7).split('.')[0];
-        else if (line.startsWith('// node_modules/')) path = undefined;
-        return path;
-      }));
+      const path = join(values.dist, 'assets', file + '.map');
+      sources.set(file, existsSync(path) ? new SourceMap(JSON.parse(readFileSync(path, 'utf8'))) : null);
     }
-    const path = sources.get(file)[lineNumber];
-    if (path && functionName) names.set(n.id, path + '.' + functionName);
+    const map = sources.get(file);
+    const entry = map?.findEntry(lineNumber, columnNumber);
+    const path = entry?.originalSource?.match(/(?:^|\/)src\/(.+)\.ts$/)?.[1];
+    if (functionName && (path || !map)) names.set(n.id, path ? path + '.' + functionName : functionName);
   }
   let t = cpu.startTime - origin;
   const samples = cpu.samples.map((id, i) => [(t += cpu.timeDeltas[i]) / 1000, id, cpu.timeDeltas[i] / 1000]);
@@ -274,6 +299,7 @@ function attribution({ cpu, origin, layouts }) {
     }
     const hints = [...times].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([name, ms]) => name + '~' + Math.round(ms));
     for (const [from, to, ms] of layouts) if (from < f.start + f.ms && to > f.start && ms > 2) hints.push('layout~' + Math.round(ms));
+    if (f.uploaded > 1024 * 1024) hints.push('buffers~' + (f.uploaded / 1048576).toFixed(1) + 'MiB');
     if (f.linked) hints.push('link×' + f.linked);
     if (f.first) hints.push('first shader×' + f.first);
     if (f.gpu > 10) hints.push('GPU~' + Math.round(f.gpu));
@@ -289,8 +315,8 @@ function report(result) {
   let last;
   for (const r of rows) {
     if (r.phase === 'gc') {
-      const kept = ['sessions', 'heap', 'vram', 'nodes', 'listeners', 'geometries', 'textures', 'programs'].map(k => {
-        const diff = last && r[k] - last[k];
+      const kept = ['sessions', 'undisposed', 'heap', 'vram', 'nodes', 'listeners', 'geometries', 'textures', 'programs'].map(k => {
+        const diff = last && r[k] != null && last[k] != null && r[k] - last[k];
         return k + '=' + (r[k] ?? '-') + (diff ? '(' + (diff > 0 ? '+' : '') + diff + ')' : '');
       });
       console.log('After GC', r.round, kept.join(' '));
