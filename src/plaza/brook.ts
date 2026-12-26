@@ -3,41 +3,48 @@ import * as THREE from 'three';
 import { rand } from '../render/kit';
 import { FOLIAGE, MOSSY, WORN } from '../render/patterns';
 import { PLAIN, WIND } from '../render/surface';
-import { Bed, TAU, type Point } from './garden-kit';
+import { Bed, TAU } from './garden-kit';
 const { sin, cos } = Math;
 export function stream() {
   const pos: number[] = [],
     flow: number[] = [],
     indices: number[] = [];
-  let length = 0,
-    last: Point | undefined;
-  const side=32;
-  const row = (z: number, y: number, r: number, foam: number, x: number) => {
-    const start = pos.length / 3;
-    if (last) length += Math.hypot(x - last[0], y - last[1], z - last[2]);
-    for (let j = 0; j <= side; j++) {
-      const t = 2*j/side-1;
-      const falling=Number(y>.8);
-      pos.push(x + t * r, y+falling*.064*sin(t*9), z+falling*(.117*sin(t*14.43)+.033*sin(t*31.72)));
-      flow.push(t, length, foam);
-      const n = start + j;
-      if (j && start) indices.push(n-side-2,n-1,n,n-side-2,n,n-side-1);
-    }
-    last = [x, y, z];
-  };
-  // Two shelves. The falling sheet rolls over the rock before breaking up.
-  for (const [x, y, z, drop, w] of [
-    [-0.38, 5.17, -14.5, 2.52, 1.03],
-    [0.89, 2.65, -13.02, 1.86, 1.48],
-  ]) {
-    for (let i = 0; i < 19; i++) {
-      const t = i / 18;
-      row(z + 1.23 * t, y - drop * t * t, w + 0.16 * sin(t * 6.9) + .29*t*t, 0.41 + 0.48 * t*t, x + 0.32 * t);
+  // Give each chute its own lip, turns and point of impact. Negative foam marks a
+  // droplet. Its age goes in flow.x and its flight time in flow.y.
+  const side=PLAIN?9:14;
+  function sheet(i:number, x:number,y:number,z:number,r:number,travel:number,foam:number) {
+    for(let j=0;j<=side;j++){
+      const t=2*j/side-1;
+      const n=pos.length/3, fold=foam>0 ? .047*sin(t*9.3+x)+.088*cos(t*4.1):0;
+      pos.push(x+t*r,y+fold*.38,z+fold);
+      flow.push(t,travel,foam);
+      if(i && j)indices.push(n-side-2,n-1,n,n-side-2,n,n-side-1);
     }
   }
-  for (let i = 0; i <= 30; i++) {
-    const t = (i / 30 - 0.5) * Math.PI;
-    row(-10.06 + sin(t) * 3.11, 0.78, cos(t) * 3.96, Math.max(0, 0.7 - i * 0.095), 0.65);
+  for(const [x,y,z,drop,w,curve,reach] of [
+    [-.92,5.08,-14.88,2.38,.49,.42,1.93],
+    [.11,5.12,-14.89,2.54,.41,.69,1.72],
+    [.89,4.59,-14.63,1.76,.18,.39,1.67],
+    [-.81,2.68,-13.57,1.95,.28,.23,1.79],
+    [.17,2.86,-13.51,2.18,.54,.53,2.38],
+    [1.32,2.77,-13.55,2.09,.38,.16,2.15],
+    [2.01,2.23,-13.19,1.58,.22,-.17,1.81]
+  ]){
+    for(let i=0;i<15;i++){
+      const t=i/14;
+      sheet(i,x+curve*t,y-drop*t*t,z+reach*t,w*(1.12-.33*sin(t*3.42)+.45*t*t),t*drop,.21+.65*t*t);
+    }
+    for(let j=0;j<20;j++){
+      const px=x+curve+(2*rand(j*3)-1)*w,py=y-drop+.06,pz=z+reach-.14+rand(61+j)*.38;
+      const n=pos.length/3,r=.011+.043*rand(j+67);
+      pos.push(px-r,py,pz, px+r,py,pz, px,py+1.6*r,pz);
+      for(let k=0;k<3;k++)flow.push(rand(j*47),1.6+rand(j*6),-1);
+      indices.push(n,n+1,n+2);
+    }
+  }
+  for(let i=0;i<=30;i++) {
+    const t=(i/30-.5)*Math.PI;
+    sheet(i,.65,.78,-10.06+sin(t)*3.11,cos(t)*3.96,t*3.11,0);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -58,6 +65,12 @@ export function stream() {
         v = position;
         uvw = flow;
         vec3 p = position;
+        if(flow.z<0.){
+          float age=fract(flow.x+time*flow.y);
+          p.y+=1.46*age*(1.-age);
+          p.z+=age*.45;
+          p.x+=age*.23*sin(64.*flow.x);
+        }
         p.y += .022*sin(flow.y*4.-time*2.+p.x) + .014*cos(p.x*7.+time*2.);
         vec4 eye = modelViewMatrix*vec4(p,1.);
         glint = 1.-abs(normalize(eye.xyz).y);
@@ -72,7 +85,7 @@ export function stream() {
         float s = uvw.x, foam = uvw.z;
         float fall = smoothstep(.8,1.22,v.y);
         float t=uvw.y-time*mix(.58,3.54,fall);
-        vec2 st = vec2(v.x*8.,t);
+        vec2 st = vec2(v.x*8.+.42*sin(t*5.+v.x*3.2),t);
         float rip = sin(st.x+sin(2.4*t)+1.4*cos(t*4.3+st.x*.72));
         float a = sin(t*5.+sin(t*3.+s*7.)+s*4.) + .42*cos(t*11.+s*6.-time);
         float b = sin(s*66.+sin(t*3.+s*7.))*.28+sin(t*2.7+s*23.)*.34;
@@ -83,9 +96,10 @@ export function stream() {
         float crest=sin(d*18.-time*5.+rip*.53);
         float white = smoothstep(1.08,1.41,a+b*.31+rip*.41)*.37 + .22*smoothstep(.71,.99,crest)*exp(-.65*d);
         float ribbon=.48+.23*sin(st.x*4.+.55*rip)+.085*sin(st.x*12.+.46*rip)+.18*b;
-        c=mix(c,vec3(.064,.12,.11)+ribbon*vec3(.33,.51,.51),fall);
-        white += smoothstep(.83,1.07,foam+.23*rip+.14*b)+.57*fall*smoothstep(.65,.94,ribbon);
+        c=mix(c,vec3(.041,.086,.084)+ribbon*vec3(.23,.365,.36),fall);
+        white += smoothstep(.79,1.13,foam+.23*rip+.14*b)+.57*fall*smoothstep(.65,.94,ribbon);
         gl_FragColor=vec4(mix(c,vec3(.71,.85,.82),min(white,.82)),1.);
+        if(foam<0.)gl_FragColor.rgb=vec3(.57,.74,.72);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -111,9 +125,8 @@ export function spring() {
     if (z > -14.8 && Math.abs(u) < 2) continue;
     b.oval(u + 0.65, h - 1.6, z, 1.44, 1.68, 1.27, '#786859', MOSSY, 2, i);
   }
-  for (let i = 0; i < (PLAIN ? 16 : 37); i++) {
-    const x = 0.85 + (rand(i) * 2 - 1) * 1.9;
-    b.oval(x, 0.81, -11.65 + rand(i + 24) * 0.5, 0.18, 0.14, 0.18, '#c7dee1', FOLIAGE + 0.84, 1);
+  for(const [x,y,z,r] of [[-.31,2.04,-13.48,.89],[.77,1.92,-13.42,.84],[1.68,1.89,-13.38,.78],[-.17,.54,-11.91,.73],[2.44,.63,-11.64,.52],[-1.43,1.83,-12.78,1.08],[2.26,1.38,-12.89,.96]]) {
+    b.oval(x,y,z,r*1.12,r,r*.75,'#454139',MOSSY,2,x);
   }
   return b.mesh(false);
 }
@@ -136,18 +149,18 @@ export function frogs() {
       }
   }
   const mesh = b.mesh(false);
-  const splash=new Bed();
-  for(let i=0;i<38;i++){
-    const r=.023+rand(i+9)*.055;
-    splash.oval(1.19+sin(i*2.4)*1.62, .83+rand(i)*.27, -11.74+rand(i)*.48,r,r*1.14,r,'#c7dfdd',WORN,1);
-  }
-  const spray=splash.mesh(false);
-  const group=new THREE.Group().add(mesh,spray);
+  const at=mesh.geometry.attributes.position,rest=at.array.slice();
+  let jumped=false;
   return {
-    mesh:group,
-    update(t: number) {
-      spray.position.y=.12*sin(t*9);
-      spray.position.x=.061*sin(t*5);
+    mesh,
+    update(t:number) {
+      // The uncrowned frog tries to jump high enough to be king.
+      const hop=Math.max(0,1-((t%4.5-2)*3.5)**2);
+      if(hop || jumped){
+        for(let i=0;i<at.count;i++) if(rest[i*3]<0 && rest[i*3+1]>.032)at.setY(i,rest[i*3+1]+.36*hop);
+        at.needsUpdate=true;
+      }
+      jumped=!!hop;
       mesh.position.set(1.46 + 0.16 * sin(t), 0.81 + 0.024 * cos(t * 3), -8.38 + 0.13 * sin(t + 0.4));
       mesh.rotation.y = -0.42 + 0.27 * cos(t * 1.34);
     },

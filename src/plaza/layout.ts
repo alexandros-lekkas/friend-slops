@@ -1,4 +1,4 @@
-/** A walk down from the great tree into a clearing. The middle stays flat for a crowd.
+/** A walk down from the south ridge into a clearing. The middle stays flat for a crowd.
  * Everyone (including the camera) uses the same hills. Only the jump above them travels. */
 export const RADIUS = 17,
   FLOOR = 5,
@@ -33,6 +33,7 @@ export interface Block {
   z: number;
   r: number;
   tall?: boolean;
+  top?: number;
 }
 export const TRUNKS = [
   [-13, -2],
@@ -44,6 +45,7 @@ export const TRUNKS = [
 ] as const;
 export const BLOCKS: Block[] = [
   TREE,
+  {x: 0.62, z: -13.91, r: 2.4, tall: true, top: 5.32},
   ...TRUNKS.map(([x, z]) => ({ x, z, r: 0.54, tall: true })),
   ...GATES.flatMap(({ turn }, i) => [
     { x: sin(turn) * (RADIUS + 2.6), z: -cos(turn) * (RADIUS + 2.6), r: 3.6, tall: true },
@@ -54,8 +56,8 @@ export const BLOCKS: Block[] = [
   ]),
 ];
 export const LOGS = [
-  [-8.3, -2.61, 1.09],
-  [-7.6, 2.45, 1.96],
+  [-8.5, -1.05, 0.79],
+  [-8.67, 2.53, 2.34],
   [7.33, 1.06, -1.69],
 ] as const;
 export function seat(x: number, z: number) {
@@ -84,10 +86,12 @@ export function soil(x: number, z: number) {
   }
   const y = GATE_Y * lip + (hill + rough - GATE_Y * lip) * keep;
   const landing = y + (0.93 - y) * fade((z - 5) / 4.5) * fade((9 - abs(x)) / 3);
-  return landing + (0.44 - landing) * fade((3.54 - pool(x, z)) / 1.02);
+  const meadow=landing+(0.44-landing)*fade((3.54-pool(x,z))/1.02);
+  // One level patch of earth under the two facing benches.
+  return meadow+(.29-meadow)*fade((4.29-hypot(x+8.51,z-.73))/1.32)*fade((r-5)/1.1);
 }
 
-/** Both the planks and the walkers follow this catenary. */
+/** Both the planks and the walkers follow the sag of the ropes. */
 export const BRIDGE = { x: 0.64, z: -14.16, half: 3.76, width: 1.93 };
 export const deck = (x: number) => 6.65 + 0.9 * (((x - BRIDGE.x) / BRIDGE.half) ** 2 - 1);
 export const CLIMB: { x: number; z: number; r: number; y: number; kind: 'rock' | 'root' | 'log' | 'ledge' }[] = [
@@ -162,6 +166,7 @@ export function walk(w: Walker, push: Push, dt: number): void {
     w.x += t * w.vx;
     w.z += t * w.vz;
     for (const b of BLOCKS) {
+      if (b.top !== undefined && before+w.y >= b.top) continue;
       const dx = w.x - b.x,
         dz = w.z - b.z,
         least = b.r + BODY;
@@ -205,7 +210,7 @@ export function clearBehind(x: number, z: number, yaw: number, most: number): nu
   for (let far = 0.6; far <= most; far += 0.2) {
     const u = x + bx * far,
       v = z + bz * far;
-    if (ground(u, v) > level + 1.25 || BLOCKS.some((b) => b.tall && (u - b.x) ** 2 + (v - b.z) ** 2 < (b.r + 0.48) ** 2)) return max(0.6, far - 0.2);
+    if (ground(u, v) > level + 1.25 || BLOCKS.some((b) => b.tall && (b.top === undefined || b.top > level+1.25) && (u - b.x) ** 2 + (v - b.z) ** 2 < (b.r + 0.48) ** 2)) return max(0.6, far - 0.2);
   }
   return most;
 }

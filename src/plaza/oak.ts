@@ -1,6 +1,6 @@
 /** Cross-cut logs in the clearing and a run from rock to root to the high bough. */
 import * as THREE from 'three';
-import { hanging, bundle } from '../render/leaf';
+import { hanging, bundle, stem, mixed } from '../render/leaf';
 import { LIVING, MOSSY, TRUNK, WOOD_Z, WORN } from '../render/patterns';
 import { Bed, WOOD, type Point } from './garden-kit';
 import { CLIMB, LOGS, BRIDGE, deck, soil } from './layout';
@@ -22,6 +22,11 @@ export function timber() {
     }
   }
   const parts: THREE.BufferGeometry[] = [];
+  // Buttress roots reach past the last stump and bind the exposed steps to the bank.
+  for(const side of [-1,1]){
+    const path:Point[]=[[-9.26,6.47,-14.3],[-7.76+side*.88,3.8,-13.25],[-5.73+side,2.87,-11.91],[-4.67+side*.86,1.73,-9.6],[-4.4+side,1.04,-6.84],[-3.72+side*.96,.14,-5.54]];
+    parts.push(stem(path,(t,a)=>(.83-.72*t)*(1+.12*sin(5*a+3*t)),(t,a)=>mixed('#36281c','#745234',.44+.25*cos(a*7+t*2)),{rows:23,sides:10}));
+  }
   for (const [i, p] of CLIMB.entries()) {
     const { x, y, z, r, kind } = p,
       h = soil(x, z) - 0.25;
@@ -31,9 +36,13 @@ export function timber() {
     } else if (kind === 'log' || kind === 'root') {
       b.beam([x, h, z], [x, y - 0.025, z], r * 1.16, bark, LIVING, r, 12);
       b.beam([x, y - 0.025, z], [x, y, z], r * 0.93, end, TRUNK, r * 0.92, 12);
+      for(let j=0;j<3;j++){
+        const d=y+.002*(j+1);
+        b.beam([x,d-.002,z],[x,d,z],r*(.78-.13*j),j===1?'#bd9157':'#aa7b4c',TRUNK,r*(.78-.13*j),13);
+      }
       for (let j = 0; j < 4; j++) {
         const a = j * 1.58;
-        b.beam([x + sin(a) * r * 1.41, h, z + cos(a) * r * 1.41], [x, y - 0.19, z], 0.34, bark, LIVING, 0.18);
+        b.beam([x + sin(a) * r * 1.29, h, z + cos(a) * r * 1.29], [x+sin(a)*r*.8, y - 0.19, z+cos(a)*r*.8], 0.24, bark, LIVING, 0.12);
       }
     } else {
       for (let j = -4; j <= 4; j++) b.box(x + (r * j) / 4.5, y - 0.105, z, r * 0.217, 0.21, 2 * r * Math.sqrt(1 - (j / 4.7) ** 2), j % 2 ? WOOD : end, 3);

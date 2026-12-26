@@ -372,7 +372,8 @@ export class Plaza {
     built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 3 ? 1 : gap < 6 ? 0.89 : 0.73 }, 1 / 60, time);
     for (const { gate, ring, fill } of built.pads) {
       const here = this.bodies.filter((b) => !b.room && onPad(gate, b.x, b.z)).length;
-      ring.material.opacity = here ? 0.66 : 0;
+      ring.visible = fill.visible = here > 0;
+      ring.material.opacity = 0.66;
       fill.scale.setScalar(max(0.001, here ? 0.5 + 0.5 * sin(time * 2.4) ** 2 : 0));
       fill.material.opacity = 0.14;
     }

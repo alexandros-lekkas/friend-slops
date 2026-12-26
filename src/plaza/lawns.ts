@@ -89,7 +89,7 @@ export async function forest(root: THREE.Group) {
     const x = r * sin(a),
       z = r * cos(a);
     if (GATES.some((g) => cos(g.turn + a + Math.PI) > 0.93) && r < 30) continue;
-    add('ridge', x, z, 2.98 + rand(i + 55) * 2.55, i, hill(x, z) + 1.7);
+    add('ridge', x, z, 2.73 + rand(i + 55) * 2.18, i, hill(x, z) + 1.7);
   }
   add('giant', TREE.x - 3.85, TREE.z - 2.1, 1.64, -1.7, 2.4);
   TRUNKS.forEach(([x, z], i) => add(i % 3 ? 'palm' : 'jungle', x, z, 1.2 + rand(i) * 0.39, i));
@@ -104,8 +104,12 @@ export async function forest(root: THREE.Group) {
     const a=2.399*i, r=18.9+rand(i+61)*3.2;
     if(GATES.some(g=>cos(g.turn-a)>.86))continue;
     const x=r*sin(a),z=-r*cos(a);
-    add('blades',x,z,1.46+rand(i)*1.37,a);
-    if(i%2===0) add('ridge',x*1.14,z*1.14,2.77+rand(i)*1.7,a,hill(x,z)+3.6);
+    add('blades',x,z,1.23+rand(i)*.94,a);
+    if(i%2===0) add('ridge',x*1.14,z*1.14,2.42+rand(i)*1.28,a,hill(x,z)+3.6);
+  }
+  for(let i=0;i<11;i++){
+    const a=2.39*i+.34,r=23.5+rand(i+8)*5;
+    add('palm',r*sin(a),r*cos(a),1.25+.54*rand(i+43),a);
   }
   for(const p of CLIMB.slice(-2)){
     add('rock',p.x,p.z-.47,1.94,p.x,p.y-2.37);
@@ -114,7 +118,7 @@ export async function forest(root: THREE.Group) {
   for (const g of GATES)
     for (const s of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
-        const [x, z] = along(g.turn, 13.2 + i * 1.12, s * (4.56 + rand(i) * 1.22));
+        const [x, z] = along(g.turn, 13.2 + i * 1.12, s * (4.72 + rand(i) * 1.06));
         add(i % 2 ? 'blades' : 'flower', x, z, 1.1 + 0.42 * rand(i + 13), i);
       }
       const [x, z] = along(g.turn, 18, s * 5.2);
@@ -124,7 +128,7 @@ export async function forest(root: THREE.Group) {
     for (let i = 0; i < 6; i++) {
       const z = 8.5 + i * 0.98,
         x = s * (2.45 + rand(i + s) * 1.57);
-      add(i === 2 ? 'flowers' : i % 2 ? 'fern' : 'leaves', x, z, 0.72 + rand(i) * 0.31, i);
+      add(i === 2 ? (PLAIN?'flower':'flowers') : i % 2 ? 'fern' : (PLAIN?'blades':'leaves'), x, z, 0.72 + rand(i) * 0.31, i);
     }
   }
   for (let i = 0; i < 18; i++) {
@@ -215,12 +219,15 @@ export async function forest(root: THREE.Group) {
         bounds.push(geo.boundingSphere!.clone().applyMatrix4(spot.matrix));
       }
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      // A fern between the eye and the back of someone's head should never fill the screen.
+      const soft=kind==='ridge'||kind==='leaves'||kind==='blades'||kind==='flower'||kind==='flowers'||kind==='fern';
       const far=kind==='grass'?(PLAIN?13:19):Infinity;
       mesh.frustumCulled = false;
       cull.push((f) => {
         let used = 0;
         for (let i = 0; i < bounds.length; i++)
-          if (f.intersectsSphere(bounds[i]) && eye.distanceToSquared(bounds[i].center)<far*far) {
+          if (f.intersectsSphere(bounds[i]) && eye.distanceToSquared(bounds[i].center)<far*far
+              && (!soft || bounds[i].distanceToPoint(eye)>.22)) {
             mesh.instanceMatrix.array.set(original.subarray(i * 16, i * 16 + 16), used++ * 16);
           }
         mesh.count = used;
