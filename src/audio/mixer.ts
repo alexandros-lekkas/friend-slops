@@ -26,6 +26,8 @@ export interface Playing {
   stop(seconds?: number): void;
   readonly over: boolean;
   move(at: Spot): void;
+  /** For sounds panned by hand, outside the island. */
+  balance(pan: number): void;
 }
 
 interface Voice extends Playing {
@@ -428,6 +430,7 @@ export class Mixer {
       v.slowUntil = this.now + seconds;
       if (!v.over) gain.gain.setTargetAtTime(to * this.place(v).gain, this.now, seconds / 3);
     };
+    v.balance = (pan) => v.pan?.pan.setTargetAtTime(pan, this.now, 0.06);
     v.move = (spot) => { v.at = spot; };
     src.onended = () => {
       v.over = true;

@@ -65,6 +65,7 @@ export class Plaza {
   readonly hands = new Hands();
   readonly slop = new Slop();
   readonly wipe = new Wipe();
+  listen?: (list: readonly Body[], me: number, yaw: number, title: boolean) => void;
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
@@ -398,6 +399,7 @@ export class Plaza {
     PRONE.value = 0;
     const step = min(0.1, dt);
     this.move(step, time);
+    this.listen?.(this.bodies, this.me, this.hands.yaw, this.title);
     this.look(step);
     this.watch(step);
     // It keeps to whoever hosts, first in the list, on everybody's screen. While they are in a game's lobby it comes to you.

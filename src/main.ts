@@ -1269,6 +1269,8 @@ $('start').onclick = async () => {
   if (room && await raiseFor(...room.ahead(SEATS)) && room === lobby) room.start(SEATS);
 };
 stage.onFound = (plaza) => {
+  plaza.listen = (list, me, yaw, title) => sound.park?.update(list, me, yaw, title);
+  plaza.wipe.cue = (way) => sound.wipe(way);
   plaza.tell = (bytes) => lobby?.place(bytes);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
 };
