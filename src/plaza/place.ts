@@ -7,7 +7,7 @@ import { breathe } from '../render/warm';
 import { grove, island } from './garden';
 import { midnight, temple } from './gates';
 import { horizon } from './horizon';
-import { camp, crossings, lagoon } from './lagoon';
+import { camp, crossings, falls, lagoon } from './lagoon';
 import { HULL, TORCHES, land } from './layout';
 
 export function heaven() {
@@ -27,23 +27,24 @@ export type Built = Awaited<ReturnType<typeof build>>;
 /** Let the page draw and answer taps between jobs, including on the way to a match. */
 export async function build() {
   const root = new THREE.Group();
-  for (const make of [island, lagoon, horizon, midnight, crossings, camp]) {
+  for (const make of [island, lagoon, falls, horizon, midnight, crossings, camp]) {
     root.add(make());
     await breathe();
   }
-  await grove(root);
+  const show = await grove(root);
   const fires = TORCHES.map(([x, z]) => {
-    const torch = prop('torch'), size = z < 0 ? 1.42 : 1;
+    const torch = prop('torch'), size = 1.17;
     torch.scale.setScalar(size);
     torch.position.set(x, land(x, z), z);
     root.add(torch);
-    return { x, z, y: torch.position.y + size * 1.72, size };
+    return { x, z, y: torch.position.y + size * 1.72, size: 0.67 };
   });
   const boat = prop('rowboat'), totem = temple();
   boat.position.set(HULL[0], 0, HULL[1]);
   boat.rotation.y = 1.21;
   root.add(boat, totem.root);
-  return { root, totem, fires, move(time: number) {
+  return { root, totem, fires, move(time: number, camera: THREE.Camera) {
+    show(camera);
     boat.position.y = Math.sin(time * 1.5) * 0.048;
     boat.rotation.z = Math.sin(time * 0.94) * 0.038;
   } };

@@ -1,8 +1,9 @@
 /** A pair of sagging footbridges above the shallows. */
 import * as THREE from 'three';
 import { Clay } from '../render/clay';
+import { rand } from '../render/kit';
 import { LIVING, MOSSY, STONE, WOOD_X } from '../render/patterns';
-import { WIND } from '../render/surface';
+import { PLAIN, WIND } from '../render/surface';
 import { GRAINS } from '../render/thrift';
 import { BRIDGES, ROCKS, SEATS, bridgeHeight, inland, land } from './layout';
 
@@ -45,22 +46,79 @@ export function crossings() {
 
 export function camp() {
   const c = new Clay(17);
-  for (const s of SEATS) {
-    const y = land(s.x, s.z);
-    c.lathe([s.x, y, s.z], [[0.61, -0.19], [0.48, 0.31], [0.5, 0.44], [0.44, 0.45]], 10, { pattern: LIVING, color: '#634330', wobble: 0.06 });
-    c.lathe([s.x, y, s.z], [[0.44, 0.45], [0, 0.451]], 10, { ...wood, color: '#b4804d' });
+  for (const start of [0, 4]) {
+    const seats = SEATS.slice(start, start + 4);
+    const line = seats.map(({ x, z }) => [x, land(x, z) + 0.1, z] as const);
+    c.tube(line, 0.39, { pattern: LIVING, color: '#624334', sides: 12 });
+    for (const end of [0, 3]) {
+      const [x, y, z] = line[end];
+      const side = start === 0 ? -1 : 1, out = end === 0 ? -1 : 1;
+      c.tube([[x, y, z], [x + side * out * 0.42, y + 0.12, z - out * 0.63]], 0.38, { pattern: LIVING, color: '#68412d', sides: 12 });
+      c.tube([[x, y, z], [x + side * out * 0.43, y + 0.12, z - out * 0.65]], 0.31, { ...wood, color: '#b98352', sides: 12 });
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const x = -17 + i * 0.98;
+    const z = -8.13 - (i - 5) ** 2 * 0.061;
+    const y = 4.7 - 0.44 * Math.cos(i * 1.4);
+    c.box([x, y / 2 - 0.63, z - 1.6], [1.73, y + 0.94, 3.2], { color: '#6f645a', pattern: STONE, bevel: 0.31, rough: 0.15, turn: [0.1, i / 7, 0] });
+    c.blob([x, y - 0.24, z - 0.95], [1.25, 0.37, 1.45], { color: '#556e31' });
   }
   return c.mesh();
 }
 
+/** The cheaper render settings already have this noise field for the island. */
+function grain() {
+  const size = 32;
+  const g = new THREE.Data3DTexture(Uint8Array.from({ length: size ** 3 }, (_, i) => rand(i) * 256), size, size, size);
+  g.format = THREE.RedFormat;
+  g.wrapS = g.wrapT = g.wrapR = THREE.RepeatWrapping;
+  g.minFilter = g.magFilter = THREE.LinearFilter;
+  g.needsUpdate = true;
+  return g;
+}
+const water = { grains: { value: GRAINS.grains.value ?? grain() }, time: WIND };
+
+export function falls() {
+  const g = new THREE.PlaneGeometry(1, 1, 42, 18);
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i), t = 0.5 - p.getY(i);
+    p.setXYZ(i, -11.85 + u * (2.65 + 0.87 * t), 4.76 - 4.93 * t * t, -9.27 + t * 3.84 + Math.sin(u * 35) * 0.036);
+  }
+  return new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: water, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec2 st;
+      void main() {
+        st = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader: `
+      uniform highp sampler3D grains;
+      uniform float time;
+      varying vec2 st;
+      void main() {
+        float t = 1. - st.y;
+        vec3 p = vec3(st.x * 23.,t * 5. - time * 6.,time * 1.1);
+        float n = texture(grains,p / 32.).r * .7 + texture(grains,p * 2.4 / 32.).r * .3;
+        float foam = smoothstep(.83,1.02,t+n*.1);
+        vec3 col = mix(vec3(.11,.31,.34),vec3(.99,.97,.86),smoothstep(.21,.89,n)+foam*.43);
+        gl_FragColor=vec4(col, (.37+n*.57)*smoothstep(.5,.36,abs(st.x-.5)));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+}
+
 /** Patchy light reflected off ripples. Use the same noise field as the leaves and shore. */
 export function lagoon() {
-  const g = new THREE.PlaneGeometry(112, 112, 92, 92).rotateX(-Math.PI / 2);
+  const g = new THREE.PlaneGeometry(112, 112, PLAIN ? 48 : 72, PLAIN ? 48 : 72).rotateX(-Math.PI / 2);
   const p = g.getAttribute('position'), depth = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) depth[i] = -inland(p.getX(i), p.getZ(i));
   g.setAttribute('deep', new THREE.BufferAttribute(depth, 1));
   return new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { ...GRAINS, time: WIND },
+    uniforms: water,
     vertexShader: `
       attribute float deep;
       varying vec3 shore;
@@ -83,6 +141,7 @@ export function lagoon() {
         vec3 water = mix(vec3(0.105,0.42,0.33), vec3(0.012,0.12,0.16), smoothstep(0.,9.,edge));
         water += vec3(.98,.87,.61) * (smoothstep(1.27,1.66,n + rip) + 0.45 * smoothstep(0.48,0.94,rip));
         water = mix(water, vec3(.72,.79,.64), (1. - smoothstep(.05,.23,abs(edge))) * n);
+        water += vec3(.67,.78,.81) * smoothstep(2.9,0.2,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4))) * (0.32+n);
         water = mix(water,vec3(0.56,0.66,0.64),smoothstep(18.,46.,length(p)));
         gl_FragColor = vec4(water,1.);
         #include <tonemapping_fragment>

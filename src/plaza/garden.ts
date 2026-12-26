@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rand, surface } from '../render/kit';
 import { shapeOf } from '../render/land';
 import { GROUND } from '../render/patterns';
-import { hasFar, type Plant } from '../render/plants';
+import { hasFar, tuft, type Plant } from '../render/plants';
 import { PLAIN, rimmed } from '../render/surface';
 import { draws, shades, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
@@ -56,54 +56,74 @@ export async function grove(root: THREE.Group) {
     list.get(kind)!.push(m.matrix.clone());
   }
   function bed(x: number, z: number, size: number) {
-    add('rock', x, z, size * 0.65, land(x, z) - size * 0.28);
+    add('rock', x, z, size * 0.56, land(x, z) - size * 0.28);
     for (let j = 0; j < (PLAIN ? 3 : 6); j++) {
       const a = 2.4 * j + x, u = x + sin(a) * size, v = z + cos(a) * size;
-      add(j === 1 ? 'flower' : 'fern', u, v, size * (0.66 + 0.55 * rand(a)));
+      add(j === 1 ? 'flower' : 'fern', u, v, size * (0.38 + 0.46 * rand(a)));
     }
   }
   for (const [x, z] of PALMS) {
-    add('palm', x, z, 1.04 + rand(x) * 0.53, land(x, z) - 0.14);
+    add('palm', x, z, 0.78 + rand(x) * 0.39, land(x, z) - 0.14);
     bed(x, z, 1.36);
   }
   for (const [x, z] of TORCHES) bed(x + Math.sign(x) * 0.7, z, 0.93);
   for (const rock of ROCKS) add('fern', rock.x - 0.75 * rock.r, rock.z + 0.13, rock.r * 0.66, rock.top - 0.2);
 
   // The headlands continue round the far side of the water.
-  for (let i = 0; i < 42; i++) {
-    const a = i * Math.PI / 21, d = 22 + rand(i) * 4 + 8 * max(0, cos(a), -sin(a));
+  for (let i = 0; i < 32; i++) {
+    const a = i * Math.PI / 16, d = 22 + rand(i) * 4 + 8 * max(0, cos(a), -sin(a));
     const x = d * sin(a), z = d * cos(a);
+    if (z < -16 && abs(x) < 7) continue;
     const high = 1 + rand(i + 89) * 3 + max(0, -cos(a)) * 3.2;
     add('boulder', x, z, 1.48 + 0.6 * rand(i + 33), high * 0.32, 0.7 + high * 0.1);
-    if (!PLAIN || i % 2 === 0) add('palm', x, z, 1.22 + 0.88 * rand(i + 11), high * 0.72);
-    if (i % 3 === 0) add('jungle', x, z, 1.17, high * 0.71);
+    if (!PLAIN || i % 2 === 0) add('palm', x, z, 0.75 + 0.65 * rand(i + 11), high * 0.64);
+    if (i % 2 === 0) add('jungle', x, z, 0.81, high * 0.71);
   }
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < (side === -1 ? 5 : 2); i++) {
       const x = side * (5.9 + i * 0.86), z = -19 + i;
       add('rock', x, z, 1.7, land(x, z), 1.2 + 0.6 * rand(i));
       bed(x, z + 1.6, 1.3);
     }
-    for (let i = 0; i < 5; i++) bed(side * (2.9 + rand(i) * 2.6), 7.7 + i, 0.81);
+    for (let i = 0; i < 5; i++) bed(side * (3.85 + rand(i) * 1.4), 7.7 + i, 0.68);
   }
   for (let i = 0; i < (PLAIN ? 740 : 1740); i++) {
     const x = rand(i + 23) * 30 - 11, z = rand(i + 4716) * 31 - 17, r = hypot(x, z);
     if (inland(x, z) < 3.4 || traffic(x, z) > rand(i - 88) * 0.78) continue;
-    if (r > 9.5 && abs(x) > 4 && i % 6 === 1) add(i % 18 === 1 ? 'flower' : 'fern', x, z, 0.66 + rand(i) * 0.62);
-    else add('blades', x, z, 0.57 + rand(i) * (r < 6 ? 0.42 : 1.32));
+    if (r > 9.5 && abs(x) > 4 && i % 6 === 1) add(i % 18 === 1 ? 'flower' : 'fern', x, z, 0.42 + rand(i) * 0.52);
+    else add('blades', x, z, 0.39 + rand(i) * (r < 6 ? 0.21 : 0.67));
   }
+  const visible: Array<(frustum: THREE.Frustum) => void> = [];
   for (const [kind, matrices] of list) {
-    const g = shapeOf(kind, hasFar(kind));
+    const g = kind === 'blades' ? tuft(5, 2) : shapeOf(kind, hasFar(kind));
     slim(g);
     const mesh = new THREE.InstancedMesh(g, surface, matrices.length);
     mesh.name = kind;
     matrices.forEach((v, i) => mesh.setMatrixAt(i, v));
     mesh.castShadow = kind === 'palm' || kind === 'rock';
     mesh.receiveShadow = true;
-    mesh.onBeforeRender = () => draws(g, kind === 'boulder' || kind === 'jungle' ? 45 : 12);
+    mesh.onBeforeRender = () => draws(g, kind === 'boulder' || kind === 'jungle' ? 68 : PLAIN ? 24 : 15);
     mesh.onBeforeShadow = () => shades(g);
     mesh.onAfterShadow = mesh.onAfterRender = () => whole(g);
+    if (!mesh.castShadow) {
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const bounds = matrices.map((v) => g.boundingSphere!.clone().applyMatrix4(v));
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      visible.push((frustum) => {
+        let n = 0;
+        for (let i = 0; i < matrices.length; i++) if (frustum.intersectsSphere(bounds[i])) mesh.setMatrixAt(n++, matrices[i]);
+        mesh.count = n;
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    }
     root.add(mesh);
     await breathe();
   }
+  const frustum = new THREE.Frustum(), vp = new THREE.Matrix4();
+  return (camera: THREE.Camera) => {
+    vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld);
+    frustum.setFromProjectionMatrix(vp);
+    for (const show of visible) show(frustum);
+  };
 }

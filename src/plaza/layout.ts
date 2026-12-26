@@ -13,7 +13,7 @@ export interface Gate { turn: number; color: string; game: 'hungry-totem' | 'bro
 /** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
 export const GATES: Gate[] = [
   { turn: 0, color: '#e0762a', game: 'hungry-totem' },
-  { turn: 1.12, color: '#8f2d32', game: 'broke-by-midnight' },
+  { turn: 0.84, color: '#8f2d32', game: 'broke-by-midnight' },
 ];
 /** The spot this far from the middle on the way to a gate, and so far to the side of it. */
 export const along = (turn: number, far: number, aside = 0): [x: number, z: number] =>
@@ -27,10 +27,10 @@ export const onPad = (g: Gate, x: number, z: number): boolean => { const [px, pz
 /** What nobody walks through. `tall`: the camera does not go in either. */
 export interface Block { x: number; z: number; r: number; tall?: boolean }
 const at = ([x, z]: [number, number], r: number, tall = false): Block => ({ x, z, r, tall });
-export const TORCHES = [[-3.1, 7.9], [3.1, 7.9], [-3.6, -14.9], [3.6, -14.9]];
+export const TORCHES = [[-4.5, -14.9], [4.5, -14.9]];
 export const PALMS = [
-  [-4.6, 9.5], [5.1, 10.1], [7, 5.2], [12, 4], [14, 8], [9, 14],
-  [-7.1, -6.5], [-8.7, -11.2], [-5.7, -17.9], [5.8, -16.8], [8, -10.5], [14.9, -1.7],
+  [-4.6, 9.5], [5.1, 10.1], [10, 5.2], [12, 4], [14, 8], [9, 14],
+  [-7.1, -6.5], [-8.7, -11.2], [-5.7, -17.9], [5.8, -16.8], [6, -13.1], [15.6, -4.7],
 ];
 export const HULL = [-4, 12.5];
 export const BLOCKS: Block[] = [
@@ -53,7 +53,7 @@ const fade = (value: number) => {
 
 /** A sandy tongue runs out from the clearing. Negative beyond the waterline. */
 export function inland(x: number, z: number) {
-  return min(14.1 + 1.25 * sin(x * 0.57) - z, x + 8.7 - 1.3 * cos(z * 0.46) + 0.17 * z * z * fade(-z / 12));
+  return min(14.1 + 1.25 * sin(x * 0.57) - z, x + 8.2 - 1.3 * cos(z * 0.46) + 0.12 * z * z * fade(-z / 12));
 }
 export const LEVEL = 1.65;
 export function land(x: number, z: number): number {
@@ -79,8 +79,8 @@ export const BRIDGES = [[ROCKS[3], ROCKS[4]], [ROCKS[5], ROCKS[6]]];
 export const bridgeHeight = (from: Rock, to: Rock, t: number) => from.top + (to.top - from.top) * t - 1.45 * t * (1 - t);
 
 export const SEATS = Array.from({ length: 8 }, (_, i) => {
-  const a = i * 0.69 - 2.4;
-  return { x: -4.68 + 2.25 * sin(a), z: -9.83 + 2.25 * cos(a), yaw: a + Math.PI };
+  const u = i % 4 - 1.5, side = i < 4 ? -1 : 1;
+  return { x: side * (4.55 + u * 0.65), z: 5.82 - u, yaw: -side * 2.15 };
 });
 export const seatAt = (x: number, z: number) => SEATS.find((s) => hypot(s.x - x, s.z - z) < 0.55);
 
@@ -94,7 +94,7 @@ export function ground(x: number, z: number): number {
       if (t > 0 && t < 1 && hypot(x - a.x - t * dx, z - a.z - t * dz) < 0.89) return bridgeHeight(a, b, t);
     }
   }
-  const seat = z < -7 && seatAt(x, z);
+  const seat = z > 3 && z < 9 && seatAt(x, z);
   return seat ? land(seat.x, seat.z) + 0.45 : max(-0.2, land(x, z));
 }
 

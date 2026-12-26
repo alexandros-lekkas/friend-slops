@@ -6,8 +6,8 @@ import { GATES, LEVEL, RADIUS, along } from './layout';
 
 export function temple() {
   const totem = makeTotem();
-  totem.root.scale.setScalar(10.2);
-  totem.root.position.set(0, LEVEL - 2.46, -RADIUS - 2.6);
+  totem.root.scale.setScalar(11.4);
+  totem.root.position.set(0, LEVEL - 1.91, -RADIUS - 2.6);
   return totem;
 }
 
