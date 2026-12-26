@@ -1,4 +1,4 @@
-/** Where the light of the still room comes from. Read by tools/light.mjs, which works out how it falls; the game only sees the result. */
+/** Where the light of the still room comes from. Read by tools/broke-by-midnight/light.mjs, which works out how it falls; the game only sees the result. */
 import { BAR, CRAPS, HILO, HALF_X, HALF_Z, JACK, MINES_Z, MONEY_WHEEL_AT, PLINKO, POKER, ROCKET, ROULETTE, SHARK, SHOP, SINK, SLOT_Z, TRACK } from '../sim/room';
 
 /** The box the light is known in, and how many points across, up and deep. */
