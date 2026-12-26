@@ -1,7 +1,7 @@
 /** The place between the games: walking about, everybody before one gate, and what goes over the line. */
 import { expect, it } from 'vitest';
 import { hunterOf } from '../src/plaza/roles';
-import { ARRIVE, BLOCKS, GATES, RADIUS, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
+import { ARRIVE, BLOCKS, GATES, RADIUS, SPRING, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
 
 const somebody = (x = 0, z = ARRIVE): Walker => ({ x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, speed: 0, grounded: true });
 const still = { x: 0, z: 0, run: false, jump: false };
@@ -79,7 +79,7 @@ it('a place in the world arrives as it was sent, and nonsense does not', () => {
 });
 
 it('the camera stays out of what is tall', () => {
-  // With the back to the middle, close to it.
-  expect(clearBehind(0, 4, 0, 5)).toBeLessThan(1.4);
+  // With the back to the fountain, close to it.
+  expect(clearBehind(0, SPRING + 3.8, 0, 5)).toBeLessThan(1.4);
   expect(clearBehind(0, 12, Math.PI, 5)).toBe(5);
 });
