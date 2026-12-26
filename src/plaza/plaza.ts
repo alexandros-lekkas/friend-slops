@@ -117,7 +117,9 @@ export class Plaza {
     this.hands.let();
     // Keys walk from the first moment. The name is written once somebody taps it.
     if (!title) (document.activeElement as HTMLElement | null)?.blur?.();
-    Object.assign(this.hands, { yaw: !title && back && mine ? mine.yaw : Math.PI, pitch: 0.145, turned: -9 });
+    // On a tall phone, face the space between the two doors on arrival.
+    const facing = innerWidth < pictureHeight() ? Math.PI - 0.25 : Math.PI;
+    Object.assign(this.hands, { yaw: !title && back && mine ? mine.yaw : facing, pitch: 0.145, turned: -9 });
     this.lastTold = '';
     this.look(0, true);
   }
@@ -326,11 +328,13 @@ export class Plaza {
     const me = this.bodies[this.me] ?? { ...arrival(0), y: 0 };
     const [w, h] = [innerWidth, pictureHeight()];
     camera.aspect = w / h;
-    camera.fov = 50 + (settings.fov - 72) * 0.5 + (w < h ? 10 : 0);
+    // Keep both gates in the picture as the screen narrows.
+    const portrait = min(80, max(60, 2 * Math.atan(0.35 / camera.aspect) * 180 / Math.PI));
+    camera.fov = (w < h ? portrait : 50) + (settings.fov - 72) * 0.5;
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
       const wide = w > h, off = wide ? -0.68 : -1.32, back = wide ? 4.93 : 6.14, sway = sin(performance.now() / 4000) * 0.12;
-      camera.fov = wide ? 51 : 58;
+      camera.fov = wide ? 51 : portrait;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
       camera.lookAt(this.place.out(me.x + (wide ? -2.06 : 0.63), ground(me.x, me.z) + (wide ? 1.16 : 0.44), me.z - 4, this.eye));
       this.from.copy(this.eye);
