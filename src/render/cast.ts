@@ -5,7 +5,7 @@
  * tools/people.mjs bakes heads (src/people/person0.bin ...) and clothes (plaza.bin ...) apart, and `dress` puts one of each together when it is
  * loaded. Clothes are baked with white skin and with the marks `MAIN` and `DEEP`, which take the colours of whoever wears them.
  */
-import { sharkFace, cuts, evening, house, houseHead } from './evening';
+import { sharkFace, cuts, evening, eveningFile, house, houseHead } from './evening';
 import { GEAR } from './accessories';
 import { PEOPLE, type Someone } from '../people';
 export { PEOPLE } from '../people';
@@ -416,7 +416,7 @@ export const WEARS = Object.keys(CLOTHES) as Wear[];
 export const wearing = (wear: Wear, look: number): string => `${wear}${((look % PEOPLE.length) + PEOPLE.length) % PEOPLE.length}`;
 /** The files such a name is made of. */
 function pattern(wear: Wear, look: number): string {
-  return wear in cuts ? wear + cuts[wear as keyof typeof cuts](look) : wear;
+  return wear in cuts ? eveningFile(wear as keyof typeof cuts, look) : wear;
 }
 export function filesOf(key: string): { wear: Wear; clothes: string; uses: number; head: string; heads: number; who: Someone } | undefined {
   const [, wear, n] = /^([a-z]+)(\d+)$/.exec(key) ?? [];

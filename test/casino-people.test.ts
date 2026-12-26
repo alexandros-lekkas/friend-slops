@@ -27,7 +27,10 @@ describe('the casino cast', () => {
       return outfit.clothes;
     });
     expect(new Set(outfits).size).toBe(LOOKS.length);
-    for (const { key } of [...staff, ...GUESTS]) expect(outfits).not.toContain(filesOf(key)!.clothes);
+    for (const { key } of staff) expect(outfits).not.toContain(filesOf(key)!.clothes);
+    const guests = GUESTS.slice(0, 6).map(({ key }) => filesOf(key)!);
+    expect(new Set(guests.map(g => g.clothes)).size).toBeGreaterThanOrEqual(4);
+    expect(new Set(guests.map(g => g.head + g.clothes)).size).toBe(guests.length);
   });
 
   it('bends wrists and fingers on either side while hair follows the skull', () => {

@@ -10,11 +10,19 @@ const { atan2, cos, sin, PI } = Math;
 const INK = '#211c30', SILK = '#fff2d6', BRASS = '#ffbe50', WINE = '#ab213d';
 const suits = ['gold', 'tux', 'wrap', 'jade', 'bowling', 'plaid', 'boa', 'copper', 'varsity', 'coral'] as const;
 type Cut = typeof suits[number] | 'dealer' | 'counter' | 'bar' | 'shark' | 'boater' | 'plume';
+// Mickey, Lola, Vince, Dot, Roxy and Earl. Several outfits use an existing cut in
+// somebody else's colours. Only the striped boater and feathered gown need new meshes.
+const guests: Cut[] = ['boater', 'coral', 'copper', 'plume', 'wrap', 'boater'];
 export const cuts = {
   casino: (look: number): Cut => suits[look % suits.length],
   staff: (look: number): Cut => look === 5 ? 'shark' : look === 4 ? 'counter' : look === 1 ? 'bar' : 'dealer',
-  guest: (look: number): Cut => [2, 3, 6, 9].includes(look) ? 'plume' : 'boater',
+  guest: (look: number): Cut => guests[look % guests.length],
 };
+
+export function eveningFile(wear: keyof typeof cuts, look: number): string {
+  const cut = cuts[wear](look);
+  return (suits.some(name => name === cut) ? 'casino' : wear) + cut;
+}
 
 /** House hats replace the regular accessories. Croupiers, the broker and the shark all borrow
  * the same cuts of hair as the friends, trimmed under the crown, with their own colours. */
@@ -30,9 +38,12 @@ export function houseHead(wear: 'guest' | 'staff', look: number): keyof typeof h
   if (cut === 'shark') return 'beard';
   if (cut === 'counter') return 'silver';
   if (cut === 'plume') return 'waves';
+  if (cut === 'coral') return 'bob';
+  if (cut === 'copper') return 'moustache';
+  if (cut === 'wrap') return 'silver';
   if (cut === 'bar') return 'moustache';
   if (cut === 'dealer') return look === 3 ? 'bob' : 'moustache';
-  return look === 4 ? 'silver' : look === 1 ? 'moustache' : 'bob';
+  return look % guests.length === 5 ? 'silver' : 'bob';
 }
 
 /** The shark keeps his cigar even on his rounds. His spectacles use the shared frames. */
@@ -164,7 +175,16 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
   parts.push(...hat(cut, main));
   return { parts, loose: guest || staff || cut === 'shark' ? undefined : 0.023, skirted: dress, paint(c: Brush, back: boolean) {
     rect(c, coat, -1, 0, 1, RAISED);
-    rect(c, trousersColor, -1, RAISED, 1, 2);
+    rect(c, cut === 'boater' ? deep : trousersColor, -1, RAISED, 1, 2);
+    if (cut === 'bar') {
+      // A black waist apron, with a folded bar towel tucked in on one side.
+      rect(c, INK, -1, 0.53, 1, 0.685);
+      rect(c, '#102f2d', -1, 0.664, 1, 0.69);
+      if (!back) {
+        rect(c, SILK, 0.055, 0.535, 0.139, 0.676);
+        rect(c, WINE, 0.055, 0.56, 0.139, 0.571);
+      }
+    }
     if (cut === 'plaid' || cut === 'shark' || cut === 'boater') {
       const w = cut === 'plaid' ? 0.086 : 0.054;
       for (let i = -7; i <= 7; i++) {
@@ -183,7 +203,7 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
         const x = (j - 19 + (i % 2) * 0.5) * 0.023, y = 0.38 + i * 0.021;
         const light = rand(i * 47 + j);
         c.fillStyle = light < 0.18 ? '#fff7b4' : light < 0.5 ? deep : cut === 'gold' ? '#ffda56' : '#55d6ac';
-        c.beginPath(); c.arc(x, y, 0.011, 0, 2 * PI); c.fill();
+        c.beginPath(); c.arc(x, y, 0.0118, 0, 2 * PI); c.fill();
         rect(c, '#fff7d899', x - 0.007, y, x, y + 0.005);
       }
     }
@@ -195,6 +215,7 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
       c.save(); c.translate(back ? 0 : 0.085, back ? 0.75 : 0.801);
       palm(c, back ? 0.158 : 0.071, '#ffcb65'); c.restore();
     }
+    if (cut === 'plaid') rect(c, trousersColor, -1, RAISED, 1, 2);
     if (!dress) sewTrousers(c, back, legs, 0.62, 0.47, 0.158, 0.127, '#ffebc252');
     stitch(c, hem + 0.016, '#fff0bdad');
     if (!back && !dress) {

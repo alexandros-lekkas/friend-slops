@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { LOOK_IDS } from '../../../people';
 import { makeBody, type Body } from '../../../render/bodies';
-import { wearing } from '../../../render/cast';
+import { filesOf, wearing } from '../../../render/cast';
 import { Face } from '../../../render/faces';
 import { EYE } from '../../../render/person';
 import { skinned } from '../../../render/skin';
@@ -32,19 +32,42 @@ NIGHT.emissiveIntensity = 0.47;
 // The red carpet throws warm light up under the chin. Cool fill from the long mirrors keeps
 // skin tones distinct even under a hat. The same light must reach the moving eyelids.
 const lit = new WeakSet<THREE.MeshStandardMaterial>();
-function mirrors(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStandardMaterial {
   if (lit.has(material)) return material;
   lit.add(material);
+  if (['casinogold', 'casinojade', 'guestplume'].includes(cut)) material.defines = { ...material.defines, SEQUINS: 1 };
   const before = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key + '-mirrors';
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n if (hair) roughnessFactor = 0.79;')
+      .replace('#include <opaque_fragment>', `
       float windowLight = smoothstep(-0.65, 0.9, dot(normal, vec3(-0.74, 0.4, 0.54))) * open;
       if (flesh) {
-        outgoingLight *= vec3(0.75, 0.97, 1.06);
+        // The soft lamp must reach the forearms even on the inside of a bent elbow.
+        outgoingLight *= vec3(0.79, 0.99, 1.09);
+        float fill = 0.15 + 0.24 * smoothstep(4.0, 15.0, vViewPosition.z);
+        outgoingLight = max(outgoingLight, paint * fill * vec3(1.0, 0.91, 0.81));
         outgoingLight += base * vec3(0.09, 0.29, 0.46) * (0.32 + windowLight);
       }
+      if (hair) {
+        outgoingLight -= min(outgoingLight * 0.32, min(glint, vec3(0.34)) * 0.54);
+        outgoingLight += base * 0.09 * open;
+      }
+      #ifdef SEQUINS
+        // Light rolls across overlapping discs as the shoulders turn. Fade before
+        // their pitch is smaller than a pixel, leaving the colour of the woven backing.
+        if (cloth && vRest.y < 1.0 && vRest.y > 0.38 && max(base.r, base.g) > 0.18) {
+          vec2 row = vec2((vRest.x + 0.5 * abs(vRest.z)) / 0.0248, vRest.y / 0.0214);
+          float seen = 1.0 - smoothstep(0.6, 1.25, length(fwidth(row)));
+          row.x += 0.5 * mod(floor(row.y), 2.0);
+          float tile = fract(dot(floor(row), vec2(0.38197, 0.719)));
+          float lamp = dot(normal, normalize(vec3(0.38 - tile, 0.54, 1.0)));
+          float fleck = 1.0 - smoothstep(0.12, 0.49, length(fract(row) - 0.5));
+          outgoingLight += (0.32 + base) * smoothstep(0.89, 0.995, lamp) * seen * fleck * open * 2.6;
+        }
+      #endif
       if (cloth || hair || hide) {
         outgoingLight += base * vec3(0.09, 0.15, 0.21) * windowLight;
         outgoingLight += vec3(0.065, 0.094, 0.135) * edge * edge * windowLight;
@@ -85,7 +108,7 @@ export class Human {
   private dress(): void {
     const { geometry, material, outfit } = this.body;
     this.rig.fitHands(geometry);
-    const mesh = new THREE.SkinnedMesh(geometry, mirrors(material));
+    const mesh = new THREE.SkinnedMesh(geometry, mirrors(material, filesOf(this.s.key)?.clothes));
     mesh.castShadow = mesh.receiveShadow = !this.weak;
     roomFor(mesh, 0.88, 1.48);
     thrifty(mesh, 0.18);
