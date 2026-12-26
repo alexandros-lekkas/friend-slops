@@ -11,7 +11,7 @@ import { sealed } from './sealing';
 vi.mock('../src/net/heir', async (heir) => (await import('./sealing')).watched(heir));
 
 beforeAll(() => physicsReady);
-beforeEach(() => void (sameLuck(), vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout', 'Date'] })));
+beforeEach(() => void (globalThis.sessionStorage?.clear(), sameLuck(), vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout', 'Date'] })));
 afterEach(() => void vi.useRealTimers());
 
 const FULL = /full/;
