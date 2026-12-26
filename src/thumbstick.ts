@@ -9,7 +9,7 @@ const WALK = RIM + 6;
 const ROOM = RUN + 12;
 
 /** Slow for aiming, quick for turning round. Ignore small rolls on a button. */
-export function swipe(hands: { yaw: number; tilt(by: number): void }, look: { x: number; y: number; time: number; slack: number }, e: PointerEvent, sense: number): void {
+function swipe(hands: { yaw: number; tilt(by: number): void }, look: { x: number; y: number; time: number; slack: number }, e: PointerEvent, sense: number): void {
   const dx = e.clientX - look.x;
   const dy = e.clientY - look.y;
   const distance = Math.hypot(dx, dy);
@@ -29,9 +29,20 @@ export class Thumb {
   private walk = { id: -1, x: 0, y: 0, size: 1, ready: false };
   mayRun = true;
   constructor(readonly base: HTMLElement) {}
-  get id(): number { return this.walk.id; }
+  look = { id: -1, x: 0, y: 0, time: 0, slack: 0 };
+
+  aim(e: PointerEvent, slack = 0): void {
+    if (this.look.id < 0) this.look = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, slack };
+  }
+
+  move(hands: Parameters<typeof swipe>[0], e: PointerEvent, sense: number): void {
+    if (e.pointerId === this.walk.id) this.steer(e.clientX, e.clientY);
+    else if (e.pointerId === this.look.id) swipe(hands, this.look, e, sense);
+  }
 
   land(e: PointerEvent): void {
+    const tall = innerHeight > innerWidth;
+    if (this.walk.id >= 0 || e.clientX >= innerWidth * (tall ? 0.5 : 0.42) || e.clientY <= innerHeight * (tall ? 0.4 : 0.25)) return this.aim(e);
     // Keep the full stroke available even at the bottom corners. Match the tablet scale in touch.css.
     const size = Math.min(innerWidth, innerHeight) >= 700 ? 1.3 : 1;
     const room = ROOM * size;
@@ -47,17 +58,17 @@ export class Thumb {
     this.base.style.bottom = 'auto';
   }
 
-  steer(px: number, py: number): void {
+  private steer(px: number, py: number): void {
     const { walk, base, stick } = this;
     const dx = px - walk.x, dy = py - walk.y;
     const distance = Math.hypot(dx, dy);
-    const ux = distance ? dx / distance : 0;
-    const uy = distance ? dy / distance : 0;
+    const ux = dx / (distance || 1), uy = dy / (distance || 1);
     const room = ROOM * walk.size;
     // Along a short stroke towards an edge, still reach a run. Keep small slips neutral.
-    const available = Math.min(room,
-      ux ? ((ux > 0 ? innerWidth : 0) - walk.x) / ux : Infinity,
-      uy ? ((uy > 0 ? innerHeight : 0) - walk.y) / uy : Infinity);
+    const edge = (inset: number) => Math.min(
+      ux ? ((ux > 0 ? innerWidth - inset : inset) - walk.x) / ux : Infinity,
+      uy ? ((uy > 0 ? innerHeight - inset : inset) - walk.y) / uy : Infinity);
+    const available = Math.min(room, edge(0));
     const far = distance <= 12 * walk.size || available === room ? distance / walk.size
       : 12 + (distance - 12 * walk.size) * (ROOM - 12) / Math.max(1, available - 12 * walk.size);
     if (!walk.ready && far > RIM) return;
@@ -72,9 +83,7 @@ export class Thumb {
     // Follow a long swipe so turning back is quick. Leave room to run the other way too.
     if (distance > room) {
       // Slide along the stroke, never sideways when one axis meets the screen edge.
-      const slide = Math.max(0, Math.min(distance - room,
-        ux ? ((ux > 0 ? innerWidth - room : room) - walk.x) / ux : Infinity,
-        uy ? ((uy > 0 ? innerHeight - room : room) - walk.y) / uy : Infinity));
+      const slide = Math.max(0, Math.min(distance - room, edge(room)));
       walk.x += ux * slide;
       walk.y += uy * slide;
       base.style.left = `${clamp(walk.x, room, innerWidth - room)}px`;
@@ -85,7 +94,9 @@ export class Thumb {
     base.style.setProperty('--y', `${uy * out}px`);
   }
 
-  release(): void {
+  release(id?: number): void {
+    if (id === undefined || id === this.look.id) this.look.id = -1;
+    if (this.walk.id < 0 || (id !== undefined && id !== this.walk.id)) return;
     this.walk.id = -1;
     Object.assign(this.stick, { x: 0, y: 0, run: false });
     this.base.classList.remove('on', 'run');

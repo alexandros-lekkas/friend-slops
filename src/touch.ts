@@ -2,7 +2,7 @@
  * The left thumb walks inside the ring and runs beyond it. The right thumb looks around
  * and has one big button that turns into whatever can be done now.
  */
-import { Thumb, swipe } from './thumbstick';
+import { Thumb } from './thumbstick';
 import { cleanLook } from './safe';
 import { hide, mark, stayed } from './still';
 import './touch.css';
@@ -75,7 +75,6 @@ const NO_ZOOM = { passive: false } as const;
 export class Touch {
   private thumb: Thumb;
   get stick() { return this.thumb.stick; }
-  private look = { id: -1, x: 0, y: 0, time: 0, slack: 0 };
   private box = document.createElement('div');
   private base: HTMLElement;
   private haunt = 'ghost';
@@ -138,13 +137,13 @@ export class Touch {
     document.getElementById('hud')!.append(this.box);
     for (const b of [this.act, this.jump, this.toss, this.trick, this.lamp, this.pocket]) b.addEventListener('pointerdown', (e) => this.push(b, e));
     // A look around may begin there.
-    this.pause.addEventListener('pointerdown', (e) => { if (this.hands.active && this.look.id < 0) this.aim(e, 9); });
+    this.pause.addEventListener('pointerdown', (e) => { if (this.hands.active) this.thumb.aim(e, 9); });
     this.pause.addEventListener('pointerup', (e) => {
-      if (this.look.id === e.pointerId && !this.look.slack) return;
+      if (this.thumb.look.id === e.pointerId && !this.thumb.look.slack) return;
       if (this.playing && stayed(this.pause, e)) this.hands.unlock();
     });
-    canvas.addEventListener('pointerdown', (e) => this.land(e));
-    addEventListener('pointermove', (e) => this.move(e));
+    canvas.addEventListener('pointerdown', (e) => { if (hands.active) this.thumb.land(e); });
+    addEventListener('pointermove', (e) => this.thumb.move(hands, e, hands.sense));
     addEventListener('pointerup', (e) => this.leave(e, true));
     addEventListener('pointercancel', (e) => this.leave(e, false));
     // Safari keeps the screen on only for whoever has just touched it, and a slow room opens later than that.
@@ -234,7 +233,6 @@ export class Touch {
 
   /** Takes every finger off. */
   private rest(): void {
-    this.look.id = -1;
     this.thumb.release();
     for (const [b, deed] of this.pressed) {
       b.classList.remove('down');
@@ -260,29 +258,12 @@ export class Touch {
 
   // --- Fingers -------------------------------------------------------------------------------
 
-  private land(e: PointerEvent): void {
-    if (!this.hands.active) return;
-    const tall = innerHeight > innerWidth;
-    if (this.thumb.id < 0 && e.clientX < innerWidth * (tall ? 0.5 : 0.42) && e.clientY > innerHeight * (tall ? 0.4 : 0.25)) this.thumb.land(e);
-    else if (this.look.id < 0) this.aim(e, 0);
-  }
-
-  private aim(e: PointerEvent, slack: number): void {
-    this.look = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, slack };
-  }
-
-  private move(e: PointerEvent): void {
-    if (e.pointerId === this.thumb.id) this.thumb.steer(e.clientX, e.clientY);
-    else if (e.pointerId === this.look.id) swipe(this.hands, this.look, e, this.hands.sense);
-  }
-
   private leave(e: PointerEvent, meant: boolean): void {
     if (this.small && meant && this.playing) {
       this.fill();
       this.small = false;
     }
-    if (e.pointerId === this.thumb.id) this.thumb.release();
-    if (e.pointerId === this.look.id) this.look.id = -1;
+    this.thumb.release(e.pointerId);
     for (const [b, deed] of this.pressed) {
       if (Number(b.dataset.finger) !== e.pointerId) continue;
       this.pressed.delete(b);
@@ -297,7 +278,7 @@ export class Touch {
     const deed = this.deeds.get(b);
     if (!this.hands.active || !deed) return;
     // The same finger can go on to look around.
-    if (this.look.id < 0 && b !== this.lamp) this.aim(e, 9);
+    if (b !== this.lamp) this.thumb.aim(e, 9);
     // Holding undoes nothing, and a thumb that is down already would wait for ever.
     if (b === this.act && performance.now() < this.calmUntil && deed.key !== 'Space' && !deed.hold) return;
     if (b.dataset.word && b.dataset.lesson) did(`thumb ${b.dataset.lesson}`);

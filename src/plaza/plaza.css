@@ -41,6 +41,7 @@ body:not([data-inside]) #lobby :is(#roles, #outside), body[data-inside] #lobby #
     #lobby #room { left: 8px; top: 8px; --w: 190px; }
     #lobby .row { left: 8px; bottom: 74px; flex-direction: column-reverse; align-items: flex-start; }
     #self { bottom: 8px; scale: 0.72; }
+    @media (orientation: portrait) { #lobby .row #listed { order: -1; } }
     #lobby .begin { bottom: 74px; width: calc(100vw - 32px); justify-content: center; }
     #lobby .begin .btn.main { --h: 62px; flex: 0 1 340px; width: auto; font-size: 28px; }
     #lobby #tonight { right: 8px; bottom: 74px; width: 180px; }
