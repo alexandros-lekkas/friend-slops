@@ -1,0 +1,15 @@
+export { rules as slots } from './slots/rules';
+export { rules as mines } from './mines/rules';
+export { rules as roulette } from './roulette/rules';
+export { rules as blackjack } from './blackjack/rules';
+export { rules as poker } from './poker/rules';
+export { rules as rocket } from './rocket/rules';
+export { rules as plinko } from './plinko/rules';
+export { rules as horses } from './horses/rules';
+export { rules as craps } from './craps/rules';
+export { rules as wheel } from './wheel/rules';
+export { rules as hilo } from './hilo/rules';
+export { rules as sink } from './sink/rules';
+export { rules as shop } from './shop/rules';
+export { rules as shark } from './shark/rules';
+export { rules as bar } from './bar/rules';

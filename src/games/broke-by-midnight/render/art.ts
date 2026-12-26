@@ -1,0 +1,259 @@
+/** Every picture in the casino, drawn in code. */
+import * as THREE from 'three';
+import { SEAT_ANGLES } from '../sim/room';
+import { paint } from '../party/kit';
+
+export const DISPLAY = '"Arial Black", Nunito, sans-serif';
+export const BODY = 'Nunito, sans-serif';
+const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+
+/** The weave: wide overlapping fans, in greys that the floor plan colours. Mid grey leaves a colour as it is. */
+function weave(): THREE.Texture {
+  const t = paint(1024, 1024, (g, w) => {
+    g.fillStyle = '#bcbcbc';
+    g.fillRect(0, 0, w, w);
+    const r = w / 4;
+    for (let row = -1; row <= 9; row++) for (let col = -1; col <= 3; col++) {
+      const x = col * r * 2 + (row % 2 ? r : 0), y = row * r * 0.5 + r * 0.5;
+      for (const [size, color] of [[1, '#dedede'], [0.98, '#bebebe'], [0.72, '#d0d0d0'], [0.707, '#b9b9b9'], [0.42, '#d0d0d0'], [0.407, '#b4b4b4']] as const) {
+        g.fillStyle = color;
+        g.beginPath();
+        g.arc(x, y, r * size, Math.PI, 0);
+        g.fill();
+      }
+    }
+    // Pile: fine noise, so it does not look printed.
+    const d = g.getImageData(0, 0, w, w);
+    for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - 0.5) * 34; for (let k = 0; k < 3; k++) d.data[i + k] += n; }
+    g.putImageData(d, 0, 0);
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** The whole floor: plum carpet, brass-edged runners round the tables, a border, and a clock at midnight in the middle.
+ *  The plan is worked out for every pixel, so its lines stay sharp at any distance. `half` is half the room. */
+export function carpet(half: THREE.Vector2): THREE.MeshStandardMaterial {
+  const map = weave();
+  map.repeat.set(half.x / 2.6, half.y / 2.6);
+  const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.95, envMapIntensity: 0.35 });
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.extent = { value: half };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 spot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nspot = vec2(position.x, -position.y);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec2 spot;
+      uniform vec2 extent;
+      float slab(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+      // How much of a line of this half-width covers the pixel, thinning out far away instead of flickering.
+      float thread(float d, float w) { float a = max(fwidth(d), .0005); return (1. - smoothstep(w - a * .5, w + a, abs(d))) * min(1., w * 2.5 / a); }
+      float inside(float d) { float a = max(fwidth(d), .0005); return 1. - smoothstep(-a, a, d); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        const vec3 plum = vec3(.0355, .0098, .0265), ink = vec3(.0085, .0275, .0335), wine = vec3(.066, .0075, .021), brass = vec3(.3, .165, .052);
+        vec2 mid = spot - vec2(0., 4.15);
+        float disc = length(mid);
+        // Runners: a loop round the five tables, one from the doors, one on to the shark's desk.
+        float way = abs(slab(spot - vec2(0., 1.45), vec2(11.3, 7.4), 2.6)) - .74;
+        way = min(way, slab(spot - vec2(0., 11.), vec2(.95, 2.4), 0.));
+        way = min(way, slab(spot - vec2(0., 7.2), vec2(.74, 1.6), 0.));
+        way = min(way, slab(spot - vec2(0., -7.6), vec2(1.7, 1.7), 0.));
+        way = min(way, disc - 2.3);
+        float rim = abs(slab(spot, extent, 0.) + .98) - .3;
+        float path = min(way, rim);
+        float grey = dot(diffuseColor.rgb, vec3(.3333)) * 2.02;
+        vec3 floorColor = mix(plum, ink, inside(path)) * mix(grey, mix(1., grey, .45), inside(path));
+        float gold = max(thread(path + .05, .017), thread(path + .125, .006) * .7);
+        // The clock: twelve rays, twelve ticks, both hands at the top.
+        float turn = atan(mid.x, -mid.y), hour = abs(fract(turn / 6.28318 * 12. + .5) - .5) / 12. * 6.28318 * disc;
+        float ray = max(hour - .3 * (1. - disc / 1.55), .5 - disc);
+        float face = inside(disc - 1.98);
+        floorColor = mix(floorColor, wine * grey, face * inside(ray) * .85);
+        gold = max(gold, max(thread(disc - 1.98, .013), thread(disc - .5, .012)));
+        gold = max(gold, face * thread(ray, .008) * .8);
+        gold = max(gold, inside(max(hour - .035, abs(disc - 1.78) - .1)));
+        gold = max(gold, inside(max(abs(mid.x) - .035 * (1.2 + mid.y / 1.5), max(mid.y, -mid.y - 1.5))));
+        gold = max(gold, inside(disc - .09));
+        diffuseColor.rgb = mix(floorColor, brass * (.55 + .45 * grey), gold * .8);
+      }`);
+  };
+  return mat;
+}
+
+/** Emerald paper with small lanterns, two to a square. */
+export function wallpaper(): THREE.Texture {
+  const t = paint(512, 512, (g, w) => {
+    g.fillStyle = '#17544a';
+    g.fillRect(0, 0, w, w);
+    const motif = (x: number, y: number) => {
+      g.save();
+      g.translate(x, y);
+      g.scale(0.78, 0.78);
+      g.strokeStyle = '#347a69';
+      g.lineWidth = 5;
+      for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+        g.beginPath();
+        g.moveTo(0, 100 - i * 14);
+        g.bezierCurveTo(side * (30 + i * 24), 70 - i * 20, side * (30 + i * 22), -30 - i * 12, 0, -96 + i * 10);
+        g.stroke();
+      }
+      g.fillStyle = '#a8803c';
+      g.beginPath();
+      g.arc(0, -104, 8, 0, 7);
+      g.arc(0, 106, 6, 0, 7);
+      g.fill();
+      g.restore();
+    };
+    for (const [x, y] of [[128, 128], [384, 384], [128, 640], [384, -128]]) motif(x, y);
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** One ceiling coffer: dim emerald, lit from the lamp in its middle, inside a brass line. */
+export function coffer(): THREE.Texture {
+  const t = paint(512, 512, (g, w) => {
+    const c = w / 2, glow = g.createRadialGradient(c, c, 8, c, c, c * 1.3);
+    glow.addColorStop(0, '#1c5145'); glow.addColorStop(0.35, '#0f332c'); glow.addColorStop(1, '#081d1a');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, w, w);
+    g.strokeStyle = '#6e5630';
+    for (const [r, width] of [[64, 4]]) { g.lineWidth = width; g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); }
+    // The moulding: brass, then a step into shade.
+    g.strokeStyle = '#071a18'; g.lineWidth = 66; g.strokeRect(0, 0, w, w);
+    g.strokeStyle = '#8f6b34'; g.lineWidth = 6; g.strokeRect(38, 38, w - 76, w - 76);
+    g.strokeStyle = '#4a371d'; g.lineWidth = 3; g.strokeRect(52, 52, w - 104, w - 104);
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** Three pictures without words, side by side: a skyline under the moon, a drink against the sun, a fin at night. */
+export const posters = () => paint(1152, 512, (g) => {
+  const night = '#0e2f38', cream = '#ecd9ae', gold = '#c8963f', red = '#7c1a30', ink = '#0a1a20';
+  const shape = (color: string, points: [number, number][]) => { g.fillStyle = color; g.beginPath(); points.forEach(([x, y]) => g.lineTo(x, y)); g.fill(); };
+  const dot = (color: string, x: number, y: number, r: number) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  const rays = (color: string, x: number, y: number, n: number) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, b = a + Math.PI / n; shape(color, [[x, y], [x + Math.cos(a) * 700, y + Math.sin(a) * 700], [x + Math.cos(b) * 700, y + Math.sin(b) * 700]]); } };
+  const sheet = (at: number, draw: () => void) => { g.save(); g.translate(at * 384, 0); g.beginPath(); g.rect(0, 0, 384, 512); g.clip(); draw(); g.strokeStyle = gold; g.lineWidth = 5; g.strokeRect(17, 17, 350, 478); g.restore(); };
+  sheet(0, () => {
+    g.fillStyle = night; g.fillRect(0, 0, 384, 512);
+    rays('#123b45', 192, 190, 14);
+    dot(gold, 192, 190, 98); dot(cream, 192, 190, 88);
+    for (const [x, w, top, color] of [[40, 70, 300, '#17505a'], [112, 60, 230, '#17505a'], [216, 74, 250, '#17505a'], [292, 60, 320, '#17505a'], [150, 84, 160, ink], [66, 62, 350, ink], [252, 66, 340, ink]] as const) {
+      shape(color, [[x, 512], [x, top + 40], [x + w * 0.2, top + 40], [x + w * 0.2, top + 16], [x + w * 0.38, top + 16], [x + w * 0.5, top - 34], [x + w * 0.62, top + 16], [x + w * 0.8, top + 16], [x + w * 0.8, top + 40], [x + w, top + 40], [x + w, 512]]);
+      g.fillStyle = gold;
+      for (let y = top + 62; y < 480; y += 30) for (const k of [0.26, 0.5, 0.74]) if ((y * 7 + x + k * 50) % 3 > 0.9) g.fillRect(x + w * k - 3, y, 6, 14);
+    }
+  });
+  sheet(1, () => {
+    g.fillStyle = red; g.fillRect(0, 0, 384, 512);
+    rays('#8f2a38', 192, 250, 16);
+    dot(gold, 192, 200, 118); dot('#e3b765', 192, 200, 102);
+    shape(cream, [[78, 150], [306, 150], [196, 292], [196, 428], [264, 446], [120, 446], [188, 428], [188, 292]]);
+    shape('#1f6a5c', [[108, 178], [276, 178], [192, 282]]);
+    g.strokeStyle = ink; g.lineWidth = 6; g.beginPath(); g.moveTo(300, 92); g.lineTo(180, 226); g.stroke();
+    dot('#9fae3c', 214, 188, 21); dot(red, 207, 194, 7);
+  });
+  sheet(2, () => {
+    g.fillStyle = '#14414a'; g.fillRect(0, 0, 384, 512);
+    dot('#1b525b', 270, 130, 120); dot('#246069', 270, 130, 92); dot(cream, 270, 130, 62);
+    shape(ink, [[120, 350], [168, 262], [236, 196], [222, 262], [246, 350]]);
+    for (const [y, color] of [[340, '#1f6a70'], [386, '#17535c'], [432, '#0e3a44']] as const) {
+      g.fillStyle = color; g.beginPath(); g.moveTo(0, 512);
+      for (let x = 0; x <= 384; x += 4) g.lineTo(x, y - Math.abs(Math.sin((x + y) / 41)) * 24);
+      g.lineTo(384, 512); g.fill();
+    }
+  });
+});
+
+/** The face of the clock on the wall: twelve strokes, no numbers. */
+export const dial = () => paint(256, 256, (g) => {
+  g.fillStyle = '#f1e2bd'; g.fillRect(0, 0, 256, 256);
+  g.translate(128, 128);
+  g.strokeStyle = '#c8963f'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 78, 0, 7); g.stroke();
+  for (let i = 0; i < 60; i++) { g.fillStyle = i ? '#241410' : '#8c1a30'; const big = i % 5 === 0; g.fillRect(big ? -4 : -1.2, -118, big ? 8 : 2.4, big ? (i % 15 ? 26 : 36) : 9); g.rotate(Math.PI / 30); }
+});
+
+/** A soft round pool of light. */
+export const pool = () => paint(128, 128, (g) => {
+  const ink = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, a] of [[0, 1], [0.25, 0.72], [0.5, 0.34], [0.75, 0.09], [1, 0]]) ink.addColorStop(at, `rgba(255,255,255,${a})`);
+  g.fillStyle = ink;
+  g.fillRect(0, 0, 128, 128);
+});
+
+export function neon(text: string, color: number, tall: number): THREE.Mesh {
+  const g0 = document.createElement('canvas').getContext('2d')!;
+  g0.font = `120px ${DISPLAY}`;
+  const wide = Math.ceil(g0.measureText(text).width) + 120;
+  const map = paint(wide, 220, (g, w, h) => {
+    g.font = `120px ${DISPLAY}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.shadowColor = css(color);
+    g.strokeStyle = css(color);
+    for (const [blur, width] of [[38, 14], [14, 11]]) {
+      g.shadowBlur = blur;
+      g.lineWidth = width;
+      g.strokeText(text, w / 2, h / 2 + 6);
+    }
+    g.shadowBlur = 0;
+    g.fillStyle = css(color) + '88';
+    g.fillText(text, w / 2, h / 2 + 6);
+    g.strokeStyle = '#ffffffdd';
+    g.lineWidth = 5;
+    g.strokeText(text, w / 2, h / 2 + 6);
+  });
+  const mat = new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  mat.color.setScalar(1.25);
+  return new THREE.Mesh(new THREE.PlaneGeometry((tall * wide) / 220, tall), mat);
+}
+
+// --- Cards -----------------------------------------------------------------------
+export const SUITS = ['♠', '♥', '♣', '♦'];
+export const FACES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+export const cards = () => paint(13 * 120, 5 * 168, (g) => {
+  for (let c = 0; c < 53; c++) {
+    const x = (c % 13) * 120, y = Math.floor(c / 13) * 168;
+    g.fillStyle = c === 52 ? '#7a1526' : '#fdf9ef';
+    g.fillRect(x, y, 120, 168);
+    if (c === 52) {
+      g.strokeStyle = '#d9a94e'; g.lineWidth = 5; g.strokeRect(x + 9, y + 9, 102, 150);
+      g.lineWidth = 2; for (let i = -9; i < 12; i++) { g.save(); g.beginPath(); g.rect(x + 12, y + 12, 96, 144); g.clip(); g.beginPath(); g.moveTo(x + i * 16, y); g.lineTo(x + i * 16 + 168, y + 168); g.moveTo(x + i * 16 + 168, y); g.lineTo(x + i * 16, y + 168); g.stroke(); g.restore(); }
+      continue;
+    }
+    const suit = Math.floor(c / 13);
+    g.fillStyle = suit % 2 ? '#c4172f' : '#17151c';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `56px ${DISPLAY}`; g.fillText(FACES[c % 13], x + 60, y + 48);
+    g.font = '84px serif'; g.fillText(SUITS[suit], x + 60, y + 118);
+  }
+});
+
+export const cardFelt = (text: string, color: string) => paint(1024, 640, (g, w, h) => {
+  g.fillStyle = color; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#e8c878'; g.lineWidth = 5;
+  const arc = (r: number) => {
+    g.beginPath(); g.ellipse(w / 2, 0, r, r * 1.25, 0, 0.08, Math.PI - 0.08); g.stroke();
+  };
+  arc(265); arc(166);
+  g.scale(1, 1.25);
+  g.font = `43px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#ffe09a';
+  const letters = [...text];
+  letters.forEach((ch, i) => {
+    const a = (i - (letters.length - 1) / 2) * 0.196;
+    g.save(); g.translate(w / 2 + Math.sin(a) * 219, Math.cos(a) * 219);
+    g.rotate(-a); g.fillText(ch, 0, 0); g.restore();
+  });
+  for (const deg of SEAT_ANGLES) {
+    const a = deg * Math.PI / 180;
+    g.beginPath(); g.arc(w / 2 + Math.sin(a) * 300, Math.cos(a) * 300, 23, 0, 7); g.stroke();
+  }
+});
+
+export const plate = (text: string, back: string, ink = '#fff', w = 128, h = 128) => paint(w, h, (g) => {
+  g.fillStyle = back; g.fillRect(0, 0, w, h); g.fillStyle = ink; g.font = `${h * 0.56}px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 3);
+});
+
+export const easeOut = (t: number, p = 3) => 1 - (1 - Math.min(1, Math.max(0, t))) ** p;

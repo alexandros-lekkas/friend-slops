@@ -1,0 +1,62 @@
+/** Where the light of the still room comes from. Read by tools/light.mjs, which works out how it falls; the game only sees the result. */
+import { BAR, CRAPS, HILO, HALF_X, HALF_Z, JACK, MINES_Z, MONEY_WHEEL_AT, PLINKO, POKER, ROCKET, ROULETTE, SHARK, SHOP, SINK, SLOT_Z, TRACK } from '../sim/room';
+
+/** The box the light is known in, and how many points across, up and deep. */
+export const GRID = { x: -HALF_X, y: 0.05, z: -HALF_Z, w: HALF_X * 2, h: 5.5, d: HALF_Z * 2, nx: 72, ny: 14, nz: 52 };
+/** The brightest light that the pictures can hold. */
+export const MOST = 1.2;
+
+export interface Lamp {
+  at: [x: number, y: number, z: number];
+  /** Towards here; without it the lamp shines all round. */
+  to?: [x: number, y: number, z: number];
+  size: [w: number, d: number];
+  /** How wide it opens, in degrees. */
+  wide?: number;
+  color: number;
+  power: number;
+}
+const down = (x: number, y: number, z: number, w: number, d: number, power: number, color = 0xffd6a4, wide = 120): Lamp => ({ at: [x, y, z], to: [x, 0, z], size: [w, d], wide, color, power });
+
+export const LAMPS: Lamp[] = [
+  // The long lamps over the tables: each table sits in its own pool.
+  down(ROULETTE.x, 3, ROULETTE.z, 2.2, 0.6, 210, 0xffd3a0, 105),
+  down(JACK.x, 3.5, JACK.z - 0.4, 2.2, 0.6, 230, 0xffd3a0, 100),
+  down(POKER.x, 3, POKER.z - 0.4, 2.2, 0.6, 200, 0xffd3a0, 105),
+  // The chandeliers light the two front tables and the clock on the carpet between them.
+  ...[-4, 4].map((x): Lamp => ({ at: [x, 4.05, 5.2], size: [0.9, 0.9], color: 0xffbe78, power: 130 })),
+  down(CRAPS.x, 3.7, CRAPS.z - 0.4, 1.4, 1, 130, 0xffd3a0, 90),
+  down(HILO.x, 3.7, HILO.z - 0.4, 1.4, 1, 130, 0xffd3a0, 90),
+  // The machines glow in their own colours.
+  ...SLOT_Z.map((z): Lamp => ({ at: [-15.9, 1.75, z], to: [-12.5, 0.4, z], size: [0.9, 1], wide: 150, color: 0xff5a5a, power: 16 })),
+  ...MINES_Z.map((z): Lamp => ({ at: [-15.9, 1.6, z], to: [-12.5, 0.4, z], size: [0.9, 0.9], wide: 150, color: 0x6affa8, power: 9 })),
+  down(-14.6, 4.6, -2.9, 0.8, 5, 60, 0xffb070, 100),
+  { at: [PLINKO.x, 2.2, PLINKO.z + 1], to: [PLINKO.x, 0.8, PLINKO.z + 6], size: [3.6, 2.4], wide: 150, color: 0x8a6aff, power: 60 },
+  { at: [ROCKET.x, 1.8, ROCKET.z + 1.5], to: [ROCKET.x, 0, ROCKET.z + 4], size: [1.4, 1.6], wide: 160, color: 0xff7a32, power: 34 },
+  // The tank throws its water light over the desk and the floor before it.
+  { at: [SHARK.x, 2.5, -HALF_Z + 0.75], to: [SHARK.x, 1, -4], size: [5, 1.9], wide: 150, color: 0x3fd4dc, power: 95 },
+  down(SHARK.x, 4, SHARK.z + 0.2, 1.2, 0.6, 34, 0xffd09a, 80),
+  // The bar.
+  ...[12.3, 14.4, 16.5].map((x) => down(x, 2.28, BAR.z + 0.1, 0.4, 0.4, 62, 0xffc080, 130)),
+  { at: [BAR.x + 0.2, 2.1, -HALF_Z + 0.6], to: [BAR.x + 0.2, 1.4, -8], size: [6, 2], wide: 160, color: 0xff9a48, power: 120 },
+  // Counters along the front, the wheel and the track.
+  down(SHOP.x, 3.3, SHOP.z + 0.2, 4.4, 0.5, 75, 0xffc37a, 110),
+  down(SINK.x, 3.3, SINK.z - 0.3, 2, 0.6, 24, 0xffdcb4, 105),
+  down(MONEY_WHEEL_AT.x, 4.4, MONEY_WHEEL_AT.z + 1.6, 1.6, 0.8, 90, 0xffcc8c, 90),
+  ...[-4, 0, 4].map((z) => down(TRACK.x, 4.4, z, 1, 2, 60, 0xffe2b4, 85)),
+  // Lamps hidden behind the ledge wash the walls, so the paper and the panels show.
+  ...[-1, 1].flatMap((s): Lamp[] => [
+    { at: [0, 4.4, s * (HALF_Z - 1.1)], to: [0, 1.4, s * HALF_Z], size: [34, 0.3], wide: 120, color: 0xffd2a0, power: 210 },
+    { at: [s * (HALF_X - 1.1), 4.4, 0], to: [s * HALF_X, 1.4, 0], size: [24, 0.3], wide: 120, color: 0xffd2a0, power: 150 },
+  ]),
+  // Light on what stands against the walls.
+  { at: [0, 3.2, -HALF_Z + 1.6], to: [0, 2.7, -HALF_Z], size: [5, 0.6], wide: 120, color: 0x9fe8ee, power: 60 },
+  { at: [PLINKO.x, 3.6, PLINKO.z + 3.2], to: [PLINKO.x, 1.9, PLINKO.z], size: [3, 0.6], wide: 80, color: 0xd6c4ff, power: 110 },
+  { at: [ROCKET.x, 3.8, ROCKET.z + 2.6], to: [ROCKET.x, 2, ROCKET.z], size: [1.2, 0.6], wide: 80, color: 0xffd2a8, power: 60 },
+  { at: [-13.6, 3.8, -2.9], to: [-17, 1.2, -2.9], size: [0.6, 9], wide: 90, color: 0xffd2b0, power: 120 },
+  { at: [-13.6, 3.8, 5.5], to: [-17, 1.2, 5.5], size: [0.6, 4], wide: 90, color: 0xe6ffe0, power: 60 },
+  { at: [-15.8, 4.2, 9.2], to: [-18, 1.6, 9.2], size: [0.4, 2], wide: 80, color: 0xffc890, power: 36 },
+  // Where people come in, and a little everywhere, so nobody walks in the dark.
+  down(0, 4.4, 9.6, 2.4, 1.6, 90, 0xffcf98, 100),
+  down(0, 5.2, 0, 32, 22, 640, 0xffdcc4, 170),
+];

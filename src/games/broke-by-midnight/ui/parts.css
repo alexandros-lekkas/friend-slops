@@ -1,0 +1,20 @@
+/* The parts every screen is made of: brass, cream, lacquer and felt.
+   .btn (.main) a button · .knob a round one · .quiet only a word · .sheet a board · .tabs · .range · .switch · .picks · .tag a name */
+:host {
+  --cream: linear-gradient(#fffaf0, #fbeed6 45%, #ecd7b0);
+  --lacquer: linear-gradient(#8c1f38, #701730 50%, #571024);
+  --walnut: linear-gradient(#4b231a, #2b110d);
+  --rim: linear-gradient(165deg, #ffe9b0, #e0aa52 28%, #a96d26 62%, #d79c45 84%, #8a5518);
+  --cocoa: #2c120b;
+  --bone: #fff1d6;
+}
+.btn, .knob, .tag, .tab { --face: var(--lacquer); border: var(--rim-w, 4px) solid transparent; background: var(--face) padding-box, var(--rim) border-box; color: var(--bone); }
+.btn { --h: 64px; display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; height: var(--h); min-width: calc(var(--h) * 2.6); padding: 0 calc(var(--h) * 0.42); border-radius: calc(var(--h) * 0.36);
+  font: 900 calc(var(--h) * 0.42) / 1 var(--head); white-space: nowrap; box-shadow: inset 0 0 0 1.5px #3a180a99, inset 0 3px 3px #ffffff2e, 0 0 0 1.5px #3a180a, 0 4px 0 1px #4d2a0c, 0 9px 16px #0008; transition: transform 0.08s, box-shadow 0.08s, filter 0.12s; }
+.btn.main { --h: 92px; --rim-w: 6px; --face: var(--cream); color: var(--cocoa); font-size: calc(var(--h) * 0.52); min-width: calc(var(--h) * 3.1); --brass: #a5641a; }
+:is(.btn, .knob, .tab):hover:not(:disabled) { filter: brightness(1.09); }
+:is(.btn, .knob):active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 0 0 1.5px #3a180a99, 0 0 0 1.5px #3a180a, 0 1px 0 1px #4d2a0c, 0 3px 6px #0008; }
+.btn:disabled { opacity: 1; filter: saturate(0.75) brightness(0.86); }
+.knob { --face: var(--walnut); --size: 54px; flex: none; display: grid; place-items: center; width: var(--size); height: var(--size); padding: 0; border-radius: 50%; font-size: calc(var(--size) * 0.44); box-shadow: 0 0 0 1.5px #3a180a, 0 2px 0 1.5px #4d2a0c, 0 5px 10px #0008; transition: transform 0.08s, filter 0.12s; }
+.knob .icon, .btn .icon { display: grid; vertical-align: 0; }
+.quiet { min-height: 44px; padding: 0 14px; font: 800 17px Nunito, sans-serif; color: var(--bone); opacity: 0.86; text-shadow: 0 1px 3px #000a; border-radius: 10px; }
