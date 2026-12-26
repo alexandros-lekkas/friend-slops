@@ -32,6 +32,7 @@ export class Tables {
   readonly root = new THREE.Group();
   readonly sideRoot = new THREE.Group();
   readonly side = new Kit();
+  readonly chairs = new Stools();
   readonly list: Scene[] = [];
   readonly byKind = new Map<Kind, Scene>();
   private chips: THREE.InstancedMesh;
@@ -52,7 +53,7 @@ export class Tables {
     this.marks = new THREE.InstancedMesh(new THREE.TorusGeometry(0.088, 0.009, 5, 28).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe08a).multiplyScalar(1.8) }), MARKS);
     for (const mesh of [this.chips, this.deck, this.marks]) { mesh.frustumCulled = false; mesh.receiveShadow = true; this.root.add(mesh); }
 
-    this.root.add(new Stools().root);
+    this.root.add(this.chairs.root);
     // Build once per kind, even when several machines share the same art.
     const kinds = new Map<Kind, number[]>();
     PLACES.forEach((p, i) => kinds.set(p.kind, [...(kinds.get(p.kind) ?? []), i]));

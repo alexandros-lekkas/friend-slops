@@ -82,9 +82,11 @@ export class Stools {
   private m = new THREE.Matrix4();
   private eye = new THREE.Vector3();
   private ahead = new THREE.Vector3();
-  private sort(camera: THREE.Camera) {
+  /** The light bake sees all the seats from the door. */
+  sort(camera?: THREE.Camera) {
     const { eye, ahead } = this, round = this.near.instanceMatrix.count;
-    camera.getWorldPosition(eye); camera.getWorldDirection(ahead);
+    if (camera) { camera.getWorldPosition(eye); camera.getWorldDirection(ahead); }
+    else { eye.set(0, 1.6, 9); ahead.set(0, 0, -1); }
     const far = ({ x, z }: Spot) => { const a = x - eye.x, b = z - eye.z; return Math.hypot(a, b) + (a * ahead.x + b * ahead.z < -0.4 ? 50 : 0); };
     const all = [...spots.values()].map((s) => ({ s, d: far(s) })).sort((a, b) => a.d - b.d);
     const key = all.slice(0, round).map(({ s }) => s.x + ' ' + s.z).sort().join() + all.length;
