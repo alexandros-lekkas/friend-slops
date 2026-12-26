@@ -1,7 +1,7 @@
 /** Cross-cut logs in the clearing and a run from rock to root to the high bough. */
 import * as THREE from 'three';
 import { hanging, bundle } from '../render/leaf';
-import { LIVING, MOSSY, TRUNK, WORN } from '../render/patterns';
+import { LIVING, MOSSY, TRUNK, WOOD_Z, WORN } from '../render/patterns';
 import { Bed, WOOD, type Point } from './garden-kit';
 import { CLIMB, LOGS, BRIDGE, deck, soil } from './layout';
 
@@ -14,7 +14,7 @@ export function timber() {
   for (const [x, z, yaw] of LOGS) {
     const y = soil(x, z);
     const at = (d: number, h: number): Point => [x + cos(yaw) * d, y + h, z - sin(yaw) * d];
-    b.beam(at(-2.16, 0.21), at(2.16, 0.21), 0.36, bark, LIVING, 0.34, 16);
+    b.beam(at(-2.16, 0.21), at(2.16, 0.21), 0.36, bark, WOOD_Z, 0.34, 16);
     for (const s of [-1, 1]) {
       b.beam(at(s * 2.16, 0.21), at(s * 2.18, 0.21), 0.292, end, WORN, 0.283, 14);
       for (let i = 0; i < 4; i++)
@@ -73,6 +73,14 @@ export function timber() {
     for (const i of [0, n]) {
       b.beam(at(i, -0.54), at(i, 1.4), 0.15, bark, LIVING, 0.12, 9);
       for (const h of [-0.27, 1.07]) for (let k = -1; k <= 1; k++) b.beam(at(i, h + k * 0.08), at(i, h + k * 0.08 + 0.07), 0.19, cord);
+    }
+  }
+  // Raking buttresses from each bank carry the bridge posts.
+  for(const s of [-1,1]) {
+    const x=middle+s*(half+.44);
+    for(const k of [-1,1]) {
+      b.beam([x+s*1.25,2.62,z+k*.62],[x,6.51,z+k*.62],.94,bark,LIVING,.37,9);
+      parts.push(hanging([x+k*.47,6.53,z+.96],1.45+k*.33,k+5,'#35421b','#93a434',.24));
     }
   }
   const mesh = b.mesh();

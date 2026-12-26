@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { rimmed } from '../render/surface';
 
 function lit(land: boolean) {
-  const daylight = rimmed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.91, side: THREE.DoubleSide }), 0.13, {
+  const daylight = rimmed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: land ? 1 : 0.92, side: THREE.DoubleSide }), land ? 0.03 : 0.12, {
     color: '#ffd59b',
     land,
   });
@@ -12,7 +12,7 @@ function lit(land: boolean) {
   daylight.customProgramCacheKey = () => 'clearing' + land;
   daylight.onBeforeCompile = function (shader, renderer) {
     island.call(this, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float wind;').replace(
+    shader.fragmentShader = shader.fragmentShader.replace('pow(fogColor, vec3(2.2))','0.025 * pow(fogColor, vec3(2.2))').replace('#include <common>', '#include <common>\nuniform float wind;').replace(
       '#include <opaque_fragment>',
       `
     // Late morning through gaps in the branches. A broad patch of shade,
@@ -25,23 +25,22 @@ function lit(land: boolean) {
     float openSky = 1.-smoothstep(4.,12.,length(garden.xz));
     pool = mix(pool,1.,.51*openSky);
     float clearing = smoothstep(5.,12.,garden.y);
-    float shade = mix( .49+.69*pool,1.,clearing);
+    float shade = mix( .56+.78*pool,1.,clearing);
     float close = length(garden.xz-vec2(-12.1,-13.7));
-    float root = mix(.46,1.,smoothstep(1.7,7.9,close));
+    float root = mix(.56,1.,smoothstep(1.7,7.9,close));
     shade *= mix(root,1.,smoothstep(1.5,4.,garden.y));
-    vec3 sun = mix(vec3(.89,.94,1.03),vec3(1.17,1.015,.82),pool);
+    vec3 sun = mix(vec3(.77,.85,1.03),vec3(1.17,1.015,.82),pool);
     outgoingLight *= mix(sun * shade,vec3(1.),shine);
     #ifdef LAND
       // Warm grass and dust in the clearing. Short dry blades catch the sky.
-      outgoingLight *= vec3(1.06,1.18,1.03);
-      outgoingLight += vec3(.013,.019,.005)*pool;
+      outgoingLight *= vec3(1.29,1.31,1.02);
+      outgoingLight += vec3(.005,.007,.002)*pool;
     #else
-      outgoingLight += diffuseColor.rgb*leafy*vec3(.22,.2,.04);
+      outgoingLight += diffuseColor.rgb*leafy*vec3(.14,.117,.037);
     #endif
-    // Warm sky beyond the garden. Unlike the low mist on the island this
-    // rises between silhouettes, even where an island hangs high in the air.
-    float air = 1.-exp(-.00047 * pow(max(0.,length(vFogWay)-16.),2.));
-    outgoingLight = mix(outgoingLight,vec3(.30,.49,.59),air*.76);
+    // Let each distant ridge fade closer to the sky.
+    float air = 1.-exp(-.00028 * pow(max(0.,length(vFogWay)-16.),2.));
+    outgoingLight = mix(outgoingLight,vec3(.32,.44,.49),air*.76);
     #include <opaque_fragment>
   `
     );

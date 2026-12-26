@@ -11,26 +11,28 @@ export function stream() {
     indices: number[] = [];
   let length = 0,
     last: Point | undefined;
+  const side=32;
   const row = (z: number, y: number, r: number, foam: number, x: number) => {
     const start = pos.length / 3;
     if (last) length += Math.hypot(x - last[0], y - last[1], z - last[2]);
-    for (let j = 0; j <= 10; j++) {
-      const t = (j - 5) / 5;
-      pos.push(x + t * r, y, z);
+    for (let j = 0; j <= side; j++) {
+      const t = 2*j/side-1;
+      const falling=Number(y>.8);
+      pos.push(x + t * r, y+falling*.064*sin(t*9), z+falling*(.117*sin(t*14.43)+.033*sin(t*31.72)));
       flow.push(t, length, foam);
       const n = start + j;
-      if (j && start) indices.push(n - 12, n - 1, n, n - 12, n, n - 11);
+      if (j && start) indices.push(n-side-2,n-1,n,n-side-2,n,n-side-1);
     }
     last = [x, y, z];
   };
   // Two shelves. The falling sheet rolls over the rock before breaking up.
   for (const [x, y, z, drop, w] of [
-    [0.1, 5.17, -14.5, 2.52, 1.43],
-    [0.65, 2.65, -13.02, 1.86, 1.92],
+    [-0.38, 5.17, -14.5, 2.52, 1.03],
+    [0.89, 2.65, -13.02, 1.86, 1.48],
   ]) {
     for (let i = 0; i < 19; i++) {
       const t = i / 18;
-      row(z + 1.23 * t, y - drop * t * t, w + 0.12 * cos(t * 5), 0.51 + 0.31 * t, x + 0.18 * t);
+      row(z + 1.23 * t, y - drop * t * t, w + 0.16 * sin(t * 6.9) + .29*t*t, 0.41 + 0.48 * t*t, x + 0.32 * t);
     }
   }
   for (let i = 0; i <= 30; i++) {
@@ -51,7 +53,9 @@ export function stream() {
       uniform float time;
       varying vec3 uvw;
       varying float glint;
+      varying vec3 v;
       void main(){
+        v = position;
         uvw = flow;
         vec3 p = position;
         p.y += .022*sin(flow.y*4.-time*2.+p.x) + .014*cos(p.x*7.+time*2.);
@@ -63,17 +67,25 @@ export function stream() {
       uniform float time;
       varying vec3 uvw;
       varying float glint;
+      varying vec3 v;
       void main() {
         float s = uvw.x, foam = uvw.z;
-        float t = uvw.y-time*(.72+3.*step(.7,foam));
+        float fall = smoothstep(.8,1.22,v.y);
+        float t=uvw.y-time*mix(.58,3.54,fall);
+        vec2 st = vec2(v.x*8.,t);
+        float rip = sin(st.x+sin(2.4*t)+1.4*cos(t*4.3+st.x*.72));
         float a = sin(t*5.+sin(t*3.+s*7.)+s*4.) + .42*cos(t*11.+s*6.-time);
         float b = sin(s*66.+sin(t*3.+s*7.))*.28+sin(t*2.7+s*23.)*.34;
         float rim = smoothstep(.47,1.,abs(s));
-        vec3 c = mix(vec3(.015,.078,.073),vec3(.05,.24,.21),.56+.18*a+.5*rim);
-        c = mix(c,vec3(.096,.26,.32),glint*.49+foam*.75);
-        float white = smoothstep(1.14,1.34,a+b*.38)*.32+smoothstep(.76,.91,abs(s)+a*.05)*.55;
-        white += smoothstep(.81,1.1,foam+b*.56);
-        gl_FragColor=vec4(mix(c,vec3(.84,1.,1.),min(white,.94)),1.);
+        vec3 c = mix(vec3(.016,.052,.04),vec3(.039,.19,.15),.53+.12*a+.36*rim);
+        c = mix(c,vec3(.124,.275,.26),glint*.49+foam*.36);
+        float d=distance(v.xz,vec2(1.33,-11.72));
+        float crest=sin(d*18.-time*5.+rip*.53);
+        float white = smoothstep(1.08,1.41,a+b*.31+rip*.41)*.37 + .22*smoothstep(.71,.99,crest)*exp(-.65*d);
+        float ribbon=.48+.23*sin(st.x*4.+.55*rip)+.085*sin(st.x*12.+.46*rip)+.18*b;
+        c=mix(c,vec3(.064,.12,.11)+ribbon*vec3(.33,.51,.51),fall);
+        white += smoothstep(.83,1.07,foam+.23*rip+.14*b)+.57*fall*smoothstep(.65,.94,ribbon);
+        gl_FragColor=vec4(mix(c,vec3(.71,.85,.82),min(white,.82)),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -95,7 +107,7 @@ export function spring() {
     const n = i % 10,
       u = n - 4.5,
       z = -12.3 - Math.floor(i / 10) * 1.46;
-    const h = (z < -14.8 ? 4.91 : z < -13.3 ? 2.45 : 1.04) + rand(i) * 0.69;
+    const h = (z < -14.8 ? 4.96 : z < -13.3 ? 2.45 : 1.04) + rand(i) * 0.92;
     if (z > -14.8 && Math.abs(u) < 2) continue;
     b.oval(u + 0.65, h - 1.6, z, 1.44, 1.68, 1.27, '#786859', MOSSY, 2, i);
   }
@@ -124,9 +136,18 @@ export function frogs() {
       }
   }
   const mesh = b.mesh(false);
+  const splash=new Bed();
+  for(let i=0;i<38;i++){
+    const r=.023+rand(i+9)*.055;
+    splash.oval(1.19+sin(i*2.4)*1.62, .83+rand(i)*.27, -11.74+rand(i)*.48,r,r*1.14,r,'#c7dfdd',WORN,1);
+  }
+  const spray=splash.mesh(false);
+  const group=new THREE.Group().add(mesh,spray);
   return {
-    mesh,
+    mesh:group,
     update(t: number) {
+      spray.position.y=.12*sin(t*9);
+      spray.position.x=.061*sin(t*5);
       mesh.position.set(1.46 + 0.16 * sin(t), 0.81 + 0.024 * cos(t * 3), -8.38 + 0.13 * sin(t + 0.4));
       mesh.rotation.y = -0.42 + 0.27 * cos(t * 1.34);
     },

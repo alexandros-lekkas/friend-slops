@@ -110,8 +110,15 @@ export function midnight() {
     b.beam([x, 0.05, 1], [x, 0.68, 1], 0.12, brass);
     b.oval(x, 0.73, 1, 0.36, 0.12, 0.36, velvet);
   }
-  b.box(0, 2.3, -2.37, 4.3, 1.94, 0.32, brass);
-  b.box(0, 2.3, -2.17, 4.11, 1.77, 0.09, '#188593', GLOW);
+  b.box(0, 2.3, -2.37, 3.3, 1.38, 0.32, brass);
+  b.box(0, 2.3, -2.17, 3.17, 1.25, 0.09, '#133a37', GLOW);
+  for(const s of [-1,1]){
+    const x=s*1.22;
+    b.beam([x,1.23,-.27],[x,1.86,-.27],.056,brass);
+    b.beam([x,1.71,-.27],[x,2.04,-.27],.27,'#ed9335',GLOW,.15,9);
+    b.oval(x,2.11,-.27,.064,.073,.064,brass);
+  }
+  for(let i=0;i<3;i++)b.box(.46*i-.52,1.227,.18+.1*sin(i),.18,.023,.24,MILK,WORN,.41*i);
   root.add(b.mesh());
   const fish = new Bed();
   fish.oval(0, 0, 0, 0.84, 0.26, 0.16, '#354554', PLASTER);
@@ -125,8 +132,8 @@ export function midnight() {
   return {
     root,
     update(time: number) {
-      shark.position.set(0.82 * sin(time * 0.6), 2.26 + sin(time * 2.1) * 0.13, -1.83);
-      shark.rotation.y = 1.57 * (1 - Math.tanh(5 * cos(time * 0.6)));
+      shark.position.set(0.74 * sin(time * 0.83), 2.26 + sin(time * 2.1) * 0.13, -1.83);
+      shark.rotation.y = 1.57 * (1 - Math.tanh(5 * cos(time * 0.83)));
     },
   };
 }
@@ -197,7 +204,7 @@ function banyan() {
         0.032,
         i
       );
-      if (i % 2 === 0) parts.push(hanging([x, 9.89, z + 0.3], 2.65 + i * 0.17, i, 0.0 === i ? '#405623' : '#2e4920', '#87a64b', 0.26));
+      if (i % 2 === 0) parts.push(hanging([x, 9.89, z + 0.3], 2.65 + i * 0.17, i, i === 0 ? '#405623' : '#2e4920', '#87a64b', 0.26));
     }
     parts.push(
       ...crown(

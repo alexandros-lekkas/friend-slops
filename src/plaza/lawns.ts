@@ -1,6 +1,7 @@
 /** A small piece of jungle. Use the same plants, earth, rock and light response as the match,
  * without touching the map being built behind the plaza. */
 import * as THREE from 'three';
+import { tone } from '../render/sculpt';
 import { rand } from '../render/kit';
 import { shapeOf } from '../render/land';
 import { GROUND } from '../render/patterns';
@@ -9,16 +10,16 @@ import { tuft } from '../render/plants';
 import { PLAIN } from '../render/surface';
 import { breathe } from '../render/warm';
 import { daylight, earth } from './day';
-import { BLOCKS, CLIMB, GATES, TREE, TRUNKS, along, fade, pool, soil } from './layout';
+import { BLOCKS, CLIMB, GATES, LOGS, TREE, TRUNKS, along, fade, pool, soil } from './layout';
 
 const { sin, cos, abs, hypot, min, max } = Math;
 const patch = (x: number, z: number) => 0.48 + 0.22 * sin(0.82 * x + 0.62 * z) + 0.21 * cos(z * 0.73 - x * 0.54) + 0.09 * sin(x * 3 + z);
 function path(x: number, z: number) {
   const arrive = abs(x + 2.55 * sin((z - 10) * 0.37));
-  const lane = abs(x + 0.63 * z - 1.23 * sin(z * 0.44) - 1.15);
+  const lane = abs(x + 0.59 * z - 0.63 * sin(z * 0.44) - 1.23);
   const casino = abs(x - 0.95 * z + 0.75 * cos(z * 0.6));
-  const earthy = fade((2 - arrive) / 1.45) * fade((z - 1) / 5);
-  return max(earthy, fade((2.35 - lane) / 1.96) * fade((2 - z) / 6), fade((2.13 - casino) / 1.9) * fade((-z - 1) / 5));
+  const earthy = fade((2 - arrive) / 1.45) * fade((z + 1) / 4);
+  return max(earthy, fade((2.35 - lane) / 1.96) * fade((5 - z) / 6), fade((2.13 - casino) / 1.9) * fade((2 - z) / 5));
 }
 function hill(x: number, z: number) {
   const d = hypot(x, z);
@@ -35,9 +36,9 @@ export async function lawn() {
     width = extent * 2 + 1;
   const at = (i: number) => (i * 18) / (extent - 11) + Math.sign(i) * max(0, abs(i) - extent + 11) ** 2 * 0.48;
   const c = new THREE.Color(),
-    light = new THREE.Color('#a9a44f'),
-    dark = new THREE.Color('#435326'),
-    stone = new THREE.Color('#4f583f');
+    light = tone('#838339'),
+    dark = tone('#36462a'),
+    stone = tone('#414932');
   for (let j = -extent; j <= extent; j++) {
     if (j % 16 === 0) await breathe();
     const z = at(j);
@@ -50,7 +51,7 @@ export async function lawn() {
         rock = fade((r - 16) / 8);
       pos.push(x, y, z);
       c.copy(dark)
-        .lerp(light, p * 0.79 * (1 - rock))
+        .lerp(light, p * 0.72 * (1 - rock))
         .lerp(stone, rock * 0.58);
       let ao = 1;
       for (const b of BLOCKS) ao = min(ao, 0.43 + 0.57 * fade((hypot(x - b.x, z - b.z) - b.r) / 2.6));
@@ -88,15 +89,27 @@ export async function forest(root: THREE.Group) {
     const x = r * sin(a),
       z = r * cos(a);
     if (GATES.some((g) => cos(g.turn + a + Math.PI) > 0.93) && r < 30) continue;
-    add('ridge', x, z, 1.77 + rand(i + 55) * 1.75, i, hill(x, z) + 0.4);
+    add('ridge', x, z, 2.98 + rand(i + 55) * 2.55, i, hill(x, z) + 1.7);
   }
   add('giant', TREE.x - 3.85, TREE.z - 2.1, 1.64, -1.7, 2.4);
   TRUNKS.forEach(([x, z], i) => add(i % 3 ? 'palm' : 'jungle', x, z, 1.2 + rand(i) * 0.39, i));
-  for (let i = 0; i < (PLAIN ? 27 : 51); i++) {
+  for (let i = 0; i < (PLAIN ? 24 : 47); i++) {
     const a = 2.399 * i,
       r = 18.45 + rand(i + 8) * 14;
-    if (r < 21 && GATES.some((g) => cos(g.turn - a) > 0.88)) continue;
+    if (r < 24 && GATES.some((g) => cos(g.turn - a) > 0.88)) continue;
     add(i % 3 === 0 ? 'tree' : 'palm', r * sin(a), -r * cos(a), 0.79 + rand(i + 95) * 0.68, i);
+  }
+  // Ragged edge to the trees. The lowest tier hides the bare bases of the palms.
+  for(let i=0;i<45;i++){
+    const a=2.399*i, r=18.9+rand(i+61)*3.2;
+    if(GATES.some(g=>cos(g.turn-a)>.86))continue;
+    const x=r*sin(a),z=-r*cos(a);
+    add('blades',x,z,1.46+rand(i)*1.37,a);
+    if(i%2===0) add('ridge',x*1.14,z*1.14,2.77+rand(i)*1.7,a,hill(x,z)+3.6);
+  }
+  for(const p of CLIMB.slice(-2)){
+    add('rock',p.x,p.z-.47,1.94,p.x,p.y-2.37);
+    for(let i=0;i<4;i++)add('fern',p.x+sin(1.57*i)*1.3,p.z+cos(1.57*i)*.93,.78,i,p.y-.56);
   }
   for (const g of GATES)
     for (const s of [-1, 1]) {
@@ -119,15 +132,16 @@ export async function forest(root: THREE.Group) {
       x = 0.65 + cos(a) * 4.3,
       z = -10.1 + sin(a) * 3.25;
     if (z < -8.9) add('fern', x, z, 0.83 + rand(i) * 0.45, i);
-    if (z < -11) add('rock', x, z - 1.6, 0.9 + rand(i) * 0.4, i, 1.44);
+    if (z < -11 && i%2===0) add('rock', x, z - 1.6, 0.9 + rand(i) * 0.4, i, 1.44);
   }
-  for (let i = 0; i < (PLAIN ? 104 : 186); i++) {
+  for (let i = 0; i < (PLAIN ? 98 : 183); i++) {
     const a = i * 2.39,
       r = 7.6 + rand(i + 87) * 12.8,
       x = r * sin(a),
       z = r * cos(a);
     if (
       GATES.some((g) => abs(x * cos(g.turn) + z * sin(g.turn)) < 3.8 && x * sin(g.turn) - z * cos(g.turn) > 10) ||
+      LOGS.some(([u,v])=>hypot(x-u,z-v)<2.57) ||
       path(x, z) > 0.07 ||
       pool(x, z) < 3 ||
       CLIMB.some((p) => hypot(x - p.x, z - p.z) < p.r + 0.45) ||
@@ -138,14 +152,15 @@ export async function forest(root: THREE.Group) {
     if (i % 17 === 0) add('rock', x, z, k * 0.83, i);
     else add(i % 7 === 0 ? 'flower' : i % 2 ? 'blades' : 'fern', x, z, k, i);
   }
-  for (let i = 0; i < (PLAIN ? 1170 : 2650); i++) {
+  for (let i = 0; i < (PLAIN ? 1310 : 2850); i++) {
     const a = i * 2.399,
       r = Math.sqrt(rand(i + 531)) * 14.5,
       x = r * sin(a),
       z = r * cos(a);
     if (path(x, z) > 0.43 || pool(x, z) < 3.1) continue;
-    add('grass', x, z, 0.33 + 0.4 * rand(i + 3), i, soil(x, z));
+    add('grass', x, z, 0.35 + (0.24 + 0.49*patch(x,z))*rand(i+3), i, soil(x, z));
   }
+  const eye=new THREE.Vector3();
   const cull: ((f: THREE.Frustum) => void)[] = [];
   for (const [kind, list] of groups) {
     await breathe();
@@ -169,12 +184,20 @@ export async function forest(root: THREE.Group) {
             : kind === 'leaves'
               ? shapeOf('blades', PLAIN)
               : shapeOf(kind, kind !== 'rock' && (kind !== 'giant' || PLAIN));
+    if(kind==='grass') {
+      const col=geo.attributes.color;
+      for(let j=0;j<col.count;j++) {
+        const tip=fade((geo.attributes.position.getY(j)+.1)/.4);
+        col.setXYZ(j,.033+tip*.136,.05+tip*.134,.011+tip*.043);
+      }
+    }
     const mesh = new THREE.InstancedMesh(geo, daylight, list.length);
     const spot = new THREE.Object3D();
     list.forEach(([x, z, k, a, y], i) => {
       spot.position.set(x, y, z);
       spot.rotation.y = a;
-      spot.scale.setScalar(k);
+      if(kind==='grass')spot.scale.set(k*1.14,k*.67,k*1.14);
+      else spot.scale.setScalar(k);
       spot.updateMatrix();
       mesh.setMatrixAt(i, spot.matrix);
     });
@@ -191,11 +214,13 @@ export async function forest(root: THREE.Group) {
         mesh.getMatrixAt(i, spot.matrix);
         bounds.push(geo.boundingSphere!.clone().applyMatrix4(spot.matrix));
       }
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const far=kind==='grass'?(PLAIN?13:19):Infinity;
       mesh.frustumCulled = false;
       cull.push((f) => {
         let used = 0;
         for (let i = 0; i < bounds.length; i++)
-          if (f.intersectsSphere(bounds[i])) {
+          if (f.intersectsSphere(bounds[i]) && eye.distanceToSquared(bounds[i].center)<far*far) {
             mesh.instanceMatrix.array.set(original.subarray(i * 16, i * 16 + 16), used++ * 16);
           }
         mesh.count = used;
@@ -207,6 +232,7 @@ export async function forest(root: THREE.Group) {
   const f = new THREE.Frustum(),
     vp = new THREE.Matrix4();
   return (camera: THREE.Camera) => {
+    root.worldToLocal(eye.copy(camera.position));
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld);
     f.setFromProjectionMatrix(vp);
     for (const pick of cull) pick(f);
