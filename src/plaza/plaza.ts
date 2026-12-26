@@ -146,7 +146,7 @@ export class Plaza {
       if (this.played) slop.say('Again?', true);
       this.played = false;
     }
-    else once('gate', 'Totem left, casino right!');
+    else if (innerWidth < innerHeight) once('gate', 'Totem left, casino right!');
   }
   /** A match has been played since one was last here. */
   played = false;
