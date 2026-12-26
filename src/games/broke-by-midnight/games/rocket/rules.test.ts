@@ -62,3 +62,16 @@ it('gives whoever is knocked off, or leaves, the height they had', () => {
   g.step();
   expect(t.bets[0].pay).toBeGreaterThanOrEqual(100);
 });
+
+it('does not make everybody watch an empty rocket after the bell', () => {
+  const g = started(4), w = g.world, s = at('rocket');
+  goTo(g, 0, s);
+  g.act(0, { k: 'bet', amt: 25, pick: 0 });
+  g.go(w.tables[s], 'run', 1e9);
+  g.act(0, { k: 'grab' });
+  w.until = w.clock;
+  g.step();
+  g.step();
+  expect(w.dragging).toBe(true);
+  expect(g.events.filter((e) => e.k === 'result')).toHaveLength(1);
+});
