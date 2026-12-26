@@ -15,6 +15,7 @@ import {
   higher, jitter, band, thump, puff, voiced, GROUNDS, contact, step, bubble, splash, whoosh, cloth, leaves, creak, firing, CLAY, CRATE, KEG, LOG, CAN, PLATE, TIN, rattle, slosh, CHILD, grunt, breathe, tuba, xylo, bone, box, pipe, reed, strings, choir, gong, drum, pizz, play, room, type Mode, type Ground, type Note,
 } from './stuff';
 import { TUNE } from './tune';
+import { FAIR } from './fair';
 import { CHIRPS } from '../plaza/chirps';
 
 export interface Recipe {
@@ -78,6 +79,7 @@ export const BANK: Record<string, Recipe> = {
   ...NIGHTS,
   ...THROATS,
   ...CHIRPS,
+  ...FAIR,
 
   // --- The body ---
   'boot-squelch': { lufs: -25, takes: 6, near: 8, far: 44, make: (rng) => blend(0.3, [contact('mud', rng, false)], [creak(rng, 0.14, 60, 90, 1.6), 0.02, 0.3]) },
@@ -851,7 +853,7 @@ export function render(name: string, take: number, rng: Rng): Wave {
 export const only = (name: string): string | undefined => /-(fisherman|clown|hermit|junkman)$/.exec(name)?.[1] ?? (name.startsWith('iron-') ? 'junkman' : undefined) ?? (NIGHTS[name] ? name.split('-')[0] : throatOf(name) && `throat${throatOf(name)}`);
 
 /** What the first minute of a match cannot do without. */
-const FIRST = [/^(click|hover)$/, /^air-night/, /^(reed|clap|skin|log|tine|wood|bass|fog|flute|shell|slap|seeds|scrape)/, /^(heart|swing|swish|punch|loosed|hurt)$/, /^(boot|step)-/, /^role-/, /^(shriek|crickets|leaves|night|surf|chorus|yell|eat|pickup|found)$/, /^(choir|stone|squeeze|organ|bone)-/];
+const FIRST = [/^(click|hover|plaza-click|plaza-hover|chirp-.)$/, /^air-night/, /^(reed|clap|skin|log|tine|wood|bass|fog|flute|shell|slap|seeds|scrape)/, /^(heart|swing|swish|punch|loosed|hurt)$/, /^(boot|step)-/, /^plaza-/, /^role-/, /^(shriek|crickets|leaves|night|surf|chorus|yell|eat|pickup|found)$/, /^(choir|stone|squeeze|organ|bone)-/];
 /** How long to rest after making one while a match goes on, against the time it took: the urgent ones at once, more takes of the same last of all. */
 export const rest = (name: string, take: number): number => (take && !name.startsWith('air-') ? 3 : FIRST.some((like) => like.test(name)) ? 0 : 1);
 /** Every sound and take in the order to make them: urgent ones first, then the menu, then the rest, then more takes. */
