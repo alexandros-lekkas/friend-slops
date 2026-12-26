@@ -496,6 +496,7 @@ export class Stage {
     this.late = 0;
     delete document.body.dataset.finale;
     if (what !== 'end') this.here = undefined;
+    else if (this.plaza) this.plaza.played = true;
     if (this.here) {
       this.drawn = what;
       this.owed = 0;
@@ -551,12 +552,14 @@ export class Stage {
       plaza.enter(title, document.body.dataset.inside !== undefined);
       delete document.body.dataset.inside;
     }
-    if (this.pace.frame(dt, this.busy)) this.view.share(PACE[this.pace.step].size);
+    // While the game behind the gate is being made ready every picture is late, and that says nothing about the plaza.
+    if (this.loaded && this.pace.frame(dt, this.busy)) this.view.share(PACE[this.pace.step].size);
     this.below?.();
     this.below = undefined;
     const began = performance.now();
     this.clock = page;
     plaza.render(dt, page);
+    plaza.wipe.open();
     this.busy = (performance.now() - began) / 1000;
     if (this.drawn !== this.now) {
       this.drawn = this.now;
@@ -935,13 +938,16 @@ export class Stage {
         if (document.body.dataset.inside === undefined) {
           this.onPlaza = plaza.hands.on = false;
           this.cut = true;
-          this.bright = this.late = this.owed = 0;
+          this.bright = 1;
+          this.late = this.owed = this.settled = 0;
           this.drawn = this.compiled = undefined;
           delete document.body.dataset.plaza;
           document.body.dataset.inside = '';
           this.flag();
         }
         plaza.idle();
+        // The first pictures of it still come out half made.
+        if (this.drawn === now && ++this.settled > 4) plaza.wipe.open();
         this.friends.forEach((a, i) => (a.away = !plaza.here[i]));
       }
       // The camp only when there is no plaza to be had.
@@ -1051,6 +1057,8 @@ export class Stage {
   }
   private below?: () => void;
   private owed = 0;
+  /** How many pictures of the camp there have been since the gate. */
+  private settled = 0;
   private compiled?: boolean;
 
   private async compile(): Promise<void> {

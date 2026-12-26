@@ -20,6 +20,7 @@ import { warm } from '../render/warm';
 import { Hands } from './hands';
 import { GATES, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
+import { Wipe } from './wipe';
 import { MASTHEAD, TOP, build, heaven, star, type Built } from './place';
 
 export interface Friend { look: number; name: string; peer?: string }
@@ -58,7 +59,6 @@ export class Plaza {
   private star = new THREE.Mesh(star(0.95, 0.3), new THREE.MeshStandardMaterial({ color: '#ffc93c', emissive: '#ff9d1c', emissiveIntensity: 0.35, roughness: 0.35 }));
   private bodies: Body[] = [];
   private me = 0;
-  private bright = 0;
   private exposure: number;
   private beat = 0;
   private told = 0;
@@ -70,6 +70,7 @@ export class Plaza {
   title = false;
   readonly hands = new Hands();
   readonly slop = new Slop();
+  readonly wipe = new Wipe();
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
@@ -81,14 +82,15 @@ export class Plaza {
     this.moon = moon.clone();
     this.moon.shadow = moon.shadow.clone();
     this.moon.color.set('#fff3dc');
-    this.moon.intensity = 2.6;
+    this.moon.intensity = 3.1;
     this.fill = ambient.clone();
     this.fill.color.set('#d8efff');
     this.fill.groundColor.set('#b7d59a');
-    this.fill.intensity = 1.35;
+    this.fill.intensity = 1.1;
     this.fog = fog.clone() as THREE.FogExp2;
     this.fog.color.set('#a8e2f5');
-    this.fog.density = 0.0022;
+    // The air is clear here, on phones too, where the haze would be drawn over the lawn.
+    this.fog.density = 0.0002;
     this.scene.fog = this.fog;
     this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.stack, this.star, this.slop.root, ...this.slop.loose);
     addEventListener('pointerup', (e) => this.touched(e));
@@ -125,8 +127,6 @@ export class Plaza {
 
   /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
   enter(title = false, back = false): void {
-    if (this.title && !title) this.bright = 0.4;
-    else this.bright = 0;
     this.title = title;
     this.greet(back);
     // The page's own name stands there.
@@ -158,9 +158,14 @@ export class Plaza {
       const met = localStorage.getItem('slop');
       localStorage.setItem('slop', '1');
       once('hello', ...(met ? ['You came back!'] : ["Hi! I'm Slop!", 'Want to play?']));
-    } else if (back) slop.say('That was fun!', true);
+    } else if (back) {
+      if (this.played) slop.say('That was fun!', true);
+      this.played = false;
+    }
     else once('gate', 'Walk into the totem to play!');
   }
+  /** A match has been played since one was last here. */
+  played = false;
   private said = new Set<string>();
   private lonely = 9;
   private closed = false;
@@ -257,7 +262,6 @@ export class Plaza {
     const nth = this.bodies.indexOf(b), from = GATES[b.room - 1], place = room || !from ? arrival(nth) : outside(from, nth);
     Object.assign(b, place, { room, y: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, heard: undefined });
     if (b === this.bodies[this.me]) {
-      this.bright = 0;
       this.hands.let();
       Object.assign(this.hands, { yaw: place.yaw, pitch: 0, turned: -9 });
       this.lastTold = '';
@@ -269,7 +273,7 @@ export class Plaza {
   /** Back out to the others. */
   comeOut(): void {
     const mine = this.bodies[this.me];
-    if (mine?.room) this.into(mine, 0);
+    if (mine?.room) this.wipe.close('#2f9be8', () => { if (mine.room) this.into(mine, 0); });
   }
 
   private move(dt: number, time: number): void {
@@ -282,7 +286,7 @@ export class Plaza {
       if (i === this.me) {
         walk(b, push, dt);
         const gate = !this.title && throughGate(b.x, b.z);
-        if (gate && this.ready(gate)) this.into(b, GATES.indexOf(gate) + 1);
+        if (gate && this.ready(gate)) this.wipe.close(gate.color, () => { if (!this.title && !b.room) this.into(b, GATES.indexOf(gate) + 1); });
       }
       else if (b.heard) {
         const { heard: h } = b, late = min(0.25, now - b.at);
@@ -375,7 +379,7 @@ export class Plaza {
     const hungry = GATES.find((g) => g.game)!, [px, pz] = padOf(hungry);
     const [mx, mz] = along(hungry.turn, RADIUS - 1.6);
     const list: { at: THREE.Vector3; power: number; color: THREE.Color }[] = [
-      { at: place.out(mx, 1.9, mz), power: 26, color: DEEP },
+      { at: place.out(mx, 1.9, mz), power: 3, color: DEEP },
     ];
     this.lights.forEach((l, i) => {
       const s = list[i];
@@ -418,18 +422,18 @@ export class Plaza {
     const { renderer, post } = this.view.tools, { scene, camera } = this;
     WIND.value = time;
     PRONE.value = 0;
-    this.bright = min(1, this.bright + dt * 1.6);
     const step = min(0.1, dt);
     this.move(step, time);
     this.look(step);
     this.watch(step);
-    const mine = this.bodies[this.me] ?? { x: 0, z: 9 }, tall = innerWidth < pictureHeight();
-    this.slop.update(step, time, { x: mine.x, z: mine.z, yaw: this.hands.yaw, title: this.title, tall, camera }, (x, y, z, into) => this.place.out(x, y, z, into));
+    // It keeps to whoever hosts, first in the list, on everybody's screen. While they are in a game's lobby it comes to you.
+    const mine = this.bodies[this.me], host = this.title || !this.bodies[0] || this.bodies[0].room ? mine : this.bodies[0], tall = innerWidth < pictureHeight();
+    this.slop.update(step, time, { x: host?.x ?? 0, z: host?.z ?? 9, yaw: !host || host === mine ? this.hands.yaw : host.yaw, title: this.title, tall, camera }, (x, y, z, into) => this.place.out(x, y, z, into));
     this.slop.place(camera, innerWidth, pictureHeight());
     this.light(time);
     this.shadeUnder();
     this.view.redress(scene, camera, this.view.tuning);
-    renderer.toneMappingExposure = this.exposure * this.bright * 1.12 * 1.3 ** settings.light;
+    renderer.toneMappingExposure = this.exposure * 1.12 * 1.3 ** settings.light;
     renderer.info.reset();
     renderer.shadowMap.autoUpdate = this.beat++ % quality.now.every === 0;
     if (!post) onScreen(renderer, () => renderer.render(scene, camera));

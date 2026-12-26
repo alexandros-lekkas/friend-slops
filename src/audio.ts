@@ -368,7 +368,7 @@ export class Sound {
     }
     const over = this.overAt >= 0 && mix.now - this.overAt > 1;
     const { band } = this.score;
-    const plaza = offlineClock(mix.ctx) ? undefined : document.body.dataset.plaza;
+    const plaza = offlineClock(mix.ctx) ? undefined : document.body?.dataset.plaza;
     if (plaza || ((!playing || over) && !band.busy)) {
       band.mood = { ...band.mood, place: plaza ? 'plaza' : 'menu', home: plaza === 'home' };
       band.loud(over && playing ? 0.6 : 0.85, 2);

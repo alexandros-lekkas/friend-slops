@@ -62,3 +62,9 @@ body[data-plaza=home] {
 #slop[hidden], body:not([data-plaza]) #slop { display: none; }
 @keyframes slop { from { scale: 0.4; opacity: 0; } }
 @media (max-width: 720px), (max-height: 480px) { #slop { padding: 8px 16px 9px; border-radius: 20px; font-size: 16px; } }
+/* Through a gate and back. */
+#wipe { position: fixed; z-index: 9; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+#wipe::before { content: ''; position: absolute; width: 160vmax; height: 160vmax; border-radius: 50%; translate: -50% -50%; box-shadow: 0 0 0 100vmax var(--wipe); transition: width 0.34s cubic-bezier(0.5, 0, 0.3, 1), height 0.34s cubic-bezier(0.5, 0, 0.3, 1); }
+#wipe.shut::before { width: 0; height: 0; }
+#wipe.shut { pointer-events: auto; }
+#wipe[hidden] { display: none; }

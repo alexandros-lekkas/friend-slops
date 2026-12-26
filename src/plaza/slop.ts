@@ -25,9 +25,11 @@ export function outline(turn: number, round = 0.218): number {
   }
   return r;
 }
-const THICK = 0.36;
-/** Flat in the middle and round at the rim, like a cushion. */
-const bulge = (r: number) => THICK * (1 - min(1, r) ** 3.2) ** 0.5;
+const THICK = 0.5;
+/** Round all over, like a balloon. */
+const bulge = (r: number) => THICK * (1 - min(1, r) ** 2.3) ** 0.55;
+/** How far the front stands out at this spot. */
+const front = (x: number, y: number) => bulge(hypot(x, y) / outline(atan2(x, y)));
 const SIZE = 0.42;
 /** Seconds for a letter, for a comma and a stop, and how long the words stay when all are there. */
 const [LETTER, PAUSE, STAY] = [0.06, 0.2, 2.4];
@@ -35,17 +37,16 @@ const [LETTER, PAUSE, STAY] = [0.06, 0.2, 2.4];
 const paint = (color: string, roughness = 0.4, glow = 0) => new THREE.MeshStandardMaterial({ color, roughness, emissive: color, emissiveIntensity: glow });
 const ball = (w = 28, h = 20) => new THREE.SphereGeometry(1, w, h);
 
-/** `wide`: so much larger all round. */
-function body(wide = 0): THREE.BufferGeometry {
+function body(): THREE.BufferGeometry {
   const [ROUND, DEEP] = [160, 18], at: number[] = [], index: number[] = [];
-  const rim = Array.from({ length: ROUND }, (_, i) => outline((i / ROUND) * PI * 2, 0.218 + wide));
+  const rim = Array.from({ length: ROUND }, (_, i) => outline((i / ROUND) * PI * 2));
   for (const side of [1, -1]) {
     const first = at.length / 3;
-    at.push(0, 0, side * (THICK + wide));
+    at.push(0, 0, side * THICK);
     for (let j = 1; j <= DEEP; j++) for (let i = 0; i < ROUND; i++) {
       // Closer together towards the rim, where it bends.
       const k = sin((j / DEEP) * (PI / 2)), a = (i / ROUND) * PI * 2;
-      at.push(sin(a) * rim[i] * k, cos(a) * rim[i] * k, side * bulge(k) * (1 + wide / THICK));
+      at.push(sin(a) * rim[i] * k, cos(a) * rim[i] * k, side * bulge(k));
       const [here, next] = [first + 1 + (j - 1) * ROUND + i, first + 1 + (j - 1) * ROUND + ((i + 1) % ROUND)];
       const tri = (p: number, q: number, r: number) => (side > 0 ? index.push(p, r, q) : index.push(p, q, r));
       if (j === 1) tri(first, here, next);
@@ -58,6 +59,11 @@ function body(wide = 0): THREE.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
+
+/** Once round and round again, a cartwheel, a leap, a lap round you, and a look right into the picture. */
+type Trick = 'spin' | 'wheel' | 'leap' | 'lap' | 'peek';
+const TRICKS: Record<Trick, number> = { spin: 1.1, wheel: 1.0, leap: 0.9, lap: 2.6, peek: 2.2 };
+const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export interface Around {
   x: number; z: number;
@@ -77,7 +83,13 @@ export class Slop {
   private goal = new THREE.Vector3();
   private squash = 0;
   private squashing = 0;
-  private spin = 0;
+  /** Where the eyes are on its face, where they are going, and until when they stay. */
+  private gaze = new THREE.Vector2();
+  private glance = new THREE.Vector2();
+  private stare = 1;
+  /** What it is up to, and how far it is, from 0 to 1. */
+  private trick?: { kind: Trick; done: number };
+  private bored = 3;
   private blink = 2;
   private side = 1;
   private roam = 6;
@@ -93,8 +105,8 @@ export class Slop {
   voice?: (name: string, take: number, rate: number) => void;
 
   constructor() {
-    // Shines by itself for the most part: in the plaza's light alone its yellow would turn to cream.
-    const gold = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.38, 0.21, 0), emissive: new THREE.Color(0.42, 0.29, 0), roughness: 0.75 }), ink = new THREE.MeshBasicMaterial({ color: '#000000' }), white = paint('#ffffff', 0.4, 0.25), red = paint('#e8453c', 0.45, 0.1);
+    // A little light of its own keeps the yellow yellow where the sun does not reach.
+    const gold = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.8, 0.43, 0.005), emissive: new THREE.Color(0.17, 0.09, 0), roughness: 0.3 }), ink = new THREE.MeshStandardMaterial({ color: '#0d0807', roughness: 0.2 }), white = paint('#ffffff', 0.4, 0.25), red = paint('#e8453c', 0.45, 0.1);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, at: [number, number, number], size: [number, number, number] = [1, 1, 1], to: THREE.Object3D = this.skin) => {
       const mesh = new THREE.Mesh(g, m);
       mesh.position.set(...at);
@@ -104,9 +116,7 @@ export class Slop {
       return mesh;
     };
     add(body(), gold, [0, 0, 0]);
-    // The white line round it is a larger star of which one sees only the inside.
-    add(body(0.1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.5, 1.5), side: THREE.BackSide }), [0, 0, 0]).castShadow = false;
-    for (const s of [-1, 1]) this.eyes.push(add(ball(), ink, [s * 0.2, 0.05, THICK - 0.01], [0.09, 0.16, 0.03]));
+    for (let i = 0; i < 2; i++) this.eyes.push(add(new THREE.CapsuleGeometry(0.066, 0.17, 8, 20), ink, [0, 0, 0]));
     // The hat sits on the topmost point, a little to one side.
     const hat = new THREE.Group();
     hat.position.set(0.05, 0.88, 0);
@@ -143,7 +153,8 @@ export class Slop {
   get talking(): boolean { return this.shown < this.text.length; }
   /** A leap for joy, once round. */
   cheer(): void {
-    this.spin = 1;
+    this.trick = { kind: 'spin', done: 0 };
+    this.v.y += 2.4;
     this.squashing = -7;
   }
   /** Where it is in the picture, from 0 to 1 and downwards, for a finger that wants to touch it. */
@@ -181,6 +192,42 @@ export class Slop {
     this.bubble.hidden = false;
   }
 
+  /** Now and then it does something nobody asked for. */
+  private play(dt: number): void {
+    if (this.trick) {
+      this.trick.done += dt / TRICKS[this.trick.kind];
+      if (this.trick.done < 1) return;
+      this.trick = undefined;
+      this.squashing += 4;
+    }
+    this.bored -= dt;
+    if (this.bored > 0 || this.text) return;
+    this.bored = 2.5 + Math.random() * 5;
+    const all = Object.keys(TRICKS) as Trick[];
+    this.trick = { kind: all[Math.floor(Math.random() * all.length)], done: 0 };
+    this.squashing -= 3;
+  }
+  /** The eyes slide about on its face: a quick glance, and then they stay a while. While it talks they are on you. */
+  private see(dt: number): void {
+    const { gaze, glance } = this;
+    this.stare -= dt;
+    if (this.stare < 0) {
+      this.stare = 0.5 + Math.random() * 1.9;
+      const wide = this.text || Math.random() < 0.35 ? 0.05 : 0.2;
+      glance.set((Math.random() * 2 - 1) * wide, (Math.random() * 1.7 - 0.7) * wide * 0.7);
+    }
+    gaze.lerp(glance, 1 - exp(-15 * dt));
+    this.blink -= dt;
+    if (this.blink < -0.12) this.blink = Math.random() < 0.2 ? 0.12 : 1.4 + Math.random() * 3;
+    this.eyes.forEach((e, i) => {
+      const x = gaze.x + (i ? 0.155 : -0.155), y = gaze.y + 0.05, z = front(x, y), d = 0.03;
+      e.position.set(x, y, z - 0.012);
+      // They lie flat on it, however it bends there.
+      e.rotation.set(atan2(front(x, y + d) - front(x, y - d), 2 * d), -atan2(front(x + d, y) - front(x - d, y), 2 * d), 0);
+      e.scale.set(1, this.blink < 0 ? 0.12 : 1, 0.42);
+    });
+  }
+
   /** `out` puts a spot of the plaza into the world. */
   update(dt: number, time: number, me: Around, out: (x: number, y: number, z: number, into: THREE.Vector3) => THREE.Vector3): void {
     this.read(dt);
@@ -195,6 +242,13 @@ export class Slop {
       const ahead = me.tall ? 1.1 : 0.9, aside = (me.tall ? 0.75 : 1.25) * this.side;
       goal.set(me.x + sin(me.yaw) * ahead - cos(me.yaw) * aside, 1.95, me.z + cos(me.yaw) * ahead + sin(me.yaw) * aside);
     }
+    this.play(dt);
+    const { trick } = this, on = trick ? smooth(trick.done) : 0, there = trick ? sin(trick.done * PI) : 0;
+    if (trick?.kind === 'lap') {
+      // Begins and ends where it was.
+      const from = atan2(goal.x - me.x, goal.z - me.z), far = hypot(goal.x - me.x, goal.z - me.z), a = from + on * PI * 2;
+      goal.set(me.x + sin(a) * far, goal.y + there * 0.25, me.z + cos(a) * far);
+    } else if (trick?.kind === 'leap') goal.y += there * 0.75;
     goal.y += sin(time * 1.9) * 0.09;
     goal.x += sin(time * 0.9) * 0.07;
     if (!(goal.distanceTo(at) < 9)) {
@@ -210,17 +264,16 @@ export class Slop {
       this.squash += this.squashing * h;
     }
     out(at.x, at.y, at.z, root.position);
+    if (trick?.kind === 'peek') root.position.lerp(me.camera.position, there ** 0.6 * 0.42);
     const pace = v.length(), long = max(-0.3, min(0.3, -this.squash)) + min(0.14, pace * 0.03) + (this.text && this.talking ? sin(time * 21) * 0.03 : sin(time * 3.8) * 0.018);
     skin.scale.set(SIZE * (1 - long * 0.6), SIZE * (1 + long), SIZE * (1 - long * 0.5));
     // It looks at whoever looks at the picture, leans into where it goes, and nods as it talks.
     const eye = me.camera.position, turn = atan2(eye.x - root.position.x, eye.z - root.position.z);
     const right = v.x * cos(turn) - v.z * sin(turn);
-    this.spin = max(0, this.spin - dt * 1.5);
-    const round = this.spin ? (1 - this.spin) ** 2 * (3 - 2 * (1 - this.spin)) * PI * 2 : 0;
-    root.rotation.set(this.text && this.talking ? sin(time * 9) * 0.07 : 0, turn + round + sin(time * 0.7) * 0.18 + max(-0.5, min(0.5, right * 0.2)), max(-0.45, min(0.45, -right * 0.16)) + sin(time * 1.3) * 0.07, 'YXZ');
-    this.blink -= dt;
-    if (this.blink < -0.13) this.blink = 1.8 + Math.random() * 3.5;
-    for (const e of this.eyes) e.scale.y = this.blink < 0 ? 0.02 : 0.16;
+    const yaw = trick?.kind === 'spin' ? on * PI * 4 : trick?.kind === 'lap' ? on * PI * 2 : 0;
+    const roll = trick?.kind === 'wheel' ? -on * PI * 2 : trick?.kind === 'peek' ? there * 0.4 : 0;
+    root.rotation.set(this.text && this.talking ? sin(time * 9) * 0.07 : this.gaze.y * -0.6, turn + yaw + this.gaze.x * 1.5 + max(-0.5, min(0.5, right * 0.2)), roll + max(-0.45, min(0.45, -right * 0.16)) + sin(time * 1.3) * 0.1, 'YXZ');
+    this.see(dt);
     // Stars fall off it when it is quick.
     this.sown -= dt * min(3, pace);
     for (const d of this.dust) {
