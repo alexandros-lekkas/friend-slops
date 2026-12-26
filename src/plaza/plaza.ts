@@ -14,6 +14,7 @@ import type { Glow } from '../render/post';
 import { quality } from '../render/quality';
 import { FOLK, folk } from '../render/shade';
 import { onScreen } from '../render/smooth';
+import { nameAt, type Spot } from '../render/onename';
 import { Actor, Place } from '../render/stage';
 import { PLAIN, PRONE, SEEN, WIND } from '../render/surface';
 import type { View } from '../render/view';
@@ -26,8 +27,6 @@ import { Wipe } from './wipe';
 import { build, heaven, type Built } from './place';
 
 export interface Friend { look: number; name: string; peer?: string }
-export interface Spot { x: number; y: number; feet: number; id: number; /** Behind the camera, or too far to read. */ hidden?: boolean }
-
 const { sin, cos, min, max, hypot, atan2 } = Math;
 const WARM = new THREE.Color('#ffb670');
 const DEEP = new THREE.Color('#ff7a2c');
@@ -380,14 +379,10 @@ export class Plaza {
 
   /** Where names hang, in CSS pixels, in the order of the list. */
   spots(): Spot[] {
-    const v = new THREE.Vector3();
-    return this.bodies.map((b, id) => {
-      const on = (y: number) => {
-        v.set(b.actor.spot.x, b.y + y, b.actor.spot.z).project(this.camera);
-        return [(v.x / 2 + 0.5) * innerWidth, (0.5 - v.y / 2) * pictureHeight(), v.z];
-      };
-      const [, feet] = on(0), [x, y, deep] = on(1.9);
-      return { x, y, feet, id, hidden: !!b.room || deep > 1 || x < -40 || x > innerWidth + 40 };
+    return this.bodies.map(({ actor, room }, id) => {
+      const spot = nameAt(this.camera, actor.p, id, 1.9);
+      spot.hidden ||= !!room;
+      return spot;
     });
   }
 }

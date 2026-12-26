@@ -103,7 +103,7 @@ try {
 if (touchStart) await breathe();
 const hud = new Hud();
 const quiet = new Quiet();
-hud.see = (x, y, z) => view.spot(x, y, z);
+hud.see = view.spot;
 /** The camp behind the menu is up, or it takes too long. */
 let settled = () => {};
 Sound.after = new Promise<void>((done) => (settled = done));
@@ -145,7 +145,7 @@ const pace = new Pace();
 const voice = new Voice({
   around: () => ({ lobby, session, loading, playing: playing && !finished, calling: !!session && !document.hidden && controls.pocketed && controls.held('KeyR') && !controls.wheel?.open }),
   dip: (to) => sound.dip(to),
-  see: (x, y, z) => view.spot(x, y, z),
+  see: view.spot,
   talkers: view.talkers,
   levels: view.levels,
 });
@@ -562,7 +562,7 @@ function finish(): void {
 
 let wall = Date.now();
 addEventListener('online', () => lobby?.online());
-const away = new Away((x, y, z) => view.spot(x, y, z));
+const away = new Away(view.spot);
 /** When the last picture was drawn, on the picture's own clock. */
 let drawnAt = 0;
 ready.go = () => void controls.lock();

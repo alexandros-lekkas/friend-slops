@@ -11,6 +11,7 @@ import { album } from '../album';
 import { PHOTO, framed, hangPhotos } from './photos';
 import { standing } from '../sheets';
 import type { Walker } from '../sim/stride';
+import { nameAt, type Spot } from './onename';
 import { ease } from './follow';
 import { EMOTE_TIME, Emote } from '../sim/emotes';
 import type { Omen } from './omens';
@@ -1088,7 +1089,7 @@ export class Stage {
   private size = 0;
   private probe = new THREE.PerspectiveCamera();
   /** Where the page hangs name signs, in CSS pixels: over heads (`y`), at the `feet`. In the room, empty places up to `seats` follow. */
-  spots(seats = 0): { x: number; y: number; feet: number; id: number }[] {
+  spots(seats = 0): Spot[] {
     if (!this.now) return [];
     if (this.onPlaza) return this.plaza!.spots();
     if (this.now === 'menu' || (this.now === 'lobby' && !this.covers)) {
@@ -1101,18 +1102,14 @@ export class Stage {
         this.frame('menu', false, low, [], 0, 0);
         this.cut = this.now === 'lobby' && cut;
       }
-      const on = (y: number) => (you ? new THREE.Vector3(you.x, you.y + y, you.z) : this.camp.out(x, y, z)).project(this.camera);
-      const [head, feet] = [on(1.76), on(0)].map((v) => ({ x: (v.x / 2 + 0.5) * innerWidth, y: (0.5 - v.y / 2) * pictureHeight() }));
-      return [low ? { x: feet.x, y: feet.y + 68, feet: feet.y + 68, id: 0 } : { ...head, feet: feet.y, id: 0 }];
+      const spot = nameAt(this.camera, you ?? this.camp.out(x, 0, z), 0, low ? 0 : 1.76);
+      if (low) spot.y = spot.feet += 68;
+      return [spot];
     }
-    if (this.now === 'end' && this.here) return this.view.finale.people.map((p) => {
-      const [head, foot] = [p.y + this.view.finale.tall(p), p.y].map((y) => this.view.spot(p.x, y, p.z));
-      return { x: head.x, y: head.y, feet: foot.y, id: p.id };
-    });
-    const at = (x: number, y: number, z: number) => { const v = new THREE.Vector3(x, y, z).project(this.camera); return [(v.x / 2 + 0.5) * innerWidth, (0.5 - v.y / 2) * pictureHeight()]; };
-    const spot = ([x, y, z]: number[], tall: number, id: number) => { const [[sx, sy], [, feet]] = [at(x, y + tall, z), at(x, y, z)]; return { x: sx, y: sy, feet, id }; };
-    const taken = (this.now === 'lobby' ? this.friends : this.who(this.now)).map((a) => spot([a.p.x, a.p.y, a.p.z], a.key in KILLERS ? 2.65 : 1.76, a.p.id));
-    return this.now !== 'lobby' ? taken : [...taken, ...SEATS.slice(taken.length, seats).map(seatOf).map(([x, z]) => spot(this.camp.out(x, 0, z).toArray(), 1, -1))];
+    const { view, camera, now } = this;
+    if (now === 'end' && this.here) return view.finale.people.map((p) => nameAt(view.camera, p, p.id, view.finale.tall(p)));
+    const taken = (now === 'lobby' ? this.friends : this.who(now)).map(({ p, key }) => nameAt(camera, p, p.id, key in KILLERS ? 2.65 : 1.76));
+    return now !== 'lobby' ? taken : [...taken, ...SEATS.slice(taken.length, seats).map(seatOf).map(([x, z]) => nameAt(camera, this.camp.out(x, 0, z), -1, 1))];
   }
 
   /** Side by side they would be too small for this window. */
