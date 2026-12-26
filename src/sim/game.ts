@@ -30,6 +30,7 @@ import { GHOST_EYE, REVIVE, frightens, guardedFriend, hurlFar, hurls } from './o
 import { Flocks } from './flock';
 import { Toll } from './toll';
 import { TAKES, carriedBy, currentAt } from './current';
+import { cos, sin } from './exact';
 import { FACE_WAIT, Gimmick, HIMSELF, LONG_LINE, STIFF, decoyOf, lineHolds, masked, posing, reins } from './gimmick';
 import { Physics } from './physics';
 import { Nooses, nooseAhead, nooseOf, type Noose } from './noose';
@@ -576,7 +577,7 @@ export class Game {
     for (let r = 1; r < 200; r++) {
       for (let k = 0; k < r * 6; k++) {
         const a = (k / (r * 6)) * Math.PI * 2;
-        const [x, z] = [from.x + Math.cos(a) * r, from.z + Math.sin(a) * r];
+        const [x, z] = [from.x + cos(a) * r, from.z + sin(a) * r];
         if (joined(x, z) && landHeight(x, z) > 0.4 && !caged({ x, z })) return { x, z, y: floorHeight(x, z, landHeight(x, z) + 0.5, 0.3) };
       }
     }
