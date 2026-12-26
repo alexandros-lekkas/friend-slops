@@ -10,9 +10,10 @@ export function headersOf(dir) {
   if (existsSync(join(dir, '_headers'))) for (const line of readFileSync(join(dir, '_headers'), 'utf8').split('\n')) {
     if (/^\s*(#|$)/.test(line)) continue;
     if (/^\S/.test(line)) rules.push([new RegExp(`^${line.trim().split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`), {}]);
+    else if (line.trim().startsWith('! ')) rules.at(-1)[1][line.trim().slice(2).toLowerCase()] = undefined;
     else rules.at(-1)[1][line.slice(0, line.indexOf(':')).trim().toLowerCase()] = line.slice(line.indexOf(':') + 1).trim();
   }
-  return (path) => Object.assign({}, ...rules.filter(([is]) => is.test(path)).map(([, h]) => h));
+  return (path) => Object.fromEntries(Object.entries(Object.assign({}, ...rules.filter(([is]) => is.test(path)).map(([, h]) => h))).filter(([, value]) => value !== undefined));
 }
 export const serve = (dir) => new Promise((done) => {
   const headers = headersOf(dir);
@@ -21,7 +22,7 @@ export const serve = (dir) => new Promise((done) => {
     // What the worker says without a relay.
     if (path === 'ice') return void res.writeHead(200, { 'content-type': 'application/json' }).end('{"iceServers":[]}');
     try {
-      const body = await readFile(join(dir, path));
+      const body = await readFile(join(dir, path.endsWith('/') ? path + 'index.html' : path));
       res.writeHead(200, { ...headers(new URL(req.url, 'http://x').pathname), 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
     } catch { res.writeHead(404).end(); }
   }).listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${server.address().port}`));

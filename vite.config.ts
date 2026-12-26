@@ -29,7 +29,7 @@ const offlineFiles: Plugin = {
   closeBundle() {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
-    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'index.html' && !UNUSED.test(f)).sort();
+    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'index.html' && f !== 'carry/index.html' && !UNUSED.test(f)).sort();
     const hash = createHash('sha256');
     for (const f of [...files, 'index.html']) hash.update(readFileSync(`${out}/${f}`));
     const worker = readFileSync('public/sw.js', 'utf8')
@@ -91,7 +91,8 @@ const earlyFiles: Plugin = {
   apply: 'build',
   transformIndexHtml: {
     order: 'post',
-    handler(_html, { bundle }) {
+    handler(_html, { bundle, path }) {
+      if (path.startsWith('/carry/')) return [];
       const things = new Set(globSync('src/things/*.bin').map((f) => f.split('/').pop()!));
       const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => things.has(n) || n === 'plaza.bin')).map((f) => f.fileName).sort();
       // Asked for by the page itself and picked up in shapes.ts. Safari does not find what a preload link has fetched, and fetches it again.
@@ -130,5 +131,5 @@ export default defineConfig({
   // It starts workers by an address next to its own files, which moving them in advance would lose. What it takes from three is prepared with ours, or there would be two.
   optimizeDeps: { exclude: ['three-speedrun'], include: ['three', ...addons()] },
   worker: { format: 'es', plugins: () => [physicsFile] },
-  build: { target: 'es2023', chunkSizeWarningLimit: 1200 },
+  build: { rolldownOptions: { input: { index: 'index.html', carry: 'carry/index.html' } }, target: 'es2023', chunkSizeWarningLimit: 1200 },
 });

@@ -1,6 +1,6 @@
 import './kept';
 import { swallowing } from './sim/meal';
-import './carry';
+import { chosenLook, saveLook } from './carry';
 import { garland } from './garland';
 import { stay } from './stay';
 import { asSeen } from './sim/gimmick';
@@ -858,17 +858,17 @@ for (const key of ['deeds', 'things', 'wears']) localStorage.removeItem(key);
 const nameBox = $<HTMLInputElement>('name');
 nameBox.value = localStorage.getItem('name') ?? '';
 /** Whoever you were given the first time, you stay. */
-const savedLook = localStorage.getItem('look');
+const savedLook = chosenLook(localStorage);
 let look = cleanLook(savedLook ?? Math.floor(Math.random() * LOOKS));
 if (savedLook === null) localStorage.setItem('dealt', '1');
-localStorage.setItem('look', String(look));
+saveLook(localStorage, look);
 const board = new Board($('whom'), (to) => {
   wish = to;
   lobby?.change(member());
 });
 function wear(next: number): void {
   look = (next + LOOKS) % LOOKS;
-  localStorage.setItem('look', String(look));
+  saveLook(localStorage, look);
   if (!lobby) return onlyMe();
   lobby.change(member());
   gather();
