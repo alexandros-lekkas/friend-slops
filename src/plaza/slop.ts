@@ -47,6 +47,8 @@ export class Slop {
   private focus?: Friend;
   private noticed = new Map<string, number>();
   private tilted = 0;
+  private wobble = 0;
+  private crossing = 1;
   private bubble = Object.assign(document.createElement('div'), { id: 'slop' });
   private words = document.createElement('span');
   private rest = document.createElement('span');
@@ -191,17 +193,20 @@ export class Slop {
     const kind = trick?.kind, t = trick?.done ?? 0, pulse = sin(PI * t) ** 2;
     const rest = kind === 'doze' ? min(1, 5 * pulse) : 0;
     const fly = kind === 'spin' || kind === 'wheel' || kind === 'leap';
-    const flight = clamp((t - 0.15) / 0.65, 0, 1);
+    const flight = clamp((t - 0.15) / 0.56, 0, 1);
     const rise = fly ? 4 * flight * (1 - flight) : 0;
     const twist = flight * flight * (3 - 2 * flight) * PI * 2;
     if ((this.roam -= dt) < 0 && !this.text && !trick && !me.title) {
       this.roam = 8 + Math.random() * 8;
       this.side *= -1;
+      this.crossing = 0;
     }
     if (me.title) me.tall ? goal.set(me.x - 0.74, 1.9, me.z + 0.13) : goal.set(me.x + 0.93, 1.48, me.z + 0.16);
     else {
-      const ahead = 0.85, aside = (me.tall ? 0.99 : 1.26) * this.side;
-      goal.set(me.x + sin(me.yaw) * ahead - cos(me.yaw) * aside, 2.02, me.z + cos(me.yaw) * ahead + sin(me.yaw) * aside);
+      this.crossing = min(1, this.crossing + dt / 1.05);
+      const arc = sin(PI * this.crossing);
+      const ahead = 0.85 + arc * 0.36, aside = -(me.tall ? 0.99 : 1.26) * this.side * cos(PI * this.crossing);
+      goal.set(me.x + sin(me.yaw) * ahead - cos(me.yaw) * aside, 2.02 + arc * 0.62, me.z + cos(me.yaw) * ahead + sin(me.yaw) * aside);
     }
     goal.y += sin(time * 2.1) * 0.085;
     goal.x += sin(time * 1.3) * 0.06;
@@ -218,9 +223,9 @@ export class Slop {
       this.squashing += (-this.squash * 240 - this.squashing * 12) * h;
       this.squash += this.squashing * h;
     }
-    const push = fly ? sin(PI * min(1, t / 0.15)) + min(1, 1.35 * sin(PI * clamp((t - 0.77) / 0.15, 0, 1))) : 0;
-    const bounce = fly ? sin(PI * clamp((t - 0.92) / 0.08, 0, 1)) : 0;
-    const hop = (me.title ? 0.25 : kind === 'leap' ? 0.9 : 0.56) * rise - 0.125 * push + 0.046 * bounce;
+    const push = fly ? sin(PI * min(1, t / 0.15)) + min(1, 1.35 * sin(PI * clamp((t - 0.69) / 0.15, 0, 1))) : 0;
+    const bounce = fly ? sin(PI * clamp((t - 0.84) / 0.16, 0, 1)) : 0;
+    const hop = (me.title ? 0.25 : kind === 'leap' ? 0.9 : 0.56) * rise - 0.125 * push + 0.086 * bounce;
     out(at.x, at.y + hop, at.z, root.position);
     this.frame(me, out, rest);
     const eye = me.camera.position, turn = atan2(eye.x - root.position.x, eye.z - root.position.z);
@@ -231,13 +236,15 @@ export class Slop {
     const roll = clamp(-right * 0.09, -0.32, 0.32) + sin(time * 1.65) * 0.075 + wobble * 0.38 + wave * 0.14 + rest * 0.21;
     const tilt = this.tilted - roll;
     this.tilted += (roll - this.tilted) * ease(9, dt);
+    // The hat catches up a beat after the points do.
+    this.wobble += ((push - bounce) * 0.25 - this.wobble) * ease(12, dt);
     this.doll.pose({
       x: this.gaze.x, y: this.gaze.y, blink: max(blink, rest), wave,
-      stretch: clamp(-this.squash + rise * 0.105 + 0.064 * bounce - 0.26 * push - rest * 0.11 + 0.022 * sin(time * 3.8), -0.27, 0.23),
+      stretch: clamp(-this.squash + rise * (0.06 + 0.13 * cos(PI * flight) ** 2) + 0.082 * bounce - 0.26 * push - rest * 0.11 + 0.022 * sin(time * 3.8), -0.27, 0.23),
       yaw: turn + this.turn.x * 4.4 + (kind === 'spin' ? twist : 0),
-      pitch: -this.turn.y * 2.8 + (kind === 'bow' ? pulse * 0.72 : 0) + (this.talking ? sin(time * 10) * 0.065 : 0),
+      pitch: -this.turn.y * 2.8 - rise * 0.2 + (kind === 'bow' ? pulse * 0.72 : 0) + (this.talking ? sin(time * 10) * 0.065 : 0),
       roll: roll + (kind === 'wheel' ? -twist : kind === 'peek' ? pulse * 0.46 : 0),
-      tilt: clamp(tilt * 0.85 + (push - bounce) * 0.13, -0.18, 0.18),
+      tilt: clamp(tilt * 0.85 + this.wobble, -0.18, 0.18),
     });
   }
 

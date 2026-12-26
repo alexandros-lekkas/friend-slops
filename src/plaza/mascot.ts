@@ -61,9 +61,10 @@ function cushion() {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i);
       // Both side points curl forward, so even edge-on the arms stand out from the belly.
-      const curl = THREE.MathUtils.smoothstep(Math.abs(x), 0.43, 0.9) * THREE.MathUtils.smoothstep(y, -0.21, 0.19);
+      const curl = THREE.MathUtils.smoothstep(Math.abs(x), 0.36, 0.91) * THREE.MathUtils.smoothstep(y, -0.3, 0.26);
+      const feet = THREE.MathUtils.smoothstep(-y, 0.2, 0.8) * THREE.MathUtils.smoothstep(Math.abs(x), 0.09, 0.46);
       const bend = wave * THREE.MathUtils.smoothstep(x, 0.43, 1) * THREE.MathUtils.smoothstep(y, -0.3, 0.2);
-      p.setXYZ(i, x - 0.09 * bend, y + 0.34 * bend, p.getZ(i) + 0.24 * curl + 0.08 * bend);
+      p.setXYZ(i, x - 0.09 * bend, y + 0.34 * bend, p.getZ(i) * (1 + 0.91 * curl + 0.33 * feet) + 0.03 * curl + 0.1 * bend);
     }
     g.setAttribute('position', p);
     g.setIndex(index);
@@ -81,7 +82,7 @@ function partyHat() {
   const ring = (r: number, y: number, width: number) => tint(new THREE.TorusGeometry(r, width, 8, 28).rotateX(PI / 2).translate(0, y, 0), 0xffffff);
   return mergeGeometries([
     tint(new THREE.ConeGeometry(0.244, 0.48, 32).translate(0, 0.24, 0), 0xdf3027),
-    ring(0.232, 0.008, 0.032), ring(0.158, 0.166, 0.033),
+    ring(0.232, 0.008, 0.037), ring(0.158, 0.166, 0.036),
     tint(sphere().scale(0.104, 0.104, 0.104).translate(0, 0.468, 0), 0xffffff),
   ]);
 }
@@ -113,11 +114,11 @@ const finish = new THREE.ShaderMaterial({
       float edge = pow(1. - clamp(N.z, 0., 1.), 3.);
       vec3 c = paint * mix(vec3(.63, .42, .28), vec3(1.14, 1.28, 1.1), soft);
       c += edge * paint * .32;
-      c += vec3(1., .96, .82) * (.13 * pow(glint, 14.) + .27 * pow(glint, 80.));
+      c += vec3(1., .96, .82) * (.12 * pow(glint, 12.) + .17 * pow(glint, 64.));
       if (bloom) {
         // The plaza brightens each channel, then scatters the brightest pixels across their neighbours.
-        c *= paint.b > .9 ? vec3(1.) : vec3(.64, .69, .44);
-        c += .26 * pow(glint, 55.);
+        c *= paint.b > .9 ? vec3(1.) : vec3(.71, .76, .45);
+        c += .17 * pow(glint, 48.);
       }
       // A tiny reflected window on each bead. It closes with the blink.
       if (paint.r < .05) {
@@ -165,7 +166,7 @@ export function makeSlop() {
       const z = THICK * Math.sqrt(1 - (u * u + v * v) / 0.87 ** 2);
       eye.position.set(u, v, z - 0.006);
       eye.rotation.set(-v * 0.78, u * 0.78, 0);
-      eye.scale.set(0.103, 0.177 * (1 - 0.91 * blink), 0.044);
+      eye.scale.set(0.103, 0.177 * (1 - 0.83 * blink), 0.044);
     });
   }
   pose();
