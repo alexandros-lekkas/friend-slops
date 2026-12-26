@@ -36,6 +36,7 @@ export class Park {
     this.shots.clear();
     this.feet.clear();
     this.frame = this.next = 0;
+    this.changed = -1;
     this.music = 1;
   }
 
@@ -48,7 +49,8 @@ export class Park {
     const mine = list[me];
     if (!this.mix.live || !mine || mine.room) return this.stop();
     const { now } = this.mix;
-    if (!this.frame++) {
+    this.frame++;
+    if (this.frame === 1) {
       this.bird = now + 1.2;
       this.flags = now + 3.6;
     }
@@ -79,6 +81,17 @@ export class Park {
       const dx = w.x - mine.x, dz = w.z - mine.z;
       const gain = w === mine ? 1 : 0.4 * clamp01(1 - Math.hypot(dx, dz) / 10);
       if (!gain) continue;
+      // Keep the nearest two moving friends. Everybody can jump together without drowning out the band.
+      if (w !== mine && list.length > 3) {
+        const d = dx * dx + dz * dz;
+        let nearer = 0;
+        for (const other of list) {
+          if (other === mine || other === w || other.room || (other.grounded && other.speed < 0.45)) continue;
+          const away = (other.x - mine.x) ** 2 + (other.z - mine.z) ** 2;
+          if (away < d || (away === d && other.peer < w.peer)) nearer++;
+        }
+        if (nearer >= 2) continue;
+      }
       const pan = w === mine ? (steps % 2 ? 0.08 : -0.08) : side(dx, dz, yaw);
       if (jump) this.play(w.grounded ? 'plaza-land' : 'plaza-hop', { gain, pan, rate: 0.94 + Math.random() * 0.12 });
       if (!w.grounded) continue;

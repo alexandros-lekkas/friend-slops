@@ -430,7 +430,10 @@ export class Mixer {
       v.slowUntil = this.now + seconds;
       if (!v.over) gain.gain.setTargetAtTime(to * this.place(v).gain, this.now, seconds / 3);
     };
-    v.balance = (pan) => v.pan?.pan.setTargetAtTime(pan, this.now, 0.06);
+    let balance = o.pan ?? 0;
+    v.balance = (pan) => {
+      if (v.pan && Math.abs(balance - pan) > 0.005) v.pan.pan.setTargetAtTime(balance = pan, this.now, 0.06);
+    };
     v.move = (spot) => { v.at = spot; };
     src.onended = () => {
       v.over = true;

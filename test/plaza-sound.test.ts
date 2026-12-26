@@ -6,10 +6,10 @@ import { FAIR } from '../src/audio/fair';
 import type { Mixer, Options } from '../src/audio/mixer';
 import { Park } from '../src/audio/park';
 import { ARRIVE, GATES, padOf } from '../src/plaza/layout';
-import { SOUNDMAP, type Surface } from '../src/plaza/soundmap';
+import { SOUNDMAP, type SoundMap, type Surface } from '../src/plaza/soundmap';
 
 const body = (peer: string) => ({ peer, room: 0, x: 0, z: ARRIVE, speed: 4, grounded: true, actor: { person: { steps: 0 } } });
-function park(surface = SOUNDMAP.surface) {
+function park(surface = SOUNDMAP.surface, sources: SoundMap['sources'] = SOUNDMAP.sources) {
   const heard: { name: string; opts: Options; stop: ReturnType<typeof vi.fn> }[] = [];
   const mix = {
     live: true, now: 0,
@@ -20,7 +20,7 @@ function park(surface = SOUNDMAP.surface) {
       return v;
     },
   };
-  const p = new Park(mix as unknown as Mixer, { plazaStart: 0 }, { ...SOUNDMAP, surface });
+  const p = new Park(mix as unknown as Mixer, { plazaStart: 0 }, { sources, surface });
   const me = body('me');
   const step = (friends: typeof me[] = [], yaw = Math.PI, home = false) => {
     mix.now += 0.2;
@@ -74,8 +74,25 @@ it('notices a friend once, tracks them across seats and outfits, and ignores act
   expect(names().filter((n) => /join|leave|step-|hop/.test(n))).toEqual(['plaza-join', 'step-grass', 'plaza-leave']);
 });
 
+it('keeps my own jump and only the closest two in a crowd, including ties', () => {
+  const { me, step, names } = park();
+  const group = Array.from({ length: 7 }, (_, i) => body('friend-' + i));
+  step(group);
+  for (const w of [me, ...group]) w.grounded = false;
+  step(group);
+  expect(names().filter((n) => n === 'plaza-hop')).toHaveLength(3);
+});
+
 it('turns towards water with the camera, plays only nearby gates and lets everything go on exit', () => {
-  const { me, step, heard, p } = park();
+  const hungry = padOf(GATES.find((g) => g.game === 'hungry-totem')!);
+  const sources: SoundMap['sources'] = [
+    { at: [0, 0], near: 3.25, far: 12, sound: 'fountain' },
+    { at: hungry, near: 2, far: 8, sound: 'jungle' },
+    { at: [15, 0], near: 2, far: 8, sound: 'midnight' },
+    { at: [-15, 0], near: 2, far: 8, sound: 'hammer' },
+  ];
+  expect(SOUNDMAP.sources).toContainEqual(expect.objectContaining({ at: hungry, sound: 'jungle' }));
+  const { me, step, heard, p } = park(undefined, sources);
   step([], Math.PI, true);
   expect(heard.map((v) => v.name)).toEqual(['plaza-fair']);
   me.x = 7; me.z = 0;
@@ -87,8 +104,8 @@ it('turns towards water with the camera, plays only nearby gates and lets everyt
   step([], 0);
   expect(water.opts.pan).toBeGreaterThan(0);
   expect(water.opts.gain).toBeGreaterThan(before);
-  for (const [i, gate] of GATES.entries()) {
-    [me.x, me.z] = padOf(gate);
+  for (const [i, source] of sources.slice(1).entries()) {
+    [me.x, me.z] = source.at;
     step();
     const live = heard.filter((v) => BANK[v.name].loop && !v.stop.mock.calls.length);
     expect(live.map((v) => v.name)).toEqual(['plaza-fair', ...(i === 0 ? ['plaza-jungle', 'plaza-drums'] : i === 1 ? ['plaza-midnight', 'plaza-clock'] : ['plaza-hammer'])]);
