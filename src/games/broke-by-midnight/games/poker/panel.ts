@@ -49,7 +49,12 @@ export function panel(): Panel {
         moves.append(b);
         return b;
       };
-      if (k?.round === 5 && k.showing) {
+      if (k?.showing && k.round < 5) {
+        line.textContent = 'Showdown';
+        const show = el('div', 'showdown');
+        show.append(cards(k.board));
+        moves.append(show);
+      } else if (k?.round === 5 && k.showing) {
         const winner = k.hands.find((q) => q.won && q.best)!;
         const show = el('div', 'showdown');
         show.append(cards(winner.best!), el('span', '', title(winner.best!)));
@@ -81,7 +86,7 @@ export function panel(): Panel {
         }
         const status = el('div', 'status');
         body.push(status);
-        line.textContent = k.showing ? 'Showdown' : !p.cash ? 'All in' : h.bet ? `Bet ${money(h.bet)}` : streets[k.round - 1];
+        line.textContent = !p.cash ? 'All in' : h.bet ? `Bet ${money(h.bet)}` : streets[k.round - 1];
         ui.live.push((world) => {
           const q = world.tables[p.at], a = q.poker!, hand = a.hands[a.turn];
           const text = hand ? `${now ? 'Your turn' : nameOf(world, hand.p)} · ${Math.max(0, Math.ceil(q.until - world.clock - 1e-6))}` : '';
@@ -110,9 +115,12 @@ export function panel(): Panel {
           for (const q of k.hands) {
             const place = signs.get(q.p), my = q.p === p.id, now = k.hands[k.turn] === q;
             if (!place || q.out) continue;
-            const label = my && !ready ? prior : (my || turned.has(q.p)) ? names.get(q.p) : now ? nameOf(world, q.p) : q.did ? SAID[q.did] : '';
+            const compact = innerWidth < 650 || innerHeight < 521;
+            const label = my ? (ready ? names.get(q.p) : prior)
+              : turned.has(q.p) ? (compact && k.hands.length > 4 && !q.won ? '' : names.get(q.p))
+              : now ? nameOf(world, q.p) : q.did ? SAID[q.did] : '';
             const amount = q.won || q.bet;
-            tags.set(String(q.p), place, `${my ? 'me' : ''}${now ? ' now' : ''}${q.won ? ' winner' : ''}`, `${label}|${amount}|${q.seat}`, () => [
+            tags.set(String(q.p), place, `${my ? 'me' : ''}${now ? ' now' : ''}${q.won ? ' winner' : ''}`, `${label}|${amount}|${q.seat}|${t.button}`, () => [
               ...(my ? [] : [who(world, q.p)]), ...(q.seat === t.button ? [el('b', 'dealer-button', 'D')] : []),
               label || '', ...(!my && amount ? [el('em', q.won ? 'win' : '', money(amount))] : []),
             ]);
