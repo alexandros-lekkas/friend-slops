@@ -7,7 +7,7 @@ import { PLACES } from './sim/room';
 export type TableSession = Session<World, Act, Event>;
 type Host = HostSession<World, Act, Event>;
 type Guest = GuestSession<World, Act, Event>;
-type Room = Pick<Lobby, 'gate' | 'hosting' | 'who' | 'me'>;
+type Room = Pick<Lobby, 'playerKey' | 'gate' | 'hosting' | 'who' | 'me'>;
 
 type Message = { round: number } & (
   | { t: 'come'; seat: number }
@@ -48,6 +48,8 @@ export class Match {
   private round = 0;
   private seat = 0;
   private seats = new Map<string, number>();
+  private owners = new Map<number, string>();
+  private retry = 0;
   private loading = new Set<string>();
   private waiting = 0;
   private results = 0;
@@ -85,9 +87,13 @@ export class Match {
     if (host.world.phase === 'over') return;
     for (const { peer, name, look } of this.room.who.slice(1)) {
       if (this.seats.has(peer)) continue;
-      const seat = host.game.join(name, look);
+      const key = this.room.playerKey(peer);
+      if (!key) continue;
+      const old = [...this.owners].find(([, owner]) => owner === key)?.[0];
+      const seat = old !== undefined && host.game.back(old) ? old : host.game.join(name, look);
       if (seat < 0) continue;
       if (seat >= MOST) { host.game.leave(seat); continue; }
+      this.owners.set(seat, key);
       this.seats.set(peer, seat);
       this.loading.add(peer);
       this.room.gate(peer, { t: 'come', round: this.round, seat });
@@ -104,6 +110,7 @@ export class Match {
       if (m.t === 'keys') this.host.receive(peer, m.keys);
       if (m.t === 'act') this.host.actFrom(peer, m.a);
     } else if (!this.room.hosting) {
+      if (m.t === 'come' && !this.guest) this.join(m);
       if (m.t === 'end') return this.end();
       if (m.t !== 'snap' || !Array.isArray(m.f) || !Number.isFinite(m.c)) return;
       try {
@@ -121,6 +128,9 @@ export class Match {
     if (this.closed) return false;
     const host = this.host;
     if (!host) return !!this.guest;
+    if (++this.retry % 60 === 0) {
+      for (const peer of this.loading) this.room.gate(peer, { t: 'come', round: this.round, seat: this.seats.get(peer)! });
+    }
     if (host.world.phase === 'lobby') {
       if (this.loading.size && ++this.waiting < 60 * 20) return false;
       host.act({ k: 'start' });

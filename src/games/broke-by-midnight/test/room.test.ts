@@ -14,7 +14,7 @@ class Friend {
   match?: Match;
   session?: TableSession;
   back = 0;
-  constructor(net: FakeNet, i: number) {
+  constructor(net: FakeNet, i: number, key = 'key-' + i) {
     const name = 'Player ' + i;
     this.room = new Lobby('FRIEND', !i, { name, look: i }, {
       members: () => this.match?.members(),
@@ -24,7 +24,7 @@ class Friend {
         if (!this.room.hosting && invited(data)) this.open().join(data);
         else this.match?.receive(peer, data);
       },
-    }, net.join(name), 'key-' + i);
+    }, net.join(name), key);
   }
   open(): Match {
     return this.match = new Match(this.room, (s) => this.session = s, () => {
@@ -91,4 +91,46 @@ it.each([2, 8])('plays five nights with %i friends, then starts again in the sam
   host.match!.end();
   step(3);
   for (const f of friends) { expect(f.back).toBe(2); f.room.close(); }
+});
+
+function advance(host: Friend, ticks = 90) {
+  for (let i = 0; i < ticks; i++) {
+    host.tick();
+    vi.advanceTimersByTime(17);
+  }
+}
+
+it('admits a late friend before inviting them and repeats until acknowledged', () => {
+  const net = new FakeNet();
+  const host = new Friend(net, 0);
+  new Friend(net, 2);
+  advance(host);
+  host.open().start();
+  advance(host);
+  net.keep = true;
+  const guest = new Friend(net, 1);
+  const join = vi.spyOn(guest, 'open');
+  vi.spyOn(Match.prototype, 'join').mockImplementationOnce(() => {});
+  advance(host, 240);
+  const sent = net.log.filter((m) => m.to === 'Player 1').map((m) => (m.message as { t: string }).t);
+  expect(sent.indexOf('lobby')).toBeGreaterThanOrEqual(0);
+  expect(sent.indexOf('gate')).toBeGreaterThan(sent.indexOf('lobby'));
+  expect(join).toHaveBeenCalledTimes(2);
+  expect(guest.session?.me).toBe(2);
+});
+
+it('restores a returning key on a different peer without giving it a new purse', () => {
+  const net = new FakeNet();
+  const host = new Friend(net, 0), guest = new Friend(net, 1);
+  advance(host);
+  host.open().start();
+  advance(host);
+  const p = host.session!.world.players[1];
+  p.cash = 123;
+  guest.room.close();
+  advance(host);
+  const back = new Friend(net, 2, 'key-1');
+  advance(host);
+  expect(back.session?.me).toBe(1);
+  expect(back.session?.world.players[1].cash).toBe(123);
 });
