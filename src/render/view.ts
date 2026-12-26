@@ -325,7 +325,10 @@ export class View {
   reeling(on: boolean): void {
     if (on === !!this.ended) return;
     if (on) [this.ended, this.finale] = [this.finale, new Finale()];
-    else [this.finale, this.ended] = [this.ended!, undefined];
+    else {
+      this.finale.dispose();
+      [this.finale, this.ended] = [this.ended!, undefined];
+    }
     // The ending seats people inside the boat. In the film they stand where they stood in the match.
     if (on) this.match.add(...this.people.map((p) => p.root));
     this.camera.clearViewOffset();
@@ -501,6 +504,7 @@ export class View {
     });
     this.names = world.players.map((p) => nameTag(p.id === me ? '' : p.name, p.look));
     this.called = world.players.map((p) => p.name);
+    for (const cover of this.covers) cover.dispose();
     this.covers = world.players.map(() => new Covered(this.camera));
     this.match.add(...this.people.map((p) => p.root), ...this.lanterns, ...this.items, ...this.props, ...this.glows, ...this.names, ...this.covers.map((c) => c.plate));
     this.guises.begin();

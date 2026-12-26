@@ -172,10 +172,13 @@ export class Finale {
   /** How strong its wake is, 0 to 1. */
   rush = 0;
 
+  private readonly input = new AbortController();
+  dispose(): void { this.input.abort(); }
+
   constructor() {
     this.deck.rotation.order = 'YXZ';
     // Whoever has seen enough goes straight on.
-    for (const what of ['pointerdown', 'keydown']) addEventListener(what, () => { if (this.on && this.t > 1) this.asked = true; if (this.on && !this.held && this.t > (this.boats ? 1 : this.stands + 0.5)) this.hurried = true; });
+    for (const what of ['pointerdown', 'keydown']) addEventListener(what, () => { if (this.on && this.t > 1) this.asked = true; if (this.on && !this.held && this.t > (this.boats ? 1 : this.stands + 0.5)) this.hurried = true; }, { signal: this.input.signal });
   }
   private hurried = false;
   /** A show follows (src/show): it says who was what, and when it is over. */
