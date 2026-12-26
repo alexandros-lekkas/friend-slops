@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { at, goTo, started } from '../../test/helpers';
-import { bombAt, minesPay } from './rules';
+import { bombAt, minesPay, takeMines } from './rules';
 
 it('pays for surviving each tile', () => {
   let alive = 1;
@@ -27,4 +27,21 @@ it('shows the bomb where it went off', () => {
   expect(t.bets[0].pay).toBe(0);
   expect(bombAt(t)).toBe(t.result[0]);
   expect(bombAt(t)).toBeGreaterThanOrEqual(0);
+});
+
+it('quotes the amount actually added to cash, including a lit table and rounding', () => {
+  for (const lit of [false, true]) {
+    const g = started(3), s = at('mines'), w = g.world;
+    goTo(g, 0, s);
+    if (lit) w.tonight.spot = s;
+    g.act(0, { k: 'bet', amt: 100, pick: 0 });
+    const b = w.tables[s].bets[0];
+    b.cards = [0, 1, 2, 3];
+    const before = w.players[0].cash, quote = takeMines(w, s, b);
+    g.act(0, { k: 'grab' });
+    expect(quote).toBe(w.players[0].cash - before);
+    expect(quote).toBe(lit ? 322 : 211);
+    w.tonight.spot = -1;
+    expect(takeMines(w, s, b)).toBe(quote);
+  }
 });

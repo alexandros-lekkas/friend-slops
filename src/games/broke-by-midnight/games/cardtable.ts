@@ -9,7 +9,7 @@ type Box = Parameters<CameraSetup>[0]['box'];
  */
 export function cardTable(x: number, z: number, near: () => number, middle: (box: Box) => void, wide: () => number = () => 0): CameraSetup {
   return ({ eye, target, box }) => {
-    const flat = innerHeight < 521, phone = innerWidth < 641 || flat, close = phone ? 1 - wide() : near(), a = Math.atan2(eye.x - x, eye.z - z);
+    const flat = innerHeight < 521, phone = innerWidth < 641 || flat, close = phone ? 1 - wide() : 0.3 + 0.7 * near(), a = Math.atan2(eye.x - x, eye.z - z);
     const mine = [x + Math.sin(a) * 1.4, z + Math.cos(a) * 1.4];
     eye.y = phone && !flat ? 2.75 : 3.1;
     target.set(x, 1, z + (flat ? 0.7 : 0.35));

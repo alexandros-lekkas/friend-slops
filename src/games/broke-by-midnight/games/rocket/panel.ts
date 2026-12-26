@@ -3,6 +3,7 @@ import { el } from '../../ui/dom';
 import { money } from '../../money';
 import type { Table, World } from '../../sim/world';
 import { who } from '../friends';
+import { payout } from '../../sim/settle';
 import { rocketPay } from './rules';
 
 /** Who still rides, who got out and how high, who burned. */
@@ -27,10 +28,15 @@ export const panel = (): Panel => ({
     if (bet && t.phase === 'run' && bet.pay === undefined) {
       const b = big('', 'grab only', () => ui.act({ k: 'grab' }));
       b.setAttribute('aria-label', 'Take');
-      ui.live.push((n) => { b.textContent = `Take ${money(rocketPay(n.tables[p.at], n.clock, bet.amt))}`; });
+      ui.live.push((n) => {
+        const pay = rocketPay(n.tables[p.at], n.clock, bet.amt);
+        const text = `Take ${money(payout(n, p.at, bet.amt, pay))}`;
+        if (b.textContent !== text) b.textContent = text;
+      });
       body.push(b);
     } else {
-      const b = place1(bet?.pay && bet.out ? `${bet.out.toFixed(2)}×` : 'Bet');
+      const b = place1(bet?.out ? `Took ${money(bet.pay!)}` : t.phase === 'done' ? 'Burst'
+        : bet ? 'Take before it bursts' : t.phase === 'run' ? 'In flight' : ui.amount() ? `Launch ${money(ui.amount())}` : 'No cash');
       if (bet) b.disabled = true;
       body.push(b);
     }

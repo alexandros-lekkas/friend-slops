@@ -7,7 +7,7 @@ import { BRASS } from '../../render/furniture';
 import { fine } from '../../render/fittings';
 import { board, flip, frame, loft, outline, pane, pipe, ENAMEL, NIGHT } from '../../render/deco';
 import { money } from '../../money';
-import { TILES, bombAt, minesPay } from './rules';
+import { TILES, bombAt, takeMines } from './rules';
 import { FACE, X, across, board as mine, look, up } from './touch';
 
 /** Light painted into the edges: bright on top, dark below. */
@@ -138,10 +138,10 @@ export function scene(tables: Tables, ids: number[]): Scene {
           if (safe) put(gems, gem++, s, i, 0.03, 0x0c5a38);
         }
         if (bomb >= 0) put(bombs, blown++, s, bomb, 0.03, 0x2a0a10, 1, 1 + Math.sin(w.clock * 20) * 0.08, 0.7);
-        screens[n].show(JSON.stringify([open.length, bomb, b?.amt]), (g, cw, ch) => {
+        screens[n].show(JSON.stringify([open.length, bomb, b && takeMines(w, s, b)]), (g, cw, ch) => {
           g.fillStyle = '#0d080a'; g.fillRect(0, 0, cw, ch);
           g.fillStyle = bomb >= 0 ? '#ff5a4a' : '#ffcf6a'; g.font = `54px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText(bomb >= 0 ? 'BOOM' : b ? money(b.amt * minesPay(open.length)) : 'MINES', cw / 2, ch / 2 + 4);
+          g.fillText(bomb >= 0 ? 'BOOM' : b ? money(takeMines(w, s, b)) : 'MINES', cw / 2, ch / 2 + 4);
         });
       });
       gems.count = gem;

@@ -57,7 +57,7 @@ function rotor(): THREE.Group {
 export function scene(tables: Tables, ids: number[]): Scene {
   const wheel = rotor();
   tables.add(wheel, HUB, LIFT, Z);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.032, 18, 12), new THREE.MeshStandardMaterial({ color: 0xfff6e6, roughness: 0.2, emissive: 0x5a544a }));
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.039, 18, 12), new THREE.MeshStandardMaterial({ color: 0xfff6e6, roughness: 0.2, emissive: 0x99917c }));
   ball.castShadow = true;
   tables.add(ball);
   Object.assign(tables, { wheel, ball }); // tools/look.mjs
@@ -126,6 +126,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
       }
       if (!small || !bets) box(HUB, 1, z, 1.7, 0.1, 1.7);
       box(mix(BETS, HUB), 0.9, z, mix(small && bets ? 2.36 : 2.34, 1), 0.02, 1.24);
+      // The bank and the roster share the top of a tall screen.
+      if (portrait && bets) box(BETS - 1.38, 0.9, z, 0, 0, 0);
     },
     frame(w) {
       world = w;
@@ -144,7 +146,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       ball.visible = t.phase === 'run' || t.phase === 'done';
       if (ball.visible) {
         const { a, r, up } = ballAt(t.phase === 'run' ? t.since : t.since - SPIN, n, now);
-        ball.position.set(HUB + Math.cos(a) * r, surface(r) + 0.031 + up, Z - Math.sin(a) * r);
+        ball.position.set(HUB + Math.cos(a) * r, surface(r) + 0.038 + up, Z - Math.sin(a) * r);
       }
       // The house rakes in what lost, pays what won, and then everybody pulls their winnings home.
       const after = now - t.since - 0.8;

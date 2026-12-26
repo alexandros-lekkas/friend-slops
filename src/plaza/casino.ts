@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { WORDMARK } from '../games/broke-by-midnight/ui/icons';
 import { watch } from '../games/broke-by-midnight/render/watch';
 import { drape, swag } from '../games/broke-by-midnight/render/finery';
 import { shape, solid, blade } from '../render/kit';
@@ -207,6 +208,18 @@ export function marquee(g: Gate): THREE.Group {
       if (u === v) add(turn(new THREE.CircleGeometry(0.082, 9).translate(0.24 * u, 0.24 * v, 0.502).rotateY(Math.PI / 2)), deep, x, y, 0.19);
     }
   }
+  // Keep the name above Slop's speech bubble. The lower edge slips behind the winding loop.
+  for (const x of [-2.7, 2.7]) beam(0.18, 2.8, 0.21, bronze, x, 5.96, -0.74);
+  for (const [w, h, z, color] of [[7.56, 2.86, -0.59, bronze], [7.47, 2.76, -0.51, gold], [7.33, 2.62, -0.43, 0x681b28]]) {
+    add(new RoundedBoxGeometry(w, h, 0.28, 2, 0.13), color, 0, 7.72, z);
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) beam(0.13, 2.21 - i * 0.49, 0.17, gold, side * (3.77 + i * 0.15), 7.72, -0.34);
+  const svg = WORDMARK.replace('<svg ', '<svg width="723" height="230" color="#fff1ce" ');
+  const map = new THREE.TextureLoader().load('data:image/svg+xml,' + encodeURIComponent(svg));
+  map.colorSpace = THREE.SRGBColorSpace;
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(6.7, 2.13), new THREE.MeshBasicMaterial({ map, transparent: true, fog: false }));
+  title.position.set(0, 7.76, -0.27);
+  root.add(title);
   const clock = watch(true).root;
   clock.scale.setScalar(1.28);
   clock.position.set(0, 4.86, 1.12);

@@ -1,3 +1,4 @@
+import { colorOf } from '../friends';
 import * as THREE from 'three';
 import * as art from '../../render/art';
 import { Kit, Screen, paint } from '../../party/kit';
@@ -5,7 +6,7 @@ import { ROCKET } from '../../sim/room';
 import type { Scene, Tables } from '../../render/tables';
 import { BRASS } from '../../render/furniture';
 import { fine } from '../../render/fittings';
-import { board, clear, crease, frame, labels, loft, moving, outline, pane, pipe, HUES, LACQUER, NIGHT } from '../../render/deco';
+import { board, clear, crease, frame, labels, loft, moving, outline, pane, pipe, LACQUER, NIGHT } from '../../render/deco';
 import { rocketHeight } from './rules';
 
 const RED = 0xc81e34, GLASS = 0.6;
@@ -177,7 +178,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         const big = last ? 1.35 + Math.sin(now * 9) * 0.25 : 1;
         m4.makeScale(big, big, 0.6).setPosition(ROCKET.x + lane, lift(out ? b.out! : high), ROCKET.z + 0.66);
         beads.setMatrixAt(n, m4);
-        beads.setColorAt(n++, hue.setHex(burned ? 0x3a2026 : HUES[w.players[b.p]?.look ?? 0]).multiplyScalar(last ? 1.6 : out ? 1.15 : 0.95));
+        beads.setColorAt(n++, hue.set(burned ? 0x3a2026 : colorOf(w, b.p)).multiplyScalar(last ? 1.6 : out ? 1.15 : 0.95));
       });
       beads.count = n;
       beads.instanceMatrix.needsUpdate = true;

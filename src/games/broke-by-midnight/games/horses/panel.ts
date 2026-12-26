@@ -45,7 +45,10 @@ export const panel = (): Panel => ({
       name.setAttribute('aria-live', 'polite');
       b.append(name, friends, el('b', '', `${h.pay}×`));
       const on = mine.find((m) => m.pick === i);
-      if (on) b.append(el('em', '', money(on.amt)));
+      if (on) {
+        b.classList.add('backed');
+        friends.before(el('em', '', money(on.amt)));
+      }
       b.classList.toggle('shut', !open && !moves);
       list.append(b);
     });

@@ -175,7 +175,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
     },
     camera({ z, target, box }) {
       target.y = 1.46;
-      box(-16.69, target.y, z, 0, 0.87, 1.28);
+      box(-16.69, target.y, z, 0, 0.9, 1.28);
+      box(X - 0.06, PIVOT + 0.54, z - 0.84, 0.19, 0.19, 0.19);
     },
     frame(w) {
       let v = 0;
