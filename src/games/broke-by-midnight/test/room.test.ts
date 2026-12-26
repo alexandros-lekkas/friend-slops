@@ -1,0 +1,94 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FakeNet } from '../../../../test/fakenet';
+import { Lobby } from '../../../net/lobby';
+import { Match, invited, type TableSession } from '../match';
+import { idleInput } from '../party/types';
+import { DAYS } from '../sim/world';
+
+beforeEach(() => void vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout', 'Date'] }));
+afterEach(() => void vi.useRealTimers());
+
+/** The usual plaza room, with only WebRTC replaced by a wire we can advance by hand. */
+class Friend {
+  room: Lobby;
+  match?: Match;
+  session?: TableSession;
+  back = 0;
+  constructor(net: FakeNet, i: number) {
+    const name = 'Player ' + i;
+    this.room = new Lobby('FRIEND', !i, { name, look: i }, {
+      members: () => this.match?.members(),
+      start: () => { throw new Error('The island started'); },
+      closed: () => { this.session = undefined; },
+      gate: (peer, data) => {
+        if (!this.room.hosting && invited(data)) this.open().join(data);
+        else this.match?.receive(peer, data);
+      },
+    }, net.join(name), 'key-' + i);
+  }
+  open(): Match {
+    return this.match = new Match(this.room, (s) => this.session = s, () => {
+      this.back++;
+      this.match = this.session = undefined;
+    });
+  }
+  tick(): void {
+    if (!this.match?.ready() || !this.session) return;
+    this.session.tick({ ...idleInput(), mx: this.room.hosting ? 0 : 1 });
+    this.session.frame(1);
+    this.session.take();
+  }
+}
+
+it.each([2, 8])('plays five nights with %i friends, then starts again in the same room', (n) => {
+  const net = new FakeNet({ delay: 10 });
+  const friends = Array.from({ length: n }, (_, i) => new Friend(net, i));
+  const [host] = friends;
+  const step = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) {
+      for (const f of friends) f.tick();
+      vi.advanceTimersByTime(17);
+    }
+  };
+  step(90);
+  expect(host.room.who).toHaveLength(n);
+  host.open().start();
+  step(20);
+  const w = host.session!.world;
+  expect(w.phase).toBe('day');
+  for (const f of friends) {
+    expect(f.session!.world.players[f.session!.me].name).toBe(f.room.who[f.room.me].name);
+  }
+  const guest = friends.at(-1)!;
+  const seat = guest.session!.me;
+  const x = w.players[seat].x;
+  if (n > 2) {
+    const [left] = friends.splice(1, 1);
+    left.room.close();
+    step(30);
+    expect(w.players.filter((p) => p.here)).toHaveLength(n - 1);
+    expect(guest.session!.me).toBe(seat);
+  }
+  step(12);
+  expect(w.players[seat].x).not.toBe(x);
+  for (let day = 1; day <= DAYS; day++) {
+    expect(w.day).toBe(day);
+    w.until = w.clock;
+    step(3);
+    if (w.dragging) w.until = w.clock;
+    step(9);
+    for (const f of friends) {
+      expect(f.session!.world.phase).toBe(day === DAYS ? 'over' : 'night');
+      if (day !== DAYS) f.session!.act({ k: 'ready' });
+    }
+    step(6);
+  }
+  step(730);
+  for (const f of friends) expect(f.back).toBe(1);
+  host.open().start();
+  step(20);
+  for (const f of friends) expect(f.session!.world.day).toBe(1);
+  host.match!.end();
+  step(3);
+  for (const f of friends) { expect(f.back).toBe(2); f.room.close(); }
+});

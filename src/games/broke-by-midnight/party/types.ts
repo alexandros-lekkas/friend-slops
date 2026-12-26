@@ -1,0 +1,25 @@
+/** What the party code needs to know about a game. Nothing in this folder may import from outside it. */
+export interface Input { mx: number; mz: number; yaw: number; pitch: number; jump: boolean; sprint: boolean }
+export const idleInput = (yaw = 0): Input => ({ mx: 0, mz: 0, yaw, pitch: 0, jump: false, sprint: false });
+export interface Body { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number }
+export interface Person extends Body { id: number; here: boolean; /** Seated somewhere, or -1. */ at: number; /** On the floor until this moment. */ down: number }
+export interface PartyWorld { clock: number; players: Person[] }
+
+/** The rules, run by the host only. */
+export interface Sim<W extends PartyWorld, A, E> {
+  world: W;
+  events: E[];
+  join(name: string, look: number): number;
+  back(id: number): boolean;
+  leave(id: number): void;
+  drive(id: number, input: Input): void;
+  act(id: number, a: A): void;
+  step(): void;
+}
+export interface Rules<W extends PartyWorld, A, E> {
+  /** Reject malformed network acts before handing them to the simulation. */
+  valid?(act: A): boolean;
+  create(world?: W): Sim<W, A, E>;
+  /** Moves my own body at once, before the host has answered. Must do what the host does. */
+  predict(body: Body, me: W['players'][number], input: Input, clock: number, world: W): void;
+}

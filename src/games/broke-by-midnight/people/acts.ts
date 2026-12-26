@@ -1,0 +1,116 @@
+/** Things people do once: a shove, a throw, a bet, being glad or sorry. `t` is seconds since it began, `lead` the hand they use. */
+import { clapping, GLAD, SORRY } from './luck';
+import type { Manner } from './manners';
+import type { Posing } from './posing';
+import { beat, C, step, swell } from './row';
+
+const { PI, sin } = Math;
+
+export type Act = 'shove' | 'throw' | 'roll' | 'bet' | 'cheer' | 'win' | 'sulk' | 'shrug' | 'clap' | 'hit';
+export interface Doing { t: number; seated: boolean; lead: number; own: number; /** Hands have something to lie on. */ table: boolean; manner: Manner }
+
+/** Seconds each of them takes. */
+export const LASTS: Record<Act, number> = { shove: 0.62, throw: 0.85, roll: 0.95, bet: 0.85, cheer: 1.6, win: 2.8, sulk: 2.85, shrug: 1.15, clap: 2.25, hit: 0.5 };
+
+/** Seconds, then hips ahead and pitch, chest pitch and yaw, and the wrist: out, up from the neck, ahead. For the right hand. */
+const THROW = [
+  [0, 0, 0, 0, -0.2, 0.26, -0.2, 0.05],
+  [0.09, -0.08, -0.12, -0.18, -0.85, 0.34, 0.2, -0.2],
+  [0.16, 0.03, 0.02, 0.02, -0.1, 0.24, 0.24, 0.2],
+  [0.21, 0.1, 0.14, 0.16, 0.5, 0.08, 0, 0.46],
+  [0.33, 0.11, 0.2, 0.26, 0.68, -0.12, -0.42, 0.34],
+  [0.6, 0.05, 0.08, 0.12, 0.3, 0.02, -0.5, 0.22],
+  [0.85, 0, 0, 0, 0, 0.24, -0.56, 0.06],
+];
+/** The same for dice: a shaken fist, then out low over the table. */
+const ROLL = [
+  [0, 0, 0, 0, 0, 0.2, -0.3, 0.26],
+  [0.36, -0.02, -0.02, -0.03, -0.35, 0.3, -0.24, 0.12],
+  [0.5, 0.06, 0.1, 0.12, 0.25, 0.1, -0.3, 0.44],
+  [0.66, 0.05, 0.1, 0.1, 0.3, 0.06, -0.26, 0.42],
+  [0.95, 0, 0, 0, 0, 0.2, -0.4, 0.26],
+];
+
+/** Where the feet go for it: ahead, left then right. */
+export function stance(act: Act | undefined, d: Doing, stand: number[], size: number): void {
+  stand[0] = stand[1] = 0;
+  if (d.seated || !act) return;
+  const lead = act === 'shove' && d.t < 0.36 ? 0.22 : (act === 'throw' && d.t < 0.6) ? 0.2 : 0;
+  if (!lead) return;
+  stand[1 - d.lead] = lead * size;
+  stand[d.lead] = -0.1 * size;
+}
+
+export const ACTS: Record<Act, (b: Posing, d: Doing) => void> = {
+  // Both palms, and the weight behind them. It has already landed when others see it, so there is no swing back.
+  shove(b, { t }) {
+    const k = step(0, 0.06, t) * (1 - step(0.2, 0.6, t)), { size, f } = b;
+    b.add(C.hz, 0.11 * size * k); b.add(C.hy, -0.045 * size * k); b.add(C.hp, 0.2 * k); b.add(C.cp, 0.14 * k); b.to(C.np, 0.05, k);
+    for (const s of [0, 1]) {
+      b.hand(s, (s ? -1 : 1) * 0.15 * size, f.shoulder[1] + 0.09 * size, 0.47 * size, k);
+      b.lay(s, k, -1.25, 0.12);
+      b.grip(s, 0.05, k); b.elbow(s, 0.9, k);
+    }
+  },
+  throw: (b, d) => sling(b, d, THROW, 1),
+  roll(b, d) {
+    sling(b, d, ROLL, 1);
+    const shake = swell(d.t, 0.02, 0.08, 0.28, 0.36) * 0.045 * b.size * sin(d.t * 52);
+    if (b.phase) b.w[C.wrist + d.lead * 3 + 1] += shake;
+    b.grip(d.lead, 1.35, 1 - step(0.42, 0.5, d.t));
+  },
+  // Chips go out over the edge and stay there.
+  bet(b, { t, lead, seated, table }) {
+    // Gathered in, pushed out with the shoulder behind it, let go, and back a little too far.
+    const { size, w } = b, side = lead ? -1 : 1, load = swell(t, 0, 0.12, 0.14, 0.26), k = swell(t, 0.12, 0.3, 0.44, 0.85);
+    b.add(C.hp, -0.05 * load + 0.17 * k); b.add(C.cp, -0.05 * load + 0.17 * k); b.add(C.cw, side * (0.14 * load - 0.3 * k)); b.add(C.np, 0.1 * k);
+    if (!b.phase) return;
+    const [out, up, on] = table ? [0.1, 0.05, 0.22] : [0.1, seated ? 0.22 : 0.3, 0.36];
+    const h = C.wrist + lead * 3;
+    b.hand(lead, side * 0.14 * size, w[h + 1] + 0.07 * size, w[h + 2] - 0.09 * size, load);
+    b.hand(lead, side * out * size, w[h + 1] + (up + 0.07 * sin(PI * step(0.1, 0.55, t))) * size, w[h + 2] + on * size, k);
+    b.lay(lead, k, 0.15 - 0.35 * step(0.34, 0.44, t), 0.1);
+    b.grip(lead, 0.95 - 0.85 * step(0.32, 0.4, t), Math.max(load, k));
+  },
+  // Somebody who does not show much: a fist comes down twice, and that is it.
+  cheer(b, { t, lead, own, seated }) {
+    const k = swell(t, 0, 0.16, 1.05, 1.5), { size, f } = b, side = lead ? -1 : 1;
+    const pump = 0.5 + 0.5 * Math.cos(t * 2 * PI / 0.44);
+    b.add(C.cp, (-0.08 + 0.1 * (1 - pump)) * k); b.add(C.np, (-0.1 + 0.16 * (1 - pump)) * k); b.add(C.hp, 0.03 * k);
+    b.add(C.cw, -side * 0.14 * k);
+    if (!seated) b.add(C.hy, -0.03 * size * (1 - pump) * k);
+    b.hand(lead, side * (0.25 + 0.02 * own) * size, f.neck - (0.12 + 0.2 * (1 - pump)) * size, (0.2 + 0.06 * pump) * size, k);
+    b.grip(lead, 1.45, k); b.elbow(lead, 0.45, k);
+  },
+  win: (b, d) => GLAD[d.manner.glad](b, d),
+  sulk: (b, d) => SORRY[d.manner.sorry](b, d),
+  clap: clapping,
+  // Small losses are not worth a word: palms up, head to one side.
+  shrug(b, { t, table, own }) {
+    const k = swell(t, 0.05, 0.26, 0.62, 1.05), { size, f, w } = b;
+    b.add(C.nw, 0.2 * swell(t, 0, 0.15, 0.6, 0.95) * sin(t * 13)); b.add(C.nr, (own > 0.5 ? 0.16 : -0.16) * k); b.add(C.cp, -0.05 * k);
+    if (b.phase) for (const s of [0, 1]) {
+      const h = C.wrist + s * 3, side = s ? -1 : 1;
+      if (table) b.hand(s, w[h] + side * 0.1 * size, w[h + 1] + 0.1 * size, w[h + 2] - 0.05 * size, k);
+      else b.hand(s, side * 0.37 * size, f.waist + 0.2 * size, 0.19 * size, k);
+      b.lay(s, k, -0.15, -0.75, 2.5); b.grip(s, 0.15, k); b.elbow(s, 0.25, k);
+    }
+  },
+  hit(b, { t }) {
+    const k = swell(t, 0, 0.05, 0.1, 0.5);
+    b.add(C.cp, -0.24 * k); b.add(C.np, -0.3 * k); b.add(C.hz, -0.05 * b.size * k);
+  },
+};
+
+function sling(b: Posing, { t, lead, seated }: Doing, line: number[][], k: number): void {
+  const side = lead ? 1 : -1, { size, f } = b;
+  const at = (n: number) => beat(line, t, n);
+  const on = k * (1 - step(line[line.length - 1][0] - 0.3, line[line.length - 1][0], t));
+  if (!seated) { b.add(C.hz, at(1) * size * on); b.add(C.hy, -0.03 * size * on); }
+  b.add(C.hp, at(2) * on); b.add(C.cp, at(3) * on); b.add(C.cw, side * at(4) * 0.7 * on); b.add(C.hw, side * at(4) * (seated ? 0.05 : 0.3) * on);
+  b.hand(lead, -side * at(5) * size, f.neck + at(6) * size, at(7) * size, on);
+  b.elbow(lead, 1.1, on);
+  // The other arm goes against it.
+  b.hand(1 - lead, side * (0.3 - 0.12 * at(4)) * size, f.neck - (0.34 + 0.15 * at(4)) * size, (0.2 - 0.3 * at(4)) * size, seated ? 0 : on * 0.8);
+  b.grip(lead, 0.95 - 0.8 * step(0.14, 0.2, t), on);
+}

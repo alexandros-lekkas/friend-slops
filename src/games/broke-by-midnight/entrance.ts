@@ -1,0 +1,289 @@
+import { PLAIN } from '../../render/quality';
+import { settings } from '../../settings';
+import type { Lobby } from '../../net/lobby';
+import type { GateGame } from '../gate';
+import { Sound } from './audio';
+import { invited, Match, type TableSession } from './match';
+import { money } from './money';
+import { Controls } from './party/input';
+import { idleInput } from './party/types';
+import { View } from './render/view';
+import { hall, screen } from './screen';
+import { PLACES } from './sim/room';
+import { standings, type Act } from './sim/world';
+import { $, button, el, icon } from './ui/dom';
+import { Hud } from './ui/hud';
+import { WORDMARK } from './ui/icons';
+import style from './entrance.css?inline';
+import play from './ui/play.html?raw';
+
+interface Library {
+  room(): Lobby | undefined;
+  outside(): void;
+  finish(): void;
+  leave(): void;
+  invite(): void;
+  settings(): void;
+  tuning(): boolean;
+  mic(): void;
+  speaking(): boolean;
+  talking(): Set<number>;
+  test: boolean;
+}
+
+/** One table at the door. A second visit uses the same scenery and canvas. */
+export class Casino implements GateGame<TableSession> {
+  readonly view: View;
+  readonly controls: Controls;
+  private hud: Hud;
+  private audio?: Sound;
+  private walked = 0;
+  private wasBusy = false;
+  private board = '';
+  private lastVoice?: boolean;
+  match?: Match;
+  current?: TableSession;
+
+  constructor(private app: Library) {
+    screen.innerHTML = `<style>${style}</style><canvas id="view"></canvas><div id="shade"></div>
+      <section id="door"><div id="title">${WORDMARK}</div>
+        <button class="btn" id="back">Plaza</button><div id="front"></div>
+      </section>${play}
+      <div id="pause" hidden><div id="actions"></div></div>`;
+    document.body.append(hall);
+    const canvas = $('view') as HTMLCanvasElement;
+    this.view = new View(canvas, PLAIN);
+    this.controls = new Controls(canvas, $('stick'));
+    const controls = this.controls;
+    hall.classList.toggle('touch', controls.touch);
+    controls.owns = () => !!this.current && this.visible && !this.paused && !this.intermission && (controls.active || this.seated);
+    controls.onLock = (on) => { if (!on && this.current && !this.busy && !this.paused) this.pause(); };
+    controls.onKey = (code) => this.key(code);
+    this.hud = new Hud((a) => this.act(a), () => this.audio, controls.touch, app.invite);
+    this.hud.panels.onLeave = () => this.act({ k: 'leave' });
+    $('back').onclick = app.outside;
+    $('talk').onclick = app.mic;
+    $('t-menu').onclick = () => this.pause();
+    $('t-menu').append(icon('menu'));
+    $('t-throw').append(icon('shoe'));
+    $('t-shove').append(icon('shove'));
+    for (const [id, key] of [['t-use', 'KeyE'], ['t-shove', 'Click'], ['t-throw', 'KeyF']]) {
+      $(id).onpointerdown = (e) => { e.preventDefault(); this.key(key); };
+    }
+    canvas.addEventListener('pointerdown', () => {
+      if (this.current && !this.busy && !this.paused && !controls.active) void controls.lock();
+    });
+    addEventListener('keydown', (e) => {
+      if (!this.visible || e.repeat || app.tuning()) return;
+      if (e.code === 'Escape') {
+        if (!this.match) app.outside();
+        else if (this.paused) this.resume();
+        else if (!this.intermission) this.pause();
+      }
+      if (!controls.owns() || !this.seated) return;
+      if (e.code === 'Tab') this.hud.panels.tab(e.shiftKey);
+      if (e.code === 'Enter') { e.preventDefault(); this.hud.panels.press(); }
+    });
+    hall.addEventListener('pointerdown', () => this.wake(), true);
+  }
+
+  get visible(): boolean { return !hall.hidden; }
+  get paused(): boolean { return !$('pause').hidden || this.app.tuning(); }
+  private get seated(): boolean { return (this.current?.world.players[this.current.me]?.at ?? -1) >= 0; }
+  private get intermission(): boolean { return this.current?.world.phase === 'night' || this.current?.world.phase === 'over'; }
+  private get busy(): boolean { return this.seated || this.intermission; }
+
+  sound(effects: number, music: number): void {
+    if (!this.audio) return;
+    this.audio.volume = effects;
+    this.audio.music = music;
+    this.audio.muted = !this.visible;
+  }
+  private wake(): void {
+    this.audio ??= new Sound();
+    this.sound(settings.sounds, settings.music);
+    if (this.audio.ctx.state === 'suspended') void this.audio.ctx.resume();
+  }
+
+  private pause(): void {
+    if (!this.match || this.intermission) return;
+    $('pause').hidden = false;
+    this.controls.unlock();
+    $('actions').replaceChildren(
+      button('Resume', 'btn main', () => this.resume()),
+      button('Settings', 'btn', this.app.settings),
+      this.app.room()?.hosting ? button('End game', 'btn', () => this.end()) : button('Leave room', 'btn', this.app.leave),
+    );
+  }
+  private resume(): void {
+    $('pause').hidden = true;
+    if (!this.busy) void this.controls.lock();
+  }
+  hide(): void {
+    hall.hidden = true;
+    this.current = this.match = undefined;
+    this.controls.forced = false;
+    this.controls.unlock();
+    this.board = '';
+    this.wasBusy = false;
+    $('pause').hidden = $('hud').hidden = $('panel').hidden = true;
+    if (this.audio) { this.audio.muted = true; void this.audio.ctx.suspend(); }
+  }
+  private act(a: Act): void { this.audio?.click(); this.current?.act(a); }
+  start(room: Lobby): void {
+    if (this.match || !room.hosting || room.who.length < 1) return;
+    this.wake();
+    void this.controls.lock();
+    this.match = this.make(room);
+    this.match.start();
+  }
+  private make(room: Lobby): Match {
+    return new Match(room, (s) => this.session(s), () => {
+      this.hide();
+      this.app.finish();
+    });
+  }
+  receive(room: Lobby, peer: string, message: unknown): void {
+    if (invited(message) && !room.hosting && !this.match) {
+      this.match = this.make(room);
+      this.match.join(message);
+    } else this.match?.receive(peer, message);
+  }
+  session(next: TableSession): void {
+    this.current = next;
+    this.controls.forced = this.app.test && !this.controls.touch;
+    this.controls.yaw = Math.PI;
+    this.controls.pitch = 0;
+    this.hud.reset();
+    this.board = '';
+    this.walked = 0;
+    if (this.controls.touch) void this.controls.lock();
+  }
+  end(): void { this.match?.end(); }
+
+  /** The free seat nearest me, roughly where I look. */
+  private reach(): number {
+    const session = this.current;
+    if (!session || this.seated) return -1;
+    const me = session.poses[session.me];
+    if (!me) return -1;
+    let best = -1, score = 2.1;
+    PLACES.forEach((place, s) => place.seats.forEach((seat, i) => {
+      if (session.world.players.some((p) => p.here && p.at === s && p.seat === i)) return;
+      const dx = place.x - me.x, dz = place.z - me.z;
+      const facing = (dx * Math.sin(me.yaw) + dz * Math.cos(me.yaw)) / (Math.hypot(dx, dz) || 1);
+      if (facing < 0.45) return;
+      const value = Math.hypot(seat.x - me.x, seat.z - me.z) + (1 - facing) * 0.7;
+      if (value < score) [best, score] = [s, value];
+    }));
+    return best;
+  }
+  private key(code: string): void {
+    if (!this.current || this.paused || this.intermission) return;
+    if (code === 'KeyE') {
+      const s = this.reach();
+      if (this.seated) this.act({ k: 'leave' });
+      else if (s >= 0) this.act({ k: 'sit', s });
+    }
+    if (code === 'Click' && !this.seated) this.act({ k: 'shove' });
+    if ((code === 'KeyF' || code === 'RightClick') && !this.seated) this.act({ k: 'throw' });
+    if (code === 'Space' && this.seated) this.hud.panels.press();
+    if (code === 'KeyI') this.app.invite();
+  }
+
+  tick(): void {
+    const s = this.current;
+    if (!s || !this.match?.ready()) return;
+    const me = s.world.players[s.me];
+    s.tick(me.at >= 0 ? idleInput(PLACES[me.at].seats[me.seat].yaw) : this.paused || this.intermission ? idleInput(this.controls.yaw) : this.controls.read());
+    if (document.hidden) s.take();
+  }
+
+  /** At the rail before the start, and on the podium after each night. */
+  lobby(dt: number, _seconds: number): void {
+    const room = this.app.room();
+    if (!room) return;
+    hall.hidden = false;
+    const s = this.current, w = s?.world;
+    const over = w?.phase === 'over', night = w?.phase === 'night';
+    const ranks = w && (night || over) ? standings(w).filter((a) => a.p >= 0) : [];
+    const crew = ranks.length ? ranks.map((a, i) => ({ id: a.p, look: a.look, crown: !i && a.worth !== ranks[1]?.worth })) : room.who.map(({ look }, id) => ({ id, look }));
+    const key = JSON.stringify([room.hosting, room.who.length, w?.phase, w?.day, ranks, s && w?.players[s.me]?.ready, !!this.match]);
+    if (key !== this.board) {
+      this.board = key;
+      $('door').hidden = false;
+      $('back').hidden = !!this.match;
+      $('title').hidden = night || over;
+      const front = $('front');
+      front.replaceChildren();
+      if (night || over) {
+        $('pause').hidden = true;
+        front.append(el('strong', '', over ? 'Midnight' : `Night ${w!.day}`));
+        const list = el('ol');
+        for (const r of ranks) {
+          const row = el('li', r.p === s!.me ? 'me' : '');
+          row.append(el('span', '', r.name), el('b', '', money(r.worth)));
+          list.append(row);
+        }
+        front.append(list);
+        if (night) {
+          const ready = !!w!.players[s!.me].ready;
+          const go = button(ready ? 'Ready' : 'Next night', 'btn', () => this.act({ k: 'ready' }));
+          go.disabled = ready;
+          front.append(go);
+        } else if (room.hosting) front.append(button('Plaza', 'btn', () => this.end()));
+      } else if (this.match) front.append(el('strong', '', 'Waiting for friends…'));
+      else {
+        front.append(button(`Invite · ${room.code}`, 'btn', this.app.invite));
+        if (room.hosting) front.append(button('Start', 'btn main', () => this.start(room)));
+        else front.append(el('strong', '', `Waiting for ${room.who[0]?.name ?? 'host'}`));
+      }
+    }
+    this.view.frame(dt, s, new Set(), 0, 0, { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, podium: !!ranks.length });
+    this.audio?.frame(undefined);
+  }
+
+  frame(dt: number, now: number): void {
+    hall.hidden = false;
+    const s = this.current;
+    if (!s || s.world.phase === 'lobby') return this.lobby(dt, now / 1000);
+    if (!this.audio) this.wake();
+    s.frame(1);
+    const { world: w, me, poses } = s, controls = this.controls;
+    for (const e of s.take()) {
+      this.view.event(e, w, poses, me);
+      this.audio?.event(e, w, poses, me);
+      this.hud.event(e, w, me);
+      if (e.k === 'morning') { controls.yaw = Math.PI; controls.pitch = 0; }
+    }
+    const busy = this.busy;
+    if (busy !== this.wasBusy) {
+      this.wasBusy = busy;
+      if (busy) controls.unlock();
+      else if (!this.paused) { controls.yaw = poses[me].yaw; controls.pitch = 0; void controls.lock(); }
+    }
+    $('hud').hidden = this.intermission;
+    if (this.intermission) return this.lobby(dt, now / 1000);
+    $('door').hidden = true;
+    if (!controls.active && !busy && !this.paused) this.pause();
+    const talking = this.app.talking(), seat = this.reach();
+    this.hud.frame(s, seat >= 0 ? (controls.touch ? '' : 'E  ') + PLACES[seat].name : '', dt, talking);
+    hall.classList.toggle('seated', this.seated);
+    $('cue-walk').hidden = controls.walked || this.seated;
+    $('cue-look').hidden = controls.looked || this.seated;
+    if (this.lastVoice !== this.app.speaking()) {
+      this.lastVoice = this.app.speaking();
+      $('talk').replaceChildren(icon(this.lastVoice ? 'mic' : 'micOff'));
+      $('talk').setAttribute('aria-pressed', String(this.lastVoice));
+    }
+    $('talk').classList.toggle('loud', talking.has(me));
+    $('t-use').classList.toggle('on', seat >= 0);
+    const mine = poses[me];
+    if (mine && !this.seated && mine.y < 0.05) {
+      this.walked += Math.hypot(mine.vx, mine.vz) * dt;
+      if (this.walked > 1.35) { this.walked = 0; this.audio?.step(1); }
+    }
+    this.audio?.frame(w, mine);
+    this.view.frame(dt, s, talking, controls.yaw, controls.pitch);
+  }
+}
