@@ -46,6 +46,8 @@ export class FakeNet {
   private met = new Map<string, number>();
   /** Pairs whose networks do not let them connect, as `a>b`. The first one is told. */
   refused = new Set<string>();
+  /** A page that dies: the others hear of it only after this many ms, as a dead WebRTC line. */
+  leaveWait = 0;
 
   constructor(weather: Weather = {}, seed = 1) {
     this.weather = weather;
@@ -126,7 +128,7 @@ export class FakeNet {
       },
       close: () => {
         room.delete(id);
-        setTimeout(() => { if (!room.has(id)) for (const other of room.values()) other.left(id); }, (this.weather.delay ?? 1) + 5);
+        setTimeout(() => { if (!room.has(id)) for (const other of room.values()) other.left(id); }, this.leaveWait || (this.weather.delay ?? 1) + 5);
       },
     };
   };
