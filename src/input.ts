@@ -315,13 +315,10 @@ export class Controls extends Steering {
     input.pitch = this.pitch + (this.first ? 0 : this.lead.pitch);
     this.pushes = false;
     if (this.active) {
-      const { mx, mz, sprint } = this.direction(this.fingers?.stick);
-      this.pushes = !!(mx || mz);
-      input.mx = mx;
-      input.mz = mz;
-      input.sprint = sprint;
+      Object.assign(input, this.direction(this.fingers?.stick));
+      this.pushes = !!(input.mx || input.mz);
       // A tap can start and end between two reads.
-      input.jump = !this.twice && (on('Space') || tapped('Space'));
+      input.jump = !this.twice && (input.jump || tapped('Space'));
       input.use = on('KeyE');
       input.tapUse = tapped('KeyE');
       input.feed = tapped('KeyF');

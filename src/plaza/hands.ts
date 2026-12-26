@@ -75,8 +75,8 @@ export class Hands extends Steering {
   read(dt: number, time: number): Push {
     if (!this.on) this.let();
     const follow = time - this.turned > 0.8 && !this.look ? dt * 1.5 : 0;
-    const { mx: x, mz: z, sprint: run } = this.direction(this.thumb.stick, follow);
-    const jump = this.leaps || this.down.has('Space') || this.down.has('PadA') || this.down.has('Jump');
+    const { mx: x, mz: z, sprint: run, jump: held } = this.direction(this.thumb.stick, follow);
+    const jump = this.leaps || held;
     this.leaps = false;
     return { x, z, run, jump };
   }

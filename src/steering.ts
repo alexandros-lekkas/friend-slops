@@ -58,6 +58,7 @@ export class Steering {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     return {
       mx: (s * ahead - c * side) / size, mz: (c * ahead + s * side) / size,
+      jump: this.down.has('Space') || this.down.has('PadA') || this.down.has('Jump'),
       sprint: this.down.has('ShiftLeft') || this.down.has('ShiftRight') || this.padRun || stick.run,
     };
   }
