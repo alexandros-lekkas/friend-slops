@@ -2,7 +2,7 @@
 import { beforeAll, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Player, World } from '../src/sim/game';
-import './measure';
+import { bodyOf } from './measure';
 import { sameLuck } from './play';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
@@ -15,7 +15,7 @@ const { Motion } = await import('../src/render/motion');
 const DT = 1 / 60;
 beforeAll(async () => {
   Motion.ground = () => 0;
-  for (const k of ['0', '7']) makeBody(k as '0');
+  for (const k of ['0', '7']) makeBody(bodyOf(k));
   await thingsReady;
   while (!bodiesReady()) await new Promise((r) => setTimeout(r, 5));
 });
@@ -27,7 +27,7 @@ function picks(who: string, far: number, angle: number, speed: number, slow = 0,
     grounded: true, pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern: true,
   } as unknown as Player;
   const world = { players: [p], props: [], items: [], sounds: [], out: 0 } as unknown as World;
-  const person = new Person(makeBody(who as '0'), false);
+  const person = new Person(makeBody(bodyOf(who)), false);
   const inner = person as unknown as { palm(s: number, out: THREE.Vector3): THREE.Vector3; girth: { fist: number } };
   const thing = makeItem(kind);
   const box = new THREE.Box3().setFromObject(thing);

@@ -1,7 +1,7 @@
 /** Films every emote on its own, in the light of the game. Driven by tools/emotes.mjs. */
 import * as THREE from 'three';
 import { makeLantern } from '../src/render/models';
-import { Person, bodiesReady, makeBody } from '../src/render/person';
+import { Person, bodiesReady, lookKey, makeBody } from '../src/render/person';
 import type { Player } from '../src/sim/game';
 import { night } from './studio';
 
@@ -36,7 +36,7 @@ Object.assign(window, {
     const killer = Number.isNaN(Number(who));
     let person = people.get(who);
     if (!person) {
-      people.set(who, (person = new Person(makeBody(who), killer)));
+      people.set(who, (person = new Person(makeBody(killer ? who : lookKey({ role: 'survivor', look: Number(who) }, 'clown')), killer)));
       scene.add(person.root);
     }
     while (!bodiesReady()) await new Promise((done) => setTimeout(done, 30));

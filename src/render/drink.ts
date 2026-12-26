@@ -53,8 +53,8 @@ const make = (): THREE.Object3D => {
 /** How far the can is at the mouth, 0 to 1. */
 const sips = (since: number) => min(1, since / 0.22) * (1 - min(1, max(0, (since - GULP) / 0.25)));
 const mixed = (a: readonly number[], b: readonly number[], k: number): [number, number, number] => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-/** The mouth, from the neck. The Captain's head is bigger, and his beard is in the way below it. */
-const mouth = (p: { look: number }): V => (p.look % 8 === 7 ? [0.05, 0.27, 0.235] : [0.05, 0.17, 0.215]);
+/** The mouth, from the neck. All heads are alike, but a full beard is in the way. */
+const mouth = (p: { look: number }): V => (p.look % 8 === 5 ? [0.05, 0.17, 0.25] : [0.05, 0.17, 0.215]);
 
 holds('drink', {
   // At the mouth, and then low before the hip, where the arm swings a little as they run.

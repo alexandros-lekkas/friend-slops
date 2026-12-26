@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { makeLantern } from '../src/render/models';
-import { Person, bodiesReady, makeBody } from '../src/render/person';
+import { Person, bodiesReady, lookKey, makeBody } from '../src/render/person';
 import type { Player, World } from '../src/sim/game';
 import { night } from './studio';
 
@@ -25,7 +25,7 @@ export interface Sheet { who: string[]; emote: number; times: number[]; secs: nu
 const body = (key: string): Person => {
   let one = people.get(key);
   if (!one) {
-    people.set(key, (one = new Person(makeBody(key), key.length > 1)));
+    people.set(key, (one = new Person(makeBody(key.length > 1 ? key : lookKey({ role: 'survivor', look: Number(key) }, 'clown')), key.length > 1)));
     scene.add(one.root);
   }
   return one;

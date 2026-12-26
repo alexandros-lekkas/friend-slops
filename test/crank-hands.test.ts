@@ -5,7 +5,7 @@ import type { Player, World } from '../src/sim/game';
 import { LOCKS, buildIsland, landHeight, pushOut, sizeFor, withLock } from '../src/sim/island';
 import { PROJECTOR, fromHouse } from '../src/sim/vaulthouse';
 import { projectorAt, touchFor } from '../src/sim/vaults';
-import { bodies } from './measure';
+import { bodies, bodyOf } from './measure';
 import { sameLuck } from './play';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
@@ -17,7 +17,7 @@ const DT = 1 / 60;
 // Usual, long arms, child-sized, big.
 const WHO = [0, 1, 6, 7];
 beforeAll(async () => {
-  for (const k of WHO) makeBody(String(k));
+  for (const k of WHO) makeBody(bodyOf(String(k)));
   await bodies();
   while (!bodiesReady()) await new Promise((r) => setTimeout(r, 5));
   buildIsland(withLock(7, 'slides'), sizeFor(5));
@@ -40,7 +40,7 @@ function friend(id: number, look: number, x: number, z: number, lantern: boolean
 /** `secs` seconds of them; the crank turns after the people are drawn, as in view.ts. */
 function play(players: Player[], secs: number, each: (persons: InstanceType<typeof Person>[], t: number) => void) {
   const world = { players, items: [], props: [], vaults: [{ lit: 0, dead: 0, off: [], got: 0, answer: [0, 1, 2] }], phase: 'play', time: 9, killerWait: 0, engine: 0, sailing: 0 } as unknown as World;
-  const persons = players.map((p) => { const q = new Person(makeBody(String(p.look)), false); q.fit(); return q; });
+  const persons = players.map((p) => { const q = new Person(makeBody(bodyOf(String(p.look))), false); q.fit(); return q; });
   for (let t = 0; t < secs; t += DT) {
     for (const p of players) if (p.hold > 0) p.hold += DT;
     persons.forEach((q, i) => q.update(players[i], DT, t, { scared: 0, world }));
@@ -81,7 +81,7 @@ it('has a handle for each of two friends, and the desk for a third', () => {
 
 /** The furthest from the rules' place in `secs` seconds. */
 const off = (p: Player, world: World, secs = 2) => {
-  const q = new Person(makeBody(String(p.look)), false);
+  const q = new Person(makeBody(bodyOf(String(p.look))), false);
   let far = 0;
   q.fit();
   for (let t = 0; t < secs; t += DT) {

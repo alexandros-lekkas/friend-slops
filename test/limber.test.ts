@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { beforeAll, expect, it, vi } from 'vitest';
 import { Emote } from '../src/sim/emotes';
 import type { KillerLook, Player } from '../src/sim/game';
-import { bodies } from './measure';
+import { bodies, bodyOf } from './measure';
 import { sameLuck } from './play';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
@@ -13,7 +13,7 @@ const { Motion } = await import('../src/render/motion');
 const { fetched } = await import('../src/render/signs');
 
 beforeAll(async () => {
-  for (const look of '01234567') makeBody(look);
+  for (const look of '01234567') makeBody(bodyOf(look));
   await bodies();
   await vi.waitFor(() => expect(fetched()).toBe(true));
   Motion.ground = (_x, _z, y) => y;

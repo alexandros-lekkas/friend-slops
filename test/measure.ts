@@ -26,8 +26,10 @@ g.fetch = async (url: string) => { const m = /\/((?:people|hands|things)\/[\w-]+
 const { Person, makeBody, bodiesReady } = await import('../src/render/person');
 const { BURSTS } = await import('../src/render/junkmoves');
 export const LOOKS: KillerLook[] = ['fisherman', 'clown', 'hermit', 'junkman'];
+/** Whom makeBody makes for a look or a killer in a match. */
+export const bodyOf = (who: string): string => (/^\d$/.test(who) ? `island${who}` : who);
 export async function bodies() {
-  for (const k of [...LOOKS, '0']) makeBody(k);
+  for (const k of [...LOOKS, 'island0']) makeBody(k);
   // Reading them takes as long as it takes.
   while (!bodiesReady()) await new Promise((r) => setTimeout(r, 5));
 }
@@ -192,7 +194,7 @@ export class Room {
     (this.host.game as unknown as { prowl: { slow: number } }).prowl.slow = 0;
     this.run(0.7, (id) => ({ yaw: id === this.k ? lane.yaw : lane.yaw + back, first: true }));
     const dt = TICK;
-    const draw = this.tabs.map((t) => ({ s: t.session!, k: new Person(makeBody(c.look), true), q: new Person(makeBody('0'), false) }));
+    const draw = this.tabs.map((t) => ({ s: t.session!, k: new Person(makeBody(c.look), true), q: new Person(makeBody('island0'), false) }));
     const trail: { x: number; z: number }[] = [];
     const seen = draw.map(() => ({ near: 9, at: 0, shown: 0 }));
     let clicked = -1, dist0 = 0, swings = k.swings, swung = false, far = 0, ahead = 0, t = 0, aim = lane.yaw;

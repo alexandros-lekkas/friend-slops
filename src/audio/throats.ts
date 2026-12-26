@@ -23,14 +23,14 @@ interface Voice {
   breaks?: boolean;
 }
 export const VOICES: Record<string, Voice> = {
-  0: { pitch: 158, size: 1.06, rough: 0.12, breath: 0.1, slow: 0.86, lively: 1.1 }, // Jogger: quick, short of breath
-  1: { pitch: 92, size: 0.86, rough: 0.3, breath: 0.05, slow: 1.2, lively: 0.75 }, // Bodybuilder: from the chest
-  2: { pitch: 325, size: 1.36, rough: 0.06, breath: 0.1, slow: 0.82, lively: 1.35 }, // Tiny tourist: a squeak
-  3: { pitch: 226, size: 1.17, rough: 0.05, breath: 0.05, slow: 1, lively: 1.05 }, // Lifeguard: clear, made to carry
-  4: { pitch: 121, size: 0.95, rough: 0.35, breath: 0.12, slow: 1.12, lively: 1.3 }, // Sunburnt dad: jolly
-  5: { pitch: 252, size: 1.12, rough: 0.55, breath: 0.09, slow: 1.18, lively: 1, shaky: 0.055 }, // Grandma: old and shaky
-  6: { pitch: 186, size: 1.12, rough: 0.16, breath: 0.12, slow: 0.95, lively: 1.15, breaks: true }, // Camper: his voice is breaking
-  7: { pitch: 104, size: 0.9, rough: 0.8, breath: 0.12, slow: 1.12, lively: 0.85 }, // Old fisher: hoarse
+  0: { pitch: 158, size: 1.06, rough: 0.12, breath: 0.1, slow: 0.86, lively: 1.1 }, // Curls: quick, short of breath
+  1: { pitch: 92, size: 0.86, rough: 0.3, breath: 0.05, slow: 1.2, lively: 0.75 }, // Moustache: from the chest
+  2: { pitch: 252, size: 1.12, rough: 0.55, breath: 0.09, slow: 1.18, lively: 1, shaky: 0.055 }, // Silver hair: old and shaky
+  3: { pitch: 226, size: 1.17, rough: 0.05, breath: 0.05, slow: 1, lively: 1.05 }, // Ponytail: clear, made to carry
+  4: { pitch: 104, size: 0.9, rough: 0.8, breath: 0.12, slow: 1.12, lively: 0.85 }, // Bald, in glasses: hoarse
+  5: { pitch: 121, size: 0.95, rough: 0.35, breath: 0.12, slow: 1.12, lively: 1.3 }, // Red beard: jolly
+  6: { pitch: 325, size: 1.36, rough: 0.06, breath: 0.1, slow: 0.82, lively: 1.35 }, // Black bob: a squeak
+  7: { pitch: 186, size: 1.12, rough: 0.16, breath: 0.12, slow: 0.95, lively: 1.15, breaks: true }, // Beads: a voice that breaks
   fisherman: { pitch: 61, size: 0.7, rough: 1, breath: 0.1, slow: 1.5, lively: 0.6 },
   clown: { pitch: 236, size: 0.98, rough: 0.35, breath: 0.12, slow: 1.05, lively: 2.1 },
   hermit: { pitch: 82, size: 0.78, rough: 0.9, breath: 0.26, slow: 1.35, lively: 0.7 },

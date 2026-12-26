@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import type { KillerLook } from '../sim/game';
 import { clothesOf } from './clothes';
-import { dress, filesOf } from './cast';
+import { PEOPLE, dress, filesOf, wearing } from './cast';
 import { outfitFor, type Mould } from './mould';
-import { KILLERS, LOOKS, type Outfit } from './outfits';
+import { KILLERS, type Outfit } from './outfits';
 import { shapes } from './shapes';
 import { heldBy } from './locks';
 import { LEVEL, quality } from './quality';
@@ -103,7 +103,7 @@ export const bodiesReady = () => waiting === 0;
  */
 export function sculptAhead(first: readonly string[] = []): void {
   const now = first.map((key) => makeBody(key));
-  const keys = [...Array.from({ length: LOOKS }, (_, i) => String(i)), ...Object.keys(KILLERS)].filter((key) => !made.has(key));
+  const keys = [...PEOPLE.map((_, i) => wearing('island', i)), ...Object.keys(KILLERS)].filter((key) => !made.has(key));
   const next = () => {
     if (now.some((body) => !body.ready)) return void setTimeout(next, 100);
     const key = keys.shift();
@@ -113,4 +113,5 @@ export function sculptAhead(first: readonly string[] = []): void {
   };
   setTimeout(next, 300);
 }
-export const lookKey = (p: { role: string; look: number }, killer: KillerLook) => (p.role === 'killer' ? killer : String(((p.look % LOOKS) + LOOKS) % LOOKS));
+/** Who plays on the island, as makeBody wants them: people in their holiday clothes, or the killer. */
+export const lookKey = (p: { role: string; look: number }, killer: KillerLook) => (p.role === 'killer' ? killer : wearing('island', p.look));

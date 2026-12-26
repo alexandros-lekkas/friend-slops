@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import '../src/render/shade';
 import { makeLantern } from '../src/render/models';
-import { Person, bodiesReady, makeBody } from '../src/render/person';
+import { Person, bodiesReady, lookKey, makeBody } from '../src/render/person';
 import type { Player } from '../src/sim/game';
 
 const canvas = document.querySelector('canvas')!;
@@ -49,7 +49,7 @@ const FAR = 4000;
 
 Object.assign(window, {
   async shoot(who: number, yaw: number, at: number, speed: number): Promise<string> {
-    const person = new Person(makeBody(String(who)), false);
+    const person = new Person(makeBody(lookKey({ role: 'survivor', look: who }, 'clown')), false);
     scene.add(person.root);
     while (!bodiesReady() || !person.ready) await new Promise((done) => setTimeout(done, 30));
     const p = {

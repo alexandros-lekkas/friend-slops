@@ -1,6 +1,7 @@
 /**
- * Menu pictures of the people as they go about on the plaza: public/art/who-0.webp ... who-7.webp, 288 square on transparent ground.
- * Run after a change to src/render/cast.ts, with a dev server running: node tools/who.mjs [http://localhost:5173] [--out dir] [--wear plaza]
+ * Menu pictures of the people, 288 square on transparent ground: who-0.webp ... as they go about on the plaza, face-0.webp ... in their
+ * holiday clothes, for the island. Run after a change to src/render/cast.ts, with a dev server running:
+ *   node tools/who.mjs [http://localhost:5173] [--out public/art] [--wear island --name face]
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -21,9 +22,10 @@ await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 4
 await page.waitForTimeout(3000);
 await page.reload();
 await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 40000 });
+const name = opt('name', 'who');
 for (let n = 0; n < 8; n++) {
   const file = Buffer.from((await page.evaluate((key) => window.make(key), `${opt('wear', 'plaza')}${n}`)).split(',')[1], 'base64');
-  writeFileSync(join(out, `who-${n}.webp`), file);
-  console.log(`who-${n}.webp`, `${(file.length / 1024).toFixed(1)} KB`);
+  writeFileSync(join(out, `${name}-${n}.webp`), file);
+  console.log(`${name}-${n}.webp`, `${(file.length / 1024).toFixed(1)} KB`);
 }
 await browser.close();

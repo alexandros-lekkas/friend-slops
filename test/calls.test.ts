@@ -57,7 +57,7 @@ describe('calling out', () => {
   });
 
   it('sounds like different people', () => {
-    const [big, child] = ['1', '2'].map((who) => height(render(say('wave', who), 0, seeded(1))));
+    const [big, child] = ['1', '6'].map((who) => height(render(say('wave', who), 0, seeded(1))));
     expect(big).toBeLessThan(160);
     expect(child).toBeGreaterThan(300);
   });

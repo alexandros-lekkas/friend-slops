@@ -2,7 +2,7 @@
 import { beforeAll, expect, it, vi } from 'vitest';
 import type * as THREE from 'three';
 import { EMOTES } from '../src/sim/emotes';
-import { bodies } from './measure';
+import { bodies, bodyOf } from './measure';
 import { sameLuck } from './play';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
@@ -16,14 +16,14 @@ const PLACE = { turn: 0.4, out: (x: number, y: number, z: number, to: THREE.Vect
 
 beforeAll(async () => {
   await bodies();
-  ALL.forEach((k) => makeBody(k));
+  ALL.forEach((k) => makeBody(bodyOf(k)));
   for (let i = 0; !bodiesReady(); i++) if (i > 500) throw new Error('no bodies'); else await new Promise((r) => setTimeout(r, 20));
 });
 
 it('whatever somebody in the camp does, every bone stays somewhere', () => {
   const wrong: string[] = [];
   for (const key of ALL) for (const lantern of [true, false]) {
-    const a = new Actor(PLACE as never, key, [1, 0], 0, lantern, 3);
+    const a = new Actor(PLACE as never, bodyOf(key), [1, 0], 0, lantern, 3);
     const { bones } = a.person as unknown as { bones: THREE.Bone[] };
     let time = 0;
     EMOTES.forEach((name, n) => {

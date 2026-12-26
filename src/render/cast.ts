@@ -6,13 +6,13 @@
  * loaded. Clothes are baked with white skin and with the marks `MAIN` and `DEEP`, which take the colours of whoever wears them.
  */
 import {
-  ball, balls, combed, cuff, ease, edge, elbows, flesh, lock, lowWrap, on, puffs, RAISED, armRows, sewTrousers, shell, sleeve, topWrap, trainers, trousers,
+  ball, balls, band, buttons, collar, combed, cuff, ease, edge, elbows, flesh, lock, lowWrap, on, puffs, RAISED, armRows, sewTrousers, shell, sleeve, topWrap, trainers, trousers, vee, patch,
   tube, tucked, worn,
 } from './cardroom';
-import { rect, stitch, thread, type Brush, type Frame, type Outfit, type Part } from './dress';
+import { flower, leaf, palm, pineapple, rect, scatter, stitch, thread, type Brush, type Frame, type Outfit, type Part } from './dress';
 import type { Mould } from './mould';
-import { above, cut, egg, join, limb, melt, mirror, put, type Shape } from './sculpt';
-import { ear, eyesOn, folds, level, loft, onto, turned } from './tailor';
+import { above, below, cut, egg, grow, join, limb, melt, mirror, put, type Shape } from './sculpt';
+import { bareFoot, ear, eyesOn, feet, folds, level, loft, onto, sandals, turned } from './tailor';
 
 const { abs, atan2, cos, hypot, max } = Math;
 
@@ -177,7 +177,7 @@ const headOf = (skin: string): Part => ({ color: skin, stuff: 'skin', on: 'head'
 
 // --- What they wear --------------------------------------------------------------------------------------------
 
-export const WEARS = ['plaza'] as const;
+export const WEARS = ['plaza', 'island'] as const;
 export type Wear = (typeof WEARS)[number];
 interface Clothes { parts: Part[]; paint: (c: Brush, back: boolean) => void }
 /** Marks in baked clothes: the colour of whoever wears them, and a darker one. */
@@ -231,7 +231,83 @@ const plaza = ({ main, deep, trousers: low }: Tint): Clothes => {
     },
   };
 };
-const CLOTHES: Record<Wear, (t: Tint, who: number) => Clothes> = { plaza };
+
+/** What is printed on somebody's holiday shirt: it only needs painting, so each has their own. */
+const PRINTS: ((c: Brush, main: string, deep: string) => void)[] = [
+  (c, _main, deep) => scatter(c, 0.105, -0.5, 0.5, 0.55, 1.1, (i) => (i % 3 ? flower(c, 0.036, '#fff3dc', '#d8492f') : leaf(c, 0.05, deep)), 6),
+  (c, _main, deep) => scatter(c, 0.15, -0.5, 0.5, 0.55, 1.1, (i) => palm(c, 0.075, i % 2 ? '#ffe2b0' : deep), 0.6),
+  (c, _main, deep) => scatter(c, 0.125, -0.5, 0.5, 0.55, 1.1, (i) => (i % 2 ? flower(c, 0.052, '#f3c9ef', '#ffd34d') : leaf(c, 0.05, deep)), 6),
+  (c, _main, deep) => scatter(c, 0.095, -0.5, 0.5, 0.55, 1.1, (i) => leaf(c, 0.062, i % 2 ? '#d8f0c8' : deep), 6),
+  (c) => scatter(c, 0.14, -0.5, 0.5, 0.55, 1.12, () => pineapple(c, 0.062), 1.2),
+  (c, _main, deep) => {
+    // Waves, one row above the other.
+    c.lineCap = 'round';
+    for (let row = 0, y = 0.52; y < 1.1; y += 0.047, row++) {
+      c.strokeStyle = row % 2 ? '#dcecff' : deep;
+      c.lineWidth = 0.013;
+      c.beginPath();
+      for (let i = 0; i <= 120; i++) { const x = -0.6 + i / 100; c[i ? 'lineTo' : 'moveTo'](x, y + 0.012 * Math.sin(x * 62 + row * 1.7)); }
+      c.stroke();
+    }
+  },
+  (c, _main, deep) => scatter(c, 0.078, -0.5, 0.5, 0.55, 1.1, (i) => flower(c, 0.027, i % 4 ? '#ffffff' : deep, '#ffc93c'), 6),
+  (c, _main, deep) => scatter(c, 0.135, -0.5, 0.5, 0.55, 1.1, (i) => (i % 2 ? flower(c, 0.05, '#ffe9a8', deep) : palm(c, 0.06, '#8a3d2a')), 0.8),
+];
+
+/** An open-necked holiday shirt, shorts and flip-flops, and a shell on a string. */
+const island = ({ main, deep, trousers: low }: Tint, who: number): Clothes => {
+  const f = BASE;
+  const trunk = loft([[0.5, 0.12, 0.1], [0.6, 0.14, 0.116], [0.72, 0.15, 0.126], [0.82, 0.15, 0.124], [0.89, 0.142, 0.112], [0.95, 0.114, 0.094], [1.0, 0.076, 0.076]], 2.1, 0.02);
+  const body = loft([[0.55, 0.19, 0.163, 0, 0.004], [0.62, 0.18, 0.153, 0, 0.005], [0.72, 0.169, 0.144, 0, 0.006], [0.82, 0.166, 0.139, 0, 0.004], [0.89, 0.154, 0.122], [0.95, 0.122, 0.102], [1.0, 0.086, 0.086], [1.03, 0.076, 0.08]], 2.2, 0.018);
+  const s = sleeve(f, ARM, 0.76, [0.016, 0.022, 0.03, 0.034, 0.034, 0.03]);
+  const whole = melt(0.04, body, mirror(s.shape));
+  const cloth = folds(whole, [
+    { at: [-0.16, 0.69, 0.08], to: [-0.03, 0.62, 0.15], wide: 0.02, deep: 0.007 }, { at: [0.16, 0.74, 0.07], to: [0.05, 0.64, 0.15], wide: 0.02, deep: 0.007 }, { at: [0.15, 0.7, -0.08], to: [-0.03, 0.6, -0.15], wide: 0.024, deep: 0.008 }, { at: [-0.15, 0.78, -0.07], to: [-0.02, 0.7, -0.15], wide: 0.022, deep: 0.006 },
+    { at: [0.13, 0.82, 0.09], to: [0.19, 0.93, 0.06], wide: 0.015, deep: -0.006 }, { at: [-0.13, 0.82, 0.09], to: [-0.19, 0.93, 0.06], wide: 0.015, deep: -0.006 },
+  ]);
+  const open = 0.15;
+  const neck = join(vee(0.985 - open, 1.03, 0.1), egg([0, 1.04, 0.0], [0.074, 0.05, 0.08]));
+  // Hollow below, so that the shorts are seen to go in under it.
+  const shirt = cut(cut(above(cloth, 0.563), below(grow(body, -0.014), 0.6)), neck);
+  const flaps = collar(cloth, 0.985, 0.078, open, 0.066, 0.002);
+  const placket = patch(cloth, [[-0.017, 0.57], [0.017, 0.57], [0.017, 0.838], [-0.017, 0.838]], 0.001, 0.005);
+  const pocket = patch(cloth, [[0.045, 0.795], [0.118, 0.795], [0.118, 0.725], [0.082, 0.706], [0.045, 0.725]], 0.002, 0.005);
+  const skinChest = (x: number, y: number, out: number) => on(trunk, x, y, out)[2];
+  const string = mirror(tube([[0, 0.9, skinChest(0, 0.9, 0.006), 0.0052], [0.03, 0.94, skinChest(0.03, 0.94, 0.006), 0.0052], [0.057, 0.99, 0.052, 0.0048], [0.07, 1.012, 0.0, 0.0048]], 6));
+  const shell = put(egg([0, 0, 0], [0.016, 0.022, 0.01]), [0, 0.884, skinChest(0, 0.884, 0.012)], [-0.35, 0, 0]);
+  const legs = worn(trousers([[0.45, 0.13, 0.112], [0.53, 0.156, 0.132], [0.59, 0.146, 0.122], [0.66, 0.138, 0.114]],
+    [[0.3, 0.091, 0.088, 0.111], [0.4, 0.087, 0.095, 0.104], [0.52, 0.092, 0.108, 0.09], [0.6, 0.074, 0.106, 0.075]], 0.025), 0.47, 0.158, 0.125, f.knee, 0.1, 0.095, 0.29);
+  const cuffed = mirror(band(loft([[0.28, 0.092, 0.089, 0.1115], [0.4, 0.087, 0.096, 0.104]], 2.25, 0.012), 0.322, 0.019, 0.006, 0.01));
+  const inside = mirror(egg([0.104, 0.285, 0], [0.074, 0.045, 0.078]));
+  const foot = feet(bareFoot, 0.107, -0.004, 0.29, 0.94);
+  const shin = mirror(loft([[0.05, 0.046, 0.05, 0.105, -0.012], [0.1, 0.05, 0.054, 0.104, -0.01], [0.2, 0.061, 0.066, 0.101, -0.006], [0.31, 0.063, 0.067, 0.099, 0.002], [0.42, 0.069, 0.078, 0.1], [0.52, 0.07, 0.08, 0.092]], 2.05, 0.02));
+  return {
+    parts: [
+      ...flesh(WHITE, SKULL, f, 0.066, ARM, HAND, [trunk]).slice(1),
+      { color: WHITE, stuff: 'skin', on: 'legs', fine: 0.72, shape: melt(0.03, shin, foot) },
+      { color: WHITE, stuff: 'cloth', painted: true, wrap: topWrap, fine: 0.58, shape: shirt },
+      { color: main, on: 'chest', fine: 0.5, shape: flaps },
+      { color: main, on: 'body', fine: 0.5, shape: placket },
+      { color: main, on: 'chest', fine: 0.5, shape: pocket },
+      { color: '#fbf4e4', stuff: 'gloss', on: 'body', fine: 0.36, shape: buttons(cloth, [[0, 0.812], [0, 0.75], [0, 0.69], [0, 0.634]], 0.0105, 0.009) },
+      { color: '#4c3524', stuff: 'leather', on: 'chest', fine: 0.36, shape: string },
+      { color: '#fff1da', stuff: 'gloss', on: 'chest', fine: 0.36, shape: shell },
+      { color: WHITE, stuff: 'cloth', painted: true, wrap: lowWrap, on: 'legs', fine: 0.72, shape: cut(above(legs, 0.306), inside) },
+      { color: WHITE, stuff: 'cloth', painted: true, wrap: lowWrap, on: 'legs', fine: 0.55, shape: cut(cuffed, inside) },
+      ...sandals('#3f3631', '#c79a63', deep, 0.107, 0.94),
+    ],
+    paint: (c, back) => {
+      rect(c, main, -1, 0, 1, RAISED);
+      PRINTS[who % PRINTS.length](c, main, deep);
+      // The hem, and where the sleeves are sewn on.
+      stitch(c, 0.583, deep, -0.75, 0.75);
+      thread(c, [-1, 1].flatMap((k) => onto(cloth, topWrap, Array.from({ length: 9 }, (_, i) => { const a = -0.9 + (i / 8) * 2.1; return [k * (0.142 - cos(a) * 0.026), 0.912 + Math.sin(a) * 0.085]; }), back)), deep);
+      rect(c, low, -1, RAISED, 1, 2);
+      sewTrousers(c, back, legs, 0.62, 0.47, 0.158, 0.337, 'rgba(255,255,255,0.3)');
+    },
+  };
+};
+const CLOTHES: Record<Wear, (t: Tint, who: number) => Clothes> = { plaza, island };
 
 // --- Putting them together -------------------------------------------------------------------------------------
 

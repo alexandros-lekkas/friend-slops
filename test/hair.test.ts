@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Player } from '../src/sim/game';
-import './measure';
+import { bodyOf } from './measure';
 import { sameLuck } from './play';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
@@ -20,7 +20,7 @@ const FILES = import.meta.glob<string>('../src/people/*.bin', { query: '?url', i
 const MOST = 0.4;
 
 beforeAll(async () => {
-  for (const k of LOOKS) makeBody(k);
+  for (const k of LOOKS) makeBody(bodyOf(k));
   for (let i = 0; !bodiesReady(); i++) if (i > 500) throw new Error('no bodies'); else await new Promise((r) => setTimeout(r, 20));
 });
 
@@ -150,7 +150,7 @@ describe('hair', () => {
     for (const [away, moves] of [[8, true], [40, false]] as const) {
       const [clown, friend] = [who(0, 'killer', 0), who(1, 'survivor', 1)];
       const camera = new THREE.PerspectiveCamera();
-      const people = [new Person(makeBody('clown'), true), new Person(makeBody('5'), false)];
+      const people = [new Person(makeBody('clown'), true), new Person(makeBody(bodyOf('5')), false)];
       for (const q of people) Object.assign(q, { view: camera, watched: true });
       const real = { phase: 'play', killerLook: 'clown', players: [clown, friend], items: [] } as never;
       const seen = { phase: 'play', killerLook: 'clown', players: [{ ...clown, role: 'survivor', look: 5 }, friend], items: [] } as never;
@@ -168,7 +168,7 @@ describe('hair', () => {
           if (f > 60) most[i] = Math.max(most[i], ...bones.slice(LOCK).map((b, n) => b.position.distanceTo(bones[heldBy(LOCK + n)].position)));
         }
       }
-      expect((people[0] as unknown as { body: { key: string } }).body.key).toBe('5');
+      expect((people[0] as unknown as { body: { key: string } }).body.key).toBe('island5');
       for (const m of most) if (moves) expect(m).toBeGreaterThan(0.005); else expect(m).toBeLessThan(1e-6);
     }
   });
@@ -178,7 +178,7 @@ describe('hair', () => {
       id: 0, role: 'survivor', look: 5, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 6, yaw: 0, aim: 0, speed: 6, hp: 3, food: 0, stamina: 100, tired: false,
       grounded: true, pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern: false,
     } as unknown as Player;
-    const person = new Person(makeBody('5'), false);
+    const person = new Person(makeBody(bodyOf('5')), false);
     const { bones } = person as unknown as { bones: THREE.Bone[] };
     const far = () => Math.max(...bones.slice(LOCK).map((b, n) => b.position.distanceTo(bones[heldBy(LOCK + n)].position)));
     let most = 0;

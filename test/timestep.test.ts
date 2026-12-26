@@ -1,7 +1,7 @@
 /** A picture that comes at the same moment as the last one, or before it, harms no body, and a body that is broken all the same is whole again at once. */
 import { beforeAll, expect, it, vi } from 'vitest';
 import type { Player } from '../src/sim/game';
-import './measure';
+import { bodyOf } from './measure';
 import { sameLuck } from './play';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
@@ -12,7 +12,7 @@ const { Motion } = await import('../src/render/motion');
 const DT = 1 / 60;
 beforeAll(async () => {
   Motion.ground = () => 0;
-  makeBody('0');
+  makeBody(bodyOf('0'));
   while (!bodiesReady()) await new Promise((r) => setTimeout(r, 5));
 });
 

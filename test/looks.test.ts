@@ -100,7 +100,8 @@ it('even for legacy looks, their face is a picture that is there', async () => {
   for (let look = 0; look < 40; look++) {
     voice.meet({ who: [{ peer: 'B', name: 'Bob', seat: 1, look }] });
     const who = { role: 'survivor', look };
-    expect([`face-${friend.look}`, `face-${sheetOf(who as Player, 'clown')}`, `face-${lookKey(who, 'clown')}`], `${look}`).toEqual(Array(3).fill(face(look)));
+    expect([`face-${friend.look}`, `face-${sheetOf(who as Player, 'clown')}`], `${look}`).toEqual(Array(2).fill(face(look)));
+    expect(lookKey(who, 'clown')).toBe(`island${friend.look}`);
     expect(there).toContain(`${face(look)}.webp`);
     expect(there).toContain(`emotes-${sheetOf(who as Player, 'clown')}.webp`);
   }

@@ -299,8 +299,8 @@ export class View {
       this.scene.add(light);
     }
     LIFT.lamps?.(this);
-    // Whoever I am, and who sits at the fire behind the menu (stage.ts).
-    setTimeout(() => sculptAhead([...new Set([lookKey({ role: 'survivor', look: Number(localStorage.getItem('look')) || 0 }, 'clown'), '5', '3', '1', '4'])]));
+    // Whoever I am, and then everybody else.
+    setTimeout(() => sculptAhead([lookKey({ role: 'survivor', look: Number(localStorage.getItem('look')) || 0 }, 'clown')]));
     // Upload the texture array as soon as its pixels arrive. Otherwise the
     // first lobby draw pays for 10 MB of copies and mipmaps all at once.
     if (PHONE) void tilesReady.then(() => {

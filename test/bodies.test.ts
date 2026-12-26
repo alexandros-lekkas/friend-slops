@@ -1,8 +1,8 @@
-/** Nothing of a body goes where it cannot: bags stay out of heads, and whoever crawls lies on the ground, not in it. */
+/** Nothing of a body goes where it cannot: whoever crawls lies on the ground, not in it. */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Player } from '../src/sim/game';
-import './measure';
+import { bodyOf } from './measure';
 import { sameLuck } from './play';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
@@ -11,12 +11,12 @@ const { Person, bodiesReady, makeBody, lookKey } = await import('../src/render/p
 const { Motion } = await import('../src/render/motion');
 
 const DT = 1 / 60;
-const [HEAD, FOOT, PACK] = [2, 11, 15];
+const FOOT = 11;
 const PEOPLE = ['0', '1', '2', '3', '4', '5', '6', '7'];
 
 beforeAll(async () => {
   Motion.ground = () => 0;
-  for (const k of PEOPLE) makeBody(k as '0');
+  for (const k of PEOPLE) makeBody(bodyOf(k));
   // Reading them takes as long as it takes.
   while (!bodiesReady()) await new Promise((r) => setTimeout(r, 5));
 });
@@ -41,7 +41,7 @@ function play(who: string, how: Partial<Player>, seconds: number, seen: (skin: (
   person.dispose();
 }
 function points(who: string) {
-  const g = makeBody(who as '0').geometry;
+  const g = makeBody(bodyOf(who)).geometry;
   const [pos, bone, much] = ['position', 'skinIndex', 'skinWeight'].map((n) => g.getAttribute(n));
   const main = (i: number) => [0, 1, 2, 3].reduce((a, k) => (much.getComponent(i, k) > much.getComponent(i, a) ? k : a), 0);
   const all = Array.from({ length: pos.count }, (_, i) => i);
@@ -49,28 +49,6 @@ function points(who: string) {
 }
 
 describe('bodies', () => {
-  it.each(['6', '7'])('the bed on the bag of %s stays out of the head but for the curls', (who) => {
-    const { pos, of } = points(who);
-    const head = of(HEAD);
-    // A point of the face moves with the head alone, so it tells where the middle of the head is.
-    const face = head.reduce((a, i) => (pos.getZ(i) > pos.getZ(a) && Math.abs(pos.getX(i)) < 0.05 ? i : a));
-    const [low, high] = [Math.min(...head.map((i) => pos.getY(i))), Math.max(...head.map((i) => pos.getY(i)))];
-    const middle = new THREE.Vector3(0, (low + high) / 2, 0);
-    const top = Math.max(...of(PACK).map((i) => pos.getY(i)));
-    const bed = of(PACK).filter((i) => pos.getY(i) > top - 0.3);
-    /** The most of the bed that is ever within the head, taken for a ball. */
-    const within = (how: Partial<Player>) => {
-      let most = 0;
-      play(who, how, 2, (skin) => {
-        const mid = skin(face, middle).clone();
-        most = Math.max(most, bed.filter((i) => skin(i).distanceTo(mid) < 0.34).length / bed.length);
-      });
-      return most;
-    };
-    const standing = within({});
-    for (const how of [{ pose: 5, speed: 2 }, { pose: 5 }, { pose: 6 }, { status: 'down', speed: 0.6 }] as Partial<Player>[]) expect(within(how), JSON.stringify(how)).toBeLessThan(standing + 0.15);
-  });
-
   it.each(PEOPLE)('%s crawls on the ground, not in it', (who) => {
     const { all, of } = points(who);
     const shoes = [FOOT, FOOT + 1].flatMap(of);

@@ -1,7 +1,7 @@
 /** Nothing shakes faster the longer a match lasts. */
 import { beforeAll, expect, it, vi } from 'vitest';
 import type { Player, World } from '../src/sim/game';
-import { bodies } from './measure';
+import { bodies, bodyOf } from './measure';
 import { sameLuck } from './play';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
@@ -12,7 +12,7 @@ const { NooseScene } = await import('../src/render/noose');
 const { Effects } = await import('../src/render/effects');
 
 beforeAll(async () => {
-  makeBody('2');
+  makeBody(bodyOf('2'));
   await bodies();
   Motion.ground = (_x, _z, y) => y;
 });

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Player, World } from '../src/sim/game';
 import { EMOTES, EMOTE_TIME, Emote } from '../src/sim/emotes';
-import { bodies } from './measure';
+import { bodies, bodyOf } from './measure';
 import { sameLuck } from './play';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
@@ -19,7 +19,7 @@ const ALL = ['0', '1', '2', '3', '4', '5', '6', '7', 'fisherman', 'clown', 'herm
 
 beforeAll(async () => {
   await bodies();
-  ALL.forEach((k) => makeBody(k));
+  ALL.forEach((k) => makeBody(bodyOf(k)));
   for (let i = 0; !bodiesReady(); i++) if (i > 500) throw new Error('no bodies'); else await new Promise((r) => setTimeout(r, 20));
 });
 
@@ -35,7 +35,7 @@ function film(key: string, emote: number, secs: number, slope = 0, lantern = fal
   Motion.ground = (_x, z) => slope * z;
   try {
     const p = stander(key, lantern);
-    const person = new Person(makeBody(key), key.length > 1);
+    const person = new Person(makeBody(bodyOf(key)), key.length > 1);
     const { bones, motion } = person as unknown as { bones: THREE.Bone[]; motion: { pose: Float32Array } };
     const world = { players: [p], props: [], items: [] } as unknown as World;
     const out: Seen[] = [];
@@ -134,7 +134,7 @@ it('two friends clap palm on palm, and the hands do not cover the face of either
   for (const pair of [['0', '1'], ['2', '4'], ['0', '7']]) {
     const players = pair.map((key, i) => Object.assign(stander(key), { id: i, z: i * 1.15, yaw: i * Math.PI, aim: i * Math.PI }));
     const world = { players, props: [], items: [] } as unknown as World;
-    const two = pair.map((key) => new Person(makeBody(key), false) as unknown as { root: THREE.Object3D; hands: THREE.Vector3[]; face: { eyes: THREE.Object3D }; update: InstanceType<typeof Person>['update'] });
+    const two = pair.map((key) => new Person(makeBody(bodyOf(key)), false) as unknown as { root: THREE.Object3D; hands: THREE.Vector3[]; face: { eyes: THREE.Object3D }; update: InstanceType<typeof Person>['update'] });
     let [near, over] = [9, -9];
     for (let n = -60; n < 48; n++) {
       players.forEach((p, i) => { p.emote = n >= 0 ? Emote.wave : 0; two[i].update(p, DT, 5 + n * DT, { scared: 0, world }); two[i].root.updateMatrixWorld(true); });

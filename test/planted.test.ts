@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Player } from '../src/sim/game';
 import { Pose } from '../src/sim/move';
-import { bodies } from './measure';
+import { bodies, bodyOf } from './measure';
 import { sameLuck } from './play';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
@@ -27,7 +27,7 @@ describe('planted feet', () => {
     Motion.ground = () => 0;
     try {
       const p = stander(false);
-      const person = new Person(makeBody('0'), false);
+      const person = new Person(makeBody(bodyOf('0')), false);
       const { bones, motion } = person as unknown as { bones: THREE.Bone[]; motion: { feet: { down: boolean }[] } };
       const last = [new THREE.Vector3(), new THREE.Vector3()];
       const planted = [false, false];
@@ -54,7 +54,7 @@ describe('planted feet', () => {
     Motion.ground = (_x, z) => stairs ? Math.max(0, Math.floor((z - 3) / 0.42)) * 0.2 : 0;
     try {
       const p = stander(false);
-      const person = new Person(makeBody('0'), false);
+      const person = new Person(makeBody(bodyOf('0')), false);
       const { bones } = person as unknown as { bones: THREE.Bone[] };
       const knees = [0, 1].map(() => ({ at: new THREE.Vector3(), velocity: new THREE.Vector3() }));
       let snap = 0;
@@ -82,7 +82,7 @@ describe('planted feet', () => {
     Motion.ground = (_x, _z, y) => y > 1.9 ? 2 : 0;
     try {
       const p = stander(false);
-      const person = new Person(makeBody('0'), false);
+      const person = new Person(makeBody(bodyOf('0')), false);
       const { bones, hands } = person as unknown as { bones: THREE.Bone[]; hands: THREE.Vector3[] };
       p.y = 0.75;
       let height = 0;
