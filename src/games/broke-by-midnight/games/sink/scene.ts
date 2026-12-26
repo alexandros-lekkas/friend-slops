@@ -119,9 +119,9 @@ export function scene(tables: Tables): Scene {
     },
     // Whoever washes beside me would stand between me and the basin.
     hide(pose, eye) { return Math.hypot(pose.x - eye.x, pose.z - eye.z) < 1.3; },
-    camera({ x, z, eye, box }) {
+    camera({ x, z, eye, box, portrait }) {
       eye.y = 1.72;
-      box(x, 1.12, z, 1.32, 0.55, 0.54);
+      box(x, 1.12, z, portrait ? 2.25 : 1.32, 0.55, 0.54);
     },
   };
 }

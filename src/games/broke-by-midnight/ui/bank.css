@@ -62,3 +62,5 @@
 #thumbs #t-use:not(.on) { opacity: 0.45; }
 #thumbs #t-use.on { background: var(--cream) padding-box, var(--rim) border-box; border-color: transparent; color: var(--cocoa); }
 #thumbs #t-throw { right: 118px; }
+#bag > span { border: 1px solid #d6aa6866; background: #210f16ed; font-size: 19px; }
+#bar #clock.late { color: #ffa090; }

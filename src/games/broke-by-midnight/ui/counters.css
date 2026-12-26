@@ -77,3 +77,8 @@
 #panel[data-kind=rocket] .grab { background: var(--cream) padding-box, var(--rim) border-box; color: var(--cocoa); }
 #panel[data-kind=rocket]:has(.grab) .line .money { color: #ffdf97; }
 #panel[data-kind=mines] .danger span { gap: 7px; }
+@media (max-width: 350px) {
+  #hud #panel:is([data-kind=rocket], [data-kind=mines], [data-kind=hilo], [data-kind=plinko]) .line .chip {
+    font-size: 12px; border-width: 2px; padding-inline: 1px;
+  }
+}

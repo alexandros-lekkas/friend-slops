@@ -41,3 +41,6 @@
   #totals li { font-size: 15px; padding-block: 3px; gap: 5px; }
   #totals .face { width: 23px; height: 23px; }
 }
+#totals li.winner { box-shadow: inset 0 0 0 2px #e6ab4e; }
+#totals .winner em { opacity: 1; font-weight: 900; }
+#totals .winner:not(.me) em { color: #ffda7c; }

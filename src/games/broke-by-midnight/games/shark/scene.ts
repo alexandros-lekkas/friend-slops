@@ -162,7 +162,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     },
     camera(shot) {
       counterCamera(shot);
-      if (shot.portrait) shot.box(shot.x, 1.25, shot.target.z, 1.62, 0.85, 0.24);
+      if (shot.portrait) shot.box(shot.x, 1.25, shot.target.z, 2.05, 0.85, 0.24);
     },
     frame(w) {
       const now = w.clock;

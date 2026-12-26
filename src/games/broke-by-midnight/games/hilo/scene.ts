@@ -53,7 +53,14 @@ class Slab {
     const draw = (screen: Screen, say: string, back: string) => screen.show(say + back, (g, w, h) => {
       g.fillStyle = say ? '#ffebc5' : back; g.fillRect(0, 0, w, h);
       g.fillStyle = say ? '#361222' : '#f7e7c4'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      if (say) { g.font = `${say.length > 1 ? 150 : 190}px ${DISPLAY}`; g.fillText(say, w / 2, h / 2 + 10); return; }
+      if (say) {
+        g.font = `900 ${say.length > 1 ? 148 : 190}px ${DISPLAY}`;
+        g.fillText(say, w / 2, h / 2 + 10);
+        g.font = `900 42px ${DISPLAY}`;
+        g.fillText(say, 35, 38);
+        g.save(); g.rotate(Math.PI); g.fillText(say, 35 - w, 38 - h); g.restore();
+        return;
+      }
       g.strokeStyle = INK; g.lineWidth = 5; g.strokeRect(22, 22, w - 44, h - 44);
       if (back === NIGHT) return;
       g.save();
@@ -100,7 +107,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     // Higher and lower: where the chips go.
     for (const s of [-1, 1]) {
       const x = s * HALF.x;
-      g.fillStyle = '#33213a'; g.beginPath(); g.roundRect(x - 0.61, 0.34, 1.22, 0.34, 0.06); g.fill();
+      g.fillStyle = s < 0 ? '#332147' : '#65132d'; g.beginPath(); g.roundRect(x - 0.61, 0.34, 1.22, 0.34, 0.06); g.fill();
       g.fillStyle = INK;
       for (const [by, thick] of [[0, 0.014], [0.026, 0.005]]) { g.lineWidth = thick; g.beginPath(); g.roundRect(x - 0.61 + by, 0.34 + by, 1.22 - by * 2, 0.34 - by * 2, 0.06 - by); g.stroke(); }
       g.beginPath(); g.moveTo(x - 0.085, 0.442 + s * 0.036); g.lineTo(x + 0.085, 0.442 + s * 0.036); g.lineTo(x, 0.442 - s * 0.05); g.fill();

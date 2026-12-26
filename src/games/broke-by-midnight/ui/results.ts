@@ -35,7 +35,10 @@ export class Results {
     $('totals').replaceChildren(...all.map((s, i) => {
       const row = el('li', s.p === me ? 'me' : '');
       const portrait = face(s.look);
-      if (i === 0 && winner) portrait.append(icon('crown'));
+      if (i === 0 && winner) {
+        portrait.append(icon('crown'));
+        row.classList.add('winner');
+      }
       const person = el('span', '', s.name);
       const total = el('b', s.worth < 0 ? 'loss' : '', money(s.worth));
       const mark = !over && w.players[s.p]?.ready ? icon('ready') : el('i');
@@ -43,8 +46,9 @@ export class Results {
       row.append(el('em', '', String(rank)), portrait, person, mark, total);
       return row;
     }));
-    $('settled').textContent = p?.short ? `Still owe ${money(p.owes)}` : `Paid ${money(due(w))}`;
-    $('settled').classList.toggle('loss', Boolean(p?.short));
+    const paid = `Paid ${money(due(w))}`;
+    $('settled').textContent = p?.owes ? `${p.short ? '' : paid + ' · '}Still owe ${money(p.owes)}` : paid;
+    $('settled').classList.toggle('loss', Boolean(p?.owes));
     $('soon').hidden = over && host;
     if (over && !host) $('soon').textContent = 'Back to plaza soon';
     next.hidden = over && !host;
