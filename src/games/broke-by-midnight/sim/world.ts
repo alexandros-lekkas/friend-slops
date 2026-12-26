@@ -205,13 +205,13 @@ export type Event =
   | { k: 'paid' | 'dragged'; p: number; amt: number }
   /** A house guest won or lost. */
   | { k: 'guest'; look: number; amt: number }
-  | { k: 'take' | 'drop' | 'ready'; p: number }
+  | { k: 'take' | 'drop' | 'ready' | 'toast'; p: number }
   | { k: 'spot'; s: number }
   | { k: 'nolimit' | 'prowl' | 'burst' | 'golden' | 'parcel' | 'bell' | 'morning' | 'night' | 'over' };
 
 export type Act =
   | { k: 'sit'; s: number }
-  | { k: 'leave' | 'shove' | 'throw' | 'grab' | 'hit' | 'stand' | 'double' | 'split' | 'scrub' | 'pay' | 'start' | 'roll' | 'ready' }
+  | { k: 'leave' | 'shove' | 'throw' | 'grab' | 'hit' | 'stand' | 'double' | 'split' | 'scrub' | 'toast' | 'pay' | 'start' | 'roll' | 'ready' }
   | { k: 'bet'; amt: number; pick: number }
   /** Several bets at once, all or none: [pick, amount]. */
   | { k: 'bets'; bets: [number, number][] }

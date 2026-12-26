@@ -124,12 +124,12 @@ export function scene(tables: Tables, [place]: number[]): Scene {
       }
       calm.from(); k.from();
     },
-    camera({ eye, target, box, x }) {
+    camera({ eye, target, box, x, portrait }) {
       eye.y = 1.62;
       eye.x += (x - eye.x) * 0.7;
       eye.z += 0.5;
       target.set(x - 0.5, 1.52, BAR.z - 0.75);
-      box(target.x, 1.54, target.z, 2.45, 1.64, 0.2);
+      box(target.x, 1.54, target.z, portrait ? 1.75 : 2.45, 1.64, 0.2);
     },
   };
 }

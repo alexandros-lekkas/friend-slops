@@ -17,8 +17,4 @@ button { border: none; cursor: pointer; }
 #actions { display: grid; justify-items: center; gap: 18px; }
 #actions .btn { --h: clamp(44px, 10vh, 70px); }
 #front strong { font-size: clamp(18px, 3.1vh, 28px); text-shadow: 0 2px 4px #000; }
-#front ol { display: grid; grid-template-rows: repeat(4, auto); grid-auto-flow: column; width: fit-content; max-width: 96vw; gap: 2px 24px; list-style: none; padding: 0; }
-#front li { display: flex; justify-content: space-between; gap: 12px; font-size: clamp(12px, 2.4vh, 20px); max-width: 42vw; }
-#front li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#front li.me { color: #ffce5d; }
 @media(max-height: 520px) { #front { bottom: 4%; gap: 5px; } #front .btn { --h: 38px; } #front strong { font-size: 15px; } }

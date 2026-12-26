@@ -16,7 +16,7 @@
 #bar.hunted { box-shadow: 0 0 0 2px #d54131, 0 0 18px #fb5039; }
 #bar.hunted #due .icon { animation: beat 0.6s infinite alternate; }
 #hud #ranks { left: max(20px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 96px); }
-#ranks li { background: linear-gradient(90deg, #210d13ed, #210d13a3); padding-right: 12px; border-radius: 26px; }
+#ranks li { background: linear-gradient(90deg, #210d13ed, #210d13df); padding-right: 12px; border-radius: 26px; }
 #hud #golden { left: auto; right: 16px; top: max(74px, calc(env(safe-area-inset-top) + 60px)); font-size: 15px; transform: none; }
 #hud #flash { position: absolute; display: grid; top: max(18px, env(safe-area-inset-top)); left: 50%; width: max-content; max-width: 40vw; translate: -50% 0; text-align: center; }
 #hud #flash div {
@@ -33,8 +33,8 @@
 @media (max-width: 760px), (max-height: 520px) {
   #bar { padding: 5px 10px; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); border-radius: 16px; gap: 9px; }
   #bar #time { padding-left: 9px; }
-  #bar #clock { font-size: 19px; }
-  #bar #day, #bar #due { font-size: 13px; }
+  #bar #clock { font-size: 21px; }
+  #bar #day, #bar #due { font-size: 14px; }
   #bar #cash { font-size: 24px; }
   #bar #due .icon { font-size: 14px; }
   #hud #ranks { top: calc(max(8px, env(safe-area-inset-top)) + 78px); left: max(12px, env(safe-area-inset-left)); }
@@ -59,3 +59,8 @@
 @media (prefers-reduced-motion: reduce) {
   #hud #flash div, #bar #clock, #bar.hunted #due .icon { animation: none; }
 }
+#thumbs #t-use:not(.on) { opacity: 0.45; }
+#thumbs #t-use.on { background: var(--cream) padding-box, var(--rim) border-box; border-color: transparent; color: var(--cocoa); }
+#thumbs #t-throw { right: 118px; }
+#bag > span { border: 1px solid #d6aa6866; background: #210f16ed; font-size: 19px; }
+#bar #clock.late { color: #ffa090; }
