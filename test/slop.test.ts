@@ -1,7 +1,9 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { BANK } from '../src/audio/bank';
 import { chirpOf } from '../src/plaza/chirps';
-import { outline } from '../src/plaza/slop';
+import * as THREE from 'three';
+import { makeSlop } from '../src/plaza/mascot';
+import { outline, Slop, type Around } from '../src/plaza/slop';
 
 it('has a sound for every letter, and none for what is no letter', () => {
   for (const c of 'abcdefghijklmnopqrstuvwxyzABCXYZ') {
@@ -19,4 +21,48 @@ it('is a star with five points, upright and the same on both sides', () => {
     expect(outline(((i + 0.5) / 5) * Math.PI * 2)).toBeLessThan(tip * 0.85);
   }
   for (const a of [0.2, 0.5, 1.1, 2.3]) expect(outline(-a)).toBeCloseTo(outline(a), 6);
+});
+
+it('shares the meshes across portraits but keeps poses independent and repeatable', () => {
+  const a = makeSlop(), b = makeSlop();
+  const meshes = (root: THREE.Group) => {
+    const all: THREE.Mesh[] = [];
+    root.traverse(o => { if (o instanceof THREE.Mesh) all.push(o); });
+    return all;
+  };
+  const one = meshes(a.root), two = meshes(b.root);
+  expect(one.length + one.filter(m => m.castShadow).length).toBeLessThan(8);
+  expect(one[0].geometry).toBe(two[0].geometry);
+  const bounds = (root: THREE.Group) => new THREE.Box3().setFromObject(root, true);
+  const plain = bounds(a.root);
+  a.pose({ wave: 1, roll: 0.3, blink: 1, stretch: 0.15 });
+  expect(bounds(a.root)).not.toEqual(plain);
+  expect(bounds(b.root)).toEqual(plain);
+  a.pose();
+  expect(bounds(a.root)).toEqual(plain);
+});
+
+it('stays clear of the lens through a cut, a wall and a return from a gate', () => {
+  const part = () => ({ append() {} });
+  vi.stubGlobal('document', { createElement: part, body: part(), getElementById: () => null });
+  try {
+    const s = new Slop(), camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 160);
+    const mine = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, yaw: Math.PI, room: 0, actor: { p: { emote: 0 } }, peer: 'me' };
+    const me: Around = { x: 0, z: 0, yaw: Math.PI, title: false, tall: false, camera, mine, host: mine, people: [mine] };
+    for (const aspect of [16 / 9, 390 / 844]) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      me.tall = aspect < 1;
+      for (const [z, distance] of [[12, 4.8], [12, 0.6], [14.6, 0.6], [-8, 2.4]]) {
+        me.z = mine.z = z;
+        camera.position.set(0, 1.97, z + distance);
+        camera.updateMatrixWorld();
+        s.update(1 / 60, 0, me, (x, y, z, v) => v.set(x, y, z));
+        const point = s.seen(camera);
+        expect(point.x).toBeGreaterThan(0.08);
+        expect(point.x).toBeLessThan(0.92);
+        expect(camera.position.z - s.root.position.z).toBeGreaterThan(3);
+      }
+    }
+  } finally { vi.unstubAllGlobals(); }
 });

@@ -35,7 +35,7 @@ function tint(g: THREE.BufferGeometry, hex: number) {
 
 /** One continuous cushion. A circular forehead eases into the star, so no creases run through the eyes. */
 function cushion() {
-  const count = 120, rings = 16;
+  const count = 100, rings = 14;
   const edge = Array.from({ length: count }, (_, i) => outline(i * 2 * PI / count));
   const points: number[] = [], index: number[] = [];
   for (let j = 0; j <= 2 * rings; j++) {
@@ -45,12 +45,12 @@ function cushion() {
       // Soften the five inside corners more towards the middle.
       let rim = 0, weight = 0;
       for (let n = -10; n <= 10; n++) {
-        const w = Math.exp(-0.5 * (n / (0.95 + 6 * (1 - k * k))) ** 2);
+        const w = Math.exp(-0.5 * (n / (0.78 + 5 * (1 - k * k))) ** 2);
         rim += edge[(i + count + n) % count] * w;
         weight += w;
       }
       const r = k * (0.87 + (rim / weight - 0.87) * k ** 3);
-      points.push(sin(t) * r, cos(t) * r, THICK * cos(a));
+      points.push(sin(t) * r, cos(t) * r, THICK * cos(a) * (1 + 1.6 * (rim / weight - 0.87) * k ** 3));
       const here = j * count + i, next = j * count + (i + 1) % count;
       if (j > 0) index.push(here - count, next, here, here - count, next - count, next);
     }
@@ -78,8 +78,8 @@ function cushion() {
 function partyHat() {
   const ring = (r: number, y: number, width: number) => tint(new THREE.TorusGeometry(r, width, 10, 36).rotateX(PI / 2).translate(0, y, 0), 0xffffff);
   return mergeGeometries([
-    tint(new THREE.ConeGeometry(0.244, 0.48, 40).translate(0, 0.24, 0), 0xe8453c),
-    ring(0.232, 0.008, 0.037), ring(0.158, 0.166, 0.04),
+    tint(new THREE.ConeGeometry(0.244, 0.48, 40).translate(0, 0.24, 0), 0xdf3027),
+    ring(0.232, 0.008, 0.032), ring(0.158, 0.166, 0.033),
     tint(sphere().scale(0.104, 0.104, 0.104).translate(0, 0.468, 0), 0xffffff),
   ]);
 }
@@ -87,6 +87,7 @@ function partyHat() {
 // Soft light relative to the viewer. The coloured lamps at the gates can't dye the yellow or bleach the eyes.
 const finish = new THREE.ShaderMaterial({
   vertexColors: true, toneMapped: false,
+  uniforms: { bloom: { value: false } },
   vertexShader: `
     #include <morphtarget_pars_vertex>
     varying vec3 n, paint;
@@ -99,6 +100,7 @@ const finish = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.);
     }`,
   fragmentShader: `
+    uniform bool bloom;
     varying vec3 n, paint;
     void main() {
       vec3 N = normalize(n);
@@ -109,10 +111,19 @@ const finish = new THREE.ShaderMaterial({
       vec3 c = paint * mix(vec3(.63, .42, .28), vec3(1.14, 1.28, 1.1), soft);
       c += edge * paint * .32;
       c += vec3(1., .96, .82) * (.13 * pow(glint, 14.) + .27 * pow(glint, 80.));
+      if (bloom) {
+        // The plaza brightens each channel, then scatters the brightest pixels across their neighbours.
+        c *= vec3(.51, .57, .41);
+        c += .26 * pow(glint, 55.);
+      }
       gl_FragColor = vec4(c, 1.);
       #include <colorspace_fragment>
     }`,
 });
+
+finish.onBeforeRender = renderer => {
+  finish.uniforms.bloom.value = renderer.getRenderTarget()?.texture.type === THREE.UnsignedInt101111Type;
+};
 
 function pieces() {
   return { body: cushion(), hat: partyHat(), eye: tint(sphere(), 0x1d1412) };

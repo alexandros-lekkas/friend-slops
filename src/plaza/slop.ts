@@ -181,7 +181,7 @@ export class Slop {
     const { root, at, v, goal, trick } = this;
     const kind = trick?.kind, t = trick?.done ?? 0, pulse = sin(PI * t) ** 2;
     const rest = kind === 'doze' ? min(1, 5 * pulse) : 0;
-    const fly = ['spin', 'wheel', 'leap'].includes(kind ?? '');
+    const fly = kind === 'spin' || kind === 'wheel' || kind === 'leap';
     const flight = clamp((t - 0.15) / 0.65, 0, 1);
     const rise = fly ? 4 * flight * (1 - flight) : 0;
     const twist = flight * flight * (3 - 2 * flight) * PI * 2;
@@ -209,8 +209,9 @@ export class Slop {
       this.squashing += (-this.squash * 240 - this.squashing * 12) * h;
       this.squash += this.squashing * h;
     }
-    const push = fly ? sin(PI * min(1, t / 0.16)) + sin(PI * clamp((t - 0.77) / 0.19, 0, 1)) : 0;
-    const hop = (me.title ? 0.25 : kind === 'leap' ? 0.9 : 0.56) * rise - 0.095 * push;
+    const push = fly ? sin(PI * min(1, t / 0.15)) + sin(PI * clamp((t - 0.79) / 0.13, 0, 1)) : 0;
+    const bounce = fly ? sin(PI * clamp((t - 0.92) / 0.08, 0, 1)) : 0;
+    const hop = (me.title ? 0.25 : kind === 'leap' ? 0.9 : 0.56) * rise - 0.125 * push + 0.046 * bounce;
     out(at.x, at.y + hop, at.z, root.position);
     this.frame(me, out, rest);
     const eye = me.camera.position, turn = atan2(eye.x - root.position.x, eye.z - root.position.z);
@@ -223,11 +224,11 @@ export class Slop {
     this.tilted += (roll - this.tilted) * ease(9, dt);
     this.doll.pose({
       x: this.gaze.x, y: this.gaze.y, blink: max(blink, rest), wave,
-      stretch: clamp(-this.squash + rise * 0.12 - 0.21 * push - rest * 0.11 + 0.022 * sin(time * 3.8), -0.27, 0.23),
+      stretch: clamp(-this.squash + rise * 0.105 + 0.064 * bounce - 0.26 * push - rest * 0.11 + 0.022 * sin(time * 3.8), -0.27, 0.23),
       yaw: turn + this.turn.x * 4.4 + (kind === 'spin' ? twist : 0),
       pitch: -this.turn.y * 2.8 + (kind === 'bow' ? pulse * 0.72 : 0) + (this.talking ? sin(time * 10) * 0.065 : 0),
       roll: roll + (kind === 'wheel' ? -twist : kind === 'peek' ? pulse * 0.46 : 0),
-      tilt: clamp(tilt * 0.85 + push * 0.12, -0.18, 0.18),
+      tilt: clamp(tilt * 0.85 + (push - bounce) * 0.13, -0.18, 0.18),
     });
   }
 
