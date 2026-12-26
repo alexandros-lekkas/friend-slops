@@ -1,4 +1,5 @@
 /** A killer who wears a face has its owner's manner, on every screen, and nobody is sent anything about it. */
+import { LOOK_IDS } from '../src/people';
 import { expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { Feeling } from '../src/render/faces';
@@ -19,9 +20,9 @@ const { Person, makeBody } = await import('../src/render/person');
 const node = 'node:fs';
 const { readFileSync } = await import(/* @vite-ignore */ node) as { readFileSync(at: URL, how: string): string };
 
-it('all eight have a manner of their own, and killers none', () => {
-  const all = Array.from({ length: 8 }, (_, i) => JSON.stringify(mannerOf(String(i))));
-  expect(new Set(all).size).toBe(8);
+it('all friends have a manner of their own, and killers none', () => {
+  const all = LOOK_IDS.map((i) => JSON.stringify(mannerOf(String(i))));
+  expect(new Set(all).size).toBe(LOOK_IDS.length);
   for (const key of ['fisherman', 'clown', 'hermit', 'junkman']) expect(mannerOf(key)).toMatchObject({ free: '', legs: '', big: 1, quick: 1, counts: 1 });
 });
 
@@ -59,15 +60,16 @@ it('everybody calls as often as they swing the arm, whichever way they say it', 
 
 it('manner is asked for by the body alone, never by who somebody is', () => {
   const text = (name: string) => readFileSync(new URL(`../src/render/${name}.ts`, import.meta.url), 'utf8');
-  expect(text('manners')).not.toMatch(/import |\brole\b|\blook\b/);
+  expect(text('manners')).not.toMatch(/\brole\b|\blook\b/);
+  expect(text('manners').match(/from '[^']+'/g)).toEqual(["from '../people'"]);
   expect(text('emotes').match(/mannerOf\([^)]*\)/g)).toEqual(['mannerOf(key)']);
 });
 
-it.each([0, 1, 2, 3, 4, 5, 6, 7])('whoever wears face %i gets the body, and so the manner, of its owner', (face) => {
+it.each(LOOK_IDS)('whoever wears face %i gets the body, and so the manner, of its owner', (face) => {
   const k = { id: 1, role: 'killer', look: 3, guise: face, status: 'up', x: 0, y: 0, z: 0, aim: 0, yaw: 0 };
   const real = { phase: 'play', killerLook: 'clown', players: [{ id: 0, role: 'survivor', look: face, status: 'up', x: 3, y: 0, z: 0 }, k] } as unknown as World;
   const eyes = { ...real, players: [real.players[0], { ...k, role: 'survivor', look: face } as unknown as Player] } as World;
-  const people = [String(face), 'clown'].map((key) => new Person(makeBody(key), key.length > 1));
+  const people = [String(face), 'clown'].map((key) => new Person(makeBody(key), Number.isNaN(Number(key))));
   const guises = new Guises();
   for (let t = 0; t < 3; t += 0.05) guises.update(eyes, real, 0, people, new THREE.Group(), new THREE.PerspectiveCamera(), false, 0.05, t);
   const keys = people.map((p) => (p as unknown as { body: { key: string } }).body.key);

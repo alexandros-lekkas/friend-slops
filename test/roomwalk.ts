@@ -3,6 +3,7 @@
  * can be cut down to the few things that matter. The internet here is a pretend one with lines that break at one end first, and what must
  * arrive waits while somebody is offline. Sealing is pretended as well (roomwalk.test.ts), so the same story always ends the same way.
  */
+import { LOOKS } from '../src/people';
 // @ts-expect-error There are no types for Node here.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { vi } from 'vitest';
@@ -211,7 +212,7 @@ export class Page {
     this.made = owner;
     this.called = name;
     this.names = new Set([name]);
-    this.look = name.charCodeAt(0) % 8;
+    this.look = name.charCodeAt(0) % LOOKS;
     this.key = `key-${name}`;
   }
   get id() { return `${this.name}${this.count}`; }
@@ -535,7 +536,7 @@ export class Room {
     if (t.what === 'leaves') { p.leave(); back(t.n); }
     if (t.what === 'cut') this.net.cut(p.id, t.n);
     if (t.what === 'sleeps') p.sleep(t.n);
-    if (t.what === 'renames') { p.called = `${p.name}${Math.round(t.n * 10)}`; p.names.add(p.called); p.look = Math.round(t.n * 10) % 8; whose.run(p, () => p.lobby?.change({ name: p.called, look: p.look })); }
+    if (t.what === 'renames') { p.called = `${p.name}${Math.round(t.n * 10)}`; p.names.add(p.called); p.look = Math.round(t.n * 10) % LOOKS; whose.run(p, () => p.lobby?.change({ name: p.called, look: p.look })); }
   }
 
   async play(): Promise<void> {

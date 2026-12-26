@@ -1,4 +1,5 @@
 /** Work that takes a while: the lantern stands on the ground, both hands are on the thing, and nothing of it tells who is who. */
+import { LOOK_IDS } from '../src/people';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Player, World } from '../src/sim/game';
@@ -62,7 +63,7 @@ function scene(look = 0, far = 1.4) {
 const under = (v: THREE.Vector3, y: number) => v.y - TALL - floorAt(v.x, v.z, y + 0.5, 0.05).y;
 
 describe('hands at work', () => {
-  it.each([0, 1, 2, 3, 4, 5, 6, 7])('of look %i set the lantern down and are on the thing', (look) => {
+  it.each(LOOK_IDS)('of look %i set the lantern down and are on the thing', (look) => {
     const s = scene(look);
     s.p.hold = DT;
     s.run(1.6);

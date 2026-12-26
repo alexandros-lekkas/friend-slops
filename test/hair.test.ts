@@ -1,4 +1,5 @@
 /** Hair swings and never flies off: whatever the pictures do, it stays near the head, comes to rest as sculpted, and is the same on every machine. */
+import { LOOK_IDS } from '../src/people';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Player } from '../src/sim/game';
@@ -14,13 +15,13 @@ const { Guises } = await import('../src/render/guise');
 const { HIMSELF } = await import('../src/sim/gimmick');
 const { shapes } = await import('../src/render/shapes');
 
-const LOOKS = ['0', '1', '2', '3', '4', '5', '6', '7', 'clown', 'hermit', 'fisherman'];
+const LOOKS = [...LOOK_IDS.map((i) => `person${i}`), 'clown', 'hermit', 'fisherman'];
 const FILES = import.meta.glob<string>('../src/people/*.bin', { query: '?url', import: 'default', eager: true });
 /** The furthest any lock may ever be from where it was sculpted, in metres. */
 const MOST = 0.4;
 
 beforeAll(async () => {
-  for (const k of LOOKS) makeBody(bodyOf(k));
+  for (const k of LOOKS) makeBody(k.replace('person', 'island'));
   for (let i = 0; !bodiesReady(); i++) if (i > 500) throw new Error('no bodies'); else await new Promise((r) => setTimeout(r, 20));
 });
 
@@ -58,7 +59,8 @@ describe('hair', () => {
         expect(Math.abs(all - 1)).toBeLessThan(1 / 200);
         for (const w of sum.values()) worst = Math.max(worst, Math.abs(w));
       }
-      expect(loose, k).toBeGreaterThan(50);
+      if (STYLES[k][0]) expect(loose, k).toBeGreaterThan(50);
+      else expect(loose, k).toBe(0);
       expect(worst, k).toBeLessThan(0.05);
     }
   });
@@ -75,7 +77,7 @@ describe('hair', () => {
   });
 
   it('keeps its length where it is long, however it is thrown', () => {
-    for (const k of ['5', 'hermit']) {
+    for (const k of ['5', ...LOOKS.filter((key) => STYLES[key][0]?.long)]) {
       const r = rig(k);
       const { hinge = 0 } = STYLES[k][0]!;
       const [from, head] = [new THREE.Vector3(0, 1.2 + hinge, 0), r.bones[2]];
@@ -105,7 +107,7 @@ describe('hair', () => {
   });
 
   it('is the same at 20 and at 144 pictures a second', () => {
-    for (const k of ['0', '2', '5', 'hermit']) {
+    for (const k of ['0', '2', '5', ...LOOKS]) {
       const [a, b] = [20, 144].map((rate) => {
         const r = rig(k);
         const way = (t: number) => 5 * t + 0.4 * Math.sin(t * 5);
@@ -129,7 +131,7 @@ describe('hair', () => {
         r.root.quaternion.setFromEuler(new THREE.Euler(luck() * 6, luck() * 6, luck() * 6));
         r.hair.update(r.root, r.bones, dt, f, luck() < 0.3);
         // Its own reach, and a quarter for hair that spreads and brims that fold.
-        expect(r.far(), k).toBeLessThan(1.25 * Math.max(...STYLES[k].map((on) => on?.far ?? 0)));
+        expect(r.far(), k).toBeLessThanOrEqual(1.25 * Math.max(...STYLES[k].map((on) => on?.far ?? 0)));
       }
     }
   });

@@ -17,7 +17,7 @@ beforeAll(bodies);
 
 /** Runs at a wall at z = `wall`, jumps, and does `then` there. The body is moved here as the rules move it. */
 function on(who: string, then: Partial<Player>, ticks: number, each: (n: number, feet: THREE.Vector3[], pose: Float32Array, p: Player) => void): void {
-  const killer = who.length > 1;
+  const killer = Number.isNaN(Number(who));
   const p = {
     id: 0, role: killer ? 'killer' : 'survivor', look: Number(who) || 0, status: 'up', x: 0, y: 5, z: -0.5 - 20 * 0.5 * DT, vx: 0, vy: 3, vz: 0.5, yaw: 0, aim: 0, speed: 0, hp: 3, food: 0, stamina: 100, tired: false, grounded: false,
     pose: 0, poseTime: 0, ledge: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern: false,
@@ -58,7 +58,7 @@ describe('off a wall', () => {
 
 describe('hanging', () => {
   it.each(['0', 'fisherman', 'clown', 'hermit', 'junkman'])('%s has no shoe in the wall', (who) => {
-    const killer = who.length > 1;
+    const killer = Number.isNaN(Number(who));
     const wall = -0.5 + (killer ? 0.52 : 0.35);
     on(who, { pose: Pose.hang, vx: 0, vy: 0, vz: 0, ledge: killer ? 1.93 : 1.53 }, 20, (n, feet) => {
       if (n < 8) return;

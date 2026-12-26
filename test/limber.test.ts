@@ -19,13 +19,13 @@ beforeAll(async () => {
   Motion.ground = (_x, _z, y) => y;
 });
 
-const stands = (who: string) => ({ id: 0, role: who.length > 1 ? 'killer' : 'survivor', look: who.length > 1 ? 0 : +who, status: 'up', x: 0, y: 2, z: -3, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, hp: 3, food: 0, stamina: 100, tired: false, grounded: true,
+const stands = (who: string) => ({ id: 0, role: Number.isNaN(Number(who)) ? 'killer' : 'survivor', look: Number.isNaN(Number(who)) ? 0 : +who, status: 'up', x: 0, y: 2, z: -3, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, hp: 3, food: 0, stamina: 100, tired: false, grounded: true,
   pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern: false } as unknown as Player);
 
 const crew = [...'01234567'].flatMap((who) => [[who, false], [who, true]] as [string, boolean][]);
 it.each([...crew, ['fisherman', false], ['clown', false], ['hermit', false]] as [string, boolean][])('%s dances with what was made before, lantern %s', async (who, lantern) => {
   const p: Player = { ...stands(who), lantern };
-  const person = new Person(makeBody(lookKey(p, (who.length > 1 ? who : 'fisherman') as KillerLook)), who.length > 1);
+  const person = new Person(makeBody(lookKey(p, (Number.isNaN(Number(who)) ? who : 'fisherman') as KillerLook)), Number.isNaN(Number(who)));
   const { mesh, root } = person as unknown as { mesh: THREE.SkinnedMesh; root: THREE.Group };
   const own = mesh.geometry;
   let time = 0;

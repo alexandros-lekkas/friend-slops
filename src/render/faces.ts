@@ -618,6 +618,10 @@ export class Face {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DOTS * 6), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(DOTS * 6), 3));
+    // The paint stays on the eye when the lids squash it or a blink scales it down.
+    const paint = new THREE.BufferAttribute(new Float32Array(DOTS * 4), 2);
+    for (let i = 0; i < DOTS * 2; i++) paint.setXY(i, BALL.getX(i % DOTS), BALL.getY(i % DOTS));
+    g.setAttribute('uv', paint);
     const round = ball.index!.array;
     g.setIndex(new THREE.BufferAttribute(Uint16Array.from({ length: round.length * 2 }, (_, i) => round[i % round.length] + (i < round.length ? 0 : DOTS)), 1));
     this.ovals(g, REST, 1);

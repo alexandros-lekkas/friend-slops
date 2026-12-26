@@ -1,4 +1,5 @@
 /** Numbers and names from another browser that are out of all measure: how much somebody carries, and who a match that is handed over says they are. */
+import { LOOK_IDS } from '../src/people';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { GuestSession } from '../src/net/session';
 import { isHonest, packFrame, packInfo, writeSnap, type Info } from '../src/net/wire';
@@ -77,7 +78,7 @@ it('a match that is handed over brings only names and looks as a room has them',
   const next = loadGame(JSON.parse(JSON.stringify(saveGame(game))), undefined, isHonest);
   expect(next.world.players[0].name).toBe('x'.repeat(14));
   expect(next.world.players[1].name).toBe('Anna');
-  for (const p of next.world.players) expect([0, 1, 2, 3, 4, 5, 6, 7]).toContain(p.look);
+  for (const p of next.world.players) expect(LOOK_IDS).toContain(p.look);
   // An honest one stays as it was.
   const good = new Game(people(4), 2);
   const same = loadGame(JSON.parse(JSON.stringify(saveGame(good))), undefined, isHonest);

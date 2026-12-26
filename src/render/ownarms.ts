@@ -21,7 +21,11 @@ const FILES = import.meta.glob<string>('../hands/*.bin', { query: '?url', import
 
 /** Fetched once, for the one character you are. */
 const cache = new Map<string, Promise<Record<string, Mould>>>();
-const fetched = (key: string) => shapes('moulds', FILES[`../hands/${filesOf(key) ? 'cast' : key}.bin`]);
+function fetched(key: string) {
+  const name = filesOf(key) ? 'cast' : key;
+  if (!cache.has(name)) cache.set(name, shapes('moulds', FILES[`../hands/${name}.bin`]));
+  return cache.get(name)!;
+}
 
 /** One side of a shape. Files hold the right one, with white where the skin goes. */
 function sided(m: Mould, side: number, skin?: THREE.Color, slim = false): THREE.BufferGeometry {
@@ -151,8 +155,8 @@ export class OwnArms {
       m.receiveShadow = true;
       this.parts.push(m);
     }
-    if (!cache.has(key)) cache.set(key, fetched(key));
-    void cache.get(key)!.then((made) => this.parts.forEach((m, i) => {
+    const hands = fetched(key);
+    void hands.then((made) => this.parts.forEach((m, i) => {
       m.geometry = sided((i % 2 ? undefined : made.other) ?? (i < 2 ? made.open : made.fist ?? made.open), i % 2, skin, i > 1 && !(key in KILLERS));
       if (!made.left || i % 2) return;
       const more = new THREE.Mesh(sided(made.left, 0), material);
@@ -162,7 +166,7 @@ export class OwnArms {
       m.userData.inFront = undefined;
     }));
     // The hands of emotes come after everything that matters more.
-    void cache.get(key)!.then(signsHere);
+    void hands.then(signsHere);
   }
 
   show(side: number, on: boolean): void {
