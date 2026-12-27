@@ -2,10 +2,10 @@
 export type Area = 'hall' | 'pit' | 'races' | 'salon' | 'alley';
 export const NIGHTS = [
   { opens: 'Hall', stake: 250, line: 275, limit: 100 },
-  { opens: 'Pit', stake: 500, line: 575, limit: 200 },
-  { opens: 'Race room', stake: 1000, line: 1200, limit: 400 },
-  { opens: 'High rollers', stake: 2500, line: 3000, limit: 1200 },
-  { opens: 'Final spin', stake: 5000, line: 6000, limit: 2400 },
+  { opens: 'Pit', stake: 500, line: 600, limit: 200 },
+  { opens: 'Race room', stake: 1000, line: 1250, limit: 400 },
+  { opens: 'High rollers', stake: 2500, line: 3200, limit: 1200 },
+  { opens: 'Final spin', stake: 5000, line: 6250, limit: 2400 },
 ] as const;
 export const DAY = 144, NIGHT = 10, FINAL = 14, REVEAL = 5;
 export const DAYS = NIGHTS.length;
@@ -48,7 +48,7 @@ export function mayPlay(w: When, p: Entry, place: string | { kind: string; area?
   return area !== 'alley' && isOpen(w, area);
 }
 
-export const platePay = (day: number) => Math.ceil(buyIn(day) / 42);
+export const platePay = (day: number) => Math.ceil(buyIn(day) / 38);
 export const lightCap = (day: number) => Math.round(night(day).stake * 0.25);
 /** Give a contender a fresh stake and exactly one line to clear. */
 export function stake(p: Entry & { cash: number; owes: number }, day: number, buying = false) {

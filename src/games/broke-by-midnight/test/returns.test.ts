@@ -11,17 +11,43 @@ import { slotsPay } from '../games/slots/rules';
 import { card, pick } from '../games/types';
 import { MONEY_WHEEL, moneyWheelPay } from '../games/wheel/rules';
 import { TICK } from '../sim/move';
-import { dice } from './helpers';
+import { payRound } from '../sim/settle';
+import { chips, type Perk } from '../sim/evening';
+import { dice, started } from './helpers';
 
 // Flat $100 bets away from the light. The short tests check individual rules and exact odds.
-it.runIf(import.meta.env.MODE === 'long')('measures the unlit tables with the same draws every run', () => {
+it.runIf(import.meta.env.MODE === 'long')('compares base returns to the light and morning choices on the same deals', () => {
   const luck = dice(842), rounds = 1_000_000;
   const paid: Record<string, number> = {};
+  // Each repeat is one ten-bet visit on night three. Compare the same outcomes
+  // with continuous light and the three single-use choices, including the cap.
+  const visits = 100_000;
+  const reports = new Map<string, { total: number; w: ReturnType<typeof started>['world']; perk?: Perk }[]>();
+  let i = 0;
   const pay = (name: string, multiple: number) => {
-    paid[name] = (paid[name] ?? 0) + Math.floor(100 * multiple + 1e-6);
+    const value = Math.floor(100 * multiple + 1e-6);
+    paid[name] = (paid[name] ?? 0) + value;
+    if (i >= visits) return;
+    if (!reports.has(name)) reports.set(name, ([undefined, 'chips', 'refund', 'double'] as const).map((perk) => {
+      const w = started().world;
+      w.day = 3;
+      w.tonight.spot = 0;
+      return { w, total: 0, perk };
+    }));
+    for (const report of reports.get(name)!) {
+      const p = report.w.players[0];
+      if (i % 10 === 0) {
+        p.lit = 0;
+        p.perk = report.perk;
+        if (p.perk === 'chips') report.total += chips(3);
+      }
+      const before = p.cash;
+      payRound(report.w, 0, [{ s: 0, bet: { p: 0, amt: 100, pick: 0, pay: value } }]);
+      report.total += p.cash - before;
+    }
   };
   const height = rocketAt(Math.ceil(Math.log(2) / 0.15 / TICK) * TICK);
-  for (let i = 0; i < rounds; i++) {
+  for (i = 0; i < rounds; i++) {
     pay('slots', slotsPay([pick(6, luck), pick(6, luck), pick(6, luck)]));
     pay('plinko', BINS[binOf(pick(2 ** ROWS, luck))]);
     pay('roulette', roulettePay(RED, pick(37, luck)));
@@ -49,7 +75,7 @@ it.runIf(import.meta.env.MODE === 'long')('measures the unlit tables with the sa
   }
   for (const [name, total] of Object.entries(paid)) {
     const pct = total / rounds;
-    console.log(name, pct.toFixed(2) + '%');
+    console.log(name, 'base / lit / lit+chips / lit+refund / lit+double', pct.toFixed(2), ...reports.get(name)!.map((r) => (r.total / visits).toFixed(2)));
     expect(pct, name).toBeGreaterThan(90);
     expect(pct, name).toBeLessThan(110);
   }
