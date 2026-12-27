@@ -507,7 +507,8 @@ export class Stage {
     this.now = what;
     this.onPlaza = false;
     // The look of the page goes with the place at once, not with its first picture.
-    if (what === 'menu') document.body.dataset.plaza = 'home';
+    if (this.campOnly) delete document.body.dataset.plaza;
+    else if (what === 'menu') document.body.dataset.plaza = 'home';
     else if (what === 'lobby' && !this.plaza?.inside) document.body.dataset.plaza = 'on';
     else delete document.body.dataset.plaza;
     delete document.body.dataset.inside;
@@ -557,6 +558,10 @@ export class Stage {
     })().catch((error) => {
       // The camp does as well.
       this.campOnly = true;
+      this.plaza = undefined;
+      this.onPlaza = false;
+      delete document.body.dataset.plaza;
+      delete document.body.dataset.inside;
       console.error(error);
     }));
   }
