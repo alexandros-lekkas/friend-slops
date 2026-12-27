@@ -19,12 +19,21 @@ try {
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${out}/${kind}-title.png` });
   if (phone) await game.locator('#trial-start').tap();
-  else { await press(0, 1); await page.waitForTimeout(120); await press(0, 0); }
+  else {
+    const tap = async (i) => { await press(i, 1); await page.waitForTimeout(150); await press(i, 0); await page.waitForTimeout(400); };
+    await tap(0);
+    // A controller it has not met opens its page first. B leaves that.
+    if (await game.evaluate(() => document.body.dataset.view) === 'settings') { await page.screenshot({ path: `${out}/${kind}-first.png` }); await tap(1); await tap(0); }
+  }
   await game.waitForFunction(() => document.body.dataset.trial === 'running');
   if (phone) {
     await page.waitForTimeout(2500);
     await page.screenshot({ path: `${out}/${kind}-drive.png` });
     console.log('controls', await game.evaluate(() => [...document.querySelectorAll('[id^=touch], .touch-pedal, [data-pedal]')].map((e) => `${e.id || e.className} ${Object.values(e.getBoundingClientRect().toJSON()).slice(0, 4).map(Math.round)}`)));
+    // A thumb on the gas, which is the pedal on the far right.
+    const line = await page.context().newCDPSession(page);
+    await line.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 797, y: 330 }] });
+    await line.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 797, y: 260 }] });
   } else await press(7, 1);
   await page.waitForTimeout(2500);
   console.log(kind, await speed(game), 'km/h');
