@@ -264,6 +264,7 @@ export class Controls extends Steering {
   /** A hosted game can own pause while keeping the same movement controller. */
   onPause?: () => boolean;
   private padLoop = 0;
+  private padHere = false;
   private padDown = new Set<number>();
   /** Gamepads have to be asked, once for every picture so that looking round is smooth. Their buttons press the same keys as everything else. */
   private readPad(now: number, before: number): void {
@@ -285,10 +286,12 @@ export class Controls extends Steering {
     this.pad(this.active ? pad ?? undefined : undefined, now, dt, !this.wheel?.open);
     this.padLoop = requestAnimationFrame((next) => this.readPad(next, now));
     if (!pad) {
-      // Unplugged in the middle of a match.
-      if (this.padded) this.padPause();
+      // Unplugged in the middle of a match. Without one from the start the mouse is only left free, for games that need its arrow.
+      if (this.padded && this.padHere) this.padPause();
+      this.padHere = false;
       return;
     }
+    this.padHere = true;
     if (this.active && this.wheel?.open && Math.hypot(pad.axes[2], pad.axes[3]) > 0.5) this.wheel.aim(pad.axes[2] * 74, pad.axes[3] * 74);
   }
 
