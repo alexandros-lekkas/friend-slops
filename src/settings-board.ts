@@ -85,6 +85,7 @@ export class SettingsBoard {
     }
     const foot = make('div', 'row');
     if (!touch) foot.append(Object.assign(make('button', 'btn', 'Keys'), { id: 'rekey', onclick: () => this.turn(true) }));
+    foot.append(Object.assign(make('a', 'btn quiet carry-back', 'Copy from Hungry Totem'), { href: '/carry/' }));
     foot.append(this.fresh(() => { quality.choose('auto'); reset('rest'); }));
     display.prepend(this.pick('Quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ...(PHONE ? [] : [['ultra', 'Ultra'] as [string, string]])], () => quality.choice, (v) => quality.choose(v as Choice)));
     this.main.append(foot);

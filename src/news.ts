@@ -26,6 +26,7 @@ export const NEWS: News[] = [
   {
     name: '0.58.0', day: '2026-12-27', from: 'a8598082', to: 'bd9ba040',
     points: [
+      'The plaza has new gates to Hungry Totem and Broke by Midnight.',
       'Pins on the map stay where things really are.',
       'If you leave a match, you can come back to your place.',
       'Helping a friend up keeps its progress when you are interrupted.',

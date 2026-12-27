@@ -133,3 +133,5 @@ body:has(#settings:not([hidden])) :is(#pause, #menu > :not(#scene)) { visibility
 @media (max-height: 520px) { #gear { right: calc(var(--r) + 64px); } }
 /* The plaza has no other switch for the sound. */
 body:not([data-plaza]) #settings .all { display: none; }
+/* Profile transfer is only useful at the plaza; each game's settings stay its own. */
+body:not([data-plaza]) #settings .carry-back { display: none; }
