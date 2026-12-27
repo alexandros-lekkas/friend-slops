@@ -11,8 +11,9 @@ export const games = {
   },
 };
 export const firstLimit = 2_650_000;
-const plaza = /^(art\/face-\d+\.webp|assets\/(plaza|totem|person\d+)-)/;
-const shared = /^(art\/(icon-|logo\.webp|house-|face-fisherman)|assets\/(round|raft)-|assets\/(clothes\.worker|thin\.worker|shapes\.worker|ticker\.worker|worker|keep\.worklet)-)/;
+const people = /^(art\/face-\d+\.webp|assets\/person\d+-)/;
+const plaza = /^assets\/(plaza|totem)-/;
+const shared = /^(art\/(icon-|logo\.webp|house-|face-fisherman)|assets\/(round|raft|b[123])-|assets\/(clothes\.worker|thin\.worker|shapes\.worker|ticker\.worker|worker|keep\.worklet)-)/;
 const hash = (files, read) => {
   const digest = createHash('sha256');
   for (const file of files) digest.update(file).update('\0').update(read(file));
@@ -38,7 +39,7 @@ export function sizeCheck(name, size, limit) {
 }
 
 export function packs(files, imports, read) {
-  const groups = { page: [], plaza: [], ...Object.fromEntries(Object.keys(games).map((game) => [game, []])) };
+  const groups = { page: [], plaza: [], people: [], ...Object.fromEntries(Object.keys(games).map((game) => [game, []])) };
   function include(name, file) {
     if (groups[name].includes(file)) return;
     groups[name].push(file);
@@ -46,6 +47,7 @@ export function packs(files, imports, read) {
   }
   for (const file of files) {
     if (/^assets\/index-.*\.(js|css)$/.test(file) || shared.test(file)) include('page', file);
+    else if (people.test(file)) include('people', file);
     else if (plaza.test(file)) include('plaza', file);
     else {
       const own = Object.keys(games).find((name) => games[name].files.some((pattern) => pattern.test(file)));
@@ -67,7 +69,7 @@ export function packs(files, imports, read) {
     versions[name] = hash(own, read);
     groups[name] = own.map((file) => file === 'index.html' ? '/' : '/' + file);
   }
-  sizeCheck('First page with plaza', sizes.page + sizes.plaza, firstLimit);
+  sizeCheck('First page with plaza', sizes.page + sizes.plaza + sizes.people, firstLimit);
   for (const [name, game] of Object.entries(games)) sizeCheck(name, sizes[name], game.limit);
   return { groups, versions, sizes };
 }

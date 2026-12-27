@@ -29,7 +29,11 @@ export async function keep(dir, site, get = fetch, now = Date.now()) {
     return answer;
   };
   // The live service worker has the list of its version's files.
-  const list = (text) => JSON.parse(/const FILES = (\[.*?\]);/.exec(text)?.[1] ?? '[]');
+  const list = (text) => {
+    const page = JSON.parse(/const FILES = (\[.*?\]);/.exec(text)?.[1] ?? '[]');
+    const packs = JSON.parse(/const PACKS = (\{.*?\});/.exec(text)?.[1] ?? '{}');
+    return page.concat(...Object.values(packs).map((pack) => pack.files));
+  };
   const live = list(await (await ask('/sw.js')).text());
   const kept = await ask('/kept.json').then((a) => a.json()).catch(() => []);
   const mine = new Set(list(readFileSync(join(dir, 'sw.js'), 'utf8')));

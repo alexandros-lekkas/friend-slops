@@ -68,7 +68,14 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 self.addEventListener('message', (e) => {
   const id = e.data?.game;
   if (Object.hasOwn(PACKS, id)) {
-    e.waitUntil(keep(id).catch(() => undefined));
+    e.waitUntil((async () => {
+      // Save only the faces that appeared here. Joining a game needs the whole cast for bots.
+      if (id === 'plaza' && PACKS.people) {
+        const cache = await caches.open(packName('people'));
+        for (const path of PACKS.people.files) if (e.data.seen?.includes(path)) await get(cache, path);
+      } else if (PACKS.people) await keep('people');
+      await keep(id);
+    })().catch(() => undefined));
     return;
   }
   const path = e.data?.photo;

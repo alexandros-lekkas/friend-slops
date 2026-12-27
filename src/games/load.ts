@@ -10,7 +10,11 @@ export function fastEnough(line?: Connection): boolean {
 
 export function keepGame(game: GameName | 'plaza'): void {
   if (import.meta.env.PROD && navigator.serviceWorker) {
-    void navigator.serviceWorker.ready.then(({ active }) => active?.postMessage({ game }));
+    void navigator.serviceWorker.ready.then(({ active }) => {
+      // The first player may have arrived before the worker took control.
+      const seen = game === 'plaza' ? performance.getEntriesByType('resource').map(({ name }) => new URL(name).pathname) : undefined;
+      active?.postMessage({ game, seen });
+    });
   }
 }
 
