@@ -100,14 +100,14 @@ function bonfire() {
   const pit = new T.Group().add(logs, fires.mesh);
   pit.position.set(FIRE.x, 0, FIRE.z);
   // The flames stand where their spots are, not where the group is.
-  const flames = fires.mesh.geometry.getAttribute('spot') as T.BufferAttribute, home = Array.from({ length: flames.count }, (_, i) => flames.getZ(i));
+  const flames = fires.mesh.geometry.getAttribute('spot') as T.BufferAttribute, home = Array.from({ length: flames.count }, (_, i) => [flames.getX(i), flames.getZ(i)]);
   return {
     time: fires.mesh.material.uniforms.time, pit,
     /** The flames know their own places. */
-    move(z: number) {
-      if (pit.position.z === z) return;
-      pit.position.z = z;
-      home.forEach((at, i) => flames.setZ(i, at + z - FIRE.z));
+    move(x: number, z: number) {
+      if (pit.position.x === x && pit.position.z === z) return;
+      pit.position.set(x, 0, z);
+      home.forEach(([left, back], i) => flames.setXYZ(i, left + x, flames.getY(i), back + z));
       flames.needsUpdate = true;
     },
   };
@@ -345,6 +345,7 @@ export const chimneys: [number, number, number][] = [];
 /** Returns what moves in it. */
 export function village(scene: LitScene) {
   const fire = bonfire(), sky = heavens(), posts = wayposts();
+  posts.forEach((post, i) => { post.userData.near = i >= posts.length / 2; });
   scene.add(terrain(), fences(), ...posts, mountains(), clutter(), ...ponds(), fire.pit, sky.dome);
   firs(scene);
   const homes = [
@@ -371,12 +372,16 @@ export function village(scene: LitScene) {
   const blaze = scene.lights[4];
   blaze.distance = 15;
   blaze.color.set('#ff9a4a');
-  // In the lobby and for the results people stand where the fire burns in play. It moves behind them.
+  // In the lobby and for the results people stand where the fire burns in play. It moves back, into a gap between them.
   // What can stand before the camera is seen through once, so that its shaders are there. See field.ts.
   const fading = [...posts, fire.pit];
-  return (seconds: number, stage: boolean) => {
+  return (seconds: number, stage: boolean, count: number) => {
     for (const thing of fading.splice(0)) fadeTo(thing, 0.96, 1);
-    fire.move(blaze.position.z = stage ? -3.4 : FIRE.z);
+    const x = stage ? count === 1 ? 1.45 : count % 2 * 0.72 : FIRE.x, z = stage ? -2.7 : FIRE.z;
+    fire.move(x, z);
+    blaze.position.set(x, 1.35, z);
+    // The camera stands far back for a long row.
+    for (const post of posts) post.visible = !stage || !post.userData.near;
     fire.time.value = sky.time.value = seconds;
     blaze.intensity = 62 + 7 * Math.sin(seconds * 9.1) + 5 * Math.sin(seconds * 14.7 + 1);
   };

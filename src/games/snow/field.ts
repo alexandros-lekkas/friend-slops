@@ -66,7 +66,9 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
   // The first of each has no size. So the card has met them all before anybody throws one, and the first throw does not stick.
   const walls = batch(bucket(), 1 + 49 * 3, white, true), balls = batch(pack(1, 20, 0.05), 49, white, true);
   const tracks = batch(new T.CircleGeometry(1, 9).rotateX(-Math.PI / 2), 260, marks);
-  const batches = [walls, balls, tracks];
+  // Whose side somebody is on.
+  const sides = batch(new T.RingGeometry(0.42, 0.5, 28).rotateX(-Math.PI / 2), 9, new T.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const batches = [walls, balls, tracks, sides];
   function write(mesh: T.InstancedMesh, x: number, y: number, z: number, sx: number, sy: number, sz: number, color?: T.Color) {
     if (mesh.count >= mesh.instanceMatrix.count) return;
     dummy.position.set(x, y, z);
@@ -139,7 +141,7 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
 
     pals.forEach((pal, t) => {
       // Behind everybody in the lobby and for the results, with what they won on their heads.
-      const base = stage ? { x: t ? 2.2 : -2.2, z: -2.3 } : bases[t];
+      const base = stage ? { x: t ? 3 : -3, z: -2.3 } : bases[t];
       pal.pal.position.set(base.x, 0, base.z);
       pal.pal.rotation.y = t || stage ? 0 : Math.PI;
       pal.ring.position.set(base.x, 0.03, base.z);
@@ -187,6 +189,7 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
       one.scarf.visible = !c?.ice || !on;
       one.scarf.scale.setScalar(1);
       if (!on) return;
+      if (!c.ride && one.root?.visible && (one.root.userData.fade ?? 1) > 0.5) write(sides, p.x, 0.022, p.z, c.ice ? 1.5 : 1, 1, c.ice ? 1.5 : 1, tint.set(COAT[team(id)]));
       const mine = last[id], far = Math.hypot(p.x - mine.x, p.z - mine.z), speed = Math.hypot(p.vx, p.vz);
       if (far > 0.55 && p.y < 0.05 && !c.ride) {
         const yaw = Math.atan2(p.x - mine.x, p.z - mine.z);
@@ -263,6 +266,8 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
       (above.material as T.MeshBasicMaterial).color.set(to.color);
       above.position.set(to.at.x, to.high + Math.abs(Math.sin(seconds * 4)) * 0.3, to.at.z);
       above.rotation.y = seconds * 1.6;
+      // As large from afar.
+      above.scale.setScalar(T.MathUtils.clamp(far / 7, 1, 2.6));
       below.visible = far > 3.2;
       (below.material as T.MeshBasicMaterial).color.set(to.color);
       const reach = 1.75 + Math.sin(seconds * 6) * 0.09;
