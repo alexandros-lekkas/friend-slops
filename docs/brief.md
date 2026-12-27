@@ -38,3 +38,10 @@ Commits end with: Co-Authored-By: Codex <noreply@openai.com>
 - `src/games/gates/<name>.webp`, your gate drawn at 144 x 144, and a patch label of at most 7 letters, or `test/plazamenu` is red. Run that test before the one GitHub check.
 - On origin/main now: `view` (own camera), `follow`, `floor`, `pose`, `stopped`, `freeCursor`, `visible` (secrets), and bots in `src/games/party/bots.ts`. Do not write your own; see docs/adding-a-game.md.
 - Film from a production build: the dev server reloads in the middle of a film.
+
+## Afternoon of 27 December (wins over everything above)
+- You run on Claude, not on paid credits. No subagents unless your task says so. Commits end with: Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+- `origin/main` is live and green. `origin/swarm/games` is main plus thirteen new games. A piece about one of those games starts from it: `git switch -C swarm/<piece> origin/swarm/games`; every other piece starts from `origin/main`. Where your task names a `-wip` branch, merge that into yours first and settle the conflicts: it is good work that was stopped half way, not finished work.
+- node_modules: copy from `~/.t3/worktrees/friend-slops/steer-merge/node_modules` if package-lock.json is the same.
+- Push whenever something works; begin nothing large after 23:00 Athens. The steering thread merges and releases, nobody else.
+- Never kill a process you did not start in that same command: before any `kill` print `ps -o pid,ppid,user,args -p <pid>` and check that it is yours. No `kill` of a parent PID, no pkill, killall, `kill 0`, `kill -1`, negative PIDs, never a systemd process.
