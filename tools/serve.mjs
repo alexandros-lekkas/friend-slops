@@ -20,6 +20,8 @@ export const serve = (dir) => new Promise((done) => {
   const server = createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^[\\/]+/, '') || 'index.html';
     // What the worker says without a relay.
+    if (path === 'rooms') return void res.writeHead(200, { 'content-type': 'application/json' }).end('{"rooms":[],"wait":600}');
+    if (path === 'log') return void res.writeHead(204).end();
     if (path === 'ice') return void res.writeHead(200, { 'content-type': 'application/json' }).end('{"iceServers":[]}');
     try {
       const body = await readFile(join(dir, path.endsWith('/') ? path + 'index.html' : path));
