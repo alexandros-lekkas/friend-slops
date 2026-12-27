@@ -21,16 +21,16 @@ it('takes four pairs downhill in about ninety seconds, including a vacant seat',
 });
 
 it.each([0, 1])('predicts seat %i and brakes once per cart', id => {
-  const game = start(), p = game.world.players[id], body = { ...p };
+  const game = start(), p = game.world.players[id], body = { ...p }, before = p.z;
   const keys = { ...idleInput(), mx: 0.7, mz: 0.6 };
   race.predict(body, p, keys, START, game.world);
   game.drive(id, keys);
   game.drive(id, keys);
   game.step();
-  expect(p.x).toBeGreaterThan(-4.95);
+  expect(p.z).toBeLessThan(before);
   expect(p.x).toEqual(body.x);
   expect(p.z).toEqual(body.z);
-  expect(game.world.players[1 - id].z).toEqual(p.z);
+  expect(game.world.players[1 - id].z).toBeCloseTo(p.z + (id ? -0.35 : 0.35));
 });
 
 it('carries a throw through host migration and lets the other driver dodge', () => {

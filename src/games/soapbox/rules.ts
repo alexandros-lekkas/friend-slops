@@ -1,6 +1,6 @@
 import { PEOPLE } from '../../people';
-import { atan2, clamp, sin } from '../../sim/exact';
-import { TICK } from '../../sim/stride';
+import { atan2, clamp, cos, sin } from '../../sim/exact';
+import { TICK, type Walker } from '../../sim/stride';
 import type { Body, Input, Person, Rules } from '../party/types';
 
 export const FINISH = 1160, CANAL = 810, START = 3;
@@ -16,7 +16,7 @@ export const crates = Array.from({ length: 30 }, (_, i) => ({
   d: 48 + 36 * i, lane: [0, -3, 4, 2, -5, 0, 4, -2][i % 8],
 })).filter(({ d }) => Math.abs(d - CANAL - 10) > 30);
 
-interface Rider extends Person { name: string; look: number; bot?: boolean }
+interface Rider extends Person, Walker { name: string; look: number; bot?: boolean }
 interface Crew {
   steer: number; lean: number; brake: boolean; toss: boolean;
   ready: number; tangled: number; hit: number;
@@ -29,11 +29,14 @@ const driver = (w: Race, i: number) => w.players[2 * i];
 const lane = (p: Body) => p.x - street(-p.z);
 const fresh = (): Crew => ({ steer: 0, lean: 0, brake: false, toss: false, ready: 0, tangled: 0, hit: 0 });
 function keys(c: Crew, id: number, input: Input) {
+  // The stick is in camera space. Keep cart controls the same when a guest looks around.
+  const side = -cos(input.yaw) * input.mx + sin(input.yaw) * input.mz;
+  const back = -(sin(input.yaw) * input.mx + cos(input.yaw) * input.mz);
   if (id % 2) {
-    c.lean = input.mx;
-    c.brake = input.mz > 0.45;
+    c.lean = side;
+    c.brake = back > 0.45;
     c.toss ||= input.jump;
-  } else c.steer = input.mx;
+  } else c.steer = side;
 }
 
 // One integration per cart per tick, even when the two seats send at different rates.
@@ -118,7 +121,9 @@ export const race: Rules<Race, never, Noise> = {
   predict(body, me, input, _clock, w) {
     const c = { ...w.crews[team(me.id)] };
     keys(c, me.id, input);
+    if (me.id % 2) { body.x -= 0.9; body.z -= 0.35; }
     roll(body, c, w);
+    if (me.id % 2) { body.x += 0.9; body.z += 0.35; }
   },
   create(world = { clock: 0, players: [], crews: Array.from({ length: 4 }, fresh), order: [], sheets: [] } as Race) {
     return {
@@ -127,7 +132,7 @@ export const race: Rules<Race, never, Noise> = {
         const id = slot ?? world.players.length, old = world.players.at(id);
         if (id < 0 || id >= 8 || id > world.players.length || (old?.here && !old.bot) || (world.clock && !old)) return -1;
         const i = team(id);
-        world.players[id] = { x: (i - 1.5) * 3.3, z: 0, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, pitch: 0,
+        world.players[id] = { x: (i - 1.5) * 3.3 + (id % 2 ? 0.9 : 0), z: id % 2 ? 0.35 : 0, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, pitch: 0, speed: 0, grounded: true,
           ...old, id, name, look, bot: false, here: true };
         return id;
       },
@@ -162,7 +167,7 @@ export const race: Rules<Race, never, Noise> = {
           laundry(w, this.events);
           w.crews.forEach((_, i) => {
             const { x, y, z, vx, vz, yaw } = driver(w, i);
-            Object.assign(w.players[i * 2 + 1], { x, y, z, vx, vz, yaw });
+            Object.assign(w.players[i * 2 + 1], { x: x + 0.9, y, z: z + 0.35, vx, vz, yaw });
           });
         }
         w.clock += TICK;
