@@ -22,3 +22,7 @@ Keep each person’s index in `PEOPLE`. Combine the shared head and body with an
 ## What stays inside
 
 Hungry Totem keeps the island, secret roles and role cards. The casino keeps its tables, stakes, loans, five nights and receipts. Nothing earned at a table follows anybody onto the plaza.
+
+## Casino table hands
+
+[Table actions and contact times](casino-hands.md) cover each seat. Only a player holding private cards keeps a hand on screen between actions. The table owns the chips, cards, dice and lever, so it remains playable while the outfit loads.

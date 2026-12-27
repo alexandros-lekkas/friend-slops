@@ -1,3 +1,4 @@
+import { mayPlay } from '../sim/evening';
 import { Game } from '../sim/game';
 import { PLACES } from '../sim/room';
 import { LEAST, NO_LIMIT, due, most, riding, standings, type Player, type World } from '../sim/world';
@@ -28,7 +29,7 @@ export function play(seed: number, plans: Plan[], from = 0): { g: Game; leaders:
   const w = g.world, leaders: number[] = [], short: number[] = [];
   plans.forEach((_, i) => g.join(`P${i}`, i));
   g.act(0, { k: 'start' });
-  const games = ['roulette', 'blackjack', 'rocket', 'horses', 'wheel', 'craps'].map(at);
+  const games = ['hilo', 'plinko', 'roulette', 'blackjack', 'rocket', 'horses', 'wheel', 'craps'].map(at);
   const go = (id: number, s: number) => {
     g.act(id, { k: 'leave' });
     const seat = PLACES[s].seats[id % PLACES[s].seats.length];
@@ -46,7 +47,8 @@ export function play(seed: number, plans: Plan[], from = 0): { g: Game; leaders:
     if (w.phase !== was) {
       was = w.phase;
       if (was === 'night' || was === 'over') {
-        leaders.push(standings(w)[0].p);
+        const [winner] = standings(w);
+        leaders.push(winner.out ? -1 : winner.p);
         short.push(w.players.filter((p) => p.short).length);
         cash.push(w.players.map((p) => bank[p.id] + p.cash));
         bank.fill(0);
@@ -56,13 +58,26 @@ export function play(seed: number, plans: Plan[], from = 0): { g: Game; leaders:
       }
       if (was === 'over') break;
     }
+    if (w.phase === 'day' && n % 12 === 0) for (const p of w.players) if (p.out === 'alley' && plans[p.id].stake) {
+      if (p.at < 0) go(p.id, at('sink'));
+      else g.act(p.id, { k: 'scrub' });
+    }
     if (n % 30) continue;
+    if (was === 'final' && w.final?.result === undefined) for (const p of w.players) {
+      if (!p.out && !w.final?.bets[p.id]) g.act(p.id, { k: 'final', pick: p.id % 3, amt: Math.floor(p.cash * plans[p.id].stake) });
+    }
     if (w.phase === 'night') for (const p of w.players) g.act(p.id, { k: 'ready' });
     if (w.phase !== 'day') continue;
     for (const p of w.players) {
-      const plan = plans[p.id], own = games[(p.id + from + w.day) % games.length];
+      if (p.out) continue;
+      const available = games.filter((s) => mayPlay(w, p, PLACES[s]));
+      const plan = plans[p.id], own = available[(p.id + from + w.day) % available.length];
+      if (p.cash >= due(w) && plan.stake <= CAREFUL.stake && !riding(w, p.id)) {
+        if (p.at >= 0) g.act(p.id, { k: 'leave' });
+        continue;
+      }
       if (!plan.stake && !plan.washes) continue;
-      if (!p.cash && !w.pile && !riding(w, p.id)) broke[p.id]++;
+      if (!p.cash && !riding(w, p.id)) broke[p.id]++;
       else broke[p.id] = 0;
       if (plan.cheats) {
         g.act(p.id, { k: 'bet', amt: -100, pick: 0 });
@@ -72,10 +87,8 @@ export function play(seed: number, plans: Plan[], from = 0): { g: Game; leaders:
       if (plan.clumsy && luck() < 0.6) continue;
       // Most people go where the light is, sooner or later.
       const s = plan.lit !== false && games.includes(w.tonight.spot) ? w.tonight.spot : own;
-      if (p.at < 0) { if (w.clock > p.down + 1) go(p.id, plan.washes || p.cash < LEAST ? at('sink') : s); continue; }
+      if (p.at < 0) { if (w.clock > p.down + 1) go(p.id, s); continue; }
       const t = w.tables[p.at], kind = PLACES[p.at].kind, act = (k: 'scrub' | 'roll' | 'grab' | 'hit' | 'stand') => g.act(p.id, { k });
-      if (kind === 'sink') { act('scrub'); if (!plan.washes && p.cash >= LEAST * 6) go(p.id, s); continue; }
-      if (p.cash < 1 && !riding(w, p.id) && w.pile) { go(p.id, at('sink')); continue; }
       if (luck() < 0.6) continue;
       const mine = t.bets.find((b) => b.p === p.id);
       if (!mine) {

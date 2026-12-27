@@ -4,6 +4,12 @@ import { PEOPLE, personNumber } from '../people';
  * face (sim/gimmick.ts) moves like its owner, and no browser is told more than it can see.
  */
 export interface Manner {
+  walk: {
+    /** Multipliers on the shared walk and run. */
+    tempo: number; bounce: number; width: number; swing: number; sway: number;
+    /** Radians forward at the chest, at the elbow, out from the side, over a shoulder and at the neck. */
+    lean: number; bend: number; flare: number; roll: number; nod: number;
+  };
   /** How far arms and hips swing, and how high a hand is raised. */
   big: number;
   high: number;
@@ -21,7 +27,10 @@ export interface Manner {
   /** Counts of the music for each pose of the dance. */
   counts: 1 | 2;
 }
-const PLAIN: Manner = { big: 1, high: 1, quick: 1, rounds: 3, stoop: 0, free: '', legs: '', counts: 1 };
+const PLAIN: Manner = {
+  walk: { tempo: 1, bounce: 1, width: 1, swing: 1, lean: 0, sway: 1, bend: 0, flare: 0, roll: 0, nod: 0 },
+  big: 1, high: 1, quick: 1, rounds: 3, stoop: 0, free: '', legs: '', counts: 1,
+};
 /** By the name of the body. Killers have none of these: theirs are slow enough as they are. */
 export const mannerOf = (body: string): Manner => ({ ...PLAIN, ...PEOPLE[personNumber(body)]?.manner });
 

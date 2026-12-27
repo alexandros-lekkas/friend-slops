@@ -44,7 +44,7 @@ it('money never appears from nowhere', () => {
   g.act(0, { k: 'bet', amt: -50, pick: RED });
   g.act(0, { k: 'bet', amt: 50, pick: BETS.length });
   g.act(0, { k: 'bet', amt: NaN, pick: 1 });
-  const bad: unknown[] = [undefined, [], [[RED]], [[RED, -5]], [[RED, 1.5]], [[-1, 5]], [[BETS.length, 5]], [['0', 5]], [null], [[1, 5], [2, 71]], [[1, 2]],
+  const bad: unknown[] = [undefined, [], [[RED]], [[RED, -5]], [[RED, 1.5]], [[-1, 5]], [[BETS.length, 5]], [['0', 5]], [null], [[1, 5], [2, LIMITS[w.day - 1]]], [[1, 2]],
     Array.from({ length: MOST_PICKS + 1 }, (_, i) => [i, 5]), Array.from({ length: MOST_PICKS }, (_, i) => [i, 5])];
   for (const bets of bad) g.act(0, { k: 'bets', bets } as never);
   for (const back of [{ pick: BLACK }, { pick: RED, amt: 61 }, { pick: RED, amt: -5 }, { pick: RED, amt: NaN }, { pick: RED, amt: '5' }]) g.act(0, { k: 'back', ...back } as never);
@@ -65,10 +65,10 @@ describe('chips on the felt', () => {
   it('stop at the table limit', () => {
     const { g, w } = table();
     g.act(0, { k: 'bets', bets: [[RED, 50]] });
+    g.act(0, { k: 'bets', bets: [[17, LIMITS[w.day - 1] - 50]] });
+    expect(w.tables[s].bets.map((b) => b.amt)).toEqual([50, LIMITS[w.day - 1] - 50]);
     g.act(0, { k: 'bets', bets: [[17, 50]] });
-    expect(w.tables[s].bets.map((b) => b.amt)).toEqual([50, LIMITS[0] - 50]);
-    g.act(0, { k: 'bets', bets: [[17, 50]] });
-    expect(w.players[0].cash).toBe(loan(1) - LIMITS[0]);
+    expect(w.players[0].cash).toBe(loan(1) - LIMITS[w.day - 1]);
   });
   it('come back until the ball rolls, only my own, and an empty felt waits for nobody', () => {
     const { g, w } = table(2);

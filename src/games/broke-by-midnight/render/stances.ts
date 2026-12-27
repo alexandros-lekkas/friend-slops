@@ -2,6 +2,7 @@
 import type { Act } from '../people/acts';
 import type { Job, Stance } from '../people/motion';
 import type { Body } from '../party/types';
+import { accusation } from '../games/liars/call';
 import { holding, live, TURN } from '../games/poker/rules';
 import { PLACES } from '../sim/room';
 import type { Event, World } from '../sim/world';
@@ -40,6 +41,7 @@ export function stance(w: World, i: number, body: Body, talks: boolean, look?: S
     now: w.clock, vx, vy, vz, yaw, pitch, at: PLACES[p.at]?.kind, seat: Math.max(0, p.seat), talks, look,
     tense: Boolean(t && (t.phase === 'run' || t.phase === 'deal') && t.bets.some((b) => b.p === i && b.pay === undefined)),
     ...pokerPose(w, p.at, i),
+    ...accusation(t, i),
     down: Math.max(0, p.down - w.clock), drag: w.dragging && p.short, air: body.y > 0.02 && Math.abs(vy) > 0.5,
   };
 }

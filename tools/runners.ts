@@ -48,7 +48,7 @@ scene.add(lamp);
 const FAR = 4000;
 
 Object.assign(window, {
-  async shoot(who: number, yaw: number, at: number, speed: number): Promise<string> {
+  async shoot(who: number, yaw: number, at: number, speed: number, frames: number) {
     const person = new Person(makeBody(lookKey({ role: 'survivor', look: who }, 'clown')), false);
     scene.add(person.root);
     while (!bodiesReady() || !person.ready) await new Promise((done) => setTimeout(done, 30));
@@ -56,23 +56,38 @@ Object.assign(window, {
       id: 1, role: 'survivor', look: who, status: 'up', x: FAR, y: 0, z: 0, vx: Math.sin(yaw) * speed, vy: 0, vz: Math.cos(yaw) * speed, yaw, aim: yaw, speed, grounded: true, pose: 0, poseTime: 0, limp: 0,
       q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, stamina: 100, hold: 0, ledge: 0, food: 0, lantern: true, snared: 0, hp: 3, emote: 0, tilt: 0, load: 1,
     } as unknown as Player;
-    for (let t = 0; t < at; t += 1 / 60) {
-      p.x += p.vx / 60;
-      p.z += p.vz / 60;
-      person.update(p, 1 / 60, t + 3, { scared: 0.4 });
+    let time = 3;
+    const advance = (dt: number) => {
+      p.x += p.vx * dt;
+      p.z += p.vz * dt;
+      person.update(p, dt, time, { scared: 0.4 });
+      time += dt;
+    };
+    for (let t = 0; t < at; t += 1 / 60) advance(1 / 60);
+    // Each friend covers a different distance in two steps. Measure one cycle at cruising speed
+    // and sample it evenly, so the last picture leads straight into the first.
+    const before = person.cycle;
+    advance(1 / 60);
+    const period = 1 / (60 * ((person.cycle - before + 1) % 1));
+    const pictures: string[] = [];
+    for (let i = 0; i < frames; i++) {
+      if (i) {
+        advance(period / frames / 2);
+        advance(period / frames / 2);
+      }
+      lamp.visible = person.lampOut;
+      lamp.position.copy(person.handAt);
+      lamp.quaternion.copy(person.lampTurn);
+      glow.position.copy(person.handAt).add(new THREE.Vector3(0, -0.2, 0.25));
+      cam.position.set(p.x - 0.25, 0.98, p.z + 5.4);
+      cam.lookAt(p.x, 0.92, p.z);
+      rig.position.set(p.x, 0, p.z);
+      r.render(scene, cam);
+      pictures.push(canvas.toDataURL('image/png'));
     }
-    lamp.visible = person.lampOut;
-    lamp.position.copy(person.handAt);
-    lamp.quaternion.copy(person.lampTurn);
-    glow.position.copy(person.handAt).add(new THREE.Vector3(0, -0.2, 0.25));
-    cam.position.set(p.x - 0.25, 0.98, p.z + 5.4);
-    cam.lookAt(p.x, 0.92, p.z);
-    rig.position.set(p.x, 0, p.z);
-    r.render(scene, cam);
-    const picture = canvas.toDataURL('image/png');
     scene.remove(person.root);
     person.dispose();
-    return picture;
+    return { pictures, delay: Math.round(1000 * period / frames) };
   },
 });
 document.body.dataset.ready = '1';

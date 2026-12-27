@@ -1,6 +1,7 @@
 /** After a release some pages are still the version before. This finds out whether the server has another one than mine. */
 
 /** Friends on different versions would build different islands. The name of the built file changes with every version. */
+// The bundler may put this module in a shared chunk. Only the entry script identifies the whole game.
 const entry = /\/assets\/(index-[\w-]+\.js)/;
 export const BUILD = import.meta.env.PROD ? Array.from(document.scripts, (s) => entry.exec(s.src)?.[1]).find(Boolean)! : 'dev';
 
@@ -58,17 +59,18 @@ export function rememberPage(code: string): void {
 }
 
 /** Only a page this tab played in this room, from our own offline copy. A peer can never supply a URL or code. */
-export async function roomPage(code: string, build: string): Promise<string | undefined> {
+export async function roomPage(code: string, build: string, savedHost = false): Promise<string | undefined> {
   try {
     if (!navigator.serviceWorker.controller || build === BUILD || !/^index-[\w-]+\.js$/.test(build)) return;
     const match = JSON.stringify([code, build]);
-    if (sessionStorage.getItem('match page') !== match || sessionStorage.getItem('return page') === match) return;
+    if ((!savedHost && sessionStorage.getItem('match page') !== match) || sessionStorage.getItem('return page') === match) return;
     for (const name of await caches.keys()) {
       if (!name.startsWith('hungry-totem-')) continue;
       const cache = await caches.open(name);
       const page = await cache.match('/');
       if (!page || !(await cache.match(`/assets/${build}`)) || !(await page.clone().text()).includes(`src="/assets/${build}"`)) continue;
       const url = new URL(location.href);
+      url.hash = code;
       url.searchParams.set('resume', crypto.randomUUID());
       await cache.put(url, page);
       sessionStorage.setItem('return page', match);
@@ -77,4 +79,26 @@ export async function roomPage(code: string, build: string): Promise<string | un
   } catch {
     // No worker, or the previous version has already gone.
   }
+}
+
+/** Only a host's own saved pack can stand in for the tab marker after reopening a tab. */
+export async function hostPage(code: string, saved: string): Promise<{ resume?: string; url?: string }> {
+  try {
+    const { build, code: room } = JSON.parse(saved);
+    if (room !== code || typeof build !== 'string') return {};
+    if (build === BUILD) return { resume: saved };
+    const url = await roomPage(code, build, true);
+    return url ? { url } : {};
+  } catch { return {}; }
+}
+
+/** At most one lookup per visit. A delayed response must not interrupt a successful join. */
+export function checkRelease() {
+  let checked = false;
+  return async (stillLooking: () => boolean) => {
+    if (checked || busy.soon() || !stillLooking()) return;
+    checked = true;
+    const script = await otherPage();
+    if (script && !busy.soon() && stillLooking()) goTo(script);
+  };
 }

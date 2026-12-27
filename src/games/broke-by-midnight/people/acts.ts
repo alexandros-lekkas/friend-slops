@@ -1,4 +1,5 @@
 /** Things people do once: a shove, a throw, a bet, being glad or sorry. `t` is seconds since it began, `lead` the hand they use. */
+import { accuse } from '../games/liars/call';
 import { clapping, GLAD, SORRY } from './luck';
 import type { Rest } from './seats';
 import type { Manner } from './manners';
@@ -7,11 +8,11 @@ import { beat, C, step, swell } from './row';
 
 const { PI, sin } = Math;
 
-export type Act = 'shove' | 'throw' | 'roll' | 'bet' | 'cheer' | 'win' | 'sulk' | 'shrug' | 'clap' | 'hit' | 'check' | 'allin' | 'fold' | 'show' | 'rake' | 'lose';
+export type Act = 'accuse' | 'shove' | 'throw' | 'roll' | 'bet' | 'cheer' | 'win' | 'sulk' | 'shrug' | 'clap' | 'hit' | 'check' | 'allin' | 'fold' | 'show' | 'rake' | 'lose';
 export interface Doing { t: number; seated: boolean; lead: number; own: number; /** Hands have something to lie on. */ table?: Rest; manner: Manner }
 
 /** Seconds each of them takes. */
-export const LASTS: Record<Act, number> = { shove: 0.62, throw: 0.85, roll: 0.95, bet: 0.85, cheer: 1.6, win: 2.8, sulk: 2.85, shrug: 1.15, clap: 2.25, hit: 0.5, check: 0.66, allin: 1.16, fold: 0.78, show: 0.85, rake: 1.68, lose: 2.1 };
+export const LASTS: Record<Act, number> = { accuse: 1, shove: 0.62, throw: 0.85, roll: 0.95, bet: 0.85, cheer: 1.6, win: 2.8, sulk: 2.85, shrug: 1.15, clap: 2.25, hit: 0.5, check: 0.66, allin: 1.16, fold: 0.78, show: 0.85, rake: 1.68, lose: 2.1 };
 
 /** Seconds, then hips ahead and pitch, chest pitch and yaw, and the wrist: out, up from the neck, ahead. For the right hand. */
 const THROW = [
@@ -53,6 +54,7 @@ function layDown(b: Posing, { t, table }: Doing, show: boolean): void {
 }
 
 export const ACTS: Record<Act, (b: Posing, d: Doing) => void> = {
+  accuse,
   // Both palms, and the weight behind them. It has already landed when others see it, so there is no swing back.
   shove(b, { t }) {
     const k = step(0, 0.06, t) * (1 - step(0.2, 0.6, t)), { size, f } = b;

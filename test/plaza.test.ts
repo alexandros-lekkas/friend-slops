@@ -1,7 +1,7 @@
 /** The place between the games: walking about, everybody before one gate, and what goes over the line. */
 import { expect, it } from 'vitest';
 import { hunterOf } from '../src/plaza/roles';
-import { ARRIVE, BLOCKS, GATES, RADIUS, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
+import { destination, towards, LEVEL, ARRIVE, BLOCKS, BRIDGES, GATES, LADDER, RADIUS, ROCKS, SEATS, TERRACES, ground, land, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
 
 const somebody = (x = 0, z = ARRIVE): Walker => ({ x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, speed: 0, grounded: true });
 const still = { x: 0, z: 0, run: false, jump: false };
@@ -26,14 +26,12 @@ it('one can walk from the arrival to every gate', () => {
   }
 });
 
-it('walks straight from arrival through either gate', () => {
-  expect(GATES.map((g) => g.game)).toEqual(['hungry-totem', 'broke-by-midnight']);
-  for (const g of GATES) {
-    const w = somebody(), [x, z] = padOf(g);
-    const far = Math.hypot(x, z - ARRIVE);
-    for (let i = 0; i < 450 && !throughGate(w.x, w.z); i++) walk(w, { ...still, x: x / far, z: (z - ARRIVE) / far }, 1 / 60);
-    expect(throughGate(w.x, w.z)).toBe(g);
-  }
+it('walks straight across the open middle into Hungry Totem', () => {
+  expect(GATES.map(g => g.game)).toEqual(['hungry-totem', 'broke-by-midnight']);
+  const w = somebody();
+  for (let i = 0; i < 450; i++) walk(w, { ...still, z: -1 }, 1 / 60);
+  expect(w.x).toBe(0);
+  expect(throughGate(w.x, w.z)).toBe(GATES[0]);
 });
 
 it('a jump comes down again', () => {
@@ -85,15 +83,82 @@ it('a place in the world arrives as it was sent, and nonsense does not', () => {
   expect(readPlace(packPlace(somebody(30, 9)))).toBeUndefined();
   expect(readPlace(packPlace(w, 1))!.room).toBe(1);
   expect(got.room).toBe(0);
-  expect(readPlace(packPlace(w, 2))!.room).toBe(2);
+  expect(readPlace(packPlace(w, 2))?.room).toBe(2);
   for (const room of [3, 4, 255]) expect(readPlace(packPlace(w, room))).toBeUndefined();
   expect(isPlace(new Uint8Array([2, 0, 0]))).toBe(false);
 });
 
 it('the camera stays out of what is tall', () => {
   expect(clearBehind(0, 4, 0, 8)).toBe(8);
-  for (const g of GATES) expect(clearBehind(...padOf(g), -g.turn, 5)).toBeLessThan(3);
+  expect(clearBehind(0, -16, 0, 5)).toBeLessThan(2);
   expect(clearBehind(0, 12, Math.PI, 5)).toBe(5);
+});
+
+it('friends in the clearing walk on one level, with a landing on the strand and places to sit', () => {
+  expect(ground(0, ARRIVE)).toBeLessThan(ground(0, 0));
+  for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) expect(ground(x, z)).toBe(ground(0, 0));
+  expect(SEATS.length).toBeGreaterThanOrEqual(8);
+  for (const { x, z } of SEATS) {
+    expect(ground(x, z)).toBeGreaterThan(land(x, z));
+    for (const b of BLOCKS) expect(Math.hypot(x - b.x, z - b.z)).toBeGreaterThan(b.r + 0.32);
+  }
+});
+
+it('reaches the summit by jumping each gap and walking the two bridges without jumping', () => {
+  const w = somebody(-5.4, 4.5);
+  for (const target of ROCKS) {
+    const bridge = BRIDGES.some(([, to]) => to === target);
+    let landed = false;
+    for (let i = 0; i < 180; i++) {
+      const dx = target.x - w.x, dz = target.z - w.z, d = Math.hypot(dx, dz);
+      const moving = d > 0.38;
+      walk(w, { x: moving ? dx / d : 0, z: moving ? dz / d : 0, run: !bridge, jump: !bridge && i === 0 }, 1 / 60);
+      if (bridge) expect(w.grounded).toBe(true);
+      if (w.grounded && ground(w.x, w.z) === target.top && w.speed < 0.05) { landed = true; break; }
+    }
+    expect(landed, JSON.stringify({ target, w })).toBe(true);
+  }
+});
+
+it('a missed jump drops into shallows where a walker can return to shore', () => {
+  const a = ROCKS[2], w = somebody(a.x, a.z);
+  for (let i = 0; i < 55; i++) walk(w, { ...still, z: 1 }, 1 / 60);
+  for (let i = 0; i < 60; i++) walk(w, still, 1 / 60);
+  expect(w.grounded).toBe(true);
+  expect(ground(w.x, w.z)).toBeLessThan(0);
+  for (let i = 0; i < 160; i++) walk(w, { ...still, x: 1 }, 1 / 60);
+  expect(ground(w.x, w.z)).toBeGreaterThan(0);
+});
+
+it('walks up the old seats one riser at a time', () => {
+  const w = somebody(7, 3.4), heights = new Set<number>();
+  for (let i = 0; i < 80; i++) {
+    walk(w, { ...still, x: 1 }, 1 / 60);
+    heights.add(ground(w.x, w.z));
+  }
+  for (const row of TERRACES) expect(heights.has(row.top)).toBe(true);
+});
+
+it('tells a friend how far one has fallen and keeps the room byte intact', () => {
+  for (const y of [0, 0.63, 1.49, 1.5, 1.7, 3.45, 5.615, 6.42]) {
+    const bytes = packPlace({ ...somebody(), y, grounded: y === 0 }, GATES.length);
+    expect(bytes.length).toBe(12);
+    expect(bytes[11]).toBe(GATES.length);
+    expect(Math.abs(readPlace(bytes)!.y - y)).toBeLessThan(0.026);
+  }
+});
+
+it('walks up every plank into the oak and keeps the camera outside the hut', () => {
+  const { x, z, start, steps, rise } = LADDER, w = somebody(x, z + 0.5);
+  const seen = new Set<number>();
+  for (let i = 0; i < 40; i++) {
+    walk(w, { ...still, z: -1 }, 1 / 60);
+    seen.add(ground(w.x, w.z));
+    expect(w.grounded).toBe(true);
+  }
+  for (let i = 1; i <= steps; i++) expect(seen.has(start + rise * i)).toBe(true);
+  expect(clearBehind(w.x, w.z, 0, 5)).toBeLessThan(1.8);
+  expect(clearBehind(-11.25, -11.65, 0.79, 4.8)).toBeGreaterThan(3);
 });
 
 it('walks, reverses and jumps like a survivor on level ground, including a tap and a held jump', async () => {
@@ -110,4 +175,25 @@ it('walks, reverses and jumps like a survivor on level ground, including a tap a
   }
   game.physics.free();
   expect(w.grounded).toBe(true);
+});
+
+it('a tap on the mouth walks through the gate and a ground tap stops there', () => {
+  for (const [x, y, z] of [[0, 3, -19], [4, 0, 2]]) {
+    const target = destination({ x: 0, y: LEVEL + 2, z: 15 }, { x, y: y - 2, z: z - 15 });
+    expect(target).toBeDefined();
+    for (let i = 0; i < 8; i++) {
+      const start = arrival(i), w = somebody(start.x, start.z);
+      for (let j = 0; j < 420; j++) walk(w, towards(w, target!) ?? still, 1 / 60);
+      if (y) expect(throughGate(w.x, w.z)).toBe(GATES[0]);
+      else expect(Math.hypot(w.x - x, w.z - z)).toBeLessThan(0.2);
+    }
+  }
+  expect(destination({ x: 0, y: 2, z: 0 }, { x: 1, y: 1, z: 0 })).toBeUndefined();
+});
+
+it('finds a raised stepping stone before the lower beach on the same ray', () => {
+  const { x, z, top } = ROCKS[3];
+  const hit = destination({ x, y: top + 3, z: z + 2 }, { x: 0, y: -3, z: -2 });
+  expect(hit?.x).toBeCloseTo(x, 2);
+  expect(hit?.z).toBeCloseTo(z, 2);
 });

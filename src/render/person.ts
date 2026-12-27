@@ -617,7 +617,7 @@ export class Person {
   /** The rules have a stone wider and higher than it is drawn. So whoever climbs it is drawn where it is, and on top comes back little by little. */
   private toStone(p: Player, dt: number): Player {
     const { off, stone: grasp, size } = this;
-    const by = (this.build ??= { side: 0.2 * size, hip: this.f.hip[1] * size, shoulder: this.f.shoulder[1] * size, arm: this.motion.long * size, room: this.killer ? 0.5 : 0.34 });
+    const by = (this.build ??= { side: 0.2 * size, hip: this.f.hip[1] * size, shoulder: this.f.shoulder[1] * size, arm: this.motion.long * size, room: this.killer ? 0.5 : 0.31 });
     const able = p.status === 'up' && !(p.limp > 0) && !perchOf(p.hiding);
     const holds = able && climbing(p) && p.ledge > 0 && grasp.on(p, by, p.y - landHeight(p.x, p.z) - 0.1), on = holds && !this.first;
     if (holds) grasp.rise(1 - (p.ledge - p.y) / (this.killer ? 1.93 : 1.53));
@@ -649,7 +649,7 @@ export class Person {
   /** How far ahead of the rules somebody on a stone is drawn. */
   private toward(p: Player): number {
     const { stone, size, killer } = this;
-    return stone.ahead(p, p.y - stone.down - p.ledge + this.f.hip[1] * size, killer ? 0.5 : 0.34, step(0.55, 1, 1 - (p.ledge - p.y) / (killer ? 1.93 : 1.53)));
+    return stone.ahead(p, p.y - stone.down - p.ledge + this.f.hip[1] * size, killer ? 0.5 : 0.31, step(0.55, 1, 1 - (p.ledge - p.y) / (killer ? 1.93 : 1.53)));
   }
   /** Turned to what their hands are on. */
   private toWork(p: Player, dt: number): Player {

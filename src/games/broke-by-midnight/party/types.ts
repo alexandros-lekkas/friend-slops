@@ -9,7 +9,7 @@ export interface PartyWorld { clock: number; players: Person[] }
 export interface Sim<W extends PartyWorld, A, E> {
   world: W;
   events: E[];
-  join(name: string, look: number): number;
+  join(name: string, look: number, slot?: number): number;
   back(id: number): boolean;
   leave(id: number): void;
   drive(id: number, input: Input): void;

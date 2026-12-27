@@ -60,7 +60,7 @@ it.each([
       expect(places.size).toBe(all.length - 1);
       for (const [i, m] of lobby.who.entries()) {
         if (i !== lobby.me) expect(places.get(m.peer)).toBe(m.name === 'Bea' ? here : there);
-        expect(m.wish).toBe(m.name === 'Bea' ? 'killer' : 'survivor');
+        expect(m.wish).toBe(i !== lobby.me ? undefined : m.name === 'Bea' ? 'killer' : 'survivor');
       }
     }
   };

@@ -1,7 +1,7 @@
 /** Draws the guests of the house. They have no name plate, so nobody takes them for a friend. */
 import * as THREE from 'three';
-import type { Wardrobe } from '../../../render/bodies';
 import { pokerPose } from './stances';
+import type { Wardrobe } from '../../../render/bodies';
 import type { World } from '../sim/world';
 import { stroll } from '../people/stroll';
 import { PLACES } from '../sim/room';

@@ -1,10 +1,9 @@
-import { screen } from '../../screen';
+import { keys, screen } from '../../screen';
 import type { Panel, Panels } from '../../ui/panels';
 import { button, el } from '../../ui/dom';
 import { money } from '../../money';
 import { most, type Bet, type Player, type Table, type World } from '../../sim/world';
 import { who } from '../friends';
-import { keys } from '../../screen';
 import { Board, aim, colorName } from './board';
 import { nameOf } from './layout';
 import { MOST_PICKS, REDS } from './rules';
@@ -46,14 +45,15 @@ export function panel(): Panel {
   const board = new Board(put, (pick) => { if (now?.mine.some((b) => b.pick === pick)) now.ui.act({ k: 'back', pick }); },
     (pick) => { const bet = now?.mine.find((b) => b.pick === pick); return bet ? money(bet.amt) : ''; });
   const roll = () => now?.ui.act({ k: 'roll' });
-  keys('roulette', (code) => {
+  const key = (code: string) => {
     if (!now || !board.open) return false;
     if (code.startsWith('Arrow')) { (screen.activeElement as HTMLElement | null)?.blur(); board.move(code); return true; }
     if (code === 'Space' && board.keyed && aim.pick >= 0) { put(aim.pick); return true; }
     if (code === 'Backspace' && now.mine.length) { undo(); return true; }
     if (code === 'Enter' && now.mine.length && !screen.activeElement?.matches('#panel button')) { roll(); return true; }
     return false;
-  });
+  };
+  keys('roulette', key);
 
   /** The numbers before this one. The newest comes first. */
   function recent(t: Table): HTMLElement {
@@ -79,6 +79,18 @@ export function panel(): Panel {
 
   return {
     clear() { again = false; board.close(); },
+    pad(button) {
+      if (!now || !board.open) return false;
+      if (button >= 12 && button <= 15) return key(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'][button - 12]);
+      if (button === 0) return key('Space');
+      if (button === 3) { now.ui.main?.(); return true; }
+      if (button !== 4 && button !== 5) return false;
+      // The shoulders reach the chip row, Undo and Spin without moving the cursor on the cloth.
+      board.keyed = false;
+      board.show(-1);
+      now.ui.tab(button === 4);
+      return true;
+    },
     key(w, p, t) {
       const mine = t.bets.filter((b) => b.p === p.id);
       if (t.phase === 'run' && mine.length) last = mine.map((b) => [b.pick, b.amt]);
