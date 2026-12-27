@@ -94,7 +94,7 @@ function aim(w: Rink, p: Runner, roll: boolean) {
 
 function act(w: Rink, id: number, action: Move, events: News[]) {
   const p = w.players[id], { walls, shots, coats } = w.state, coat = coats[id];
-  if (!p?.here || coat.ice || coat.ride || coat.ready > w.clock || (action === 'roll' && coat.roll > w.clock)) return;
+  if (!p?.here || coat.ice || coat.ride || (action === 'roll' ? coat.roll : coat.ready) > w.clock) return;
   if (action === 'wall') {
     const dx = sin(p.yaw), dz = cos(p.yaw);
     for (const side of [-1, 0, 1]) {

@@ -8,7 +8,7 @@ import './snow.css';
 
 let field: ReturnType<typeof snowfield> | undefined;
 const effects = ['snow-crunch', 'snowball-hit', 'soft-thud', 'heavy-thud', 'ice-split', 'steam-jet', 'cloth-flap', 'fall-whistle', 'crowd-cheer', 'crowd-groan', 'glass-clink', 'rubber-bounce'];
-const able = (coat: Coat | undefined, clock: number) => !coat?.ice && !coat?.ride && !(coat && coat.ready > clock + 0.6);
+const able = (coat: Coat | undefined, clock = Infinity) => !coat?.ice && !coat?.ride && !(coat && coat.ready > clock + 0.6);
 
 export default game({
   title: 'Snowcap Scramble',
@@ -40,7 +40,7 @@ export default game({
   },
   buttons: [
     { label: 'Throw', key: 'KeyE', action: { k: 'throw' }, ready: ({ clock, state }, me) => able(state.coats[me], clock) },
-    { label: 'Roll', key: 'KeyF', action: { k: 'roll' }, ready: ({ clock, state }, me) => able(state.coats[me], clock) && 1 - (state.coats[me].roll - clock) / 3.5 },
+    { label: 'Roll', key: 'KeyF', action: { k: 'roll' }, ready: ({ clock, state }, me) => able(state.coats[me]) && 1 - (state.coats[me].roll - clock) / 3.5 },
     { label: 'Build', key: 'KeyG', action: { k: 'wall' }, ready: ({ clock, state }, me) => able(state.coats[me], clock) },
     // The mouse throws as well. The CSS hides its button.
     { label: 'Throw', key: 'Click', action: { k: 'throw' } },

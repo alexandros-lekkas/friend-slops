@@ -96,6 +96,14 @@ it('rolls friend and foe up in a ball. Friends come out well, the others as snow
   for (const p of [lou, max]) expect(Math.abs(p.z)).toBeLessThan(13.7);
 });
 
+it('rolls right after a throw', () => {
+  const { game, players: [kit], state } = rink();
+  game.act(kit.id, { k: 'throw' });
+  game.act(kit.id, { k: 'roll' });
+  game.act(kit.id, { k: 'roll' });
+  expect(state.shots.map(s => s.roll)).toEqual([false, true]);
+});
+
 it('melts a ball in the fire and lets everybody out', () => {
   const { game, run, heard, players: [kit, lou], state } = rink();
   Object.assign(kit, { x: 0, z: 9, yaw: Math.PI });
