@@ -16,7 +16,8 @@ export const stations = [
 export const PIPE_COLORS = [0xc04736, 0xd2a646, 0x428eae, 0x6f9560];
 export const COURSE = ['Port', 'Straight', 'Starboard'] as const;
 export type Turn = -1 | 0 | 1;
-export type Action = 'use' | 'port' | 'starboard';
+type Control = 'use' | 'port' | 'starboard';
+export type Action = { control: Control };
 export type Event = 'burst' | 'switch' | 'pump' | 'squid' | 'metal' | 'dark';
 type Incident = { at: number; part: number };
 type Plan = { changes: Incident[]; turns: Turn[]; next: number };
@@ -89,7 +90,7 @@ function job(p: Runner, w: World) {
   return p.id;
 }
 
-function use(w: World, id: number, action: Action, events: Event[]) {
+function use(w: World, id: number, action: Control, events: Event[]) {
   const p = w.players[id], { state: s, clock } = w;
   if (!p?.here || over(w)) return;
   const at = nearby(p);
@@ -161,7 +162,6 @@ export function makeRules(random: () => number = Math.random) {
       const { x, z } = stations[p.id];
       p.x = x;
       p.yaw = Math.PI;
-      p.yaw = Math.PI;
       p.z = z + (p.id < 2 ? 0.95 : 0);
     },
     fence(p, { state: { water } }) {
@@ -182,8 +182,8 @@ export function makeRules(random: () => number = Math.random) {
       if (d < 0.95) return {};
       return { mx: (x - p.x) / d, mz: (z - p.z) / d, sprint: true };
     },
-    valid: (a) => a === 'use' || a === 'port' || a === 'starboard',
-    act: use,
+    valid: ({ control }) => control === 'use' || control === 'port' || control === 'starboard',
+    act: (w, id, { control }, events) => use(w, id, control, events),
     step(w, events) {
       const { state: s, clock, players } = w;
       if (over(w) || !s.plan) return;

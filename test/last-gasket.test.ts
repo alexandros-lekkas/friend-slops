@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { docked, makeRules, stations } from '../src/games/last-gasket/rules';
+import { HostSession } from '../src/games/party/session';
 import { idleInput } from '../src/games/party/types';
 
 function crew(size: number) {
@@ -19,8 +20,8 @@ it.each([1, 2, 8])('docks a boat with %i human crew', (size) => {
   const events = new Set<string>();
   while (!rules.over(w)) {
     const turn = size === 1 ? w.state.call : w.state.plan?.turns[Math.floor(w.clock / 14)];
-    if (turn !== undefined) game.act!(0, turn === -1 ? 'port' : turn === 1 ? 'starboard' : 'use');
-    for (let i = 1; i < size; i++) game.act!(i, 'use');
+    if (turn !== undefined) game.act!(0, { control: turn === -1 ? 'port' : turn === 1 ? 'starboard' : 'use' });
+    for (let i = 1; i < size; i++) game.act!(i, { control: 'use' });
     game.step();
     for (const event of game.events.splice(0)) events.add(event);
   }
@@ -29,6 +30,15 @@ it.each([1, 2, 8])('docks a boat with %i human crew', (size) => {
   expect(events).toContain('burst');
   expect(events).toContain('squid');
   expect(events).toContain('pump');
+});
+
+it('lets a guest clear the glass through the host session', () => {
+  const { rules, game, w } = crew(2);
+  const host = new HostSession(rules, 0, () => {}, game);
+  host.add('scope', 1);
+  w.state.squid = 3;
+  host.actFrom('scope', { control: 'use' });
+  expect(w.state.squid).toBe(2);
 });
 
 it('floods an unattended boat and slows walking through water', () => {

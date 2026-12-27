@@ -39,9 +39,9 @@ export default game({
   scene: cabin,
   inside: (x, z, pad) => Math.abs(x) + pad > WIDTH - 0.13 || z - pad < BOW || z + pad > STERN - 0.13,
   buttons: [
-    { label: 'Use', key: 'KeyE', action: 'use' },
-    { label: 'Port', key: 'KeyF', action: 'port' },
-    { label: 'Starboard', key: 'KeyG', action: 'starboard' },
+    { label: 'Use', key: 'KeyE', action: { control: 'use' } },
+    { label: 'Port', key: 'KeyF', action: { control: 'port' } },
+    { label: 'Starboard', key: 'KeyG', action: { control: 'starboard' } },
   ],
   prompt,
   event(event, _me, sound) {
