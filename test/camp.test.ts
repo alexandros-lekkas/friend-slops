@@ -22,7 +22,7 @@ Object.assign(globalThis, {
 const { Emote } = await import('../src/sim/emotes');
 const { Stage } = await import('../src/render/stage');
 
-const person = (id: number) => ({ key: String(id), ready: true, there: true, goal: [0, 0], at: [0, 0], face: 0, spot: new THREE.Vector3(), p: { id, x: 0, y: 0, z: 0, emote: 0 }, person: { root: new THREE.Object3D() }, update() {}, jump() {}, act(emote: number) { this.p.emote = emote; } });
+const person = (id: number) => ({ key: String(id), ready: true, there: true, goal: [0, 0], at: [0, 0], face: 0, spot: new THREE.Vector3(), p: { id, x: 0, y: 0, z: 0, emote: 0 }, person: { root: new THREE.Object3D() }, dispose() {}, update() {}, jump() {}, act(emote: number) { this.p.emote = emote; } });
 /** A room of so many people, without a graphics card. */
 function room(n: number, Of = Stage) {
   vi.stubGlobal('innerWidth', 1366);
@@ -165,7 +165,6 @@ it('on a phone a sixth person sends the computer players away and brings the row
   expect(drawn()).toBe(1);
   stage.friends.push(person(6), person(7));
   expect(stage.setRules({}, 1, 6)).toBe(false);
-  stage.leave = () => {};
   stage.who('lobby');
   expect(drawn()).toBe(0);
 });
