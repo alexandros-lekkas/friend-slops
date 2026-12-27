@@ -144,7 +144,8 @@ export function carriage(scene: LitScene) {
   fade.addColorStop(0, 'rgba(35,37,42,.85)'); fade.addColorStop(.5, 'rgba(45,47,52,.65)'); fade.addColorStop(1, 'rgba(45,47,52,0)');
   smokePaint.fillStyle = fade; smokePaint.fillRect(0, 0, 64, 64);
   const smokeMap = new CanvasTexture(smokeCanvas);
-  const cloud = Array.from({ length: 20 }, () => { const puff = new Sprite(new SpriteMaterial({ map: smokeMap, transparent: true, depthWrite: false })); puff.visible = false; scene.add(puff); return puff; });
+  // Smoke is visual only; the shared camera obstruction ray has no sprite camera.
+  const cloud = Array.from({ length: 20 }, () => { const puff = new Sprite(new SpriteMaterial({ map: smokeMap, transparent: true, depthWrite: false })); puff.visible = false; puff.raycast = () => {}; scene.add(puff); return puff; });
   let lastHolder = -1;
   // Individual furnishings use the shared camera occlusion instead of hiding a whole wagon.
   const fittings = [...train.children].map((object) => ({ object, y: object.position.y }));
