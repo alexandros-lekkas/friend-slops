@@ -1,6 +1,7 @@
+/** Keep the usual walking and shoulder view on the floor. Sitting gives each table its own camera and pointer. */
 import type { Drawing } from '../../render/drawing';
 import { PLAIN } from '../../render/quality';
-import { settings } from '../../settings';
+import { choose, keyOf, settings } from '../../settings';
 import type { Lobby } from '../../net/lobby';
 import type { GateGame } from '../gate';
 import { Sound } from './audio';
@@ -79,11 +80,17 @@ export class Casino implements GateGame<TableSession> {
     $('t-menu').append(icon('menu'));
     $('t-throw').append(icon('shoe'));
     $('t-shove').append(icon('shove'));
+    const jump = $('t-jump');
+    jump.onpointerdown = (e) => {
+      jump.setPointerCapture(e.pointerId);
+      controls.press('Jump');
+    };
+    jump.onlostpointercapture = () => controls.down.delete('Jump');
     for (const [id, key] of [['t-use', 'KeyE'], ['t-shove', 'Click'], ['t-throw', 'KeyF']]) {
       $(id).onpointerdown = (e) => { e.preventDefault(); this.key(key); };
     }
     floor.addEventListener('pointerdown', () => {
-      if (this.current && !this.busy && !this.paused && !controls.active) void controls.lock();
+      if (this.current && !this.busy && !this.paused && (controls.free || !controls.active)) void controls.lock();
     }, { signal });
     addEventListener('keydown', (e) => {
       if (!this.visible || e.repeat || app.tuning()) return;
@@ -174,6 +181,7 @@ export class Casino implements GateGame<TableSession> {
     this.board = '';
     this.walked = 0;
     if (this.controls.touch) void this.controls.lock();
+    else if (!this.controls.active && !this.controls.locking) this.controls.free = true;
   }
   end(): void { this.match?.end(); }
 
@@ -195,6 +203,26 @@ export class Casino implements GateGame<TableSession> {
     return best;
   }
   private key(code: string): void {
+    if (this.app.tuning()) return;
+    if (code === 'Escape' || code === 'Back') {
+      if (!this.match) this.app.outside();
+      else if (this.paused) this.resume();
+      else if (this.seated && code === 'Back') this.act({ k: 'leave' });
+      else if (!this.intermission) this.pause();
+      return;
+    }
+    if (code === 'PadA' || code === 'Up' || code === 'Down') {
+      if (this.seated && !this.paused && !this.intermission) {
+        if (code === 'PadA') this.hud.panels.press();
+        else this.hud.panels.tab(code === 'Up');
+      } else if (!this.current || this.paused || this.intermission) {
+        const buttons = [...screen.querySelectorAll<HTMLButtonElement>('button:enabled')].filter(b => b.offsetWidth);
+        const at = buttons.findIndex(b => b === screen.activeElement);
+        if (code === 'PadA') (buttons[at] ?? buttons.find(b => b.classList.contains('main')) ?? buttons[0])?.click();
+        else buttons[(Math.max(0, at) + (code === 'Up' ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+      }
+      return;
+    }
     if (!this.current || this.paused || this.intermission) return;
     if (code === 'KeyE') {
       const s = this.reach();
@@ -202,8 +230,12 @@ export class Casino implements GateGame<TableSession> {
       else if (s >= 0) this.act({ k: 'sit', s });
     }
     if (code === 'Click' && !this.seated) this.act({ k: 'shove' });
-    if ((code === 'KeyF' || code === 'RightClick') && !this.seated) this.act({ k: 'throw' });
+    if ((code === 'KeyF' || code === 'Grab') && !this.seated) this.act({ k: 'throw' });
     if (code === 'Space' && this.seated) this.hud.panels.press();
+    if (code === 'KeyV' && !this.seated) {
+      choose('first', !settings.first);
+      this.controls.tilt(0);
+    }
     if (code === 'KeyI') this.app.invite();
   }
 
@@ -280,7 +312,9 @@ export class Casino implements GateGame<TableSession> {
     if (!controls.active && !controls.locking && !busy && !this.paused) this.pause();
     if (this.paused && controls.active && !controls.forced) controls.unlock();
     const talking = this.app.talking(), seat = this.reach();
-    this.hud.frame(s, seat >= 0 ? (controls.touch ? '' : 'E  ') + PLACES[seat].name : '', dt, talking);
+    const use = keyOf('KeyE').replace(/^Key/, '');
+    const hint = seat >= 0 ? (controls.touch ? '' : use + '  ') + PLACES[seat].name : controls.free ? 'Click to look around' : '';
+    this.hud.frame(s, hint, dt, talking);
     hall.classList.toggle('seated', this.seated);
     $('cue-walk').hidden = controls.walked || this.seated;
     $('cue-look').hidden = controls.looked || this.seated;

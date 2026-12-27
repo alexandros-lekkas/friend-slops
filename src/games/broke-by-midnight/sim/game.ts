@@ -29,6 +29,8 @@ export function walk(w: World, p: Body, me: Player, input: Input): void {
     if (p.y < 1) for (const r of w.regulars ?? []) if (w.clock >= r.down && r.at < 0) from(whereabouts(r, w.clock), me.id);
     if (p.y < 1 && w.shark) from(w.shark, me.id);
   }
+  // A new prediction starts at the last acknowledged press, including any jump buffered in the air.
+  if (p !== me && p.jumpHeld === undefined) { p.jumpHeld = me.jumpHeld; p.buffer = me.buffer; }
   move(p, input, down, me.coffee ? 1.45 : 1);
 }
 /** How close two people get. */

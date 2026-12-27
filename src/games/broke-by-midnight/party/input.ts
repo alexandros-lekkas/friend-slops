@@ -1,128 +1,113 @@
-/** Keyboard and mouse, or fingers. */
+/** The page maps keys, turns the camera and steers. The casino gives the pointer to a table when seated. */
+import { meant, settings } from '../../../settings';
+import { Steering } from '../../../steering';
+import { Thumb } from '../../../thumbstick';
 import { screen } from '../screen';
-import { settings, meant } from '../../../settings';
 import { idleInput, type Input } from './types';
 
-const STICK = 56;
-
-export class Controls {
-  yaw = Math.PI;
-  pitch = 0;
-  /** Lets automated tests play without a real mouse lock. */
+export class Controls extends Steering {
   forced = false;
   readonly touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
   onLock?: (on: boolean) => void;
-  /** Whether keys belong to the game now. In menus they belong to the page. */
   owns: () => boolean = () => this.active;
-  /** What the fingers have found out so far. */
+  onKey?: (code: string) => void;
   walked = false;
   looked = false;
-  /** Every key as it goes down, while the game owns them. */
-  onKey?: (code: string) => void;
-  private down = new Set<string>();
+  locking = false;
+  /** Joining from the plaza requires no click. Only the browser can grant mouse capture after a click. */
+  free = false;
   private touching = false;
-  private stick = { id: -1, x: 0, y: 0, dx: 0, dy: 0 };
-  private finger = { id: -1, x: 0, y: 0 };
+  private thumb: Thumb;
+  private leap = false;
+  private held = new Set<number>();
 
-  constructor(private canvas: HTMLElement, private knob: HTMLElement, signal: AbortSignal) {
-    const typing = (e: Event) => e.target instanceof HTMLInputElement;
+  constructor(private canvas: HTMLElement, knob: HTMLElement, signal: AbortSignal) {
+    super();
+    this.yaw = Math.PI;
+    this.pitch = 0;
+    const thumb = this.thumb = new Thumb(knob);
     addEventListener('keydown', (e) => {
-      if (typing(e) || e.metaKey || e.ctrlKey || !this.owns()) return;
-      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
-      this.down.add(meant(e));
-      if (!e.repeat) this.onKey?.(meant(e));
+      if (!this.owns() || e.metaKey || e.ctrlKey || e.altKey || e.composedPath()[0] instanceof HTMLInputElement) return;
+      const key = meant(e);
+      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(key)) e.preventDefault();
+      if (!e.repeat) this.press(key);
     }, { signal });
     addEventListener('keyup', (e) => this.down.delete(meant(e)), { signal });
-    addEventListener('blur', () => this.down.clear(), { signal });
+    addEventListener('blur', () => this.clear(), { signal });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
     canvas.addEventListener('mousedown', (e) => {
-      if (this.touch || !this.owns() || !this.active) return;
-      this.onKey?.(e.button === 2 ? 'RightClick' : 'Click');
+      if (this.touch || !this.owns() || !this.active || this.free || this.locking) return;
+      this.press(meant(e));
     }, { signal });
+    addEventListener('mouseup', (e) => this.down.delete(meant(e)), { signal });
     addEventListener('mousemove', (e) => {
-      // Chrome now and then reports one huge jump that the hand never made.
-      if (this.touch || !this.owns() || !this.active || Math.abs(e.movementX) > 350 || Math.abs(e.movementY) > 350) return;
-      this.turn(e.movementX * 0.0022, e.movementY * 0.002);
+      if (this.touch || !this.owns() || !this.active || this.free || Math.abs(e.movementX) > 350 || Math.abs(e.movementY) > 350) return;
+      this.mouse(e.movementX, e.movementY);
     }, { signal });
-    document.addEventListener('pointerlockchange', () => { this.down.clear(); this.onLock?.(this.active); }, { signal });
-    if (this.touch) this.fingers(signal);
-  }
-
-  private turn(x: number, y: number): void {
-    const speed = this.touch ? settings.finger : settings.look;
-    this.yaw -= x * speed;
-    this.pitch = Math.max(-1.35, Math.min(1.4, this.pitch + y * speed * (settings.flip ? -1 : 1)));
-  }
-
-  /** Left half walks, right half looks. */
-  private fingers(signal: AbortSignal): void {
-    const { stick, finger, knob } = this;
-    this.canvas.addEventListener('pointerdown', (e) => {
-      if (!this.active) return;
-      if (e.clientX < innerWidth / 2 && stick.id < 0) {
-        Object.assign(stick, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
-        knob.style.cssText = `left:${e.clientX}px;top:${e.clientY}px;--x:0px;--y:0px`;
-        knob.hidden = false;
-      } else if (finger.id < 0) Object.assign(finger, { id: e.pointerId, x: e.clientX, y: e.clientY });
+    document.addEventListener('pointerlockchange', () => {
+      if (screen.pointerLockElement === canvas) this.free = false;
+      this.down.clear();
+      this.onLock?.(this.active);
     }, { signal });
+    if (!this.touch) return;
+    canvas.addEventListener('pointerdown', (e) => { if (this.active && this.owns()) thumb.land(e); }, { signal });
     addEventListener('pointermove', (e) => {
-      if (e.pointerId === stick.id) {
-        const x = e.clientX - stick.x, y = e.clientY - stick.y;
-        const over = Math.max(1, Math.hypot(x, y) / STICK);
-        stick.dx = x / over / STICK;
-        stick.dy = y / over / STICK;
-        this.walked ||= Math.hypot(x, y) > STICK / 2;
-        knob.style.setProperty('--x', `${stick.dx * STICK}px`);
-        knob.style.setProperty('--y', `${stick.dy * STICK}px`);
-      } else if (e.pointerId === finger.id) {
-        this.turn((e.clientX - finger.x) * 0.006, (e.clientY - finger.y) * 0.005);
-        this.looked = true;
-        finger.x = e.clientX;
-        finger.y = e.clientY;
-      }
+      if (!this.touching) return;
+      thumb.move(this, e, settings.finger);
+      this.walked ||= Math.hypot(thumb.stick.x, thumb.stick.y) > 0.5;
+      this.looked ||= e.pointerId === thumb.look.id;
     }, { signal });
-    const lift = (e: PointerEvent) => {
-      if (e.pointerId === stick.id) this.drop();
-      if (e.pointerId === finger.id) finger.id = -1;
-    };
-    addEventListener('pointerup', lift, { signal });
-    addEventListener('pointercancel', lift, { signal });
-  }
-  private drop(): void {
-    Object.assign(this.stick, { id: -1, dx: 0, dy: 0 });
-    this.knob.hidden = true;
+    for (const name of ['pointerup', 'pointercancel'] as const) addEventListener(name, (e) => thumb.release(e.pointerId), { signal });
   }
 
-  get active(): boolean { return this.forced || this.touching || screen.pointerLockElement === this.canvas; }
+  override get first(): boolean { return settings.first; }
+  get active(): boolean { return this.free || this.forced || this.touching || screen.pointerLockElement === this.canvas; }
 
-  locking = false;
+  press(key: string): void {
+    if (key === 'Space' || key === 'Jump' || key === 'PadA') this.leap = true;
+    this.down.add(key);
+    this.onKey?.(key);
+  }
+  private clear(): void {
+    this.down.clear();
+    this.leap = false;
+    this.thumb.release();
+    this.pad(undefined, 0, 0);
+  }
+
+  /** Use the pad already picked by the page. A, X, Y and the right trigger have the same jobs as on the island. */
+  gamepad(pad: Gamepad | undefined, now: number, dt: number): void {
+    const pressed = new Set(pad?.buttons.flatMap((b, i) => b.pressed ? [i] : []));
+    const before = this.held;
+    this.held = pressed;
+    this.pad(this.active && this.owns() ? pad : undefined, now, dt);
+    if (!pressed.has(0)) this.down.delete('PadA');
+    for (const [button, key] of [[0, 'PadA'], [1, 'Back'], [2, 'KeyE'], [3, 'KeyF'], [5, 'Click'], [7, 'Click'], [9, 'Escape'], [11, 'KeyV'], [12, 'Up'], [13, 'Down'], [14, 'Up'], [15, 'Down']] as const) {
+      if (!pressed.has(button) || before.has(button)) continue;
+      if (button === 0 && this.active && this.owns()) this.press(key);
+      else this.onKey?.(key);
+    }
+  }
+
   async lock(): Promise<void> {
-    if (this.active || this.locking) return;
-    if (this.touch) { this.touching = true; this.onLock?.(true); return; }
-    // Chrome refuses for about a second after Escape.
+    if (this.locking || (this.active && !this.free)) return;
+    if (this.touch) { this.touching = true; return; }
     this.locking = true;
     try { await this.canvas.requestPointerLock(); }
-    catch { this.onLock?.(this.active); }
+    catch { this.free = true; }
     finally { this.locking = false; }
   }
   unlock(): void {
-    this.down.clear();
-    if (this.touching) { this.touching = false; this.drop(); this.finger.id = -1; }
-    if (screen.pointerLockElement) document.exitPointerLock();
+    this.clear();
+    this.free = this.touching = false;
+    if (screen.pointerLockElement === this.canvas) document.exitPointerLock();
   }
 
   read(): Input {
-    const on = (...codes: string[]) => codes.some((c) => this.down.has(c));
-    const input = idleInput(this.yaw);
-    input.pitch = this.pitch;
-    if (!this.active) return input;
-    const ahead = Number(on('KeyW', 'ArrowUp')) - Number(on('KeyS', 'ArrowDown')) - this.stick.dy;
-    const side = Number(on('KeyD', 'ArrowRight')) - Number(on('KeyA', 'ArrowLeft')) + this.stick.dx;
-    const size = Math.max(1, Math.hypot(ahead, side));
-    input.mx = (Math.sin(this.yaw) * ahead - Math.cos(this.yaw) * side) / size;
-    input.mz = (Math.cos(this.yaw) * ahead + Math.sin(this.yaw) * side) / size;
-    input.sprint = on('ShiftLeft', 'ShiftRight') || Math.hypot(this.stick.dx, this.stick.dy) > 0.95;
-    input.jump = on('Space');
-    return input;
+    if (!this.active) return idleInput(this.yaw);
+    const push = this.direction(this.thumb.stick);
+    push.jump ||= this.leap;
+    this.leap = false;
+    return { ...push, yaw: this.yaw, pitch: this.pitch };
   }
 }

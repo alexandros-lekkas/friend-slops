@@ -1228,7 +1228,7 @@ async function renew(room: Lobby, build?: string): Promise<void> {
   renewing = room;
   if (!room.hosting && build) {
     const back = await roomPage(room.code, build);
-    if (back && room === lobby && !room.hosting && !session) return location.replace(back);
+    if (back && room === lobby && !room.hosting && !session && !gatePlaying()) return location.replace(back);
   }
   const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
   // Right after a release the server may hand out the old page for a little longer.
@@ -1520,7 +1520,10 @@ $('again').onclick = () => {
 const leavePad = () => { delete document.body.dataset.pad; };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
-controls.onMenu = (pad, now) => { if (!emotes.pad(pad)) padMenu(pad, now); };
+controls.onMenu = (pad, now, dt = 1 / 60) => {
+  if (casino?.visible && !settingsBoard.isOpen) return casino.controls.gamepad(pad, now, dt);
+  if (!emotes.pad(pad)) padMenu(pad, now);
+};
 const settingsBoard = new SettingsBoard(controls.touch, whole);
 $('gear').innerHTML = icon('gear');
 $('gear').onclick = $('tune').onclick = () => settingsBoard.open();
