@@ -61,13 +61,13 @@ it('drops the people he drags off beside each other', () => {
   for (const p of w.players) p.cash = 0;
   run(g, DAY + 1);
   expect(w.dragging).toBe(true);
-  // By the collar behind him, never faster than he can stride, and out into the alley before the door slams.
+  // By the collar behind him, faster on the outside of the bend but never in a jump, and out into the alley before the door slams.
   const out = evicted(w);
   expect(out.length).toBe(5);
   while (hauled(w) < slams(out.length)) {
     const was = out.map(({ x, z }) => ({ x, z }));
     g.step();
-    if (hauled(w) > 0.1 && hauled(w) < THROWS) out.forEach((p, i) => expect(Math.hypot(p.x - was[i].x, p.z - was[i].z) / TICK).toBeLessThan(5));
+    if (hauled(w) > 0.1 && hauled(w) < THROWS) out.forEach((p, i) => expect(Math.hypot(p.x - was[i].x, p.z - was[i].z) / TICK).toBeLessThan(6));
   }
   run(g, 0.2);
   expect(w.dragging).toBe(true);
