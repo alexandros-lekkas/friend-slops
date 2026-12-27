@@ -60,7 +60,7 @@ type Grip = { at: [number, number, number]; out: [number, number, number] };
 const GRIPS: Partial<Record<ItemKind, Grip & { low: number; ahead?: number; right?: [number, number, number] }>> = {
   // The right hand round its handle.
   'fuel can': { at: [0.24, 0.45, 0], out: [0.95, -0.4, 0], low: 0.14, right: [-0.1, 0.79, 0] },
-  battery: { at: [0.212, 0.014, -0.052], out: [0.17, -0.31, 0], low: 0.16, ahead: 0.042 },
+  battery: { at: [0.212, 0.014, -0.052], out: [0.17, -0.31, 0], low: 0.16, ahead: 0.062 },
   // Behind its two lower blades.
   propeller: { at: [0.25, 0.25, -0.07], out: [0, 0, -0.68], low: 0.14 },
   // Under the plate.
@@ -106,25 +106,11 @@ Motion.ground = (x, z, y, stairs = 0) => {
 /** People's shadows. With everything else's they would change its shader back and forth in every picture. */
 const SHADE = new THREE.MeshDepthMaterial({ side: THREE.BackSide });
 
-export const EYE = new THREE.MeshStandardMaterial({ color: '#e2e0dc', emissive: '#ffffff', emissiveIntensity: 0.36, roughness: 1 });
+export const EYE = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.91, roughness: 1 });
 // An even white, as drawn: the whole oval takes the light of its middle, or one half goes grey like a bead.
 EYE.onBeforeCompile = (s) => {
-  s.vertexShader = 'varying vec2 vOval;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOval = uv;');
-  s.fragmentShader = 'varying vec2 vOval;\n' + s.fragmentShader
-    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(mix(normal, vec3(0.0, 0.3, 0.95), 0.88));')
-    .replace('#include <opaque_fragment>', `
-      // A soft window reflection in daylight, a warm edge to separate white eyes from a lit cheek at night.
-      float spot = length((vOval - vec2(-0.25, 0.41)) * vec2(1.0, 1.8));
-      float blur = clamp(fwidth(spot), 0.035, 0.35);
-      if (diffuse.r < 0.1) outgoingLight += vec3(0.82, 0.85, 0.9) * (1.0 - smoothstep(0.245 - blur, 0.245 + blur, spot));
-      else outgoingLight *= mix(vec3(1.0), vec3(0.47, 0.32, 0.28), smoothstep(0.65, 0.95, dot(vOval, vOval)));
-      #include <opaque_fragment>`);
+  s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(mix(normal, vec3(0.0, 0.3, 0.95), 0.88));');
 };
-/** Eyes for daylight: dark, so they show on every skin. In the night of a game they are white and shine. */
-export const DAY = EYE.clone();
-DAY.onBeforeCompile = EYE.onBeforeCompile;
-DAY.color.set('#1d1412');
-DAY.emissiveIntensity = 0;
 const GLOW = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.2, 1.0), fog: false });
 /** The Junkman's one eye, behind wire: dim, and bright only when he has seen somebody or strikes. */
 const [LOW, HIGH] = [new THREE.Color(0.32, 0.98, 0.6), new THREE.Color(0.85, 2.1, 1.35)];
@@ -285,7 +271,7 @@ export class Person {
     this.mesh.bind(new THREE.Skeleton(this.bones, inverse), new THREE.Matrix4());
     this.root.scale.setScalar(this.size);
     const e = body.outfit.eyes;
-    this.face = new Face(body, body.key === 'junkman' ? (this.lamp = GLOW.clone()) : e.glow ? GLOW : body.key.startsWith('plaza') ? DAY : EYE, proportion(body.outfit, [0, e.y, 0], true)[1] - this.f.neck, this.f.neck, killer);
+    this.face = new Face(body, body.key === 'junkman' ? (this.lamp = GLOW.clone()) : e.glow ? GLOW : EYE, proportion(body.outfit, [0, e.y, 0], true)[1] - this.f.neck, this.f.neck, killer);
     this.bones[HEAD].add(this.face.eyes);
     if (hook) {
       this.bones[HAIR].add(this.face.eyes);
@@ -642,8 +628,8 @@ export class Person {
     else if (on) {
       off.yaw = p.yaw;
       off.held = true;
-      off.ahead += clamp(this.toward(p) - off.ahead, -3 * dt, (p.pose === Pose.hang ? 7 : 3) * dt);
-      off.down += clamp(grasp.down - off.down, -3 * dt, (p.pose === Pose.hang ? 7 : 3) * dt);
+      off.ahead += clamp(this.toward(p) - off.ahead, -3 * dt, (p.pose === Pose.hang ? 8 : 3) * dt);
+      off.down += clamp(grasp.down - off.down, -3 * dt, (p.pose === Pose.hang ? 8 : 3) * dt);
     } else if (soon) {
       // On the way there already, or they would be beside the stone when the hands close.
       const { at, in: left } = grasp.then, k = dt / (left + dt);

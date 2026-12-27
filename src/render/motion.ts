@@ -15,6 +15,7 @@ import { Emote } from '../sim/emotes';
 import { reachOf, struckBy } from '../sim/prowl';
 import type { GameEvent, Player, SoundName, World } from '../sim/game';
 import { HIMSELF } from '../sim/gimmick';
+import { mannerOf, type Manner } from './manners';
 import { Acting } from './emotes';
 import type { Frame } from './outfits';
 import { Startle, banged, type Jolt } from './startle';
@@ -563,7 +564,9 @@ export class Motion {
   /** From shoulder to hand. */
   get long(): number { const { shoulder: a, elbow: b, hand: c } = this.f; return hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]); }
 
+  private readonly stance: Manner['rest'];
   constructor(readonly f: Frame, private key: string, readonly size: number) {
+    if (/^(plaza|island)/.test(key)) this.stance = mannerOf(key).rest;
     this.killer = key in GAITS;
     if (this.killer && key !== 'clown') this.lean = new Spring(0, 8.5, 0.6);
     this.clown = key === 'clown';
@@ -1147,8 +1150,8 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     // As high as a body falls in that time, so nobody floats and nobody bounces.
     const up = min(0.027, 0.75 * flight * flight) + 0.007;
     const bob = m * quiet * (soar > 0 ? -cos(TAU * q2) * lerp(-0.008, up, soar) : cos(TAU * q2) * 0.008);
-    // Bend under the planted foot. The airborne part of the stride keeps its ballistic height.
-    const plant = this.killer ? 0 : m * soar * (0.5 + 0.5 * cos(TAU * q2));
+    // Ease into the extra bend at a run. On stairs and while lifting a load the legs already have to fold.
+    const plant = this.killer || p.carry >= 0 ? 0 : step(4.4, 5.8, this.pace) * (1 - this.stairs) * m * soar * (0.5 + 0.5 * cos(TAU * q2));
     // The side that carries.
     const over = cos(a - PI * duty) * m;
     const narrow = this.killer ? (key === 'fisherman' ? 0.04 : key === 'hermit' ? 0.034 : 0.024) : lerp(0.02, 0.008, soar) * 1.2;
@@ -3352,11 +3355,39 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     return what;
   }
 
+  /** Settle onto one leg. The chest counters the slope of the hips and the hands find the clothes. */
+  private resting(amount: number): void {
+    const { want: w, stance: rest } = this;
+    const weight = rest === 'hip' || rest === 'strap' ? -1 : rest === 'hips' || rest === 'pouch' ? 0.22 : 1;
+    w[C.hx] += 0.036 * weight * amount;
+    w[C.hr] += 0.065 * weight * amount;
+    w[C.cr] -= 0.129 * weight * amount;
+    w[C.nr] += 0.054 * weight * amount;
+    w[C.cw] -= 0.1 * weight * amount;
+    const place = (side: number, x: number, y: number, z: number, elbow: number) => {
+      const h = side ? C.rx : C.lx, bend = side ? C.er : C.el;
+      w[h] = lerp(w[h], side ? -x : x, amount);
+      w[h + 1] = lerp(w[h + 1], y, amount);
+      w[h + 2] = lerp(w[h + 2], z, amount);
+      w[bend] = lerp(w[bend], elbow, amount);
+    };
+    switch (rest) {
+      case 'hip': place(1, 0.197, 0.661, 0.102, 2.05); break;
+      case 'strap': place(1, 0.115, 0.85, 0.181, 1.24); break;
+      case 'bag': place(1, 0.051, 0.779, 0.219, 1.58); break;
+      case 'hips': for (const s of [0, 1]) place(s, 0.242, 0.655, 0.092, 2.08); break;
+      case 'pockets': for (const s of [0, 1]) place(s, 0.141, 0.586, 0.072, 1.42); break;
+      case 'back': for (const s of [0, 1]) place(s, 0.138, 0.588, -0.164, 1.68); break;
+      case 'pouch': for (const s of [0, 1]) place(s, 0.079, 0.697, 0.134, 1.78); break;
+    }
+  }
+
   /** What people do while they wait: look round, look at their feet, a hand on the hip, a deep breath, rock on their heels. Returns how far the lantern is lifted. */
   private habit(p: Player, time: number, dt: number): number {
     const { want: w, f } = this;
     this.eased = clamp(this.eased + (this.going < 0.05 && p.hold <= 0 ? dt : -dt * 5), 0, 1.6);
     this.glance = 0;
+    if (this.stance && this.eased > 0) this.resting(step(0, 0.41, this.eased) * (1 - this.going));
     const calm = step(0.8, 1.6, this.eased);
     if (calm <= 0) return 0;
     const n = time / 3.7 + this.seed * 17 + p.id * 0.37;
@@ -3378,7 +3409,7 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
       w[C.nr] += side * 0.08 * k;
       return 0.07 * k;
     }
-    if (kind < 0.62) {
+    if (kind < 0.62 && !this.stance) {
       const h = calm * step(0.1, 0.6, u) * (1 - step(3, 3.6, u));
       this.hand(0, lerp(w[C.lx], this.girth + 0.07, h), lerp(w[C.ly], f.waist + 0.05, h), lerp(w[C.lz], 0.05, h) + 0.1 * sin(h * PI));
       w[C.el] = lerp(w[C.el], 1.25, h);

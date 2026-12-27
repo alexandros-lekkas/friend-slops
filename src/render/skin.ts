@@ -96,13 +96,13 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         creep = flesh ? vec3(0.4, 0.22, 0.16) : cloth || hair ? vec3(0.16) : vec3(0.1);
         creep *= 1.0 - 0.5 * WORN;
         tame = flesh ? 0.52 : 0.25;
-        gleam = flesh ? 1.15 - 0.45 * WORN : hide ? 1.6 : cloth ? 0.6 : 1.0;
+        gleam = flesh ? 0.43 + 0.27 * WORN : hair ? 0.32 : hide ? 1.6 : cloth ? 0.6 : 1.0;
         // Where skin meets skin the light that gets out has been through it, and is red.
         // Simple bodies have few points, so shade there runs far over the skin: only a little of it.
         #ifdef PLAIN
           if (flesh) open = 0.6 + 0.4 * open;
         #else
-          if (flesh) diffuseColor.rgb *= mix(vec3(1.08, 0.7, 0.52), vec3(1.0), smoothstep(0.1, 0.85, open));
+          if (flesh) diffuseColor.rgb *= mix(vec3(1.02, 0.86, 0.78), vec3(1.0), smoothstep(0.1, 0.85, open));
         #endif
         // Wet and green, running up the wrist in drips.
         float slime = wet.w > 0.0 && !glow ? wet.w * smoothstep(0.17, 0.1, distance(vec3(abs(vRest.x), vRest.yz), wet.xyz) + 0.03 * sin(vRest.z * 90.0 + vRest.x * 40.0)) : 0.0;
@@ -124,13 +124,13 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
           if (cloth || hide) diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.6, 0.72), WORN);
           if (cloth) {
             // Threads, only while they are wide enough to see.
-            vec3 thread = vRest * mix(374.0, 1500.0, WORN);
+            vec3 thread = vRest * mix(720.0, 1500.0, WORN);
             float seen = 1.0 - smoothstep(1.2, 3.2, length(fwidth(thread)));
             if (seen > 0.0) diffuseColor.rgb *= 1.0 + 0.225 * seen * sin(thread.x + thread.z + 0.45 * sin(thread.y)) * sin(thread.y);
           }
         #endif`)
       .replace('#include <roughnessmap_fragment>', `
-        float roughnessFactor = flesh ? 0.5 + 0.12 * WORN : cloth ? 0.95 : hide ? 0.48 - 0.2 * dirt : metal ? 0.42 : hair ? 0.565 : gloss ? 0.24 : 0.85;
+        float roughnessFactor = flesh ? 0.79 - 0.17 * WORN : cloth ? 0.95 : hide ? 0.48 - 0.2 * dirt : metal ? 0.42 : hair ? 0.86 : gloss ? 0.24 : 0.85;
         roughnessFactor = mix(roughnessFactor, 0.18, slime);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal ? 0.55 : 0.0;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -148,13 +148,13 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         float edge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
         // Round limbs: the sides that turn away are deeper, and on skin redder, whatever light there is. The pale rim comes on top.
         float aside = smoothstep(0.2, 0.95, edge) * (1.0 - WORN);
-        diffuseColor.rgb *= mix(vec3(1.0), flesh ? vec3(0.72, 0.55, 0.46) : cloth || hair ? vec3(0.68, 0.66, 0.66) : vec3(1.0), aside);
+        diffuseColor.rgb *= mix(vec3(1.0), flesh ? vec3(0.78, 0.70, 0.66) : cloth || hair ? vec3(0.68, 0.66, 0.66) : vec3(1.0), aside);
         // Keep a soft contact shadow under a brim, a chin or a turn of cloth, even in full sun.
         if (WORN == 0.0 && (flesh || cloth || hair || hide)) {
           float cover = smoothstep(0.0, 0.48, 1.0 - open);
           float down = smoothstep(-0.2, 0.93, -dot(normal, viewMatrix[1].xyz));
-          diffuseColor.rgb *= (1.0 - 0.41 * cover) * (1.0 - 0.32 * down);
-          if (flesh) diffuseColor.rgb *= vec3(0.94, 0.83, 0.78);
+          diffuseColor.rgb *= (1.0 - 0.32 * cover) * (1.0 - 0.28 * down);
+          if (flesh) diffuseColor.rgb *= vec3(0.94, 0.96, 1.0);
           if (cloth) diffuseColor.rgb *= mix(0.72, 0.95, smoothstep(0.47, 0.65, vRest.y));
         }
         #include <lights_physical_fragment>
@@ -177,18 +177,18 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
           outgoingLight += low * (0.78 + 1.32 * WORN) * shut + vec3(0.1, 0.15, 0.25) * (1.95 + 1.05 * WORN) * edge * edge * edge * (0.25 + 0.75 * base) * up * open;
         #endif
         // Skylight picks out the separate locks, especially on dark hair seen against the ground.
-        if (hair) outgoingLight += vec3(0.05, 0.066, 0.098) * edge * edge * open * saturate(0.55 + dot(normal, viewMatrix[1].xyz));
+        if (hair) outgoingLight += vec3(0.035, 0.048, 0.075) * edge * edge * open * saturate(0.55 + dot(normal, viewMatrix[1].xyz));
         // Keep the grazing highlights outside the diffuse roll-off. Even dark hair catches the sky.
         vec3 glint = (reflectedLight.directSpecular + reflectedLight.indirectSpecular) * (1.0 - WORN);
         // Never burnt out next to a lantern.
         float lum = dot(outgoingLight, vec3(0.3, 0.55, 0.15)) / dot(base, vec3(0.3, 0.55, 0.15));
         outgoingLight *= lum > 0.45 ? (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.8)) / lum : 1.0;
         float grazing = edge * edge * edge * open;
-        vec3 reflected = mix(vec3(0.12, 0.17, 0.29), vec3(0.42, 0.215, 0.075), smoothstep(-0.2, 0.6, -normal.x));
-        outgoingLight += min(glint, vec3(0.34)) * (flesh ? 0.24 : 0.65)
-          + reflected * grazing * (hair ? 0.82 : flesh ? 0.43 : 0.34) * (1.0 - WORN);
+        vec3 reflected = mix(vec3(0.44, 0.21, 0.095), vec3(0.17, 0.27, 0.53), smoothstep(-0.2, 0.6, -normal.x));
+        outgoingLight += min(glint, vec3(0.34)) * (flesh || hair ? 0.0 : 0.45)
+          + reflected * grazing * (hair ? 0.48 : flesh ? 0.53 : 0.49) * (1.0 - WORN);
         // Preserve the pigments through the broad bounce of sky and ground in daylight.
-        if (WORN == 0.0 && (cloth || hair || flesh)) {
+        if (WORN == 0.0 && cloth) {
           float grey = dot(outgoingLight, vec3(0.3, 0.55, 0.15));
           outgoingLight = max(mix(vec3(grey), outgoingLight, 1.13), outgoingLight * 0.64);
         }
@@ -201,7 +201,7 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         #include <opaque_fragment>
         ${holed ? 'gl_FragColor = vec4(gl_FragColor.rgb, sunk);' : ''}`);
   };
-  material.customProgramCacheKey = () => `person22v${worn}${holed}`;
+  material.customProgramCacheKey = () => `person23v${worn}${holed}`;
   return material;
 }
 
