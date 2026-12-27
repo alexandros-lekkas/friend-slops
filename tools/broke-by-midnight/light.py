@@ -12,11 +12,13 @@ n = int(raw[0]); verts = raw[1:1 + n].reshape(-1, 3); paint = raw[1 + n:].reshap
 scene = bpy.context.scene
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 scene.render.engine = 'CYCLES'
-scene.cycles.device = 'GPU'
+# Cycles on the CPU also works on a machine without an OptiX card.
 prefs = bpy.context.preferences.addons['cycles'].preferences
-prefs.compute_device_type = 'OPTIX'
-prefs.get_devices()
-for d in prefs.devices: d.use = d.type == 'OPTIX'
+if 'OPTIX' in [item[0] for item in prefs.get_device_types(bpy.context)]:
+    prefs.compute_device_type = 'OPTIX'
+    prefs.get_devices()
+    for d in prefs.devices: d.use = d.type == 'OPTIX'
+    if any(d.use for d in prefs.devices): scene.cycles.device = 'GPU'
 scene.world = bpy.data.worlds.new('dark')
 scene.world.use_nodes = True
 scene.world.node_tree.nodes['Background'].inputs[1].default_value = 0

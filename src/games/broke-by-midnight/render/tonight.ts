@@ -35,7 +35,9 @@ export class Tonight {
   private lying = '';
 
   constructor() {
-    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 2.6, HIGH, 40, 1, true), glow(0.34, BEAM));
+    const shaft = glow(0.225, BEAM);
+    shaft.uniforms.color.value.set(0xffaa52);
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 2.1, HIGH, 40, 1, true), shaft);
     cone.position.y = HIGH / 2;
     const pool = new THREE.Mesh(new THREE.CircleGeometry(3, 48), glow(0.6, POOL));
     pool.rotation.x = -Math.PI / 2;
@@ -52,6 +54,7 @@ export class Tonight {
     column.position.z = HIGH / 2;
     this.halo.add(column);
     this.loose = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.022, 14), new THREE.MeshStandardMaterial({ roughness: 0.4, emissive: 0x2a1606 }), LOOSE);
+    this.loose.count = 0;
     this.loose.setColorAt(0, new THREE.Color());
     this.loose.frustumCulled = false;
     this.root.add(this.beam, this.envelope, this.halo, this.loose);

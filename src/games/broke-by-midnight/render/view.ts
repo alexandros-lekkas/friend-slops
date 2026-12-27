@@ -1,20 +1,18 @@
 /** The scene, the camera and everybody in it. */
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { lightRoom } from './baked';
 import { detail, paint } from '../party/kit';
 import type { Session } from '../party/session';
 import type { Body } from '../party/types';
-import { standings, type Act, type Event, type World } from '../sim/world';
+import { DAY, standings, type Act, type Event, type World } from '../sim/world';
 import { PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
 import { clearAisle } from './aisle';
 import { frameTable } from './framing';
 import * as art from './art';
+import { watch } from './watch';
+import { haze } from './haze';
 import { buildCasino } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
@@ -33,13 +31,13 @@ import { options } from '../options';
 
 interface Coin { p: THREE.Vector3; v: THREE.Vector3; r: number; life: number; color: number; size: number }
 const COINS = 420;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
   readonly tables: Tables;
-  private composer?: EffectComposer;
   private people = new Map<number, { human: Human; look: number; name: string; tag: THREE.Sprite; wave: THREE.Mesh }>();
   private staff: { human: Human; yaw: number; x: number; y: number; z: number; place: number }[] = [];
   private coins: Coin[] = [];
@@ -49,6 +47,8 @@ export class View {
   private effects = new Effects(this.scene);
   private tonight = new Tonight();
   private stage?: Stage;
+  private clock = watch();
+  private mist: ReturnType<typeof haze>;
   private crown = new Crown();
   private regulars: Regulars;
   private ring = { shape: new THREE.TorusGeometry(0.09, 0.02, 8, 24), paint: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6dff9a).multiplyScalar(1.8) }) };
@@ -66,21 +66,25 @@ export class View {
   constructor(canvas: HTMLCanvasElement, readonly weak: boolean) {
     detail.low = weak;
     this.tables = new Tables();
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: weak, powerPreference: 'high-performance' }));
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
     r.info.autoReset = false;
     r.shadowMap.enabled = !weak;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.12;
     this.scene.background = new THREE.Color(0x0a0508);
-    this.scene.fog = new THREE.FogExp2(0x1c0a10, 0.017);
+    this.scene.fog = new THREE.FogExp2(0x18251e, 0.013);
     this.hemi = light(this.scene, r, weak);
-    this.scene.add(buildCasino(weak, this.tables.list), this.tables.root, this.tables.sideRoot, this.camera);
+    this.mist = haze(weak);
+    this.clock.root.position.set(0, 3.68, 2.55);
+    this.scene.add(this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak)).root);
 
     for (const [kind, scene] of this.tables.byKind) {
       if (!scene.staff) continue;
-      const [style, x, z, yaw, y] = scene.staff;
+      const [style, centre, z, yaw, y] = scene.staff;
+      // Stand at the shoe, leaving a clear sightline to the desk from the entrance.
+      const x = kind === 'blackjack' ? centre + 0.78 : centre;
       const place = PLACES.findIndex((p) => p.kind === kind);
       const human = new Human(style, weak);
       human.root.position.set(x, y, z);
@@ -90,17 +94,11 @@ export class View {
     }
 
     this.coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.014, 12), new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.75, emissive: 0x332200 }), COINS);
+    this.coinMesh.count = 0;
     this.coinMesh.setColorAt(0, new THREE.Color());
     this.coinMesh.frustumCulled = false;
     this.scene.add(this.coinMesh);
 
-    if (!weak) {
-      const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
-      this.composer = new EffectComposer(r, target);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.26, 0.38, 1.25));
-      this.composer.addPass(new OutputPass());
-    }
     this.resize();
     addEventListener('resize', () => this.resize());
     addEventListener('mousemove', (e) => { this.mouse.x = (e.clientX / innerWidth) * 2 - 1; this.mouse.y = (e.clientY / innerHeight) * 2 - 1; });
@@ -120,8 +118,6 @@ export class View {
     const ratio = Math.min(devicePixelRatio, this.weak ? 1.5 : 2) * this.scale;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(innerWidth, innerHeight, false);
-    this.composer?.setPixelRatio(ratio);
-    this.composer?.setSize(innerWidth, innerHeight);
     this.camera.aspect = innerWidth / innerHeight;
   }
 
@@ -220,7 +216,7 @@ export class View {
         one.human.live(dt, stance(w, i, pose, talking.has(i), one.human.gazes ? one.human.gaze : undefined));
         const inShot = seated && mySeat === p.at && this.tables.byKind.get(PLACES[p.at].kind)?.hide?.(pose, this.camera.position);
         // Nobody is seen from inside.
-        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < 0.6 && Math.abs(this.camera.position.y - pose.y - 1.2) < 1;
+        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < (mine ? 0.6 : 1.05) && Math.abs(this.camera.position.y - pose.y - 1.2) < 1;
         one.human.root.visible = (!mine || this.following) && !inShot && !inside;
         one.tag.position.set(pose.x, pose.y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
@@ -244,16 +240,24 @@ export class View {
       for (const { human, tag, wave } of this.people.values()) human.root.visible = tag.visible = wave.visible = false;
       if (cast) (this.stage ??= new Stage(this.scene, this.weak)).frame(dt, cast, this.camera, this.mouse);
     }
+    if (!calm.matches) this.mist.time.value += dt;
+    const time = w?.clock ?? this.mist.time.value;
+    // One minute on the wall for each minute on the HUD. In the lobby it is always five to.
+    const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
+    this.clock.tick(left * 60, time);
     this.staffFrame(dt, w, session?.poses);
     this.crown.wear(w && !cast ? this.richest(w) : undefined);
     const seat = w?.players[session!.me]?.at ?? -1;
-    this.regulars.frame(dt, cast ? undefined : w, this.camera.position, (at, pose) => seat >= 0 && at === seat && !!this.tables.byKind.get(PLACES[seat].kind)?.hide?.(pose as Body, this.camera.position));
+    this.regulars.frame(dt, cast ? undefined : w, this.camera.position, (at, pose) =>
+      Math.hypot(pose.x - this.camera.position.x, pose.z - this.camera.position.z) < 1.05 ||
+      (seat >= 0 && at === seat && !!this.tables.byKind.get(PLACES[seat].kind)?.hide?.(pose as Body, this.camera.position)));
     this.bits(dt);
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+    this.tables.chairs.sort(this.camera);
     lightRoom(this.scene);
     this.renderer.info.reset();
-    if (this.composer) this.composer.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
   }
 
   /** The shark leaves his desk before midnight. */
@@ -329,8 +333,10 @@ export class View {
     this.shake = Math.max(0, this.shake - dt);
     if (this.shake && options.shake) { cam.rotateX((Math.random() - 0.5) * 0.09 * this.shake); cam.rotateZ((Math.random() - 0.5) * 0.12 * this.shake); }
     const blend = 1 - Math.exp(-12 * dt);
-    cam.fov += ((framing?.fov ?? this.follow.lens(cam.aspect, speed, dt, 0)) - cam.fov) * blend;
-    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy), blend);
+    // Keep a neighbour in view to each side on a narrow phone. Seated cameras frame their own tables.
+    const extra = THREE.MathUtils.clamp(2 * Math.atan(0.61 / cam.aspect) * 180 / Math.PI - 78, 18, 30);
+    cam.fov += ((framing?.fov ?? this.follow.lens(cam.aspect, speed, dt, 0, extra)) - cam.fov) * blend;
+    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy ?? (cam.aspect < 1 && !down ? innerHeight * 0.047 : 0)), blend);
     if (this.offset.lengthSq() > 1) cam.setViewOffset(innerWidth, innerHeight, this.offset.x, this.offset.y, innerWidth, innerHeight);
     else if (cam.view) cam.clearViewOffset();
   }
