@@ -31,10 +31,10 @@ import { build, type Built } from './place';
 
 export interface Friend { look: number; name: string; peer?: string }
 const { sin, cos, min, max, hypot, atan2 } = Math;
-const day: Mood = {
+const day = {
   direction: [-46, 39, 34], sun: ['#ffdfa5', 5.65], sky: ['#fff2d6', '#e3b891', 2.13],
   fog: ['#859db2', 0.0028], zenith: '#488fc2', exposure: 1.34, air: 0, glow: 0.66,
-};
+} satisfies Mood;
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
 
