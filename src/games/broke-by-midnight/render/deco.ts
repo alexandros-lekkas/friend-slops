@@ -6,8 +6,6 @@ import { fine } from './fittings';
 
 export const LACQUER = 0x6e1220, ENAMEL = 0x0e5a42, IVORY = 0xf3e2bd, NIGHT = 0x150c10;
 
-/** One bright colour per player's look, for balls and markers. */
-export const HUES = [0xff5a4a, 0x4ab8ff, 0x5ae08a, 0xffc83a, 0xc87aff, 0xffffff];
 
 /** One slice through a body: height, width, and how far it reaches to the back and to the front. */
 export type Slice = [y: number, w: number, back: number, front: number];

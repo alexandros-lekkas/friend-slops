@@ -288,26 +288,7 @@ export const balls = (at: Rows, k = 0.008): Shape => (x, y, z) => {
   const h = max(k - (b - a), 0);
   return a - (h * h) / (4 * k);
 };
-/** A felt hat with a pinched crown, standing on y = 0. `r` is how wide the head is there. */
-export const fedora = (r: number, wide: number, tall: number): { crown: Shape; brim: Shape; ribbon: Shape; bow: Shape } => {
-  const body = loft([[-0.02, r, r * 1.03], [tall * 0.25, r * 0.97, r], [tall * 0.55, r * 0.89, r * 0.93], [tall * 0.8, r * 0.79, r * 0.84], [tall * 0.95, r * 0.64, r * 0.69], [tall, r * 0.5, r * 0.55]], 2.05, 0.045);
-  const crown = grow(body, (x, y, z) => -0.024 * ease(tall * 0.7, tall, y) * exp(-((x / 0.045) ** 2)) * ease(-r, 0, z) - 0.018 * exp(-(((abs(x) - r * 0.6) / 0.055) ** 2) - (((z - r * 0.7) / 0.07) ** 2)) * ease(tall * 0.4, tall * 0.85, y));
-  const brim: Shape = (x, y, z) => {
-    const q = hypot(x, z * 0.97);
-    const m = max(0, q - r) / (wide - r);
-    const c = z / (q || 1);
-    // The edge is bound with a band of its own.
-    const thick = 0.0115 + 0.0035 * ease(wide - 0.02, wide - 0.016, q);
-    return edge((abs(y - m * m * (0.02 * (1 - c * c) + (c > 0 ? -0.012 : 0.012) * c * c)) - thick) * 0.92, max(q - wide, r - 0.03 - q), 0.014);
-  };
-  const ribbon: Shape = (x, y, z) => edge(body(x, y, z) - 0.006, abs(y - 0.046) - 0.034, 0.008);
-  const side: Shape = (x, y, z) => (x < 0 ? 0.3 : edge(body(x, y, z) - 0.013, max(abs(z + 0.02) - 0.03 - 0.35 * abs(abs(z + 0.02) - 0.03) * 0, abs(y - 0.046) - 0.026 - 0.25 * min(0.03, abs(z + 0.02))), 0.007));
-  const knot: Shape = (x, y, z) => (x < 0 ? 0.3 : edge(body(x, y, z) - 0.018, max(abs(z + 0.02) - 0.008, abs(y - 0.046) - 0.029), 0.006));
-  return { crown, brim, ribbon, bow: join(side, knot) };
-};
 /** A ring standing upright, seen from the side it is turned to. */
 export const hoop = (at: V, r: number, thick: number, turn: V = [0, 0, 0]): Shape => put((x, y, z) => hypot(hypot(x, y) - r, z) - thick, at, turn);
-/** A round head, fuller at the cheeks. */
-export const skullOf = (y: number, [a, b, c]: V, jaw = 0.94): Shape => melt(0.07, egg([0, y, 0], [a, b, c]), egg([0, y - b * 0.34, 0.01], [a * jaw, b * 0.72, c * jaw]));
 /** A plain ball of a head. */
 export const ball = (y: number, r: number): Shape => egg([0, y, 0], [r, r * 1.015, r * 0.975]);

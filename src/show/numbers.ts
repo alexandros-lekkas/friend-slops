@@ -1,4 +1,5 @@
 /** One fact per player, picked by the host and shown on the crew board. */
+import { el as make } from '../dom';
 import { cleanLook } from '../safe';
 import type { World } from '../sim/game';
 import type { Show } from '../sim/show';
@@ -49,7 +50,6 @@ export function shownNumbers(numbers: NonNullable<Show['numbers']>, killer: numb
 export function drawNumbers(show: Pick<Show, 'numbers'> | undefined, world: World, me: number, spot?: Parameters<typeof shownNumbers>[3]): HTMLElement {
   const featured = spot && shownNumbers(show?.numbers ?? [], world.players.findIndex((p) => p.role === 'killer'), me, spot);
   const list = Object.assign(document.createElement('ul'), { id: 'numbers', className: 'board', hidden: true, tabIndex: 0, ariaLabel: 'Match stats' });
-  const make = (tag: string, className: string, textContent: string) => Object.assign(document.createElement(tag), { className, textContent });
   world.players.forEach((p, i) => {
     if (featured && !featured.includes(i)) return;
     const row = make('li', p.role, '');

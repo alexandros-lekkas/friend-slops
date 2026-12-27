@@ -1,5 +1,6 @@
 /** The ordinary gate. The host owns the rules, each visitor owns its scenery and the room owns the friends. */
 import { closest } from '../render/company';
+import { el, button } from '../dom';
 import { Box3, Group, MathUtils, Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { pictureHeight } from '../glass';
 import { wearing, type Wear } from '../render/cast';
@@ -79,11 +80,6 @@ export function game<W extends World, A, E>(spec: Game<W, A, E>): Open {
   return (app) => new Play(app, spec);
 }
 
-const element = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => Object.assign(document.createElement(tag), { textContent: text });
-function button(label: string, press: () => void, kind = '') {
-  return Object.assign(element('button', label), { type: 'button', className: kind, onclick: press });
-}
-
 /** Loose things in the scene, not the ground or the walls around everybody. */
 const LOOSE = 12;
 const [SIZE, CHEST, AT] = [new Vector3(), new Vector3(), new Vector3()];
@@ -106,11 +102,11 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private idle?: { key: string; world: W };
   private labels: HTMLElement[] = [];
   private gone = new Set<number>();
-  private root = element('section');
-  private menu = element('div');
-  private mic = button('Microphone', this.app.mic, 'mic');
-  private prompt = element('strong');
-  private hint = element('aside');
+  private root = el('section');
+  private menu = el('div');
+  private mic = button('Microphone', 'mic', this.app.mic);
+  private prompt = el('strong');
+  private hint = el('aside');
   private taught = false;
   private winner?: number;
   private thumbs = document.getElementById('thumbs');
@@ -146,7 +142,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (spec.floor) this.root.dataset.floor = '';
     }
     for (const [i, { label, action }] of (spec.buttons ?? []).entries()) {
-      const b = button(label, () => this.act(action), 'move');
+      const b = button(label, 'move', () => this.act(action));
       b.style.setProperty('--n', String(i));
       this.root.append(b);
     }
@@ -186,9 +182,9 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       const pad = document.body.dataset.pad !== undefined;
       const key = (k: Deed) => keyOf(k).replace(/^Key/, '');
       const move = pad ? 'Left stick' : [key('KeyW'), key('KeyA'), key('KeyS'), key('KeyD')].join('');
-      this.hint.replaceChildren(element('kbd', move), ' Move ');
-      if (!this.spec.floor) this.hint.append(element('kbd', pad ? 'A' : key('Space')), ' Jump ');
-      this.hint.append(element('kbd', pad ? 'Start' : 'Esc'), ' Pause');
+      this.hint.replaceChildren(el('kbd', '', move), ' Move ');
+      if (!this.spec.floor) this.hint.append(el('kbd', '', pad ? 'A' : key('Space')), ' Jump ');
+      this.hint.append(el('kbd', '', pad ? 'Start' : 'Esc'), ' Pause');
     }
     this.grounded = true;
     this.walked = 0;
@@ -232,22 +228,22 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     menu.hidden = state === 'play';
     if (this.thumbs) this.thumbs.hidden = !menu.hidden;
     if (menu.hidden) return;
-    const actions = element('div'), title = element('h1', spec.title);
+    const actions = el('div'), title = el('h1', '', spec.title);
     menu.append(title);
     const scores = state === 'results' && current && spec.scores?.(current.world);
     if (scores) {
-      const list = element('ol');
+      const list = el('ol');
       scores.map((n, id) => ({ n, id })).sort((a, b) => b.n - a.n).forEach(({ n, id }) => {
-        const row = element('li', current.world.players[id].name + ' ');
-        row.append(element('b', String(n)));
+        const row = el('li', '', current.world.players[id].name + ' ');
+        row.append(el('b', '', String(n)));
         list.append(row);
       });
       menu.append(list);
     }
     menu.append(actions);
     if (state === 'wait') {
-      actions.append(element('b', 'Waiting for friends…'));
-      if (room.hosting) actions.append(button('Cancel', () => this.end()));
+      actions.append(el('b', '', 'Waiting for friends…'));
+      if (room.hosting) actions.append(button('Cancel', '', () => this.end()));
       return;
     }
     const result = state === 'results';
@@ -263,7 +259,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       choices.unshift({ label: 'Plaza', back: true, press: result ? () => this.end() : app.outside });
     }
     for (const { label, main, press, back, leave } of choices) {
-      const item = press ? button(label, press, main ? 'main' : leave ? 'leave' : '') : element('b', label);
+      const item = press ? button(label, main ? 'main' : leave ? 'leave' : '', press) : el('b', '', label);
       if (back) item.dataset.back = '';
       actions.append(item);
     }
@@ -375,7 +371,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       actor.mood.act = this.winner === id ? 'win' : undefined;
       this.props?.pose(actor, id);
       actor.walk(body, dt, seconds, away);
-      if (!this.labels[id]) this.root.append(this.labels[id] = element('span'));
+      if (!this.labels[id]) this.root.append(this.labels[id] = el('span'));
       const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);
       label.hidden = !!(spot.hidden || away || (state === 'results' && (people.length === 1 || id === this.winner)) || (!stage && id === s?.me));
       if (label.hidden) return;

@@ -26,7 +26,6 @@ export type Twist = Drop | Rowboat | Beast | Parrots | Chaos;
 export const twistOf = <N extends TwistName>({ twist }: Pick<World, 'twist'>, name: N): Extract<Twist, { name: N }> | undefined =>
   (twist?.name === name ? twist : twist?.name === 'chaos' ? twist.all.find((o) => o.name === name) : undefined) as Extract<Twist, { name: N }> | undefined;
 
-export const isTwist = (name: unknown): name is TwistName => TWISTS.includes(name as TwistName);
 /** The match begins with this twist. What it brings is there from the start, up somebody's sleeve. */
 export function firstTwist(name: TwistName, items: Item[]): Twist {
   if (name === 'rowboat') return { name, yaw: 0, run: 0, comes: 0, push: 0, floats: 0, left: 0, rower: -1 };

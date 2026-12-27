@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, Screen } from '../party/kit';
+import { Kit } from '../party/kit';
 import { SEAT_ANGLES } from '../sim/room';
 import { CHIP, type Tables } from './tables';
 import { cut, grown, length, pad, runs, sweep, type Outline, type Profile } from './joinery';
@@ -78,21 +78,6 @@ export function lowLamp(k: Kit, at: Point, y = 0.5) {
 export const gold = 0xc89445;
 export const dark = 0x301921;
 export const cream = 0xf7e1b5;
-
-export function drawLabel(screen: Screen, key: string, text: string, bg: string, font = 44): void {
-  screen.show(key, (g, w, h) => {
-    g.fillStyle = bg;
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#c89445';
-    g.lineWidth = 4;
-    g.strokeRect(6, 6, w - 12, h - 12);
-    g.fillStyle = '#f7e1b5';
-    g.font = `bold ${font}px sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(text, w / 2, h / 2);
-  });
-}
 
 /** The dealer's side of a card table: chips in a sunk tray, a card shoe, a drawer. (x, z) is the middle of the round. */
 export function dealerSide(tables: Tables, x: number, z: number, lean = 0.17) {

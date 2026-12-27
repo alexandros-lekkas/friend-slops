@@ -1,7 +1,6 @@
 /** Every picture in the casino, drawn in code. */
 import { PLAIN } from '../../../render/quality';
 import * as THREE from 'three';
-import { SEAT_ANGLES } from '../sim/room';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint } from '../party/kit';
 
@@ -313,30 +312,6 @@ export const cards = () => paint(13 * 120, 5 * 168, (g) => {
   }
 });
 
-export const cardFelt = (text: string, color: string) => paint(1024, 640, (g, w, h) => {
-  g.fillStyle = color; g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#e8c878'; g.lineWidth = 5;
-  const arc = (r: number) => {
-    g.beginPath(); g.ellipse(w / 2, 0, r, r * 1.25, 0, 0.08, Math.PI - 0.08); g.stroke();
-  };
-  arc(265); arc(166);
-  g.scale(1, 1.25);
-  g.font = `43px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#ffe09a';
-  const letters = [...text];
-  letters.forEach((ch, i) => {
-    const a = (i - (letters.length - 1) / 2) * 0.196;
-    g.save(); g.translate(w / 2 + Math.sin(a) * 219, Math.cos(a) * 219);
-    g.rotate(-a); g.fillText(ch, 0, 0); g.restore();
-  });
-  for (const deg of SEAT_ANGLES) {
-    const a = deg * Math.PI / 180;
-    g.beginPath(); g.arc(w / 2 + Math.sin(a) * 300, Math.cos(a) * 300, 23, 0, 7); g.stroke();
-  }
-});
-
 export const plate = (text: string, back: string, ink = '#fff', w = 128, h = 128) => paint(w, h, (g) => {
   g.fillStyle = back; g.fillRect(0, 0, w, h); g.fillStyle = ink; g.font = `${h * 0.56}px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 3);
 });
-
-export const easeOut = (t: number, p = 3) => 1 - (1 - Math.min(1, Math.max(0, t))) ** p;

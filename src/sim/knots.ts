@@ -170,9 +170,6 @@ export function knotFor(w: Seen, p: Player): { item: Item; k: number } | undefin
   }
   return { item, k };
 }
-/** Somebody stands at it with their hands free, and does not only run past. The same on every screen. */
-export const knotting = (w: Seen, p: Player): Item | undefined => (p.speed < 1.5 ? knotFor(w, p)?.item : undefined);
-
 const within = (now: number, then = -9, pause: number): boolean => Math.abs(now - then) < pause;
 /** One press of E, and at what. */
 export function tapKnot(game: Game, p: Player): Item | undefined {

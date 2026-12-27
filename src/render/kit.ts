@@ -105,12 +105,6 @@ export const PALE = '#7a6248';
 export const MOSS = '#3c4f26';
 export const GREENS = ['#2c4a26', '#35552a', '#274326', '#3f5c2c'];
 
-export const hewn = (a: Shape, seed: number, r: number): Shape => {
-  // A few flat faces cut into a lump.
-  const planes = Array.from({ length: 9 }, (_, i) => new THREE.Vector3(rand(i + seed) - 0.5, rand(i + seed + 20) * 0.7 - 0.1, rand(i + seed + 40) - 0.5).normalize());
-  return (x, y, z) => planes.reduce((d, n) => Math.max(d, n.x * x + n.y * y + n.z * z - r), a(x, y, z));
-};
-
 /** Standing parts have their feet at y=0, fronts towards +z. Blocks are centred like box(). */
 type Paint = THREE.ColorRepresentation;
 const oak = '#926043', trim = '#553832', iron = '#434450';
