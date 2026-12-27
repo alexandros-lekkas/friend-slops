@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
-import { at, goTo, run, started } from '../../test/helpers';
+import { Game } from '../../sim/game';
+import { PLACES } from '../../sim/room';
+import { at, dice, goTo, run, started } from '../../test/helpers';
 import { buyIn, platePay } from '../../sim/evening';
 import { SCRUBS, debt, loan } from '../../sim/world';
 
@@ -19,4 +21,23 @@ it('pays each evictee for twelve distinct scrubs and buys them back once, even w
   expect(p).toMatchObject({ at: -1, cash: loan(2) + plates * platePay(2) - buyIn(w), owes: debt(2), returned: true });
   expect(p.out).toBeUndefined();
   expect(q.cash).toBe(loan(1));
+});
+
+it('passes one plate at a time down a full queue with no duplicate payment on a new host', () => {
+  const g = started(9, 8), w = g.world, last = w.players[7];
+  w.day = 2;
+  for (const p of w.players) Object.assign(p, { out: 'alley', owes: 0, cash: 0 });
+  g.act(7, { k: 'scrub' });
+  expect(last.plateAt).toBeUndefined();
+  const s = at('sink');
+  for (const [i, seat] of PLACES[s].seats.entries()) {
+    Object.assign(w.players[i], seat);
+    g.act(i, { k: 'sit', s });
+  }
+  if (last.at === s) return; // Everyone has their own stool on a larger floor.
+  for (let i = 0; i < 10; i++) g.act(7, { k: 'scrub' });
+  expect(last.plateAt).toBeGreaterThan(w.clock);
+  const resumed = new Game(structuredClone(w), dice(5));
+  run(resumed, 6);
+  expect(resumed.world.players[7].cash).toBe(platePay(2));
 });

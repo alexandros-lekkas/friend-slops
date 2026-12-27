@@ -5,6 +5,7 @@ import { offer, spin, startSpin } from './final';
 import { PLACES, START } from './room';
 import type { Body, Input, Rules } from '../party/types';
 import { TICK, move } from './move';
+import { finishPlate, startPlate } from '../games/sink/rules';
 import * as rules from '../games/rules';
 import type { Luck, TableRules } from '../games/types';
 import { payRound, type Due } from './settle';
@@ -155,6 +156,7 @@ export class Game {
     if (inAlley(p) && (a.k === 'shove' || a.k === 'throw')) return;
     if (a.k === 'shove') return this.shove(p);
     if (a.k === 'throw') return this.throwShoe(p);
+    if (a.k === 'scrub' && p.at < 0) return startPlate(w, p);
     if (a.k === 'sit') return this.sit(p, a.s);
     const kind = PLACES[p.at]?.kind;
     if (!kind) return;
@@ -180,6 +182,7 @@ export class Game {
     });
     if (best < 0) return;
     makeRoom(this.world, s, best);
+    delete p.plateAt;
     this.seat(p, s, best);
     if (this.world.phase === 'day') p.sat = true;
   }
@@ -405,6 +408,7 @@ export class Game {
         Object.assign(p, { shoe: 1, glove: 0, rope: 0, sat: false, welcomed: false });
         delete p.backing;
       }
+      delete p.plateAt;
       if (p.out === 'house') p.shoe = 1;
       this.place(p);
     }
@@ -444,6 +448,12 @@ export class Game {
     delete w.shark;
     w.dragging = false;
     for (const p of w.players) p.today = worth(p) - p.from;
+    // Nobody can earn a return or back a contender. Don't play empty nights.
+    if (standings(w).every((q) => q.out === 'house')) {
+      w.phase = 'over';
+      this.events.push({ k: 'over' });
+      return;
+    }
     if (w.day >= DAYS) return startSpin(this);
     w.phase = 'night';
     w.until = w.clock + NIGHT;
@@ -470,7 +480,10 @@ export class Game {
     } else if (w.phase === 'day') {
       for (const p of w.players) {
         if (p.out === 'house' && !p.shoe && w.clock >= (p.shoeAt ?? 0)) p.shoe = 1;
-        if (inAlley(p)) this.reenter(p);
+        if (inAlley(p)) {
+          if (p.plateAt && w.clock >= p.plateAt && w.clock < w.until) finishPlate(this, p);
+          this.reenter(p);
+        }
       }
       if (this.goldenAt && w.clock >= this.goldenAt) {
         this.goldenAt = 0;

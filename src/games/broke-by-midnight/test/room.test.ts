@@ -81,6 +81,7 @@ it.each([2, 8])('plays five nights with %i friends, then starts again in the sam
   expect(w.players[seat].x).not.toBe(x);
   for (let day = 1; day <= DAYS; day++) {
     expect(w.day).toBe(day);
+    w.players[0].cash = 10000; // Keep a finalist in the room through all five nights.
     w.until = w.clock;
     step(3);
     if (w.dragging) w.until = w.clock;

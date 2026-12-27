@@ -153,3 +153,14 @@ it('keeps the solo rivals in the spin when a friend arrives during the countdown
   g.join('Late', 1);
   expect(standings(w).filter((q) => !q.out).map((q) => q.p)).toEqual(field);
 });
+
+it('ends when every ticket expires instead of playing three nights with nobody left to back', () => {
+  const g = started(9, 2);
+  close(g);
+  expect(g.world.phase).toBe('night');
+  next(g);
+  close(g);
+  expect(g.world.phase).toBe('over');
+  expect(g.world.final).toBeUndefined();
+  expect(leader(g.world)).toBe(-1);
+});
