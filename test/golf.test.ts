@@ -55,6 +55,13 @@ it('sends the ball of a friend away faster than it was hit, without costing them
   expect(b.strokes).toBe(0);
   expect(sim.events.map((e) => e.k)).toContain('clack');
 });
+it('lets everybody hit the ball beside theirs from the tee', () => {
+  const sim = play(4);
+  sim.act(0, { ...shot, x: 0.8, z: 0 });
+  for (let i = 0; i < 20; i++) sim.step();
+  // Seat 0 tees off left of seat 1, whose ball goes on to that of seat 3.
+  expect(sim.events.flatMap((e) => e.k === 'clack' ? [e.id] : [])).toEqual([1, 3]);
+});
 it('counts a ball that a friend knocks in, once', () => {
   const [hole] = holes, { sim, b } = meet([hole.x, hole.z + 2], [hole.x, hole.z + 1.2], 4);
   sim.world.clock = 0.35;

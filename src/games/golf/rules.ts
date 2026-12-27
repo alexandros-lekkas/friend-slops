@@ -6,6 +6,8 @@ import { chance, walking, type Field, type Runner } from '../party/walking';
 export const WIDTH = 5, LENGTH = 7.5, RADIUS = 0.25, CUP = 0.46, DRAG = 3.8, POWER = 12, LIMIT = 42;
 /** Once every friend is in, the bots have this long to finish. */
 const HURRY = 7;
+/** Where one stands to putt, from the ball. */
+const STANCE = [-0.6, 0.95];
 /** Round, and only solid while it has a radius: what hangs high enough lets a ball pass below. */
 export interface Bumper { x: number; z: number; r: number }
 interface Hole { x: number; z: number; bumpers(time: number): Bumper[] }
@@ -57,8 +59,8 @@ function tee(place: number, points = 0): Ball {
 }
 function spawn(p: Runner, { state }: Course) {
   const b = state.balls[p.id] ??= tee(p.id);
-  // Beside the ball, so nobody hides their own.
-  Object.assign(p, walker(b.x - 0.55, 5.6));
+  // Behind it and to the side: nobody hides their own ball, or keeps the friend next to them from hitting it.
+  Object.assign(p, walker(b.x + STANCE[0], b.z + STANCE[1]));
 }
 function putt(w: Course, seat: number, a: Shot, events: News[]) {
   const b = w.state.balls[seat], power = hypot(a.x, a.z);
@@ -181,7 +183,7 @@ export const golf = walking<State, Shot, News>({
   bot(p, { state, clock }) {
     const own = state.balls[p.id], cup = holes[state.hole], turn = Math.floor(clock / 2.6 + p.id * 0.37) * 2.4 + p.id * 1.7 + state.luck;
     // Beside their ball while they play. Once in, they stroll about where the others have to come through.
-    const x = own.sunk ? cup.x + sin(turn) * 3.2 : own.x + own.vx * 0.35 - 0.65, z = own.sunk ? cup.z + 3.4 + cos(turn) * 2.6 : own.z + own.vz * 0.35 + 0.5;
+    const x = own.sunk ? cup.x + sin(turn) * 3.2 : own.x + own.vx * 0.35 + STANCE[0], z = own.sunk ? cup.z + 3.4 + cos(turn) * 2.6 : own.z + own.vz * 0.35 + STANCE[1];
     const dx = x - p.x, dz = z - p.z, d = hypot(dx, dz);
     return d < 0.3 ? {} : { mx: dx / Math.max(1, d), mz: dz / Math.max(1, d) };
   },
@@ -231,7 +233,7 @@ export const golf = walking<State, Shot, News>({
 function follow(p: Runner, input: Input, { state }: Course): Input {
   const b = state.balls[p.id];
   if (!b || b.sunk || state.next || input.mx || input.mz || input.jump) return input;
-  const dx = b.x - 0.65 - p.x, dz = b.z + 0.5 - p.z, d = hypot(dx, dz);
+  const dx = b.x + STANCE[0] - p.x, dz = b.z + STANCE[1] - p.z, d = hypot(dx, dz);
   return d < (hypot(p.vx, p.vz) > 1 ? 0.25 : 1) ? input : { ...input, mx: dx / d, mz: dz / d, sprint: d > 4 };
 }
 const { create, predict } = golf;

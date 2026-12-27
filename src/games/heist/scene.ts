@@ -11,7 +11,7 @@ import { guard } from './guard';
 import { museum, VAN } from './hall';
 import { treasure } from './loot';
 import './heist.css';
-import { beamOn, closing, displays, goose, lasers, SHOW, stuck, ZAP, type Cue, type Hall } from './rules';
+import { beamOn, closing, displays, DOUBT, goose, lasers, SHOW, stuck, TORCH, ZAP, type Cue, type Hall } from './rules';
 
 export const moonlight: Mood = {
   ...night, sun: ['#a9c8ff', 2.1], sky: ['#8fb4e6', '#7d6a58', 0.95], direction: [-0.42, 0.84, -0.42], fog: ['#24435a', 0.008],
@@ -191,6 +191,7 @@ export function hall(scene: LitScene, signal: AbortSignal, juice: Juice) {
   });
 
   const guards = [guard(), guard()];
+  const calls = guards.map(() => { const mark = cry('!', '#c22745'); scene.add(mark); return mark; });
   const sleep = guards.map((g) => { scene.add(g.root); return [0, 1, 2].map(() => { const z = cry('Z', '#cfe6ff', false); scene.add(z); return z; }); });
 
   const cases: ReturnType<typeof exhibit>[] = [];
@@ -304,6 +305,9 @@ export function hall(scene: LitScene, signal: AbortSignal, juice: Juice) {
     guards.forEach((g, i) => {
       const to = s.guards[i], alert = to.alert > w.clock;
       g.pose(to, alert, alert && to.target >= 0 && shown(w, to.target) >= 0, seconds, dt);
+      // He has seen something, and in a moment he is sure.
+      const doubt = playing && !to.asleep ? max(0, ...w.players.map((p) => p.here && hypot(p.x - to.x, p.z - to.z) < TORCH && (p.x - to.x) * sin(to.yaw) + (p.z - to.z) * cos(to.yaw) > 0 ? s.bags[p.id].seen : 0)) / DOUBT : 0, k = 0.5 + min(1, doubt) * 0.6;
+      calls[i].visible = doubt > 0; calls[i].position.set(to.x, 2.85, to.z); calls[i].scale.set(1.2 * k, 0.8 * k, 1);
       sleep[i].forEach((z, n) => {
         const t = (seconds * 0.55 + n / 3) % 1;
         z.visible = to.asleep && playing;

@@ -58,6 +58,26 @@ it('lets a jumper clear the beam and wakes a guard on the boards', () => {
   expect(state.guards[0].target).toBe(1);
 });
 
+it('gives a moment to get out of the light, then puts the thief on show', () => {
+  const g = start(), { players, state } = g.world, p = players[0], still = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false };
+  const shine = () => { const q = state.guards[0]; Object.assign(q, { alert: 99, target: 0, yaw: Math.atan2(p.x - q.x, p.z - q.z) }); };
+  Object.assign(p, { x: 0, z: -3 });
+  Object.assign(players[1], { x: 9, z: 5 });
+  state.bags[0].things = [8, 9, 10];
+  for (let i = 0; i < 12; i++) { shine(); g.step(); }
+  expect(state.bags[0].box).toBe(0);
+  for (let i = 0; i < 20; i++) { shine(); g.step(); }
+  expect(state.bags[0].box).toBeGreaterThan(g.world.clock);
+  expect(state.bags[0].things).toEqual([8]);
+  const { x, z } = p;
+  g.drive(0, { ...still, mx: 1, sprint: true, jump: true });
+  g.act(0, take);
+  expect([p.x, p.z, p.y]).toEqual([x, z, 0]);
+  for (let i = 0; i < 160; i++) g.step();
+  g.drive(0, { ...still, mx: 1 });
+  expect(p.x).toBeGreaterThan(x);
+});
+
 it('bots finish a whole robbery with a human watching', () => {
   const g = heist.create();
   g.join('A', 0);

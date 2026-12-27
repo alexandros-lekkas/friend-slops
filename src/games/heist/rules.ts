@@ -13,6 +13,8 @@ const door = { x: 0, z: 6 };
 export const TORCH = 4.8, WIDE = 0.87;
 /** Seconds on show under glass, and seconds of shaking after a beam. */
 export const SHOW = 2.6, ZAP = 0.7;
+/** So long in the light, and he is sure. */
+export const DOUBT = 0.4;
 /** The goose cries out this often while it is carried. */
 export const HONK = 3.4;
 type Spot = typeof door;
@@ -20,7 +22,7 @@ const distance = (p: Spot, q: Spot) => hypot(p.x - q.x, p.z - q.z);
 const outside = (p: Spot) => Math.abs(p.x) <= 2 && p.z >= 4;
 const create = () => ({
   /** `things` is what they carry, by the stand it came from, the last on top. `box` is until when they are on show, at x and z. */
-  bags: Array.from({ length: 8 }, () => ({ things: [] as number[], safe: 0, ready: 0, immune: 0, box: 0, zap: 0, x: 0, z: 0, note: '', until: 0 })),
+  bags: Array.from({ length: 8 }, () => ({ things: [] as number[], safe: 0, ready: 0, immune: 0, box: 0, zap: 0, seen: 0, x: 0, z: 0, note: '', until: 0 })),
   refill: displays.map(() => 0),
   lift: [] as number[], returned: 0, honk: 0,
   /** Which bot does what, another one every round. */
@@ -61,7 +63,7 @@ function take(w: Hall, p: Runner, events: Cue[]) {
   if (!aim) return;
   bag.ready = clock + 0.55;
   if (aim.index !== undefined) {
-    refill[aim.index] = clock + 16;
+    refill[aim.index] = clock + 12;
     bag.things.push(aim.index);
     events.push({ k: 'grab', id: p.id });
   } else if (aim.victim) {
@@ -104,13 +106,17 @@ const lit = (w: Hall, p: Spot, spare = 0) => w.state.guards.find(g => !g.asleep 
   (p.x - g.x) * sin(g.yaw) + (p.z - g.z) * cos(g.yaw) > distance(g, p) * (WIDE - spare * 0.2));
 
 function security(w: Hall, p: Runner, events: Cue[]) {
-  const { clock, state: { bags, guards, lift } } = w, b = bags[p.id];
-  if (clock < b.immune) return;
-  const guard = lit(w, p);
+  const { clock, state: { bags, guards, lift, refill } } = w, b = bags[p.id];
+  if (clock < b.immune) { b.seen = 0; return; }
+  const light = lit(w, p);
+  b.seen = light ? b.seen + TICK : 0;
+  const guard = b.seen > DOUBT ? light : undefined;
   const laser = !guard && lasers.some((z, i) => beamOn(clock, i) && Math.abs(z - p.z) < 0.18 && Math.abs(p.x) < 6 && p.y < 0.5);
   if (guard || laser) {
     if (lift.includes(p.id)) drop(w, events);
     const things = half(b);
+    // What falls is soon back where it belongs.
+    for (const i of things) refill[i] = Math.min(refill[i], clock + 2);
     if (guard) {
       // Whoever is caught becomes part of the collection, right there.
       Object.assign(b, { box: clock + SHOW, x: p.x, z: p.z });
@@ -199,6 +205,12 @@ export const heist = walking<ReturnType<typeof create>, { k: 'take' }, Cue>({
     // Most of the time they see a torch coming, and wait for it to pass.
     const next = { x: p.x + (q.x - p.x) / r * 1.3, z: p.z + (q.z - p.z) / r * 1.3 };
     const wary = (p.id * 3 + Math.floor(w.state.luck / 100) + Math.floor(w.clock / 3)) % 4 && w.clock > w.state.bags[p.id].immune - 0.4;
+    const light = w.state.bags[p.id].seen > 0.15 && lit(w, p);
+    if (wary && light) {
+      // Out of it, to the side they are on already.
+      const s = sin(light.yaw), c = cos(light.yaw), side = (p.x - light.x) * c - (p.z - light.z) * s < 0 ? -1 : 1;
+      return { mx: c * side, mz: -s * side, sprint: true };
+    }
     if (wary && !lit(w, p, 0.4) && lit(w, next, 0.9)) return { mx: 0, mz: 0 };
     const jump = lasers.some(z => Math.abs(z - p.z) < 1.35 && (z - p.z) * (q.z - p.z) > 0);
     return { mx: (q.x - p.x) / r, mz: (q.z - p.z) / r, jump: jump || (p.speed < 0.5 && r > 2) };

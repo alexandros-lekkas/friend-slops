@@ -52,9 +52,9 @@ export function goose(body: string = GOLD, stuff: Material = gilt) {
   head.position.set(0, 0.17, 0.05);
   on.add(head);
   head.add(solid([dot(0, 0, 0, 0.225, 0.215, 0.255, body)], stuff), jaw);
-  head.add(solid([dot(0, -0.015, 0.36, 0.1, 0.05, 0.25, '#e8661a'), dot(0, 0.045, 0.23, 0.085, 0.08, 0.13, '#e8661a')], smooth));
+  head.add(solid([dot(0, -0.015, 0.36, 0.1, 0.05, 0.25, '#e86a00'), dot(0, 0.045, 0.23, 0.085, 0.08, 0.13, '#e86a00')], smooth));
   jaw.position.set(0, -0.05, 0.13);
-  jaw.add(solid([dot(0, -0.014, 0.2, 0.08, 0.032, 0.21, '#c9500f'), dot(0, 0.008, 0.18, 0.05, 0.018, 0.14, '#a51f33')], smooth));
+  jaw.add(solid([dot(0, -0.014, 0.2, 0.08, 0.032, 0.21, '#c75200'), dot(0, 0.008, 0.18, 0.05, 0.018, 0.14, '#a51f33')], smooth));
   const eyes = [-1, 1].map((s) => {
     const eye = new Group(), pupil = new Group(), lid = new Group();
     eye.position.set(s * 0.12, 0.085, 0.175);
