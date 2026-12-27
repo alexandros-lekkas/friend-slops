@@ -56,14 +56,18 @@ Every game is a gate on the plaza. The plaza brings the room, the people, voice,
 
 *Broke by Midnight* takes inspiration from the party game *Gamble With Your Friends*. The casino, rules, characters, artwork and sounds were made for our games. The money is fictional.
 
+*Athens Racing* was a game of its own first and is brought here whole: the car, the coast and the driver are modelled for it. The coast road at Vouliagmeni is drawn from © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors' map, under the [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/), and its hills from EU-DEM v1.1, "produced using Copernicus data and information funded by the European Union: EU-DEM layers". The driver's hands, face and clothes come from [MakeHuman](https://github.com/makehumancommunity/makehuman) (CC0). Its sounds are recordings from [Freesound](https://freesound.org) (CC0) by editboy23, orlandorizo, peqdavid5, blaukreuz, audible-edge, OBXJohn, kyles, bsumusictech, FunWithSound, EwanPenman11, craigsmith, deerlord, colorsCrimsonTears, apinasaundi, emainta, Kinoton, LewisEmmott5 and sengjinn. The car is an approximation of a BMW Z4 M40i, with no assets of the manufacturer; we have no connection with them.
+
 | Made with | Licence |
 |---|---|
 | [Three.js](https://threejs.org), with [meshoptimizer](https://github.com/zeux/meshoptimizer) | MIT |
 | [three-speedrun](https://github.com/alexandros-lekkas/three-speedrun), with AMD FidelityFX Super Resolution 1.0 | MIT |
 | [Trystero](https://github.com/dmotz/trystero), with [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) | MIT |
 | [Rapier](https://rapier.rs) | Apache 2.0 |
+| [gamepad-wrapper](https://github.com/felixtrz/gamepad-wrapper), in Athens Racing | MIT |
+| [Inter](https://rsms.me/inter/), [Barlow Condensed](https://github.com/jpt/barlow), [Chakra Petch](https://github.com/cadsondemak/Chakra-Petch) and Cluster Semi Condensed, a part of [Saira](https://github.com/Omnibus-Type/Saira), in Athens Racing | OFL 1.1 |
 | [Cabin](https://fonts.google.com/specimen/Cabin) by Impallari Type, [Nunito](https://fonts.google.com/specimen/Nunito) by Vernon Adams, [Lexend](https://github.com/googlefonts/lexend) by Bonnie Shaver-Troup and Thomas Jockin | OFL 1.1 |
 
 Their full texts go out with the game in [`public/licences.txt`](public/licences.txt). The letters on the wooden boards are our own, painted by `tools/board/letters.py`.
 
-Everything else here, code, art and sound, is [MIT](LICENSE).
+The map data in `src/games/athens-racing/race/Content/` stays under the ODbL. Everything else here, code, art and sound, is [MIT](LICENSE).

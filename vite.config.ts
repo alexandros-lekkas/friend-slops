@@ -5,6 +5,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { packs, roomVersion } from './tools/packs.mjs';
 import { lean } from './tools/lean.mjs';
 import { lighten } from './tools/lighten.mjs';
+import { athensRacing } from './tools/athens-racing/vite.mjs';
 
 let out = 'dist';
 const place: Plugin = { name: 'place', apply: 'build', configResolved: (c) => void (out = c.build.outDir) };
@@ -66,7 +67,7 @@ const policy: Plugin = {
     const relays = [...new Set(readFileSync('src/net/link.ts', 'utf8').match(/wss:\/\/[\w.-]+/g))];
     if (!relays.length) return this.error('No relays in src/net/link.ts. Look at policy in vite.config.ts, or nobody can join a room.');
     const headers = readFileSync('public/_headers', 'utf8').replace('SCRIPTS', scripts.join(' ')).replace('RELAYS', relays.join(' '));
-    if (/SCRIPTS|RELAYS/.test(headers) || !headers.includes(`connect-src 'self' data: ${relays[0]}`)) return this.error('The policy in public/_headers has changed shape. Look at policy in vite.config.ts.');
+    if (/SCRIPTS|RELAYS/.test(headers) || !headers.includes(`connect-src 'self' data: blob: ${relays[0]}`)) return this.error('The policy in public/_headers has changed shape. Look at policy in vite.config.ts.');
     if (headers.split('\n').some((line) => line.length > 2000)) return this.error('Cloudflare takes 2000 letters a line in _headers.');
     writeFileSync(`${out}/_headers`, headers);
   },
@@ -149,9 +150,11 @@ const rightTime: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [roomVersion(), place, policy, rootIcon, rightTime, physicsFile, lightFiles, earlyFiles, offlineFiles],
+  plugins: [roomVersion(), place, policy, rootIcon, rightTime, physicsFile, lightFiles, earlyFiles, athensRacing(), offlineFiles],
   // It starts workers by an address next to its own files, which moving them in advance would lose. What it takes from three is prepared with ours, or there would be two.
   optimizeDeps: { exclude: ['three-speedrun'], include: ['three', ...addons()] },
   worker: { format: 'es', plugins: () => [physicsFile] },
-  build: { rolldownOptions: { input: { index: 'index.html', carry: 'carry/index.html' } }, target: 'es2023', chunkSizeWarningLimit: 1200 },
+  build: { rolldownOptions: { input: { index: 'index.html', carry: 'carry/index.html' },
+    // Its door is named as its files are (tools/packs.mjs).
+    output: { chunkFileNames: (chunk) => chunk.facadeModuleId?.endsWith('/athens-racing/entrance.ts') ? 'assets/race-entrance-[hash].js' : 'assets/[name]-[hash].js' } }, target: 'es2023', chunkSizeWarningLimit: 1200 },
 });

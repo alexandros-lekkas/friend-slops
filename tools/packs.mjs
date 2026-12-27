@@ -6,6 +6,10 @@ import { brotliCompressSync, constants } from 'node:zlib';
 // outfits, art and sounds. Shared imports are counted once, with the first page.
 // Specific patterns go before the island's general rules for models and art.
 export const games = {
+  'athens-racing': {
+    limit: 13_500_000,
+    files: [/^assets\/race-/],
+  },
   'broke-by-midnight': {
     limit: 2_750_000,
     files: [/^assets\/entrance-.*\.(js|css)$/, /^assets\/nunito-/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse|personBare)\w+-.*\.bin$/],

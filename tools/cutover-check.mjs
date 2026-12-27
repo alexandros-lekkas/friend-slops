@@ -64,7 +64,7 @@ async function check() {
     'permissions-policy': /camera=\(\)/, 'strict-transport-security': /max-age=\d+/,
   })) assert.match(home.headers.get(header) ?? '', rule, header);
   const policy = home.headers.get('content-security-policy') ?? '';
-  for (const part of ["default-src 'none'", "frame-ancestors 'none'", "connect-src 'self' data: wss://", "worker-src 'self' blob:"]) assert(policy.includes(part), 'Missing CSP ' + part);
+  for (const part of ["default-src 'none'", "frame-ancestors 'none'", "connect-src 'self' data: blob: wss://", "worker-src 'self' blob:"]) assert(policy.includes(part), 'Missing CSP ' + part);
   for (const [, script] of page.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
     assert(policy.includes("'sha256-" + hash().update(script).digest('base64') + "'"), 'Inline script blocked by CSP');
   }

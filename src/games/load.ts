@@ -28,6 +28,7 @@ export function gatePlace(index: number): Pick<Gate, 'turn' | 'clearing'> {
 const GAMES: Omit<Gate, 'turn' | 'clearing'>[] = [
   { game: 'hungry-totem', name: 'Totem', life: 'embers', color: '#e0762a' },
   { game: 'broke-by-midnight', name: 'Casino', life: 'cards', color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
+  { game: 'athens-racing', name: 'Racing', color: '#1f6fb0', model: () => import('./athens-racing/gate'), load: () => import('./athens-racing/entrance') },
   // Append yours here. Room numbers follow this order, so never reorder.
 ];
 
@@ -38,6 +39,7 @@ export const GATES: Gate[] = GAMES.map((game, i) => ({ ...game, ...gatePlace(i) 
 export const gamesAt = {
   'hungry-totem': () => import('./hungry-totem'),
   'broke-by-midnight': () => import('./broke-by-midnight/entrance'),
+  'athens-racing': () => import('./athens-racing/entrance'),
 };
 export type GameName = keyof typeof gamesAt;
 type Code<G extends GameName> = Awaited<ReturnType<(typeof gamesAt)[G]>>;
