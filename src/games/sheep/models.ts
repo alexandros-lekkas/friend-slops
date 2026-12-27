@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, Group, Mesh, PlaneGeometry, RingGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
+import { CatmullRomCurve3, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, RingGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
 import { ball, block, box, shape, solid, surface, tube } from '../../render/kit';
 import { CANVAS, GROUND, WORN, WOOD_X, WOOD_Z } from '../../render/patterns';
 
@@ -69,8 +69,8 @@ export function enclosure(color: string) {
   parts.push(shape(tube(.045, .065, 3.5, 8), '#8a6743', WOOD_Z, { at: [-1.35, 1.75, -1.98] }), shape(ball(.1, 10), '#f3d98d', WORN, { at: [-1.35, 3.55, -1.98] }));
   const root = new Group(); root.add(solid(parts, surface));
   const cloth = new PlaneGeometry(1.5, .95, 12, 2).translate(-.75, 0, 0);
-  const flag = solid([shape(cloth, color, CANVAS)], surface), rest = Float32Array.from(flag.geometry.attributes.position.array);
-  flag.position.set(-1.39, 2.98, -1.98); root.add(flag);
+  const flag = new Mesh(cloth, new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: .32, roughness: .95, side: DoubleSide })), rest = Float32Array.from(flag.geometry.attributes.position.array);
+  flag.castShadow = true; flag.position.set(-1.39, 2.98, -1.98); root.add(flag);
   const rim = solid([shape(new RingGeometry(2.45, 2.72, 56), color, WORN, { turn: [-Math.PI / 2, 0, 0], at: [0, .03, 0] })], surface);
   rim.castShadow = false; root.add(rim);
   const gate = new Group(); gate.position.set(-1.067, 0, 2.094);

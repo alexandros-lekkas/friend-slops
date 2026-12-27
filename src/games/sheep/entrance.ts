@@ -23,7 +23,7 @@ const far = (x: number, z: number) => 1 / (1 + (Math.hypot(x - eye.at.x, z - eye
 export default game({
   title: 'Fleece Heist', players: [1, 8], rules: sheep,
   color: '#ceb16c', style: { letters: '#fff1cf', plate: '#344d43', font: 'Lexend' }, music: 'sneaky',
-  mood: { ...goldenHour, direction: [-40, 33, 15], sun: ['#ffdca6', 3.9], sky: ['#c6e0ff', '#a8925f', 1.15], fog: ['#c3d6d3', .0062], zenith: '#3f86cf', exposure: 1.2, saturation: 1.1, contrast: 1.05 },
+  mood: { ...goldenHour, direction: [-40, 33, 15], sun: ['#ffdca6', 3.9], sky: ['#c6e0ff', '#a8925f', 1.15], fog: ['#c3d6d3', .0062], zenith: '#3f86cf', exposure: 1.34, saturation: 1.12, contrast: 1.05 },
   sounds: ['sheep-bleat', 'fall-whistle', 'ref-whistle', 'rubber-bounce', 'soft-thud', 'heavy-thud', 'cloth-flap', 'wood-creak', 'gate-slam', 'metal-rattle'],
   tension: w => Math.max(w.clock > ROUND - LAST ? 1 : .15, w.clock / ROUND * .6),
   scores,
@@ -107,8 +107,9 @@ export default game({
       const seats = stage ? Math.max(n, SEATS) : n;
       if (cleared !== seats) coast.clear(Array.from({ length: cleared = seats }, (_, i) => pen(i, seats)));
       pens.forEach((p, i) => {
-        p.root.visible = i < seats; if (!p.root.visible) return;
         const { x, z, angle } = pen(i, seats);
+        // The one in front would stand before the camera of the lobby.
+        p.root.visible = i < seats && !(stage && z > 1); if (!p.root.visible) return;
         p.root.position.set(x, height(x, z), z); p.root.rotation.y = angle + Math.PI; p.wave(seconds + i);
         p.gate.rotation.y += ((s.gates[i] ? -1.45 : 0) - p.gate.rotation.y) * Math.min(1, dt * 9);
       });

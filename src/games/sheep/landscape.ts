@@ -28,7 +28,7 @@ function ground() {
   }
   plane.computeVertexNormals();
   const turf = shape(plane, '#ffffff', GROUND), paint = turf.attributes.color, p = turf.attributes.position;
-  const [deep, fresh, dry, earth, pale, hay, sand] = ['#3f6a24', '#7a9a35', '#a59a48', '#8d6a41', '#b28f5c', '#bd9d4c', '#c4a878'].map(c => new Color(c));
+  const [deep, fresh, dry, earth, pale, hay, sand] = ['#4b782a', '#86a53a', '#a59a48', '#8d6a41', '#b28f5c', '#bd9d4c', '#c4a878'].map(c => new Color(c));
   const c = new Color();
   for (let i = 0; i < paint.count; i++) {
     const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z);
