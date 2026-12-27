@@ -182,8 +182,13 @@ it.each([2, 4, 8].flatMap((n) => [1, 3, 5].map((day) => [n, day] as const)))(
     expect(w.players[saved].out).toBeUndefined();
     expect(w.players[saved]).toMatchObject({ short: false, cash: cash[saved], saved: true });
     for (const p of w.players) if (p.id !== saved) {
-      expect(p.out).toBe(day === DAYS ? 'house' : 'alley');
-      expect(p.cash).toBe(0);
+      if (day === DAYS && people === 2) {
+        expect(p.out).toBeUndefined();
+        expect(p.cash).toBe(800);
+      } else {
+        expect(p.out).toBe(day === DAYS ? 'house' : 'alley');
+        expect(p.cash).toBe(0);
+      }
     }
     expect(g.events.flatMap((e) => e.k === 'dragged' ? [e.p] : []).sort((a, b) => a - b)).toEqual(
       w.players.filter((p) => p.id !== saved).map((p) => p.id),
@@ -198,13 +203,18 @@ it.each([2, 4, 8].flatMap((n) => [1, 3, 5].map((day) => [n, day] as const)))(
       expect(w.players.filter((p) => p.out).map((p) => p.cash)).toEqual(Array(people - 1).fill(0));
     } else {
       expect(w.phase).toBe('final');
-      expect(standings(w).filter((s) => !s.out).map((s) => s.p)).toEqual([saved]);
-      g.act(saved, { k: 'final', pick: 0, amt: 0 });
+      expect(standings(w).filter((s) => !s.out).map((s) => s.p).sort((a, b) => a - b)).toEqual(
+        people === 2 ? [0, 1] : [saved],
+      );
+      for (const p of w.players) if (!p.out) g.act(p.id, { k: 'final', pick: 0, amt: 0 });
       next(g); next(g);
       expect(w.phase).toBe('over');
-      expect(leader(w)).toBe(saved);
-      expect(standings(w)[0].p).toBe(saved);
-      expect(standings(w)[0].out).toBeUndefined();
+      expect(standings(w).some((s) => !s.out)).toBe(true);
+      if (people !== 2) {
+        expect(leader(w)).toBe(saved);
+        expect(standings(w)[0].p).toBe(saved);
+        expect(standings(w)[0].out).toBeUndefined();
+      }
     }
   },
 );
@@ -268,6 +278,52 @@ it('still throws a lone player out when they fall short', () => {
   g.world.players[0].cash = 10;
   close(g);
   expect(g.world.players[0]).toMatchObject({ cash: 0, out: 'alley' });
+});
+
+it('brings both players back for a two-player final duel', () => {
+  const g = started(2, 2), w = g.world;
+  w.day = DAYS;
+  w.players[0].cash = debt(DAYS) + 400;
+  w.players[1].cash = 20;
+  close(g);
+  expect(w.phase).toBe('final');
+  expect(w.players.map((p) => p.out)).toEqual([undefined, undefined]);
+  expect(w.players[1].cash).toBe(800);
+  expect(standings(w).filter((s) => !s.out)).toHaveLength(2);
+});
+
+it('pays the smaller winning stake more in a two-player duel', () => {
+  const g = started(3, 2), w = g.world;
+  w.day = DAYS;
+  w.players[0].cash = debt(DAYS) + 2000;
+  w.players[1].cash = debt(DAYS) + 500;
+  close(g);
+  expect(w.phase).toBe('final');
+  const [rich, poor] = w.players[0].cash >= w.players[1].cash ? w.players : [w.players[1], w.players[0]];
+  g.act(rich.id, { k: 'final', pick: 0, amt: 400 });
+  g.act(poor.id, { k: 'final', pick: 0, amt: 200 });
+  const before = [rich.cash, poor.cash];
+  const h = new Game(structuredClone(w), () => 0);
+  next(h);
+  expect(h.world.final?.result).toBe(0);
+  expect(h.world.players[rich.id].cash).toBe(before[0] + 400);
+  expect(h.world.players[poor.id].cash).toBe(before[1] + 600);
+});
+
+it('leaves a four-player final on the old shared spin', () => {
+  const g = started(4, 4), w = g.world;
+  w.day = DAYS;
+  for (const p of w.players) p.cash = debt(DAYS) + 300;
+  w.players[3].cash = 10;
+  close(g);
+  expect(w.phase).toBe('final');
+  expect(w.players[3].out).toBe('house');
+  g.act(0, { k: 'final', pick: 0, amt: 200 });
+  const cash = w.players[0].cash;
+  const h = new Game(structuredClone(w), () => 0);
+  next(h);
+  expect(h.world.players[0].cash).toBe(cash + 200);
+  expect(h.world.players[3].out).toBe('house');
 });
 
 it('never doubles a recirculated coin or a transfer between friends', () => {
