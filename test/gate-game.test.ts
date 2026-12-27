@@ -1,0 +1,78 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { Shell } from '../src/games/shell';
+import { GATES } from '../src/games/load';
+import type { Library, Visit } from '../src/games/gate';
+import type { Lobby } from '../src/net/lobby';
+import type { Plaza } from '../src/plaza/plaza';
+import { Match, invited } from '../src/games/party/match';
+import { idleInput } from '../src/games/party/types';
+import type { Session } from '../src/games/party/session';
+import type { Field } from '../src/games/party/walking';
+import { hop } from './hop/rules';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('approaching downloads once, crossing opens once, walking out releases the visit', async () => {
+  const view = { visible: true, dispose: vi.fn(), frame: vi.fn() } as unknown as Visit;
+  const open = vi.fn((_app: Library) => view);
+  const gate = { game: 'hop', color: '#ffc', turn: 1.55, load: vi.fn(async () => ({ default: open })) };
+  const plaza = { ready: () => true, idle: vi.fn(), wipe: { open: vi.fn() } } as unknown as Plaza;
+  const menu = { hidden: true };
+  vi.stubGlobal('document', { getElementById: () => menu });
+  const shell = new Shell({
+    stage: { plaza, showing: 'lobby' }, room: () => ({}), island: () => false, sound: { levels: vi.fn() },
+  } as unknown as ConstructorParameters<typeof Shell>[0]);
+  shell.connect(plaza);
+  expect(plaza.ready(GATES[0])).toBe(true);
+  expect(gate.load).not.toHaveBeenCalled();
+  plaza.nearGate!(gate);
+  expect(plaza.ready(gate)).toBe(false);
+  await gate.load.mock.results[0].value;
+  await Promise.resolve();
+  expect(plaza.ready(gate)).toBe(true);
+  expect(gate.load).toHaveBeenCalledOnce();
+  expect(open).not.toHaveBeenCalled();
+  Object.assign(plaza, { inside: gate });
+  for (let i = 0; i < 2; i++) expect(shell.frame(0.01, 2)).toBe(true);
+  expect(open).toHaveBeenCalledOnce();
+  expect(open.mock.calls[0][0].id).toBe('hop');
+  expect(view.frame).toHaveBeenLastCalledWith(0.01, 2);
+  Object.assign(plaza, { inside: undefined });
+  expect(shell.frame(0.01, 3)).toBe(false);
+  expect(menu.hidden).toBe(false);
+  expect(shell.active).toBeUndefined();
+  expect(view.dispose).toHaveBeenCalledOnce();
+});
+
+it('two gates or rounds never accept each other’s packets, even with the same room and seats', () => {
+  const who = [{ peer: '', name: 'A', look: 0 }, { peer: 'b', name: 'B', look: 1 }];
+  const tell = vi.fn(), reply = vi.fn(), back = vi.fn();
+  const room = { hosting: true, who, gate: tell, playerKey: (id: string) => id } as unknown as Lobby;
+  const other = { hosting: false, who, gate: reply } as unknown as Lobby;
+  let a!: Session<Field<{ winner: number }>, never, never>, b!: typeof a;
+  const host = new Match(room, hop, s => a = s, back, 'hop');
+  const guest = new Match(other, hop, s => b = s, back, 'hop');
+  host.start();
+  const [to, invite] = tell.mock.calls[0];
+  expect(to).toBe('b');
+  expect(invited(invite)).toBe(true);
+  guest.join(invite);
+  const [peer, ack] = reply.mock.calls[0];
+  expect(peer).toBe('');
+  host.receive('b', { ...ack, game: 'other' });
+  host.receive('b', { ...ack, round: invite.round + 1 });
+  expect(host.ready()).toBe(false);
+  host.receive('b', ack);
+  expect(host.ready()).toBe(true);
+  for (let i = 0; i < 3; i++) a.tick(idleInput());
+  guest.receive('', tell.mock.calls.at(-1)![1]);
+  expect(b.me).toBe(1);
+  a.world.state.winner = 1;
+  expect(host.ready()).toBe(false);
+  guest.receive('', tell.mock.calls.at(-1)![1]);
+  expect(b.finished).toBe(true);
+  expect(b.world.state.winner).toBe(1);
+  host.end(true);
+  guest.receive('', tell.mock.calls.at(-1)![1]);
+  expect(back.mock.calls).toEqual([[true], [true]]);
+});
