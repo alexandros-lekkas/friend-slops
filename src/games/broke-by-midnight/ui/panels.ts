@@ -11,6 +11,7 @@ import { chips } from './stakes';
 export interface Panel {
   key?(w: World, p: Player, t: Table): unknown;
   clear?(): void;
+  pad?(button: number): boolean;
   service?: boolean;
   build(context: {
     ui: Panels; w: World; p: Player; t: Table; mine: Bet[]; bet?: Bet;
@@ -48,6 +49,8 @@ export class Panels {
     if (focused instanceof HTMLElement && focused.matches('#panel :is(button, summary)')) focused.click();
     else this.main?.();
   }
+
+  pad(button: number): boolean { return this.current?.pad?.(button) ?? false; }
 
   tab(reverse: boolean): void {
     const controls = [...screen.querySelectorAll<HTMLElement>('#panel :is(button:not(:disabled), summary)')];

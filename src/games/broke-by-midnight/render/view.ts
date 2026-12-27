@@ -40,6 +40,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export class View {
   private wardrobe = new Wardrobe();
   readonly scene = new LitScene(casino, this.wardrobe.signal);
+  private counter?: THREE.Group;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
   readonly tables: Tables;
   private people = new Map<number, { human: Human; look: number; name: string; tag: THREE.Sprite; wave: THREE.Mesh }>();
@@ -244,6 +245,12 @@ export class View {
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     this.tables.chairs.sort(this.camera);
+    const display = w && !cast && seat >= 0 ? this.tables.byKind.get(PLACES[seat].kind)?.counter?.(w, this.camera) : undefined;
+    if (display !== this.counter) {
+      this.counter?.removeFromParent();
+      this.counter = display;
+      if (display) this.camera.add(display);
+    }
     drawing.draw(scene, camera, performance.now() / 1000, { every: this.weak ? 6 : 1 });
   }
 
