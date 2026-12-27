@@ -78,8 +78,8 @@ describe('the casino cast', () => {
     actor.dispose();
   });
 
-  it('leaves no skin under the elbows of full-length suit jackets', () => {
-    for (const { key } of [LOOKS[0], LOOKS[1], LOOKS[5], LOOKS[7], BOSS]) {
+  it('leaves no skin under the elbows of full-length coats and jackets', () => {
+    for (const { key } of [LOOKS[0], LOOKS[1], LOOKS[2], LOOKS[5], LOOKS[7], GUESTS[0], GUESTS[4], BOSS]) {
       const { color, position } = makeBody(key).geometry.attributes;
       let exposed = 0;
       for (let i = 0; i < position.count; i++) {

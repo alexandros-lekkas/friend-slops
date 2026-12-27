@@ -359,7 +359,8 @@ export function sharedLook(key: string): string {
 
 /** The files such a name is made of. */
 function pattern(wear: Wear, look: number): string {
-  if (CLOTHES[wear] !== everyday) return eveningFile(wear as keyof typeof cuts, look);
+  if (wear in cuts) return eveningFile(wear as keyof typeof cuts, look);
+  if (CLOTHES[wear] !== everyday) return wear;
   const cut = PEOPLE[look].cut;
   return cut === 'jumper' ? 'plaza' : cut === 'holiday' ? 'island' : 'day' + cut;
 }
@@ -369,10 +370,11 @@ export function filesOf(key: string): { wear: Wear; clothes: string; uses: numbe
   const clothes = pattern(wear as Wear, Number(n));
   const head = headKey(wear as Wear, Number(n));
   const person = PEOPLE[Number(n)];
-  const who = head === 'personHouselender' ? { ...person, skin: '#e69a54' } : wear in cuts ? eveningLook(person, Number(n)) : person;
+  const dressed = head.startsWith('personBare') || head.startsWith('personHouse') ? { ...person, gear: undefined } : person;
+  const who = head === 'personHouselender' ? { ...dressed, skin: '#e69a54' } : wear in cuts ? eveningLook(dressed, Number(n)) : dressed;
   return { wear: wear as Wear, clothes, uses: patterns.get(clothes)!.uses, head, heads: heads.get(head)!, who };
 }
-/** What tools/people.mjs bakes. */
+
 // Gear is sewn into the hair bake. Keep face details (including prescription glasses).
 const removeGear: Partial<Record<Wear, readonly NonNullable<Someone['gear']>[]>> = {
   casino: ['band', 'sunglasses', 'sunhat', 'visor', 'camera', 'beanie', 'cap', 'headphones', 'daypack', 'satchel'],
@@ -382,6 +384,8 @@ function headKey(wear: Wear, look: number) {
   const gear = PEOPLE[look].gear;
   return gear && removeGear[wear]?.includes(gear) ? `personBare${look}` : `person${look}`;
 }
+
+/** What tools/people.mjs bakes. */
 const heads = new Map<string, number>();
 const patterns = new Map<string, { wear: Wear; look: number; uses: number }>();
 for (const wear of WEARS) PEOPLE.forEach((_, look) => {
