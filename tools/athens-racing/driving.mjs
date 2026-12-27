@@ -1,12 +1,14 @@
 // Its own tests on what was brought here: the car, the road, contact, controls. No browser. node tools/athens-racing/driving.mjs [name…]
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const race = resolve(import.meta.dirname, '../../src/games/athens-racing/race'), hooks = join(import.meta.dirname, 'three.mjs');
 const wanted = process.argv.slice(2);
 const files = ['physics/regress.mjs', ...readdirSync(join(race, 'Tests')).filter((f) => f.endsWith('.mjs'))].filter((f) => !wanted.length || wanted.some((w) => f.includes(w)));
 const EXTRA = { 'reverse.mjs': ['--quick'], 'racing-line.mjs': ['--unit'] };
+// This one compares the solids with the hand-modelled stretch, which is not kept here. Copy Generated/road.glb of the Athens Racing repo to run it.
+if (!existsSync(join(race, 'Generated/road.glb')) && files.includes('hitboxes.mjs')) { files.splice(files.indexOf('hitboxes.mjs'), 1); console.log('- hitboxes.mjs left out: no Generated/road.glb'); }
 let bad = 0;
 const run = (file) => new Promise((done) => {
   const at = performance.now(), child = spawn(process.execPath, ['--import', hooks, join('Tests', file), ...EXTRA[file] ?? []], { cwd: race });

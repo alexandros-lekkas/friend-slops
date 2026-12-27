@@ -1,5 +1,5 @@
 import {bodyLean,leaning,hubHeight} from './car-lean.js';
-import {nickname,FLAG} from './peer-room.js';
+import {nickname,FLAG,lie} from './peer-room.js';
 import {friends} from './address.js';
 import {friendFigure} from './friend-figure.js';
 import {attachCarContact} from './car-contact.js';
@@ -171,6 +171,11 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   // A car you can hit: fresh packets, not ghosting after a reset or tow, not paused
   // (a paused car would be a wall nobody can move), not finished or retired.
   const solidCar=(player,p)=>p.solid&&!p.jumped&&!(p.flags&(FLAG.ghost|FLAG.paused))&&!player.time&&!player.retired;
+  // In the air it can lie on its side or its roof. Turned round to fit, it still flies the same way.
+  function tumbling(p){
+    const q=lie(p),way=Math.cos(q.yaw-p.yaw)<0?-1:1;
+    return {...p,z:q.z,yaw:q.yaw,pitch:q.pitch,groundRoll:q.roll,speed:way*(p.speed||0),lateral:way*(p.lateral||0)};
+  }
   // The other driver's browser saw a hit this one missed: take the opposite kick now.
   function struck(from,dvx,dvy){
     const sender=room?.players.find(p=>p.id===from),near=sender&&tracks.at(from,room.now());
@@ -385,7 +390,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
     if(!room?.round)return;
     clock=room.now();
     room.flags=(show.horn(t,p)?FLAG.horn:0)|(contact.ghosting||p.submerged?FLAG.ghost:0)|(trial.state==='paused'?FLAG.paused:0);
-    if(!room.spectator)room.frame(t,p);
+    if(!room.spectator)room.frame(t,p.air?tumbling(p):p);
     let nearest=Infinity,label='';
     for(const player of room.players){
       if(player.id===room.id||player.away)continue;

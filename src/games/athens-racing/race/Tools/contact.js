@@ -116,6 +116,26 @@ const EDGE_KIND={bank:1,rail:1,wall:0,seawall:1};
 // 30 km/h taken costs 1.3 s, 60 km/h 5.3 s, 100 km/h 14.8 s.
 export const CHARGE={per:26,most:20,free:4,floor:8};
 export const crashCharge=kmh=>kmh>CHARGE.floor?Math.min(CHARGE.most,(kmh/CHARGE.per)**2):0;
+// A hard hit takes time: the car crushes against what it struck and stops over
+// that depth, about a tenth of a second, instead of in one step. The push per kg
+// (m/s²) at a depth of crush: `base`, then `rate` per metre up to the `knee`, where
+// engine and wheels meet the wall, `hard` per metre beyond.
+// Set on published tests (Tests/crash-motion.mjs): 56 km/h into a rigid wall peaks near
+// 29 g over about 120 ms, 193 km/h stops in 60 to 68 ms with up to 400 g.
+// A trunk or pole meets less of the front (`narrow`) and goes deeper before the
+// engine; a flank is stiffer per metre (`side`). What snaps holds with `snap` until
+// its impulse is spent. `from`: closing speed (m/s) from which a hit is spread.
+export const CRUSH={base:80,rate:310,knee:.68,hard:4200,narrow:.85,narrowKnee:.72,side:.9,snap:420,from:2.5,
+  // The spring back: a share of the closing speed, at most `springMost` m/s.
+  spring:.14,springMost:2.2,
+  // The crushed face holds against turning: half its loaded width (m).
+  hold:.12,spin:5.5,
+  // A crushed end stays in its dent up to `rest` m (ends, flanks); more is given back at `back` m/s.
+  rest:[.6,.6,.22,.22],back:1.2,most:[1.6,1.5,.5,.5]};
+export function crushPush(depth,narrow){
+  const C=CRUSH,knee=narrow?C.narrowKnee:C.knee;
+  return (C.base+C.rate*Math.min(depth,knee))*(narrow?C.narrow:1)+C.hard*Math.max(0,depth-knee);
+}
 // World marks for Tools/debris.js (ContactWorld.marks).
 export const MARK={scrape:1,railScrape:2,dirt:3,railDent:4,kerb:5,skid:6,stain:7,chip:8};
 const SURFACE_INDEX=Object.fromEntries(SURFACES.map((s,i)=>[s.name,i]));
@@ -136,6 +156,13 @@ export const KERB={angle:[.07,.9],speed:1.25,impact:7,full:.08,park:[3,.3],road:
   // Speed a climb costs: this share of the corner's speed into the face
   // through the tyre's geometry, and forward drag over the step.
   normalLoss:.8,rollLoss:.22,lift:.2,liftMost:.8,mu:.15};
+
+// The car whole again (also called through Tools/reverse.js, which borrows recover).
+function uncrush(car){
+  if(!car.give)return;
+  car.give.fill(0);car.crushed=false;
+  for(const k of car.strikes){k.on=false;k.b=null;}
+}
 
 export class ContactWorld{
   constructor(points,{urban=()=>true,verge=-.09,limit=2.5,shore=null}={}){
@@ -187,6 +214,7 @@ export class ContactWorld{
     this.hit={t:.5,depth:.5,nx:.5,ny:.5,px:.5,py:.5,mx:0,my:0,ray:.5};
     this.best={t:.5,depth:.5,nx:.5,ny:.5,px:.5,py:.5,body:null};
     this.f={x:.5,y:.5,z:.5,tx:.5,ty:.5,w:.5,i:0,t:.5};
+    this.box=new Float64Array([CAR.front,CAR.rear,-CAR.half,CAR.half]); // the car's box less its crush
     this.pp=new Float64Array(6);this.rb=new Float64Array(8);
     this.moving=[];
     this.prevS=0;
@@ -300,7 +328,7 @@ export class ContactWorld{
     return beam;
   }
   // Yield locally. Only speed into the beam can tear out a span.
-  deformRail(b,C,broken,depth){
+  deformRail(b,C,broken,depth,show=true){
     const radius=broken?4.4:3.2,bc=b.c,bs=b.sn; // b itself turns below
     for(let i=Math.max(0,b.id-12);i<=Math.min(b.id+12,this.bodies.length-1);i++){
       const q=this.bodies[i];
@@ -321,7 +349,7 @@ export class ContactWorld{
         q.yaw=Math.atan2(ey-C.ny*half,ex-C.nx*half);q.c=Math.cos(q.yaw);q.sn=Math.sin(q.yaw);
       }
     }
-    this.mark(MARK.railDent,C.px,C.py,b.z,-C.nx,-C.ny,depth,broken?1:0);
+    if(show)this.mark(MARK.railDent,C.px,C.py,b.z,-C.nx,-C.ny,depth,broken?1:0);
   }
   add(kind,x,y,{r=0,yaw=0,hl=0,hw=0,h=0,z=null,s=null,src=null,mass,breakJ,run=false}={}){
     const K=KINDS[kind];
@@ -339,12 +367,14 @@ export class ContactWorld{
       if(model==='motorcycle')mass=210;
     }
     const b={id:this.bodies.length,kind,k:KIND_NAMES.indexOf(kind),box:!r,x,y,r,yaw,c:Math.cos(yaw),sn:Math.sin(yaw),hl,hw,h,z,s,
-      mass:mass??K.mass,breakJ:breakJ??K.breakJ,e:K.e,mu:K.mu,dynamic:!!K.dynamic,
+      group:null,far:false,mass:mass??K.mass,breakJ:breakJ??K.breakJ,e:K.e,mu:K.mu,dynamic:!!K.dynamic,
       s0:s,x0:x,y0:y,yaw0:yaw,vx:0,vy:0,w:0,down:false,gone:false,seen:-1,seam:0,touch:0,src,rock:0,run,base:NaN,top:h||(TOP[kind]??(kind==='rock'&&r&&!run?1.5*r:Infinity)),
       reach:r||Math.hypot(hl,hw)};
     this.bodies.push(b);
     return b;
   }
+  // Down with everything it is drawn as one thing with (Tools/colliders.js).
+  fell(b){b.down=true;if(b.group)for(const q of b.group)q.down=true;}
   // Does a car whose wheels are at height z fly over this body?
   over(b,z){
     if(b.top===Infinity)return false;
@@ -400,6 +430,10 @@ export class ContactWorld{
     }
     for(const b of this.bodies)if(b.kind==='rail')b.originalSeam=b.seam;
     this.grid=lists;
+    // What a car on the asphalt can touch: most of the town stands further off.
+    const at={s:0,u:0};
+    for(const b of this.bodies)b.far=!b.dynamic&&Math.abs(this.project(b.x,b.y,b.s,at).u)-b.reach>this.W[this.index(at.s)]+6;
+    this.hot=lists.map(l=>l.filter(b=>!b.far));
     const il=Array.from({length:count},()=>[]);
     for(const b of this.islands){
       const r=Math.hypot(b.hl,b.hw);
@@ -458,6 +492,7 @@ export class ContactWorld{
     if(!car.damage)car.damage={zone:new Float32Array(6),lamp:new Uint8Array(4),mirror:new Uint8Array(2),crack:new Uint8Array(2),
       wobble:new Float32Array(4),loose:0,bonnet:0,steam:0,rub:0,serial:0,reset:0,
       events:Array.from({length:32},()=>({id:0,zone:0,lx:0,ly:0,nx:0,ny:0,dv:0,slide:0,kind:''}))};
+    if(!car.give){car.give=new Float64Array(4);car.strikes=[0,1].map(()=>({on:false,b:null,nx:0,ny:0,v0:0,depth:0,left:0,broke:false}));}
     car.damageMode??='full';
     this.clearCar(car);
   }
@@ -473,7 +508,7 @@ export class ContactWorld{
     car.groundGrip=car.groundGrip||[1,1];car.groundGrip[0]=car.groundGrip[1]=1;
     car.impact.age=9;car.impact.strength=0;car.impact.kind='';
     car.shake=0;car.pull=car.pullHit=0;car.pullTime=0;car.dragTime=0;car.dragDecel=0;
-    car.stuckTime=0;
+    car.stuckTime=0;uncrush(car);
     // Keep the car shape stable when it first gets pinned against a solid.
     car.pinS=car.pinOffset=0;
     car.wedgeTime=car.pinGrace=car.pinTime=car.bankTime=0;car.edgeKind='';car.endFace=0;
@@ -482,14 +517,56 @@ export class ContactWorld{
     const D=car.damage;
     if(D){D.zone.fill(0);D.lamp.fill(0);D.mirror.fill(0);D.crack.fill(0);D.wobble.fill(0);D.loose=D.drivetrain=D.bonnet=D.steam=D.rub=0;D.reset++;}
   }
+  // The box the contacts use: the car's, less what is crushed where it stands.
+  boxOf(car){
+    const B=this.box,g=car.crushed?car.give:null;
+    B[0]=CAR.front;B[1]=CAR.rear;B[2]=-CAR.half;B[3]=CAR.half;
+    if(g){B[0]-=g[0];B[1]+=g[1];B[2]+=g[2];B[3]-=g[3];}
+  }
+  // Crushed by d along the push (nx, ny) in the car's frame.
+  crushIn(car,d,nx,ny){
+    const g=car.give,m=CRUSH.most;
+    const i=nx<0?0:1,j=ny>0?2:3;
+    g[i]=Math.min(m[i],g[i]+d*Math.abs(nx));g[j]=Math.min(m[j],g[j]+d*Math.abs(ny));
+    car.crushed=true;
+  }
+  // After the hit: clear of everything the box is whole again (the next hit
+  // finds the car's outline). Against it, what is over the resting depth is
+  // given back slowly, so nothing jumps.
+  settle(car,dt){
+    for(const k of car.strikes)if(k.on)return;
+    const g=car.give;
+    if(this.clear(car)){g.fill(0);car.crushed=false;return;}
+    for(let i=0;i<4;i++)if(g[i]>CRUSH.rest[i])g[i]=Math.max(CRUSH.rest[i],g[i]-CRUSH.back*dt);
+  }
+  // Nothing standing within the car's whole outline: a thin rail across it counts
+  // too, though no corner is inside either.
+  clear(car){
+    const P=this.pose(car,this.overlapPose),pp=this.pp,B=this.box,cy=Math.cos(P.yaw),sy=Math.sin(P.yaw);
+    B[0]=CAR.front;B[1]=CAR.rear;B[2]=-CAR.half;B[3]=CAR.half;
+    pp[0]=pp[3]=P.x;pp[1]=pp[4]=P.y;pp[2]=pp[5]=P.yaw;
+    const k0=Math.max(0,Math.floor((car.s-6)/BUCKET)),k1=Math.min(this.grid.length-1,Math.floor((car.s+6)/BUCKET));
+    let free=true;
+    for(let k=k0;k<=k1&&free;k++){
+      const list=this.grid[k];
+      for(let j=0;j<list.length&&free;j++){
+        const b=list[j];
+        if(!b.down&&(b.box?this.boxSeparation(b,P.x,P.y,cy,sy):this.sweep(b)))free=false;
+      }
+    }
+    this.boxOf(car);
+    return free;
+  }
   // Record a contact for sound, effects and the camera: the strongest in a step wins.
   impact(car,kind,dv,x,y,z,material=kind){
     const I=car.impact,strength=clamp(dv/12,0,1);
     if(I.age<.05&&dv<=I.dv)return;
     I.id++;I.material=material;I.kind=kind;I.strength=strength;I.dv=dv;I.x=x;I.y=y;I.z=z;I.age=0;
-    car.shake=Math.max(car.shake,clamp(dv/10,0,1));
+    // The shake goes on growing past 36 km/h taken: a big crash is not a knock.
+    car.shake=Math.max(car.shake,clamp(dv/10,0,1)+.4*(1-Math.exp(-Math.max(0,dv-10)/15)));
   }
   event(body,vx,vy,vz,spin,strength,x,y){
+    body=body.group?.[0]??body; // the first of a group carries what is drawn
     // Debris reads by lifetime id. Only the per-run count resets on retry.
     const e=this.events[this.eventSerial%this.events.length];
     e.id=++this.eventSerial;e.body=body;e.vx=vx;e.vy=vy;e.vz=vz;e.spin=spin;e.strength=strength;e.x=x;e.y=y;
@@ -512,6 +589,8 @@ export class ContactWorld{
     const st=this.stats;st.steps++;
     const R=car.ride;
     this.prevS=prior.s??car.s;
+    this.boxOf(car);
+    if(car.strikes)for(const k of car.strikes)if(k.on&&(k.quiet+=dt)>.05)this.endStrike(k,car);
     car.impact.age+=dt;
     car.shake*=Math.exp(-dt/.35);if(car.shake<.005)car.shake=0;
     // Pose now.
@@ -532,13 +611,14 @@ export class ContactWorld{
     if(this.grid){
       const lo=Math.max(0,Math.floor((Math.min(car.s,this.prevS)-4.5)/BUCKET));
       const hi=Math.min(this.grid.length-1,Math.floor((Math.max(car.s,this.prevS)+4.5)/BUCKET));
+      const grid=Math.abs(car.offset)<f.w?this.hot:this.grid;
       let touching=false;
       for(let pass=0;pass<3;pass++){
         // Candidate reach changes only when a response corrects the pose.
         let travel=Math.hypot(x1-x0,y1-y0);
         const B=this.best;B.body=null;B.t=2;
         for(let k=lo;k<=hi;k++){
-          const list=this.grid[k];
+          const list=grid[k];
           for(let j=0;j<list.length;j++){
             const b=list[j];
             if(b.down||b.seen===st.steps*3+pass)continue;
@@ -551,7 +631,7 @@ export class ContactWorld{
               if(b.breakJ<Infinity&&!b.dynamic&&b.breakJ<1000){
                 // Light things are met one by one as the car reaches them;
                 // one found already deep inside cannot hold a car: it goes down.
-                if(H.t===0&&H.depth>.15){b.down=true;this.stats.breaks++;car.knocked++;
+                if(H.t===0&&H.depth>.15){this.fell(b);this.stats.breaks++;car.knocked++;
                   this.event(b,car.speed*Math.cos(yaw1)*.6,car.speed*Math.sin(yaw1)*.6,.5,0,.3,b.x,b.y);continue;}
                 this.respond(car,b,H,f,dt);touching=true;
                 f=this.frame(car.s);fyaw=Math.atan2(f.ty,f.tx);yaw1=fyaw+car.relativeYaw;
@@ -592,6 +672,7 @@ export class ContactWorld{
     // wall) is bent flat under it.
     if(this.grid&&(car.onEdge||car.inContact))this.flatten(car);
     this.body(car,dt);
+    if(car.crushed&&this.grid)this.settle(car,dt);
     // 4. After a hard hit: a pull to one side and a dragging corner for a
     // few seconds; and what the damage leaves for the rest of the run (Full
     // damage only): a bent wheel pulls and rubs, a crumpled nose drags.
@@ -671,7 +752,7 @@ export class ContactWorld{
   sweep(b){
     const H=this.hit,pp=this.pp,x0=pp[0],y0=pp[1],yaw0=pp[2],x1=pp[3],y1=pp[4],yaw1=pp[5];
     const c0=Math.cos(yaw0),s0=Math.sin(yaw0),c1=Math.cos(yaw1),s1=Math.sin(yaw1);
-    const XF=CAR.front,XR=CAR.rear,HW=CAR.half;
+    const B=this.box,XF=B[0],XR=B[1],YL=B[2],YR=B[3];
     if(!b.box){
       const r=b.r;
       // The circle's centre in the car's frame at both poses.
@@ -679,27 +760,27 @@ export class ContactWorld{
       const ax=dx*c0+dy*s0,ay=-dx*s0+dy*c0;
       dx=b.x-x1;dy=b.y-y1;
       const bx=dx*c1+dy*s1,by=-dx*s1+dy*c1;
-      const Rb=this.rb;Rb[0]=ax;Rb[1]=ay;Rb[2]=bx;Rb[3]=by;Rb[4]=XR-r;Rb[5]=XF+r;Rb[6]=-HW-r;Rb[7]=HW+r;
+      const Rb=this.rb;Rb[0]=ax;Rb[1]=ay;Rb[2]=bx;Rb[3]=by;Rb[4]=XR-r;Rb[5]=XF+r;Rb[6]=YL-r;Rb[7]=YR+r;
       if(rayBox(Rb,H)<0)return false;
       const t=H.ray;
       // Normal in the car frame from the car towards the circle.
       let mx,my;
       const px=ax+(bx-ax)*t,py=ay+(by-ay)*t;
-      const cx=clamp(px,XR,XF),cy=clamp(py,-HW,HW);
+      const cx=clamp(px,XR,XF),cy=clamp(py,YL,YR);
       const ex=px-cx,ey=py-cy,el=Math.hypot(ex,ey);
       let depth;
-      if(el>1e-6&&(px<XR||px>XF)&&(py<-HW||py>HW)){
+      if(el>1e-6&&(px<XR||px>XF)&&(py<YL||py>YR)){
         // Rounded corner: the circle meets a corner of the car.
         mx=ex/el;my=ey/el;
-        const qx=clamp(bx,XR,XF),qy=clamp(by,-HW,HW);
+        const qx=clamp(bx,XR,XF),qy=clamp(by,YL,YR);
         depth=r-((bx-qx)*mx+(by-qy)*my);
         if(depth<=0)return false;
         H.px=cx;H.py=cy;
       }else{
         mx=H.mx;my=H.my;
-        depth=mx?(mx>0?XF+r-bx:bx-(XR-r)):(my>0?HW+r-by:by-(-HW-r));
+        depth=mx?(mx>0?XF+r-bx:bx-(XR-r)):(my>0?YR+r-by:by-(YL-r));
         if(depth<=0)return false;
-        H.px=mx?(mx>0?XF:XR):cx;H.py=my?(my>0?HW:-HW):cy;
+        H.px=mx?(mx>0?XF:XR):cx;H.py=my?(my>0?YR:YL):cy;
       }
       // World: normal pushing the car away from the circle, contact point.
       H.nx=-(mx*c1-my*s1);H.ny=-(mx*s1+my*c1);
@@ -714,7 +795,7 @@ export class ContactWorld{
     let nq=0;
     const bc=b.c,bs=b.sn,hl=b.hl,hw=b.hw;
     for(let k=0;k<4;k++){
-      const lx=k&1?XF:XR,ly=k&2?HW:-HW;
+      const lx=k&1?XF:XR,ly=k&2?YR:YL;
       const wx0=x0+lx*c0-ly*s0,wy0=y0+lx*s0+ly*c0,wx1=x1+lx*c1-ly*s1,wy1=y1+lx*s1+ly*c1;
       let dx=wx0-b.x,dy=wy0-b.y;
       const ax=dx*bc+dy*bs,ay=-dx*bs+dy*bc;
@@ -739,13 +820,13 @@ export class ContactWorld{
       const ax=dx*c0+dy*s0,ay=-dx*s0+dy*c0;
       dx=wx-x1;dy=wy-y1;
       const qx=dx*c1+dy*s1,qy=-dx*s1+dy*c1;
-      const Rb=this.rb;Rb[0]=ax;Rb[1]=ay;Rb[2]=qx;Rb[3]=qy;Rb[4]=XR;Rb[5]=XF;Rb[6]=-HW;Rb[7]=HW;
+      const Rb=this.rb;Rb[0]=ax;Rb[1]=ay;Rb[2]=qx;Rb[3]=qy;Rb[4]=XR;Rb[5]=XF;Rb[6]=YL;Rb[7]=YR;
       if(rayBox(Rb,H)<0)continue;
       const t=H.ray;
       // A run's end corners lie inside its neighbour: not corners at all.
       if(b.run&&b.seam&&(k&1?b.seam&2:b.seam&1))continue;
       const mx=H.mx,my=H.my;
-      const depth=mx?(mx>0?XF-qx:qx-XR):(my>0?HW-qy:qy+HW);
+      const depth=mx?(mx>0?XF-qx:qx-XR):(my>0?YR-qy:qy-YL);
       if(depth<=0)continue;
       const o=nq++*6;Q[o]=t;Q[o+1]=depth;Q[o+2]=-(mx*c1-my*s1);Q[o+3]=-(mx*s1+my*c1);Q[o+4]=wx;Q[o+5]=wy;
     }
@@ -769,14 +850,14 @@ export class ContactWorld{
   }
 
   boxSeparation(b,x,y,c,s){
-    const H=this.hit,mid=(CAR.front+CAR.rear)/2,half=(CAR.front-CAR.rear)/2;
-    const dx=x+mid*c-b.x,dy=y+mid*s-b.y;
+    const H=this.hit,B=this.box,mid=(B[0]+B[1])/2,half=(B[0]-B[1])/2,wide=(B[3]-B[2])/2,off=(B[3]+B[2])/2;
+    const dx=x+mid*c-off*s-b.x,dy=y+mid*s+off*c-b.y;
     H.depth=Infinity;
     for(let i=0;i<4;i++){
       const ux=i<2?c:b.c,uy=i<2?s:b.sn;
       const nx=i&1?-uy:ux,ny=i&1?ux:uy;
       const dist=dx*nx+dy*ny;
-      const a=half*Math.abs(c*nx+s*ny)+CAR.half*Math.abs(c*ny-s*nx);
+      const a=half*Math.abs(c*nx+s*ny)+wide*Math.abs(c*ny-s*nx);
       const r=b.hl*Math.abs(b.c*nx+b.sn*ny)+b.hw*Math.abs(b.c*ny-b.sn*nx);
       const depth=a+r-Math.abs(dist);
       if(depth<=0)return false;
@@ -788,7 +869,7 @@ export class ContactWorld{
     const nx=H.nx,ny=H.ny;
     const r=b.hl*Math.abs(b.c*nx+b.sn*ny)+b.hw*Math.abs(b.c*ny-b.sn*nx);
     const v=r-H.depth/2,t=dy*nx-dx*ny;
-    const a=half*Math.abs(c*ny-s*nx)+CAR.half*Math.abs(c*nx+s*ny);
+    const a=half*Math.abs(c*ny-s*nx)+wide*Math.abs(c*nx+s*ny);
     const h=b.hl*Math.abs(b.c*ny-b.sn*nx)+b.hw*Math.abs(b.c*nx+b.sn*ny);
     const u=(Math.max(-h,t-a)+Math.min(h,t+a))/2;
     H.t=0;H.px=b.x+v*nx-u*ny;H.py=b.y+v*ny+u*nx;
@@ -881,13 +962,63 @@ export class ContactWorld{
         jt=j*ratio;
       }
     }else jt=clamp(-vt/kT,-b.mu*j,b.mu*j);
+    // The whole hit, as it is recorded, charged and shown (dv below).
+    const dv=Math.hypot(j,jt)/m;
+    // A hard one is spread over the crush: only this step's share acts now.
+    let strike=null,started=false;
+    if(j>0){
+      strike=this.strikeOf(car,b,nx,ny);
+      if(!strike&&fresh&&vn< -CRUSH.from&&(broke?j>CRUSH.snap*m*dt:b.mass===Infinity||b.breakJ<Infinity||b.mass>800)){
+        strike=this.newStrike(car,b,nx,ny,-vn,broke?j:0);started=true;
+      }
+    }
+    let crushing=false;
+    if(strike){
+      const cnx=nx*cy+ny*sy,cny=-nx*sy+ny*cy,narrow=!b.box&&b.r<.5;
+      strike.quiet=0;
+      if(strike.broke){
+        // It holds until the impulse that snaps it is spent.
+        const jn=Math.min(strike.left,CRUSH.snap*m*dt);
+        strike.left-=jn;broke=strike.left<=1e-6;crushing=!broke;
+        jt=clamp(-vt/kT,-b.mu*jn,b.mu*jn);j=jn;
+        if(broke)strike.on=false;
+      }else{
+        // The push at the middle of this step's travel. A struck car crushes as much as this one.
+        const half=b.dynamic?.5:1,depth=(strike.depth+Math.max(0,-vn)*dt*.5)*half*(1+CRUSH.side*cny*cny);
+        const most=m*crushPush(depth,narrow)*dt;
+        const spring=b.dynamic?Math.min(.08*strike.v0,1.2):Math.min(CRUSH.spring*strike.v0,CRUSH.springMost);
+        const all=kN+(mobile?inv:0);
+        crushing=Math.max(0,-vn)/all>most;
+        // The last of it stops the car and springs it back, within the same push.
+        j=crushing?most:Math.max(Math.max(0,-vn)/all,Math.min(most,Math.max(0,spring-vn)/all));
+        jt=clamp(-vt/kT,-b.mu*j,b.mu*j);
+        if(!crushing)strike.on=false;
+        // The loaded face resists being turned out of the wall.
+        if(!narrow){const c=CRUSH.hold*(1+strike.depth)*j/I;w-=clamp(w,-c,c);}
+      }
+      if(crushing){
+        strike.depth+=C.depth;
+        let into=C.depth+.0005;
+        // A rail yields before the car does, as far as a dent in it goes.
+        if(b.kind==='rail'&&!strike.broke&&strike.bent<.58){
+          const bend=Math.min(into,.58-strike.bent);
+          this.deformRail(b,C,false,bend,false);
+          strike.bent+=bend;strike.x=C.px;strike.y=C.py;strike.z=b.z;into-=bend;
+        }
+        if(into>0){this.crushIn(car,into,cnx,cny);this.boxOf(car);}
+      }else if(strike.bent)this.railDone(strike);
+    }
+    const again=strike&&!started; // recorded when it began
     const Jx=j*nx+jt*tx,Jy=j*ny+jt*ty;
     Vx+=Jx/m;Vy+=Jy/m;w+=(rx*Jy-ry*Jx)/I;
+    // No hit spins the car faster than about a turn a second.
+    if(strike){const most=Math.max(CRUSH.spin,Math.abs(car.yawRate));w=clamp(w,-most,most);}
+    if(strike)this.throwBody(car,(Jx*cy+Jy*sy)/m,(-Jx*sy+Jy*cy)/m);
     const before=car.speed;
     car.speed=Vx*cy+Vy*sy;car.lateral=-Vx*sy+Vy*cy;car.yawRate=clamp(w,-8,8);
     car.wheelSpeed+=car.speed-before;
     // Push the car out (not through what gave way).
-    if(!broke){
+    if(!broke&&!crushing){
       // Share the correction on impact or when starting embedded.
       // Moving a resting car on every touch causes creep without impulse.
       // At walking speed a 2 mm gap lets drive build between touches,
@@ -906,52 +1037,82 @@ export class ContactWorld{
       car.s=clamp(car.s+(ux*f.tx+uy*f.ty)/scale,0,this.length);
       car.offset+=-ux*f.ty+uy*f.tx;
     }
-    const dv=Math.hypot(Jx,Jy)/m;
     const z=f.z+.45;
     if(j>0||Math.abs(jt)>0){
       this.stats.hits++;
       const K=KINDS[b.kind];
-      if(fresh||dv>.3)this.impact(car,K.sound,dv,C.px,C.py,z,b.kind);
+      const fresh1=fresh&&!again,felt=!again&&(fresh||dv>.3);
+      if(felt)this.impact(car,K.sound,dv,C.px,C.py,z,b.kind);
       if(b.kind==='rail'){
-        if(broke||fresh&&vn < -3){
+        if(broke||fresh1&&vn < -3&&!strike){
           this.deformRail(b,C,broke,clamp(-vn*.04,.12,.58));
           if(broke){this.stats.breaks++;car.knocked++;}
         }
         if(!broke&&Math.abs(vt)>2)this.mark(MARK.railScrape,C.px,C.py,b.z+.45,-nx,-ny,Math.abs(vt),dv);
       }else if(broke){
-        b.down=true;this.stats.breaks++;car.knocked++;
+        this.fell(b);this.stats.breaks++;car.knocked++;
         // The thing takes the car's velocity at the point, a little more,
         // and a kick up and a spin from where it was hit.
-        const vo=(j-b.breakJ)/Math.max(b.mass,1);
+        const vo=((strike?strike.total:j)-b.breakJ)/Math.max(b.mass,1);
         const ox=-nx*vo+(vpx-vn*nx)*.5,oy=-ny*vo+(vpy-vn*ny)*.5;
         this.event(b,ox,oy,clamp(.15*Math.hypot(ox,oy),0,4),clamp(rt*.8+(Math.random()-.5),-6,6),clamp(dv/6,0,1),C.px,C.py);
       }else if(b.dynamic){
         if(mobile){b.vx-=Jx*inv;b.vy-=Jy*inv;b.w-=(bx*Jy-by*Jx)/Ib;}
-        b.rock=Math.min(1,b.rock+dv/6);
+        if(!again)b.rock=Math.min(1,b.rock+dv/6);
         if(!this.moving.includes(b))this.moving.push(b);
-        this.event(b,b.vx,b.vy,0,b.w,clamp(dv/6,0,1),C.px,C.py);
-      }else if(fresh&&dv>.5){
+        if(!again)this.event(b,b.vx,b.vy,0,b.w,clamp(dv/6,0,1),C.px,C.py);
+      }else if(fresh1&&dv>.5){
         b.rock=Math.min(1,dv/8);
         this.event(b,0,0,0,0,clamp(dv/8,0,1),C.px,C.py);
       }
       // A hard hit: counted (Tools/trial.js charges a wall hit while the
       // engine cut is armed), a time charge on top, and what it leaves on
       // the car (hardHit).
-      if(fresh&&dv>HARD){
+      if(fresh1&&dv>HARD){
         car.contacts=(car.contacts||0)+1;car.hits++;
         const kmh=dv*3.6;
         const due=crashCharge(kmh);if(due>0){car.penaltyDue=(car.penaltyDue||0)+due;car.wallPenalty=(car.wallPenalty||0)+due;}
       }
-      if(fresh||dv>.3)this.hardHit(car,dv,rx*cy+ry*sy,-rx*sy+ry*cy,nx,ny,cy,sy,K.sound,C.px,C.py,fresh);
+      if(felt)this.hardHit(car,dv,rx*cy+ry*sy,-rx*sy+ry*cy,nx,ny,cy,sy,K.sound,C.px,C.py,fresh);
       const slide=Math.abs(vt+jt*kT);
       if(!broke&&slide>1.5){
         this.scuff(car,rx*cy+ry*sy,-rx*sy+ry*cy,nx,ny,cy,sy,slide,dt);
         if(b.mass===Infinity&&slide>2&&(b.kind==='wall'||b.kind==='building'||b.kind==='rock'||b.kind==='barrier'||b.kind==='kiosk'))
           this.mark(MARK.scrape,C.px,C.py,f.z+.45,-nx,-ny,slide,dv);
       }
-      if(b.mass===Infinity&&fresh&&dv>5&&(b.kind==='wall'||b.kind==='building'||b.kind==='barrier'))this.mark(MARK.chip,C.px,C.py,f.z+.4,-nx,-ny,dv,0);
+      if(b.mass===Infinity&&fresh1&&dv>5&&(b.kind==='wall'||b.kind==='building'||b.kind==='barrier'))this.mark(MARK.chip,C.px,C.py,f.z+.4,-nx,-ny,dv,0);
     }
     car.lastContact=b;
+  }
+
+  // The hit still going on against this body, or the next piece of the same wall.
+  strikeOf(car,b,nx,ny){
+    for(const k of car.strikes)if(k.on&&(k.b===b||!k.broke&&!k.b.dynamic&&!b.dynamic&&k.b.box&&b.box&&k.nx*nx+k.ny*ny>.7))return k;
+    return null;
+  }
+  newStrike(car,b,nx,ny,v0,left){
+    const S=car.strikes,k=S[0].on?S[1]:S[0];
+    k.on=true;k.b=b;k.nx=nx;k.ny=ny;k.v0=v0;k.depth=0;k.left=k.total=left;k.broke=left>0;k.quiet=0;k.bent=0;
+    return k;
+  }
+  // The dent as drawn (Tools/debris.js), once, when it is done.
+  railDone(k){
+    if(k.bent>.03)this.mark(MARK.railDent,k.x,k.y,k.z,-k.nx,-k.ny,k.bent,0);
+    k.bent=0;
+  }
+  // Contact lost before the crush was done (the car turned out of it).
+  endStrike(k,car){
+    k.on=false;
+    if(k.bent)this.railDone(k);
+    if(k.broke&&!k.b.down&&k.left<k.total*.5){k.b.down=true;if(k.b.group)for(const q of k.b.group)q.down=true;this.stats.breaks++;car.knocked++;
+      this.event(k.b,-k.nx*2,-k.ny*2,.5,0,.5,k.b.x,k.b.y);}
+  }
+  // The body goes on over its wheels: nose down in a frontal, over towards the
+  // struck side in a side hit (centre of mass above the bumper's push).
+  throwBody(car,ax,ay){
+    const R=car.ride,arm=.1;
+    R.vp=clamp(R.vp+ax*arm/CAR.pitchInertia,-1.1,1.1);
+    R.vr=clamp(R.vr+ay*arm/(CAR.rollInertia*2.5),-1.3,1.3);
   }
 
   curvature(s){
@@ -1492,24 +1653,24 @@ export class ContactWorld{
   }
 
   // Follow displaced cars across station buckets, including on retry.
-  reindex(b,s){
-    const r=b.reach+1,last=this.grid.length-1;
+  reindex(b,s){this.relist(this.hot,b,s);this.relist(this.grid,b,s);b.s=s;}
+  relist(grid,b,s){
+    const r=b.reach+1,last=grid.length-1;
     const lo=Math.max(0,Math.floor((b.s-r)/BUCKET)),hi=Math.min(last,Math.floor((b.s+r)/BUCKET));
     const a=Math.max(0,Math.floor((s-r)/BUCKET)),z=Math.min(last,Math.floor((s+r)/BUCKET));
     for(let i=lo;i<=hi;i++)if(i<a||i>z){
-      const list=this.grid[i];
+      const list=grid[i];
       const j=list.indexOf(b);
       for(let k=j+1;k<list.length;k++)list[k-1]=list[k];
       list.pop();
     }
     for(let i=a;i<=z;i++)if(i<lo||i>hi){
       // Preserve build order for equal-time contacts and retries.
-      const list=this.grid[i];
+      const list=grid[i];
       let j=list.length;
       while(j&&list[j-1].id>b.id){list[j]=list[j-1];j--;}
       list[j]=b;
     }
-    b.s=s;
   }
 
   // A parked row absorbs a secondary impact. Stop short of the next
@@ -1561,7 +1722,7 @@ export class ContactWorld{
       const b=list[j];
       if(b.down||b.dynamic||!(b.breakJ<1000))continue;
       if(this.sweep(b)&&this.hit.depth>.02){
-        b.down=true;this.stats.breaks++;car.knocked++;
+        this.fell(b);this.stats.breaks++;car.knocked++;
         this.event(b,car.speed*Math.cos(P.yaw)*.5,car.speed*Math.sin(P.yaw)*.5,.3,0,.3,b.x,b.y);
       }
     }}
@@ -1572,6 +1733,7 @@ export class ContactWorld{
   // side boundaries. Reuse the result in the solver's post check.
   overlap(car,out={}){
     const P=this.pose(car,this.overlapPose),pp=this.pp;
+    this.boxOf(car);
     pp[0]=pp[3]=P.x;pp[1]=pp[4]=P.y;pp[2]=pp[5]=P.yaw;
     let worst=0,what=null;
     const k0=Math.max(0,Math.floor((car.s-6)/BUCKET)),k1=Math.min(this.grid.length-1,Math.floor((car.s+6)/BUCKET));
@@ -1596,7 +1758,7 @@ export class ContactWorld{
   // metres of straight driving. If boxed in, leave Backspace available.
   pinExit(car){
     const side=car.offset<0?-1:1;
-    const probe={s:0,offset:0,relativeYaw:0};
+    const probe={s:0,offset:0,relativeYaw:0,crushed:car.crushed,give:car.give};
     const near=this.laneExit(car,probe,side,[0,1.5,3,5]);
     if(near)return near;
     const {s,offset,relativeYaw}=car,w=this.frame(s).w;
@@ -1770,7 +1932,7 @@ export class ContactWorld{
     car.pullHit=car.pullTime=car.dragTime=0;
     car.stuckTime=car.wedgeTime=car.pinGrace=car.pinTime=car.bankTime=0;car.endFace=0;car.inContact=false;car.recovered=(car.recovered||0)+1;
     car.scoredEdge=car.edgeAway=0;
-    car.lastContact=null;
+    car.lastContact=null;uncrush(car);
     const R=car.ride;R.lift.fill(0);R.lvl.fill(0);R.prevLvl.fill(0);R.zone.fill(-1);R.z=R.vz=R.p=R.vp=R.r=R.vr=0;
     if(car.timing){
       if(penalty){car.penaltyDue=(car.penaltyDue||0)+penalty;car.recoverPenalty=(car.recoverPenalty||0)+penalty;}
