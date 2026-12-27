@@ -29,7 +29,7 @@ it('leads a train home, then a thief can take it away', () => {
 it('the ram launches a player and counts for five', () => {
   const game = match(), w = game.world;
   w.players[0].z = 1.5;
-  for (let i = 0; i < 12; i++) { game.drive(0, idleInput()); game.step(); }
+  for (let i = 0; i < 50; i++) { game.drive(0, idleInput()); game.step(); }
   expect(w.players[0].y).toBeGreaterThan(0);
   Object.assign(w.state.flock[0], pen(1, 2));
   game.step();
@@ -50,4 +50,40 @@ it('a solo opponent can bring sheep home and finish', () => {
   while (!sheep.over(game.world)) game.step();
   expect(scores(game.world)[1]).toBeGreaterThan(0);
   expect(game.world.clock).toBeCloseTo(90, 1);
+});
+
+
+it('a closed gate protects the flock and a thief must lead it through the opening', () => {
+  const game=match(),w=game.world,home=pen(0,2),s=w.state.flock[1];
+  Object.assign(s,{x:home.x,z:home.z,owner:0});
+  Object.assign(w.players[1],{x:0,z:7.2});
+  game.act(1,{k:'gate'});
+  expect(w.state.gates[0]).toBe(false);
+  game.act(1,{k:'whistle'});
+  expect(s.owner).toBe(0);
+  game.act(1,{k:'gate'});
+  w.clock+=3;game.act(1,{k:'whistle'});
+  expect(s.lead).toBe(1);
+  expect(s.exit).toBe(0);
+  for(let i=0;i<80;i++)game.step();
+  expect(s.z).toBeLessThan(home.z-2.35);
+});
+
+it('the sitting sheep ignores whistles until somebody nudges it', () => {
+  const game=match(),w=game.world,s=w.state.flock[7],p=w.players[0];
+  Object.assign(p,{x:s.x,z:s.z+1.4});
+  game.act(0,{k:'whistle'});
+  expect(s.lead).toBe(-1);
+  expect(s.sitting).toBe(true);
+  p.z=s.z+.7;game.step();
+  expect(s.sitting).toBe(false);
+});
+
+it('the ram plants its feet before charging', () => {
+  const game=match(),w=game.world;
+  w.players[0].z=1.5;game.step();
+  expect(w.state.windup).toBeGreaterThan(w.clock);
+  expect(w.state.flock[0].vx).toBe(0);
+  expect(w.state.flock[0].vz).toBe(0);
+  expect(w.players[0].y).toBe(0);
 });

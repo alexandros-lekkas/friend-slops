@@ -10,30 +10,31 @@ const fleece = (black: boolean) => {
     parts.push(shape(ball(.24+(i%3)*.012, 10), black ? ['#34302d','#3b352f','#302b29'][i%3] : ['#e8dcc2','#eadeca','#e0d3ba'][i%3], WORN,
       { at: [r*Math.sin(a)*.47,.68+y*.43,r*Math.cos(a)*.64], size:[1,.95,1] }));
   }
-  parts.push(shape(ball(.25,12), '#423a30', WORN, {at:[0,.77,.64],size:[.77,1.12,1.4]}));
+  const head=[];
+  head.push(shape(ball(.25,12), '#423a30', WORN, {at:[0,.77,.64],size:[.77,1.12,1.4]}));
   for(const side of [-1,1]) {
-    parts.push(shape(ball(.16,8), '#665343', WORN,{at:[side*.25,.84,.65],size:[1.5,.36,.65],turn:[0,0,side*.23]}));
-    parts.push(shape(ball(.064,10), '#fff5d8', WORN,{at:[side*.16,.86,.846],size:[1,1,.6]}));
-    parts.push(shape(ball(.029,8), '#1e201d', WORN,{at:[side*.164,.86,.882]}));
+    head.push(shape(ball(.16,8), '#665343', WORN,{at:[side*.25,.84,.65],size:[1.5,.36,.65],turn:[0,0,side*.23]}));
+    head.push(shape(ball(.064,10), '#fff5d8', WORN,{at:[side*.16,.86,.846],size:[1,1,.6]}));
+    head.push(shape(ball(.029,8), '#1e201d', WORN,{at:[side*.164,.86,.882]}));
     if(black) {
       const points=Array.from({length:24},(_,i)=>{const t=i/23,a=t*Math.PI*2.1;return new Vector3(side*(.20+.16*t),.86+Math.cos(a)*(.22-.12*t),.64+Math.sin(a)*(.22-.12*t));});
-      parts.push(shape(new TubeGeometry(new CatmullRomCurve3(points),24,.065,7,false),'#ad8c5e',WORN));
+      head.push(shape(new TubeGeometry(new CatmullRomCurve3(points),24,.065,7,false),'#ad8c5e',WORN));
     }
   }
   parts.push(shape(ball(.12,8),black?'#34302d':'#e8dcc2',WORN,{at:[0,.77,-.69],size:[1,.9,1.5]}));
-  return solid(parts,surface);
+  return {body:solid(parts,surface),head:solid(head,surface)};
 };
-let white: Mesh, ram: Mesh, legs: Mesh;
+let white: ReturnType<typeof fleece>, ram: ReturnType<typeof fleece>, legs: Mesh;
 export function animal(black=false) {
   white ??= fleece(false); ram ??= fleece(true);
   legs ??= solid([-1,1].flatMap(side=>[
     shape(tube(.055,.045,.38,7),'#4b4032',WORN,{at:[side*.29,.22,0]}),
     shape(box(.13,.10,.16),'#292c28',WORN,{at:[side*.29,.05,.025]}),
   ]),surface);
-  const root=new Group(), body=(black?ram:white).clone(), front=legs.clone(), back=legs.clone();
+  const root=new Group(), body=(black?ram:white).body.clone(), head=(black?ram:white).head.clone(), front=legs.clone(), back=legs.clone();
   front.position.z=.39;back.position.z=-.39;
-  root.add(body,front,back);
-  return {root,body,front,back};
+  root.add(body,head,front,back);
+  return {root,body,head,front,back};
 }
 
 export function enclosure(color: string) {
@@ -54,5 +55,11 @@ export function enclosure(color: string) {
   const root=new Group();root.add(solid(parts,surface));
   const floor=solid([shape(new RingGeometry(1.93,2.05,48),color,WORN,{turn:[-Math.PI/2,0,0],at:[0,.012,0]})],surface);
   floor.castShadow=false;root.add(floor);
-  return root;
+  const gate=new Group();gate.position.set(-1.067,0,2.094);
+  gate.add(solid([
+    ...[.39,.81].map(y=>shape(box(2.13,.105,.09),'#ad926d',WOOD_X,{at:[1.065,y,0]})),
+    shape(box(2.17,.085,.085),'#ad926d',WOOD_X,{at:[1.065,.6,0],turn:[0,0,.19]}),
+    ...[0,2.13].map(x=>shape(box(.09,.85,.10),color,WORN,{at:[x,.6,0]})),
+  ],surface));root.add(gate);
+  return {root,gate};
 }
