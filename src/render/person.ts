@@ -335,6 +335,17 @@ export class Person {
     o.position.copy(this.rest[HEAD]).negate();
     this.bones[HEAD].add(o);
   }
+  /** Empty places that go with the top of the head, the chest and the right fist. */
+  anchor({ head, chest, hand }: Record<'head' | 'chest' | 'hand', THREE.Object3D>): void {
+    head.position.set(0, 0.42, 0);
+    this.bones[HEAD].add(head);
+    this.bones[CHEST].add(chest);
+    this.bones[FORE + 1].add((this.inFist = hand));
+    this.toFist();
+  }
+  /** The fist is known once the model is there. */
+  private inFist?: THREE.Object3D;
+  private toFist(): void { if (this.girth) this.inFist?.position.fromArray(this.girth.fists[1]); }
   /** Head and hair out of sight, with the eyes: he has them in a bush. */
   tuck(on: boolean): void {
     for (const b of [HEAD, HAIR]) this.bones[b]?.scale.setScalar(on ? 0.001 : 1);
@@ -351,6 +362,7 @@ export class Person {
   fit(): boolean {
     if (this.girth || !this.body.ready) return false;
     this.girth = Girth.of(this.body.geometry, this.f, this.body.outfit.eyes.z * (this.body.outfit.build?.head ?? 1));
+    this.toFist();
     this.motion.belly = this.girth.belly;
     this.motion.toe = this.girth.toe;
     this.face.ahead();
