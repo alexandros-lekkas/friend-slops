@@ -60,6 +60,27 @@ describe('Mind the Stairs', () => {
     expect(snapshot.players[0].here).toBe(false);
   });
 
+  it('slides down either flight when the crew lets go', () => {
+    for (const [x, z, sign] of [[0, -4, -1], [6, -3, 1]]) {
+      closePhysics();
+      const sim = round(2);
+      Object.assign(sim.world.state, { x, z, yaw: Math.PI / 2 });
+      for (let i = 0; i < 40; i++) sim.step();
+      expect((sim.world.state.z - z) * sign).toBeGreaterThan(0.12);
+    }
+  });
+
+  it('sounds a piano chord on impact', () => {
+    const sim = round(2);
+    Object.assign(sim.world.state, { item: 1, x: -0.8, z: -4.15, yaw: Math.PI / 2 });
+    for (let i = 0; i < 90; i++) {
+      sim.drive(0, { ...idleInput(), mx: -1 });
+      sim.drive(1, { ...idleInput(), mx: -1 });
+      sim.step();
+    }
+    expect(sim.events).toContain('piano');
+  });
+
   it('ends on the timer and reports damage from actual collisions', () => {
     const sim = round(2);
     Object.assign(sim.world.state, { x: -0.8, z: -4.15, yaw: Math.PI / 2 });

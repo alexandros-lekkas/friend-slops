@@ -11,7 +11,7 @@ export interface State extends Spot {
   broken: number; scuffs: number; lastKnock: number; route: number; next: number;
 }
 export type World = Field<State>;
-export type ItemEvent = 'break' | 'knock' | 'loaded';
+export type ItemEvent = 'break' | 'knock' | 'piano' | 'loaded';
 type Physics = NonNullable<ReturnType<typeof makePhysics>>;
 const spawn = { x: 0, z: 0, vx: 0, vz: 0, yaw: Math.PI / 2, spin: 0 };
 
@@ -139,6 +139,12 @@ export const rules: Rules<World, never, ItemEvent> = {
           const error = wrap((desired - s.yaw) * 2) / 2;
           physics.body.applyTorqueImpulse({ x: 0, y: (error * 15 - s.spin * 1.6) * TICK, z: 0 }, true);
         }
+        // Resolve gravity along the floor into the host's planar rigid body.
+        // Let go on a flight and the load slides downhill; flat landings stay still.
+        const mass = ITEMS[s.item].mass, sample = 0.12;
+        const slopeX = (height(s.x + sample, s.z) - height(s.x - sample, s.z)) / (2 * sample);
+        const slopeZ = (height(s.x, s.z + sample) - height(s.x, s.z - sample)) / (2 * sample);
+        physics.body.applyImpulse({ x: -slopeX * 4 * mass * TICK, y: 0, z: -slopeZ * 4 * mass * TICK }, true);
         const contact = physics.step();
         const position = physics.body.translation(), velocity = physics.body.linvel(), rotation = physics.body.rotation();
         Object.assign(s, {
@@ -147,12 +153,12 @@ export const rules: Rules<World, never, ItemEvent> = {
         });
         for (const id of contact.broken) {
           s.broken |= 1 << id;
-          this.events.push('break');
+          this.events.push(s.item === 1 ? 'piano' : 'break');
         }
         if (contact.knocked && world.clock > s.lastKnock + 0.65) {
           s.lastKnock = world.clock;
           s.scuffs++;
-          this.events.push('knock');
+          this.events.push(s.item === 1 ? 'piano' : 'knock');
         }
         if (s.route < ROUTE.length - 1 && Math.hypot(s.x - to.x, s.z - to.z) < 0.93) s.route++;
         if (s.route === ROUTE.length - 1 && Math.abs(s.x - VAN.x) < 0.63 && s.z < VAN.z + 0.25) {
