@@ -22,6 +22,7 @@ const SHAPES = {
   fist:  [1, 1, 0, [-83, 55, -39], [-38, 101, -68]],
   pinch: [0.97, 0.66, 0.14, [-88, 65, -62], [-62, 120, -114]],
   fan:   [0.18, 0.04, 0.13, [-67, 65, -96], [-71, 116, -104]],
+  crook: [0.37, 0.82, 0.25, [-88, 55, -34], [-79, 83, -64]],
   point: [1, 0.02, 0.1, [-85, 49, -30], [-64, 87, -53]],
   thumb: [1, 1, 0, [-102, 52, -11], [-168, 53, -15]],
 } satisfies Record<string, [number, number, number, Point, Point]>;
@@ -43,7 +44,7 @@ function palm(pose: HandPose): Net {
     [1, -1].flatMap(s => [-1, -0.48, 0, 0.48, 1].map(u => add(u * width * s, y - arch * u * u, s * depth * (1 - 0.42 * u * u), s < 0 && y > 0 ? light * (0.88 - 0.25 * curl) : light)));
   const elbow = row(-295, 56, 55, 0, 0.68), fore = row(-156, 59, 57, 0, 0.95);
   const heel = row(-43, 45, 45, 0, 0.88), wrist = row(0, 48, 46, 0, 0.86);
-  const low = row(26, 60, 48, 1), high = row(73, 79, 42, 6), web = row(99, 78, 35, 10, 0.77);
+  const low = row(26, 60, 48, 1), high = row(73, 79, 42, 6), web = row(99, 78, 37, 10, 0.9);
   faces.push([...elbow].reverse());
   join(elbow, fore); join(fore, heel);
   join(heel, wrist); join(wrist, low); join(low, high, 9); join(high, web);
@@ -60,10 +61,10 @@ function palm(pose: HandPose): Net {
     });
   };
   const last = end.clone().sub(mid).normalize();
-  const knuckle = ring(mid, end.clone().sub(base), 35);
+  const knuckle = ring(mid, end.clone().sub(base), pose === 'thumb' ? 41 : 35);
   const pad = ring(end.clone().addScaledVector(last, -12), last, 33);
-  const nail = ring(end.clone().addScaledVector(last, 11), last, 27);
-  const cap = ring(end.clone().addScaledVector(last, 27), last, 9);
+  const nail = ring(end.clone().addScaledVector(last, 9), last, 28);
+  const cap = ring(end.clone().addScaledVector(last, 29), last, 6);
   join(root, knuckle); join(knuckle, pad); join(pad, nail); join(nail, cap); faces.push(cap);
 
   // The cast wears mittens. Only the index separates, enough to point or pinch.
@@ -77,16 +78,17 @@ function palm(pose: HandPose): Net {
     for (const [length, angle, radius] of [[25, 0.22, 1], [22, 0.94, 1.03], [22, 1.77, 1], [18, 2.49, 0.98], [14, 3.04, 0.75], [9, 3.43, 0.27]]) {
       // A closed fist cups inward. The little-finger side tucks into the heel.
       const close = THREE.MathUtils.smoothstep(bend, 0.68, 1);
+      const tuck = !finger && pose === 'thumb' ? 1 : 0;
       const along = length * (finger ? (pose === 'point' ? 1.14 : 0.98) : 1) * (1 - 0.11 * close);
       const turn = angle * bend;
-      x += along * (finger ? -0.16 * spread : 0.045 * spread - 0.13 * close);
+      x += along * (finger ? -0.16 * spread : 0.045 * spread - 0.13 * close - 0.15 * tuck);
       y += along * cos(turn);
       z -= along * sin(turn);
       const next = [1, -1].flatMap(b => ring.map(u => {
         const a = u * b, side = a * a;
-        const w = finger ? 31 * radius : (59 - 4 * close) * (0.19 + 0.81 * radius);
+        const w = finger ? 31 * radius : (59 - 4 * close - 5 * tuck) * (0.06 + 0.94 * radius);
         const d = b * radius * (finger ? 30 : 36 - 10 * side);
-        const arc = finger ? 0 : (side * (18 + 7 * close) + a * 6) * (1 - 0.22 * bend);
+        const arc = finger ? 0 : (side * (22 + 4 * close) + a * 5) * (1 - 0.22 * bend);
         const shade = b < 0 ? 0.94 - 0.23 * bend : 1 - 0.15 * bend * Math.max(0, angle - 2);
         return add(x + a * w, y + d * sin(turn) - arc * cos(turn), z + d * cos(turn) + arc * sin(turn),
           shade - (a * (finger ? 1 : -1) > 0.8 ? 0.095 : 0));

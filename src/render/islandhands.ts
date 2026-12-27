@@ -72,17 +72,22 @@ export class IslandHands extends THREE.Group {
   dispose(): void { for (const hand of this.pair) hand.dispose(); }
   /** Once the item has been placed, match the fingers to its lower rim in projection.
    * Keep the wrist at its own depth, even when the item is several metres away. */
-  support(eye: THREE.Camera, thing: THREE.Object3D, centre: THREE.Vector3, height: number, handle = false): void {
+  support(eye: THREE.Camera, thing: THREE.Object3D, centre: THREE.Vector3, height: number, grip: 'handle' | 'base' | 'small'): void {
     const hand = this.supporting;
     if (!hand || !this.contact) return;
     point.copy(centre).multiply(thing.scale).applyQuaternion(thing.quaternion).add(thing.position);
     point.sub(eye.position).applyQuaternion(turn.copy(eye.quaternion).invert());
     if (point.z > -0.1) return;
+    const handle = grip === 'handle';
     point.y += height * thing.scale.y * (handle ? 0.395 : -0.4);
     const palm = hand.palm;
     if (handle) hand.contact('grip', pad);
     else pad.set(-0.005, 0.132, -0.052).multiply(palm.scale).applyQuaternion(palm.quaternion).add(palm.position);
     point.multiplyScalar(pad.z / point.z).sub(pad);
+    // In portrait a small pickup is deeper than the palm. Show its face above
+    // the curled fingertips, while keeping the projected lower edge in contact.
+    const e = eye.projectionMatrix.elements;
+    if (grip === 'small' && e[0] > e[5]) point.y -= 0.041 * palm.scale.y;
     point.z = 0;
     point.clampLength(0, (handle ? 0.37 : 0.24) * palm.scale.y);
     palm.position.addScaledVector(point, this.contact);
@@ -158,14 +163,14 @@ export class IslandHands extends THREE.Group {
       if (this.gesture === Emote.wave) {
         const five = step(0.06, 0.54, m.acting.five);
         const swing = sin(max(0, t - 0.3) * 7.4) * (1 - step(1.42, 2.4, t) * 0.6);
-        const late = sin(max(0, t - 0.35) * 7.4) * (1 - 0.58 * step(1.42, 2.22, t));
+        const late = sin(max(0, t - 0.39) * 7.4) * (1 - 0.6 * step(0.9, 2.21, t));
         hand.place(eye, s, (0.53 + 0.075 * swing) * (1 - five), -1.64 + 1.15 * up + 0.18 * five,
           0.45 + 0.106 * five, 12 - 16 * five, 7 + 7 * swing * (1 - five), (13 - 21 * late) * (1 - five), 'palm', 'open', up);
       } else if (this.gesture === Emote.come) {
         const beat = max(0, t - 0.24) / 0.81, pull = beat < 2 ? sin(PI * (beat % 1)) ** 2 : 0;
         hand.place(eye, s, 0.44 + 0.09 * pull, -1.68 + 1.07 * up + 0.06 * pull,
-          0.53 - 0.13 * pull, 51 - 33 * pull, 153 - 27 * pull, 39 - 20 * pull,
-          'open', 'grip', pull * 0.95);
+          0.53 - 0.11 * pull, 37 - 31 * pull, 148 - 35 * pull, 42 - 27 * pull,
+          'palm', 'crook', pull);
       } else hand.sample(eye, this.gesture === Emote.point ? POINT : this.gesture === Emote.hush ? HUSH : ACTIONS.thumb, this.gesture === Emote.thumb ? t * 1.02 / end : t, s);
     } else if (this.release) {
       if (hand.sample(eye, this.release, m.toss, s)) {

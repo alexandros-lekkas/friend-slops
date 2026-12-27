@@ -35,7 +35,9 @@ export class Tonight {
   private lying = '';
 
   constructor() {
-    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 2.6, HIGH, 40, 1, true), glow(0.34, BEAM));
+    const shaft = glow(0.225, BEAM);
+    shaft.uniforms.color.value.set(0xffaa52);
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 2.1, HIGH, 40, 1, true), shaft);
     cone.position.y = HIGH / 2;
     const pool = new THREE.Mesh(new THREE.CircleGeometry(3, 48), glow(0.6, POOL));
     pool.rotation.x = -Math.PI / 2;

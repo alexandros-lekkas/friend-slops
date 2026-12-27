@@ -152,6 +152,10 @@ it('fans private cards above the controls, lifts them together and lets the othe
       seat.play(action);
       seat.update(view, 0.31, true);
       expect(seat.children.every(c => c.visible)).toBe(true);
+      // Reach past the outside of the fan. On a phone the two hands used to
+      // meet behind the right-hand card, hiding the whole push and all-in.
+      const chipSide = seat.right.palm.position.clone().project(view).x;
+      expect(chipSide, action).toBeGreaterThan(at(b).x + (aspect < 1 ? 0.3 : 0.15));
       seat.update(view, 1, true);
       expect(seat.right.visible).toBe(false);
       expect(rest.distanceTo(at(a))).toBeLessThan(0.0001);
