@@ -150,3 +150,23 @@ it('a phone that sleeps and comes back is still in the room', () => {
   expect(host.members.map((m) => m.name)).toEqual(['Host', 'Guest']);
   expect(g.members.map((m) => m.name)).toEqual(['Host', 'Guest']);
 });
+
+it('a friend returns to the plaza after a lossy connection goes away', () => {
+  const { net, host, guests: [g, other] } = room(['Host', 'Guest', 'Other'], { delay: 150, jitter: 120, loss: 0.1 });
+  wait(5);
+  net.cut.add(g.id);
+  wait(10);
+  net.cut.delete(g.id);
+  g.lobby.online();
+  wait(30);
+  for (const page of [host, g, other]) {
+    expect(page.members.map((m) => m.name).sort()).toEqual(['Guest', 'Host', 'Other']);
+    expect(page.reason).toBe('');
+  }
+  for (let i = 0; i < 10; i++) {
+    g.lobby.place(packPlace(somebody(3, 7)));
+    wait(0.2);
+  }
+  wait(1);
+  expect(host.places.some((p) => readPlace(p)?.x === 3)).toBe(true);
+});
