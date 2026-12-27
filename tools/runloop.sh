@@ -4,8 +4,8 @@
 set -e
 small=$(mktemp -d)
 for who in ${2:-$(node --input-type=module -e 'import { LOOK_IDS } from "./src/people.ts"; console.log(LOOK_IDS.join(" "))')}; do
-  for f in $(seq 16 31); do convert "$1/go-$who-$f.png" -resize 342x450 "$small/$who-$f.png"; done
-  img2webp -loop 0 -lossy -q 60 -m 6 -d 33 "$small/$who"-*.png -o "public/art/go-$who.webp"
+  for f in $(seq -w 0 15); do convert "$1/go-$who-$f.png" -resize 342x450 "$small/$who-$f.png"; done
+  img2webp -loop 0 -lossy -q 60 -m 6 -d "$(cat "$1/go-$who.ms")" "$small/$who"-*.png -o "public/art/go-$who.webp"
   cp "$1/run-$who.webp" public/art/
 done
 rm -r "$small"
