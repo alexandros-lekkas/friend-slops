@@ -17,6 +17,7 @@ const all = (w: World) => [...w.players, ...w.regulars!].reduce((n, p) => n + p.
 /** Friends only, so that nothing is left to the guests. */
 const friends = (n: number, seed = 5) => {
   const g = started(seed, n);
+  for (const p of g.world.players) p.cash = 2500;
   g.world.regulars = [];
   for (let i = 0; i < n; i++) { goTo(g, i, S); g.act(i, { k: 'again' }); }
   g.world.regulars!.forEach((r) => { r.cash = 0; });
@@ -63,7 +64,7 @@ describe('Texas Hold’em', () => {
   it('posts the button small blind heads-up, acts first preflop and last afterwards, then rotates', () => {
     const g = friends(2), [big, button] = K(g).hands;
     expect(T(g).button).toBe(button.seat);
-    expect([big.all, button.all]).toEqual([10, 5]);
+    expect([big.all, button.all]).toEqual([2 * smallBlind(g.world), smallBlind(g.world)]);
     expect(turn(g)).toBe(button);
     expect(holding(T(g), button.p)).toBe(true);
     g.act(button.p, { k: 'call' });
@@ -86,24 +87,25 @@ describe('Texas Hold’em', () => {
   });
   it('posts the first two seats after the button and honours differently sized raises', () => {
     const g = friends(4), [a,b,c,d] = K(g).hands;
-    expect(K(g).hands.map((h) => h.all)).toEqual([5,10,0,0]);
+    const unit = smallBlind(g.world);
+    expect(K(g).hands.map((h) => h.all)).toEqual([unit, 2 * unit, 0, 0]);
     expect(turn(g)).toBe(c);
     for (const amt of [0, -1, 0.1, NaN, Infinity, 9, 1e9]) g.act(c.p, { k: 'raise', amt });
     expect(c.all).toBe(0);
-    g.act(c.p, { k: 'raise', amt: 25 });
-    expect(c.all).toBe(35);
-    expect(g.events.at(-1)).toMatchObject({ k: 'bet', p: c.p, amt: 35 });
-    g.act(d.p, { k: 'raise', amt: 20 });
+    g.act(c.p, { k: 'raise', amt: 5 * unit });
+    expect(c.all).toBe(7 * unit);
+    expect(g.events.at(-1)).toMatchObject({ k: 'bet', p: c.p, amt: 7 * unit });
+    g.act(d.p, { k: 'raise', amt: 4 * unit });
     expect(turn(g)).toBe(d);
-    g.world.players[d.p].cash = 42;
+    g.world.players[d.p].cash = 7 * unit + 7;
     g.act(d.p, { k: 'raise', amt: 7 });
     expect(d.did).toBe('all in');
-    expect(K(g).minimum).toBe(25);
+    expect(K(g).minimum).toBe(5 * unit);
     for (const h of [a,b]) g.act(h.p, { k: 'call' });
     expect(turn(g)).toBe(c);
     expect(canRaise(g.world, K(g), c)).toBe(false);
     g.act(c.p, { k: 'call' });
-    expect(pot(K(g))).toBe(168);
+    expect(pot(K(g))).toBe(4 * (7 * unit + 7));
   });
   it('splits a tied main pot, settles side pots separately and gives an odd chip left of the button', () => {
     const hands = [[0, 13], [26, 39], [6, 19], [8, 21]].map((cards, i): Hand =>
@@ -120,7 +122,7 @@ describe('Texas Hold’em', () => {
   });
   it('keeps an all-in player in the hand, folds a departing player and pays every chip once', () => {
     const g = friends(3), [a,b,c] = K(g).hands, before = all(g.world);
-    g.act(c.p, { k: 'raise', amt: g.world.players[c.p].cash - 10 });
+    g.act(c.p, { k: 'raise', amt: g.world.players[c.p].cash - 2 * smallBlind(g.world) });
     g.act(c.p, { k: 'leave' });
     g.act(a.p, { k: 'leave' });
     until(g, () => a.out);
