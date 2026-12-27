@@ -14,7 +14,7 @@ import { View } from './render/view';
 import { leaveTables } from './games/leave';
 import { closeHall, hall, openHall, screen } from './screen';
 import { queued } from './games/sink/rules';
-import { mayPlay } from './sim/evening';
+import { sitHint } from './hint';
 import { shares } from './sim/final';
 import { PLACES } from './sim/room';
 import { standings, type Act } from './sim/world';
@@ -199,30 +199,9 @@ export class Casino implements GateGame<TableSession> {
     if (!me) return -1;
     const w = session.world, p = w.players[session.me];
     if (!p) return -1;
-    const guide = w.phase === 'day' && (!p.sat || p.out === 'alley');
-    let best = -1, score = 2.1, nearest = Infinity;
-    PLACES.forEach((place, s) => place.seats.forEach((seat, i) => {
-      if (!mayPlay(w, p, place) || w.tables[s].poker?.hands.some((h) => h.seat === i && h.p < 0 && !h.out && h.won === undefined)) return;
-      if (session.world.players.some((p) => p.here && p.at === s && p.seat === i)) return;
-      const dx = place.x - me.x, dz = place.z - me.z;
-      const facing = (dx * Math.sin(me.yaw) + dz * Math.cos(me.yaw)) / (Math.hypot(dx, dz) || 1);
-      if (guide && !['shark', 'shop', 'bar'].includes(place.kind)) {
-        const far = Math.hypot(seat.x - me.x, seat.z - me.z);
-        if (far < nearest) {
-          nearest = far;
-          const angle = Math.atan2(seat.x - me.x, seat.z - me.z) - me.yaw;
-          const arrow = '↑↖←↙↓↘→↗'[(Math.round(angle * 4 / Math.PI) + 80) % 8];
-          this.guide = `Sit · ${place.name}${far > 2.1 ? ' ' + arrow + ' ' + Math.ceil(far) + 'm' : ''}`;
-          if (far <= 2.1) [best, score] = [s, far];
-        }
-        return;
-      }
-      if (facing < 0.45) return;
-      const value = Math.hypot(seat.x - me.x, seat.z - me.z) + (1 - facing) * 0.7;
-      if (value < score) [best, score] = [s, value];
-    }));
-    if (best < 0 && queued(w, p)) this.guide = p.plateAt ? 'Washing…' : 'Wash a plate';
-    return best;
+    const found = sitHint(w, p, me, session.world.players);
+    this.guide = found.guide;
+    return found.seat;
   }
   /** Escape, Android Back and the lobby button all leave the frontmost screen. */
   back(): void { this.key('Escape'); }

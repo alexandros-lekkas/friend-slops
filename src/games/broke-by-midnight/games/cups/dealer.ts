@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Kit } from '../../party/kit';
 import { moving, pipe } from '../../render/deco';
 import { BRASS } from '../../render/furniture';
+import { HIDEABLE } from '../../render/part';
 
 const skin = 0xe99359, shirt = 0xffe6bf, ink = 0x301916;
 const vertical = new THREE.Vector3(0, 1, 0), direction = new THREE.Vector3();
@@ -56,8 +57,11 @@ function arm(side: number) {
 /** The two visible paths drive the wrists. No knowledge of the ball is needed. */
 export function dealer(root: THREE.Group, x: number, z: number) {
   const body = waistcoat(), head = face(), arms = [arm(-1), arm(1)];
-  root.add(body, head);
-  for (const a of arms) root.add(a.sleeve, a.hand);
+  const figure = new THREE.Group();
+  figure.name = HIDEABLE;
+  figure.add(body, head);
+  for (const a of arms) figure.add(a.sleeve, a.hand);
+  root.add(figure);
   let move = -1;
   return (time: number, since: number, cups: THREE.Mesh[], left: number, right: number, reach: number) => {
     const lean = 0.018 * Math.sin(time * 3);

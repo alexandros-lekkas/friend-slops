@@ -172,12 +172,6 @@ export function rooms(k: Kit): void {
   k.box('wood', DEEP, 13.78, 2.27, 0.22, { y: 4.46, z: -0.1 }, 0);
   for (let i = -2; i <= 2; i++) panel(k, i * 2.56, 4.45, 0.02, 2.32, 1.78, 0x17442e);
   for (let i = -2; i <= 2; i++) k.add('felt', HIDE, new THREE.TorusGeometry(1.38, 0.164, 6, 16, Math.PI), { x: i * 2.57, y: 3.54, z: 0.14, rz: Math.PI, sy: 0.31 });
-  // The brass fan rising behind the salon, directly in line with the front door.
-  k.from(0, SALON.y, -HALF_Z + 0.4);
-  for (let i = -4; i <= 4; i++) {
-    const h = 2.25 - Math.abs(i) * 0.21, tilt = i * Math.PI / 16;
-    k.box('metal', BRASS, 0.079, h, 0.12, { x: Math.sin(tilt) * h / 2, y: 1.26 + Math.cos(tilt) * h / 2, rz: -tilt }, 0);
-  }
   k.from(SHARK.x, 0, SHARK.z);
   for (const x of [-2.27, 2.27]) k.box('metal', BRASS, 0.09, 3.2, 0.06, { x, y: 1.61, z: 0.34 }, 0);
   for (let i = 0; i < 10; i++) k.box('wood', WALNUT, 4.55, 0.057, 0.17, { y: 3.46 - 0.113 * i, z: 0.24, rx: 0.28, rz: 0.014 }, 0);

@@ -11,7 +11,8 @@ import { DAY, standings, type Act, type Event, type World } from '../sim/world';
 import { ground, PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
-import { clearAisle } from './aisle';
+import { clearAisle, freeCamera } from './aisle';
+import { fadeTo, HIDEABLE, inWay, readyFade } from './part';
 import { frameTable } from './framing';
 import * as art from './art';
 import { watch } from '../../../render/watch';
@@ -221,6 +222,11 @@ export class View {
         // Nobody is seen from inside.
         const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < (mine ? 0.6 : 1.05) && Math.abs(this.camera.position.y - y - 1.2) < 1;
         one.human.root.visible = (!mine || this.following) && !inShot && !inside;
+        if (one.human.root.visible && session) {
+          const minePose = session.poses[session.me];
+          readyFade(one.human.root);
+          fadeTo(one.human.root, minePose && inWay(one.human.root.position, this.camera.position, new THREE.Vector3(minePose.x, minePose.y + 1.2, minePose.z), 0.35) ? 0 : 1, dt);
+        }
         one.tag.position.set(pose.x, y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
         one.tag.visible = !mine && !inShot && away > 1.2 && !(p.at === mySeat && PLACES[mySeat]?.kind === 'poker' && w.tables[mySeat].poker?.hands.length);
@@ -259,6 +265,7 @@ export class View {
       const p = guest.position;
       p.y = ground(p.x, p.z);
     }
+    this.makeWay(dt, session?.poses[session.me]);
     this.bits(dt);
     this.camera.updateProjectionMatrix();
     const at = !cast && w && session ? w.players[session.me]?.at : undefined;
@@ -327,6 +334,28 @@ export class View {
 
   private follow = new Follow();
   private following = false;
+  private hideables: THREE.Object3D[] = [];
+
+  /** Plants, lamps, ornaments and people nearer than 60 cm, or between camera and player, fade out and come back softly. */
+  private makeWay(dt: number, me?: { x: number; y: number; z: number }): void {
+    if (!this.hideables.length) this.scene.traverse((obj) => { if (obj.name === HIDEABLE) { readyFade(obj); this.hideables.push(obj); } });
+    const cam = this.camera.position;
+    const player = me ? new THREE.Vector3(me.x, me.y + 1.2, me.z) : cam;
+    for (const obj of this.hideables) {
+      const at = obj.getWorldPosition(new THREE.Vector3());
+      const box = new THREE.Box3().setFromObject(obj);
+      fadeTo(obj, me && inWay(at, cam, player, 0.4, box) ? 0 : 1, dt);
+    }
+    for (const s of this.staff) {
+      readyFade(s.human.root);
+      fadeTo(s.human.root, me && inWay(s.human.root.position, cam, player, 0.35) ? 0 : 1, dt);
+    }
+    for (const guest of this.regulars.root.children) {
+      if (!guest.visible) continue;
+      readyFade(guest);
+      fadeTo(guest, me && inWay(guest.position, cam, player, 0.35) ? 0 : 1, dt);
+    }
+  }
 
   private watch(dt: number, w: World, session: Session<World, Act, Event>, yaw: number, pitch: number): void {
     const p = w.players[session.me], pose = session.poses[session.me];
@@ -338,6 +367,7 @@ export class View {
     const speed = place ? 0 : Math.hypot(pose.vx, pose.vz);
     if (!place && !down && !settings.first) {
       this.follow.update(cam, { x: pose.x, y: pose.y + ground(pose.x, pose.z), z: pose.z, speed }, { yaw, pitch }, dt, clearAisle, !this.following);
+      freeCamera(cam.position, pose);
       this.following = true;
       this.offset.set(0, 0);
       this.lean = this.shake = 0;

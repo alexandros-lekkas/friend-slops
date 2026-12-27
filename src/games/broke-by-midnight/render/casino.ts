@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BRASS, curtain, DEEP, doors, framed, palm, panel, plant, velvet, sconce, sofa, WALNUT } from './fittings';
 import { alley } from './afterhours';
 import { floorPlan, rooms } from './rooms';
+import { part } from './part';
 import * as art from './art';
 
 const TALL = 5.6;
@@ -102,12 +103,12 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
       calm.box('metal', BRASS, 0.5, 0.03, 0.25, { x: at, y: 0.315, z: 0.125 }, 0);
       for (let i = -1; i <= 1; i++) calm.box('metal', BRASS, 0.035, i ? 1.5 : 1.75, 0.02, { x: at + i * 0.075, y: 3.42 - (i ? 0 : 0.06), z: 0.205 }, 0);
       for (const [y, wide] of [[4.24, 0.48], [4.33, 0.54]]) calm.box('metal', BRASS, wide, 0.05, 0.26, { x: at, y, z: 0.13 }, 0);
-      sconce(calm, at, 2.08, 0.2);
+      const c = Math.cos(ry), n = Math.sin(ry);
+      part(root, x + at * c + 0.2 * n, 0, z - at * n + 0.2 * c, (lamp) => sconce(lamp, 0, 2.08, 0), ry);
       for (let f = -3; f <= 3; f++) {
         const h = 0.51 - Math.abs(f) * 0.08;
         calm.box('metal', BRASS, 0.095, h, 0.08, { x: at + f * 0.128, y: 4.86 + h / 2, z: 0.39, rz: -f * 0.12 }, 0);
       }
-      const c = Math.cos(ry), n = Math.sin(ry);
       wash(x + at * c + 0.23 * n, 2.75, z - at * n + 0.23 * c, 3.6, 3.1, 0xffb255, 0.12, ry);
     }
   }
@@ -167,9 +168,9 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   k.on();
   rooms(k);
   alley(k, root);
-  pokerLamp(k, PENDANT);
-  pokerLamp(k, LIARS);
-  pokerLamp(k, { x: CRAPS.x, z: CRAPS.z - 0.4 }, 3.35);
+  part(root, PENDANT.x, 0, PENDANT.z, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }));
+  part(root, LIARS.x, 0, LIARS.z, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }));
+  part(root, CRAPS.x, 0, CRAPS.z - 0.4, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }, 3.35));
 
   // A pair of scrolls holds the watch by its winding loop.
   k.from(WATCH_AT.x, WATCH_AT.y, WATCH_AT.z);
@@ -184,8 +185,16 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   // Sofas, plants, the way in.
   for (const { x, z } of SOFAS) sofa(k.from(x, 0, z, Math.PI));
   PLANTS.forEach(([x, z], i) => {
-    plant(k.from(x, 0, z), i * 1.3);
-    palm(k, i * 1.3, i < 4 ? 2.35 : x < 0 ? 2.02 : 1.56);
+    part(root, x, 0, z, (pot) => {
+      plant(pot, i * 1.3);
+      palm(pot, i * 1.3, i < 4 ? 2.35 : x < 0 ? 2.02 : 1.56);
+    });
+  });
+  part(root, 0, SALON.y, -HALF_Z + 0.4, (fan) => {
+    for (let i = -4; i <= 4; i++) {
+      const h = 2.25 - Math.abs(i) * 0.21, tilt = i * Math.PI / 16;
+      fan.box('metal', BRASS, 0.079, h, 0.12, { x: Math.sin(tilt) * h / 2, y: 1.26 + Math.cos(tilt) * h / 2, rz: -tilt }, 0);
+    }
   });
   velvet(k.from(0, 0, SALON.front + 0.55), 14.15, 5.31, 2.48);
   velvet(k.from(-12.98, 0, -14.52), 5.1, 4.4, 1.04);
