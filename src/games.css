@@ -44,8 +44,6 @@
 #lobby .row { position: relative; }
 #listed { order: -1; }
 /* Everything on the first page is as high as a thumb. */
-.fingers #alone { --h: max(58px, var(--w) * 0.145); }
-.fingers #post #alone .btn { min-height: 48px; }
 
 /* Upright: the games above, everything else below. */
 @media (max-aspect-ratio: 11/10) {

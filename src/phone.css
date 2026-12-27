@@ -12,7 +12,7 @@ html.glass, .glass body { height: 100vh; min-height: var(--picture-height); }
 .fingers #name:focus { font-size: max(16px, 20px * var(--fit, 1)); }
 
 /* The keyboard is up: only the field and its button, above it. */
-.typing #menu > :is(#gear, #hush, #whole, #offer) { visibility: hidden; }
+.typing #menu > :is(#gear, #hush, #whole, #offer, #learn) { visibility: hidden; }
 .typing #join { top: var(--from, 0px); bottom: auto; height: var(--seen, 50vh); padding-block: 6px; justify-content: center; }
 .typing #join .out, .typing #join .post::before { display: none; }
 .typing:has(#name:focus) :is(#home, #lobby) { visibility: hidden; }
@@ -33,7 +33,6 @@ html.glass, .glass body { height: 100vh; min-height: var(--picture-height); }
 /* The narrowest: stick and jump would touch. */
 @media (orientation: portrait) and (max-width: 350px) {
   #thumbs { --u: 0.84px; }
-  .fingers #post #alone .btn { font-size: 14px; }
 }
 /* Empty circles until found. When the parts clear, the boat goes with them. */
 .fingers #goal .missing { border: 2px dashed #e2d6bcc2; border-radius: 50%; background: #13182070; }

@@ -209,6 +209,52 @@ it('whoever hosts exactly one friend is offered a duel, on any address', async (
   expect([offered('Ann'), offered('Ann', 'Ben'), offered('Ann', 'Ben', 'Cleo')]).toEqual([false, true, false]);
 });
 
+it.each(['a chapter', 'Practice'])('%s is asked for in the camp and ends there, in the same room', async (what) => {
+  const chapter = { map: 1, size: 1, seats: () => [] };
+  await press('host'); await press('make');
+  const begin = async () => {
+    await press('learn');
+    if (what === 'a chapter') now.open!(chapter); else { await press('practice'); void roles[0].onclick(); }
+    await soon();
+  };
+  await begin();
+  await built();
+  expect([now.played.length, now.lessons, $('menu').hidden]).toEqual([1, what === 'a chapter' ? 1 : 0, true]);
+  await press('quit');
+  await vi.advanceTimersByTimeAsync(500);
+  await soon();
+  // Nobody else is there, so whoever ran it runs it again.
+  expect([now.rooms.map((r) => [r.code, r.hosting]), up()]).toEqual([[['MAKER', true], ['MAKER', true]], ['menu', 'lobby']]);
+  // Back before it has begun is the same way.
+  now.built.length = 0;
+  await begin();
+  heard.keydown.forEach((f) => f({ key: 'Escape' }));
+  await vi.advanceTimersByTimeAsync(500);
+  await built();
+  if (what === 'a chapter') expect([now.rooms.length, up(), now.played.length]).toEqual([3, ['menu', 'lobby'], 1]);
+});
+
+it('whoever has friends in a room of their own is not taken away from them by a lesson', async () => {
+  await press('host'); await press('make');
+  const [room] = now.rooms;
+  await press('learn');
+  Object.assign(room, { who: [{ name: 'Ann', look: 0 }, { name: 'Ben', look: 1 }] });
+  now.open!({ map: 1, size: 1, seats: () => [] });
+  await soon();
+  expect([now.rooms.length, now.lessons, up()]).toEqual([1, 0, ['menu', 'lobby']]);
+  room.on.members(room.who, false);
+  expect($('learn').hidden).toBe(true);
+  // A guest may: the room goes on without them, and they come back to it.
+  room.hosting = false;
+  room.on.members(room.who, false);
+  expect($('learn').hidden).toBe(false);
+});
+
+it('the start page has nothing of one game alone', () => {
+  const home = page.slice(page.indexOf('id="home"'), page.indexOf('id="games"'));
+  expect(home).not.toMatch(/id="(learn|practice)"/);
+});
+
 it('back while the island of a chapter is built: it does not open over the menu, and the next one does', async () => {
   const chapter = { map: 1, size: 1, seats: () => [] };
   await press('learn');

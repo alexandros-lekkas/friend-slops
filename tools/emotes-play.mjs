@@ -181,7 +181,7 @@ try {
 
   if (!skip.includes('phone')) {
     const p = await open(chrome, 'Ana', 3, '&map=7&seed=1', { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-    await p.tap('#practice'); await p.tap('[data-role=survivor]');
+    await p.evaluate(() => document.querySelector('#practice').click()); await p.tap('[data-role=survivor]');
     await until(p, () => window.game().session?.world.players.length && window.game().view.ready && !window.game().stage.covers, null, 120000);
     await p.evaluate(() => { const { t } = window; const w = t.world(); Object.assign(w, { phase: 'play', killerWait: 0 }); t.sim().killer.stun = 1e5; const o = t.open(12, 12, 4); t.put(w.players[t.g.session.me], o.x, o.z, 0); });
     await p.waitForTimeout(1500);

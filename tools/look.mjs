@@ -26,7 +26,7 @@ const a = await open();
 await a.waitForTimeout(2500);
 await shot(a, '1-menu');
 await a.fill('#name', 'Alex');
-await a.click('#practice');
+await a.evaluate(() => document.querySelector('#practice').click());
 await a.click('[data-role=survivor]');
 await a.waitForTimeout(1500);
 await shot(a, '2-role');

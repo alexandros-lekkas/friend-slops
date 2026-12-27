@@ -90,7 +90,7 @@ async function open(phone, role) {
   await page.goto(`${url}/?test&map=7&seed=3`);
   await page.waitForFunction(() => window.game, null, { timeout: 60000 });
   await wait(900);
-  await page.tap('#practice');
+  await page.evaluate(() => document.querySelector('#practice').click());
   await page.tap(`[data-role=${role}]`);
   await page.waitForFunction(() => window.game().session?.world.phase === 'reveal' && window.game().view.ready, null, { timeout: 90000 });
   await page.evaluate(() => (window.game().session.world.time = 99));

@@ -40,3 +40,23 @@ export function oneName(names: NameBox[], gone: Set<number>): void {
   }
   for (const id of gone) if (!names.some((n) => n.id === id)) gone.delete(id);
 }
+
+/** Rows a name may rise above its head, on the plaza, before it goes. */
+const ROWS = 2;
+/** The nearest keeps its place. Whoever would lie on a name or on something of `front` (buttons, news, what Slop says) rises over it, and goes only when no row is free. `rows` holds where each one hangs, from one picture to the next. */
+export function apart(front: Omit<NameBox, 'id' | 'far'>[], names: NameBox[], rows: Map<number, number>): NameBox[] {
+  const kept: NameBox[] = [];
+  for (const a of [...names].sort((p, q) => p.far - q.far)) {
+    const was = rows.get(a.id) ?? 0;
+    let row = 0;
+    for (; row <= ROWS; row++) {
+      const y = a.y - row * (2 * a.h + 5), air = row < was ? AIR : -1;
+      if (y < a.h || [...front, ...kept].some((b) => a.w + b.w - Math.abs(a.x - b.x) > -air && a.h + b.h - Math.abs(y - b.y) > -air)) continue;
+      kept.push({ ...a, y });
+      break;
+    }
+    rows.set(a.id, row);
+  }
+  for (const id of rows.keys()) if (!names.some((n) => n.id === id)) rows.delete(id);
+  return kept;
+}

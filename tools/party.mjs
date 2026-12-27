@@ -454,7 +454,7 @@ const DO = {
     await until(b.p, () => navigator.serviceWorker.controller, null, 60000);
     await b.context.setOffline(true);
     await b.p.reload({ timeout: 30000 });
-    await b.p.click('#practice'); await b.p.click('[data-role=survivor]');
+    await b.p.evaluate(() => document.querySelector('#practice').click()); await b.p.click('[data-role=survivor]');
     await until(b.p, () => window.game?.().session?.world.time > 1);
     say(true, 'practice works offline after one visit');
     await b.close();

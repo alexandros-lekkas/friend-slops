@@ -1,5 +1,5 @@
 /** The screens around a match: name signs over the live scene, the room, pause and results. */
-import { oneName, type NameBox, type Spot } from './render/onename';
+import { apart, type NameBox, type Spot } from './render/onename';
 import { cleanLook } from './safe';
 import { pictureHeight } from './glass';
 import { mark } from './still';
@@ -126,9 +126,17 @@ function inspectCamper(e: MouseEvent): void {
     }
   });
 }
-/** When two friends line up, keep the nearer name, as in a match. */
-const gone = new Set<number>();
+/** How many rows over the head each name hangs, and how far on its way there it is. */
+const rowsUp = new Map<number, number>();
+const risen = new Map<number, number>();
+/** Buttons, news of the connection and what Slop says go before every name. */
+const inFront = () => [
+  ...controls(),
+  ...[...document.querySelectorAll<HTMLElement>('#lobby #wait:not(:empty), #self, #hop, #knob, #slop:not([hidden])')].filter((e) => e.style.opacity !== '0').map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x + r.width / 2, y: r.bottom, w: r.width, h: r.height })),
+].map(({ x, y, w, h }) => ({ x, y: y - h / 2, w: w / 2, h: h / 2 }));
 export function hangOnPlaza(rows: HTMLElement[], spots: Spot[]): void {
+  // Read these places before moving a name, or the page is laid out twice.
+  const front = rows.length > 1 ? inFront() : [];
   const names: NameBox[] = [];
   rows.forEach((row, id) => {
     const s = spots[id];
@@ -139,10 +147,15 @@ export function hangOnPlaza(rows: HTMLElement[], spots: Spot[]): void {
     if (s.x - w < 4 || s.x + w > innerWidth - 4 || s.y - 2 * h < 0 || s.y > pictureHeight()) return;
     names.push({ id, x: s.x, y: s.y - h, w, h, far: s.y - s.feet });
     row.style.scale = scale.toFixed(2);
-    row.style.translate = `${s.x.toFixed(1)}px ${s.y.toFixed(1)}px`;
   });
-  oneName(names, gone);
-  rows.forEach((row, i) => row.classList.toggle('off', gone.has(i) || !names.some(n => n.id === i)));
+  const hang = new Map(apart(front, names, rowsUp).map((n) => [n.id, n]));
+  for (const { id, x, y, h } of names) {
+    const to = hang.get(id), up = to ? y - to.y : 0, was = risen.get(id) ?? up;
+    const now = Math.abs(up - was) < 0.5 ? up : was + (up - was) * 0.25;
+    risen.set(id, now);
+    rows[id].style.translate = `${x.toFixed(1)}px ${(y + h - now).toFixed(1)}px`;
+  }
+  rows.forEach((row, i) => row.classList.toggle('off', !hang.has(i)));
 }
 /** Hang each sign over its head, inside the screen, never on a button and never one on top of another. */
 export function hangSigns(rows: (HTMLElement | undefined)[], spots: Spot[]): void {

@@ -68,7 +68,7 @@ try {
     const [kind, what] = name.split(':');
     const count = Number(kind.slice(5)) || 3;
     if (['solo', 'lobby', 'menu'].some((k) => kind.startsWith(k))) await page.evaluate(() => { document.getElementById('end').hidden = true; document.getElementById('menu').hidden = false; window.game().stage.show('menu'); });
-    if (kind === 'solo') await page.click('#practice');
+    if (kind === 'solo') await page.evaluate(() => document.querySelector('#practice').click());
     if (kind.startsWith('lobby')) {
       await page.evaluate((n) => {
         document.getElementById('host').click(); document.getElementById('make').click();

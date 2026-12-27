@@ -151,7 +151,7 @@ async function play(role, seed) {
   await page.goto(`${url}/?test&map=${opt('map', '7')}&seed=${seed}`);
   await page.waitForFunction(() => window.game);
   await page.waitForTimeout(1200);
-  await (mobile ? page.tap('#practice') : page.click('#practice'));
+  await page.evaluate(() => document.querySelector('#practice').click());
   await (mobile ? page.tap(`[data-role=${role}]`) : page.click(`[data-role=${role}]`));
   await page.waitForFunction(() => window.game().session?.world.phase === 'reveal' && window.game().view.ready, null, { timeout: 120000 });
   await page.waitForTimeout(500);

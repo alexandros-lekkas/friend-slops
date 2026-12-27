@@ -147,7 +147,8 @@ export class Emoting {
     box.hidden = false;
     // Whole, also when you stand near the edge.
     const room = (ring[0].offsetWidth || 80) * 2.2;
-    this.x = Math.max(room, Math.min(innerWidth - room, x));
+    // On a phone held upright it fills the width, so it stands in the middle.
+    this.x = innerWidth < room * 2.6 ? innerWidth / 2 : Math.max(room, Math.min(innerWidth - room, x));
     this.y = Math.max(room, Math.min(innerHeight - room, y));
     box.style.setProperty('--x', `${this.x}px`);
     box.style.setProperty('--y', `${this.y}px`);

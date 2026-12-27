@@ -125,7 +125,7 @@ const tap = (page, sel) => (phone ? page.tap(sel) : page.click(sel));
 async function start(role) {
   const page = await open();
   await page.waitForTimeout(1200);
-  await tap(page, '#practice');
+  await page.evaluate(() => document.querySelector('#practice').click());
   await tap(page, `[data-role=${role}]`);
   return page;
 }
@@ -149,7 +149,7 @@ for (const name of list) {
     if (name === 'menu' || name === 'solo' || name === 'lobby') {
       const page = await open();
       await page.waitForTimeout(2500);
-      if (name === 'solo') await tap(page, '#practice');
+      if (name === 'solo') await page.evaluate(() => document.querySelector('#practice').click());
       if (name === 'lobby') { await tap(page, '#host'); await tap(page, '#make'); }
       await page.waitForTimeout(900);
       await save(page, name);

@@ -1,8 +1,14 @@
 /* The chapters of How to play: pictures nailed to the dark, as many in a row as fit. */
-#school { right: var(--r); width: auto; gap: 18px; }
-#school .btn { margin-left: 0; }
+#school { right: var(--r); width: auto; align-items: center; gap: 18px; }
+#school .btn { margin: 0; }
 #menu:has(#school:not([hidden]))::after { background: #04070cb8; }
-#chapters { --card: min(360px, (100% - 44px) / 3, 42vh); display: grid; grid-template-columns: repeat(3, var(--card)); gap: 22px; width: calc(100% - 150px); max-height: 100%; overflow-y: auto; padding: 6px; touch-action: pan-y; }
+#menu:has(#school:not([hidden])) > :is(#gear, #hush, #whole, #fresh) { display: none; }
+#school h2 { font: 400 clamp(26px, 3.4vw, 42px) / 1 var(--ui-hand); letter-spacing: 0.02em; text-shadow: var(--ui-cutout); }
+#school:not(:has(.whos)) h2 span + span, #school:has(.whos) :is(h2 span:first-child, #practice, #controls) { display: none; }
+.lessons { display: flex; flex: none; justify-content: center; gap: 14px; }
+.lessons .btn { --h: 60px; font-size: 23px; }
+
+#chapters { --card: min(360px, (100% - 44px) / 3, 42vh); display: grid; grid-template-columns: repeat(3, var(--card)); justify-content: center; gap: 22px; width: 100%; max-height: 100%; overflow-y: auto; padding: 6px; touch-action: pan-y; }
 .chapter { position: relative; }
 .chapter > button { position: relative; display: block; width: 100%; padding: 11px 13px 13px; border: 0 solid transparent; border-image: url(./ui/dark.webp) 34 44 fill / 20px 26px; font: 400 clamp(22px, 2vw, 28px) / 1 var(--ui-hand); color: var(--ui-paper); transition: transform 0.18s ease-out, filter 0.12s; }
 .chapter > button:is(:hover, :focus-visible) { transform: scale(1.03); filter: brightness(1.15); outline: none; }
@@ -17,8 +23,7 @@
 #chapters.whos img { aspect-ratio: 1; background: #22313d; }
 
 @media (max-aspect-ratio: 11/10) {
-  /* Under the two round buttons in the corner. */
-  #school { left: 2px; right: 2px; top: calc(var(--t) + 136px); justify-content: flex-end; }
+  #school { left: 2px; right: 2px; }
   #chapters { width: 100%; justify-content: center; --card: min(50% - 5px, 28vh); grid-template-columns: repeat(2, var(--card)); gap: 14px 10px; }
   #chapters.whos { --card: min(50% - 7px, 28vh); grid-template-columns: repeat(2, var(--card)); }
   .chapter:only-child { grid-column: 1 / -1; }
@@ -32,7 +37,7 @@
 }
 @media (max-height: 520px) {
   #school { gap: 8px; }
-  #chapters { --card: min(32%, 53vh); gap: 10px 12px; width: calc(100% - 126px); }
+  #chapters { --card: min(32%, 53vh); gap: 10px 12px; }
   .chapter > button { padding: 8px 9px 9px; font-size: 19px; }
   .chapter span { padding: 6px 0 0; white-space: nowrap; }
   .chapter img { aspect-ratio: 2.25; }
@@ -60,4 +65,12 @@
 @media (max-height: 520px) {
   .chapter > button { font-size: min(18px, 2.2vw); }
   .chapter i img { transform: scale(1.14); object-position: var(--subject, 50% 65%); }
+}
+@media (max-aspect-ratio: 11/10) {
+  .lessons { flex-wrap: wrap; gap: 6px; }
+  .lessons .btn { --h: 50px; min-width: 0; font-size: 17px; }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 11/10) {
+  #school h2 { font-size: 22px; }
+  .lessons .btn { --h: 48px; font-size: 19px; }
 }

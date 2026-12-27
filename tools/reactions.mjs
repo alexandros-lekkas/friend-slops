@@ -27,7 +27,7 @@ try {
   await page.waitForFunction(() => window.game);
   await page.waitForTimeout(1500);
   const press = (s) => (phone ? page.tap(s) : page.click(s));
-  await press('#practice');
+  await page.evaluate(() => document.querySelector('#practice').click());
   await press('[data-role=survivor]');
   await page.waitForFunction(() => window.game().session?.world.phase === 'play' && document.getElementById('card').hidden, null, { timeout: 120000 });
   await page.evaluate(async (ids) => {
