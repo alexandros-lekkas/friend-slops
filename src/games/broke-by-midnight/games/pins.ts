@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 let eye: THREE.Camera | undefined;
+export function unwatch(): void { eye = undefined; }
 /** Any mesh that is always drawn tells which camera looks at it. */
 export function watch(mesh: THREE.Object3D): void { mesh.onBeforeRender = (_renderer, _scene, camera) => { eye = camera; }; }
 
