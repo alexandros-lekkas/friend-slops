@@ -92,7 +92,8 @@ it('starts without a slow friend, who may still walk in, but never with too few'
   expect(slow.host.ready()).toBe(true);
   slow.s.tick(idleInput());
   slow.host.receive('b', slow.here);
-  expect(slow.s.world.players.map(p => p.name)).toEqual(['A', 'B']);
+  // The bot that had the seat makes room.
+  expect(slow.s.world.players.map(p => p.name)).toEqual(['A', 'B', 'Linda', 'Kevin']);
   slow.host.end();
   // The round can be over before the download is.
   const late = play([1, 8]);
