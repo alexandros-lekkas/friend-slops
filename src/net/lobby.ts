@@ -1404,6 +1404,9 @@ export class Lobby {
   start(totalSeats: number): void {
     // The button is still there while I look whether a friend hosts by now.
     if (!this.hosting) return;
+    // A second press must not throw away the match that has just begun.
+    const going = this.host;
+    if (going) return;
     this.reading = false;
     this.reckon();
     const { picked } = this;
