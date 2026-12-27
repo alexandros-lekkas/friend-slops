@@ -3,7 +3,7 @@ import './settings.css';
 import { nudge } from './padmenu';
 import { busy } from './net/newpage';
 import { LEVEL, PHONE, quality, type Choice } from './render/quality';
-import { DEEDS, RANGE, SECOND, capOf, choose, follow, moveKey, reset, settings, swaying, usable, type Deed } from './settings';
+import { DEEDS, RANGE, SECOND, capOf, choose, follow, hush, moveKey, reset, settings, silent, swaying, usable, type Deed } from './settings';
 import { beside, deeper, icon, range } from './ui';
 import type { Whole } from './whole';
 import raft from './ui/raft.webp';
@@ -29,8 +29,8 @@ export class SettingsBoard {
   private asks?: Deed;
   private from?: Element | null;
   private mics: MediaDeviceInfo[] = [];
-  /** Its wood, fetched before anybody opens it, or slow browsers show the words first. */
-  private wood = [raft, keydark, knob].map((src) => Object.assign(new Image(), { src }));
+  /** Its wood, fetched once a game is on, before anybody opens it, or slow browsers show the words first. The plaza's board is of felt (plaza/felt.css). */
+  private wood?: HTMLImageElement[];
 
   constructor(private touch: boolean, whole: Whole) {
     // A single group fits even when the phone is held sideways.
@@ -67,7 +67,10 @@ export class SettingsBoard {
       ...(PHONE || LEVEL !== 'high' ? [] : [this.toggle('Reactions', () => settings.faces, (on) => choose('faces', on))]),
       this.steady(),
     );
-    hears.append(this.slider('sounds', 'Sounds'), this.slider('music', 'Music'), this.slider('voices', 'Voices'), this.talk(), this.microphone(), this.toggle('Voice and name in clips', () => settings.clips === true, (on) => choose('clips', on)));
+    // In a game this is a button of its own.
+    const all = this.toggle('All sound', () => !silent(), (on) => hush(!on));
+    all.classList.add('all');
+    hears.append(all, this.slider('sounds', 'Sounds'), this.slider('music', 'Music'), this.slider('voices', 'Voices'), this.talk(), this.microphone(), this.toggle('Voice and name in clips', () => settings.clips === true, (on) => choose('clips', on)));
     // An iPhone needs its home screen for that, and gets the guide.
     if (whole.way === 'safari' || whole.way === 'chrome') {
       const row = make('div', 'set', '<span>Full screen</span>');
@@ -92,7 +95,8 @@ export class SettingsBoard {
     this.keys.hidden = true;
     document.body.append(this.box);
     deeper(this.box);
-    for (const w of this.wood) void w.decode().catch(() => undefined);
+    if (globalThis.MutationObserver) new MutationObserver(() => this.ready()).observe(document.body, { attributes: true, attributeFilter: ['data-plaza'] });
+    this.ready();
     for (const b of this.box.querySelectorAll('button')) b.type = 'button';
     beside(this.box, () => { if (!this.asks) this.close(); });
     // Before the game hears of it.
@@ -104,6 +108,12 @@ export class SettingsBoard {
   }
 
   get isOpen(): boolean { return !this.box.hidden; }
+
+  private ready(): void {
+    if (this.wood || document.body.dataset.plaza) return;
+    this.wood = [raft, keydark, knob].map((src) => Object.assign(new Image(), { src }));
+    for (const w of this.wood) void w.decode().catch(() => undefined);
+  }
 
   open(): void {
     this.from = document.activeElement;

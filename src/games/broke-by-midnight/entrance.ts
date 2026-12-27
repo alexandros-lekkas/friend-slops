@@ -22,8 +22,13 @@ import { standings } from './sim/world';
 import { $, button, el, icon } from './ui/dom';
 import { Hud } from './ui/hud';
 import { WORDMARK } from '../../plaza/wordmark';
+import '@fontsource/nunito/latin-800.css';
+import '@fontsource/nunito/latin-900.css';
 import style from './entrance.css?inline';
 import play from './ui/play.html?raw';
+
+// Signs, chips and cards are painted with these letters, and paint does not wait for a font.
+if (globalThis.document?.fonts) await Promise.allSettled(['800', '900'].map((weight) => document.fonts.load(`${weight} 20px Nunito`)));
 
 /** One table at the door. Scenery and controls belong to one visit. */
 export default (app: Library) => new Casino(app);

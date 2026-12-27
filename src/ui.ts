@@ -97,10 +97,10 @@ const PAINTED: Partial<Record<IconName, string>> = { left: '\ue000', right: '\ue
 
 /** A picture as markup. It is as tall as `--icon`, or 1.35 times the letters beside it. */
 export function icon(name: IconName): string {
-  if (PAINTED[name]) return `<i class="ui-icon painted" aria-hidden="true">${PAINTED[name]}</i>`;
+  if (PAINTED[name]) return `<i class="ui-icon painted" data-sign="${name}" aria-hidden="true">${PAINTED[name]}</i>`;
   const thing = name in THINGS;
   const inside = thing ? THINGS[name as ThingName] : SIGNS[name as SignName];
-  return `<svg class="ui-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="${thing ? EDGE : 'currentColor'}" stroke-width="${thing ? 3.6 : 5.4}" stroke-linejoin="round" stroke-linecap="round">${inside}</g></svg>`;
+  return `<svg class="ui-icon"${name === 'gear' ? ' data-sign="gear"' : ''} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="${thing ? EDGE : 'currentColor'}" stroke-width="${thing ? 3.6 : 5.4}" stroke-linejoin="round" stroke-linecap="round">${inside}</g></svg>`;
 }
 
 // --- Parts that need a script ------------------------------------------------------------------------------
