@@ -58,6 +58,12 @@ const LAYOUT = `
   <div id="status"><div id="trick"></div><div id="hearts"></div><div id="bag"></div><div id="pocket"></div><div id="breath"><div id="slow"></div><div id="stamina"><i></i></div></div></div>
   <div id="omens"></div><div id="as" role="status"></div><ul id="mine"></ul>
   <canvas class="shade" hidden></canvas><canvas id="atlas" hidden></canvas>`;
+/** The match's own marks. The plaza comes first: the buttons for thumbs and the signs of who speaks stand there already, and stay on top. */
+export function raise(hud: HTMLElement): void {
+  const before = [...hud.childNodes];
+  hud.innerHTML = LAYOUT;
+  hud.append(...before);
+}
 
 interface Mark extends Vec2 {
   id: string;
@@ -230,7 +236,7 @@ export class Hud {
   private turned = -9;
 
   constructor() {
-    $('hud').innerHTML = LAYOUT;
+    raise($('hud'));
     fetchIcons();
     try {
       this.learned = new Set(JSON.parse(localStorage.getItem('learned') ?? '[]') as string[]);
