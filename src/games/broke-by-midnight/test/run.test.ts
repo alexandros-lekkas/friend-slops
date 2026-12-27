@@ -180,15 +180,15 @@ describe('a stake', () => {
     const g = started(1, 2), w = g.world, s = at('roulette'), [p] = w.players;
     p.cash = 1000;
     goTo(g, 0, s);
-    expect(limit(w)).toBe(LIMITS[0]);
-    g.act(0, { k: 'bet', amt: LIMITS[0] + 1, pick: RED });
+    expect(limit(w)).toBe(LIMITS[w.day - 1]);
+    g.act(0, { k: 'bet', amt: LIMITS[w.day - 1] + 1, pick: RED });
     expect([p.cash, w.tables[s].bets.length]).toEqual([1000, 0]);
-    g.act(0, { k: 'bet', amt: LIMITS[0] - 10, pick: RED });
+    g.act(0, { k: 'bet', amt: LIMITS[w.day - 1] - 10, pick: RED });
     expect(most(w, s, 0)).toBe(10);
     g.act(0, { k: 'bet', amt: 20, pick: BLACK });
-    expect(p.cash).toBe(1000 - LIMITS[0] + 10);
+    expect(p.cash).toBe(1000 - LIMITS[w.day - 1] + 10);
     // What a friend has on the table is no concern of mine.
-    expect(most(w, s, 1)).toBe(LIMITS[0]);
+    expect(most(w, s, 1)).toBe(LIMITS[w.day - 1]);
   });
   it('has no limit in the last minute, and everybody hears it once', () => {
     const g = started(1, 1), w = g.world, s = at('roulette');
