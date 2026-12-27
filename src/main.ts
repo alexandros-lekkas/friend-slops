@@ -1558,7 +1558,7 @@ if (invited.length === 5) {
   }
 } else void comeback.listen();
 // What was pressed before all this was here (index.html). Not when the link has already taken them into the room.
-if (!lobby && !entering) document.getElementById(document.body.dataset.pressed ?? '')?.click();
+if (!lobby && !entering && document.body.dataset.pressed) document.getElementById(document.body.dataset.pressed)?.click();
 // For scripts, and for public/playlog.js to say what was going on.
 Object.assign(window, { game: () => ({ gate: gates.active, casino: gates.active, opening, ready, where: where(), ears: sound.health, doing: loading ? 'loading' : !playing ? 'menu' : finished ? 'results' : 'match', portrait, reactions, studio, idleInput, session, lobby, controls, view, stage, voice, reel, ending, places: PLACES, screens: duelScreens, decor: DECOR, hides: HIDING_SPOTS, locks: LOCKS, cannons: () => CANNONS, boat: BOAT, pier: PIER, land: landHeight, isle: { ROOFS, SPARE, BRIDGES, FALLS, STREAMS, ROADS, SPOTS } }) });
 requestAnimationFrame(draw);

@@ -18,7 +18,6 @@ import { PRONE, SEEN, WIND } from '../render/surface';
 import type { Drawing } from '../render/drawing';
 import { nameAt, type Spot } from '../render/onename';
 import { shades, whole } from '../render/thrift';
-import { warm } from '../render/warm';
 import { Emote } from '../sim/emotes';
 import { Toys } from './toys';
 import { X, Z } from './day';
@@ -107,7 +106,6 @@ export class Plaza {
     this.move(0.016, 0);
     this.look(0.016, true);
     this.light(0);
-    await warm(renderer, this.scene, this.camera, post?.scene);
   }
 
   /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
@@ -228,6 +226,11 @@ export class Plaza {
     return b?.actor.key;
   }
 
+  /** Where I stand, for the others and for scripts. */
+  get at(): { x: number; z: number; room: number } | undefined {
+    const b = this.bodies[this.me];
+    return b && { x: b.x, z: b.z, room: b.room };
+  }
   /** The gate I have gone through, and who else is in there. */
   get inside(): Gate | undefined {
     return this.title ? undefined : GATES[(this.bodies[this.me]?.room ?? 0) - 1];

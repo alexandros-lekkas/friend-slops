@@ -1,6 +1,6 @@
 /** Movement relative to the camera. Each scene keeps its own keys and angles. */
 import { settings } from './settings';
-import { clamp } from './sim/exact';
+import { clamp, cos, sin } from './sim/exact';
 
 const REST = { x: 0, y: 0, run: false };
 const bend = (x: number, y: number) => {
@@ -55,7 +55,7 @@ export class Steering {
     side = side + stick.x + this.padWalk.x;
     const size = Math.max(1, Math.hypot(ahead, side));
     if (follow) this.yaw -= (side / size) * follow;
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    const s = sin(this.yaw), c = cos(this.yaw);
     return {
       mx: (s * ahead - c * side) / size, mz: (c * ahead + s * side) / size,
       jump: this.down.has('Space') || this.down.has('PadA') || this.down.has('Jump'),

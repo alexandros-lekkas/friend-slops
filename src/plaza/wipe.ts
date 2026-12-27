@@ -2,6 +2,7 @@
 const SHUT = 340;
 /** Opens by itself after this long, whatever has gone wrong behind it. */
 const LONGEST = 9000;
+const shutIn = () => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SHUT);
 
 export class Wipe {
   private el = Object.assign(document.createElement('div'), { id: 'wipe', hidden: true });
@@ -23,7 +24,7 @@ export class Wipe {
       this.shut = true;
       then();
       this.late = window.setTimeout(() => this.open(), LONGEST);
-    }, SHUT);
+    }, shutIn());
   }
   /** What is behind it is drawn. */
   open(): void {
@@ -31,6 +32,6 @@ export class Wipe {
     this.shut = false;
     clearTimeout(this.late);
     this.el.className = '';
-    setTimeout(() => { if (!this.shut) this.el.hidden = true; }, SHUT + 60);
+    setTimeout(() => { if (!this.shut) this.el.hidden = true; }, shutIn() + 60);
   }
 }
