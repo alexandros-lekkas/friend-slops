@@ -28,7 +28,7 @@ it('going back asks the game first, also after only keys', () => {
   vi.stubGlobal('location', { href: 'http://x/#ABCDE', pathname: '/', search: '' });
   vi.stubGlobal('addEventListener', (what: string, f: (e: any) => void) => (on[what] = f));
   let more = true;
-  mindBack(() => more);
+  mindBack(() => more, () => '/#LATER');
   on.keydown({ key: 'Alt', altKey: true });
   expect(pushed).toEqual([]);
   on.keydown({ key: 'Enter' });
@@ -36,7 +36,7 @@ it('going back asks the game first, also after only keys', () => {
   expect(pushed).toEqual(['http://x/#ABCDE']);
   on.popstate({ state: { under: true } });
   expect(history.back).not.toHaveBeenCalled();
-  expect(pushed).toHaveLength(2);
+  expect(pushed[1]).toBe('/#LATER');
   more = false;
   on.popstate({ state: { under: true } });
   expect(history.back).toHaveBeenCalledOnce();

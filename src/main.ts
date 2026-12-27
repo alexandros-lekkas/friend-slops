@@ -1668,11 +1668,11 @@ mindBack(() => {
   else if (playing && !finished) {
     controls.unlock();
     // In the opening a mouse may not be locked yet, and then nobody hears of it.
-    if (!controls.active) $('pause').hidden = ready.open;
+    if (!document.pointerLockElement) $('pause').hidden = ready.open;
   } else if (!$('menu').hidden && ((seeking && !$('lobby').hidden) || ($('home').hidden && $('lobby').hidden))) back();
   else return playing || !!lobby;
   return true;
-});
+}, () => location.pathname + location.search + (lobby ? `#${lobby.code}` : ''));
 // An installed app that is open already gets a friend's link as a new end of its address.
 addEventListener('hashchange', () => {
   const code = cleanCode(location.hash);
