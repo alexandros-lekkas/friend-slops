@@ -122,7 +122,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     hide(pose, eye) { return Math.abs(pose.x - eye.x) < 1.35; },
     camera({ x, z, eye, box }) {
       eye.set(x + (eye.x - x) * 0.2, 2, z + 3.6);
-      box(x, 2.16, z, 2.96, 3.38, 0.16);
+      box(x, 2.16, z, 2.94, 3.15, 0.16);
     },
     frame(w) {
       const t = w.tables[ids[0]];

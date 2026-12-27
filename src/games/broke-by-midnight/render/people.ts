@@ -136,8 +136,12 @@ export class Human {
     this.motion.update(dt, this.root, now);
     this.root.rotation.y = this.motion.heading;
     if (!this.face) return;
-    this.prop.frame(this.root, this.rig, now.down > 0 ? undefined : now.hold, now.now, this.s.own, this.motion.chip);
+    this.prop.frame(this.root, this.rig, now.down > 0 ? undefined : now.hold, now.now, this.s.own, this.motion);
     this.puff?.rise(now.now, this.body.outfit.build!.head);
+    if (now.at === 'poker') {
+      this.gazes = !!now.look;
+      if (now.look) this.gaze.copy(now.look);
+    }
     this.look(dt, now.now);
   }
 

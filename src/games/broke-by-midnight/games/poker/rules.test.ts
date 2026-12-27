@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { at, dice, goTo, run, started } from '../../test/helpers';
 import { decide } from '../../sim/bluff';
 import type { Game } from '../../sim/game';
-import { HANDS, kind, strength, bestFive, title } from '../../sim/hands';
+import { HANDS, kind, strength, bestFive, grouped, title } from '../../sim/hands';
 import { whereabouts } from '../../sim/regulars';
 import { GUESTS, worth, type Hand, type Poker, type World } from '../../sim/world';
 import { smallBlind, canRaise, holding, live, pot, share } from './rules';
@@ -42,8 +42,8 @@ describe('hands', () => {
     expect(say([2, 14, 5, 7, 25])[1]).toBe('King high');
   });
   it('beat each other down to the last card', () => {
-    const order = [[2, 14, 5, 7, 25], [2, 14, 5, 7, 26], [2, 15, 5, 7, 22], [2, 15, 5, 7, 23], [0, 14, 2, 3, 4], [1, 15, 2 + 13 + 13 - 13 + 13, 3, 4 + 13]];
-    const n = order.slice(0, 5).map(strength);
+    const order = [[2, 14, 5, 7, 25], [2, 14, 5, 7, 26], [2, 15, 5, 7, 22], [2, 15, 5, 7, 23], [0, 14, 2, 3, 4]];
+    const n = order.map(strength);
     expect([...n].sort((a, b) => a - b)).toEqual(n);
     // The wheel is the lowest straight.
     expect(strength([1, 15, 3, 4, 5])).toBeGreaterThan(strength([0, 14, 2, 3, 4]));
@@ -53,6 +53,7 @@ describe('hands', () => {
     expect(title(bestFive([0, 9, 10, 11, 12, 13, 14]))).toBe('Royal flush');
     expect(strength(bestFive([0, 13, 26, 12, 25, 38, 4]))).toBe(strength([0, 13, 26, 12, 25]));
     expect(title(bestFive([0, 14, 2, 3, 4, 17, 26]))).toBe('Straight');
+    expect(grouped([9, 22, 12, 25, 35])).toEqual([9, 22, 35, 12, 25]);
     expect(title([9, 22])).toBe('Pair of Tens');
     expect(title([11, 7])).toBe('Queen high');
   });
@@ -68,6 +69,9 @@ describe('Texas Hold’em', () => {
     g.act(button.p, { k: 'call' });
     expect(turn(g)).toBe(big);
     g.act(big.p, { k: 'call' });
+    expect(big.last).toBe('check');
+    expect(button.last).toBe('call');
+    expect(big.did).toBeUndefined();
     for (const n of [3, 4, 5]) {
       until(g, () => K(g).turn >= 0);
       expect(turn(g)).toBe(big);
@@ -125,6 +129,29 @@ describe('Texas Hold’em', () => {
     until(g, () => K(g).round === 5);
     expect(K(g).board).toHaveLength(5);
     expect(all(g.world)).toBe(before);
+  });
+  it('runs out the board without asking for an unmatched bet when the big blind is short', () => {
+    const g = started(71, 2);
+    g.world.regulars = [];
+    for (const id of [0, 1]) { goTo(g, id, S); g.act(id, { k: 'again' }); }
+    g.world.players[1].cash = 3;
+    until(g, () => K(g).round === 5, 7);
+    expect(K(g).board).toHaveLength(5);
+    expect(K(g).hands.map((h) => h.all)).toEqual([3, 5]);
+  });
+  it('keeps an all-in locked if a payout arrives from another table', () => {
+    const g = friends(3), [a, b, c] = K(g).hands;
+    g.world.players[c.p].cash = 10;
+    g.act(c.p, { k: 'call' });
+    g.world.players[c.p].cash += 25;
+    g.act(c.p, { k: 'leave' });
+    g.act(a.p, { k: 'call' });
+    g.act(b.p, { k: 'call' });
+    until(g, () => K(g).turn >= 0);
+    expect(c.out).toBeFalsy();
+    g.act(a.p, { k: 'call' });
+    g.act(b.p, { k: 'call' });
+    expect(K(g).round).toBe(3);
   });
   it('deals reproducible, distinct cards to two through eight friends and settles before the deadline', () => {
     for (let n = 2; n <= 8; n++) {

@@ -7,11 +7,11 @@ import { beat, C, step, swell } from './row';
 
 const { PI, sin } = Math;
 
-export type Act = 'shove' | 'throw' | 'roll' | 'bet' | 'cheer' | 'win' | 'sulk' | 'shrug' | 'clap' | 'hit';
+export type Act = 'shove' | 'throw' | 'roll' | 'bet' | 'cheer' | 'win' | 'sulk' | 'shrug' | 'clap' | 'hit' | 'check' | 'allin' | 'fold' | 'show' | 'rake' | 'lose';
 export interface Doing { t: number; seated: boolean; lead: number; own: number; /** Hands have something to lie on. */ table?: Rest; manner: Manner }
 
 /** Seconds each of them takes. */
-export const LASTS: Record<Act, number> = { shove: 0.62, throw: 0.85, roll: 0.95, bet: 0.85, cheer: 1.6, win: 2.8, sulk: 2.85, shrug: 1.15, clap: 2.25, hit: 0.5 };
+export const LASTS: Record<Act, number> = { shove: 0.62, throw: 0.85, roll: 0.95, bet: 0.85, cheer: 1.6, win: 2.8, sulk: 2.85, shrug: 1.15, clap: 2.25, hit: 0.5, check: 0.66, allin: 1.16, fold: 0.78, show: 0.85, rake: 1.68, lose: 2.1 };
 
 /** Seconds, then hips ahead and pitch, chest pitch and yaw, and the wrist: out, up from the neck, ahead. For the right hand. */
 const THROW = [
@@ -42,6 +42,16 @@ export function stance(act: Act | undefined, d: Doing, stand: number[], size: nu
   stand[d.lead] = -0.1 * size;
 }
 
+// The left hand owns the hole cards. First lift the wrist, then turn the pair onto
+// the felt, or flick them away face down. The table takes over at 0.4 seconds.
+function layDown(b: Posing, { t, table }: Doing, show: boolean): void {
+  if (!table) return;
+  const k = swell(t, 0, 0.13, 0.41, 0.76), out = step(0.08, show ? 0.39 : 0.26, t);
+  b.add(C.hp, k * 0.09); b.add(C.cp, k * 0.12); b.add(C.cw, -0.17 * k);
+  b.palm(0, 0.155 - out * 0.08, table.high + 0.17 - out * 0.115, 0.26 + 0.235 * out, k, -0.4 + 0.5 * out, 0.44, 1.2 + (show ? 1.45 : -1.05) * out);
+  b.grip(0, 0.74 * (1 - step(0.17, 0.3, t)), k);
+}
+
 export const ACTS: Record<Act, (b: Posing, d: Doing) => void> = {
   // Both palms, and the weight behind them. It has already landed when others see it, so there is no swing back.
   shove(b, { t }) {
@@ -61,6 +71,41 @@ export const ACTS: Record<Act, (b: Posing, d: Doing) => void> = {
     b.grip(d.lead, 1.35, 1 - step(0.42, 0.5, d.t));
   },
   // Chips go out over the edge and stay there.
+  check(b, { t, table }) {
+    if (!table) return;
+    const k = swell(t, 0, 0.1, 0.48, 0.66);
+    const tap = swell(t, 0, 0.11, 0.12, 0.185) + swell(t, 0.22, 0.32, 0.33, 0.4);
+    b.add(C.np, 0.09 * (k - tap));
+    b.palm(1, -0.17, table.high + 0.042 + 0.08 * tap, table.ahead + 0.036, k, 0.22 - 0.5 * tap, 0.22, 0.45);
+    b.grip(1, 0.91, k);
+  },
+  fold: (b, d) => layDown(b, d, false),
+  show: (b, d) => layDown(b, d, true),
+  allin(b, { t, table }) {
+    if (!table) return;
+    const load = swell(t, 0, 0.19, 0.23, 0.42), shove = swell(t, 0.21, 0.49, 0.66, 1.16);
+    b.add(C.hp, 0.24 * shove - 0.09 * load); b.add(C.cp, 0.21 * shove);
+    b.add(C.cw, 0.24 * shove - 0.19 * load); b.add(C.np, -0.15 * shove);
+    b.palm(1, -0.29, table.high + 0.105, 0.28, load, 0, 0.62, 1.4);
+    b.palm(1, -0.058, table.high + 0.074, table.ahead + 0.22, shove, 0.08, 0.7, 1.44);
+    b.grip(1, 0.12, shove); b.elbow(1, 1.75, load);
+  },
+  rake(b, { t, table }) {
+    if (!table) return;
+    const k = swell(t, 0.08, 0.48, 1.05, 1.61), pull = step(0.58, 1.06, t);
+    b.add(C.hp, k * (0.32 - 0.43 * pull)); b.add(C.cp, 0.25 * k * (1 - pull));
+    b.add(C.np, k * (0.08 - 0.23 * pull));
+    for (const i of [0, 1]) {
+      const cup = step(0.36, 0.68, t);
+      b.palm(i, (i ? -1 : 1) * (0.31 - 0.2 * cup), table.high + 0.08, table.ahead + 0.205 - 0.255 * pull, k, 0.21, 0.34 + 0.74 * cup, 1.18);
+      b.grip(i, 0.68 * cup, k); b.elbow(i, 1.46, k);
+    }
+  },
+  lose(b, { t }) {
+    const sink = swell(t, 0.04, 0.48, 1.35, 2.1);
+    b.add(C.hz, -0.085 * sink); b.add(C.hy, -0.049 * sink); b.add(C.hp, -0.21 * sink);
+    b.add(C.cp, 0.1 * sink); b.add(C.np, 0.31 * sink); b.add(C.nr, 0.16 * sink);
+  },
   bet(b, { t, lead, seated, table }) {
     // Gathered in, pushed out with the shoulder behind it, let go, and back a little too far.
     const { size, w } = b, side = lead ? -1 : 1, load = swell(t, 0, 0.12, 0.14, 0.26), k = swell(t, 0.12, 0.3, 0.44, 0.85);

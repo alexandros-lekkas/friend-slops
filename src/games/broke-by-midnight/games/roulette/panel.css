@@ -45,11 +45,9 @@
   #panel .deck .main { width: 105px; padding: 4px; }
   #panel[data-kind=roulette] .deck .prompt { font-size: 14px; }
 }
-#panel[data-kind=roulette] .deck .prompt { filter: none; color: #ffe3a2; background: none; border: 0; box-shadow: none; font-size: 16px; }
-#panel[data-kind=roulette] .deck .left { flex: 1; }
-#panel[data-kind=roulette] .deck .mid { justify-content: center; }
-@media (max-width: 375px) {
-  .deck { grid-template-columns: 1fr 105px; }
-  #panel .deck .main { width: 105px; padding: 4px; }
-  #panel[data-kind=roulette] .deck .prompt { font-size: 14px; }
+#panel[data-kind=roulette]:has(.mine-now) { width: min(390px, calc(100vw - 16px)); }
+#panel[data-kind=roulette] .deck:has(.mine-now) { display: flex; min-height: 36px; height: auto; }
+#panel .deck .mine-now { justify-content: center; min-height: 36px; }
+@media (max-height: 520px) and (orientation: landscape) {
+  #panel[data-kind=roulette]:has(.mine-now) { width: var(--side); }
 }

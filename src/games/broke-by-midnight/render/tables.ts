@@ -17,6 +17,7 @@ import { fine } from './fittings';
 
 export interface Scene {
   camera: CameraSetup;
+  held?(canvas: HTMLElement, wardrobe: import('../../../render/bodies').Wardrobe): import('../games/roundtable').Held;
   /** A counter display at arm's length, visible only from this seat. */
   counter?(w: World, camera: THREE.PerspectiveCamera): THREE.Group | undefined;
   still?(floor: Floor): void;
@@ -154,16 +155,18 @@ export class Tables {
   }
   private e = new THREE.Euler(0, 0, 0, 'YXZ');
   /** `up` lifts its far edge, and half a turn puts it on its face. `bend` is how far both short ends curl up, in metres. */
-  card(c: number, x: number, y: number, z: number, turn: number, up = 0, bend = 0): void {
+  card(c: number, x: number, y: number, z: number, turn: number, up = 0, bend = 0, scale = 1): void {
     if (this.deckN >= CARDS) return;
     this.cell.setXYZ(this.deckN, c % 13, 4 - Math.floor(c / 13), bend);
-    this.deck.setMatrixAt(this.deckN++, this.m.makeRotationFromEuler(this.e.set(up, turn, 0)).setPosition(x, y, z));
+    this.m.makeRotationFromEuler(this.e.set(up, turn, 0)).setPosition(x, y, z);
+    if (scale !== 1) this.m.scale(this.axis.setScalar(scale));
+    this.deck.setMatrixAt(this.deckN++, this.m);
   }
 
   /** A card turns over where it lies, `s` from 0 (its back up) to 1 (its face up): it curls, leaves the cloth and slaps down. */
-  flip(c: number, x: number, y: number, z: number, turn: number, s: number): void {
+  flip(c: number, x: number, y: number, z: number, turn: number, s: number, scale = 1): void {
     const u = s * s * (3 - 2 * s), lift = Math.sin(u * Math.PI);
-    this.card(u < 0.5 ? 52 : c, x, y + lift * 0.15, z, turn, (u < 0.5 ? u : u - 1) * Math.PI, (u < 0.5 ? 1 : -1) * lift * 0.05);
+    this.card(u < 0.5 ? 52 : c, x, y + lift * 0.15, z, turn, (u < 0.5 ? u : u - 1) * Math.PI, (u < 0.5 ? 1 : -1) * lift * 0.05, scale);
   }
 
   /** Cards stay where they were dealt when somebody gets up. */
