@@ -53,7 +53,7 @@ describe('everything that can be chosen', () => {
     const known = [...KEYS, ...STAYS];
     let seen = 0;
     for (const { f, text } of files) for (const [, open, word] of text.matchAll(/localStorage\.setItem\(\s*(['"`]?)([\w-]+)/g)) {
-      const name = open ? word : word === 'PERSON' ? PERSON : new RegExp(`const ${word} = '([^']+)'`).exec(text)?.[1] ?? (word === 'key' ? 'told-' : word);
+      const name = open ? word : new RegExp(`const ${word} = '([^']+)'`).exec(text)?.[1] ?? (word === 'key' ? 'told-' : word);
       expect(known, `${f} keeps "${name}": put it into KEYS or STAYS in carry.ts`).toContain(name);
       seen++;
     }

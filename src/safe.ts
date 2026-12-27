@@ -30,6 +30,9 @@ export const cleanLook = (value: unknown): number => {
 
 /** The old page must be able to read its own choice after a rollback. */
 export const PERSON = 'friend-slops person';
+export function savePerson(look: number): void {
+  localStorage.setItem(PERSON, String(look));
+}
 export function savedPerson(store: Pick<Storage, 'getItem' | 'setItem'>, fromTotem: boolean): number | null {
   const chosen = store.getItem(PERSON);
   if (chosen !== null) return cleanLook(chosen);
