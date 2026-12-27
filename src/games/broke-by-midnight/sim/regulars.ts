@@ -35,6 +35,8 @@ export const STROLL = 1.5;
 const HURRY = 4.1;
 /** So many sit at the poker table as soon as one player does. */
 export const TABLE = 4;
+/** House guests kept at poker while the evening runs, so a player who sits is not alone. */
+export const COMPANY = 3;
 const DOOR = { x: 0, z: 10.1 };
 const WAITING = [[-3.1, 6.48], [5.47, 7.3], [11.6, 2.5], [-8.45, 10.1], [6.8, 8.84]];
 /** Spots to stand and look: at the tank, by the sofas, between the tables. */
@@ -173,19 +175,22 @@ function walk(w: World, r: Regular, to: { x: number; z: number }, at: number, se
 const plays = (w: World, r: Regular) => Boolean(w.tables[POKER]?.poker?.hands.some((h) => h.p === -1 - r.look && !h.out));
 /** Money for a few hands. */
 const flush = (w: World, r: Regular) => r.cash >= LIMITS[Math.max(1, Math.min(w.day, LIMITS.length)) - 1] / 4;
-/** Guests come to the poker table for a player who sits there, stay as long as they are needed, and never take the last stool. */
+/** Guests keep the poker table while the evening runs, come for a player who sits, leave a stool for every person, and never take the last one. */
 function poker(w: World): void {
   const ours = w.players.filter((p) => p.here && p.at === POKER).length, bets = w.phase === 'day' || w.phase === 'lobby';
+  const open = bets && w.regulars!.some((r) => mayPlay(w, r, PLACES[POKER]));
   // One comes even to a full table when my friends only watch.
   const alone = w.tables[POKER].poker?.in.length === 1 ? 1 : 0;
-  const there = w.regulars!.filter((r) => r.at === POKER), wish = ours && bets ? Math.max(alone, TABLE - ours) : 0;
+  const room = Math.max(0, PLACES[POKER].seats.length - players(w).length);
+  const company = Math.max(2, ours ? Math.max(alone, TABLE - ours) : COMPANY);
+  const there = w.regulars!.filter((r) => r.at === POKER), wish = open ? Math.min(room, company) : 0;
   let more = wish - there.filter((r) => flush(w, r)).length;
   // Whoever is too many or has nothing left finishes the hand and goes for a drink.
-  for (const r of there) if (!plays(w, r) && (sits(w, POKER, r.seat) || (ours && (more < 0 || !flush(w, r))) || (!ours && r.until > w.clock + 60))) {
+  for (const r of there) if (!plays(w, r) && (sits(w, POKER, r.seat) || more < 0 || !flush(w, r) || !open)) {
     if (flush(w, r)) more++;
     r.turns++;
     if (!drink(w, r)) stand(w, r);
-  } else if (ours) r.until = w.clock + 90;
+  } else r.until = w.clock + 90;
   const { x, z } = PLACES[POKER], far = (r: Regular) => { const q = whereabouts(r, w.clock); return Math.hypot(q.x - x, q.z - z); };
   for (const r of w.regulars!.filter((q) => mayPlay(w, q, PLACES[POKER]) && q.at !== POKER && w.clock >= q.down && flush(w, q)).sort((a, b) => far(a) - far(b))) {
     if (more <= 0) break;
@@ -251,7 +256,7 @@ export function regulars(g: Game): void {
   for (const r of w.regulars) {
     if (r.out) continue;
     if (r.at >= 0 && !mayPlay(w, r, PLACES[r.at])) stand(w, r);
-    if (w.clock < r.down || (r.at === POKER && (plays(w, r) || players(w).some((p) => p.at === POKER)))) continue;
+    if (w.clock < r.down || r.at === POKER) continue;
     if (w.clock >= r.until || wanted(w, r)) decide(w, r);
     else if (PLACES[r.at]?.kind === 'slots' && whereabouts(r, w.clock).there) spin(g, r);
   }
