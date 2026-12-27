@@ -1080,6 +1080,7 @@ function tellList(): void {
   $('listed').querySelector('span')!.textContent = listed ? 'Public' : 'Code only';
   const { name, look } = member();
   const room = mine && listed && !lobby!.shut ? { code: lobby!.code, host: name, look, people: Math.max(1, lobby!.who.length), most: MAX_PLAYERS, playing: gatePlaying() || raising || loading || (playing && !finished) } : undefined;
+  if (room) lobby!.strangers = true;
   if (mine) sessionStorage.setItem('listed', listed ? lobby!.code : '');
   const says = room ? JSON.stringify(room) : '';
   if (says === shown) return;

@@ -12,7 +12,7 @@ Open the local address with `/?test`, host a room and walk to your new gate. The
 
 Edit `src/games/ribbon-race/`:
 
-- `rules.ts` decides movement, bots, victory and what guests may see. It has no browser code. The host runs `step` 60 times a second. Put hidden state behind `visible`, and use `mend` to settle it when another guest takes over as host.
+- `rules.ts` decides movement, bots, victory and what guests may see. It has no browser code. The host runs `step` 60 times a second. Put hidden state behind `visible`. Events go to everybody, so never put a secret in one. Use `mend` to settle it when another guest takes over as host.
 - `gate.ts` builds the small model everybody sees on the plaza. Its feet are at the origin and the front points toward +z.
 - `entrance.ts` sets the title, results, colours and scene. Shared `game()` supplies the room, people, walking, camera, light, touch, voice and way back. Keep the starter's `scene()` and change it piece by piece.
 
