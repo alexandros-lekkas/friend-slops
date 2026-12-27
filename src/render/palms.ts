@@ -202,7 +202,7 @@ export function sleeve(body: Body, side: number): THREE.BufferGeometry {
       p.x *= fit;
       p.z *= fit;
     }
-    xyz.push(p.x, p.y - (fur ? 0.058 : 0), p.z);
+    xyz.push(p.x, p.y - (fur ? 0.067 : 0), p.z);
     p.fromBufferAttribute(normal, i).applyQuaternion(rotate);
     normals.push(p.x, p.y, p.z);
     colors.push(color.getX(i), color.getY(i), color.getZ(i), color.getW(i));
