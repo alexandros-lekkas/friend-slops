@@ -224,7 +224,7 @@ export function hush(on: boolean): void {
   choose('music', on ? 0 : settings.back[1]);
 }
 
-if (typeof document !== 'undefined') {
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   document.addEventListener('visibilitychange', () => { if (later) save(); });
   if (typeof addEventListener === 'function') addEventListener('pagehide', () => { if (later) save(); });
 }

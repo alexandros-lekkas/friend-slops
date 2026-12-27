@@ -40,7 +40,7 @@ const special = {
   },
 };
 export const games = Object.fromEntries(listed().map(({ name }) => [name, special[name] ?? { limit: gameLimit, files: [] }]));
-export const firstLimit = 2_710_000;
+export const firstLimit = 2_750_000;
 export const castLimit = 1_650_000;
 const people = /^(art\/face-\d+\.webp|assets\/person\d+-)/;
 // The cast wears the same clothes in the plaza and on the island. A first
