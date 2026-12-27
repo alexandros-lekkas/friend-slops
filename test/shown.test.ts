@@ -128,7 +128,7 @@ it('the field of view shows only while the board is open', () => {
 const post = { scene: {}, compile: () => Promise.resolve(), build() {} };
 const viewOf = () => {
   const resize = vi.fn();
-  const view = Object.assign(Object.create(View.prototype) as Loose, { renderer: {}, post, passes: post, fit: { post }, effects: { dots: { warm: () => Promise.resolve(), fades() {} } }, resize });
+  const view = Object.assign(Object.create(Drawing.prototype) as Loose, { renderer: {}, post, passes: post, fit: { post }, effects: { dots: { warm: () => Promise.resolve(), fades() {} } }, resize });
   const scene = {};
   return { view, resize, picture: (ahead = false) => (view.redress as (...o: unknown[]) => void)(scene, {}, ahead) };
 };
@@ -205,8 +205,9 @@ it('in a real match nobody clears the mist by a click: it comes with the next ma
   expect(view.post).toBe(post);
   expect(resize).not.toHaveBeenCalled();
   // The next one begins with what was chosen.
-  view.buildLand = () => Promise.resolve(false);
-  await (view.begin as (...o: unknown[]) => Promise<void>)({}, 0);
+  const game = Object.assign(Object.create(View.prototype) as Loose, { drawing: view, scene: view.scene });
+  game.buildLand = () => Promise.resolve(false);
+  await (game.begin as (...o: unknown[]) => Promise<void>)({}, 0);
   expect(view.post).toBeUndefined();
   // How to play is a lesson, played alone: there it shows with the next picture.
   view.hunted = false;
@@ -218,7 +219,7 @@ it('in a real match nobody clears the mist by a click: it comes with the next ma
 
 it('main.ts tells a real match from How to play', async () => {
   const { default: main } = await import('../src/main.ts?raw');
-  expect(main).toContain('view.hunted = !!session && !session.world.lesson;');
+  expect(main).toContain('display.hunted = !!session && !session.world.lesson;');
 });
 
 it('keeps the live title picture behind the room until the first walking picture', () => {

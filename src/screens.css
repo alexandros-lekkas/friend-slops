@@ -59,7 +59,6 @@ canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #menu { background: var(--ink); isolation: isolate; }
 /* One picture until the live scene has been drawn */
 #scene { position: absolute; inset: 0; z-index: -1; transition: opacity 0.8s; }
-#scene img { width: 100%; height: 100%; object-fit: cover; object-position: 47% 80%; display: block; }
 body[data-stage] :is(#menu, #end, #card) { background: none; }
 body[data-stage] #scene { opacity: 0; }
 #menu::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #04070cd1, #04070c73 24%, transparent 42%); }
@@ -207,7 +206,6 @@ body:has(#pause:not([hidden]), #end:not([hidden]), #card:not([hidden])) #hud { o
   .panel { left: 0; right: 0; width: auto; padding: 0 12px; justify-content: flex-end; align-items: center; gap: clamp(4px, 1.2vh, 10px); text-align: center; }
   .panel > :is(h2, .title, .say, #tiles, #room) { margin-left: 0; }
   #menu::after { background: linear-gradient(0deg, #04070c26, transparent 20%); }
-  #scene img { object-position: 50% 60%; }
   /* The sign lies at your feet here, so its corner would point at nobody. */
   #self label::before { display: none; }
   h1 { position: absolute; top: 1.4vh; left: 50%; width: min(290px, 100vw - 164px, 29vh); margin: 0; transform: translateX(-50%); }
@@ -360,3 +358,14 @@ body[data-stage=lobby]:not([data-plaza]):has(#members li:nth-child(5)) #self:not
 #lobby .wave svg { width: 100%; height: 100%; }
 #members [data-quiet=yes] { opacity: 0; pointer-events: none; }
 #members [data-quiet=yes] * { pointer-events: none; }
+
+/* In the corner of the camp, beside the round ones: Hungry Totem's own way in for whoever is new. */
+#learn { --h: 62px; --wood: url(./ui/b1.webp); --from: 95; --to: 110; --in: 110; --tilt: -0.7deg; position: absolute; top: calc(var(--t) - 2px); right: calc(var(--r) + var(--rounds, 2) * 78px + 6px); font-size: 24px; }
+#menu:has(#whole:not([hidden])) #learn { --rounds: 3; }
+#learn.fresh { color: #ffc36b; }
+@media (max-aspect-ratio: 11/10) {
+  #learn { --h: 56px; right: auto; left: 12px; font-size: 21px; }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 11/10) {
+  #learn { --h: 54px; top: var(--t); right: calc(var(--r) + var(--rounds, 2) * 64px + 6px); font-size: 20px; }
+}

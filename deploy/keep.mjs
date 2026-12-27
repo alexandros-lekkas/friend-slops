@@ -29,7 +29,11 @@ export async function keep(dir, site, get = fetch, now = Date.now(), required = 
     return answer;
   };
   // The live service worker has the list of its version's files.
-  const list = (text) => JSON.parse(/const FILES = (\[.*?\]);/.exec(text)?.[1] ?? '[]');
+  const list = (text) => {
+    const page = JSON.parse(/const FILES = (\[.*?\]);/.exec(text)?.[1] ?? '[]');
+    const packs = JSON.parse(/const PACKS = (\{.*?\});/.exec(text)?.[1] ?? '{}');
+    return page.concat(...Object.values(packs).map((pack) => pack.files));
+  };
   const live = list(await (await ask('/sw.js')).text());
   const entry = live.find((file) => /^\/assets\/index-[\w-]+\.js$/.test(file));
   if (required && !entry) throw new Error('No previous entry script in /sw.js');

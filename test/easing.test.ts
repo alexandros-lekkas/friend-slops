@@ -24,5 +24,5 @@ it.each([['before', true], ['after', false]])('the match begins %s the sounds do
   settled();
   await Promise.resolve();
   sound.ease(true);
-  expect(told).toEqual([['small', { ease: true }]]);
+  expect(told).toEqual([['small plaza', { ease: true }]]);
 });

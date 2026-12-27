@@ -27,7 +27,7 @@ const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 40).rotateX(-Math.PI 
 ground.receiveShadow = true;
 scene.add(moon, sky, lamp, ground);
 const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 100);
-await thingsReady;
+await thingsReady();
 // Always the full shapes: this lens is longer than the game's.
 quality.now.reach = 50;
 

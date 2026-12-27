@@ -18,7 +18,7 @@ const FILES = import.meta.glob<string>('../things/*.bin', { query: '?url', impor
 // --- Loading -------------------------------------------------------------------------------------------------
 
 const made = new Map<string, THREE.BufferGeometry>();
-const waiting: Promise<void>[] = [];
+const waiting = new Map<string, Promise<void>>();
 /** Moving parts of the totem that shapes are fixed to, see tools/things/totem.ts. */
 const [HEAD, MOSS] = [5, 6];
 const IDOLS = new Set(['totem', 'giant', 'idol']);
@@ -30,7 +30,7 @@ function thing(name: string): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.userData.keep = true;
   made.set(name, g);
-  waiting.push(shapes('thing', FILES[`../things/${name}.bin`]).then((m) => {
+  waiting.set(name, shapes('thing', FILES[`../things/${name}.bin`]).then((m) => {
     g.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3));
     g.setAttribute('color', new THREE.BufferAttribute(m.color, 4));
@@ -98,9 +98,12 @@ function takeApart(g: THREE.BufferGeometry): void {
     slim(h);
   });
 }
-for (const path of Object.keys(FILES)) thing(path.split('/').pop()!.replace('.bin', ''));
-/** Matches wait for this, so nothing is ever missing or half there. */
-export const thingsReady = Promise.all(waiting);
+/** Ask only for the props on this set. A match (no names) needs the lot. */
+export async function thingsReady(...names: string[]): Promise<void> {
+  if (!names.length) names = Object.keys(FILES).map((path) => path.split('/').pop()!.replace('.bin', ''));
+  for (const name of names) thing(name);
+  await Promise.all(names.map((name) => waiting.get(name)));
+}
 
 // --- What they are made of -------------------------------------------------------------------------------------
 

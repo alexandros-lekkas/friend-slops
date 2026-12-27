@@ -14,10 +14,13 @@ const $ = (id: string) => document.getElementById(id) as any;
 
 vi.mock('../src/hud', () => ({ $: (id: string) => document.getElementById(id), Hud: class { constructor() { return dumb(); } } }));
 vi.mock('../src/audio', () => ({ Sound: class { constructor() { return dumb(); } } }));
+vi.mock('../src/render/drawing', () => ({ Drawing: class { constructor() { return dumb(); } } }));
+vi.mock('../src/render/things', () => ({ thingsReady: async () => undefined }));
 vi.mock('../src/render/view', () => ({ View: class { constructor() { return dumb({ begin: async (world: unknown) => void now.played.push(world) }); } } }));
 vi.mock('../src/render/stage', () => ({ Stage: class { constructor() { return dumb({ ready: new Promise<void>((done) => ((now as any).drawn = done)) }); } } }));
 vi.mock('../src/render/portrait', () => ({ Portrait: class { constructor() { return dumb({ begin: async () => undefined }); } } }));
-vi.mock('../src/render/person', () => ({ lookKey: () => '' }));
+vi.mock('../src/render/person', () => ({ lookKey: () => '', makeBody: () => undefined }));
+vi.mock('../src/start/photo', () => ({ pose: () => undefined, seen: async () => undefined, stands: () => false }));
 vi.mock('../src/render/motion', () => ({ heard: () => undefined }));
 vi.mock('../src/render/quality', () => ({ PLAIN: false, ULTRA: false, SOFT: /none/, quality: { swap: false, unsure: false, turn() {}, skips: () => false } }));
 vi.mock('../src/render/tools', () => ({ tools: {} }));
@@ -43,7 +46,7 @@ vi.mock('../src/settings-board', () => ({ SettingsBoard: class { constructor() {
 vi.mock('../src/emotes', () => ({ Emoting: class { constructor() { return dumb({ close: () => void (now.wheel = false) }); } } }));
 // The card comes at once and covers whatever is there, as in loading.ts.
 vi.mock('../src/loading', () => ({ Loading: class { constructor() { return dumb({ begin: () => void (document.getElementById('card')!.hidden = false), read: async () => undefined }); } } }));
-vi.mock('../src/net/session', () => ({ HostSession: class { game = { world: { phase: 'play', time: 0 } }; world = { players: [{ role: 'survivor', aim: 0 }], killerLook: 'clown' }; me = 0; mayCallOff = true; crowd = false; kegs() { return this; } nooses() {} soften() {} takeEvents() { return []; } frame() {} end() {} teach() { now.lessons++; return this; } } }));
+vi.mock('../src/net/session', () => ({ GuestSession: class {}, HostSession: class { game = { world: { phase: 'play', time: 0 } }; world = { players: [{ role: 'survivor', aim: 0 }], killerLook: 'clown' }; me = 0; mayCallOff = true; crowd = false; kegs() { return this; } nooses() {} soften() {} takeEvents() { return []; } frame() {} end() {} teach() { now.lessons++; return this; } } }));
 vi.mock('../src/net/lobby', async (real) => ({ ...(await real<object>()), codeReady: Promise.resolve(), newCode: () => 'MAKER', Lobby: class { who = []; me = 0; constructor(readonly code: string, public hosting: boolean, _me: unknown, readonly on: any) { now.rooms.push(this); } close() {} choose() {} prepare() {} change() {} start() {} ahead() { return [1, 1]; } handOver() { return Promise.resolve(false); } } }));
 // An island is there when the test says so.
 vi.mock('../src/sim/island', async (real) => ({ ...(await real<object>()), prepareIsland: () => new Promise<void>((done) => now.built.push(done)) }));

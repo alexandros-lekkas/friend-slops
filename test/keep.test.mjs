@@ -57,6 +57,12 @@ it('goes on without a file it cannot get, and without a list of kept ones', asyn
 it('writes nowhere but among the built files', () => {
   expect(choose(['/assets/../sw.js', '/index.html', '/assets/x/y.js', '/assets/..', '//evil/assets/a.js'], [['/assets/../../a.js', NOW + HOUR]], new Set(), NOW)).toEqual([]);
 });
+it('also keeps a lazy game chunk for a page that has yet to walk to its gate', async () => {
+  const packs = { totem: { version: 'one', files: ['/assets/camp-1.js'] } };
+  const files = { '/sw.js': worker() + '\nconst PACKS = ' + JSON.stringify(packs) + ';', '/assets/camp-1.js': 'camp' };
+  expect(await keep(dir, 'https://x', site(files), NOW)).toBe(1);
+  expect(readFileSync(join(dir, 'assets/camp-1.js'), 'utf8')).toBe('camp');
+});
 
 it('stages both directions from local builds, including lazy chunks absent from sw.js', async () => {
   const { carryBoth } = await import('../deploy/keep.mjs');

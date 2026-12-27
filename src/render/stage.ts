@@ -40,7 +40,9 @@ import { shadeUnder } from './shade';
 import { PLAIN, PRONE, WIND, rimmed } from './surface';
 import { draws, shades, slim, whole } from './thrift';
 import { breathe, warm } from './warm';
+import type { Drawing } from './drawing';
 import type { View } from './view';
+import { FADE, HOLD, gone as photoGone, skip as skipPhoto, stands } from '../start/photo';
 import type { DecorKind } from '../sim/island';
 import type { Friend, Plaza } from '../plaza/plaza';
 
@@ -302,7 +304,7 @@ const HABITS: (Habit | undefined)[] = ['cheer', 'warm', 'talk', 'afraid', 'talk'
 /** The others in the menu, whoever of these is not you: who warms their hands, who sits, who has turned round. */
 const CAST = [5, 1, 3, 4].map(keyOf);
 /** Everything about the opening picture is settled, chance included, so that it is the same as its photograph. */
-const settled = <T>(seed: number, make: () => T): T => dice(seed)(make);
+export const settled = <T>(seed: number, make: () => T): T => dice(seed)(make);
 /** The same chance, for work done in several goes. */
 function dice(seed: number): <T>(make: () => T) => T {
   let n = seed;
@@ -312,8 +314,6 @@ function dice(seed: number): <T>(make: () => T) => T {
     try { return make(); } finally { Math.random = chance; }
   };
 }
-/** tools/still.mjs photographs the first moment. */
-const HOLD = new URLSearchParams(location.search).has('hold');
 /** Seconds the opening picture holds before people start to look about. */
 const HELD = 4;
 /** Where the killer may stand, always half behind something. */
@@ -388,7 +388,8 @@ export class Stage {
   readonly ready: Promise<void>;
   private wake!: () => void;
 
-  constructor(private view: View) {
+  matchView!: View;
+  constructor(private view: Drawing) {
     this.ready = new Promise((done) => (this.wake = done));
     this.stare.renderOrder = 4;
     this.sky.material.uniforms.moon.value = this.high;
@@ -398,16 +399,23 @@ export class Stage {
     addEventListener('pointermove', (e) => {
       this.mouse = { x: e.clientX / innerWidth, y: e.clientY / pictureHeight(), seen: this.clock };
     }, { passive: true });
-    void this.build();
   }
 
   // --- Sets ------------------------------------------------------------------------------------------
 
+  private preparing = false;
+  private seating?: { look: number; name: string }[];
+  prepareCamp(): void {
+    if (this.preparing) return;
+    this.preparing = true;
+    if (this.seating) this.setFriends(this.seating);
+    void this.build();
+  }
+
   private async build(): Promise<void> {
     performance.mark('stage: start');
-    await thingsReady;
-    // What is seen first comes first.
-    await this.found();
+    // Nothing from the island has to arrive for the first walk.
+    await thingsReady('bonfire', 'lantern', 'totem');
     performance.mark('stage: things here');
     const { camp } = this;
     // One thing at a time, with room for the page in between.
@@ -451,10 +459,11 @@ export class Stage {
     }
     await breathe();
     // What nobody will come back for.
-    this.dropped.position.set(-1.15, 0.1, 0.75);
-    this.dropped.rotation.set(0, 0.6, 1.35);
+    const dropped = makeLantern();
+    dropped.position.set(-1.15, 0.1, 0.75);
+    dropped.rotation.set(0, 0.6, 1.35);
     const bag = crowd('suitcase', [['suitcase', -1.9, 0.1, 1, 0.7]]);
-    this.left.add(this.dropped, bag);
+    this.left.add(dropped, bag);
     camp.root.add(this.left);
     this.haunted();
     this.loaded = true;
@@ -520,11 +529,14 @@ export class Stage {
   private founding?: Promise<void>;
   /** For whoever wants to say something to it before it is there. */
   onFound?: (plaza: Plaza) => void;
-  private found(): Promise<void> {
+  /** The plaza could not come. */
+  onLost?: () => void;
+  /** The set behind the totem's gate has been built. */
+  get camped(): boolean { return this.loaded; }
+  found(): Promise<void> {
     return (this.founding ??= (async () => {
-      const { Plaza } = await import('../plaza/plaza');
+      const [{ Plaza }] = await Promise.all([import('../plaza/plaza'), thingsReady('totem')]);
       const plaza = new Plaza(this.view);
-      plaza.ready = () => this.loaded;
       if (this.company) plaza.setFriends(...this.company);
       await plaza.build();
       this.plaza = plaza;
@@ -537,6 +549,7 @@ export class Stage {
       this.onPlaza = false;
       delete document.body.dataset.plaza;
       delete document.body.dataset.inside;
+      this.onLost?.();
       console.error(error);
     }));
   }
@@ -549,23 +562,32 @@ export class Stage {
   }
   /** The room is drawn as the plaza, not as the camp. */
   onPlaza = false;
+  private dawn?: number;
   private walkAbout(plaza: Plaza, dt: number, page: number): boolean {
     const title = this.now === 'menu';
     if (!this.onPlaza || plaza.title !== title) {
       this.onPlaza = true;
+      // Whoever pressed Play at the picture walks in from where it was taken.
+      if (!title && !this.drawn && stands()) {
+        plaza.enter(true);
+        skipPhoto();
+      }
       plaza.enter(title, document.body.dataset.inside !== undefined);
       delete document.body.dataset.inside;
     }
     this.below?.();
     this.below = undefined;
-    this.clock = page;
-    plaza.render(dt, page);
+    // Its first moment is the one in the picture, and stays until that has faded.
+    this.dawn ??= page + (title && stands() ? FADE : 0);
+    this.clock = HOLD ? 0 : max(0, page - this.dawn);
+    plaza.render(dt, this.clock);
     plaza.wipe.open();
     if (this.drawn !== this.now) {
       this.drawn = this.now;
       this.opened = true;
       this.compiled = undefined;
       this.wake();
+      photoGone();
     }
     document.body.dataset.stage = this.now;
     const at = title ? 'home' : 'on';
@@ -575,6 +597,11 @@ export class Stage {
 
   /** Everybody in the room, you first. Whoever is new walks in out of the dark. */
   setFriends(list: { look: number; name: string }[]): void {
+    if (!this.preparing) {
+      this.seating = list;
+      return;
+    }
+    this.seating = undefined;
     const keys = list.slice(0, SEATS.length).map((m) => keyOf(m.look));
     this.friends.slice(keys.length).forEach((a) => a.dispose());
     this.friends = keys.map((key, i) => {
@@ -648,7 +675,7 @@ export class Stage {
     }
     a.update(0.016, this.clock, []);
     await breathe();
-    const { renderer, post } = this.view.tools;
+    const { renderer, post } = this.view;
     await warm(renderer, this.scene, this.camera, post?.scene, here);
     return here();
   }
@@ -759,7 +786,7 @@ export class Stage {
     this.crew.forEach((a) => a.dispose());
     this.crew = [];
     // On the island itself, with the same people. The sets below are for pictures without a match.
-    this.here = this.view.ending(world, me) ? { world, me } : undefined;
+    this.here = this.matchView.ending(world, me) ? { world, me } : undefined;
     [this.taken, this.shotAt] = [false, 0];
     if (this.here) return;
     const away = world.players.filter((p) => p.status === 'escaped').sort((a, b) => +(b.id === me) - +(a.id === me));
@@ -818,7 +845,7 @@ export class Stage {
     this.taken = true;
     const friends = world.players.filter((p, i) => i !== me && !p.bot).map((p) => p.name);
     if (!friends.length) return;
-    const { view } = this;
+    const { matchView: view } = this;
     const at = new THREE.Vector3();
     const people = view.touchables.people.flatMap((p, i) => {
       if (view.finale.boats && !view.finale.spot(i)) return [];
@@ -836,9 +863,9 @@ export class Stage {
   }
   /** The end of a match goes on where it was. finale.ts moves people and camera, the boards come when the picture stands. */
   private goOn(dt: number, time: number): boolean {
-    const { finale } = this.view;
+    const { finale } = this.matchView;
     const { world, me } = this.here!;
-    this.view.render(world, me, { yaw: 0, pitch: 0, first: false }, min(0.1, dt), time);
+    this.matchView.render(world, me, { yaw: 0, pitch: 0, first: false }, min(0.1, dt), time);
     if (document.body.dataset.finale !== finale.beat) document.body.dataset.finale = finale.beat;
     // Whoever skipped everything is still on the way to the last picture.
     if (finale.beat === 'quiet' && finale.t > 7.5 && !this.taken) {
@@ -851,14 +878,13 @@ export class Stage {
   get showing(): Show | undefined { return this.now; }
   /** Somebody waves, or sits down: by place in the room, on the results by number. */
   emote(who: number, emote: number): string | undefined {
-    if (this.now === 'end' && this.here) return void this.view.finale.emote(who, emote);
+    if (this.now === 'end' && this.here) return void this.matchView.finale.emote(who, emote);
     if (this.onPlaza) return this.plaza!.emote(who, emote, this.clock);
     const a = this.now === 'end' ? this.crew.find((b) => b.p.id === who) : this.friends[who];
     a?.act(emote, this.clock);
     return a?.key;
   }
   private riders: { a: Actor; seat: At }[] = [];
-  private dropped = makeLantern();
   private left = new THREE.Group();
   /** A little warmth on the log where somebody could still sit. */
   private free: THREE.Sprite[] = [];
@@ -1030,8 +1056,8 @@ export class Stage {
   private compiled?: boolean;
 
   private async compile(): Promise<void> {
-    const { renderer, post } = this.view.tools;
-    const all = Promise.all([warm(renderer, this.scene, this.camera, post?.scene), post?.compile()]).then(() => (this.now === 'menu' ? this.view.early() : undefined));
+    const { renderer, post } = this.view;
+    const all = Promise.all([warm(renderer, this.scene, this.camera, post?.scene), post?.compile()]).then(() => (this.now === 'menu' ? this.matchView?.early() : undefined));
     await Promise.race([all, new Promise((done) => setTimeout(done, 15000))]);
   }
 
@@ -1057,7 +1083,7 @@ export class Stage {
       if (low) spot.y = spot.feet += 68;
       return [spot];
     }
-    const { view, camera, now } = this;
+    const { matchView: view, camera, now } = this;
     if (now === 'end' && this.here) return view.finale.people.map((p) => nameAt(view.camera, p, p.id, view.finale.tall(p)));
     const taken = (now === 'lobby' ? this.friends : this.who(now)).map(({ p, key }) => nameAt(camera, p, p.id, key in KILLERS ? 2.65 : 1.76));
     return now !== 'lobby' ? taken : [...taken, ...SEATS.slice(taken.length, seats).map(seatOf).map(([x, z]) => nameAt(camera, this.camp.out(x, 0, z), -1, 1))];

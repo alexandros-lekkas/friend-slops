@@ -25,7 +25,6 @@
     <link rel="icon" href="/favicon.svg?v=1" type="image/svg+xml" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1" />
     <link rel="manifest" href="/manifest.webmanifest?v=1" />
-    <link rel="preload" href="/src/ui/stranded.woff2" as="font" type="font/woff2" crossorigin />
     <style>
       /* Sky from the first moment, and behind the page wherever a phone lets it show. */
       html, body { background: #1f7fdc; }
@@ -36,6 +35,34 @@
         }
       }
     </style>
+    <script>
+      // One picture of the title at once, and only one: you as you were last time, cut for this window. src/start/photo.ts has the rest.
+      (function () {
+        var kept, wide = innerWidth > innerHeight, sharp = innerHeight * (window.devicePixelRatio || 1);
+        var shape = !wide ? 'tall' : innerHeight < 480 ? 'plain' : sharp > 760 ? 'wide' : 'half';
+        window.pose = function (n) {
+          var photo = document.getElementById('photo');
+          window.photoAt = '/art/home-' + shape + '-' + n + '.webp';
+          if (photo) photo.src = window.photoAt;
+        };
+        try {
+          kept = localStorage.getItem('friend-slops person');
+          // Nobody yet: one is dealt here (src/twins.ts), unless an older page or the home screen brings its own.
+          if (kept === null && localStorage.getItem('look') === null && document.cookie.indexOf('carried=') < 0) {
+            localStorage.setItem('friend-slops person', kept = String(Math.floor(Math.random() * 10)));
+            localStorage.setItem('dealt', '1');
+          }
+        } catch (e) { kept = null; /* A private window. */ }
+        // A friend's link may lead past the title.
+        if (/^[0-9]$/.test(kept) && location.hash.length !== 6 && location.search.indexOf('resume=') < 0) {
+          window.pose(kept);
+          var ahead = document.createElement('link');
+          ahead.rel = 'preload'; ahead.as = 'image'; ahead.href = window.photoAt;
+          ahead.setAttribute('fetchpriority', 'high');
+          document.head.appendChild(ahead);
+        }
+      })();
+    </script>
     <link rel="stylesheet" href="/src/ui.css" />
     <link rel="stylesheet" href="/src/screens.css" />
   </head>
@@ -45,7 +72,16 @@
     <div id="hud" hidden></div>
 
     <main id="menu" class="screen">
-      <div id="scene" aria-hidden="true"></div>
+      <div id="scene" aria-hidden="true">
+        <img id="photo" alt="" fetchpriority="high" decoding="sync" />
+        <script>
+          (function (photo) {
+            if (!window.photoAt) return photo.remove();
+            photo.addEventListener('error', function () { photo.remove(); });
+            photo.src = window.photoAt;
+          })(document.getElementById('photo'));
+        </script>
+      </div>
       <div class="panel" id="home">
         <h1><span>Friend</span><span>Slops</span></h1>
         <div id="post" class="post">

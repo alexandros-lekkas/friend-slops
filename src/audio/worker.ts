@@ -4,7 +4,7 @@ import { RATE, bright, seeded, thinned, type Wave } from './dsp';
 import { Shelf, pack, unpack, type Kept } from './shelf';
 import { speak } from './voice';
 
-export type Ask = { id: number; text: string; mood: number } | { need: string; soon?: boolean } | { ease: boolean }
+export type Ask = { game: true } | { id: number; text: string; mood: number } | { need: string; soon?: boolean } | { ease: boolean }
 export type Made = { t: 'sound'; name: string; take: number; rate: number; wave: Wave } | { t: 'said'; id: number; wave: Wave; beats: number[]; open: Float32Array<ArrayBuffer> } | { t: 'done' } | { t: 'got'; need: string };
 
 const post = (m: Made) => (self as unknown as Worker).postMessage(m, 'wave' in m ? [m.wave.buffer as ArrayBuffer] : []);
@@ -15,7 +15,10 @@ let ease = false;
 /** A promise that fails tells nobody. Thrown again out here it reaches the page, which starts another worker. */
 const broken = (e: unknown) => { setTimeout(() => { throw e; }); };
 
-self.onmessage =(e: MessageEvent<Ask>) => {
+let enter!: () => void;
+const game = new Promise<void>((done) => (enter = done));
+self.onmessage = (e: MessageEvent<Ask>) => {
+  if ('game' in e.data) return enter();
   if ('ease' in e.data) { ease = e.data.ease; return; }
   if ('need' in e.data) { line(e.data.need, e.data.soon); return; }
   const { wave, beats, open } = speak(e.data.text, seeded(e.data.id * 7919 + e.data.text.length), e.data.mood);
@@ -25,7 +28,7 @@ self.onmessage =(e: MessageEvent<Ask>) => {
 /** A phone gets two takes of each sound, without the top octave its speaker cannot play anyway. */
 const small = self.name.startsWith('small');
 /** Built files carry a fingerprint of their contents in their name. Without one, nobody could tell old sounds from new. */
-const mine = /-[\w-]{8}\.js$/.exec(self.location?.pathname ?? '') ? `${self.location.pathname} ${small ? 'small' : 'all'}` : '';
+const mine = /-[\w-]{8}\.js$/.exec(self.location?.pathname ?? '') ? `${self.location.pathname} ${self.name} ${small ? 'small' : 'all'}` : '';
 /** What is asked for is made one after the other: the totem's line then waits for one sound at most, not for one of everybody's. */
 const wants: string[] = [];
 const begun = new Set<string>();
@@ -83,7 +86,14 @@ const alone = () => new Promise<boolean>((yes) => {
 const BATCH = 24;
 /** Everything, from the last visit if this browser still has it. */
 async function all(): Promise<void> {
-  const list = order(small ? 2 : 99);
+  let list = order(small ? 2 : 99);
+  if (self.name.endsWith('plaza')) {
+    // These waves use the same seeds and recipes. No lock on the shared shelf while waiting at the gate.
+    const here = ([name]: [string, number]) => /^(click$|hover$|chirp-|reed|wood|tine|bass|skin-low$|clap$|seeds$|flute-moan$)/.test(name);
+    await make(list.filter(here));
+    await game;
+    list = list.filter((take) => !here(take));
+  }
   let shelf = mine ? await Shelf.open(mine) : undefined;
   let from = 0;
   if (shelf && (await shelf.full().catch(() => 0)) === list.length) {

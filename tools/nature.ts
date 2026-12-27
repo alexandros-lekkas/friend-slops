@@ -65,7 +65,7 @@ async function nursery(): Promise<void> {
   camera.position.set(Math.sin(a) * num('away', 12), num('up', 2.5), Math.cos(a) * num('away', 12));
   camera.lookAt(0, num('at', 3), 0);
   WIND.value = num('time', 0);
-  await tilesReady;
+  await tilesReady();
   renderer.render(scene, camera);
   renderer.render(scene, camera);
   Object.assign(window, { done: sizes });

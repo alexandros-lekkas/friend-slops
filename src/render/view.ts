@@ -1,4 +1,3 @@
-import { PERSON } from '../safe';
 import { measureHeight, pictureHeight } from '../glass';
 /** Draws the island and everyone on it. */
 import { shining, wear } from './belt';
@@ -37,6 +36,7 @@ import { Call, Nook } from '../sim/nook';
 import { Deal } from '../sim/weight';
 import { thriftyScene } from './still';
 import { speaking } from './motion';
+import { PERSON } from '../safe';
 import { Person, inFront, lookKey, makeBody, moodOf, sculptAhead } from './person';
 import { Pose } from '../sim/move';
 import { nearestTree, perchOf, trunkOf } from '../sim/trees';
@@ -132,7 +132,12 @@ const chainedAt = (world: World, p: Player): Sight | undefined => {
 const NOTHING: Plane[] = [];
 const NEST_WAY = new THREE.Vector3();
 
-export class View extends Drawing {
+export class View {
+  get fit() { return this.drawing.fit; }
+  get renderer() { return this.drawing.renderer; }
+  get post() { return this.drawing.post; }
+  get talkers() { return this.drawing.talkers; }
+  get levels() { return this.drawing.levels; }
   readonly scene = new LitScene(night);
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.06, 150);
   readonly moon = this.scene.moon;
@@ -186,10 +191,6 @@ export class View extends Drawing {
   private relief = 0;
   private loss = 0;
   private talk = 0;
-  /** Seats of the people speaking right now. Voice chat fills it. */
-  readonly talkers = new Set<number>();
-  /** How loud each of them is, by seat. */
-  readonly levels: number[] = [];
   /** For the first night: a lantern nobody holds yet, and its light. */
   lent?: Spark;
   lend(thing: THREE.Object3D): void {
@@ -253,11 +254,9 @@ export class View extends Drawing {
   /** For pictures: look from one place at another instead of following the player. */
   still?: { from: [number, number, number]; to: [number, number, number]; fov?: number; /** For the reel, which writes names itself: how much brighter than in play. */ film?: number; /** The film before a match: how thick the mist is, 1 as in play. With it nobody is seen, nor anything that lies about. */ air?: number; /** Seen from far over the sea. */ far?: boolean; /** The totem, and it alone, set down somewhere. */ idol?: { at: [number, number, number]; yaw: number }; /** Somebody's, in the dark. Open from 0 to 1. */ eyes?: { at: [number, number, number]; open: number }; /** How far the boat is out. */ out?: number };
 
-  constructor(canvas: HTMLCanvasElement) {
-    super(canvas);
-    this.dots = this.effects.dots;
-    // Before the first shader is made.
-    this.cutter = new Cutter(this.renderer);
+  constructor(canvas: HTMLCanvasElement, private drawing = new Drawing(canvas)) {
+    drawing.dots = this.effects.dots;
+    this.cutter = drawing.cutter;
     this.scene.add(this.cutter.frames);
     thriftyScene(this.scene);
     this.scene.add(this.stare.mesh, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
@@ -266,16 +265,17 @@ export class View extends Drawing {
     setTimeout(() => sculptAhead([lookKey({ role: 'survivor', look: Number(localStorage.getItem(PERSON)) || 0 }, 'clown')]));
     // Upload the texture array as soon as its pixels arrive. Otherwise the
     // first lobby draw pays for 10 MB of copies and mipmaps all at once.
-    if (PHONE) void tilesReady.then(() => {
+    void tilesReady().then(() => {
       const tiles = TILE_UNIFORMS.tiles.value;
-      if (tiles.image.data && !this.renderer.getContext().isContextLost()) this.renderer.initTexture(tiles);
+      if (PHONE && tiles.image.data && !this.renderer.getContext().isContextLost()) this.renderer.initTexture(tiles);
     });
-    this.resize();
+    this.aspect();
+    addEventListener('resize', () => this.aspect());
     canvas.addEventListener('webglcontextlost', () => this.land.forget());
     canvas.addEventListener('webglcontextrestored', () => {
       // Also what was painted while there was no card, and later what was painted before bark and leaves were back.
       this.land.forget();
-      void tilesReady.then(() => {
+      void tilesReady().then(() => {
         this.land.forget();
         if (this.built) void this.land.paint(this.renderer);
       });
@@ -302,8 +302,12 @@ export class View extends Drawing {
     this.resize();
   }
 
-  protected override resize(): void {
+  resize(): void {
     this.fit.resize();
+    this.aspect();
+  }
+
+  private aspect(): void {
     const [w, h] = this.fit.size ?? [innerWidth, measureHeight()];
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -312,7 +316,7 @@ export class View extends Drawing {
   private raising?: Promise<boolean>;
   /** The island that stands in island.ts now, while nobody has a match on it yet. */
   async ahead(): Promise<void> {
-    await thingsReady;
+    await thingsReady();
     await this.buildLand();
   }
 
@@ -341,8 +345,7 @@ export class View extends Drawing {
     yield;
     yield* this.creatures.raise(this.land.root, shapeOf);
     yield;
-    this.bed = true;
-    if (this.passes) yield* this.passes.buildSteps();
+    yield* this.drawing.buildSteps();
   }
 
   /** Builds the island a few milliseconds at a time, so the page never freezes. False when another island took its place meanwhile. */
@@ -382,11 +385,10 @@ export class View extends Drawing {
 
   /** Build the people and things for a new match. `told` hears how much of it is done, 0 to 1. */
   async begin(world: World, me: number, told: (share: number) => void = () => undefined, most = SMOOTH): Promise<void> {
-    await thingsReady;
+    await thingsReady();
     quality.between();
     // Nobody sees anything yet, and all shaders are still to come.
-    this.other = undefined;
-    this.dress(this.dressFor(quality.bare));
+    this.drawing.begin();
     if (!(await this.buildLand())) return;
     told(0.45);
     this.worn.note(this.scene);
@@ -883,7 +885,7 @@ export class View extends Drawing {
       // The same skin is worn in the menu.
       body?.sink(1);
     };
-    this.draw(scene, camera, time, {
+    this.drawing.draw(scene, camera, time, {
       fixed: !!this.still, paint: draw, water: this.sea.mesh, dots: this.effects.dots, glows: this.glare, camp: false,
       bright: this.still?.film ?? this.strain * this.finale.bright, red: this.red, dread: this.dread,
       ghost: this.finale.on ? this.loss : mine?.status === 'ghost' ? 1 : 0, hunter: this.hunter, walls,
@@ -1227,11 +1229,11 @@ export class View extends Drawing {
 
   /** For tests. */
   get stats() {
-    return { ...this.renderer.info.render, sharp: this.fit.sharp, quality: quality.about };
+    return this.drawing.stats;
   }
 
   get element(): HTMLCanvasElement {
-    return this.canvas;
+    return this.drawing.element;
   }
 }
 

@@ -73,7 +73,7 @@ export async function walk(ask: URLSearchParams): Promise<void> {
   // Nobody is here, but the game warms up somebody's ghost.
   let [people, starting] = [[] as object, true];
   Object.defineProperty(view, 'people', { get: () => people, set: (v: object) => (people = new Proxy(v, { get: (t, k) => (k === '0' && starting ? { spirit: () => new THREE.Group() } : Reflect.get(t, k)) })) });
-  await tilesReady;
+  await tilesReady();
   await view.begin(world, 0);
   starting = false;
   const time = Number(ask.get('time') ?? 3);

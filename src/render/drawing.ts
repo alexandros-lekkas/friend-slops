@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { settings } from '../settings';
 import { Fit } from './fit';
+import { Cutter } from './cut';
 import { smooth, surface } from './kit';
 import { LIFT } from './lift';
 import type { LitScene } from './light';
@@ -21,18 +22,22 @@ const nobody = new THREE.Vector4();
 
 export class Drawing {
   readonly renderer: THREE.WebGLRenderer;
+  readonly cutter: Cutter;
   readonly fit: Fit;
   post?: Post;
-  protected passes?: Post;
-  protected bed = false;
-  protected dots?: Particles;
+  private passes?: Post;
+  private bed = false;
+  dots?: Particles;
+  readonly talkers = new Set<number>();
+  readonly levels: number[] = [];
   tuning = false;
   /** Changes to visibility wait until everyone has finished the round. */
   hunted = false;
   private previous?: LitScene;
   private beat = 0;
 
-  constructor(protected canvas: HTMLCanvasElement) {
+  constructor(readonly element: HTMLCanvasElement) {
+    const canvas = element;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: SMOOTHED, powerPreference: 'high-performance' });
     // Asked now, while the card has nothing to do. three.js asks at the first picture, and then waits for every shader before it.
     this.renderer.capabilities.getMaxAnisotropy();
@@ -42,12 +47,29 @@ export class Drawing {
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.CustomToneMapping;
     this.renderer.info.autoReset = false;
+    // The clipping hook must be in place before the first plaza shader.
+    this.cutter = new Cutter(this.renderer);
     this.post = this.dressFor(PLAIN);
     this.fit = new Fit(this.renderer, this.post);
+    this.resize();
     addEventListener('resize', () => this.resize());
   }
 
-  protected resize(): void { this.fit.resize(); }
+  get stats() {
+    return { ...this.renderer.info.render, sharp: this.fit.sharp, quality: quality.about };
+  }
+
+  *buildSteps() {
+    this.bed = true;
+    if (this.passes) yield* this.passes.buildSteps();
+  }
+
+  begin(): void {
+    this.other = undefined;
+    this.dress(this.dressFor(quality.bare));
+  }
+
+  private resize(): void { this.fit.resize(); }
 
   /**
    * Low goes straight to the screen, everything else through post.ts. Somebody chose the other way: its shaders are made off to the
@@ -68,7 +90,7 @@ export class Drawing {
     this.other = { bare: !bare, scene, ready: true };
   }
   /** The way of drawing that is not in use, and whether its shaders are there for this scene. */
-  protected other?: { bare: boolean; scene: THREE.Scene; ready: boolean };
+  private other?: { bare: boolean; scene: THREE.Scene; ready: boolean };
   private make(bare: boolean, scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
     const mine = { bare, scene, ready: false };
     this.other = mine;
@@ -76,7 +98,7 @@ export class Drawing {
     void Promise.all([warm(this.renderer, scene, camera, post?.scene, () => mine === this.other), post?.compile(), post && this.dots?.warm(this.renderer, camera)])
       .catch(() => undefined).then(() => (mine.ready = true));
   }
-  protected dressFor(bare: boolean): Post | undefined {
+  private dressFor(bare: boolean): Post | undefined {
     if (bare) return undefined;
     if (!this.passes) {
       this.passes = new (LIFT.post ?? Post)(this.renderer);
@@ -84,7 +106,7 @@ export class Drawing {
     }
     return this.passes;
   }
-  protected dress(post?: Post): void {
+  private dress(post?: Post): void {
     if (post === this.post) return;
     this.post = this.fit.post = post;
     this.previous = undefined;

@@ -14,10 +14,13 @@ const $ = (id: string) => document.getElementById(id) as any;
 
 vi.mock('../src/hud', () => ({ $: (id: string) => document.getElementById(id), Hud: class { constructor() { return dumb(); } } }));
 vi.mock('../src/audio', () => ({ Sound: class { constructor() { return dumb({ levels: (now as any).levels = vi.fn() }); } } }));
+vi.mock('../src/render/drawing', () => ({ Drawing: class { constructor() { return dumb(); } } }));
+vi.mock('../src/render/things', () => ({ thingsReady: async () => undefined }));
 vi.mock('../src/render/view', () => ({ View: class { constructor() { return dumb({ begin: async (world: unknown) => void now.played.push(world) }); } } }));
 vi.mock('../src/render/stage', () => ({ Stage: class { constructor() { return dumb({ ready: new Promise<void>((done) => ((now as any).drawn = done)) }); } } }));
 vi.mock('../src/render/portrait', () => ({ Portrait: class { constructor() { return dumb({ begin: async () => undefined }); } } }));
-vi.mock('../src/render/person', () => ({ lookKey: () => '' }));
+vi.mock('../src/render/person', () => ({ lookKey: () => '', makeBody: () => undefined }));
+vi.mock('../src/start/photo', () => ({ pose: () => undefined, seen: async () => undefined, stands: () => false }));
 vi.mock('../src/render/motion', () => ({ heard: () => undefined }));
 vi.mock('../src/render/quality', () => ({ PLAIN: false, ULTRA: false, SOFT: /none/, quality: { swap: false, unsure: false, turn() {}, skips: () => false } }));
 vi.mock('../src/render/tools', () => ({ tools: {} }));

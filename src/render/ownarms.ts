@@ -17,7 +17,7 @@ const { abs, max, min } = Math;
 
 const vec = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-const FILES = import.meta.glob<string>('../hands/*.bin', { query: '?url', import: 'default', eager: true });
+const FILES = import.meta.glob<string>('../hands/[a-z]*.bin', { query: '?url', import: 'default', eager: true });
 
 /** Fetched once, for the one character you are. */
 const cache = new Map<string, Promise<Record<string, Mould>>>();

@@ -37,10 +37,10 @@ function browser() {
     return web.has(p) ? new Response(web.get(p)) : new Response('', { status: 404 });
   };
   /** A worker of this version. */
-  const worker = (version) => {
+  const worker = (version, packs = {}) => {
     const on = {};
     const self = { addEventListener: (kind, f) => void (on[kind] = f), skipWaiting: async () => undefined, clients: { claim: async () => undefined } };
-    runInNewContext(readFileSync('public/sw.js', 'utf8').replace("'BUILD'", JSON.stringify(version)), { self, caches, fetch: get, URL, location: { origin: AT } });
+    runInNewContext(readFileSync('public/sw.js', 'utf8').replace("'BUILD'", JSON.stringify(version)).replace('const PACKS = {};', 'const PACKS = ' + JSON.stringify(packs) + ';'), { self, caches, fetch: get, URL, location: { origin: AT } });
     const tell = async (kind, more = {}) => {
       const waits = [];
       let answer;
@@ -49,11 +49,11 @@ function browser() {
       await Promise.all(waits);
       return text;
     };
-    return { start: async () => { await tell('install'); await tell('activate'); }, say: (photo) => tell('message', { data: { photo } }), get: (p) => tell('fetch', { request: new Request(AT + p) }) };
+    return { keep: (game, seen) => tell('message', { data: { game, seen } }), start: async () => { await tell('install'); await tell('activate'); }, say: (photo) => tell('message', { data: { photo } }), get: (p) => tell('fetch', { request: new Request(AT + p) }) };
   };
   const photos = () => [...stores.values()].flatMap((s) => [...s.keys()]).filter((p) => p.includes('/home-'));
   for (const kind of ['half', 'wide', 'plain', 'tall']) for (const n of [0, 3]) web.set(`/art/home-${kind}-${n}.webp`, `${kind} ${n}`);
-  return { web, had, asked, line, worker, photos, get };
+  return { web, had, asked, line, worker, photos, get, stores };
 }
 
 describe("the menu's photograph without a line", () => {
@@ -114,4 +114,32 @@ describe("the menu's photograph without a line", () => {
     await w.get('/art/home-half-3.webp');
     expect(b.photos()).toEqual([]);
   });
+});
+
+test('a plaza saves the outfit seen there, and a game saves the rest for offline bots', async () => {
+  const b = browser();
+  const one = '/assets/daytrack-1.bin', other = '/assets/dayopen-1.bin', game = '/assets/hungry-totem-1.js';
+  const packs = {
+    people: { version: '1', files: [one, other] },
+    plaza: { version: '1', files: [] },
+    'hungry-totem': { version: '1', files: [game] },
+  };
+  for (const file of [one, other, game]) b.web.set(file, file);
+  b.stores.set('other-app', new Map([[one, new Response('unrelated')]]));
+  const w = b.worker('1', packs);
+  await w.start();
+  await w.keep('plaza', [one]);
+  expect(b.asked).toEqual([one]);
+  b.line.on = false;
+  expect(await w.get(one)).toBe(one);
+  expect(await w.get(other)).toBe('broken');
+  b.line.on = true;
+  await w.keep('hungry-totem');
+  expect(b.asked).toEqual([one, other, game]);
+  b.line.on = false;
+  const next = b.worker('2', { ...packs, people: { version: '2', files: [other] } });
+  await next.start();
+  // The new page can reuse an unchanged piece. The old page can still load its own.
+  for (const file of [other, one, game]) expect(await next.get(file)).toBe(file);
+  expect(b.stores.has('other-app')).toBe(true);
 });
