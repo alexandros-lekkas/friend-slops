@@ -138,6 +138,22 @@ describe('from one visit to the next', () => {
     expect(q.about).toMatchObject({ even: true, reach: 0.5 });
     expect(q.choice).toBe('auto');
   });
+  it('ignores scattered compilation stalls and inconsistent refresh estimates', async () => {
+    store.quality2 = JSON.stringify({ choice: 'auto', way: 2, level: 'high', speed: 1 });
+    const q = await visit();
+    q.between();
+    const version = q.version;
+    for (let i = 0; i < 16; i++) {
+      if (i % 2) q.frame(0.075, 0.05);
+      else q.frame(1 / 60, 0.003);
+    }
+    let now = 0;
+    for (const hz of [90, 120, 144, 90, 120]) {
+      for (let i = 0; i < 40; i++) q.turn(now += 1000 / hz);
+      expect(q.about).toMatchObject({ step: 0, rate: 60 });
+    }
+    expect(q.version).toBe(version);
+  });
   it('keeps the first guess through a few stalls or slow pictures with an idle processor', async () => {
     store.quality2 = JSON.stringify({ choice: 'auto', way: 2, level: 'high', speed: 1 });
     const q = await visit();

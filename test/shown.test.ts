@@ -246,3 +246,40 @@ it('keeps the live title picture behind the room until the first walking picture
     Object.assign(dataset, previous);
   }
 });
+
+it('spends no matrix writes on stationary scenery, even across multiple passes', () => {
+  const scene = new LitScene({ ...night, zenith: false });
+  const a = new THREE.Group(), b = new THREE.Group();
+  scene.add(a, b);
+  const props = Array.from({ length: 100 }, () => new THREE.Object3D());
+  a.add(...props);
+  scene.updateMatrixWorld();
+  const local = vi.fn(), world = vi.fn();
+  for (const prop of props) {
+    vi.spyOn(prop, 'updateMatrix').mockImplementation(function (this: THREE.Object3D) {
+      local();
+      THREE.Object3D.prototype.updateMatrix.call(this);
+    });
+    const multiply = prop.matrixWorld.multiplyMatrices.bind(prop.matrixWorld);
+    prop.matrixWorld.multiplyMatrices = (x, y) => { world(); return multiply(x, y); };
+  }
+  scene.updateMatrixWorld(true);
+  expect([local.mock.calls.length, world.mock.calls.length]).toEqual([0, 0]);
+  const prop = props[0];
+  prop.position.x = 3;
+  scene.updateMatrixWorld();
+  expect([local.mock.calls.length, world.mock.calls.length]).toEqual([1, 1]);
+  prop.visible = false;
+  a.position.x = 4;
+  scene.updateMatrixWorld();
+  expect(world).toHaveBeenCalledTimes(100);
+  prop.visible = true;
+  scene.updateMatrixWorld();
+  expect(prop.matrixWorld.elements[12]).toBe(7);
+  b.add(prop);
+  scene.updateMatrixWorld();
+  expect(prop.matrixWorld.elements[12]).toBe(3);
+  scene.position.x = 8;
+  scene.updateMatrixWorld();
+  expect(prop.matrixWorld.elements[12]).toBe(11);
+});

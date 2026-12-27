@@ -108,6 +108,7 @@ export class Post {
     this.scene = new THREE.WebGLRenderTarget(4, 4, { ...THRIFTY, samples: 4, depthTexture: depth });
     this.quad.frustumCulled = false;
     this.stage.add(this.quad);
+    this.stage.matrixWorldAutoUpdate = this.camera.matrixWorldAutoUpdate = false;
     this.airPass = pass({
       depth: { value: depth }, noise: { value: clouds() }, bed: { value: null }, edge: { value: 1 }, time: { value: 0 },
       eye: { value: new THREE.Vector3() }, ahead: { value: new THREE.Vector3() }, corner: { value: this.corners }, clip: { value: new THREE.Vector2() }, size: { value: new THREE.Vector2() },
@@ -335,7 +336,8 @@ export class Post {
   protected run(material: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null, wipe = true): void {
     this.quad.material = material;
     this.renderer.setRenderTarget(to);
-    this.renderer.autoClear = wipe;
+    // Intermediate passes cover every pixel or add to what is already there.
+    this.renderer.autoClear = wipe && !to;
     this.renderer.render(this.stage, this.camera);
     this.renderer.autoClear = true;
   }
