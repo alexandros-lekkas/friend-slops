@@ -70,6 +70,8 @@ const MOST_LINES = 32;
 const CHANNEL = 77;
 /** A busy phone takes ten seconds to make a line. After this it is more likely that a network does not allow it. */
 const SLOW = 12000;
+// An abandoned offer can still be trying while a returning friend makes a new one.
+const HOST_SLOW = 30000;
 /** This much still waiting to go out means the line is full. The next snapshot replaces this one anyway. */
 const FULL = 24000;
 
@@ -86,6 +88,10 @@ export const connect: Connect = (code, hosting, on) => {
   const noLine = () => {
     if (!told) note('line', { way: 'failed', had: hasIce() });
     told = true;
+  };
+  const making = () => {
+    for (const l of lines) if (l.connectionState === 'closed') lines.delete(l);
+    return [...lines].some((l) => l.remoteDescription && (l.connectionState === 'new' || l.connectionState === 'connecting' || (l.connectionState === 'connected' && !met.has(l))));
   };
   class Line extends RTCPeerConnection {
     constructor(private config?: RTCConfiguration) {
@@ -107,7 +113,11 @@ export const connect: Connect = (code, hosting, on) => {
     since = 0;
     setRemoteDescription(to: RTCSessionDescriptionInit): Promise<void> {
       const from = performance.now();
-      if (!this.asked) setTimeout(() => { if (!shut && !met.has(this) && latest < from) { noLine(); on.stuck?.(); } }, SLOW);
+      if (!this.asked) setTimeout(() => {
+        if (shut || met.has(this) || latest >= from || (hosting && making())) return;
+        noLine();
+        on.stuck?.();
+      }, hosting ? HOST_SLOW : SLOW);
       this.asked = true;
       this.since ||= from;
       return super.setRemoteDescription(to);
@@ -250,10 +260,7 @@ export const connect: Connect = (code, hosting, on) => {
       for (const peer of Object.keys(room.getPeers())) show(peer);
     },
     up: () => (opened ? performance.now() - opened : 0),
-    making() {
-      for (const l of lines) if (l.connectionState === 'closed') lines.delete(l);
-      return [...lines].some((l) => l.remoteDescription && (l.connectionState === 'new' || l.connectionState === 'connecting' || (l.connectionState === 'connected' && !met.has(l))));
-    },
+    making,
     close() {
       shut = true;
       clearTimeout(online);

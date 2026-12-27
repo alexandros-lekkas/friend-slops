@@ -2,17 +2,18 @@
 
 Party games for friends in the browser, in one place. Friends meet on a plaza, walk to the gate of a game, play it together and come back. Three.js, TypeScript, Vite, WebRTC through Trystero.
 
-It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its first game. The live Hungry Totem moves over once a round plays as well here as there. Broke by Midnight is meant to be the second gate. Keep it simple: no prizes, coins or shops on the plaza.
+It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its first game. The live Hungry Totem moves over once a round plays as well here as there. Broke by Midnight is the second gate. Keep it simple: no prizes, coins or shops on the plaza.
 
 ## Layout
 
-- `src/sim/` is the match itself. Pure logic with no rendering, network or clock, so tests can run whole matches. `island.ts` is the map, `game.ts` the rules, `bots.ts` the computer players.
+- [A second game](docs/second-game.md) describes what each game supplies. [Broke by Midnight](docs/broke-by-midnight.md) lives in `src/games/broke-by-midnight/`. Keep the casino behind the dynamic import so the first visit stays light.
+- `src/sim/` is the Hungry Totem match itself. Pure logic with no rendering, network or clock, so tests can run whole matches. `island.ts` is the map, `game.ts` the rules, `bots.ts` the computer players.
 - The map in `src/sim/`: `terrain.ts` is coast, hills and ravine, `roads.ts` the roads, `landmarks.ts` the big places and `nooks.ts` the small ones, all built with the pieces in `site.ts`. `island.ts` puts them together. Use `exact.ts` for sin, cos and the like: `Math.sin` differs between browsers.
 - `src/sim/school/` is How to play: one file for each chapter, all of the shape in `chapter.ts`. A step ends only when it is done, never by a clock, and only the door ends a chapter. `src/tutorial.ts` draws them, `src/school.ts` is the screen to choose one. No match and no room starts one by itself.
 - `src/net/` connects browsers. `lobby.ts` finds friends, `session.ts` runs a match as host or guest, `wire.ts` is the message format.
 - `src/render/` draws. `models.ts` builds every model in code, `view.ts` is the scene and camera.
 - `src/voice.ts` is proximity voice chat. The speaker's browser decides who gets the sound; its rules must never look at roles.
-- `src/loading.ts` is what you see while a match loads. `src/ui.css` is the look of all menus: boards from `tools/blender/boards.py`, letters from `tools/board/letters.py`, how it is made in `docs/hill-climb/board.md`.
+- `src/loading.ts` is what you see while a match loads. `src/ui.css` is the look of all menus: boards from `tools/blender/boards.py`, letters from `tools/board/letters.py`.
 - `src/plaza/` is what belongs to no game. `layout.ts` is where everything stands and what goes over the line (no three.js), `place.ts` the park, `board.ts` the buttons to pick a role with, `roles.ts` what comes of it. Going through a gate opens that game's own lobby, in its own look, and Plaza leads back out. A match starts for everybody in the room. Everybody moves themselves and tells the others.
 - `src/plaza/slop.ts` is Slop, the star in a party hat who helps on the plaza and is the icon (`favicon.svg`): plain, two eyes, no mouth. It says few and short lines, most of them once, and `chirps.ts` makes a sound for every letter. Its lines are in `Plaza.greet` and `Plaza.watch`.
 - `src/plaza/neutral.css` is the look outside the games, after Nintendo Land's menus: white cards with gold frames, frosted sheets, ribbons with a seal, white pills. It is on while `body` has `data-plaza` (`home`, `on`); in a game's lobby and its matches that is gone and `data-inside` is there. Each game keeps its own look for its lobby and its matches. We draw all of it ourselves: no Nintendo names, logos, characters or files.
@@ -20,7 +21,7 @@ It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its firs
 - In `src/render/cast.ts` everybody shares bones, height and head size. Sleeve and arm widths follow the cut. To add an outfit, register one builder under a lowercase name in `CLOTHES`. Follow `everyday` for the tint marks and skin. The plaza and island use the same builder, so they share geometry and paint. `wearing('plaza', look)` combines any person and outfit. A bake stores each head and each distinct cut once.
 - With the dev server running, `sh tools/cast.sh http://localhost:5173` bakes the cast and all its pictures on a GPU. It uses Chrome, Playwright, Pillow, ImageMagick, ffmpeg and the WebP tools. For just the models run `npm run people -- --cast`. For the portraits, HUD heads, emotes and runners from existing models, run `sh tools/cast.sh --pictures http://localhost:5173`. Check the lineup at `/tools/cast.html`.
 - After a change to the plaza, Slop, the light or a person, `npm run home:stills` builds in a temporary directory and retakes every home picture in all four sizes. It needs the GPU and no dev server. Use `npm run home:stills -- --check` to compare a sample without writing pictures.
-- `reference/` holds films and pictures to look at, on Workstation only. Git ignores it and it must stay so: the repository is public. `fetch.sh` in it gets them again.
+- `reference/` holds films and pictures to look at, on one machine only. Git ignores it and it must stay so: the repository is public. `fetch.sh` in it gets them again.
 - `src/main.ts` ties menus, clock and matches together. `src/hud.ts` is the overlay.
 
 ## Rules
@@ -36,7 +37,7 @@ It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its firs
 
 - `npm test` runs before every deploy, so it must be quick and never fail by luck: same numbers every time (`sameLuck()` for whatever uses `crypto`), no limits in real seconds, and `started()` from `test/play.ts` instead of playing the opening. More islands, more matches and how often each side wins are in `npm run test:long` (`LONG` in `test/play.ts`): run it after changing the map, the rules or the bots.
 - After changing the map, `node tools/islands.mjs check --count 340` looks for faults on many islands, `same` compares Node, Chrome and Firefox, and `sheet` draws many maps in one picture.
-- `tools/look.mjs` plays the live site in Chrome, saves screenshots and joins two browsers in one room.
+- `tools/look.mjs` plays your dev server, or the address in `GAME_URL`, in Chrome, saves screenshots and joins two browsers in one room.
 - `tools/party.mjs` plays two rounds with Chrome and Firefox in one room and checks offline play. `tools/phone.mjs` checks touch on an emulated phone. `tools/boards.mjs` changes every setting on both boards by touch, without a graphics card. Run both on a machine with a GPU: software rendering makes players look out of sync.
 - Chrome restarts its graphics process about a second after launch, which logs a shader error and a lost context. It is not the game.
 - `?test` in the address lets scripts use the keyboard without a mouse lock and exposes `window.game()`.

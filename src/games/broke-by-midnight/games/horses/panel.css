@@ -1,0 +1,42 @@
+.runners { display: grid; gap: 5px; width: 330px; max-width: 100%; }
+.runner { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 9px; background: #3a1a22; border-left: 8px solid var(--c); }
+.runner:hover:not(.shut) { background: #55262f; }
+.runner.shut { opacity: 0.75; cursor: default; }
+#panel[data-kind=horses] .line { position: relative; }
+.refusal:not(:empty) { position: absolute; inset: 0; display: grid; place-items: center; background: #481720; color: #ffe3a2; border-radius: 12px; pointer-events: none; }
+.runner b { color: var(--gold); min-width: 30px; text-align: right; }
+.friends { display: flex; margin-left: auto; padding-left: 4px; }
+.friends .who + .who { margin-left: -5px; }
+.runner.won { opacity: 1; background: var(--gold); color: #2a1408; }
+.runner.won b { color: inherit; }
+.runner.lost { opacity: 0.5; }
+.runner.lost.backed { opacity: 0.9; box-shadow: inset 0 0 0 1px var(--c); }
+@media (max-height: 520px) {
+  .runners { gap: 2px; width: 300px; }
+  #panel[data-kind=horses] .runner { padding: 2px 12px; min-height: 34px; }
+}
+#panel .runner { min-height: 44px; padding-block: 4px; border-left-width: 12px; box-shadow: inset 0 1px 0 #fbc28938, 0 2px 3px #160605; }
+#panel .runner.backed:not(.lost, .won) { opacity: 1; background: #663626; box-shadow: inset 0 0 0 2px #f4c578; }
+#panel .runner em { position: static; margin-left: auto; font-size: 14px; }
+.runner em + .friends { margin-left: 0; }
+@media (max-height: 520px) { #panel[data-kind=horses] .runner { min-height: 38px; } }
+@media (max-height: 680px) and (orientation: portrait) {
+  #panel[data-kind=horses] { gap: 5px; padding: 3px 10px 9px; }
+  .runners { gap: 3px; }
+  #panel[data-kind=horses] .runner { min-height: 38px; padding-block: 2px; }
+}
+#panel[data-kind=horses]:has(.runners) {
+  --bar-width: 850px;
+  & .runners { width: 100%; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
+  & .runner { display: grid; justify-items: center; justify-content: center; gap: 1px; min-height: 50px; padding: 3px; border-radius: 24px; border-left-width: 9px; font-size: clamp(13px,1.8vw,16px); }
+  & .runner > span:first-child { white-space: nowrap; }
+  & .runner em { position: absolute; top: -14px; right: 0; background: #ffe4a0; border-radius: 12px; color: #28100b; padding: 1px 5px; }
+  & .friends { position: absolute; top: -10px; left: 0; }
+  & .friends .who { width: 18px; height: 18px; }
+  @media (max-width: 650px) {
+    & .runners { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 7px 4px; }
+    & .runner { grid-column: span 2; border-left-width: 6px; line-height: 1.05; }
+    & .runner > span:first-child { white-space: normal; }
+    & .runner:nth-child(-n+2) { grid-column: span 3; }
+  }
+}

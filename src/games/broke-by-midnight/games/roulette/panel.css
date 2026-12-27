@@ -1,0 +1,70 @@
+/* The chips lie on the table. Here are only the stake, the tools and one big button, and none of them ever moves. */
+.aim { position: fixed; left: 0; top: 0; white-space: nowrap; display: flex; gap: 8px; align-items: baseline; padding: 5px 11px; border-radius: 9px; background: #fff4dc; color: #2a1408; font-size: 16px; box-shadow: 0 3px 10px #000a; pointer-events: none; z-index: 4; }
+.aim b { font: 900 17px var(--head); font-weight: 900; } .aim em { padding: 0 7px; border-radius: 9px; background: #2a1408; color: var(--gold); font-size: 14px; }
+:is(.recent, .landed, .my-bet) .red, .my-bet.red { background: #b81a2c; }
+:is(.recent, .landed) .black, .my-bet.black { background: #26222c; }
+:is(.recent, .landed) .zero, .my-bet.zero { background: #0f8a4a; }
+#panel[data-kind=roulette] { width: min(760px, calc(100vw - 16px)); gap: 2px; padding: 4px 14px 12px; }
+.recent { position: absolute; top: 13px; left: 136px; right: 66px; display: flex; gap: 4px; height: 26px; overflow: hidden; flex-wrap: wrap; }
+.recent i { width: 26px; height: 26px; border-radius: 6px; display: grid; place-content: center; font: 800 13px Nunito, sans-serif; opacity: 0.75; }
+.recent i:first-child { opacity: 1; box-shadow: inset 0 0 0 2px var(--gold); }
+.deck { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.deck .left, .deck .mid { display: flex; align-items: center; gap: 6px; min-width: 0; } .deck .left { flex: none; max-width: 100%; } .deck .left { flex-wrap: wrap; }
+#panel[data-kind=roulette] .stakes { flex-wrap: nowrap; gap: 5px; } #panel[data-kind=roulette] .chip { padding-inline: 10px; min-height: 40px; white-space: nowrap; }
+.tool { min-height: 44px; min-width: 44px; padding: 6px 12px; border-radius: 10px; background: #3a1a22; }
+#panel .deck .main { width: 148px; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px; font-size: 19px; }
+.main b { font-weight: 900; } .main b:empty { display: none; } .main .who { margin: -4px -2px; }
+.landed { display: flex; align-items: center; gap: 12px; font: 900 22px/1 var(--head); }
+.landed b { min-width: 54px; padding: 9px 8px; border-radius: 10px; text-align: center; font-weight: 900; font-size: 30px; }
+.nets { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; font-variant-numeric: tabular-nums; }
+.nets > div { display: flex; align-items: center; gap: 6px; }
+.nets .win { color: var(--gold); } .nets .lose { color: #ff8a80; }
+.my-bet { display: flex; align-items: center; gap: 7px; padding: 5px 9px; border-radius: 8px; background: #14533a; }
+.my-bet em { font-size: 12px; padding: 0 6px; border-radius: 9px; background: var(--gold); color: #2a1408; }
+@media (max-width: 640px) {
+  .recent { left: 120px; right: 56px; }
+  .deck { display: grid; grid-template-columns: 1fr 132px; min-height: 104px; gap: 8px; align-content: space-between; } .deck .left { grid-column: 1 / -1; justify-content: center; min-height: 46px; max-height: 70px; overflow: hidden; } .deck .main { grid-column: 2; grid-row: 2; } .deck .mid { grid-row: 2; } .deck .left.mine-now { max-height: none; }
+  #panel .deck .main { width: 132px; }
+  .nets { font-size: 15px; gap: 5px 10px; justify-content: flex-start; } .nets .who { width: 18px; height: 18px; font-size: 10px; }
+}
+/* Short landscape: a column on the right that keeps its height. */
+@media (max-height: 520px) and (orientation: landscape) {
+  #panel[data-kind=roulette] { width: var(--side); padding: 4px 10px 10px; }
+  .deck { display: grid; grid-template-columns: 1fr; height: 158px; align-content: space-between; justify-items: center; }
+  .deck .left { justify-content: center; max-height: 64px; overflow: hidden; } #panel[data-kind=roulette] .chip { padding-inline: 6px; min-height: 36px; }
+  .deck .left.mine-now { max-height: none; grid-row: 1 / span 3; }
+  .tool { min-height: 38px; } #panel .deck .main { width: 100%; grid-row: 3; min-height: 44px; }
+  .nets { font-size: 14px; gap: 2px 10px; }
+  .recent { left: 120px; right: 54px; }
+}
+#panel[data-kind=roulette] .deck .prompt { filter: none; color: #ffe3a2; background: none; border: 0; box-shadow: none; font-size: 16px; }
+#panel[data-kind=roulette] .deck .left { flex: 1; }
+#panel[data-kind=roulette] .deck .mid { justify-content: center; }
+@media (max-width: 375px) {
+  .deck { grid-template-columns: 1fr 105px; }
+  #panel .deck .main { width: 105px; padding: 4px; }
+  #panel[data-kind=roulette] .deck .prompt { font-size: 14px; }
+}
+#panel[data-kind=roulette]:has(.mine-now) { width: min(390px, calc(100vw - 16px)); }
+#panel[data-kind=roulette] .deck:has(.mine-now) { display: flex; min-height: 36px; height: auto; }
+#panel .deck .mine-now { justify-content: center; min-height: 36px; }
+@media (max-height: 520px) and (orientation: landscape) {
+  #panel[data-kind=roulette]:has(.mine-now) { width: var(--side); }
+}
+#panel[data-kind=roulette]:has(.deck) {
+  --bar-width: 730px;
+  & .recent { inset: auto auto calc(100% + 7px); max-width: 100%; }
+  & .deck .prompt { background: #210c0bd9; border-radius: 24px; }
+  & .deck { height: auto; }
+  & .deck .left { overflow: visible; }
+  @media (min-width: 672px) {
+    & .deck { display: flex; flex-wrap: nowrap; gap: 6px; min-height: 52px; }
+    & .deck .main { width: 138px; }
+  }
+  @media (max-width: 671px) {
+    & .deck { display: grid; grid-template-columns: 1fr minmax(105px,36%); gap: 5px; min-height: 105px; }
+    & .deck .main { grid-column: 2; grid-row: 2; width: 100%; }
+    & .deck .mid { grid-row: 2; }
+    & .deck .left { grid-column: 1 / -1; justify-content: center; }
+  }
+}

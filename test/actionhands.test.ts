@@ -9,7 +9,9 @@ const { PEOPLE } = await import('../src/people');
 const { wearing } = await import('../src/render/cast');
 
 const body = makeBody(wearing('island', 0));
-const hoodie = makeBody(wearing('plaza', 5));
+const jumper = PEOPLE.findIndex(person => person.cut === 'jumper');
+const hoodie = makeBody(wearing('plaza', jumper));
+const velvet = makeBody(wearing('casino', 2));
 beforeAll(async () => {
   while (!bodiesReady()) await new Promise(resolve => setTimeout(resolve, 5));
 });
@@ -40,7 +42,7 @@ it('nothing at rest, an action on either side, and nothing left afterwards', () 
 });
 
 it('uses the person’s skin and the actual sleeve of each outfit', () => {
-  for (const [source, n] of [[body, 0], [hoodie, 5]] as const) {
+  for (const [source, n] of [[body, 0], [hoodie, jumper], [velvet, 2]] as const) {
     const hands = new ActionHands(source);
     const c = hands.palm.geometry.attributes.color;
     const skin = new THREE.Color(PEOPLE[n].skin);
@@ -51,8 +53,8 @@ it('uses the person’s skin and the actual sleeve of each outfit', () => {
     expect(hands.arm.material).toBe(source.material);
     for (const side of [0, 1]) {
       hands.sample(new THREE.PerspectiveCamera(), ACTIONS.wave, 0.2, side);
-      // A track wristband on the right only, a hoodie on both.
-      expect(hands.arm.visible).toBe(source === hoodie || !!side);
+      // A track wristband on the left only, a jumper or velvet coat on both.
+      expect(hands.arm.visible).toBe(source !== body || !!side);
     }
     hands.dispose();
   }
@@ -79,8 +81,8 @@ it('keeps projected contact points through zoom and an off-centre view', () => {
   hands.dispose();
 });
 
-it('stays clear of the lens throughout the stroke on a phone and a wide screen', () => {
-  const hands = new ActionHands(hoodie);
+it.each([hoodie, velvet])('$key stays clear of the lens throughout the stroke on a phone and a wide screen', source => {
+  const hands = new ActionHands(source);
   const v = new THREE.Vector3();
   for (const [fov, aspect] of [[53, 844 / 390], [72, 16 / 9], [88, 390 / 844], [100, 1]]) {
     const view = new THREE.PerspectiveCamera(fov, aspect, 0.08, 100);
@@ -117,4 +119,134 @@ it('mirrors the prop with the fingers in the same frame', () => {
     expect(at.z).toBeLessThan(-view.near);
   }
   hand.dispose();
+});
+
+const { PokerHands } = await import('../src/render/pokerhands');
+
+it('fans private cards above the controls, lifts them together and lets the other hand bet', () => {
+  const seat = new PokerHands(hoodie);
+  for (const [fov, aspect] of [[62, 16 / 9], [85, 390 / 844], [62, 844 / 390]]) {
+    const view = new THREE.PerspectiveCamera(fov, aspect, 0.06, 80);
+    seat.cancel();
+    seat.update(view, 1, false);
+    expect(seat.children.every(c => !c.visible)).toBe(true);
+    seat.update(view, 0.4, true);
+    expect(seat.left.visible && !seat.right.visible).toBe(true);
+    const [a, b] = seat.cards;
+    expect(a.rotation.z).toBeGreaterThan(b.rotation.z);
+    const at = (mesh: THREE.Group) => mesh.position.clone().project(view);
+    expect(at(a).x).toBeLessThan(0);
+    expect(at(b).x).toBeGreaterThan(0);
+    const rest = at(a);
+    for (const card of seat.cards) {
+      expect(card.visible).toBe(true);
+      card.updateMatrix();
+      for (const x of [-0.1, 0.1]) for (const y of [-0.14, 0.14]) {
+        const corner = new THREE.Vector3(x, y, 0).applyMatrix4(card.matrix).project(view);
+        expect(Math.abs(corner.x)).toBeLessThan(0.94);
+        expect(corner.y).toBeGreaterThan(-1 + 120 / (aspect < 1 ? 844 : aspect > 2 ? 390 : 720));
+      }
+    }
+    seat.update(view, 0.3, true, true);
+    expect(at(a).y).toBeGreaterThan(rest.y);
+    expect(at(a).z).toBeLessThan(rest.z);
+    for (const action of ['knock', 'push', 'all', 'rake'] as const) {
+      seat.play(action);
+      seat.update(view, 0.31, true);
+      expect(seat.children.every(c => c.visible)).toBe(true);
+      // Reach past the outside of the fan. On a phone the two hands used to
+      // meet behind the right-hand card, hiding the whole push and all-in.
+      const chipSide = seat.right.palm.position.clone().project(view).x;
+      expect(chipSide, action).toBeGreaterThan(at(b).x + (aspect < 1 ? 0.3 : 0.15));
+      seat.update(view, 1, true);
+      expect(seat.right.visible).toBe(false);
+      expect(rest.distanceTo(at(a))).toBeLessThan(0.0001);
+    }
+    for (const action of ['fold', 'open'] as const) {
+      seat.update(view, 0.4, true);
+      seat.play(action);
+      seat.update(view, 0.55, false);
+      expect(a.visible && b.visible).toBe(true);
+      expect(at(a).z).toBeGreaterThan(rest.z);
+      expect(Math.cos(a.rotation.x) < 0).toBe(action === 'fold');
+      seat.update(view, 0.2, false);
+      expect(seat.children.every(c => !c.visible)).toBe(true);
+    }
+  }
+  seat.dispose();
+});
+
+it('keeps the edges of moving cards and the poker wrist behind the near plane at a shifted seat', () => {
+  const seat = new PokerHands(hoodie);
+  const v = new THREE.Vector3();
+  for (const [fov, aspect] of [[48, 21 / 9], [62, 16 / 9], [85, 390 / 844], [98, 1]]) {
+    const view = new THREE.PerspectiveCamera(fov, aspect, 0.1, 200);
+    view.setViewOffset(900 * aspect, 900, -22, 100, 900 * aspect, 900);
+    for (const action of ['fold', 'open'] as const) {
+      seat.cancel();
+      let nearest = Infinity;
+      for (let frame = 0; frame < 60; frame++) {
+        if (frame === 32) seat.play(action);
+        seat.update(view, 1 / 30, frame < 32, frame >= 16);
+        seat.updateMatrixWorld(true);
+        if (!seat.left.visible) continue;
+        for (const card of seat.cards) {
+          for (const x of [-0.1, 0.1]) for (const y of [-0.14, 0.14]) {
+            nearest = Math.min(nearest, -v.set(x, y, 0).applyMatrix4(card.matrixWorld).z);
+          }
+        }
+        for (const mesh of [seat.left.palm, seat.left.arm]) {
+          for (let i = 0; i < mesh.geometry.attributes.position.count; i += 29) {
+            nearest = Math.min(nearest, -mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).z);
+          }
+        }
+      }
+      expect(nearest, action + ' at ' + fov).toBeGreaterThan(view.near);
+    }
+  }
+  seat.dispose();
+});
+
+it('fits two sleeves and a single skin per body, with independent hands and one final release', () => {
+  const view = new THREE.PerspectiveCamera();
+  const a = new ActionHands(hoodie), b = new ActionHands(hoodie);
+  expect(a.palm.geometry).toBe(b.palm.geometry);
+  expect(a.arm.geometry).toBe(b.arm.geometry);
+  expect(a.palm.skeleton).not.toBe(b.palm.skeleton);
+  a.sample(view, ACTIONS.wave, 0.2, 0);
+  b.sample(view, ACTIONS.thumb, 0.3);
+  expect(a.palm.morphTargetInfluences).not.toEqual(b.palm.morphTargetInfluences);
+  const skin = vi.spyOn(a.palm.geometry, 'dispose'), cuff = vi.spyOn(a.arm.geometry, 'dispose');
+  a.dispose();
+  a.dispose();
+  expect(skin).not.toHaveBeenCalled();
+  expect(cuff).not.toHaveBeenCalled();
+  b.dispose();
+  expect(skin).toHaveBeenCalledOnce();
+  expect(cuff).toHaveBeenCalledOnce();
+});
+
+it('keeps the finger behind both ranks and suits from the deal through the lift', () => {
+  const seat = new PokerHands(hoodie);
+  const point = new THREE.Vector3(), local = new THREE.Matrix4();
+  for (const [fov, aspect] of [[55, 16 / 9], [87, 390 / 844], [55, 844 / 390]]) {
+    const view = new THREE.PerspectiveCamera(fov, aspect, 0.06, 80);
+    seat.cancel();
+    seat.update(view, 0.4, true);
+    for (let frame = 0; frame <= 8; frame++) {
+      seat.update(view, 0.033, true, frame >= 1);
+      seat.updateMatrixWorld(true);
+      const hand = seat.left.palm;
+      for (const card of seat.cards) {
+        local.copy(card.matrixWorld).invert().multiply(hand.matrixWorld);
+        let front = -Infinity;
+        for (let i = 0; i < hand.geometry.attributes.position.count; i++) {
+          hand.getVertexPosition(i, point).applyMatrix4(local);
+          if (Math.abs(point.x) <= 0.1 && point.y >= -0.035 && point.y <= 0.14) front = Math.max(front, point.z);
+        }
+        expect(front, 'card at ' + aspect + ' frame ' + frame).toBeLessThan(0);
+      }
+    }
+  }
+  seat.dispose();
 });

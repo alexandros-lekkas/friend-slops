@@ -1,0 +1,43 @@
+#panel[data-kind=liars]:has(.table-deck) {
+  width: min(660px, calc(100vw - 16px)); overflow: visible;
+  & .table-deck { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+  & .moves { grid-template-columns: 1fr 1fr; height: 48px; align-items: center; }
+  & .moves .big { height: 48px; font-size: 21px; }
+  & .clock, & .dice-count { color: #ffda7c; }
+  & .outcome, & .opened { grid-column: 1 / -1; color: #ffe294; font: 900 20px var(--head); }
+  & .bid { width: 100%; display: grid; align-items: center; grid-template-columns: repeat(3, 1fr) 0.45fr repeat(3, 1fr); text-align: center; font: 900 25px var(--head); }
+  & .pip { font: 36px/1 sans-serif; color: #ffe7b5; }
+  & .tool { min-height: 44px; padding: 0; font-size: 25px; }
+  & .bluff { --face: linear-gradient(#c93e39,#791729); }
+  & .opened { display: flex; align-items: center; gap: 3px; justify-content: center; }
+  & .opened b { margin-right: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  & .opened i { font: 28px/1 sans-serif; color: #decdb7; }
+  & .opened .match { color: #ffdf57; text-shadow: 0 0 10px #ffae36; }
+  & .last-bid {
+    display: flex; gap: 10px; align-items: center; position: absolute; top: 0; left: 0; pointer-events: none;
+    padding: 4px 16px; border: 2px solid #e8bc78; border-radius: 22px; background: #102b21ef;
+    box-shadow: inset 0 0 0 2px #321507, 0 3px 8px #15060488; color: #ffe3af;
+    max-width: calc(100vw - 12px); font: 900 clamp(15px, 2.4vw, 21px) var(--head); white-space: nowrap;
+  }
+  & .last-bid b:first-child { overflow: hidden; text-overflow: ellipsis; }
+  & .last-bid > strong { color: #fff; font: 900 clamp(26px, 4vw, 36px)/1.2 sans-serif; }
+  & .accusation {
+    position: absolute; bottom: calc(100% + 15px); left: 50%; translate: -50% 0; rotate: -6deg;
+    color: #fff3bd; background: linear-gradient(#cf2723, #8b0d1d); border: 3px solid #ffc96a;
+    box-shadow: inset 0 0 0 2px #78091d, 0 6px 0 #46111c, 0 8px 18px #130605aa;
+    border-radius: 32px; padding: 3px 20px; text-shadow: 0 3px 0 #68081e; font-size: clamp(17px, 3vw, 25px);
+  }
+  & .accusation strong { font: 900 clamp(32px, 6vw, 57px)/1.1 var(--head); margin-left: 9px; color: white; }
+  & .accusation span { display: inline-block; vertical-align: baseline; max-width: 32vw; overflow: hidden; text-overflow: ellipsis; }
+  & .last-bid .tally { color: #ffdb4f; }
+  @media (max-width: 700px), (max-height: 520px) {
+    & .table-deck { grid-template-columns: 1fr; gap: 6px; }
+    & .left { justify-content: center; }
+    & .moves .big, & .outcome { font-size: 18px; }
+    & .last-bid { gap: 6px; padding: 3px 10px; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    width: var(--side);
+    & .table-deck { gap: 4px; }
+  }
+}

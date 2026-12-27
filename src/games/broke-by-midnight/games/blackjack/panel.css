@@ -1,0 +1,29 @@
+/* Whose hand the advice is for, and who gave me some. */
+#panel .moves .tell { background: #48313c; box-shadow: none; } .tell .who { position: absolute; left: -4px; top: -7px; }
+.says { position: absolute; top: -7px; right: -4px; display: flex; } .says .who { margin-left: -5px; animation: chip 0.2s; }
+
+#panel[data-kind=blackjack]:has(.table-deck) {
+  --bar-width: 660px; gap: 0;
+  & .table-deck { display: flex; justify-content: center; gap: 10px; align-items: center; min-height: 0; }
+  & .left { justify-content: center; flex-shrink: 0; }
+  & .left:has(.stakes) { width: min(348px, 100%); }
+  & .moves { width: 100%; height: 48px; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  & .moves .big { height: 48px; border-radius: 25px; font-size: 17px; }
+  & .moves .whole { height: 48px; }
+  & .status, & .money, & .dealer-turn { padding: 6px 11px; color: #ffe8b5; border-radius: 18px; font: 900 17px/1.1 var(--head); background: #210b0bde; }
+  & .money.win { color: #8dffbb; }
+  & .money.lose { color: #ff9185; }
+  & .status { left: 50%; transform: translateX(-50%); top: auto; bottom: calc(100dvh - 66px); right: auto; }
+  & .status:empty { display: none; }
+  & .stakes { background: #230e0dc9; padding: 4px; border-radius: 28px; }
+  & .dealer-turn { grid-column: 1 / -1; align-self: center; text-align: center; }
+}
+@media (max-width: 650px) {
+  #panel[data-kind=blackjack]:has(.table-deck) {
+    & .table-deck { flex-direction: column; gap: 5px; }
+    & .left { min-height: 0; }
+    & .moves .big { font-size: 15px; }
+    & .moves small { font-size: 12px; }
+    & .status { bottom: calc(100dvh - 116px); font-size: 14px; }
+  }
+}

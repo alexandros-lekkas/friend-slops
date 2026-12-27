@@ -1,11 +1,11 @@
 /** The sheet behind "New" in the menu: whoever releases writes it, so the format is checked here. */
 import { describe, expect, it } from 'vitest';
-import { NEWS, REPOSITORY, changes, release } from '../src/news';
+import { NEWS, REPOSITORY, changes, home, release } from '../src/news';
 
 describe('what is new', () => {
   it.each(NEWS.map((n) => [n.name, n] as const))('%s: a day, one to eight short points, at most three pictures and a link', (name, news) => {
     expect(name, 'a version').toMatch(/^\d+\.\d+(\.\d+)?$/);
-    expect(release(news)).toBe(`https://github.com/alexandros-lekkas/hungry-totem/releases/tag/v${name}`);
+    expect(release(news)).toBe(`${home(news)}/releases/tag/v${name}`);
     expect(new Date(`${news.day}T00:00:00Z`).toISOString().slice(0, 10)).toBe(news.day);
     expect(news.points.length).toBeGreaterThanOrEqual(1);
     expect(news.points.length).toBeLessThanOrEqual(8);
@@ -15,10 +15,16 @@ describe('what is new', () => {
       expect(line.length, line).toBeLessThanOrEqual(84);
     }
     expect(news.pictures.length).toBeLessThanOrEqual(3);
-    expect(changes(news)).toMatch(/^https:\/\/github\.com\/alexandros-lekkas\/hungry-totem\/compare\/[0-9a-f]{8,40}\.\.\.[0-9a-f]{8,40}$/);
+    expect(changes(news)).toMatch(/^https:\/\/github\.com\/alexandros-lekkas\/(friend-slops|hungry-totem)\/compare\/[0-9a-f]{8,40}\.\.\.[0-9a-f]{8,40}$/);
     expect(news.from).not.toBe(news.to);
   });
-  it('links to the repository', () => expect(REPOSITORY).toBe('https://github.com/alexandros-lekkas/hungry-totem'));
+  it('links to the repository, and for the versions from before the move to the one that has them', () => {
+    expect(REPOSITORY).toBe('https://github.com/alexandros-lekkas/friend-slops');
+    const old = NEWS.findIndex(({ name }) => name === '0.58.0');
+    expect(old).toBeGreaterThanOrEqual(0);
+    for (const [i, news] of NEWS.entries()) expect(home(news), news.name).toBe(i < old ? REPOSITORY : 'https://github.com/alexandros-lekkas/hungry-totem');
+    expect(home({ ...NEWS[0], name: '99.0.0' }), 'one that is new').toBe(REPOSITORY);
+  });
   it('leaves no change out: every update begins where the one before ended', () => {
     for (let i = 1; i < NEWS.length; i++) expect(NEWS[i - 1].from, NEWS[i - 1].name).toBe(NEWS[i].to);
   });
