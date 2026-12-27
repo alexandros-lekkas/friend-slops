@@ -103,7 +103,11 @@ export class Patches {
       .map((e): Box => { const r = e.getBoundingClientRect(); return { left: r.left - 5, top: r.top - 5, right: r.right + 5, bottom: r.bottom + 5 }; });
     this.spots = around(all.length, this.at, this.body, { left: edge, top: edge, right: innerWidth - edge, bottom: innerHeight - edge }, taken, w, h, this.you);
     // The name hangs below the middle of the patch.
-    all.forEach((one, i) => { one.style.translate = `${this.spots[i].x.toFixed(1)}px ${(this.spots[i].y - low / 2).toFixed(1)}px`; });
+    // A transform here would trap each rope above the previous patch.
+    all.forEach((one, i) => {
+      one.style.left = `${this.spots[i].x.toFixed(1)}px`;
+      one.style.top = `${(this.spots[i].y - low / 2).toFixed(1)}px`;
+    });
     this.low = low / 2;
     this.tie();
   }

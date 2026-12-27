@@ -1574,7 +1574,7 @@ async function invite(code = lobby?.code): Promise<void> {
     // They closed the share sheet, or the browser keeps the clipboard to itself. Then the code has to do.
     if (controls.touch && 'share' in navigator) return;
     shake($('code'));
-    inviteSays('invite', 'Send the code', code);
+    inviteSays('invite', 'Use code', code);
     clearTimeout(said);
     said = window.setTimeout(inviteSays, 2200);
     return;
@@ -1591,8 +1591,9 @@ function inviteSays(sign: Parameters<typeof icon>[0] = 'invite', words = 'Invite
   $('callin').classList.toggle('done', sign === 'done');
   $('more').innerHTML = letters || `${icon(sign)}<span>${words}</span>`;
   $('more').ariaLabel = letters || words;
-  $('invite').innerHTML = `${icon(sign)}${words}`;
+  $('invite').innerHTML = letters ? words : `${icon(sign)}${words}`;
   $('invite').classList.toggle('done', sign === 'done');
+  $('invite').classList.toggle('fallback', !!letters);
 }
 inviteSays();
 $('callin').onclick = () => void invite();
