@@ -2,6 +2,9 @@
  * The round place everybody stands on between two games: what is where, and how one walks about on it.
  * x goes right, z towards you as you arrive. The middle is 0, 0. No three.js, so tests can walk here too.
  */
+import { RUN, slide, stride, TICK, type Walker } from '../sim/stride';
+export { WALK, RUN, type Walker } from '../sim/stride';
+
 export const RADIUS = 19;
 /** Of the round floor in the middle. */
 export const FLOOR = 7.4;
@@ -13,8 +16,10 @@ export interface Gate { turn: number; color: string; game: 'hungry-totem' | 'bro
 /** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
 export const GATES: Gate[] = [
   { turn: 0, color: '#e0762a', game: 'hungry-totem' },
-  { turn: 0.84, color: '#8f2d32', game: 'broke-by-midnight' },
 ];
+if (Object.keys(import.meta.glob('../games/broke-by-midnight/entrance.ts')).length) {
+  GATES.push({ turn: 0.84, color: '#8f2d32', game: 'broke-by-midnight' });
+}
 /** The spot this far from the middle on the way to a gate, and so far to the side of it. */
 export const along = (turn: number, far: number, aside = 0): [x: number, z: number] =>
   [Math.sin(turn) * far + Math.cos(turn) * aside, -Math.cos(turn) * far + Math.sin(turn) * aside];
@@ -35,7 +40,7 @@ export const TREES = [
   [6.06, -13.7, 0.74], [17.12, -4.43, 0.79], [14.2, 9.91, 0.71],
 ];
 export const FALLS: [number, number] = [-11.85, -5.57];
-export const HULL = [-4.3, 13.42];
+export const HULL = [-7.6, 13.92];
 export const BLOCKS: Block[] = [
   at([-3.62, 11.51], 0.67),
   at([-2.94, 11.82], 0.44),
@@ -46,9 +51,11 @@ export const BLOCKS: Block[] = [
   ...[-1, 0, 1].map((s) => at([HULL[0] + s, HULL[1] - s * 0.37], 0.78)),
   ...[-1, 1].flatMap((s) => [
     at([4.75 * s, -17.6], 1.63, true),
-    at(along(GATES[1].turn, 15.77, s * 3.12), 0.65, true),
-    at(along(GATES[1].turn, 16.8, s * 3.63), 1.26, true),
-    at(along(GATES[1].turn, 18.5, s * 4.72), 1.26, true),
+    ...GATES.slice(1).flatMap(({ turn }) => [
+      at(along(turn, 15.77, s * 3.12), 0.65, true),
+      at(along(turn, 16.8, s * 3.63), 1.26, true),
+      at(along(turn, 18.5, s * 4.72), 1.26, true),
+    ]),
   ]),
 ];
 
@@ -60,9 +67,9 @@ const fade = (value: number) => {
 
 /** Foot traffic peters out across the field. Two well worn ways lead out of it. */
 export function traffic(x: number, z: number) {
-  const turn = GATES[1].turn;
+  const turn = GATES[1]?.turn;
   const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
-  const casino = abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
+  const casino = turn === undefined ? Infinity : abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
   const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
   return fade((2.28 - min(casino, trail, shore + 0.67) + 0.21 * sin(x * 3 + z)) / 1.45);
 }
@@ -75,7 +82,7 @@ export const LEVEL = 1.39;
 export function land(x: number, z: number): number {
   const r = hypot(x, z);
   const shore = inland(x, z);
-  const hills = fade((r - FLOOR) / 8) * fade((abs(x) - 3.1) / 3) * fade((abs(x * cos(GATES[1].turn) + z * sin(GATES[1].turn)) - 2) / 3);
+  const hills = fade((r - FLOOR) / 8) * fade((abs(x) - 3.1) / 3) * (!GATES[1] ? 1 : fade((abs(x * cos(GATES[1].turn) + z * sin(GATES[1].turn)) - 2) / 3));
   const height = LEVEL + hills * (0.86 + 0.46 * sin(x * 0.59 + z * 0.4) + 0.34 * cos(z * 0.96));
   const rise = fade(max(abs(x - 10.1) - 2.3, abs(z - 3.4) - 3.36) / 2.6);
   return (LEVEL + (height - LEVEL) * rise) * fade(shore / 3.8) + min(0, shore * 0.28);
@@ -137,10 +144,8 @@ export function ground(x: number, z: number): number {
   return seat ? land(seat.x, seat.z) + 0.45 : max(-0.2, land(x, z));
 }
 
-export interface Walker { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; speed: number; grounded: boolean }
 /** Where to, at most 1 long, on the place's own axes. */
 export interface Push { x: number; z: number; run: boolean; jump: boolean }
-export const [WALK, RUN] = [4.4, 7];
 /** Half as wide as somebody is. */
 const BODY = 0.32;
 
@@ -151,55 +156,48 @@ export function arrival(nth: number): { x: number; z: number; yaw: number } {
 }
 
 export function walk(w: Walker, push: Push, dt: number): void {
-  const size = Math.min(1, Math.hypot(push.x, push.z)), top = push.run ? RUN : WALK;
-  const k = 1 - Math.exp(-(w.grounded ? 11 : 3) * dt);
-  w.vx += (push.x * top - w.vx) * k;
-  w.vz += (push.z * top - w.vz) * k;
-  if (push.jump && w.grounded) {
-    w.vy = 5.4;
-    w.grounded = false;
-  }
-  const last = ground(w.x, w.z);
-  const above = last + w.y;
-  if (!w.grounded) w.vy -= 15 * dt;
-  const x = w.x, z = w.z;
-  w.x += w.vx * dt;
-  w.z += w.vz * dt;
-  const most = RADIUS - BODY;
-  for (let pass = 0; pass < 3; pass++) {
-    const out = Math.hypot(w.x, w.z);
-    if (out > most) {
-      w.x *= most / out;
-      w.z *= most / out;
+  // Split slow pictures so a jump keeps its height and nobody steps across a post.
+  const steps = Math.max(1, Math.ceil(dt / TICK));
+  const input = { mx: push.x, mz: push.z, sprint: push.run, jump: push.jump };
+  for (let i = 0; i < steps; i++) {
+    const { x, z } = w, last = ground(x, z);
+    // A push off the wet stepping stones gives a standing leap enough reach.
+    if (w.grounded && input.jump && !w.jumpHeld && input.sprint && x < -5 && z < 6 && z > -8 && Math.hypot(w.vx, w.vz) < 3.65) {
+      w.vx = 3.65 * push.x;
+      w.vz = 3.65 * push.z;
     }
-    let pushed = false;
-    for (const b of BLOCKS) {
-      const dx = w.x - b.x, dz = w.z - b.z, least = b.r + BODY;
-      if (dx * dx + dz * dz >= least * least) continue;
-      const far = Math.hypot(dx, dz);
-      w.x = b.x + (far ? dx / far : 0) * least;
-      w.z = b.z + (far ? dz / far : 1) * least;
-      pushed = true;
+    stride(w, input, dt / steps, fence);
+    const above = last + w.y;
+    let floor = ground(w.x, w.z);
+    if (floor > above + (w.grounded ? 0.49 : 0.08)) {
+      if (ground(w.x, z) <= above + 0.08) w.z = z;
+      else if (ground(x, w.z) <= above + 0.08) w.x = x;
+      else { w.x = x; w.z = z; }
+      floor = ground(w.x, w.z);
     }
-    if (!pushed) break;
+    if (!w.grounded || last - floor > 0.49) {
+      w.y = max(0, above - floor);
+      w.grounded = w.y === 0;
+      if (w.grounded) w.vy = 0;
+    }
   }
-  let floor = ground(w.x, w.z);
-  // One short step is automatic. To climb the separated rocks, clear their lips.
-  if (floor > above + (w.grounded ? 0.49 : 0.08)) {
-    if (ground(w.x, z) <= above + 0.08) w.z = z;
-    else if (ground(x, w.z) <= above + 0.08) w.x = x;
-    else { w.x = x; w.z = z; }
-    floor = ground(w.x, w.z);
+}
+
+function fence(w: Walker): void {
+  // Round things: out along the shortest way, so one slides along them.
+  for (const b of BLOCKS) {
+    const [dx, dz] = [w.x - b.x, w.z - b.z], far = Math.hypot(dx, dz), least = b.r + BODY;
+    if (far >= least) continue;
+    const [nx, nz] = far ? [dx / far, dz / far] : [0, 1];
+    w.x = b.x + nx * least;
+    w.z = b.z + nz * least;
+    slide(w, nx, nz);
   }
-  if (!w.grounded || last - floor > 0.49) {
-    w.y = max(0, above + w.vy * dt - floor);
-    w.grounded = w.y === 0;
-    if (w.grounded) w.vy = 0;
-  }
-  w.speed = Math.hypot(w.vx, w.vz);
-  if (size > 0.05) {
-    const to = Math.atan2(push.x, push.z), off = Math.atan2(Math.sin(to - w.yaw), Math.cos(to - w.yaw));
-    w.yaw += off * (1 - Math.exp(-12 * dt));
+  const out = Math.hypot(w.x, w.z), most = RADIUS - BODY;
+  if (out > most) {
+    slide(w, -w.x / out, -w.z / out);
+    w.x *= most / out;
+    w.z *= most / out;
   }
 }
 
@@ -210,7 +208,14 @@ export function clearBehind(x: number, z: number, yaw: number, most: number): nu
   for (let far = 0.6; far <= most; far += 0.2) {
     const u = x + bx * far, v = z + bz * far;
     const shelter = level >= LADDER.start && v < -15 && u < -8.65;
-    if (shelter || ground(u, v) > level + 1.45 || BLOCKS.some((b) => b.tall && Math.hypot(u - b.x, v - b.z) < b.r + 0.25)) return Math.max(0.6, far - 0.2);
+    if (shelter || ground(u, v) > level + 1.45) { most = Math.max(0.6, far - 0.2); break; }
+  }
+  for (const b of BLOCKS) {
+    if (!b.tall) continue;
+    const dx = b.x - x, dz = b.z - z, ahead = bx * dx + bz * dz;
+    if (ahead <= 0) continue;
+    const chord = (b.r + 0.25) ** 2 - (bx * dz - bz * dx) ** 2;
+    if (chord > 0) most = Math.min(most, Math.max(0, ahead - Math.sqrt(chord)));
   }
   return most;
 }

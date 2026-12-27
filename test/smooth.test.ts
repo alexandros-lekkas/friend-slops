@@ -1,6 +1,8 @@
 import type * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { onScreen, wipes } from '../src/render/smooth';
+import core from '../src/render/drawing.ts?raw';
+import plaza from '../src/plaza/plaza.ts?raw';
 import stage from '../src/render/stage.ts?raw';
 import view from '../src/render/view.ts?raw';
 
@@ -35,8 +37,11 @@ describe('smooth edges on low', () => {
     expect(did).toEqual(['draw on screen']);
   });
   it('the match and the menu both go that way', () => {
-    expect(view).toContain('antialias: SMOOTHED');
-    expect(view).toContain('onScreen(renderer, draw)');
-    expect(stage).toContain('onScreen(renderer, () => renderer.render(scene, camera))');
+    expect(core).toContain('antialias: SMOOTHED');
+    expect(core).toContain('onScreen(r, paint)');
+    for (const place of [view, stage, plaza]) {
+      expect(place).toContain('.draw(scene, camera, time,');
+      expect(place).not.toContain('new THREE.WebGLRenderer');
+    }
   });
 });

@@ -14,34 +14,35 @@ function lit(land: boolean) {
     shader.vertexShader = shader.vertexShader.replace('loose * gust *', 'loose * (gust + .65) *');
     // The sunny side of these rocks dries out. Save heavy moss for the caps.
     shader.fragmentShader = shader.fragmentShader.replace('max(worn - 6.0, 0.0) / 0.44', 'max(worn - 6.0, 0.0) / 0.76')
+      .replace('laid = max(worn - 16.0, 0.0) / 0.44;', 'laid = .74 * smoothstep(.5,.96,vUp);')
+      .replace('0.68 * groove', '0.21 * groove')
       .replace('#include <common>', '#include <common>\nuniform float wind;').replace('#include <opaque_fragment>', `
       #ifdef USE_FOG
         vec3 garden = cameraPosition + vFogWay - vec3(${X}.0,0.,${Z}.0);
-        vec2 under = garden.xz - garden.y*vec2(-.8,.65) + .09*sin(wind*1.6 + garden.zx*.89);
-        float dap = noise3(vec3(under*.73,2.4)) + .66*noise3(vec3(under*2.35,3.8))
-                  + .57*noise3(vec3(under*5.9,8.35));
+        vec2 under = garden.xz - garden.y*vec2(-1.18,.79) + .09*sin(wind*1.6 + garden.zx*.89);
+        float dap = noise3(vec3(under*vec2(.51,.91),2.4)) + .66*noise3(vec3(under*vec2(1.47,2.52),3.8))
+                  + .57*noise3(vec3(under*vec2(3.2,5.9),8.35));
         float openSky = 1.-smoothstep(4.,12.,length(garden.xz));
-        float pool = mix(smoothstep(1.02,1.21,dap),1.,.31*openSky);
-        float shade = mix(.64+1.06*pool,1.,smoothstep(5.,12.,garden.y));
-        vec3 sun = mix(vec3(.94,.97,.99),vec3(1.18,1.08,.94),pool);
+        float pool = mix(smoothstep(1.01,1.29,dap),1.,.31*openSky);
+        pool = max(pool, .87 * (1.-smoothstep(.72,2.38,length(garden.xz-vec2(.36,11.44)))));
+        float shade = mix(.62+1.13*pool,1.,smoothstep(5.,12.,garden.y));
+        vec3 sun = mix(vec3(.89,.95,1.06),vec3(1.18,1.08,.94),pool);
         outgoingLight *= mix(sun * shade,vec3(1.),shine);
         #ifdef LAND
-          float speck = noise3(vRest * 17.) + .5 * noise3(vRest * 36.);
-          outgoingLight *= .87 + .26 * smoothstep(.44,.8,speck);
-          outgoingLight *= (.75 + speck * .34) * mix(vec3(1.),vec3(1.55,1.23,1.1),vSoil.x);
-          outgoingLight += vec3(.056,.041,.013)*pool*openSky;
+          outgoingLight *= mix(vec3(.94,1.,.98),vec3(1.53,1.15,.99),vSoil.x);
+          outgoingLight += vec3(.034,.026,.008)*pool*openSky;
         #else
-          if (worn > 12.95 && worn < 13.45) {
+          if (vColor.a > 12.95 && vColor.a < 13.45) {
             float fleck = noise3(vRest * vec3(3.1,14.2,3.1));
             outgoingLight *= .69 - .57*smoothstep(.71,.81,fleck);
           }
-          if (worn > 15.95 && worn < 16.8) {
-            vec3 bark = vRest * vec3(13.,2.2,13.);
+          if (vColor.a > 15.95 && vColor.a < 16.8) {
+            vec3 bark = vRest * vec3(21.,2.9,21.);
             float split = noise3(bark) + .36*noise3(bark*2.7);
-            outgoingLight *= .58 + split*.72;
+            outgoingLight *= .48 + split*.86;
           }
         #endif
-        float air = 1.-exp(-.00021 * pow(max(0.,length(vFogWay)-28.),2.));
+        float air = 1.-exp(-.00021 * pow(max(0.,length(vFogWay)-35.),2.));
         outgoingLight = mix(outgoingLight,vec3(.29,.42,.49),air*.68);
       #endif
       #include <opaque_fragment>

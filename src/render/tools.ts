@@ -4,12 +4,12 @@ import {
 } from 'three';
 import { landHeight } from '../sim/island';
 import { LIFT } from './lift';
-import { MIST, MOON_WAY } from './mist';
+import { MIST } from './mist';
 import { Post, pass } from './post';
 import { quality } from './quality';
 
 export const tools = {
   THREE: { Color, CustomBlending, DataTexture, HalfFloatType, Matrix4, OneFactor, PerspectiveCamera, Plane, Quaternion, RGBFormat, ShaderChunk, UnsignedInt101111Type, Vector2, Vector3, Vector4, WebGLRenderTarget } as const,
-  LIFT, MIST, MOON_WAY, Post, pass, quality, landHeight,
+  LIFT, MIST, Post, pass, quality, landHeight,
 };
 export type Tools = typeof tools;

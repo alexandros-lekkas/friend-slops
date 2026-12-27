@@ -10,11 +10,8 @@ import { lintel, midnight, temple } from './gates';
 import { horizon } from './horizon';
 import { camp, crossings, falls, lagoon, spray } from './lagoon';
 import { lookout } from './lookout';
-import { HULL, TORCHES, land } from './layout';
+import { GATES, HULL, TORCHES, land } from './layout';
 
-export function heaven() {
-  return new THREE.Mesh(new THREE.SphereGeometry(123, 16, 8), new THREE.MeshBasicMaterial({ color: '#719abc', side: THREE.BackSide, fog: false }));
-}
 
 function prop(kind: 'rowboat' | 'torch') {
   const mesh = new THREE.Mesh(shapeOf(kind, false), clayed);
@@ -29,7 +26,7 @@ export type Built = Awaited<ReturnType<typeof build>>;
 /** Let the page draw and answer taps between jobs, including on the way to a match. */
 export async function build() {
   const root = new THREE.Group();
-  for (const make of [island, lagoon, falls, spray, horizon, midnight, woods, lintel, crossings, camp]) {
+  for (const make of [island, lagoon, falls, spray, horizon, ...(GATES[1] ? [midnight] : []), woods, lintel, crossings, camp]) {
     root.add(await make());
     await breathe();
   }
@@ -39,7 +36,7 @@ export async function build() {
     torch.scale.setScalar(size);
     torch.position.set(x, land(x, z), z);
     root.add(torch);
-    return { x, z, y: torch.position.y + size * 1.72, size: 0.67 };
+    return { x, z, y: torch.position.y + size * 1.72, size: 0.89 };
   });
   const boat = prop('rowboat'), totem = temple(), top = lookout();
   boat.position.set(HULL[0], 0, HULL[1]);
