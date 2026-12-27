@@ -1552,8 +1552,9 @@ $('gear').onclick = $('tune').onclick = () => settingsBoard.open();
 $('sound').innerHTML = $('hush').innerHTML = icon('sound');
 $('sound').onclick = $('hush').onclick = () => hush(!silent());
 follow(() => {
-  totem.sound(settings.sounds, settings.music);
-  casino?.sound(settings.sounds, settings.music);
+  // levels() wakes a muted mix. Only the game on screen should hear a settings change.
+  if (casino?.visible) casino.sound(settings.sounds, settings.music);
+  else totem.sound(settings.sounds, settings.music);
   for (const id of ['sound', 'hush']) $(id).setAttribute('aria-pressed', String(!silent()));
 });
 // Beside the way out it needs no board of its own.
