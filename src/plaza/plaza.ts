@@ -22,15 +22,14 @@ import { Hands } from './hands';
 import { GATES, RADIUS, along, arrival, clearBehind, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { Wipe } from './wipe';
-import { makeSky } from '../render/sky';
 import { build, type Built } from './place';
 
 export interface Friend { look: number; name: string; peer?: string }
 const { sin, cos, min, max, hypot, atan2 } = Math;
 const DEEP = new THREE.Color('#ff7a2c');
 const day: Mood = {
-  direction: [-40, 45, 8], sun: ['#ffe5bb', 2.6], sky: ['#d8efff', '#b69974', 1.1],
-  fog: ['#bbd6dd', 0.0045], zenith: '#488fc2', lamps: [26, 1.5, 1], exposure: 1.12, air: 0.025, glow: 0.95,
+  direction: [-37, 46, 30], sun: ['#ffe6bd', 4.11], sky: ['#d3ebff', '#d1ab85', 1.33],
+  fog: ['#91d5f5', 0.0045], zenith: '#257ed4', lamps: [26, 1.5, 1], exposure: 1.34, air: 0.012, glow: 1.1, saturation: 1.12, contrast: 1.04,
 };
 /** Far outside every island, and away from the camp. */
 const [X, Z] = [3000, 1500];
@@ -43,7 +42,6 @@ export class Plaza {
   private scene = new LitScene(day);
   private camera = new THREE.PerspectiveCamera(60, 1, 0.1, 160);
   private place = new Place(X, Z, 0);
-  private sky = makeSky(this.scene.direction, day.zenith);
   private glare: Glow[] = [];
   private fires?: Fires;
   private built?: Built;
@@ -65,7 +63,7 @@ export class Plaza {
   ready: (gate: Gate) => boolean = () => false;
 
   constructor(private view: Drawing) {
-    this.scene.add(this.sky, this.place.root, this.slop.root);
+    this.scene.add(this.place.root, this.slop.root);
     addEventListener('pointerup', (e) => this.touched(e));
   }
 
@@ -286,8 +284,6 @@ export class Plaza {
     lamp.intensity = 3 * (1 + sin(time * 11) * 0.06 + sin(time * 23) * 0.04);
     lamp.color.copy(DEEP);
     place.out(mx, 1.9, mz, lamp.position);
-    this.sky.material.uniforms.haze.value = this.scene.fog.color;
-    this.sky.material.uniforms.time.value = time;
     this.glare = built.fires.map((f) => { const p = place.out(f.x, f.y + 0.4, f.z); return { x: p.x, y: p.y, z: p.z, color: WARM, tight: 0.6, power: 0.004 }; });
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
 
@@ -328,7 +324,6 @@ export class Plaza {
     this.slop.place(camera, innerWidth, pictureHeight());
     this.light(time);
     this.shadeUnder();
-    this.view.redress(scene, camera, this.view.tuning);
     this.view.draw(scene, camera, time, { glows: this.glare });
   }
 

@@ -1,8 +1,7 @@
-import { screen } from '../../screen';
+import { keys, screen } from '../../screen';
 import type { Panel } from '../../ui/panels';
 import { el } from '../../ui/dom';
 import { money } from '../../money';
-import { keys } from '../keys';
 import { BOMBS, quoteMines, takeMines } from './rules';
 import { board, listen, step } from './touch';
 

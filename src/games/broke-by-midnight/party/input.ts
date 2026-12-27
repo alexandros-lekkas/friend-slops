@@ -22,7 +22,7 @@ export class Controls extends Steering {
   private leap = false;
   private held = new Set<number>();
 
-  constructor(private canvas: HTMLElement, knob: HTMLElement) {
+  constructor(private canvas: HTMLElement, knob: HTMLElement, signal: AbortSignal) {
     super();
     this.yaw = Math.PI;
     this.pitch = 0;
@@ -32,33 +32,33 @@ export class Controls extends Steering {
       const key = meant(e);
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(key)) e.preventDefault();
       if (!e.repeat) this.press(key);
-    });
-    addEventListener('keyup', (e) => this.down.delete(meant(e)));
-    addEventListener('blur', () => this.clear());
-    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    }, { signal });
+    addEventListener('keyup', (e) => this.down.delete(meant(e)), { signal });
+    addEventListener('blur', () => this.clear(), { signal });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
     canvas.addEventListener('mousedown', (e) => {
       if (this.touch || !this.owns() || !this.active || this.free || this.locking) return;
       this.press(meant(e));
-    });
-    addEventListener('mouseup', (e) => this.down.delete(meant(e)));
+    }, { signal });
+    addEventListener('mouseup', (e) => this.down.delete(meant(e)), { signal });
     addEventListener('mousemove', (e) => {
       if (this.touch || !this.owns() || !this.active || this.free || Math.abs(e.movementX) > 350 || Math.abs(e.movementY) > 350) return;
       this.mouse(e.movementX, e.movementY);
-    });
+    }, { signal });
     document.addEventListener('pointerlockchange', () => {
       if (screen.pointerLockElement === canvas) this.free = false;
       this.down.clear();
       this.onLock?.(this.active);
-    });
+    }, { signal });
     if (!this.touch) return;
-    canvas.addEventListener('pointerdown', (e) => { if (this.active && this.owns()) thumb.land(e); });
+    canvas.addEventListener('pointerdown', (e) => { if (this.active && this.owns()) thumb.land(e); }, { signal });
     addEventListener('pointermove', (e) => {
       if (!this.touching) return;
       thumb.move(this, e, settings.finger);
       this.walked ||= Math.hypot(thumb.stick.x, thumb.stick.y) > 0.5;
       this.looked ||= e.pointerId === thumb.look.id;
-    });
-    for (const name of ['pointerup', 'pointercancel'] as const) addEventListener(name, (e) => thumb.release(e.pointerId));
+    }, { signal });
+    for (const name of ['pointerup', 'pointercancel'] as const) addEventListener(name, (e) => thumb.release(e.pointerId), { signal });
   }
 
   override get first(): boolean { return settings.first; }

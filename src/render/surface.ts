@@ -325,7 +325,7 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
           diffuseColor.rgb *= vColor.rgb;
           worn = vColor.a;
         #elif defined(USE_COLOR)
-          diffuseColor.rgb *= vColor;
+          diffuseColor.rgb *= vColor.rgb;
         #endif
         vec3 q = vRest + 5.0 + vOdd;
         vec3 pdx = dFdx(vRest), pdy = dFdy(vRest);

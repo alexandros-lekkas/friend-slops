@@ -29,7 +29,7 @@ function crest(human: Human): number | undefined {
 }
 
 export class Crown {
-  private mesh = build();
+  readonly mesh = build();
   private on?: Human;
 
   /** On this head from now on, or nobody's. */
