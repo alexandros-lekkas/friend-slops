@@ -23,6 +23,6 @@ No idle first-person hands, including at the bar. Reach in for one act, touch an
 | Plinko | Tap Drop at 70 ms. Retrigger from the current pose for repeated drops. Leave before the first bounce at 360 ms. |
 | Hi-Lo | Lay one chip on the chosen box at 120 ms, left for Lower and right for Higher. The dealer turns the card. |
 | Wash up | Touch the sponge to the plate at 80 ms. Alternate short strokes with each scrub, about 170 ms apart while held. Lift on release or when the plate pays. |
-| Bar | Lift the glass on the local Cheers button (`.toast`). Clink at 140 ms, tip and lower by 650 ms. No cost. The host echoes a `toast` event so nearby friends hear the glasses and see the bartender respond. |
-| Shop | Reach for the item on an accepted buy, contact at 120 ms, withdraw with it. For espresso, tip the cup once. |
+| Bar | On an accepted Cheers, follow the two glasses already drawn in `games/bar/glasses.ts`. Clink at 140 ms, then withdraw as the glasses lower by 780 ms. No cost. The host echoes a `toast` event so nearby friends hear the glasses and see the bartender respond. |
+| Shop | Reach for the model over the matching `.ware[data-item]` price tag on an accepted buy. Contact at 120 ms and withdraw as the item lifts. For espresso, tip the cup once. |
 | The Shark | Slide cash to his desk on Pay at 140 ms. No reach for an automatic midnight collection or a shortfall. |

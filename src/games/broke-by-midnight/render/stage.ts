@@ -1,5 +1,6 @@
 /** The place behind the menus: a felt table by the entrance, the crew at its rail, the casino behind them. Buttons lie on the felt (ui/menu.css). */
 import * as THREE from 'three';
+import type { Wardrobe } from '../../../render/bodies';
 import { Kit, paint } from '../party/kit';
 import { DISPLAY, nap } from './art';
 import { Crown } from './crown';
@@ -54,9 +55,9 @@ export class Stage {
   private eye = EYE;
   private side = 0;
   private steps?: THREE.Group;
-  private crown = new Crown();
+  readonly crown = new Crown();
 
-  constructor(scene: THREE.Scene, private weak: boolean) {
+  constructor(scene: THREE.Scene, private weak: boolean, private wardrobe: Wardrobe) {
     // Turned so that the shark's tank is seen between the people.
     this.root.position.set(-2.6, 0, 12);
 
@@ -183,7 +184,7 @@ export class Stage {
     return (one.top ?? 1.75) + 0.03;
   }
   private add(a: Actor, angle: number, back: number, high: number): One {
-    const one: One = { human: new Human(LOOKS[a.look % LOOKS.length], this.weak), look: a.look, angle, back, high };
+    const one: One = { human: new Human(LOOKS[a.look % LOOKS.length], this.weak, this.wardrobe), look: a.look, angle, back, high };
     this.root.add(one.human.root);
     this.crew.set(a.id, one);
     return one;

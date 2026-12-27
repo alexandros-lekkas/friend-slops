@@ -17,6 +17,8 @@ import { fine } from './fittings';
 
 export interface Scene {
   camera: CameraSetup;
+  /** A counter display at arm's length, visible only from this seat. */
+  counter?(w: World, camera: THREE.PerspectiveCamera): THREE.Group | undefined;
   still?(floor: Floor): void;
   rug?(flat: Floor['flat']): void;
   frame?(w: World): void;

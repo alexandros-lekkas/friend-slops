@@ -193,8 +193,8 @@ it('the musket of the last match is out of the hands when it ends, is left, and 
 vi.mock('../src/games/broke-by-midnight/entrance', () => ({ Casino: class {
   match?: object;
   receive() { this.match = {}; }
-  end() { this.hide(); }
-  hide() { this.match = undefined; }
+  end() { this.match = undefined; }
+  dispose() { this.match = undefined; }
 } }));
 
 it('protects another game from automatic reloads until the room closes', async () => {

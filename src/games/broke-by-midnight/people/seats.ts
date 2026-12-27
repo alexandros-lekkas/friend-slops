@@ -19,10 +19,10 @@ const FAR = 0.79;
 
 export interface Rest { high: number; ahead: number }
 /** What a hand can lie on, side 0 the left one, or nothing. */
-export function restAt(kind: Kind, seat: number, s: number): Rest | undefined {
+export function restAt(kind: Kind, seat: number, s: number, reach = false): Rest | undefined {
   const rims = RIMS[kind];
   if (!rims) return;
   const rim = rims[seat % rims.length];
   const ahead = rim[1 + s] - (ON_FOOT[kind] ?? 0);
-  return ahead < FAR ? { high: rim[0], ahead } : undefined;
+  return reach || ahead < FAR ? { high: rim[0], ahead } : undefined;
 }

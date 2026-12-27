@@ -1,6 +1,9 @@
 /** The scene, the camera and everybody in it. */
 import * as THREE from 'three';
-import { lightRoom } from './baked';
+import { Wardrobe } from '../../../render/bodies';
+import { pictureHeight } from '../../../glass';
+import type { Drawing } from '../../../render/drawing';
+import { LitScene } from '../../../render/light';
 import { detail, paint } from '../party/kit';
 import type { Session } from '../party/session';
 import type { Body } from '../party/types';
@@ -11,15 +14,16 @@ import { settings } from '../../../settings';
 import { clearAisle } from './aisle';
 import { frameTable } from './framing';
 import * as art from './art';
-import { watch } from './watch';
+import { watch } from '../../../render/watch';
 import { haze } from './haze';
 import { buildCasino, WATCH_AT } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
+import { props } from './props';
 import { Stage, type Cast } from './stage';
 import { Tonight } from './tonight';
 import { flight } from '../flight';
-import { GOLD, light, SOFT } from './light';
+import { GOLD, casino, SOFT } from './light';
 import { babble } from '../people/feelings';
 import { deeds, duty, stance } from './stances';
 import { gaze, mood, stirs, weight, windfall as isWindfall } from './moods';
@@ -34,8 +38,9 @@ const COINS = 420;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
-  readonly renderer: THREE.WebGLRenderer;
-  readonly scene = new THREE.Scene();
+  private wardrobe = new Wardrobe();
+  readonly scene = new LitScene(casino, this.wardrobe.signal);
+  private counter?: THREE.Group;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
   readonly tables: Tables;
   private people = new Map<number, { human: Human; look: number; name: string; tag: THREE.Sprite; wave: THREE.Mesh }>();
@@ -52,33 +57,23 @@ export class View {
   private crown = new Crown();
   private regulars: Regulars;
   private ring = { shape: new THREE.TorusGeometry(0.09, 0.02, 8, 24), paint: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6dff9a).multiplyScalar(1.8) }) };
-  /** The last push was a throw, with one hand. */
   shake = 0;
   private bob = 0;
   private offset = new THREE.Vector2();
   private seatedness = 0;
   private lean = 0;
-  private hemi: THREE.HemisphereLight;
   private look = new THREE.Vector3();
   /** -1 to 1, where the mouse is while you sit. */
   readonly mouse = { x: 0, y: 0 };
 
-  constructor(canvas: HTMLCanvasElement, readonly weak: boolean) {
+  constructor(private drawing: Drawing, readonly weak: boolean) {
     detail.low = weak;
     this.tables = new Tables();
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
-    r.info.autoReset = false;
-    r.shadowMap.enabled = !weak;
-    r.shadowMap.type = THREE.PCFShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.12;
     this.scene.background = new THREE.Color(0x0a0508);
-    this.scene.fog = new THREE.FogExp2(0x18251e, 0.013);
-    this.hemi = light(this.scene, r, weak);
     this.mist = haze(weak);
     this.clock.root.position.copy(WATCH_AT);
     this.scene.add(this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
-    this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak)).root);
+    this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak, this.wardrobe)).root);
 
     for (const [kind, scene] of this.tables.byKind) {
       if (!scene.staff) continue;
@@ -86,7 +81,7 @@ export class View {
       // Stand at the shoe, leaving a clear sightline to the desk from the entrance.
       const x = kind === 'blackjack' ? centre + 0.78 : centre;
       const place = PLACES.findIndex((p) => p.kind === kind);
-      const human = new Human(style, weak);
+      const human = new Human(style, weak, this.wardrobe);
       human.root.position.set(x, y, z);
       human.root.rotation.y = yaw;
       this.scene.add(human.root);
@@ -98,27 +93,20 @@ export class View {
     this.coinMesh.setColorAt(0, new THREE.Color());
     this.coinMesh.frustumCulled = false;
     this.scene.add(this.coinMesh);
-
-    this.resize();
-    addEventListener('resize', () => this.resize());
-    addEventListener('mousemove', (e) => { this.mouse.x = (e.clientX / innerWidth) * 2 - 1; this.mouse.y = (e.clientY / innerHeight) * 2 - 1; });
   }
 
-  /** Fewer pixels when the graphics card cannot keep up. */
-  private scale = 1;
-  private slow = 0;
-  private pace(dt: number): void {
-    if (document.hidden || dt > 0.2) return;
-    this.slow += dt > 1 / 45 ? 1 : dt < 1 / 56 ? -1 : 0;
-    this.slow = Math.max(-600, this.slow);
-    if (this.slow > 50 && this.scale > 0.5) { this.scale -= 0.12; this.slow = 0; this.resize(); }
-    else if (this.slow <= -600 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.06); this.slow = 0; this.resize(); }
-  }
-  private resize(): void {
-    const ratio = Math.min(devicePixelRatio, this.weak ? 1.5 : 2) * this.scale;
-    this.renderer.setPixelRatio(ratio);
-    this.renderer.setSize(innerWidth, innerHeight, false);
-    this.camera.aspect = innerWidth / innerHeight;
+  dispose(): void {
+    // A blink or a held object may already have left the scene.
+    this.stage?.hide();
+    this.regulars.dispose();
+    for (const { human } of this.staff) human.dispose();
+    for (const { human } of this.people.values()) human.dispose();
+    this.drawing.release(this.scene, this.crown.mesh, this.stage?.crown.mesh, this.effects.shoe, ...props());
+    if (!this.people.size) {
+      this.ring.shape.dispose();
+      this.ring.paint.dispose();
+    }
+    this.wardrobe.dispose();
   }
 
   /** Whoever leads now, a friend or a guest of the house. */
@@ -131,7 +119,7 @@ export class View {
     let one = this.people.get(id);
     if (one && one.look === look && one.name === name) return one;
     if (one) this.forget(id);
-    const human = new Human(LOOKS[look % LOOKS.length], this.weak);
+    const human = new Human(LOOKS[look % LOOKS.length], this.weak, this.wardrobe);
     const map = paint(512, 96, (g, w, h) => { g.font = `54px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#180a0e'; g.strokeText(name, w / 2, h / 2); g.fillStyle = '#fff4dc'; g.fillText(name, w / 2, h / 2); });
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
     tag.scale.set(1.28, 0.24, 1);
@@ -195,8 +183,9 @@ export class View {
   frame(dt: number, session: Session<World, Act, Event> | undefined, talking: { has(id: number): boolean; get?(id: number): number | undefined }, yaw: number, pitch: number, cast?: Cast): void {
     // After a slow start the first picture is dated before the page was ready, and time going back throws every bone about.
     dt = Math.max(0, dt);
-    this.pace(dt);
-    this.renderer.toneMappingExposure = 1.12 * options.bright;
+    const { scene, camera, drawing } = this;
+    drawing.fit.update(scene, dt);
+    camera.aspect = innerWidth / pictureHeight();
     const w = session?.world;
     if (cast) this.following = false;
     else this.stage?.hide();
@@ -232,13 +221,13 @@ export class View {
       this.tables.frame(w);
       this.tonight.frame(w, session.poses, session.me);
       const gold = w.clock < w.golden;
-      this.hemi.color.lerp(new THREE.Color(gold ? 0xffb020 : 0xfff0de), 0.05);
-      this.hemi.intensity += ((gold ? GOLD : SOFT) - this.hemi.intensity) * 0.05;
+      scene.ambient.color.lerp(new THREE.Color(gold ? 0xffb020 : 0xfff0de), 0.05);
+      scene.ambient.intensity += ((gold ? GOLD : SOFT) - scene.ambient.intensity) * 0.05;
     } else {
       this.tables.frame(w ?? IDLE(performance.now() / 1000));
       this.tonight.frame();
       for (const { human, tag, wave } of this.people.values()) human.root.visible = tag.visible = wave.visible = false;
-      if (cast) (this.stage ??= new Stage(this.scene, this.weak)).frame(dt, cast, this.camera, this.mouse);
+      if (cast) (this.stage ??= new Stage(this.scene, this.weak, this.wardrobe)).frame(dt, cast, this.camera, this.mouse);
     }
     if (!calm.matches) this.mist.time.value += dt;
     const time = w?.clock ?? this.mist.time.value;
@@ -255,9 +244,13 @@ export class View {
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     this.tables.chairs.sort(this.camera);
-    lightRoom(this.scene);
-    this.renderer.info.reset();
-    this.renderer.render(this.scene, this.camera);
+    const display = w && !cast && seat >= 0 ? this.tables.byKind.get(PLACES[seat].kind)?.counter?.(w, this.camera) : undefined;
+    if (display !== this.counter) {
+      this.counter?.removeFromParent();
+      this.counter = display;
+      if (display) this.camera.add(display);
+    }
+    drawing.draw(scene, camera, performance.now() / 1000, { every: this.weak ? 6 : 1 });
   }
 
   /** The shark leaves his desk before midnight. */

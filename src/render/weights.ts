@@ -478,7 +478,7 @@ export function reweigh(m: Mould, o: Outfit, killer: boolean, key: string, again
   const leg = new Float64Array(n);
   const crotch = f.hip[1] - f.hip[0] * 0.55;
   // A dress, a coat and rags hang round both legs. Shorts must not: their legs only touch in the middle. Nor does what goes down into the shoes.
-  const skirted = key === '5' || key === '7' || key === 'fisherman';
+  const skirted = o.skirted || key === '5' || key === '7' || key === 'fisherman';
   const foot = new Float64Array(g.parts).fill(Infinity);
   const middle = new Float64Array(g.parts).fill(Infinity);
   for (let i = 0; i < n; i++) {
