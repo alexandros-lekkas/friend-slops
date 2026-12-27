@@ -156,20 +156,21 @@ export class IslandHands extends THREE.Group {
     if (this.gesture > 0 && this.gesture <= Emote.thumb && t < end) {
       const up = step(0, 0.24, t) * (1 - step(end - 0.3, end, t));
       if (this.gesture === Emote.wave) {
-        const five = step(0, 0.72, m.acting.five);
+        const five = step(0.06, 0.54, m.acting.five);
         const swing = sin(max(0, t - 0.3) * 7.4) * (1 - step(1.42, 2.4, t) * 0.6);
         const late = sin(max(0, t - 0.35) * 7.4) * (1 - 0.58 * step(1.42, 2.22, t));
-        hand.place(eye, s, (0.53 + 0.075 * swing) * (1 - five), -1.64 + 1.15 * up + 0.08 * five,
-          0.45 + 0.145 * five, 12 - 9 * five, 7 + 7 * swing * (1 - five), (13 - 21 * late) * (1 - five), 'palm', 'open', up);
+        hand.place(eye, s, (0.53 + 0.075 * swing) * (1 - five), -1.64 + 1.15 * up + 0.18 * five,
+          0.45 + 0.106 * five, 12 - 16 * five, 7 + 7 * swing * (1 - five), (13 - 21 * late) * (1 - five), 'palm', 'open', up);
       } else if (this.gesture === Emote.come) {
         const beat = max(0, t - 0.24) / 0.81, pull = beat < 2 ? sin(PI * (beat % 1)) ** 2 : 0;
-        hand.place(eye, s, 0.49 + 0.02 * pull, -1.63 + 1.10 * up, 0.45 - 0.04 * pull, 6 - 20 * pull, 159 - 21 * pull, 19 - 8 * pull,
-          'point', 'fist', pull * 0.89);
+        hand.place(eye, s, 0.44 + 0.09 * pull, -1.68 + 1.07 * up + 0.06 * pull,
+          0.53 - 0.13 * pull, 51 - 33 * pull, 153 - 27 * pull, 39 - 20 * pull,
+          'open', 'grip', pull * 0.95);
       } else hand.sample(eye, this.gesture === Emote.point ? POINT : this.gesture === Emote.hush ? HUSH : ACTIONS.thumb, this.gesture === Emote.thumb ? t * 1.02 / end : t, s);
     } else if (this.release) {
       if (hand.sample(eye, this.release, m.toss, s)) {
         this.supporting = hand;
-        this.contact = step(0, 0.035, m.toss) * (1 - (this.release === LOWER ? step(0.29, 0.395, m.toss) : step(0.085, 0.14, m.toss)));
+        this.contact = step(0, 0.035, m.toss) * (1 - (this.release === LOWER ? step(0.29, 0.395, m.toss) : step(0.114, 0.17, m.toss)));
       }
     } else if (this.lifting < 0.68) {
       const t = this.lifting, reach = step(0, 0.2, t) * (1 - step(0.46, 0.68, t));
@@ -177,7 +178,7 @@ export class IslandHands extends THREE.Group {
       this.supporting = hand;
       if (handle) {
         hand.place(eye, s, 0.84 - 0.09 * reach, -1.72 + 1.16 * reach,
-          0.49 + 0.08 * reach, 65 + 9 * reach, 32, 54, 'palm', 'grip', reach);
+          0.49 + 0.08 * reach, 65 + 9 * reach, 32, 54, 'palm', 'grip', reach * (1 - step(0.35, 0.48, t)));
       } else hand.place(eye, s, 0.81 - 0.06 * reach, -1.69 + (eye.aspect < 1 ? 0.99 : 0.61) * reach,
         0.48 + 0.075 * reach, 60 + 15 * reach, 118 + 39 * reach, 15 + 5 * reach, 'palm', 'grip', 0.38 * reach);
     } else if (p.hold > 0) hand.sample(eye, helm ? HELM : ACTIONS.pull, p.hold, s);
