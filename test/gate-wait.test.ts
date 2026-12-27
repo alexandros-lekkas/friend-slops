@@ -35,7 +35,7 @@ function arrive(gate: Gate, aside: number, far: number, sideways = 0) {
   const shell = new Shell({
     stage: { plaza, showing: 'lobby' }, room: () => ({}), island: () => false, sound: { levels: vi.fn(), need: vi.fn() },
   } as unknown as ConstructorParameters<typeof Shell>[0]);
-  shell.connect(plaza as Real);
+  shell.connect(plaza as unknown as Real);
   const games = shell as unknown as { ready: Map<Gate, unknown> };
   for (const g of GATES) if (g.load) games.ready.set(g, () => {
     const visit = { game: g.game, visible: true, dispose: vi.fn(), frame: vi.fn(), prepare: () => new Promise(() => undefined) };
