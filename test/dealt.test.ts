@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Bots } from '../src/sim/bots';
 import { Game, TICK, type KillerLook, type Seat } from '../src/sim/game';
+import { LOCKED } from '../src/sim/island';
 import { posing } from '../src/sim/gimmick';
 import { physicsReady } from '../src/sim/physics';
 import type { NightName } from '../src/sim/twists';
@@ -40,7 +41,10 @@ describe('in a room', () => {
     pass(all, 1);
     const [host] = all;
     const [guest] = (host.lobby as unknown as { guests: Map<string, { member: { fresh?: number } }> }).guests.values();
+    // Always on one island: building 22 of them takes longer than all the rest.
+    const next = host.lobby as unknown as { isle: number };
     const play = (fresh?: number) => {
+      if (next.isle < LOCKED) next.isle = 7;
       if (fresh) guest.member.fresh = fresh;
       host.lobby.start(5);
       return host.host.game.world.killerLook;

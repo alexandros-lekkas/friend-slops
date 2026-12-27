@@ -71,7 +71,7 @@ it.each(['fisherman', 'clown', 'hermit', 'junkman', '0'])('%s holds on to a boul
     expect(g[g.length >> 1], what).toBeLessThan(i < 2 ? 0.25 : 0.2);
     expect(g[Math.floor((g.length - 1) * 0.9)], `${what}, nearly always`).toBeLessThan(0.4);
   });
-}, 30_000);
+});
 
 it.each(['clown', '0'])('%s does not reach for a boulder that is only passed', (who) => {
   drawnBy(() => shape);
@@ -99,4 +99,4 @@ it.each(['clown', '0'])('%s does not reach for a boulder that is only passed', (
   }
   expect(jumps).toBeGreaterThan(15);
   expect(reached).toBeLessThanOrEqual(1);
-}, 30_000);
+});
