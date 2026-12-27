@@ -41,10 +41,24 @@ export function oneName(names: NameBox[], gone: Set<number>): void {
   for (const id of gone) if (!names.some((n) => n.id === id)) gone.delete(id);
 }
 
+type Box = Omit<NameBox, 'id' | 'far'>;
 /** A name that would lie on one of these, such as the line at the top, hangs right below it. */
-export function below(front: Omit<NameBox, 'id' | 'far'>[], a: NameBox): NameBox {
+export function below(front: Box[], a: NameBox): NameBox {
   for (const b of front) if (a.w + b.w > Math.abs(a.x - b.x) && a.h + b.h > Math.abs(a.y - b.y)) a = { ...a, y: b.y + b.h + a.h + 3 };
   return a;
+}
+
+/** Names in a game keep off everything that lies on the picture and off my own body, and stay whole at the edge. Who is out of the picture has none. */
+export function clearNames(front: Box[], me: Box | undefined, names: NameBox[], rows: Map<number, number>, wide: number, high: number): NameBox[] {
+  const top = front.filter((b) => b.y < high / 4), edge = 4;
+  const moved = names.flatMap((a) => {
+    if (a.x < -a.w || a.x > wide + a.w) return [];
+    a = below(top, { ...a, x: Math.max(a.w + edge, Math.min(wide - a.w - edge, a.x)) });
+    // Right over my head at most, or it would seem to be mine.
+    if (me && a.w + me.w > Math.abs(a.x - me.x) && a.h + me.h > Math.abs(a.y - me.y)) a = { ...a, y: me.y - me.h - a.h - 3 };
+    return [a];
+  });
+  return apart(me ? [...front, me] : front, moved, rows);
 }
 
 /** Rows a name may rise above its head, on the plaza, before it goes. */

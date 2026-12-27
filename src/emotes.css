@@ -39,5 +39,7 @@ body:has(#emotes.free:not([hidden])) #hud #thumbs { visibility: hidden; }
 }
 #gate-wave { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 16%; z-index: 6; width: 46px; height: 46px;
   padding: 7px; border: 2px solid currentColor; border-radius: 50%; background: #26364ae6; color: white; cursor: pointer; }
+/* Upright the top is full: a title before the round, then money, microphone and menu. */
+@media (max-width: 600px) { #gate-wave { top: calc(max(14px, env(safe-area-inset-top)) + 104px); right: max(16px, env(safe-area-inset-right)); } }
 #gate-wave svg { display: block; width: 100%; }
 body:has(#settings:not([hidden])) #gate-wave { display: none; }
