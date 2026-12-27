@@ -138,6 +138,12 @@ export default game({
 | `scores(w)` | A number for each seat, for the results | none |
 | `shore(x, z)` | Sand and the island's sea: how high the ground is. People walk at 0, the sea lies 0.6 lower, a beach falls about 1 in 10 | none |
 | `inside(x, z, pad)` | Whether a wall is nearer than `pad` to this spot. The camera stays out of it. Friends and loose things in the scene fade by themselves when they are in the way, so add what is not a wall or the ground as a mesh of its own | no walls |
+| `view(camera, w, dt, stage)` | A camera of your own, such as one from above. Place it and return true; keys then go by the screen. Without it the camera follows from behind | follows |
+| `follow(w, seat)` | Another spot for the usual camera to follow: a disguise, or a friend after you are out | yourself |
+| `floor` | True when the ground rises and falls, as on stairs. Nobody jumps then | flat |
+| `pose(id, count, runner)` | Change where one person is drawn, just before drawing, as for a load carried by two | as walked |
+| `visible(w, id, viewer)` | Whether this viewer sees that person and their name, on the host too. What goes over the line is hidden by `visible` in the rules | everybody |
+| `stopped()` | The match has ended or been left | |
 | `music` | `'plaza'`, `'menu'` (a night by the fire) or `'silent'` | `'plaza'` |
 | `outfit` | Clothes for everybody, a name from `WEARS` in `src/render/cast.ts` | `'plaza'`, their own |
 | `prompt(w, me)` | One short line at the top | none |
