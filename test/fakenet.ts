@@ -39,6 +39,8 @@ export class FakeNet {
   private count = 0;
   private last = new Map<string, number>();
   cut = new Set<string>();
+  /** Packets that cannot travel in one direction, as `sender>receiver`. */
+  silent = new Set<string>();
   /** Nobody hears of anybody new. */
   deaf = false;
   /** As with real relays: whoever leaves the room and enters it again under the same name is not found by those they had met, for so many ms. */
@@ -77,7 +79,7 @@ export class FakeNet {
     }
     setTimeout(() => {
       const on = room.get(to);
-      if (!on || !room.has(from) && !sure || this.cut.has(from) || this.cut.has(to)) return;
+      if (!on || !room.has(from) && !sure || this.cut.has(from) || this.cut.has(to) || this.silent.has(`${from}>${to}`)) return;
       add(to, 'down');
       arrive(on);
     }, wait);
@@ -104,12 +106,14 @@ export class FakeNet {
     room.set(id, on);
     return {
       tell: (peer, message) => {
+        if (room.get(id) !== on) return;
         const text = JSON.stringify(message);
         // link.ts takes nothing longer than this, and says nothing about it.
         if (text.length > 32768) return;
         this.carry(id, peer, room, this.keep ? JSON.parse(text) : undefined, true, text.length, (to) => to.told(id, JSON.parse(text)));
       },
       toss: (peer, message) => {
+        if (room.get(id) !== on) return;
         const copy = message.slice();
         this.carry(id, peer, room, copy, false, copy.length, (to) => to.tossed(id, copy));
       },
