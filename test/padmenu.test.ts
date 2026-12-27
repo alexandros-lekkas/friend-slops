@@ -54,7 +54,7 @@ it('uses the stick at home, carries focus through Play, and lets the stick walk 
 });
 
 it('A jumps on the plaza and still presses a focused button', () => {
-  const button = { offsetWidth: 42, click: vi.fn() }, body = { dataset: {} };
+  const button = { offsetWidth: 42, click: vi.fn() }, body = { dataset: { plaza: 'on' } };
   const page = { body, activeElement: body as unknown, getElementById: () => ({ querySelectorAll: () => [button] }) };
   vi.stubGlobal('document', page);
   const keys = new Set<string>(), a = { axes: [0, 0], buttons: [{ pressed: true }] } as unknown as Gamepad;
