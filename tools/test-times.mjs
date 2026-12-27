@@ -15,7 +15,7 @@ for (const run of runs) {
 }
 if (took.size < 100) throw new Error(`only ${took.size} files in the logs of ${runs.join(', ')}`);
 const middle = (list) => { const l = [...list].sort((a, b) => a - b); return (l[(l.length - 1) >> 1] + l[l.length >> 1]) / 2; };
-// Whatever is not in the list counts as three seconds.
+// Whatever is not in the list counts as two seconds.
 const all = [...took].map(([file, list]) => [file, Math.round(middle(list))]).filter(([, s]) => s > 6).sort(([a], [b]) => (a < b ? -1 : 1));
 writeFileSync(new URL('test-times.json', import.meta.url), `${JSON.stringify(Object.fromEntries(all), undefined, 2)}\n`);
 console.log(`${took.size} files, ${all.length} of them written down`);
