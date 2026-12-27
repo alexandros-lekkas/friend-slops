@@ -60,8 +60,12 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.039, 18, 12), new THREE.MeshStandardMaterial({ color: 0xfff6e6, roughness: 0.2, emissive: 0x99917c }));
   ball.castShadow = true;
   tables.add(ball);
-  const pocket = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.695, 8, 1, -Math.PI / 37, Math.PI * 2 / 37),
-    new THREE.MeshBasicMaterial({ color: 0xffc054, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const shade = new THREE.Mesh(new THREE.CircleGeometry(0.048, 16),
+    new THREE.MeshBasicMaterial({ color: 0x170508, transparent: true, depthWrite: false }));
+  shade.rotation.x = -Math.PI / 2;
+  tables.add(shade);
+  const pocket = new THREE.Mesh(new THREE.RingGeometry(0.584, 0.698, 8, 1, -Math.PI / 37, Math.PI * 2 / 37),
+    new THREE.MeshBasicMaterial({ color: 0xffc054, transparent: true, opacity: 0.27, blending: THREE.AdditiveBlending, depthWrite: false }));
   pocket.rotation.order = 'YXZ';
   pocket.rotation.x = -Math.PI / 2;
   tables.add(pocket, HUB, LIFT + 0.974, Z);
@@ -149,12 +153,15 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const now = w.clock, t = w.tables[ids[0]], n: number | undefined = t.result[0];
       wheel.rotation.z = wheelAt(now);
       ball.visible = t.phase === 'run' || t.phase === 'done';
+      shade.visible = ball.visible;
       pocket.visible = false;
       if (ball.visible) {
         const { a, r, up, fall } = ballAt(t.phase === 'run' ? t.since : t.since - SPIN, n, now);
         pocket.visible = fall >= 1;
         pocket.rotation.y = a;
         ball.position.set(HUB + Math.cos(a) * r, surface(r) + 0.038 + up, Z - Math.sin(a) * r);
+        shade.position.set(ball.position.x + 0.01, surface(r) + 0.006, ball.position.z + 0.008);
+        shade.material.opacity = 0.62 * Math.max(0, 1 - 8 * up);
       }
       // The house rakes in what lost, pays what won, and then everybody pulls their winnings home.
       const after = now - t.since - 0.8;
