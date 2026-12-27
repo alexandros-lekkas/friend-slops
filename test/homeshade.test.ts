@@ -45,3 +45,24 @@ it('takes the camp behind the menu for land, whatever island comes next, and the
     expect(groundOf(post, renderer, true)?.image.width).toBe(GRID);
   }
 });
+
+it('budgets one scene traversal for mist, nine bloom passes and the final picture together', () => {
+  const renderer = {
+    autoClear: true, clear: vi.fn(), setRenderTarget: vi.fn(), renderBufferDirect: vi.fn(),
+    render: vi.fn((stage: THREE.Scene) => {
+      const quad = stage.children[0];
+      Reflect.apply(quad.onAfterRender, quad, []);
+    }),
+  };
+  const post = new Post(renderer as never);
+  const scene = new LitScene(night);
+  scene.moon.shadow.map = { depthTexture: new THREE.DepthTexture(1, 1) } as never;
+  post.draw(new THREE.PerspectiveCamera(), scene.moon, [], {
+    time: 0, fine: true, red: 0, dread: 0, mist: scene.fog.color,
+    hunter: new THREE.Vector4(), direction: new THREE.Vector3(),
+  });
+  expect(renderer.render).toHaveBeenCalledTimes(1);
+  expect(renderer.renderBufferDirect).toHaveBeenCalledTimes(10);
+  expect(renderer.clear).toHaveBeenCalledTimes(1);
+  expect(renderer.autoClear).toBe(true);
+});

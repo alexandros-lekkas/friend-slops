@@ -261,13 +261,13 @@ class Quality {
     return this.rungs.reduce((best, r, i) => (off(r) < off(this.rungs[best]) ? i : best), 0);
   }
   private place(step: number): Place { return [this.rungs[step].less, Math.round(this.hz / this.rungs[step].turns)]; }
-  /** Begins anew, as nothing has been measured yet, or `now` the rules are others. */
-  private restart(step = this.start(), now = false): void {
-    if (step === this.step && !now) return;
+  /** A different screen or a manual choice needs a fresh governor even at the same step. */
+  private restart(step = this.start(), reason?: 'screen' | 'choice'): void {
+    if (step === this.step && !reason) return;
     const { unseen } = this.governor;
     this.governor = this.fresh(step);
     this.governor.unseen = unseen;
-    this.apply();
+    this.apply(reason === 'choice');
   }
   private fresh(step: number): Governor {
     const { rungs } = this;
@@ -279,9 +279,9 @@ class Quality {
   private get step(): number { return Math.min(this.governor.step, this.rungs.length - 1); }
 
   /** What somebody chose stays as it is: medium and high may only leave out pictures. The lowest may still give up pixels, or it would be no help. */
-  private get free(): boolean { return !fixed; }
+  get free(): boolean { return !fixed; }
 
-  private apply(): void {
+  private apply(force = false): void {
     const s = { ...(PHONE ? PHONES : LEVELS)[this.level] };
     for (const { size: k, to } of listOf(this.level).slice(0, this.rungs[this.step].less + 1)) {
       s.size = k ?? s.size;
@@ -291,6 +291,8 @@ class Quality {
       if (to.fine === false) s.fine = false;
       if (to.few && this.level === 'low' && PLAIN) s.few = true;
     }
+    // Changing cadence alone needs neither a fresh canvas nor a new pass over the island.
+    if (!force && this.version && (Object.keys(s) as (keyof Settings)[]).every((key) => this.now[key] === s[key])) return;
     Object.assign(this.now, s);
     this.version++;
   }
@@ -314,9 +316,11 @@ class Quality {
     const work = Math.max(busy, this.worked);
     // At ten pictures a second the usual three-second trial costs most of the opening.
     // Ignore isolated stalls and a slow display where the page itself has time to spare.
-    if (this.drawn === 'auto' && this.firstFrames < 10) {
+    if (this.drawn === 'auto' && this.firstFrames < 16) {
       this.firstFrames++;
-      if (dt >= 0.05 && work >= 0.035 && ++this.overloaded === 6 && this.step < this.rungs.length - 1) {
+      // Look for a sustained run. Shader compilation can stall several scattered frames.
+      this.overloaded = dt >= 0.05 && dt < 0.5 && work >= 0.035 ? this.overloaded + 1 : 0;
+      if (this.overloaded === 8 && this.step < this.rungs.length - 1) {
         governor.step = this.rungs.length - 1;
         governor.calm(0.6);
         this.apply();
@@ -339,6 +343,7 @@ class Quality {
   private beats: number[] = [];
   private before = 0;
   private drew = 0;
+  private candidate = 0;
   private other = 0;
   /** Another turn of the screen, also in the menu: how many there are in a second. `now` in milliseconds. */
   turn(now: number): void {
@@ -352,13 +357,17 @@ class Quality {
     this.beats = [];
     const hz = SCREENS.reduce((best, s) => (Math.abs(Math.log(s / found)) < Math.abs(Math.log(best / found)) ? s : best));
     // A window may move to another screen, but one odd second is no proof.
+    if (hz !== this.candidate) {
+      this.candidate = hz;
+      this.other = 0;
+    }
     if (hz === this.hz) this.other = 0;
-    else if (++this.other > (this.played ? 2 : 0)) {
+    else if (++this.other > (this.played ? 2 : 1)) {
       const was = this.place(this.step);
       this.hz = hz;
       this.other = 0;
       this.rungs = this.steps();
-      this.restart(this.played ? this.nearest(was) : this.start(), true);
+      this.restart(this.played ? this.nearest(was) : this.start(), 'screen');
     }
   }
   /** Whether this turn of the screen goes by without a picture, so that the others come evenly. Whoever draws reads mouse and match only then. */
@@ -450,7 +459,7 @@ class Quality {
     this.level = to;
     this.tired = 0;
     this.rungs = this.steps();
-    this.restart(this.start(), true);
+    this.restart(this.start(), 'choice');
   }
   /** An even rate where the full one is out of reach. Undefined where that never came up: nobody needs a switch for it. */
   get calm(): boolean | undefined { return kept.calmed ? !kept.rough : undefined; }
@@ -458,7 +467,7 @@ class Quality {
     Object.assign(kept, { rough: !on, step: undefined, loose: undefined });
     keep();
     this.rungs = this.steps();
-    this.restart(this.start(), true);
+    this.restart(this.start(), 'choice');
   }
   /** The choice also needs other shaders than this page has. Load it again when nobody is playing. */
   get pending(): boolean { return !PHONE && (PLAIN !== (this.level === 'low') || this.swap); }

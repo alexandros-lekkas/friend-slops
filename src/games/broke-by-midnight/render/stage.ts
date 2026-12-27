@@ -50,6 +50,8 @@ function ranked(n: number, tall: boolean): Spot[] {
 const LIFT = 0.85;
 
 export class Stage {
+  emote(id: number, n: number): void { this.crew.get(id)?.human.play(n); }
+
   private root = new THREE.Group();
   private crew = new Map<number, One>();
   private lens = 0;
@@ -147,6 +149,11 @@ export class Stage {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
+    const company = crew.map(({ id }, i) => {
+      const { angle, back, high } = spots[i], far = BODY + back;
+      return { id, x: Math.sin(angle) * far, y: high, z: -Math.cos(angle) * far, yaw: -angle, aim: -angle, tilt: 0,
+        speed: 0, status: 'up', hiding: -1, emote: this.crew.get(id)?.human.emote ?? 0 };
+    });
     crew.forEach((a, i) => {
       const { angle, back, high } = spots[i];
       let one = this.crew.get(a.id);
@@ -162,7 +169,7 @@ export class Stage {
       if (a.crown) this.crown.wear(human);
       human.gazes = a.mood !== 'sad';
       human.gaze.copy(camera.position);
-      human.live(dt, { now: performance.now() / 1000, yaw: -one.angle, talks: Boolean(a.talks), hold: a.mood === 'glad' ? 'up' : a.mood === 'sad' ? 'hide' : high || back > 0.4 ? undefined : 'rail', rail: [HIGH, REACH + one.back] });
+      human.live(dt, { now: performance.now() / 1000, yaw: -one.angle, talks: Boolean(a.talks), hold: a.mood === 'glad' ? 'up' : a.mood === 'sad' ? 'hide' : high || back > 0.4 ? undefined : 'rail', rail: [HIGH, REACH + one.back] }, a.id, company);
     });
     if (!crew.some((a) => a.crown)) this.crown.wear();
     if (!sign) return;

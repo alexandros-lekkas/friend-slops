@@ -11,7 +11,7 @@ import { grove, island } from './garden';
 import { lintel, temple } from './gates';
 import { horizon } from './horizon';
 import { camp, crossings, falls, lagoon, spray } from './lagoon';
-import { FLOOR, GATES, HULL, LEVEL, TREES, RADIUS, TORCHES, along, ground, land, soil } from './layout';
+import { FLOOR, GATES, HULL, LEVEL, TREES, RADIUS, TORCHES, gatePoint, laneEnd, ground, land, soil } from './layout';
 import type { Playground } from './toys';
 import { lookout } from './lookout';
 
@@ -61,30 +61,44 @@ export async function build(prepare: (group: THREE.Group) => void) {
   const torches = new THREE.InstancedMesh(shapeOf('torch', false), daylight, TORCHES.length);
   torches.receiveShadow = true;
   root.add(island(), lagoon(), falls(), spray(), torches, totem.root, top.root);
+  if (laneEnd) root.add(island(laneEnd + 25 - 29));
   await breathe();
   root.add(lintel());
   prepare(root);
-  for (const make of [horizon, woods, crossings, camp]) {
+  const skyline = await horizon();
+  root.add(skyline);
+  await breathe();
+  for (const make of [woods, crossings, camp]) {
     root.add(await make());
     await breathe();
   }
+  const trail: { x: number; z: number; plant(): Promise<THREE.Object3D>; model?: THREE.Object3D; retry: number }[] = [];
   for (const gate of GATES) if (gate.model) {
-    const model = (await gate.model()).default();
-    const [x, z] = along(gate.turn, RADIUS - 1.94);
-    model.position.set(x, ground(x, z), z);
-    model.rotation.y = -gate.turn;
-    root.add(model);
-    await breathe();
+    const [x, z] = gatePoint(gate, RADIUS - 1.94);
+    const load = gate.model;
+    async function plant() {
+      const model = (await load()).default();
+      model.position.set(x, ground(x, z), z);
+      model.rotation.y = -gate.turn;
+      root.add(model);
+      return model;
+    }
+    if (gate.clearing) {
+      trail.push({ x, z, plant, retry: 0 });
+    } else {
+      await plant();
+      await breathe();
+    }
   }
   const flowers: Playground['flowers'] = [];
   const { show, press } = await grove(root, flowers);
   const toys: Playground = {
     floor: { x: 0, z: 0, radius: FLOOR }, flowers, press, height: ground, soil, swing: swing(root),
-    gates: GATES.map(({ turn, game }, i) => {
+    gates: GATES.map((gate, i) => {
       // The stone lintel and the brass hooks under the casino marquee.
-      const shrine = game === 'hungry-totem';
+      const shrine = gate.game === 'hungry-totem';
       function knot(side: number) {
-        const [x, z] = along(turn, shrine ? 16.02 : RADIUS - 2.82, side * (shrine ? 3.63 : 2.81));
+        const [x, z] = gatePoint(gate, shrine ? 16.02 : RADIUS - 2.82, side * (shrine ? 3.63 : 2.81));
         return { x, y: LEVEL + (shrine ? 4.18 : 3.23), z };
       }
       return { room: i + 1, a: knot(-1), b: knot(1) };
@@ -106,8 +120,28 @@ export async function build(prepare: (group: THREE.Group) => void) {
   // drawing the entire static set again into the sun map behind them.
   const scenery: THREE.Object3D[] = [];
   root.traverse(o => { if (o.castShadow) scenery.push(o); });
-  return { root, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number) {
+  const eye = new THREE.Vector3();
+  return { root, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number, title: boolean) {
     for (const o of scenery) o.castShadow = party < 4;
+    root.worldToLocal(eye.copy(camera.position));
+    if (laneEnd) {
+      // Keep the painted islands behind the entire trail, including its farthest clearing.
+      skyline.position.x = title ? 0 : Math.max(0, eye.x);
+      skyline.material.depthWrite = title;
+      skyline.renderOrder = title ? 0 : -1;
+    }
+    for (const gate of trail) {
+      const near = !title && (gate.x - eye.x) ** 2 + (gate.z - eye.z) ** 2 < 34 ** 2;
+      if (gate.model) gate.model.visible = near;
+      else if (near && performance.now() >= gate.retry) {
+        gate.retry = Infinity;
+        void gate.plant().then(model => {
+          gate.model = model;
+          model.visible = false;
+          model.traverse(o => { if (o.castShadow) scenery.push(o); });
+        }).catch(() => { gate.retry = performance.now() + 5000; });
+      }
+    }
     show(camera, party);
     top.move(time, jump);
     boat.position.y = Math.sin(time * 1.5) * 0.048;

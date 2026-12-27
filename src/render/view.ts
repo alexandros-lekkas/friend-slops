@@ -1,3 +1,4 @@
+import { closest } from './company';
 import { measureHeight, pictureHeight } from '../glass';
 /** Draws the island and everyone on it. */
 import { shining, wear } from './belt';
@@ -34,7 +35,6 @@ import { Guises } from './guise';
 import { HIMSELF, SUNK, posing } from '../sim/gimmick';
 import { Call, Nook } from '../sim/nook';
 import { Deal } from '../sim/weight';
-import { thriftyScene } from './still';
 import { speaking } from './motion';
 import { PERSON } from '../safe';
 import { Person, inFront, lookKey, makeBody, moodOf, sculptAhead } from './person';
@@ -258,7 +258,6 @@ export class View {
     drawing.dots = this.effects.dots;
     this.cutter = drawing.cutter;
     this.scene.add(this.cutter.frames);
-    thriftyScene(this.scene);
     this.scene.add(this.stare.mesh, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
     LIFT.lamps?.(this);
     // Whoever I am, and then everybody else.
@@ -633,6 +632,10 @@ export class View {
       if (i === me) person.snack = world.items.find((o) => o.holder === GONE && !o.fake && (o.kind === 'fish' || o.kind === 'coconut'))?.kind === 'fish' ? 'fish' : 'coconut';
       if (!finale.play(i, person, dt, time) && !gulp.play(p, person, dt, time)) {
         const mood = moodOf(world, p, this.talk > 0);
+        if (!this.still && this.talkers.size && !mood.scared && !mood.start && !p.hold && !p.emote) {
+          const speaker = closest(p, world.players, this.talkers);
+          if (speaker && clearLine(p, speaker)) { mood.look = speaker; mood.start = true; }
+        }
         mood.own = i === me && !this.still;
         if (this.talkers.has(i) && !this.still) speaking(mood, p, this.levels[i]);
         person.update(this.nooses?.pose(world, maw.pose(p)) ?? maw.pose(p), dt + (this.late[i]?.dt ?? 0), time, mood, this.late[i]?.n ? RESTED : undefined);

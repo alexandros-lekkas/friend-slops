@@ -16,7 +16,7 @@ function lit(land: boolean) {
     shader.fragmentShader = shader.fragmentShader.replace('max(worn - 6.0, 0.0) / 0.44', 'max(worn - 6.0, 0.0) / 0.76')
       .replace('laid = max(worn - 16.0, 0.0) / 0.44;', 'laid = .74 * smoothstep(.5,.96,vUp);')
       .replace('0.68 * groove', '0.21 * groove')
-      .replace('#include <common>', '#include <common>\nuniform float wind;').replace('#include <opaque_fragment>', `
+      .replace('#include <opaque_fragment>', `
       #ifdef USE_FOG
         vec3 garden = cameraPosition + vFogWay - vec3(${X}.0,0.,${Z}.0);
         vec2 under = garden.xz - garden.y*vec2(-1.18,.79) + .09*sin(wind*1.6 + garden.zx*.89);

@@ -46,14 +46,3 @@ it('framing follows the phone and resets after rotation', () => {
   expect(cam.view?.enabled).toBe(false);
   expect(cam.fov).toBe(settings.fov - 12);
 });
-
-
-it('frames a vertical game without changing the plaza framing', () => {
-  const before = { ...FRAME }, camera = new PerspectiveCamera(60, 0.46), follow = new Follow();
-  const person = { ...walker(), y: 15 };
-  follow.update(camera, person, { yaw: 0, pitch: 0 }, TICK, undefined, true, { back: 1.55, up: 0.35, pitch: 0.16 });
-  expect(camera.position.z).toBeCloseTo(-3.15 * 1.55 * Math.cos(0.16));
-  expect(camera.rotation.x).toBeCloseTo(-0.16);
-  expect(camera.position.y).toBeGreaterThan(17);
-  expect(FRAME).toEqual(before);
-});

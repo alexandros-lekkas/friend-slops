@@ -245,7 +245,9 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
     0.47, 0.158, 0.125, f.knee, 0.102, 0.084, 0.106, 0.005);
   if (!dress) {
     // The seat of the trousers stops under the jacket, or it pushes through the cloth on a stool.
-    paint(suit ? (x, y, z) => max(legs(x, y, z), z < -0.02 ? y - 0.5 : y - 0.66) : legs, true);
+    // The split tails need a higher waistband, tucked inside the coat.
+    const seat = cut === 'tux' ? 0.59 : 0.5;
+    paint(suit ? (x, y, z) => max(legs(x, y, z), z < -0.02 ? y - seat : y - 0.66) : legs, true);
     if (suit) paint(band(legs, 0.113, 0.036, 0.012), true);
   }
   else add('#ffffff', mirror(loft([[0.08, 0.05, 0.054, 0.104], [0.22, 0.06, 0.066, 0.101], [0.33, 0.062, 0.067, 0.094], [0.44, 0.069, 0.076, 0.091]])), 'legs', 'skin');
@@ -310,7 +312,9 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
   if (jacket) {
     const front = parts[parts.length - 1];
     front.on = 'body'; front.separate = true;
-    const cloth = folds(mirror(sleeves.shape), elbows(f, 0.077));
+    // Turn the short cuff back into the sleeve in one closed surface.
+    const short: Shape = (x, y, z) => max(sleeves.tube(x, y, z), sleeves.past(x, y, z));
+    const cloth = folds(mirror(cut === 'bowling' ? short : sleeves.shape), elbows(f, 0.077));
     // A soft crease on the inner sleeve also gives the shoulder room to bend.
     const shape = suit ? grow(cloth, (_x, y, z) => -0.004 * Math.exp(-(((y - 0.823 + 0.24 * z) / 0.021) ** 2))) : cloth;
     const wrap = cut === 'shark' ? (x: number, y: number, z: number): [number, number] =>
@@ -318,8 +322,6 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
     parts.push({ color: '#ffffff', shape, stuff: 'cloth', painted: true, wrap, fine: 0.69, on: 'arms', separate: true });
   }
   if (split) add(SILK, mirror(sleeves.shape), 'arms');
-  // A dark lining closes the short sleeve round the arm.
-  if (cut === 'bowling') add('#2c3a1c', mirror((x, y, z) => max(sleeves.tube(x, y, z) + 0.006, abs(sleeves.past(x, y, z) + 0.026) - 0.009)), 'arms', 'plain');
   if (suit) {
     add(cut === 'gold' ? '#1c1822' : main, band(body, cut === 'tux' ? 0.984 : 0.998, cut === 'tux' ? 0.038 : 0.047, cut === 'tux' ? 0.026 : 0.018), 'chest');
     if (cut === 'tux') add(SILK, band(body, 1.02, 0.02, 0.012), 'chest');
@@ -336,7 +338,7 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
       add(main, patchBack(body, 0.085, 0.655, 0.021), 'body');
       add(BRASS, mirror(egg([0.062, 0.655, -0.193], [0.015, 0.015, 0.011])), 'body', 'metal', 0.48);
     }
-    if (cut === 'tux') add(BRASS, mirror(egg([0.05, 0.645, -0.189], [0.015, 0.015, 0.011])), 'body', 'metal', 0.48);
+    if (cut === 'tux') add(BRASS, mirror(egg([0.05, 0.645, -0.183], [0.015, 0.015, 0.018])), 'body', 'metal', 0.48);
   }
   if (cut === 'wrap') {
     const wool = fur(23, u => [0.265 + 0.081 * sin(u * PI * 2), 0.607 + 0.017 * sin(u * PI * 2), 0.022 + 0.081 * cos(u * PI * 2)], 0.077);
@@ -431,7 +433,8 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
   const follows = suit ? (x: number, y: number, z: number) => (y > 0.42 ? hypot(x / 0.25, z / 0.2) > 1 : y > (cut === 'tux' ? 0.34 : 0.29) && z < -0.05 && hypot(x / 0.25, z / 0.155) > (cut === 'tux' ? 0.86 : 1)) ? 0.18 + 0.82 * max(0, min(1, (z + 0.06) / 0.12)) : 1
     : stole ? (x: number, y: number, z: number) => y > 0.44 && hypot(x / 0.26, z / 0.21) > 1 ? 0 : 1
     : tiers ? (_x: number, y: number, z: number) => y > 0.5 && z < -0.17 ? 0.35 : 1 : undefined;
-  return { parts, loose, follows, most: { jade: 9700, tux: 11600, coral: 13050, gold: 12400, wrap: 12100, bowling: 12500, copper: 12700, boa: 13900, plume: 13200 }[cut as string], skirted: dress, paint(c: Brush, back: boolean) {
+  const hemDepth = !dress ? undefined : cut === 'wrap' || tiers ? 0.255 : 0.205;
+  return { parts, loose, follows, hemDepth, most: { jade: 9700, tux: 11600, coral: 13050, gold: 12400, wrap: 12100, bowling: 12500, copper: 12700, boa: 13900, plume: 13200 }[cut as string], paint(c: Brush, back: boolean) {
     rect(c, coat, -1, 0, 1, RAISED);
     rect(c, cut === 'boater' ? deep : trousersColor, -1, RAISED, 1, 2);
     if (cut === 'bar') {

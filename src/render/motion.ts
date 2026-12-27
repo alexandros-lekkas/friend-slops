@@ -93,6 +93,7 @@ export interface Mood {
   bench?: number;
   /** Goes up the boards on a trunk, and has come this far. */
   boards?: number;
+  company?: Player[];
   /** For faces.ts: the match, and how loud this person is heard speaking, 0 to 1. */
   world?: World;
   loud?: number;
@@ -421,7 +422,56 @@ export const lensFor = (down: number, killer: boolean): number => -down - (kille
 /** The Junkman, from where he looks to where his claw comes down. */
 const round = (a: number): number => Math.sign(a) * (abs(a) < 1.35 ? abs(a) : max(0.8, 2.7 - abs(a)));
 
-export class Motion {
+export function balance(want: Row, dt: number, spin: number, run: number, speed: number, pushA: number, elapsed: number): number {
+  const bank = clamp(spin * 0.035, -0.21, 0.21) * run;
+  want[C.hr] -= bank;
+  want[C.hx] += bank * 0.34;
+  want[C.cp] += 0.08 * run * clamp(pushA, 0, 1);
+  // On a sudden stop, catch the weight on the next foot and recover.
+  elapsed += dt;
+  if (pushA < -3.4 && speed < 1.5 && elapsed > 1.1) elapsed = 0;
+  if (elapsed < 0.55) {
+    const catchUp = sin(PI * elapsed / 0.55) ** 2;
+    want[C.hy] -= 0.095 * catchUp;
+    want[C.hp] += 0.33 * catchUp;
+    want[C.cr] += 0.14 * catchUp;
+    want[C.lx] += 0.24 * catchUp;
+    want[C.ly] += 0.27 * catchUp;
+    want[C.lz] += 0.34 * catchUp;
+  }
+  return elapsed;
+}
+
+/** The table and island rigs both write hand positions relative to the same hips and chest. */
+export class PoseWriter {
+  readonly want: Row = new Float32Array(CHANNELS);
+  constructor(readonly f: Frame) {}
+
+  /** A place on a body standing straight, moved with the hips. */
+  onHips(at: number, x: number, y: number, z: number): void {
+    const { want: w, f } = this;
+    V1.set(x, y - (f.waist - 0.06), z).applyQuaternion(turn(Q1, w[C.hp], w[C.hw], w[C.hr]));
+    w[at] = V1.x + w[C.hx];
+    w[at + 1] = V1.y + w[C.hy];
+    w[at + 2] = V1.z + w[C.hz];
+  }
+
+  /** Puts a hand at a place given from the ground, whatever the chest does. */
+  handTo(s: number, x: number, y: number, z: number): void {
+    const { want: w, f } = this;
+    const hips = turn(Q1, w[C.hp], w[C.hw], w[C.hr]);
+    V1.set(0, 0.12, 0).applyQuaternion(hips);
+    const [cx, cy, cz] = [V1.x + w[C.hx], V1.y + w[C.hy], V1.z + w[C.hz]];
+    const chest = Q2.copy(hips).multiply(turn(Q1, w[C.cp], w[C.cw], w[C.cr])).invert();
+    V1.set(x - cx, y - cy, z - cz).applyQuaternion(chest);
+    const h = s ? C.rx : C.lx;
+    w[h] = V1.x;
+    w[h + 1] = V1.y + f.waist + 0.06;
+    w[h + 2] = V1.z;
+  }
+}
+
+export class Motion extends PoseWriter {
   /** The finished pose. */
   readonly pose: Row = new Float32Array(CHANNELS);
   /** How stretched the trunk is, and how open the eyes are. */
@@ -481,7 +531,6 @@ export class Motion {
   /** What makes them start, and how far that lifts them off the ground, in metres. */
   readonly startle = new Startle();
   leap = 0;
-  readonly want: Row = new Float32Array(CHANNELS);
   private gap: Row = new Float32Array(CHANNELS);
   private gapV: Row = new Float32Array(CHANNELS);
   private speedOf: Row = new Float32Array(CHANNELS);
@@ -574,7 +623,8 @@ export class Motion {
 
   private readonly stance: Manner['rest'];
   private readonly style: Manner['walk'];
-  constructor(readonly f: Frame, private key: string, readonly size: number) {
+  constructor(f: Frame, private key: string, readonly size: number) {
+    super(f);
     const manner = mannerOf(key);
     this.style = manner.walk;
     if (/^(plaza|island)/.test(key)) this.stance = manner.rest;
@@ -864,6 +914,9 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
       // The hips drop and the chest goes back over them.
       this.walk(p, lean - sit * (this.killer && !this.clown ? 0.6 : 2.6), roll, dip + sit + min(0.03, abs(pushS) * 0.011) + (this.killer ? 0.055 : 0.1) * this.swerve, time, ahead, side);
       want[C.hp] += 0.14 * this.swerve * run;
+      if (!this.killer && !p.emote && !p.hold && p.grip < 0 && p.carry < 0 && !p.stun) {
+        this.stumble = balance(want, dt, this.spinning, run, speed, pushA, this.stumble);
+      } else this.stumble = 2;
       if (this.killer) {
         // His weight leaves before the feet do, and goes on after they have stopped.
         const big = this.clown ? 0.5 : 1;
@@ -1558,6 +1611,7 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
   private offX2 = 0;
   private offZ2 = 0;
   private catcher = 0;
+  private stumble = 2;
   private swerve = 0;
   private lead = 0;
   private prop = 0;
@@ -1730,15 +1784,6 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
 
   // --- Everything that is not walking ---------------------------------------------------------------------
 
-  /** A place on a body standing straight, moved with the hips. */
-  onHips(at: number, x: number, y: number, z: number): void {
-    const { want: w, f } = this;
-    V1.set(x, y - (f.waist - 0.06), z).applyQuaternion(turn(Q1, w[C.hp], w[C.hw], w[C.hr]));
-    w[at] = V1.x + w[C.hx];
-    w[at + 1] = V1.y + w[C.hy];
-    w[at + 2] = V1.z + w[C.hz];
-  }
-
   /** How high the ground is beside the body, from the ground under it. */
   floor(x: number, z: number): number {
     const { at, size } = this;
@@ -1747,20 +1792,6 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
   }
   /** Where the body stands this frame. */
   private at = { x: 0, y: 0, z: 0, yaw: 0 };
-
-  /** Puts a hand at a place given from the ground, whatever the chest does. */
-  handTo(s: number, x: number, y: number, z: number): void {
-    const { want: w, f } = this;
-    const hips = turn(Q1, w[C.hp], w[C.hw], w[C.hr]);
-    V1.set(0, 0.12, 0).applyQuaternion(hips);
-    const [cx, cy, cz] = [V1.x + w[C.hx], V1.y + w[C.hy], V1.z + w[C.hz]];
-    const chest = Q2.copy(hips).multiply(turn(Q1, w[C.cp], w[C.cw], w[C.cr])).invert();
-    V1.set(x - cx, y - cy, z - cz).applyQuaternion(chest);
-    const h = s ? C.rx : C.lx;
-    w[h] = V1.x;
-    w[h + 1] = V1.y + f.waist + 0.06;
-    w[h + 2] = V1.z;
-  }
 
   /** On a bench, hands on the knees. `high` is the top of the bench over the floor. */
   private perch(high: number): void {

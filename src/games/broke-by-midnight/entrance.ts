@@ -46,6 +46,10 @@ class Casino extends Round<World, Act, Event> {
   private board = '';
   private lastVoice?: boolean;
 
+  emote(row: number, n: number): void {
+    this.view.emote(this.match?.seatOf(row) ?? row, n, !this.current || this.intermission);
+  }
+
   constructor(app: Library) {
     super(app, RULES);
     screen.innerHTML = `<style>${style}</style><div id="view"></div>

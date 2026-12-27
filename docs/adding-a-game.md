@@ -20,9 +20,9 @@ Add the line at the end of `GAMES` in `src/games/load.ts`:
   { game: 'hop', color: '#20aaa0', model: () => import('./hop/gate'), load: () => import('./hop/entrance') },
 ```
 
-Slop shows the way to it too. `name: 'Hop'` in that line is the word under its patch, and a square picture of the gate, about 144 pixels, goes to `src/games/gates/hop.webp`. Without them it is called as its folder and shows its first letter.
+Slop shows the way to it too. Add a square picture of the gate, about 144 pixels, as `patch.webp` inside the game's folder. The original picture location, `src/games/gates/<name>.webp`, also works. The word under the picture comes from the folder name, or from `name: 'Hop'` on the registration line. Keep it to seven letters or fewer. While developing, a missing picture shows the game's first letter. The menu test checks that every registered game ships a picture.
 
-Run `npm run dev`, open the address with `/?test` behind it, host a room and turn right. Yours is the gate after the casino. Walk through, start, run and jump. Then make it your own, one file at a time.
+Run `npm run dev`, open the address with `/?test` behind it, host a room and turn right. Follow the sandy path east from the middle. New gates stand on either side of it, two per clearing. Press Slop and choose a game to walk there. Back and More turn the pages when the patches fill up. Walk through, start, run and jump. Then make it your own, one file at a time.
 
 ### rules.ts: what happens
 
@@ -196,6 +196,46 @@ For bots of your own, call `join(name, look)` in `start` of the [Rules](../src/g
 
 A player's `id` is their seat and stays theirs. Skip those with `here` false: they left, and get their seat back when they return. Players and events are public, so secrets belong in the state. Whoever comes during a round plays the next one.
 
+## Carry, throw, catch and shove
+
+Give your walking state a `things` array and a `moves` record with the helpers from
+`src/games/party/things.ts`. Keep item indices stable for the round.
+
+```ts
+const rules = walking<Things, ThingAction>({
+  create: () => things(thing(0, -0.8), thing(2, -1, 2, 0.38)),
+  valid: validThing, act: actThing, step: stepThings,
+  over: w => held(w.state, 1) === w.state.things[0],
+});
+```
+
+The first object takes one person. The second needs two and has a 0.38 m radius.
+Grab beside a friend to lift it together. Putting it down, walking too far apart or
+leaving releases both grips. With empty hands, grab within reach or press just before
+a throw arrives to catch it. Shove picks the closest loose object or friend in front.
+Motion assumes level ground at y = 0. A game with walls can constrain loose objects
+in its own `step` after `stepThings(w)`.
+
+In `game({ … })`, spread the options returned by `thingView` from
+`src/games/party/thing-view.ts`. Supply a Three.js model centred on its origin for
+each index. Pass `true` as the second argument for a first-person camera with
+the player's own hands during actions.
+
+```ts
+...thingView((t, i) => i === 0 ? makeBall(t.radius) : makeCrate(t.radius)),
+buttons: [
+  { label: 'Grab / drop', key: 'KeyE', action: { k: 'grab' } },
+  { label: 'Throw', key: 'KeyF', action: { k: 'throw' } },
+  { label: 'Shove', key: 'KeyQ', action: { k: 'shove' } },
+],
+```
+
+The host chooses every target. The guest draws its own action immediately, follows
+the drawn carriers and reconciles loose objects with snapshots. The normal walking
+checkpoint includes both grips, velocities and pending catches. See the pass-the-ball
+round in `test/things/rules.ts` and the delayed host-and-guest session test in
+`test/things.test.ts`.
+
 ## When the host leaves
 
 Another friend's browser goes on with the round: same clock, same seats, same state. With `walking` that is there already, as everything is in the world. If you write your own Rules and they know more than the world, fill in two functions:
@@ -221,7 +261,6 @@ Write [Rules](../src/games/party/types.ts) yourself for another way of moving, w
 
 - **New clothes**: a builder in `CLOTHES` in `src/render/cast.ts`, then the bake described in [AGENTS.md](../AGENTS.md), and a pattern for the files in `tools/packs.mjs` so only your players download them.
 - **New sounds**: the bank in `src/audio/bank.ts`. Let `only` give them the name of your gate, and they are made when somebody walks up to it.
-- **A fifth game**: the plaza has four places, `PLACES` in `src/games/load.ts`. Another one needs more plaza.
 
 ## Check
 
@@ -231,5 +270,17 @@ Put your tests in your folder, as in [test/hop.test.ts](../test/hop.test.ts).
 npm run typecheck
 npx vitest run src/games/hop test/plaza.test.ts test/newgate.test.ts
 ```
+
+To measure the plaza with extra games, run `node tools/plaza-gates.mjs <original-checkout> <output-directory>` on a machine with Chrome and a GPU. Both checkouts need their dependencies installed. The fixture adds copies of Hop in memory and keeps the first two gates. For the old layout, which had only four places, the fixture continues the ring for the 8- and 12-gate runs.
+
+Measured looking east from the middle at 800 × 450 on an RTX 3060 Ti. Each value is the median of 60 frames after 20 warm-up frames. Frame time includes shadows, post-processing and a pixel readback to wait for the GPU.
+
+| Registered games | Ring draw calls | Clearing draw calls | Ring frame (ms) | Clearing frame (ms) | Ring triangles | Clearing triangles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 55 | 55 | 9.3 | 9.1 | 278,370 | 278,370 |
+| 8 | 63 | 60 | 7.9 | 6.6 | 255,018 | 293,108 |
+| 12 | 69 | 60 | 9.0 | 6.6 | 249,251 | 308,375 |
+
+Timing varies with machine load and gate models. The two-game runs draw the same geometry.
 
 Then play it in two windows: reload one in the middle of a round, let the host leave, press Again, go back to the plaza. Look at it on a phone too.

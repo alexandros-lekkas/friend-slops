@@ -1,5 +1,6 @@
 /** A place supplies colours in sRGB and strengths in linear light. Its lights belong to its own scene, including during warm-up. */
 import * as THREE from 'three';
+import { thriftyScene } from './still';
 import { bakedLight, type Bake } from './baked';
 import { MOON_WAY } from './mist';
 import { PLAIN, quality } from './quality';
@@ -38,6 +39,26 @@ export const day: Mood = {
 };
 export const night: Mood = { sun: [MOON, 0.55], sky: [FILL, '#262430', 0.55], fog: [NIGHT, 0.02], exposure: 1.6, lamps: [7.5, 1.7] };
 
+export const dawnMist: Mood = {
+  ...day, direction: [46, 12, -24], sun: ['#ffd3aa', 2.35], sky: ['#c3d9fe', '#ab8584', 1.15],
+  fog: ['#bfcbd4', 0.023], zenith: '#819ed0', saturation: 0.96, air: 0.006,
+};
+export const goldenHour: Mood = {
+  ...day, direction: [-52, 19, 12], sun: ['#ffd29b', 4], sky: ['#bddaff', '#a99070', 1.05],
+  fog: ['#bac9c6', 0.0035], zenith: '#487dc2', exposure: 1.15, air: 0.002,
+};
+export const blueHour: Mood = {
+  ...day, direction: [37, 21, -32], sun: ['#c1cbff', 1.25], sky: ['#879fea', '#aa7a8e', 1.15],
+  fog: ['#8b93c9', 0.015], zenith: '#263d86', lamps: [9, 1.65, 3], glow: 0.85,
+};
+export const lamplitNight: Mood = {
+  ...night, sun: ['#a5bfff', 0.72], sky: ['#768fd2', '#514054', 0.72], lamps: [9, 1.65, 4], fog: ['#28395c', 0.018],
+};
+export const storm: Mood = {
+  ...day, direction: [30, 42, 28], sun: ['#e2f2fd', 0.96], sky: ['#91aec8', '#736e7d', 1.5],
+  fog: ['#788e9c', 0.025], zenith: '#313e52', saturation: 0.82, lamps: [8, 1.7, 2],
+};
+
 export class LitScene extends THREE.Scene {
   readonly moon: THREE.DirectionalLight;
   readonly ambient: THREE.HemisphereLight;
@@ -51,6 +72,7 @@ export class LitScene extends THREE.Scene {
 
   constructor(readonly mood: Mood, signal?: AbortSignal) {
     super();
+    thriftyScene(this);
     this.baked = mood.baked && bakedLight(mood.baked, signal);
     this.direction = mood.direction ? new THREE.Vector3(...mood.direction).normalize() : MOON_WAY;
     this.sunlight = [...this.direction.toArray().map((v) => +v.toFixed(4)), mood.air ?? 1];

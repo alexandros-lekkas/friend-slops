@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bow, bundle, crown, heart, leaf, mixed, plumes, roll, spun, stem, step, type Puff } from './leaf';
-import { FOLIAGE, SMOOTH, STONE } from './patterns';
+import { FOLIAGE, GROUND, SMOOTH, STONE } from './patterns';
 import { egg, grow, rand, sculpt, type Shape, type V } from './sculpt';
 
 const { sin, cos, max, min, PI } = Math;
@@ -491,4 +491,32 @@ export function withShade(full: THREE.BufferGeometry, simple: THREE.BufferGeomet
   both.setDrawRange(0, n);
   both.userData.shade = [n, simple.index.count];
   return both;
+}
+
+/** A broken escarpment. Sink the toes below the waterline, or overlap copies along a shore. */
+export function cliff(w = 7, h = 4, d = 3, seed = 1) {
+  const outcrop = mossy([
+    carved([-1.35, 0.5, 0], [2.45, 4.2, 1.8], seed, 0.09),
+    carved([1.2, 0.2, -0.3], [2.65, 3.9, 2], seed + 5, 0.11),
+    carved([0.55, 0, 0.85], [1.8, 2.2, 1.1], seed + 9, 0.065),
+  ], '#756e68', 0.15, 1.85, [-3.9, -0.85, -2.35], [4, 4.55, 2.2], 0.28, 0.38);
+  return outcrop.scale(w / 7, h / 4, d / 3);
+}
+
+/** A flat, planted patch centred on the origin. Density is clumps per square metre. */
+export function meadow(w = 6, d = 5, density = 2, seed = 1) {
+  const ground = new THREE.PlaneGeometry(w, d, Math.ceil(w), Math.ceil(d)).rotateX(-PI / 2);
+  const p = ground.attributes.position, colors = [];
+  for (let i = 0; i < p.count; i++) {
+    const c = mixed('#385329', '#829645', 0.5 + 0.3 * sin(p.getX(i) * 1.2 + seed) * cos(p.getZ(i)) + 0.2 * roll(i));
+    colors.push(c.r, c.g, c.b, GROUND);
+  }
+  ground.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  const parts: THREE.BufferGeometry[] = [ground], grass = tuft(5, 3);
+  for (let i = 0; i < w * d * density; i++) {
+    const k = seed + 5 * i, s = 0.5 + roll(k) * 0.8;
+    const g = roll(k + 1) < 0.035 ? flower(true) : grass.clone();
+    parts.push(g.scale(s, s, s).rotateY(roll(k + 2) * 2 * PI).translate((roll(k + 3) - 0.5) * w, 0, (roll(k + 4) - 0.5) * d));
+  }
+  return bundle(parts);
 }

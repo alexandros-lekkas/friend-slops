@@ -76,6 +76,8 @@ export const TUNE: Tune = [
   [28, 57, 1, 0.8], [29, 57, 1, 0.9], [30, 62, 2, 1.1], [32, 63, 3, 1.1], [35, 62, 2, 0.95], [37, 58, 2, 0.85], [39, 56, 3, 0.95],
   [42, 55, 1, 0.85], [43, 53, 1, 0.8], [44, 52, 2, 0.85], [46, 49, 3, 0.95], [49, 50, 4, 1],
 ];
+// The tine slips into the rests and held notes of the eight-bar call.
+const REPLY: Tune = [[11, 65, 1], [12, 64, 2], [25, 65, 1], [26, 69, 2], [40, 65, 2], [51, 69, 1], [52, 65, 1], [53, 62, 2]];
 const TUNE_ROOTS = [38, 38, 38, 38, 39, 34, 33, 38];
 /** The answer, for the flute. Its harmony makes the crooked note belong for a moment. */
 const SONG_ROOTS = [38, 41, 34, 33, 38, 34, 33, 38];
@@ -352,9 +354,7 @@ export class Tunesmith {
     // Tune, answer, deep, both.
     const root = TUNE_ROOTS[bar];
     this.sing(out, TUNE, at, part === 'deep' ? 0.85 : 0.74, part === 'deep' ? -12 : 0, part === 'tune' && this.seen < 2 ? 0 : 0.42);
-    if (part === 'both') this.say(out, 'wood', 'tine', TUNE, at, 0.24, 24);
-    // The piano an octave up, so a small speaker has the tune as well.
-    else this.say(out, 'wood', 'tine', TUNE, at, part === 'deep' ? 0.22 : bar < 4 && part === 'tune' ? 0.24 : 0.36, 12);
+    this.say(out, 'wood', 'tine', REPLY, at, part === 'both' ? 0.37 : 0.29, part === 'deep' ? -12 : 0, 0.46);
     // The stones join in on the words, and on nothing else.
     if ((part === 'both' || part === 'deep') && (at === 0 || at === 28)) this.put(out, 'choir', at ? 'choir-call' : 'choir-feed', part === 'deep' ? 0.5 : 0.42);
     this.pluck(out, root, part === 'deep' ? 0.34 : 0.52, part !== 'tune' || bar > 3);
@@ -439,6 +439,7 @@ export class Tunesmith {
     const bar = this.partBar;
     const at = bar * 7 + this.n;
     const { part } = this;
+    const first = out.notes.length;
     const loud = blood ? 1.15 : 1;
     if (part === 'air') {
       if (at === 3) this.put(out, 'flute', blood ? 'flute-moan' : this.pick(['flute-mist', 'flute-ask', 'flute-moan', 'flute-call']), 0.27 * loud);
@@ -451,10 +452,14 @@ export class Tunesmith {
     }
     if (part === 'hum') {
       // The tune down in the low wood, as far as anybody knows it: every part on the boat adds a bar.
-      if (bar < 1 + Math.round(3 * fitted)) this.sing(out, TUNE, at, 0.24 * loud, -12);
-      if (at === 0 || at === 7) this.put(out, 'low', 'bass', 0.16, 38);
+      if (bar < 1 + Math.round(3 * fitted)) this.sing(out, TUNE, at, 0.32 * loud, -12);
+      if (at === 0 || at === 7) this.put(out, 'low', 'bass', 0.24, at ? 43 : 38);
+      if (bar === 1) this.say(out, 'wood', 'wood', [[9, 52, 2], [12, 50, 2]], at, 0.23);
     }
-    if (part === 'tines' && bar < 2) this.say(out, 'wood', 'tine', TUNE, (this.restBars & 1 ? 0 : 14) + at, 0.2, 12);
+    if (part === 'tines' && bar < 2) {
+      this.say(out, 'wood', 'tine', TUNE, (this.turn % 2 ? 0 : 14) + at, 0.28, 12);
+      if (at === 0 || at === 7) this.put(out, 'low', 'bass', 0.19, at ? 33 : 38);
+    }
     if (part === 'stones') {
       if (at === 0) this.put(out, 'choir', 'choir-call', 0.26 * loud);
       if (at === 0) this.put(out, 'drum', 'skin-deep', 0.2);
@@ -462,8 +467,8 @@ export class Tunesmith {
     }
     if (part === 'camp') {
       // By the fire it is almost a lullaby.
-      if (bar < 2) { this.say(out, 'wood', 'tine', TUNE, at, 0.26); this.say(out, 'wood', 'tine', TUNE, at, 0.26, 12); this.inner(out, 38, 0.12); }
-      if (at === 0 || at === 7) this.put(out, 'low', 'bass', 0.24, 38);
+      if (bar < 2) { this.say(out, 'wood', 'tine', TUNE, at, 0.26); this.say(out, 'wood', 'tine', REPLY, at, 0.26); this.inner(out, bar ? 41 : 38, 0.12); }
+      if (at === 0 || at === 7) this.put(out, 'low', 'bass', 0.24, bar ? 41 : 38);
       if (at === 14) this.put(out, 'choir', 'choir-call', 0.24);
       if (bar === 3) this.taps(out);
     }
@@ -492,6 +497,8 @@ export class Tunesmith {
       if (at === 4) this.put(out, 'low', 'bass', 0.24, blood ? 39 : 32);
       if (at === 14) this.put(out, 'low', 'bass', 0.26, 38);
     }
+    // Lift the short phrases above the air without raising the heartbeat or filling the rests.
+    for (let i = first; i < out.notes.length; i++) out.notes[i].gain *= blood ? 1.32 : 1.85;
     if (bar >= 3 && this.n === 6) { this.part = ''; this.restBars = (blood ? 4 : part === 'camp' ? 5 : 9) + Math.floor(this.rng() * (blood || part === 'camp' ? 8 : 16)); }
   }
 
@@ -499,9 +506,14 @@ export class Tunesmith {
   private rise(out: Step, talk: boolean): void {
     const { n, bar, act } = this;
     if (act < 0.3 ? bar % 4 : act < 0.5 ? bar % 2 : bar % 4 === 3) return;
-    const loud = (0.16 + 0.5 * act) * (talk ? 0.5 : 1);
+    const loud = (0.19 + 0.6 * act) * (talk ? 0.5 : 1);
     if (n === 0 || n === 4) this.put(out, 'drum', n ? 'skin-low' : 'skin-deep', loud * (n ? 0.7 : 1));
-    if (act > 0.35 && (n === 0 || n === 4)) this.put(out, 'low', 'bass', loud * 0.85, n ? 39 : 38);
+    if (act > 0.35 && (n === 0 || n === 4)) {
+      // The second foot rises a semitone; on the return the ground under both feet shifts.
+      const root = [38, 38, 38, 38, 34, 34, 37, 37][bar % 8];
+      this.put(out, 'low', 'bass', loud * (n ? 0.72 : 0.91), root + (n ? 1 : 0));
+      if (!talk && n === 4 && bar % 2 === 0) this.put(out, 'wood', 'wood', loud * 0.51, root + 25);
+    }
     if (talk) return;
     if (act > 0.45 && n === 6) this.put(out, 'drum', 'skin-mid', loud * 0.5);
     if (act > 0.7 && n % 2 === 1) this.put(out, 'drum', 'seeds', loud * 0.35);
@@ -582,7 +594,8 @@ export class Tunesmith {
     const up = block === 2 ? 1 : block === 5 ? 3 : 0;
     if (block !== 4) {
       const low = [38, 0, 38, 0, 44, 0, b % 2 ? 37 : 38][n];
-      if (low) this.put(out, 'low', 'bass', loud * 0.7, low + up);
+      if (low) out.notes.push({ play: 'bass', layer: 'low', note: low + up, wait: 0,
+        gain: loud * (n === 0 ? 0.8 : n === 6 ? 0.51 : 0.65), ring: this.long * (n === 6 ? 0.74 : 1.45) });
     } else if (n === 0) this.put(out, 'low', 'bass', loud * 0.7, 38);
     // The call and he take turns.
     if (his && block % 2 === 1 && near > 0.3) this.say(out, 'other', his.play, his.chase, (b % 2) * 7 + n, loud * (0.7 + 0.35 * close), up > 2 ? 0 : up, Math.min(his.ring, 0.5));
@@ -776,8 +789,8 @@ export class Tunesmith {
       this.cue(go, 'choir', 'choir-home', 0.62); this.line(go + 14 * b, b, 'stone', 'choir', 0.4, [[0, 45, 1], [1, 45, 1], [2, 50, 2], [4, 54, 3], [11, 50, 6, 1.1]]);
       this.line(go, b, 'bass', 'low', 0.7, [[0, 38, 2], [4, 45, 2, 0.7], [7, 43, 2], [11, 38, 2, 0.8], [14, 38, 2], [18, 35, 2], [21, 33, 2], [23, 33, 2, 0.8], [25, 38, 5, 1.1]]);
       for (let i = 0; i < 25; i++) { const c = 'D.m.L.mD.m.LsmD.m.L.mDmLs'[i]; const h = HITS[c.toLowerCase()]; if (h) this.cue(go + i * b, 'drum', h[0], h[1] * 0.85); this.cue(go + i * b, 'drum', 'seeds', i % 2 ? 0.2 : 0.34); }
-      // It has got light: the second time round there is an octave on top.
-      this.line(go + 14 * b, b, 'tine', 'wood', 0.3, tune.filter(([at]) => at >= 14).map(([at, n, l, s]) => [at - 14, n + 24, l, s]));
+      // The high mallet answers the rising call by coming down to the third of D.
+      this.line(go + 14 * b, b, 'tine', 'wood', 0.41, [[3, 69, 2], [6, 71, 2], [8, 69, 1], [10, 67, 1], [11, 66, 5]]);
       const home = go + 25 * b;
       this.cue(home, 'drum', 'skin-deep', 1); this.cue(home, 'low', 'shell', 0.5, 50); this.cue(home, 'wood', 'wood', 0.5, 54); this.cue(home, 'wood', 'wood', 0.5, 57);
       // It has not forgotten you.
@@ -794,6 +807,7 @@ export class Tunesmith {
       for (let i = 0; i < 7; i++) { this.cue(t, 'drum', 'skin-deep', 0.62 - i * 0.05); this.cue(t + 0.3 + i * 0.02, 'drum', 'skin-low', 0.36 - i * 0.035); t += 1 + i * 0.16; }
       this.line(b * 2, b, 'bass', 'low', 0.42, [[0, 38, 4], [4, 32, 4], [9, 31, 4], [13, 33, 5]]);
       this.line(b * 2, b, 'wood', 'wood', 0.3, [[6, 44, 2], [7, 50, 2], [15, 49, 3]]);
+      this.line(b * 2, b, 'tine', 'wood', 0.25, [[10, 58, 2], [12, 57, 3], [16, 56, 3]]);
     }
     if (how === 'traitor') {
       const b = 0.22;

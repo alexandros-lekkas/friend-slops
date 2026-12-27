@@ -27,7 +27,8 @@ describe('one emote', () => {
 
   it('starts, runs its time and is over', () => {
     const { game, p } = stage();
-    for (let n = 1; n < Emote.own; n++) {
+    for (let n = 1; n <= EMOTES.length; n++) {
+      if (n === Emote.own) continue;
       tap(game, 1, { emote: n });
       expect(p.emote, EMOTES[n - 1]).toBe(n);
       const long = EMOTE_TIME[n];
@@ -103,7 +104,7 @@ describe('one emote', () => {
   it('keeps the ninth for the killer, and takes no nonsense', () => {
     for (const role of ['survivor', 'traitor'] as const) {
       const { game, p } = stage(role);
-      for (const bad of [Emote.own, 10, -1, 0.4, NaN, 1e9]) {
+      for (const bad of [Emote.own, EMOTES.length + 1, -1, 0.4, NaN, 1e9]) {
         tap(game, 1, { emote: bad });
         run(game, 0.2);
         expect(p.emote, `${role} ${bad}`).toBe(0);
@@ -115,7 +116,7 @@ describe('one emote', () => {
   });
 
   it('fits into the keys next to everything else', () => {
-    for (let n = 0; n <= Emote.own; n++) {
+    for (let n = 0; n <= EMOTES.length; n++) {
       const input = { ...idleInput(1), mx: 0.5, act: true, lantern: true, first: true, emote: n };
       const back = unpackInput(packInput(7, input));
       expect(back).toMatchObject({ act: true, lantern: true, jump: false, first: true, emote: n });
@@ -251,7 +252,7 @@ describe('between browsers', () => {
     runAll(all, 0.4);
     for (const list of heard) expect(list).toHaveLength(1);
     runAll(all, 1);
-    for (const bad of [0, 10, -1, 1.5, NaN, '3' as unknown as number]) { guest.lobby.emote(bad); runAll(all, 1.1); }
+    for (const bad of [0, EMOTES.length + 1, -1, 1.5, NaN, '3' as unknown as number]) { guest.lobby.emote(bad); runAll(all, 1.1); }
     for (const list of heard) expect(list).toHaveLength(1);
     host.lobby.emote(Emote.sit);
     runAll(all, 0.4);

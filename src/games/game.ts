@@ -1,8 +1,9 @@
 /** The ordinary gate. The host owns the rules, each visitor owns its scenery and the room owns the friends. */
+import { closest } from '../render/company';
 import { Box3, Group, MathUtils, Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { pictureHeight } from '../glass';
 import { wearing, type Wear } from '../render/cast';
-import { Follow, type Framing } from '../render/follow';
+import { Follow } from '../render/follow';
 import { day, LitScene, type Mood } from '../render/light';
 import { clearTo, fadeTo, freeCamera, hides, inWay, type Inside } from '../render/makeway';
 import { nameAt, oneName, type NameBox } from '../render/onename';
@@ -25,6 +26,12 @@ type World = { players: Runner[]; clock: number };
 export interface Anchors { /** On top of the head. */ head: Object3D; /** Between the shoulders. */ chest: Object3D; /** In the fist. */ hand: Object3D }
 /** Colours of the writing and of what it is written on, and a font. */
 export interface Style { letters: string; plate: string; font?: string }
+export interface PropRound<W> { world: W; poses: Body[]; me: number; readonly snapshotClock?: number }
+export interface Props<W> {
+  press(s: PropRound<W>, action: unknown): void;
+  frame(s: PropRound<W> | undefined, dt: number): Body[] | undefined;
+  pose(actor: Actor, id: number): void;
+}
 export interface Game<W extends World, A, E> {
   title: string;
   players: [min: number, max: number];
@@ -38,8 +45,6 @@ export interface Game<W extends World, A, E> {
   style?: Style;
   music?: Library['sound']['tune'];
   outfit?: Wear;
-  /** Room to see a vertical route and friends above or below. */
-  framing?: Framing;
   /** Points or the like by seat, for the results. */
   scores?(w: W): number[];
   /** Whether this viewer can draw a person and their name, including on the host. */
@@ -61,6 +66,8 @@ export interface Game<W extends World, A, E> {
   inside?: Inside;
   event?(e: E, me: number, sound: Library['sound']): void;
   prompt?(w: W, me: number): string;
+  firstPerson?: boolean;
+  props?(scene: LitScene, camera: PerspectiveCamera, signal: AbortSignal): Props<W>;
   /** The point a disguised player or spectator follows. Network bodies stay public. */
   follow?(w: W, seat: number): Pick<Body, 'x' | 'y' | 'z'> | undefined;
   /** Keep the mouse available for aiming gestures in an overview game. */
@@ -88,6 +95,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private draw: ReturnType<Game<W, A, E>['scene']>;
   private place = new Place(0, 0, 0);
   private camera = new PerspectiveCamera(55, 1, 0.1, 200);
+  private props?: Props<W>;
   private follow = new Follow();
   private actors: Actor[] = [];
   private anchors: (Anchors & Record<string, Object3D>)[] = [];
@@ -120,6 +128,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     const bare = new Set(this.scene.children);
     this.draw = spec.scene(this.scene, signal);
     this.things = this.scene.children.filter((o) => !bare.has(o) && loose(o));
+    this.props = spec.props?.(this.scene, this.camera, signal);
     if (spec.shore) this.scene.add(this.shore = new Shore(spec.shore, this.scene));
     if (spec.inside) this.reach = clearTo(spec.inside);
     this.root.className = 'gate-play';
@@ -137,7 +146,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (spec.floor) this.root.dataset.floor = '';
     }
     for (const [i, { label, action }] of (spec.buttons ?? []).entries()) {
-      const b = button(label, () => this.current?.act(action), 'move');
+      const b = button(label, () => this.act(action), 'move');
       b.style.setProperty('--n', String(i));
       this.root.append(b);
     }
@@ -146,6 +155,13 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (e.code === 'Escape') this.back();
     }, { signal });
     document.body.append(this.root);
+  }
+
+  private act(action: A): void {
+    const s = this.current;
+    if (!s || s.finished || this.paused || !this.match?.ready()) return;
+    this.props?.press(s, action);
+    s.act(action);
   }
 
   back(): void {
@@ -195,7 +211,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     if (this.paused && this.app.room()?.who.length === 1) return;
     const controls = this.paused || this.app.tuning() ? undefined : this.app.controls;
     if (controls && this.spec.buttons) {
-      for (const b of this.spec.buttons) if (controls.tapped(b.key)) s.act(b.action);
+      for (const b of this.spec.buttons) if (controls.tapped(b.key)) this.act(b.action);
     }
     if (controls && this.spec.view) controls.yaw = Math.PI;
     const input = controls?.read();
@@ -303,7 +319,8 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     PRONE.value = 0;
     s?.frame(1);
     if (s) for (const e of s.take()) spec.event?.(e, s.me, app.sound);
-    const pose = s?.poses[s.me];
+    const poses = this.props?.frame(stage ? undefined : s, dt) ?? s?.poses;
+    const pose = s && poses?.[s.me];
     const focus = s && spec.follow?.(s.world, s.me);
     const p = pose && focus ? { ...pose, ...focus } : pose;
     const framed = s && spec.view?.(camera, s.world, dt, stage);
@@ -316,9 +333,14 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       camera.lookAt(0, 0.9, 0);
       camera.updateProjectionMatrix();
     } else if (!stage && p) {
-      if (!framed) this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, this.reach, false, spec.framing);
+      if (!framed && spec.firstPerson) {
+        camera.position.set(p.x, p.y + 1.55, p.z);
+        camera.rotation.set(-app.controls.pitch, app.controls.yaw + Math.PI, 0, 'YXZ');
+        camera.fov = this.follow.lens(camera.aspect, Math.hypot(p.vx, p.vz), dt, 0);
+        camera.updateProjectionMatrix();
+      } else if (!framed) this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, this.reach);
       if (spec.inside) freeCamera(camera.position, p, spec.inside);
-      const grounded = spec.floor || s!.world.players[s!.me].grounded;
+      const grounded = spec.floor || p.y <= 0.001;
       if (grounded !== this.grounded) app.sound.effect(grounded ? 'land' : 'jump');
       this.grounded = grounded;
       if (grounded && (this.walked += Math.hypot(p.vx, p.vz) * dt) >= 1.35) {
@@ -330,6 +352,10 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     scene.aim(stage ? 0 : p!.x, stage ? 0 : p!.y, stage ? 0 : p!.z);
     for (const a of actors.splice(people.length)) a.dispose();
     for (const label of this.labels.splice(people.length)) label.remove();
+    const company = actors.flatMap((a, id) => {
+      a.p.id = id;
+      return s && (!s.world.players[id].here || spec.visible?.(s.world, id, s.me) === false) ? [] : [a.p];
+    });
     people.forEach((f, id) => {
       const key = wearing(spec.outfit ?? 'plaza', f.look);
       if (actors[id]?.key !== key) {
@@ -338,12 +364,16 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
         const hold = this.anchors[id] ??= { head: new Group(), chest: new Group(), hand: new Group() };
         actors[id].person.anchor(hold);
       }
-      const actor = actors[id], pose = s?.poses[id];
+      const actor = actors[id], pose = poses?.[id];
       const body = stage || !pose ? walker((id - (people.length - 1) / 2) * 1.35, 0, 0)
-        : { ...pose, grounded: spec.floor || s!.world.players[id].grounded, speed: Math.hypot(pose.vx, pose.vz) };
+        : { ...pose, grounded: spec.floor || pose.y <= 0.001, speed: Math.hypot(pose.vx, pose.vz) };
       if (!stage) spec.pose?.(id, people.length, body);
       const away = s && (!s.world.players[id].here || spec.visible?.(s.world, id, s.me) === false);
+      actor.mood.company = company;
+      actor.mood.look = talking.size ? closest(actor.p, company, talking) : undefined;
+      actor.mood.start = !!actor.mood.look;
       actor.mood.act = this.winner === id ? 'win' : undefined;
+      this.props?.pose(actor, id);
       actor.walk(body, dt, seconds, away);
       if (!this.labels[id]) this.root.append(this.labels[id] = element('span'));
       const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);
