@@ -168,6 +168,8 @@ export class RaceRoom {
 
   // --- What the shell of the plaza asks ---
 
+  readonly game = GAME;
+  get number(): number { return this.meeting; }
   seatOf(row: number): number | undefined {
     // The host stands first. In a guest's list they have an address, in the race they are ''.
     const peer = row ? this.lobby()?.who[row]?.peer : '';
