@@ -11,6 +11,8 @@ type Page = Omit<Library, 'id' | 'outside' | 'finish' | 'talking'> & {
   back(): void;
 };
 
+const PATIENCE = 4000;
+
 /** Only the module is cached. All scenery, listeners and match state belong to one visit. */
 export class Shell {
   active?: Visit;
@@ -18,8 +20,8 @@ export class Shell {
   private next?: { gate: Gate; visit: Visit };
   /** Visits whose first picture can come at once. */
   private set = new WeakSet<Visit>();
-  /** Friends are inside these already. */
-  private waited = new WeakSet<Visit>();
+  /** Since when somebody stands before these and waits. */
+  private waited = new WeakMap<Visit, number>();
   private gate?: Gate;
   private ready = new Map<Gate, Open>();
   private loading = new Map<Gate, Promise<void>>();
@@ -53,7 +55,7 @@ export class Shell {
     plaza.ready = (gate) => {
       if (!gate.load) return ready(gate);
       plaza.nearGate?.(gate);
-      return this.next?.gate === gate && this.set.has(this.next.visit);
+      return this.next?.gate === gate && this.there(this.next.visit);
     };
   }
 
@@ -65,6 +67,16 @@ export class Shell {
     const visit = this.next?.visit ?? this.make(gate);
     this.next = undefined;
     return this.active = visit;
+  }
+
+  /** Whoever stands before it waits a few seconds at most. */
+  private there(visit: Visit): boolean {
+    if (this.set.has(visit)) return true;
+    const now = performance.now();
+    if (!this.waited.has(visit)) this.waited.set(visit, now);
+    if (now - this.waited.get(visit)! < PATIENCE) return false;
+    this.set.add(visit);
+    return true;
   }
 
   private drop(): void {
@@ -94,7 +106,7 @@ export class Shell {
     });
     // If something goes wrong on the way, the first picture takes what it takes.
     const set = () => void this.set.add(visit);
-    if (visit.prepare) visit.prepare(() => this.waited.has(visit)).catch((error) => console.warn('A game could not get ready.', error)).then(set);
+    if (visit.prepare) visit.prepare(() => this.active === visit).catch((error) => console.warn('A game could not get ready.', error)).then(set);
     else set();
     return visit;
   }
@@ -114,11 +126,8 @@ export class Shell {
     const gate = this.active?.match ? this.gate : stage.showing === 'lobby' ? plaza?.inside : undefined;
     if (gate?.load && this.page.room() && !this.page.island() && this.ready.has(gate)) {
       const game = this.open(gate);
-      // Called in by a friend: the plaza goes on until there is something to see.
-      if (!this.set.has(game)) {
-        this.waited.add(game);
-        return false;
-      }
+      // Called in by a friend: the plaza goes on until there is something to see. Before the plaza is there, nothing moves anyway.
+      if (plaza && !this.there(game)) return false;
       if (!game.visible) {
         if (plaza) plaza.hands.on = false;
         stage.onPlaza = false;

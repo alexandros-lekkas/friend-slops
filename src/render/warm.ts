@@ -77,8 +77,14 @@ const picture = () => new Promise<void>((done) => {
 });
 /** Milliseconds of work in one go, before `rest`. */
 export const share = () => (seen1() ? 5 : 8);
+/** How long the last `turn` was: what the place on the screen takes. */
+export let lastTurn = 0;
 /** Until the next picture is drawn, also while somebody walks. */
-export const turn = (): Promise<void> => (seen1() ? picture() : breathe());
+export async function turn(): Promise<void> {
+  const from = performance.now();
+  await (seen1() ? picture() : breathe());
+  lastTurn = performance.now() - from;
+}
 /** Lets the page go on. Behind the menu until its next picture, and longer while somebody types or presses. */
 export async function rest(): Promise<void> {
   if (!seen1()) return breathe();

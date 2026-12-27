@@ -87,6 +87,17 @@ it('the gate opens when the first picture is ready, and whoever leaves the room 
   expect(open).toHaveBeenCalledTimes(2);
   shell.newRoom();
   expect(visits[1].dispose).toHaveBeenCalledOnce();
+
+  // On a slow machine it opens all the same after a few seconds.
+  Object.assign(plaza, { inside: undefined });
+  plaza.nearGate!(gate);
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  expect(plaza.ready(gate)).toBe(false);
+  clock.mockReturnValue(4900);
+  expect(plaza.ready(gate)).toBe(false);
+  clock.mockReturnValue(5100);
+  expect(plaza.ready(gate)).toBe(true);
+  clock.mockRestore();
 });
 
 it('two gates or rounds never accept each other’s packets, even with the same room and seats', () => {
