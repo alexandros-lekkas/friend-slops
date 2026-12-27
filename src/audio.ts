@@ -82,9 +82,23 @@ const tonightOf = (world: World) => (world as { twist?: { name: string; says?: s
 
 export const effects = Object.keys(BANK);
 
+interface Place { x: number; y: number; z: number }
+export interface Ear extends Place { yaw: number; people?: readonly Place[] }
+/** How loud something is and from which side, for whoever stands here and looks along `yaw`. */
+export function heard(ear: Ear, at: Partial<Place> | number): { gain: number; pan: number } {
+  const { x = ear.x, y = ear.y, z = ear.z } = typeof at === 'number' ? ear.people?.[at] ?? ear : at;
+  const dx = x - ear.x, dz = z - ear.z, far = Math.hypot(dx, y - ear.y, dz);
+  if (!Number.isFinite(far)) return { gain: 1, pan: 0 };
+  return { gain: 1 / (1 + Math.max(0, far - 2) * 0.14), pan: ((dz * Math.sin(ear.yaw) - dx * Math.cos(ear.yaw)) / (far || 1)) * 0.85 * Math.min(1, far / 6) };
+}
+
 export class Sound {
-  /** A non-spatial cue needs only the shared mixer. It works before any island has been built. */
-  effect(name: string, options: Pick<Options, 'gain' | 'rate' | 'pan' | 'wait' | 'take'> = {}): Playing | undefined {
+  /** From where the sounds of a game are heard, and where its people are. The game sets it for every picture. */
+  ear?: Ear;
+  /** A cue needs only the shared mixer. It works before any island has been built. `at` is a place or a seat: further off is quieter, and it comes from its side. */
+  effect(name: string, { at, ...options }: Pick<Options, 'gain' | 'rate' | 'pan' | 'wait' | 'take'> & { at?: Partial<Place> | number } = {}): Playing | undefined {
+    const from = at !== undefined && this.ear && heard(this.ear, at);
+    if (from) options = { ...options, gain: (options.gain ?? 1) * from.gain, pan: options.pan ?? from.pan };
     if (!this.muted && Object.hasOwn(BANK, name)) {
       if (name in party) this.need(name);
       return this.mix?.play(name, { ...options, bus: 'ui' });
