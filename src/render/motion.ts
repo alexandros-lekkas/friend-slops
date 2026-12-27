@@ -554,6 +554,14 @@ export class Motion {
     for (let n = 0; n < 12; n++) this.way[n] = lerp(list[i][n], list[i + 1][n], t);
     // Longer legs, longer steps.
     this.way[W.stride] *= clamp((this.leg / (this.killer ? 0.37 : 0.41)) ** (this.killer ? 0.6 : 0.9), this.killer ? 0.85 : 0.74, 1.2);
+    // The feet and shoulders follow distance travelled. For a longer stride, lift off
+    // earlier so the trailing foot never has to reach any farther behind the hip.
+    const { tempo, swing, bounce } = this.style;
+    this.way[W.stride] /= tempo;
+    this.way[W.duty] *= min(tempo, 1);
+    this.way[W.lift] *= 1 + 0.34 * (bounce - 1);
+    this.way[W.arm] *= swing;
+    this.way[W.chest] *= 1 + 0.65 * (swing - 1);
   }
   static ground: (x: number, z: number, y: number, stairs?: number) => number = (_x, _z, y) => y;
   /** From 0 to 1: they walk on stairs. */
@@ -565,8 +573,11 @@ export class Motion {
   get long(): number { const { shoulder: a, elbow: b, hand: c } = this.f; return hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]); }
 
   private readonly stance: Manner['rest'];
+  private readonly style: Manner['walk'];
   constructor(readonly f: Frame, private key: string, readonly size: number) {
-    if (/^(plaza|island)/.test(key)) this.stance = mannerOf(key).rest;
+    const manner = mannerOf(key);
+    this.style = manner.walk;
+    if (/^(plaza|island)/.test(key)) this.stance = manner.rest;
     this.killer = key in GAITS;
     if (this.killer && key !== 'clown') this.lean = new Spring(0, 8.5, 0.6);
     this.clown = key === 'clown';
@@ -636,8 +647,8 @@ export class Motion {
     for (const s of [0, 1]) {
       const o = this.feet[s];
       const k = s ? -1 : 1;
-      o.x = root.position.x + cos(p.yaw) * k * this.f.ankle[0] * this.size;
-      o.z = root.position.z - sin(p.yaw) * k * this.f.ankle[0] * this.size;
+      o.x = root.position.x + cos(p.yaw) * k * this.f.ankle[0] * this.style.width * this.size;
+      o.z = root.position.z - sin(p.yaw) * k * this.f.ankle[0] * this.style.width * this.size;
       o.y = root.position.y;
       o.yaw = p.yaw;
       o.down = true;
@@ -1098,7 +1109,7 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
       w[h] = k * (f.hand[0] - (this.killer ? 0.02 : 0.035));
       w[h + 1] = f.hand[1] + 0.02;
       w[h + 2] = f.hand[2] + 0.05;
-      w[a] = k * f.ankle[0];
+      w[a] = k * f.ankle[0] * this.style.width;
       w[a + 1] = f.ankle[1];
       w[s ? C.gw : C.fw] = k * this.g.toes;
       w[s ? C.er : C.el] = 0.7;
@@ -1148,7 +1159,7 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     const q2 = q - 0.045 * sin(TAU * q);
     const flight = max(0, 0.5 - duty) * way[W.stride] / max(this.pace, 0.6);
     const soar = step(0.5, 0.36, duty);
-    const quiet = !this.killer ? 0.68 : key === 'clown' ? 0.12 : key === 'fisherman' ? 0.62 : key === 'hermit' ? 0.8 : 1;
+    const quiet = !this.killer ? 0.68 * this.style.bounce : key === 'clown' ? 0.12 : key === 'fisherman' ? 0.62 : key === 'hermit' ? 0.8 : 1;
     // As high as a body falls in that time, so nobody floats and nobody bounces.
     const up = min(0.027, 0.75 * flight * flight) + 0.007;
     const bob = m * quiet * (soar > 0 ? -cos(TAU * q2) * lerp(-0.008, up, soar) : cos(TAU * q2) * 0.008);
@@ -1157,7 +1168,7 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     // The side that carries.
     const over = cos(a - PI * duty) * m;
     const narrow = this.killer ? (key === 'fisherman' ? 0.04 : key === 'hermit' ? 0.034 : 0.024) : lerp(0.02, 0.008, soar) * 1.2;
-    w[C.hx] = over * narrow + shift * 0.056 - roll * 0.12;
+    w[C.hx] = over * narrow * this.style.sway + shift * 0.056 - roll * 0.12;
     w[C.hy] = f.waist - 0.06 - way[W.crouch] + bob - 0.037 * plant - dip - abs(shift) * 0.016 - fear * 0.03 + breath * 0.003 * still;
     w[C.hz] = -dip * 0.15;
     const pant = this.pant * 0.26 * still * (1 - fear);
@@ -1165,10 +1176,10 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     w[C.hp] = lean + 0.065 * plant * forwards + dip * 0.45 + fear * 0.04 + (this.hill < 0 ? this.hill * 0.4 : 0.6 * max(this.hill, this.grade)) * m * forwards;
     w[C.hw] = -lead * way[W.hips] - this.spinning * 0.024;
     // The hip over the lifted leg hangs a little lower.
-    w[C.hr] = over * (this.killer ? 0.035 : 0.03) + shift * 0.075 + roll;
-    w[C.cp] = way[W.hunch] + breath * (0.02 + 0.037 * this.pant) + dip * 1.2 + fear * 0.12 + pant - bob * 0.5 + 0.042 * plant;
+    w[C.hr] = over * (this.killer ? 0.035 : 0.03 * this.style.sway) + shift * 0.075 + roll;
+    w[C.cp] = way[W.hunch] + this.style.lean * m * (1 - 0.45 * this.run) + breath * (0.02 + 0.037 * this.pant) + dip * 1.2 + fear * 0.12 + pant - bob * 0.5 + 0.042 * plant;
     w[C.cw] = shift * 0.07 + lead * (way[W.hips] + way[W.chest] * 0.6) + this.spinning * 0.026;
-    w[C.cr] = -over * (this.killer ? 0.02 : 0.032) - shift * 0.1 - roll * 0.4;
+    w[C.cr] = -over * (this.killer ? 0.02 : 0.032 * this.style.sway) - shift * 0.1 - roll * 0.4;
     // Across a hill the upper leg needs room: hips up and over that way, shoulders level.
     const slope = (this.feet[0].tilt + this.feet[1].tilt) / 2;
     if (abs(slope) > 0.01) {
@@ -1183,6 +1194,17 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     w[C.nr] = roll * 0.2 - shift * 0.025;
     if (this.clown) w[C.nr] += 0.13 * sin(time * 0.4);
 
+    // The supporting shoulder dips just after the hip. The head follows a little later.
+    // Keep the chest steady for hands using a tool or carrying something together.
+    const free = p.carry >= 0 || p.grip >= 0 || p.hold > 0 || p.emote ? 0 : m * (1 - this.wade) * (1 - this.low);
+    // Steady the shoulders and keep the elbows closer when carrying the lit lantern.
+    const accent = free * (1 - 0.4 * this.run) * (p.lantern ? 0.34 : 1);
+    const shoulder = a - PI * duty - 0.28;
+    const { style } = this;
+    w[C.cr] -= cos(shoulder) * style.roll * accent;
+    w[C.nr] -= cos(shoulder - 0.55) * style.roll * 0.59 * accent;
+    w[C.np] += cos(TAU * q - 0.92) * style.nod * accent;
+
     const fast = step(3.2, 4.2, this.pace);
     for (const s of [0, 1]) {
       const k = s ? -1 : 1;
@@ -1191,7 +1213,11 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
       const load = this.killer && s && !this.clown ? (key === 'fisherman' ? lerp(0.5, 1, fast) : 0.5) : 1;
       const open = way[W.rest] + swing(0.35) * way[W.arm] * load + pant * 0.6;
       const bend = this.bent + (0.1 + way[W.elbow] * 0.16) * swing(0.95) * load + breath * 0.02;
-      this.dangle(s, open, bend, lerp(0.42, 0.3, soar) + dip * 0.8);
+      // Pump the bent forearm forward and let the elbow swing wider on the way back.
+      // At a sprint the shared clip already has bent elbows.
+      const pump = style.bend * free * (1 - 0.78 * fast);
+      const out = style.flare * accent * (1 - 0.82 * swing(0.32));
+      this.dangle(s, open + (0.25 * swing(0.25) - 0.19) * pump, bend + pump, lerp(0.42, 0.3, soar) + dip * 0.8 + out);
       w[(s ? C.ry : C.ly)] -= dip * 0.3;
       w[s ? C.er : C.el] = lerp(0.6, 0.35, soar);
     }
@@ -1319,7 +1345,7 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
       const lp = frac(this.cyc + (s ? 0.5 : 0));
       const settled = 0.2 * (hash(Math.floor(this.rest + s * 0.5) * 7.3 + this.seed * 50 + s * 3.1) - 0.5);
       // Where this foot belongs under a body standing still.
-      const nx = k * f.ankle[0] * g.wide * (lerp(1, 0.86, run) + 0.55 * this.swerve + (braced && !moving ? 0.25 : 0)) * size;
+      const nx = k * f.ankle[0] * g.wide * this.style.width * (lerp(1, 0.86, run) + 0.55 * this.swerve + (braced && !moving ? 0.25 : 0)) * size;
       const nz = (kneel ? (s ? -0.2 : 0.14) : braced && !moving ? (s ? -0.1 : 0.12) : stamp && !moving ? (s ? -0.06 : 0.27) : this.punch < 0.7 && !this.killer ? (s === this.fist ? -0.07 : 0.07 + (this.punch < 0.34 ? 0.95 * this.lunge : 0)) : this.toss < 0.6 && !this.killer ? (s ? -0.1 : 0.12) : turnOut * settled) * size;
       const thrown = s === this.catcher ? 1 : 0.25;
       const [hx, hz] = [cy * nx + sy * nz + this.offX2 * thrown, -sy * nx + cy * nz + this.offZ2 * thrown];
@@ -3361,34 +3387,41 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
   private touch = 0;
   private wantedTouch = 0;
   contact(side: number): number {
-    return side || this.stance === 'pouch' || this.stance === 'pockets' ? this.touch : 0;
+    return side || this.stance === 'strap' || this.stance === 'pouch' || this.stance === 'pockets' ? this.touch : 0;
+  }
+
+  private placeHand(amount: number, side: number, x: number, y: number, z: number, elbow: number): void {
+    const w = this.want;
+    const h = side ? C.rx : C.lx, bend = side ? C.er : C.el;
+    w[h] = lerp(w[h], side ? -x : x, amount);
+    w[h + 1] = lerp(w[h + 1], y, amount);
+    w[h + 2] = lerp(w[h + 2], z, amount);
+    w[bend] = lerp(w[bend], elbow, amount);
+  }
+
+  private strap(amount: number, side: number): void {
+    this.wantedTouch = max(this.wantedTouch, 0.044 * amount);
+    this.placeHand(amount, side, 0.119, 0.91, 0.199, 0.13);
   }
 
   /** Settle onto one leg. The chest counters the slope of the hips and the hands find the clothes. */
   private resting(amount: number): void {
     const { want: w, stance: rest } = this;
-    this.wantedTouch = amount * (rest === 'pouch' ? 0.125 : rest === 'pockets' ? 0.097 : rest === 'strap' ? 0.044 : 0);
+    this.wantedTouch = amount * (rest === 'pouch' ? 0.125 : rest === 'pockets' ? 0.097 : 0);
     const weight = rest === 'hip' ? -1 : rest === 'strap' ? -0.24 : rest === 'hips' || rest === 'pouch' ? 0.22 : 1;
     w[C.hx] += 0.036 * weight * amount;
     w[C.hr] += 0.065 * weight * amount;
     w[C.cr] -= 0.129 * weight * amount;
     w[C.nr] += 0.054 * weight * amount;
     w[C.cw] -= 0.1 * weight * amount;
-    const place = (side: number, x: number, y: number, z: number, elbow: number) => {
-      const h = side ? C.rx : C.lx, bend = side ? C.er : C.el;
-      w[h] = lerp(w[h], side ? -x : x, amount);
-      w[h + 1] = lerp(w[h + 1], y, amount);
-      w[h + 2] = lerp(w[h + 2], z, amount);
-      w[bend] = lerp(w[bend], elbow, amount);
-    };
     switch (rest) {
-      case 'hip': place(1, 0.197, 0.661, 0.102, 2.05); break;
-      case 'strap': place(1, 0.119, 0.91, 0.199, 0.13); break;
-      case 'bag': place(1, 0.128, 0.687, 0.189, 1.85); break;
-      case 'hips': for (const s of [0, 1]) place(s, 0.242, 0.655, 0.092, 2.08); break;
-      case 'pockets': for (const s of [0, 1]) place(s, 0.141, 0.586, 0.072, 1.42); break;
-      case 'back': for (const s of [0, 1]) place(s, 0.138, 0.588, -0.164, 1.68); break;
-      case 'pouch': for (const s of [0, 1]) place(s, 0.092, 0.69, 0.118, 1.82); break;
+      case 'hip': this.placeHand(amount, 1, 0.197, 0.661, 0.102, 2.05); break;
+      case 'strap': this.strap(amount, 1); break;
+      case 'bag': this.placeHand(amount, 1, 0.128, 0.687, 0.189, 1.85); break;
+      case 'hips': for (const s of [0, 1]) this.placeHand(amount, s, 0.242, 0.655, 0.092, 2.08); break;
+      case 'pockets': for (const s of [0, 1]) this.placeHand(amount, s, 0.141, 0.586, 0.072, 1.42); break;
+      case 'back': for (const s of [0, 1]) this.placeHand(amount, s, 0.138, 0.588, -0.164, 1.68); break;
+      case 'pouch': for (const s of [0, 1]) this.placeHand(amount, s, 0.092, 0.69, 0.118, 1.82); break;
     }
   }
 
@@ -3398,6 +3431,12 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     this.eased = clamp(this.eased + (this.going < 0.05 && p.hold <= 0 ? dt : -dt * 5), 0, 1.6);
     this.glance = 0;
     if (this.stance && this.eased > 0) this.resting(step(0, 0.41, this.eased) * (1 - this.going));
+    if (this.stance === 'strap' && this.going > 0 && p.hold <= 0) {
+      // The backpack travels with the chest. Let go to use a hand, including the lantern hand.
+      const grip = this.going * (1 - this.wade) * (1 - this.low);
+      this.strap(grip, 0);
+      if (!p.lantern) this.strap(grip, 1);
+    }
     const calm = step(0.8, 1.6, this.eased);
     if (calm <= 0) return 0;
     const n = time / 3.7 + this.seed * 17 + p.id * 0.37;

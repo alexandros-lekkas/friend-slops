@@ -2,24 +2,54 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { Player } from '../src/sim/game';
+import { LOOK_IDS } from '../src/people';
 import { Pose } from '../src/sim/move';
 import { bodies, bodyOf } from './measure';
 import { sameLuck } from './play';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
 sameLuck();
-const { Person, makeBody, lookKey } = await import('../src/render/person');
+const { Person, makeBody, lookKey, bodiesReady } = await import('../src/render/person');
 const { Motion } = await import('../src/render/motion');
 
 const DT = 1 / 60;
 const FOOT = 11;
 
-beforeAll(bodies);
+beforeAll(async () => {
+  await bodies();
+  for (const id of LOOK_IDS) makeBody(bodyOf(String(id)));
+  while (!bodiesReady()) await new Promise((done) => setTimeout(done, 5));
+});
 
 const stander = (killer: boolean) => ({
   id: 0, role: killer ? 'killer' : 'survivor', look: 0, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, hp: 3, food: 0, stamina: 100, tired: false, grounded: true,
   pose: 0, poseTime: 0, limp: 0, q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, hold: 0, face: 0, lantern: false,
 }) as unknown as Player;
+
+it.each([1.9, 4.4, 5.8])('at %s m/s each friend steps to a different beat over the same ground', (speed) => {
+  const ground = Motion.ground;
+  Motion.ground = () => 0;
+  try {
+    const beats = LOOK_IDS.map((look) => {
+      const p = { ...stander(false), look, speed, vz: speed };
+      const person = new Person(makeBody(bodyOf(String(look))), false);
+      let cycles = 0;
+      for (let n = 0; n < 180; n++) {
+        const last = person.cycle;
+        p.z += speed * DT;
+        person.update(p, DT, n * DT);
+        if (n >= 60) cycles += (person.cycle - last + 1) % 1;
+      }
+      expect(p.z).toBeCloseTo(3 * speed);
+      expect(person.root.position.z).toBeCloseTo(p.z);
+      person.dispose();
+      return cycles.toFixed(2);
+    });
+    expect(new Set(beats).size).toBe(LOOK_IDS.length);
+  } finally {
+    Motion.ground = ground;
+  }
+});
 
 describe('planted feet', () => {
   it.each([-1, 1])('keeps the supporting heel under a fast turn (%i)', (direction) => {
