@@ -23,6 +23,11 @@ export const LAMPS: Lamp[] = [
   down(ROULETTE.x, 3, ROULETTE.z, 2.2, 0.6, 260, 0xffc683, 83),
   down(JACK.x, 3.5, JACK.z - 0.4, 2.2, 0.6, 279, 0xffc683, 78),
   down(POKER.x, 3, POKER.z - 0.2, 2.4, 0.7, 365, 0xffc679, 95),
+  // The brass lips of the lamps reflect some light back towards the dealers.
+  ...[JACK, POKER].map(({ x, z }): Lamp => ({
+    at: [x + 0.4, 3.2, z - 0.4], to: [x, 1.24, z - 1.7],
+    size: [1.32, 0.55], wide: 93, color: 0xffdb9a, power: x === POKER.x ? 88 : 37,
+  })),
   // The chandeliers light the two front tables and the clock on the carpet between them.
   ...[-4, 4].map((x): Lamp => ({ at: [x, 4.05, 5.2], size: [0.9, 0.9], color: 0xffb665, power: 165 })),
   down(CRAPS.x, 3.7, CRAPS.z - 0.4, 1.4, 1, 221, 0xffc051, 78),
@@ -40,7 +45,7 @@ export const LAMPS: Lamp[] = [
   { at: [SHARK.x, 2.5, -HALF_Z + 0.75], to: [SHARK.x, 1, -4], size: [5, 1.9], wide: 150, color: 0x3fd4dc, power: 142 },
   down(SHARK.x, 4, SHARK.z + 0.2, 1.2, 0.6, 34, 0xffd09a, 80),
   // The bar.
-  ...[12.3, 14.4, 16.5].map((x) => down(x, 2.28, BAR.z + 0.1, 0.4, 0.4, 77, 0xffc080, 130)),
+  ...[12.3, 14.4, 16.5].map((x) => down(x, 2.28, BAR.z + 0.1, 0.4, 0.4, 88, 0xffc080, 140)),
   { at: [BAR.x + 0.2, 2.1, -HALF_Z + 0.6], to: [BAR.x + 0.2, 1.4, -8], size: [6, 2], wide: 160, color: 0xff9a48, power: 120 },
   // A skim along the shoulders of the bottles. The three bays get different coloured glass.
   ...[12.4, 14.55, 16.7].map((x, i): Lamp => ({

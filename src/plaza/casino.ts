@@ -82,12 +82,22 @@ export function marquee(g: Gate): THREE.Group {
     const piece = shape(geo, color, pattern, { at: [x, y, z], turn: [0, 0, turn] });
     const { position: p, color: tint, normal } = piece.attributes;
     for (let i = 0; i < p.count; i++) {
-      const grain = 0.92 + 0.1 * Math.cos(p.getY(i) * 4 + p.getX(i) * 2);
+      let grain = 0.92 + 0.1 * Math.cos(p.getY(i) * 4 + p.getX(i) * 2);
+      if (pattern === IRON) {
+        // The upward edges have been rubbed bright. Old brass goes brown in the flutes.
+        const rim = Math.max(0, 0.72 * normal.getY(i) - 0.54 * normal.getX(i) + 0.42 * normal.getZ(i));
+        const glint = Math.sin(6.7 * p.getX(i) - 2.8 * p.getY(i) + 0.5 * p.getZ(i));
+        const wear = 0.54 + 0.18 * glint + 1.27 * rim ** 3;
+        grain *= wear;
+        tint.setY(i, tint.getY(i) * (0.78 + 0.32 * rim));
+        tint.setZ(i, tint.getZ(i) * (0.73 + 0.58 * rim));
+      }
       // The room behind the threshold is already at night. Light it from its pendant.
       if (z < -1.4 && !light) {
         const d = 0.4 * p.getX(i) ** 2 + (p.getZ(i) + 2.7) ** 2 * 0.25;
         const pool = (0.61 + 0.48 * normal.getY(i) + 0.33 * normal.getZ(i) - 0.22 * normal.getX(i)) / (1 + d);
-        const t = grain * (0.25 + 1.13 * pool);
+        const sheen = color === ruby ? 0.52 + 0.92 * Math.max(0, normal.getY(i)) : 1;
+        const t = grain * sheen * (0.25 + 1.13 * pool);
         tint.setXYZW(i, tint.getX(i) * t, tint.getY(i) * t * 0.74, tint.getZ(i) * t * 0.54, 1);
       } else {
         const t = light || 0.48 * grain * Math.min(1, 0.4 + p.getY(i));
@@ -148,13 +158,13 @@ export function marquee(g: Gate): THREE.Group {
       // Three crowns, each hanging a little farther over the lip of the pot.
       for (let j = 0; j < 18; j++) {
         const a = 2.4 * j + s + 1.61 * size, layer = Math.floor(j / 6);
-        const scale = size * (1.36 - layer * 0.105 + 0.19 * Math.sin(j * 3.2 + s));
+        const scale = size * (1.32 - layer * 0.105 + 0.23 * Math.sin(j * 3.2 + s));
         const arch = Array.from({ length: 25 }, (_, i): [number, number, number] => {
           const t = i / 24;
           return [1.49 * t - 0.32 * t ** 4, 3.26 * t * (1 - 0.94 * t) + 0.21 * t * Math.sin(a), t * t * 0.38 * Math.cos(a)];
         });
         const leaf = blade(arch, (t) => (j % 4 ? 0.164 : 0.198) * Math.sin(Math.PI * t ** 1.15) ** 0.69,
-          ['#426024', '#225036', '#3e6c27'][j % 3], { cuts: j % 4 ? 12 : 0, fold: 0.53, tip: '#a6ae3d' });
+          ['#426024', '#225036', '#3e6c27'][j % 3], { cuts: j % 2 ? 12 : 0, fold: 0.53, tip: '#a6ae3d' });
         const tint = leaf.attributes.color;
         for (let i = 0; i < tint.count; i++) {
           const shade = (0.95 - layer * 0.22) * (0.54 + 0.35 * leaf.attributes.position.getX(i));
@@ -189,9 +199,10 @@ export function marquee(g: Gate): THREE.Group {
       add(round(0.104), 0xff9239, s * 2.75, 2.38, z, 0, 2.6);
     }
     const x = s * 1.5;
-    add(lathe([[0.29, 0], [0.26, 0.05], [0.09, 0.11], [0.075, 0.49], [0.33, 0.51]]), gold, x, 0.05, -2.72);
-    add(lathe([[0.29, 0.54], [0.36, 0.58], [0.37, 0.65], [0.31, 0.71], [0, 0.73]]), ruby, x, 0, -2.72);
-    add(lathe([[0.35, 0.65], [0.376, 0.66], [0.36, 0.67]]), 0xc47638, x, 0, -2.72);
+    add(lathe([[0.29, 0], [0.28, 0.04], [0.26, 0.05], [0.1, 0.11], [0.07, 0.14], [0.065, 0.44], [0.091, 0.49], [0.33, 0.51]]), gold, x, 0.05, -2.72);
+    add(new THREE.TorusGeometry(0.23, 0.018, 6, 18).rotateX(Math.PI / 2), gold, x, 0.255, -2.72);
+    add(lathe([[0.29, 0.54], [0.36, 0.58], [0.37, 0.65], [0.36, 0.701], [0.31, 0.74], [0, 0.75]]), ruby, x, 0, -2.72);
+    add(lathe([[0.35, 0.65], [0.376, 0.66], [0.36, 0.67]]), gold, x, 0, -2.72);
   }
   beam(4.5, 2.14, 0.12, gold, 0, 2.25, -5.59);
   root.add(aquarium());
