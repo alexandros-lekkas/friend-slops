@@ -1,11 +1,11 @@
-/** Everybody in the cast has one body: whoever they are and whatever they wear, only skin, hair and colours differ. */
+/** Every cut fits the same skeleton. Height, head and eye placement agree across the cast. */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { proportion } from '../src/render/dress';
 import './measure';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
 const { Person, bodiesReady, makeBody } = await import('../src/render/person');
-const { BAKED, PEOPLE, WEARS, filesOf, wearing } = await import('../src/render/cast');
+const { BAKED, PEOPLE, WEARS, filesOf, wearing, wristOf, CAST_WRIST } = await import('../src/render/cast');
 
 const FILES = Object.keys(import.meta.glob('../src/people/*.bin'));
 const KEYS = WEARS.flatMap((wear) => PEOPLE.map((_, i) => wearing(wear, i)));
@@ -46,6 +46,11 @@ describe('the cast', () => {
       expect(island.key).toBe('island' + i);
       expect(plaza.key).toBe('plaza' + i);
     }
+  });
+  it('keeps the wrist at the same joint while sleeves and forearms vary in girth', () => {
+    const wrists = PEOPLE.map((_, i) => wristOf(wearing('plaza', i)));
+    for (const wrist of wrists) expect(wrist.slice(0, 3)).toEqual(CAST_WRIST.slice(0, 3));
+    expect(new Set(wrists.map((wrist) => wrist[3])).size).toBeGreaterThan(1);
   });
   it('has a file for every head and all clothes', () => {
     for (const name of BAKED) expect(FILES).toContain(`../src/people/${name}.bin`);
