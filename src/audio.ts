@@ -351,6 +351,8 @@ export class Sound {
     if (this.muted !== silent) this.mute(silent);
   }
   private chosen: [number, number] = [1, 1];
+  /** What the band plays in the game behind a gate. */
+  tune?: 'plaza' | 'menu' | 'silent';
 
   mute(on: boolean): void {
     this.muted = on;
@@ -386,11 +388,12 @@ export class Sound {
     const over = this.overAt >= 0 && mix.now - this.overAt > 1;
     const { band } = this.score;
     const plaza = offlineClock(mix.ctx) ? undefined : document.body?.dataset.plaza;
+    const place = plaza ? 'plaza' : this.tune ?? 'menu';
     if (plaza || ((!playing || over) && !band.busy)) {
-      band.mood = { ...band.mood, place: plaza ? 'plaza' : 'menu', home: plaza === 'home' };
+      band.mood = { ...band.mood, place, home: plaza === 'home' };
       band.loud(over && playing ? 0.6 : 0.85, 2);
     }
-    this.night(!playing && !plaza);
+    this.night(!playing && place === 'menu');
     // Also while the pictures stutter: the band must not trip over a slow one.
     band.update();
     if (!playing) mix.update();

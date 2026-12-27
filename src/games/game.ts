@@ -25,7 +25,11 @@ export interface Game<W extends World, A, E> {
   rules: Rules<W, A, E>;
   /** Seat of the winner or words for a tie, cooperative result, etc. */
   winner(w: W): number | string;
+  /** The light. The plaza's day unless you say otherwise. */
   mood?: Mood;
+  /** Of the main button. */
+  color?: string;
+  music?: Library['sound']['tune'];
   outfit?: Wear;
   /** Build once per visit. Attach listeners with signal. The drawing owns everything in the scene. */
   scene(scene: LitScene, signal: AbortSignal): void | ((w: W, dt: number, seconds: number, me: number) => void);
@@ -75,6 +79,8 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.scene = new LitScene(spec.mood ?? day, signal);
     this.draw = spec.scene(this.scene, signal);
     this.root.className = 'gate-play';
+    if (spec.color) this.root.style.setProperty('--gold', spec.color);
+    app.sound.tune = spec.music ?? 'plaza';
     this.menu.id = 'gate-menu';
     this.mic.innerHTML = icon('mic');
     this.mic.ariaLabel = 'Microphone';
@@ -263,6 +269,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
 
   dispose(): void {
     this.visit.abort();
+    this.app.sound.tune = undefined;
     this.stopped();
     if (this.thumbs) {
       this.thumbs.hidden = false;
