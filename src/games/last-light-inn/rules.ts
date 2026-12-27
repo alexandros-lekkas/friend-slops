@@ -5,7 +5,7 @@ import { idleInput, type Body, type Input, type Rules, type Sim } from '../party
 import type { Runner } from '../party/walking';
 
 export const LENGTH = 150;
-export const LAMPS = Array.from({ length: 12 }, (_, i) => ({ x: i % 2 ? 5.8 : -5.8, z: -Math.floor(i / 4) * 12 + (i % 4 < 2 ? 1.8 : -1.8), floor: Math.floor(i / 4) }));
+export const LAMPS = Array.from({ length: 12 }, (_, i) => ({ x: -6 + (i % 4) * 4, z: -Math.floor(i / 4) * 12, floor: Math.floor(i / 4) }));
 export const MIRRORS = Array.from({ length: 6 }, (_, i) => ({ x: i % 2 ? 9.7 : -9.7, z: -Math.floor(i / 2) * 12, floor: Math.floor(i / 2) }));
 export const floorAt = (z: number) => Math.max(0, Math.min(2, Math.round(-z / 12)));
 export function ground(z: number): number { const d = -z; return d <= 4 ? 0 : d < 8 ? (d - 4) * .9 : d <= 16 ? 3.6 : d < 20 ? 3.6 + (d - 16) * .9 : 7.2; }
@@ -15,9 +15,17 @@ export interface World { players: Runner[]; clock: number; state: {
   ghost: number; lit: boolean[]; doors: number[]; lanterns: Lantern[]; ready: number[][]; points: number[];
   winner: '' | 'friends' | 'ghost' | 'draw'; hold: number; started: boolean;
 } }
-export type Act = { k: 'lamp' | 'boo' | 'door' };
+export type Act = { k: 'lamp' | 'boo' | 'door' | 'use' };
+export function nearby(w: World, id: number): 'lamp' | 'door' | undefined {
+  const p = w.players[id]; if (!p) return;
+  const ghost = id === w.state.ghost, held = w.state.lanterns[id];
+  if (!ghost && !held.held) return distance(p, held) < 1.7 ? 'lamp' : undefined;
+  if (LAMPS.some((l, n) => floorAt(p.z) === l.floor && Math.abs(p.x - l.x) < 2 && w.state.lit[n] === ghost)) return 'lamp';
+  if (ghost && Math.abs(p.x) < 4 && Math.abs(p.z + floorAt(p.z) * 12) < 3) return 'door';
+}
+export const canBoo = (w: World, id: number) => id === w.state.ghost && w.players.some(q => q.id !== id && q.here && w.state.lanterns[q.id].held && w.state.lanterns[q.id].safe <= w.clock && floorAt(q.z) === floorAt(w.players[id].z) && distance(q, w.players[id]) <= 3);
 export type Event = { k: 'light' | 'snuff' | 'boo' | 'door' | 'pick' };
-export const litHere = (w: World, p: { x: number; z: number }) => LAMPS.some((l, i) => w.state.lit[i] && floorAt(p.z) === l.floor && distance(p, l) < 3.6)
+export const litHere = (w: World, p: { x: number; z: number }) => LAMPS.some((l, i) => w.state.lit[i] && floorAt(p.z) === l.floor && Math.abs(p.x - l.x) < 2 && Math.abs(p.z - l.z) < 4)
   || w.players.some((q) => q.id !== w.state.ghost && q.here && w.state.lanterns[q.id]?.held && floorAt(q.z) === floorAt(p.z) && distance(p, q) < 2.8);
 export function inMirror(w: World, viewer: number, mirror: number): boolean {
   const p = w.players[w.state.ghost], q = w.players[viewer], m = MIRRORS[mirror];
@@ -37,10 +45,13 @@ export function bodySeen(w: World, viewer: number): boolean {
 export function movePlayer(body: Body, input: Input, w: World): void {
   const p = body as Runner, x = p.x, z = p.z, y = ground(z);
   p.y = Math.max(0, p.y - y);
-  stride(p, input, TICK, () => {
+  const lamp = w.state.lanterns[p.id];
+  const scared = p.id !== w.state.ghost && lamp && !lamp.held && lamp.until - w.clock > 7.65;
+  const keys = scared ? { ...input, mx: lamp.x < 0 ? -1 : 1, mz: 0, jump: false } : { ...input, jump: false };
+  stride(p, keys, TICK, () => {
     p.x = Math.max(-10, Math.min(10, p.x)); p.z = Math.max(-27.7, Math.min(3.7, p.z));
     const gap = -p.z > 4 && -p.z < 8 || -p.z > 16 && -p.z < 20;
-    if (gap && Math.abs(p.x) < 7.4) { p.x = x; p.z = z; p.vx = p.vz = 0; }
+    if (gap && Math.abs(p.x) < 7.4 && p.id !== w.state.ghost) { p.x = x; p.z = z; p.vx = p.vz = 0; }
     if (p.id !== w.state.ghost) for (let f = 0; f < 3; f++) {
       if (w.state.doors[f] > w.clock && Math.abs(p.z + f * 12) < 2.2 && Math.abs(p.x) < .48 && (Math.sign(p.x) !== Math.sign(x) || Math.abs(x) >= .48)) {
         p.x = x < 0 ? -.49 : .49; p.vx = 0;
@@ -52,6 +63,7 @@ export function movePlayer(body: Body, input: Input, w: World): void {
 function action(w: World, id: number, a: Act, events: Event[]): void {
   const p = w.players[id], s = w.state;
   if (!p?.here || !s.started || s.winner) return;
+  if (a.k === 'use') { const k = nearby(w, id); if (!k) return; a = { k }; }
   const ghost = id === s.ghost, lane = a.k === 'lamp' ? 0 : a.k === 'boo' ? 1 : 2;
   if (s.ready[id][lane] > w.clock) return;
   const held = s.lanterns[id];
@@ -60,7 +72,7 @@ function action(w: World, id: number, a: Act, events: Event[]): void {
       if (distance(p, held) < 1.7 && w.clock >= held.until - 7) { held.held = true; held.safe = w.clock + 3; events.push({ k: 'pick' }); }
       return;
     }
-    const i = LAMPS.findIndex((l, n) => floorAt(p.z) === l.floor && distance(p, l) < 2 && s.lit[n] === ghost);
+    const i = LAMPS.findIndex((l, n) => floorAt(p.z) === l.floor && Math.abs(p.x - l.x) < 2 && s.lit[n] === ghost);
     if (i < 0) return;
     s.lit[i] = !ghost; s.points[id]++; s.ready[id][0] = w.clock + (ghost ? 2.2 : .6);
     events.push({ k: ghost ? 'snuff' : 'light' });
@@ -102,7 +114,7 @@ const fresh = (): World => ({ players: [], clock: 0, state: { ghost: -1, lit: LA
 export const inn: Rules<World, Act, Event> = {
   over: (w) => !!w.state.winner,
   open: (w) => w.state.started ? [] : undefined,
-  valid: (a) => !!a && typeof a === 'object' && ['lamp', 'boo', 'door'].includes(a.k),
+  valid: (a) => !!a && typeof a === 'object' && ['lamp', 'boo', 'door', 'use'].includes(a.k),
   start(game) {
     while (game.world.players.length < 4) { const id = game.join(['Mabel', 'Ralph', 'Dot', 'Cecil'][game.world.players.length], (game.world.players[0].look + game.world.players.length + 1) % 12); game.world.players[id].bot = true; }
     const w = game.world; w.state.started = true; w.state.ghost = w.players[0].look % w.players.length;

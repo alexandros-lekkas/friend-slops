@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inn, ground, inMirror, LAMPS, movePlayer, seen, type World } from '../src/games/last-light-inn/rules';
+import { inn, ground, inMirror, nearby, LAMPS, movePlayer, seen, type World } from '../src/games/last-light-inn/rules';
 import { HostSession, type Snap } from '../src/games/party/session';
 import { idleInput } from '../src/games/party/types';
 
@@ -47,10 +47,28 @@ describe('Last Light Inn', () => {
     expect(predicted).toEqual(w.players[0]); expect(predicted.y).toBeCloseTo(3.6);
     at(w, 0, 0, -3); for (let n = 0; n < 100; n++) g.drive(0, { ...idleInput(), mz: -1 }); expect(w.players[0].z).toBeGreaterThanOrEqual(-4);
   });
+  it('lets the ghost drift through floors and offers only nearby actions', () => {
+    const g = start(), w = g.world; at(w, 1, 0, -3);
+    for (let n = 0; n < 100; n++) g.drive(1, { ...idleInput(), mz: -1 });
+    expect(w.players[1].y).toBeCloseTo(3.6);
+    at(w, 0, LAMPS[1].x, 2.6); expect(nearby(w, 0)).toBe('lamp');
+    g.act(0, { k: 'use' }); expect(w.state.lit[1]).toBe(true);
+    expect(nearby(w, 0)).toBeUndefined();
+    at(w, 1, LAMPS[1].x, 2.6); g.act(1, { k: 'use' }); expect(w.state.lit[1]).toBe(false);
+  });
+  it('predicts the same involuntary two-step flight after a scare', () => {
+    const g = start(), w = g.world; at(w, 0, -2, 0); at(w, 1, -1, 0);
+    g.act(1, { k: 'boo' }); const predicted = structuredClone(w.players[0]);
+    for (let n = 0; n < 20; n++) {
+      const keys = { ...idleInput(), mx: 1 }; g.drive(0, keys);
+      inn.predict(predicted, w.players[0], keys, w.clock, w);
+    }
+    expect(predicted).toEqual(w.players[0]); expect(predicted.x).toBeLessThan(-2.5);
+  });
   it('reveals the ghost only to its seat, nearby lamplight observers, or a shared mirror', () => {
     const g = start(), w = g.world; w.state.lit.fill(false); at(w, 1, 0, -12); at(w, 0, 0, 0);
     expect(seen(w, 0)).toBe(false); expect(seen(w, 1)).toBe(true);
-    at(w, 1, -5.8, -13.8); at(w, 0, 0, -12); w.state.lit[6] = true; expect(seen(w, 0)).toBe(true);
+    at(w, 1, -5.8, -13.8); at(w, 0, 0, -12); w.state.lit[4] = true; expect(seen(w, 0)).toBe(true);
     w.state.lit.fill(false); at(w, 1, -9, -12); at(w, 0, -4, -12); expect(inMirror(w, 0, 2)).toBe(true); expect(seen(w, 0)).toBe(true);
     at(w, 0, 4, -12); expect(seen(w, 0)).toBe(false);
   });
