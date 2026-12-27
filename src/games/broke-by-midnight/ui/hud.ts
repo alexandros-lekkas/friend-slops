@@ -1,6 +1,6 @@
 import type { Sound } from '../audio';
 import { money } from '../money';
-import type { Session } from '../party/session';
+import type { Session } from '../../party/session';
 import { buyIn, lightCap, night } from '../sim/evening';
 import { BOOST, DAY, GOLDEN, ITEMS, price, due, share, type Act, type Event, type World } from '../sim/world';
 import { $, el, icon } from './dom';
@@ -12,12 +12,32 @@ type S = Session<World, Act, Event>;
 /** What a table in the light pays, in words. */
 const LIT = BOOST === 1 ? 'pays double' : `pays ${Math.round(BOOST * 100)}% more`;
 /** Only one message can occupy the rail. A personal result takes precedence over room news. */
-class Line {
+type Counts = (w: World) => boolean;
+/** Tables that show their own results on the felt. */
+const FELT = ['liars', 'blackjack', 'poker', 'roulette', 'craps', 'wheel', 'slots', 'horses'];
+export class Line {
   private waiting: { e: HTMLElement; at: number; personal: boolean }[] = [];
+  /** News that came up at a table, kept for as long as it still counts. */
+  private kept: { e: HTMLElement; personal: boolean; counts: Counts }[] = [];
+  private quiet = false;
   private since = -99;
   private personal = false;
 
-  say(e: HTMLElement, personal = false): void {
+  /** Nobody reads news at a table. What still counts afterwards is shown once, the rest is dropped. */
+  hush(quiet: boolean, w: World): void {
+    if (quiet && !this.quiet) this.clear();
+    if (!quiet && this.quiet) {
+      this.quiet = false;
+      for (const { e, personal, counts } of this.kept.splice(0)) if (counts(w)) this.say(e, personal);
+    }
+    this.quiet = quiet;
+  }
+
+  say(e: HTMLElement, personal = false, counts?: Counts, own = false): void {
+    if (this.quiet && !own) {
+      if (counts) this.kept = [...this.kept.slice(-2), { e, personal, counts }];
+      return;
+    }
     const now = performance.now() / 1000;
     if (personal && !this.personal) this.clear();
     this.waiting.push({ e, at: now, personal });
@@ -39,6 +59,9 @@ class Line {
     }
     if (box.firstChild && on > (this.personal ? 1.9 : 3)) this.clear();
   }
+
+  /** A new night: nothing from the last one counts. */
+  forget(): void { this.kept.length = 0; this.clear(); }
 
   clear(): void { this.waiting.length = 0; $('flash').replaceChildren(); this.personal = false; }
 }
@@ -64,11 +87,12 @@ export class Hud {
 
   /** A new room starts with an empty board. */
   reset(): void {
-    this.news.clear();
+    this.news.forget();
     this.hunted = false;
     this.purchase = undefined;
   }
 
+  private felt = false;
   frame(s: S, hint: string, _dt: number, talking: { has(id: number): boolean }): void {
     const w = s.world, p = w.players[s.me];
     const playing = w.phase === 'day' || w.phase === 'last';
@@ -77,7 +101,7 @@ export class Hud {
       const want = playing ? due(w) : 0, state = !want ? '' : p.paid ? 'paid' : p.cash >= want ? 'enough' : 'short';
       $('due').hidden = !want;
       const hunted = w.phase === 'day' && w.shark?.to === s.me;
-      if (hunted && !this.hunted) this.flash('Shark on your tail!', 'lose');
+      if (hunted && !this.hunted) this.flash('Shark on your tail!', 'lose', '', (now) => now.phase === 'day' && now.shark?.to === s.me);
       this.hunted = hunted;
       const debt = $('due');
       if (debt.className !== state) debt.className = state;
@@ -109,6 +133,8 @@ export class Hud {
     label('hint', p && p.at < 0 ? hint : '');
     $('cross').hidden = !p || p.at >= 0;
     this.ranks.frame(w, s.me, talking);
+    this.news.hush(!!p && p.at >= 0, w);
+    this.felt = !!p && FELT.includes(PLACES[p.at]?.kind);
     this.news.frame();
     this.panels.frame(w, s.me);
     if (this.purchase) {
@@ -128,7 +154,7 @@ export class Hud {
     if (e.k === 'tip') { if (my) this.gain(e.amt, 'Envelope'); else this.say(e.p, w, `got ${money(e.amt)}`, 'Envelope', 'win'); }
     if (e.k === 'buy' && my) {
       this.purchase = e.item;
-      this.flash(ITEMS[e.item].name, '', money(-price(e.item, w.day)));
+      this.flash(ITEMS[e.item].name, '', money(-price(e.item, w.day)), undefined, true);
     }
     if (e.k === 'plate' && my) this.gain(e.amt, 'Clean plate');
     if (e.k === 'shove' && e.p < 0) this.flash('Click to shove', '');
@@ -150,25 +176,30 @@ export class Hud {
     if (e.k === 'parcel') this.note('An envelope for the shark');
     if (e.k === 'spot') {
       const p = w.players[me], left = lightCap(w.day) - (p?.lit ?? 0);
-      if (p && !p.out && left > 0) this.note(`${PLACES[e.s].name} ${LIT} · +${money(left)} max`);
+      if (p && !p.out && left > 0) this.note(`${PLACES[e.s].name} ${LIT}`, (now) => now.tonight.spot === e.s && now.clock < now.tonight.spotUntil, ` · +${money(left)} max`);
     }
     if (e.k === 'prowl' && w.shark?.to !== me) this.note('The shark is up');
     if (e.k === 'nolimit') this.flash('No limit', 'win');
-    if (e.k === 'bell' || e.k === 'morning' || e.k === 'night' || e.k === 'over') this.news.clear();
+    if (e.k === 'bell' || e.k === 'morning' || e.k === 'night' || e.k === 'over') this.news.forget();
     if (e.k === 'bell') this.flash('Midnight', 'lose');
-    if (e.k === 'morning') this.flash(w.players[me]?.out === 'alley' ? `Earn ${money(buyIn(w))} to return` : w.players[me]?.out ? 'House duty · Throw shoes' : `${money(due(w))} by midnight`, '', night(w.day).opens);
+    const from = w.clock;
+    if (e.k === 'morning') this.flash(w.players[me]?.out === 'alley' ? `Earn ${money(buyIn(w))} to return` : w.players[me]?.out ? 'House duty · Throw shoes' : `${money(due(w))} by midnight`, '', night(w.day).opens, (now) => now.phase === 'day' && now.day === w.day && now.clock < from + 20);
   }
   private gain(amt: number, what: string, none = ''): void {
-    this.flash(none || `${amt > 0 ? '+' : ''}${money(amt)}`, amt > 0 ? 'win' : amt < 0 ? 'lose' : '', what);
+    this.flash(none || `${amt > 0 ? '+' : ''}${money(amt)}`, amt > 0 ? 'win' : amt < 0 ? 'lose' : '', what, undefined, !this.felt);
   }
-  private flash(text: string, cls: string, what = ''): void {
+  private flash(text: string, cls: string, what = '', counts?: Counts, own = false): void {
     const e = el('div', cls, text);
     if (what) e.append(el('small', '', what));
     e.classList.add('personal');
-    this.news.say(e, true);
+    this.news.say(e, true, counts, own);
   }
   /** News without a person. */
-  note(text: string): void { this.news.say(el('div', '', text)); }
+  note(text: string, counts?: Counts, more = ''): void {
+    const line = el('div', '', text);
+    if (more) line.append(el('span', 'more', more));
+    this.news.say(line, false, counts);
+  }
   private say(p: number, w: World, text: string, place = '', cls = ''): void {
     const line = el('div', cls), who = el('b', '', w.players[p]?.name ?? '');
     line.append(who, ` ${text}`);

@@ -442,7 +442,22 @@ it('a held gamepad trick button taps F just once', async () => {
   fire('gamepadconnected');
   pads[0].buttons[3].pressed = true;
   draw(0.1);
+  expect(c.tapped('KeyF')).toBe(true);
   expect(c.read().feed).toBe(true);
+  expect(c.tapped('KeyF')).toBe(false);
   draw(1);
   expect(c.read().feed).toBe(false);
+});
+
+it('entering a gate from a gamepad needs no mouse lock and Start pauses immediately', async () => {
+  const { c } = await start();
+  c.unlock();
+  pads.push(pad());
+  fire('gamepadconnected');
+  await c.lock(true);
+  expect(doc.pointerLockElement).toBeNull();
+  expect(c.active).toBe(true);
+  pads[0].buttons[9].pressed = true;
+  draw(0.1);
+  expect(c.active).toBe(false);
 });

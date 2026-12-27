@@ -15,6 +15,7 @@ import { Arrive } from '../people/arrive';
 import { manner } from '../people/manners';
 import { Motion, STILL, type Stance } from '../people/motion';
 import { Rig } from '../people/rig';
+import { JACK, LIARS, POKER } from '../sim/room';
 import { Prop, Puff } from './props';
 
 export interface Style { key: string; own: number }
@@ -31,6 +32,8 @@ NIGHT.emissiveIntensity = 0.25;
 
 // The red carpet throws warm light up under the chin. Cool fill from the long mirrors keeps
 // skin tones distinct even under a hat. The same light must reach the moving eyelids.
+/** Lit felts: x, z and how far the cloth reaches. */
+const FELTS = [POKER, LIARS].map(({ x, z }) => new THREE.Vector3(x, z, 1.3)).concat(new THREE.Vector3(JACK.x, JACK.z, 1.5));
 const lit = new WeakSet<THREE.MeshStandardMaterial>();
 function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStandardMaterial {
   if (lit.has(material)) return material;
@@ -46,6 +49,8 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
   material.customProgramCacheKey = () => key + '-mirrors';
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
+    shader.uniforms.felts = { value: FELTS };
+    shader.fragmentShader = `uniform vec3 felts[${FELTS.length}];\n${shader.fragmentShader}`;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n if (hair) roughnessFactor = 0.79;')
       .replace('#include <opaque_fragment>', `
@@ -113,9 +118,10 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
         float deep = max(max3(pigment), 0.02), level = max(max3(outgoingLight), 1e-4) / deep;
         if (flesh) {
           float lamp = 1.0 - exp(-level * 2.2);
-          outgoingLight = pigment * mix(mix(vec3(1.05, 0.7, 0.52), vec3(1.08, 0.84, 0.66), key), mix(vec3(1.0, 0.76, 0.7), vec3(1.02, 0.86, 0.8), key), smoothstep(0.69, 0.77, paint.g));
-          outgoingLight.g *= 1.0 - 0.8 * max(0.0, pigment.g - pigment.b * 1.55);
-          outgoingLight *= mix(0.74, 0.58, smoothstep(0.2, 0.8, deep)) * mix(0.55, 1.0, lamp) * mix(0.42, 1.08, key) * mix(0.62, 1.0, open);
+          float fair = smoothstep(0.5, 0.78, deep);
+          outgoingLight = pigment * mix(mix(vec3(1.0, 0.8, 0.72), vec3(1.0, 0.7, 0.54), fair), mix(vec3(1.0, 0.95, 0.84), vec3(1.12, 0.96, 0.68), fair), key);
+          outgoingLight *= mix(0.74, 0.72, smoothstep(0.2, 0.8, deep)) * mix(0.55, 1.0, lamp) * mix(0.42, 1.08, key) * mix(0.62, 1.0, open);
+          outgoingLight += vec3(0.2, 0.085, 0.03) * fair * edge * edge * smoothstep(0.1, 0.8, key) * open;
           outgoingLight *= min(1.0, 0.46 / max3(outgoingLight));
           outgoingLight += vec3(0.012, 0.015, 0.022) * deep * (1.0 - key);
           float shine = max(dot(normal, normalize(over * 0.8 + eyeward + vec3(-0.35, 0.0, 0.0))), 0.0);
@@ -129,6 +135,16 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
           #endif
           outgoingLight *= most * (1.0 - exp(-level / most)) / level * mix(0.5, 1.1, key);
           outgoingLight *= min(1.0, 0.42 / max(max3(outgoingLight), 1e-4));
+        }
+        // A lit table throws warm light up at whoever sits round it: on hands, chest and chin, and on nothing behind them.
+        vec3 here = ((vec4(-vViewPosition, 1.0) - viewMatrix[3]) * viewMatrix).xyz, facing = (vec4(normal, 0.0) * viewMatrix).xyz;
+        for (int i = 0; i < ${FELTS.length}; i++) {
+          vec2 to = felts[i].xy - here.xz;
+          float far = length(to);
+          if (far > felts[i].z + 1.1) continue;
+          float warm = (1.0 - smoothstep(felts[i].z, felts[i].z + 1.1, far)) * saturate(0.35 + 0.65 * dot(facing, normalize(vec3(to.x, -0.45 * far, to.y))));
+          warm *= mix(1.0, 0.45, smoothstep(0.75, 1.1, vRest.y)) * open * (flesh ? smoothstep(0.3, 0.6, deep) : 1.0);
+          outgoingLight += (pigment + 0.035) * vec3(1.0, 0.6, 0.27) * 0.42 * warm;
         }
       }
       #include <opaque_fragment>`);

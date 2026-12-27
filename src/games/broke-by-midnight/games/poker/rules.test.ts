@@ -171,9 +171,9 @@ describe('Texas Hold’em', () => {
     }
   });
   it('sends each guest only their two cards in a fresh snapshot and subsequent updates', async () => {
-    const { HostSession } = await import('../../party/session');
+    const { HostSession } = await import('../../../party/session');
     const { RULES } = await import('../../sim/game');
-    const { idleInput } = await import('../../party/types');
+    const { idleInput } = await import('../../../party/types');
     const g = friends(3);
     const packets = new Map<string, Poker>();
     const full = new Set<string>();
@@ -230,7 +230,7 @@ function table(seed: number, play: (g: Game, h: Hand, k: Poker) => 'call' | 'rai
 }
 
 describe('the guests of the house', () => {
-  it('come over when a player sits down, and go back when the player leaves', () => {
+  it('come over when a player sits down, and stay at the table when the player leaves', () => {
     const g = started(1, 1), w = g.world;
     g.world.day = 4;
     for (const p of g.world.players) p.cash = 2500;
@@ -241,8 +241,8 @@ describe('the guests of the house', () => {
     expect(w.regulars!.filter((r) => r.at === S && whereabouts(r, w.clock).there)).toHaveLength(3);
     expect(new Set([w.players[0].seat, ...w.regulars!.filter((r) => r.at === S).map((r) => r.seat)]).size).toBe(4);
     g.act(0, { k: 'leave' });
-    until(g, () => !w.regulars!.some((r) => r.at === S), 40);
-    run(g, 6);
+    run(g, 8);
+    expect(w.regulars!.filter((r) => r.at === S && whereabouts(r, w.clock).there).length).toBeGreaterThanOrEqual(2);
     expect(T(g).phase).toBe('open');
   });
   it('make room for friends and always leave a stool', () => {
@@ -264,7 +264,7 @@ describe('the guests of the house', () => {
     for (const p of g.world.players) p.cash = 2500;
     for (let i = 0; i < 4; i++) goTo(g, i, S);
     g.act(0, { k: 'again' });
-    until(g, () => K(g).hands.length === 2, 40);
+    until(g, () => K(g).hands.length >= 2, 40);
     expect(K(g).hands.some((h) => h.p < 0)).toBe(true);
   });
   it('neither make nor lose money together with us', () => {

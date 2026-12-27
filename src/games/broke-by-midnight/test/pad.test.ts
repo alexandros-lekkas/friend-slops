@@ -25,7 +25,7 @@ vi.mock('../games/leave', () => ({}));
 vi.mock('../party/input', () => ({ Controls: class { touch = true; unlock() {} } }));
 vi.mock('../../../render/quality', () => ({ PLAIN: true }));
 
-import { Casino } from '../entrance';
+import enter from '../entrance';
 import { panel } from '../games/roulette/panel';
 import { aim } from '../games/roulette/board';
 
@@ -52,7 +52,7 @@ it('can place the very first roulette chip with the D-pad and A', () => {
   expect(view.pad?.(0)).toBeFalsy();
 });
 
-const casino = () => new Casino({ tuning: () => false, room: () => ({ who: [], hosting: false }) } as never);
+const casino = () => enter({ tuning: () => false, room: () => ({ who: [], hosting: false }) } as never) as any;
 
 it('does not press a focused chip underneath the pause menu', () => {
   const game = casino(), chip = node(), resume = node();

@@ -76,8 +76,8 @@ export const LAMPS: Lamp[] = [
   // Behind the kitchen the light changes abruptly to moonlight and the pink of the neon fish.
   down(SINK.x, 3.46, SINK.z - 0.67, 2, 0.7, 61, 0xffd4a0, 93),
   down(15.27, 4.96, -12.49, 3.9, 3.33, 92, 0x5e8cff, 126),
-  { at: [CUPS.x, 2.62, -14.17], size: [1.83, 0.45], color: 0xff1458, power: 26 },
-  down(CUPS.x + 0.15, 3.3, CUPS.z + 0.47, 0.7, 0.7, 66, 0xffc48a, 88),
+  { at: [CUPS.x, 2.62, -14.17], size: [1.83, 0.45], color: 0xff1458, power: 13 },
+  down(CUPS.x + 0.15, 3.3, CUPS.z + 0.47, 0.7, 0.7, 74, 0xffe2b8, 84),
   down(14, 2.79, -10.25, 1.65, 0.45, 38, 0xffbf73, 91),
   // The runners, monitors and the finish line at the north end of the track.
   ...[-4, 0, 4].map(d => down(TRACK.x, 4.4, TRACK.z + d, 1, 2, 123, 0xffc98d, 83)),

@@ -1,7 +1,7 @@
 /** What everybody's body is at, read from the world. Only from what all can see, so every browser shows the same. */
 import type { Act } from '../people/acts';
 import type { Job, Stance } from '../people/motion';
-import type { Body } from '../party/types';
+import type { Body } from '../../party/types';
 import { accusation } from '../games/liars/call';
 import { holding, live, TURN } from '../games/poker/rules';
 import { PLACES } from '../sim/room';

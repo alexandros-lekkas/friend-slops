@@ -1,0 +1,32 @@
+name: Bug
+description: Something broke, or looks wrong.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect? A picture or a clip helps a lot.
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [The plaza, Hungry Totem, Broke by Midnight, Joining a room, Voice chat, Somewhere else]
+    validations: { required: true }
+  - type: textarea
+    id: again
+    attributes:
+      label: How can we see it too?
+      description: What you did just before. If you do not know, say so.
+  - type: input
+    id: device
+    attributes:
+      label: Your device and browser
+      placeholder: iPhone 15, Safari
+    validations: { required: true }
+  - type: input
+    id: friends
+    attributes:
+      label: How many were playing, and were you the host?
+      placeholder: Four of us, a friend was the host

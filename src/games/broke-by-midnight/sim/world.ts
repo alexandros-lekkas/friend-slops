@@ -1,6 +1,6 @@
 import { DAYS, NIGHTS, canLight, night, type Entry, type Perk } from './evening';
 export { DAY, DAYS, NIGHT } from './evening';
-import type { Body } from '../party/types';
+import type { Body } from '../../party/types';
 import { PLACES } from './room';
 import type { Regular } from './regulars';
 
@@ -209,7 +209,9 @@ export type Event =
   | { k: 'shove'; p: number; hit: number; glove?: boolean; r?: number }
   | { k: 'throw'; p: number; hit: number; land?: number }
   | { k: 'buy'; p: number; item: Ware }
-  | { k: 'punch' | 'grab' | 'card' | 'safe' | 'bomb'; p: number }
+  | { k: 'punch' | 'grab' | 'safe' | 'bomb'; p: number }
+  /** The dealer is -1, so the table says where it is. */
+  | { k: 'card'; p: number; s: number }
   | { k: 'plate'; p: number; amt: number }
   /** The shark pays for an envelope. */
   | { k: 'tip'; p: number; s: number; amt: number }

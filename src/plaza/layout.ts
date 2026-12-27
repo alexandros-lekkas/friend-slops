@@ -3,6 +3,8 @@
  * x goes right, z towards you as you arrive. The middle is 0, 0. No three.js, so tests can walk here too.
  */
 import { RUN, slide, stride, TICK, type Walker } from '../sim/stride';
+import { GATES, type Gate } from '../games/load';
+export { GATES, type Gate };
 export { WALK, RUN, type Walker } from '../sim/stride';
 
 export const RADIUS = 19;
@@ -11,13 +13,6 @@ export const FLOOR = 7.4;
 /** Where newcomers arrive, looking at the middle. */
 export const ARRIVE = 11.6;
 
-/** A gate always leads to a playable game. */
-export interface Gate { turn: number; color: string; game: 'hungry-totem' | 'broke-by-midnight' }
-/** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
-export const GATES: Gate[] = [
-  { turn: 0, color: '#e0762a', game: 'hungry-totem' },
-  { turn: 0.84, color: '#8f2d32', game: 'broke-by-midnight' },
-];
 /** The spot this far from the middle on the way to a gate, and so far to the side of it. */
 export const along = (turn: number, far: number, aside = 0): [x: number, z: number] =>
   [Math.sin(turn) * far + Math.cos(turn) * aside, -Math.cos(turn) * far + Math.sin(turn) * aside];
@@ -31,12 +26,21 @@ export const onPad = (g: Gate, x: number, z: number): boolean => { const [px, pz
 export interface Block { x: number; z: number; r: number; tall?: boolean }
 const at = ([x, z]: [number, number], r: number, tall = false): Block => ({ x, z, r, tall });
 export const TORCHES = [[-4.5, -14.9], [4.5, -14.9]];
+/** Whether a gate, its walls or its path need this spot. Hungry Totem's shrine grew up among its trees. */
+const cleared = ([x, z, r]: number[]) => GATES.slice(1).some(({ turn }) => {
+  const far = x * Math.sin(turn) - z * Math.cos(turn), aside = Math.abs(x * Math.cos(turn) + z * Math.sin(turn));
+  return far > 0 && aside < (far < 12 ? 1.6 : r > 1 ? 6.7 : 4.2);
+});
+/** Whether scenery here would stand over the way to a new gate. The first two have theirs composed by hand. */
+export const crowds = (x: number, z: number, wide: number) => GATES.slice(2).some(({ turn }) =>
+  x * Math.sin(turn) > z * Math.cos(turn) && Math.abs(x * Math.cos(turn) + z * Math.sin(turn)) < wide);
 /** Position and girth. Slender silver birches grow in pairs at the wood's edge. */
 export const TREES = [
   [-6.38, 10.77, 1.05], [7.03, 12.64, 0.84], [13.7, 3.2, 1.42], [14, 8, 0.83], [9, 14, 1.19],
   [-6.65, -15.1, 0.79], [-7.13, -14.2, 0.69], [8.44, -19.75, 0.82], [6.85, -14.2, 0.84],
   [6.06, -13.7, 0.74], [17.12, -4.43, 0.79], [14.2, 9.91, 0.71],
-];
+].filter((tree) => !cleared(tree));
+export const FALLS: [number, number] = [-11.85, -5.57];
 export const HULL = [-7.6, 13.92];
 export const BLOCKS: Block[] = [
   at([-3.62, 11.51], 0.67),
@@ -57,6 +61,7 @@ export const BLOCKS: Block[] = [
 ];
 
 const { hypot, sin, cos, abs, min, max } = Math;
+const paths = GATES.slice(1).map(({ turn }) => [sin(turn), cos(turn)]);
 const fade = (value: number) => {
   const t = max(0, min(1, value));
   return t * t * (3 - 2 * t);
@@ -64,13 +69,20 @@ const fade = (value: number) => {
 
 /** A sandy tongue runs out from the clearing. Negative beyond the waterline. */
 export function inland(x: number, z: number) {
-  return min(14.1 + 1.25 * sin(x * 0.57) - z, x + 8.2 - 1.3 * cos(z * 0.46) - 1.24 * fade((z - 1) / 3) * fade((9 - z) / 3) + 0.12 * z * z * fade(-z / 12));
+  let dry = min(14.1 + 1.25 * sin(x * 0.57) - z, x + 8.2 - 1.3 * cos(z * 0.46) - 1.24 * fade((z - 1) / 3) * fade((9 - z) / 3) + 0.12 * z * z * fade(-z / 12));
+  // A gate by the beach stands on a headland of its own.
+  for (const [s, c] of paths) {
+    const far = x * s - z * c;
+    if (far > 9) dry += max(0, 4.5 - dry) * fade((far - 9) / 4) * fade((23 - far) / 3) * fade((6 - abs(x * c + z * s)) / 3);
+  }
+  return dry;
 }
 export const LEVEL = 1.39;
 export function land(x: number, z: number): number {
   const r = hypot(x, z);
   const shore = inland(x, z);
-  const hills = fade((r - FLOOR) / 8) * fade((abs(x) - 3.1) / 3) * (!GATES[1] ? 1 : fade((abs(x * cos(GATES[1].turn) + z * sin(GATES[1].turn)) - 2) / 3));
+  let hills = fade((r - FLOOR) / 8) * fade((abs(x) - 3.1) / 3);
+  for (const [s, c] of paths) hills *= fade((abs(x * c + z * s) - 2) / 3);
   const height = LEVEL + hills * (0.86 + 0.46 * sin(x * 0.59 + z * 0.4) + 0.34 * cos(z * 0.96));
   const rise = fade(max(abs(x - 10.1) - 2.3, abs(z - 3.4) - 3.36) / 2.6);
   return (LEVEL + (height - LEVEL) * rise) * fade(shore / 3.8) + min(0, shore * 0.28);
@@ -132,13 +144,13 @@ export function ground(x: number, z: number): number {
   return seat ? land(seat.x, seat.z) + 0.45 : max(-0.2, land(x, z));
 }
 
-/** Foot traffic peters out across the field. Two well worn ways lead out of it. */
+/** Foot traffic peters out across the field. Well worn ways lead out of it. */
 export function traffic(x: number, z: number) {
-  const turn = GATES[1]?.turn;
   const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
-  const casino = turn === undefined ? Infinity : abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
+  let gate = Infinity;
+  for (const [s, c] of paths) gate = min(gate, abs(x * c + z * s + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x * s + z * c));
   const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
-  return fade((2.29 - min(casino, trail, shore + 0.67) + 0.085 * sin(x * 3 + z)) / 1.27);
+  return fade((2.29 - min(gate, trail, shore + 0.67) + 0.085 * sin(x * 3 + z)) / 1.27);
 }
 
 /** Dust on the worn ways, trampled leaves in grass. Bare feet keep the seats, shallows and climbs clean. */

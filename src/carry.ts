@@ -3,7 +3,7 @@
  * when it is added (since iOS 17.2). So the guide in whole.ts leaves a note there: who you are, how you look, what you chose.
  * The app reads it once and throws it away. Import this right after `kept`, before anything looks at what is remembered.
  */
-import { PERSON } from './safe';
+import { PERSON, savedPerson } from './safe';
 
 /** The most important first: what does not fit stays behind. */
 export const KEYS = ['name', PERSON, 'look', 'dealt', 'practised', 'taught', 'school', 'nights', 'settings', 'voice', 'silenced', 'quality2', 'learned', 'signs', 'filmed', 'met', 'news', 'deck', 'house', 'listed', 'slop'];
@@ -47,6 +47,40 @@ export function leaveNote(): void {
 
 /** Opened from the home screen, on Apple's phones and tablets. */
 export const HOME = typeof navigator !== 'undefined' && (navigator as Navigator & { standalone?: boolean }).standalone === true;
-if (HOME) {
+if (HOME && typeof window !== 'undefined' && window === window.top) {
   try { if (unpack(document.cookie, localStorage)) cookie('', 0); } catch { /* As above. */ }
+}
+
+/** A direct, opt-in copy between the two game origins. Room proofs, visits and other local state stay put. */
+const COPY = [...KEYS, 'evenings'];
+export function profile(store: Store, fromTotem = false): Record<string, string> {
+  const data: Record<string, string> = {};
+  for (const key of COPY) {
+    const value = store.getItem(key);
+    if (value !== null) data[key] = value;
+  }
+  if (fromTotem) {
+    // The old tab still needs its own look. Send the new slot to the other origin only.
+    const chosen = savedPerson({ getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } }, true);
+    if (chosen !== null) data.look = data[PERSON] = String(chosen);
+  }
+  return data;
+}
+
+/** Fill gaps only. An existing album keeps all its pictures and the original remains available at its address. */
+export function receiveProfile(store: Store & Pick<Storage, 'removeItem'>, data: Record<string, unknown>): string[] {
+  const copied: string[] = [];
+  const dealt = !!store.getItem('dealt'), own = !dealt && (store.getItem('look') !== null || store.getItem(PERSON) !== null);
+  for (const key of COPY) {
+    const value = data[key];
+    if (typeof value !== 'string' || (key === 'name' && !value)) continue;
+    const existing = store.getItem(key);
+    if (['look', PERSON, 'dealt'].includes(key) ? own : existing !== null && (key !== 'name' || existing)) continue;
+    store.setItem(key, value);
+    copied.push(key);
+  }
+  if (!own && copied.includes('look')) {
+    if (!data.dealt) store.removeItem('dealt');
+  }
+  return copied;
 }

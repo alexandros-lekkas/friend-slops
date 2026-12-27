@@ -194,8 +194,9 @@ it('the musket of the last match is out of the hands when it ends, is left, and 
   expect(controls.armed).toBe(false);
 });
 
-vi.mock('../src/games/broke-by-midnight/entrance', () => ({ Casino: class {
+vi.mock('../src/games/broke-by-midnight/entrance', () => ({ default: () => new class {
   back = (now as any).gateBack = vi.fn();
+  ownSound = true;
   visible = false; frame() { this.visible = true; } tick() {} sound() {}
   match?: object;
   receive() { this.match = {}; }
@@ -207,7 +208,7 @@ it('protects another game from automatic reloads until the room closes', async (
   await press('host'); await press('make');
   const room = now.rooms.at(-1);
   room.hosting = false;
-  room.on.gate('host', { t: 'come', round: 7, seat: 1 });
+  room.on.gate('host', { t: 'come', game: 'broke-by-midnight', round: 7, seat: 1 });
   await soon();
   const { busy } = await import('../src/net/newpage');
   expect([busy.now(), busy.soon()]).toEqual([true, true]);
@@ -223,9 +224,9 @@ it('cancels a download on end and gives up waiting for the first snapshot', asyn
   const room = now.rooms.at(-1);
   room.hosting = false;
   const { busy } = await import('../src/net/newpage');
-  const invite = (round: number) => room.on.gate('host', { t: 'come', round, seat: 1 });
+  const invite = (round: number) => room.on.gate('host', { t: 'come', game: 'broke-by-midnight', round, seat: 1 });
   invite(5);
-  room.on.gate('host', { t: 'end', round: 5 });
+  room.on.gate('host', { t: 'end', game: 'broke-by-midnight', round: 5 });
   await soon();
   expect(busy.now()).toBe(false);
   invite(5);
@@ -243,7 +244,7 @@ it('cancels a download on end and gives up waiting for the first snapshot', asyn
   invite(7);
   vi.advanceTimersByTime(46000);
   await soon();
-  expect(room.gate).toHaveBeenCalledWith('', { t: 'decline', round: 7 });
+  expect(room.gate).toHaveBeenCalledWith('', { t: 'decline', game: 'broke-by-midnight', round: 7 });
   expect(busy.now()).toBe(false);
 });
 
@@ -251,7 +252,7 @@ it('leaves the island silent on a change of camera inside the casino', async () 
   await press('host'); await press('make');
   const room = now.rooms.at(-1);
   room.hosting = false;
-  room.on.gate('host', { t: 'come', round: 8, seat: 1 });
+  room.on.gate('host', { t: 'come', game: 'broke-by-midnight', round: 8, seat: 1 });
   await soon();
   await picture();
   const { settings, choose } = await import('../src/settings');
@@ -267,7 +268,7 @@ it('routes Android Back into the casino while it owns the screen', async () => {
   await press('host'); await press('make');
   const room = now.rooms.at(-1);
   room.hosting = false;
-  room.on.gate('host', { t: 'come', round: 12, seat: 1 });
+  room.on.gate('host', { t: 'come', game: 'broke-by-midnight', round: 12, seat: 1 });
   await soon();
   await picture();
   expect((now as any).phoneBack()).toBe(true);

@@ -13,7 +13,7 @@ let pressed = new Set<number>();
 
 /** The screen on top, and what can be pressed on it. */
 function things(): HTMLElement[] {
-  const top = ['emotes', 'guide', 'manual', 'settings', 'house', 'tidings', 'pause', 'end', 'menu'].map((id) => document.getElementById(id)).find((s) => s && !s.hidden);
+  const top = ['emotes', 'guide', 'manual', 'settings', 'house', 'tidings', 'gate-menu', 'pause', 'end', 'menu'].map((id) => document.getElementById(id)).find((s) => s && !s.hidden);
   return [...(top?.querySelectorAll<HTMLElement>('button, input') ?? [])].filter((b) => !(b as HTMLButtonElement).disabled && b.checkVisibility?.({ visibilityProperty: true }) !== false && b.offsetWidth > 0);
 }
 const middle = (b: Element) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -37,7 +37,7 @@ export function padMenu(pad: Gamepad | undefined, now: number, walking?: Set<str
   if (go && way === held) again = now + 110;
   held = way;
   if (!go && !fresh.length) return;
-  if (document.body.dataset.plaza) document.body.dataset.pad = '';
+  if (document.body.dataset.plaza || document.getElementById('gate-menu')) document.body.dataset.pad = '';
   const all = things();
   // The pages before a match have one thing to press, and it needs no looking for.
   if (!all.length && fresh.includes(0)) return document.querySelector<HTMLElement>('#card:not([hidden]) #next')?.click();

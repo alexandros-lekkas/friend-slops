@@ -1,6 +1,6 @@
 /** How a body moves. The host and the guest's own browser both run this, so it must not use luck. */
 import { TICK, falling, slide, stride, type Walker } from '../../../sim/stride';
-import type { Body, Input } from '../party/types';
+import type { Body, Input } from '../../party/types';
 import { BOXES, HALF_X, HALF_Z, type Box } from './room';
 
 export { TICK };

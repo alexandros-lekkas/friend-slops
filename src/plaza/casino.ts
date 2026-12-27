@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { Clay } from '../render/clay';
 import { WORDMARK } from './wordmark';
 import { watch } from '../render/watch';
 import { drape, swag } from '../render/finery';
 import { shape, solid, blade } from '../render/kit';
-import { IRON, LEAF, SMOOTH, WOOD_X, WORN } from '../render/patterns';
-import { RADIUS, along, type Gate } from './layout';
+import { GLOW, IRON, LEAF, SMOOTH, WOOD_X, WORN } from '../render/patterns';
 
 const wood = 0x6a3620, deep = 0x391c17, gold = 0xe9a64a, bronze = 0x985326, ruby = 0xab1835, green = 0x115342;
 const lathe = (points: number[][], n = 16) => new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h)), n);
@@ -75,7 +75,7 @@ function aquarium() {
   return tank;
 }
 
-export function marquee(g: Gate): THREE.Group {
+export default function marquee(): THREE.Group {
   const root = new THREE.Group(), parts: THREE.BufferGeometry[] = [], bulbs: THREE.BufferGeometry[] = [];
   const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, turn = 0, light = 0) => {
     const pattern = color === bronze || color === gold ? IRON : color === ruby || color === 0x92132f ? WORN : color === wood || color === deep ? WOOD_X : color === green ? LEAF : SMOOTH;
@@ -284,8 +284,43 @@ export function marquee(g: Gate): THREE.Group {
   root.add(new THREE.Mesh(mergeGeometries(patches.map(([x, z, w, h]) =>
     new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2).translate(x, z < 0 ? 0.054 : 0.014, z))),
   new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dark), transparent: true, depthWrite: false })));
-  const [x, z] = along(g.turn, RADIUS - 3);
-  root.position.set(x, 0, z);
-  root.rotation.y = -g.turn;
+  root.add(quay());
   return root;
+}
+
+/** The oak doors and the landing under the marquee. */
+function quay() {
+  const c = new Clay(157);
+  const oak = { color: '#663525', pattern: WOOD_X }, gold = { color: '#bd8541', pattern: IRON };
+  for (const s of [-1, 1]) {
+    c.stones([s * 4.13, 1.41, -2.95], [1.71, 4.24, 5.64], { size: 1.64, color: '#635a49', soft: true });
+    c.at([s * 2.67, 0, 0.39], s * 0.55, () => {
+      c.box([0, 1.62, 0.84], [0.18, 3.24, 1.69], oak);
+      for (const y of [0.69, 2.05]) {
+        c.box([-s * 0.09, y, 0.84], [0.11, y < 1 ? 0.77 : 1.63, 1.37], gold);
+        c.box([-s * 0.11, y, 0.84], [0.14, y < 1 ? 0.65 : 1.52, 1.23], oak);
+      }
+      c.blob([-s * 0.19, 1.38, 1.56], [0.13, 0.13, 0.13], { ...gold, fine: 6 });
+    });
+    for (let i = 0; i < 7; i++) {
+      const px = s * (4.38 + c.rand(-0.49, 0.4)), pz = 0.4 - i * 0.82;
+      c.blob([px, 3.78, pz], [1.02, 0.48, 0.84], { color: '#48552d', fine: 6 });
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    c.box([0, 0.031 - 0.014 * i, 0.09 + i * 0.38], [5.36 + i * 0.11, 0.13, 0.36], { ...oak, rough: 0.012, color: '#88593a' });
+  }
+  // A short velvet runner follows the steps out to the last pair of lamps.
+  c.box([0, 0.055, 2.12], [2.67, 0.052, 4.65], { color: '#af1f32', pattern: WORN, turn: [0.026, 0, 0], bevel: 0.018 });
+  for (const side of [-1, 1]) {
+    c.box([1.23 * side, 0.084, 2.12], [0.049, 0.009, 4.63], { color: '#ebb657', pattern: WORN, turn: [0.026, 0, 0] });
+    const x = side * 1.65;
+    for (const z of [1.32, 3.95]) {
+      c.lathe([x, 0, z], [[0.22, 0], [0.22, 0.09], [0.068, 0.16], [0.048, 0.91], [0.12, 0.98], [0.10, 1.04]], 10, gold);
+      c.blob([x, 1.15, z], [0.133, 0.156, 0.133], { color: '#ffbc52', pattern: GLOW, fine: 8 });
+      c.lathe([x, 1.28, z], [[0.142, 0], [0.1, 0.061], [0, 0.099]], 9, gold);
+    }
+    c.rope([x, 0.94, 1.32], [x, 0.94, 3.95], 0.31, 0.048, '#981938');
+  }
+  return c.mesh();
 }

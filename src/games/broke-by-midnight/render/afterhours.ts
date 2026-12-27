@@ -4,6 +4,7 @@ import { Kit, paint, Screen } from '../party/kit';
 import { CUPS, TRACK } from '../sim/room';
 import { BRASS, DEEP, WALNUT } from './fittings';
 import { moving, pipe } from './deco';
+import { PLAIN } from '../../../render/quality';
 import { HORSES } from '../games/horses/rules';
 
 /** Five adjacent little CRTs on a single strip. In a race the horses follow the actual runners. */
@@ -70,13 +71,18 @@ export function kitchenDoor() {
   return door;
 }
 
+/** The neon shark: body and tail. */
+const FISH: [number, number, number][][] = [
+  [[-0.8, 0, 0], [-0.36, 0.27, 0], [-0.29, 0.55, 0], [0.05, 0.29, 0], [0.76, 0.03, 0], [0.3, -0.07, 0], [-0.2, -0.26, 0], [-0.8, 0, 0]],
+  [[-0.8, 0, 0], [-1.15, 0.25, 0], [-1.06, 0, 0], [-1.13, -0.27, 0], [-0.8, 0, 0]],
+];
 type Wash = (x: number, y: number, z: number, w: number, h: number, color: number, power: number, ry?: number) => void;
 export function alley(k: Kit, root: THREE.Group, wash: Wash): void {
   // A real opening between the sink and the alley, with a steel lintel and blue tile.
   k.from(14, 0, -10);
   k.box('wood', 0x153b39, 2.6, 2.68, 0.35, { y: 4.26 }, 0);
   for (const x of [-1.12, 1.12]) k.box('metal', 0x2a4038, 0.09, 2.96, 0.37, { x, y: 1.48 }, 0);
-  k.box('glow', 0xffdaa4, 1.2, 0.075, 0.38, { y: 2.88, bright: 1.72 }, 0);
+  k.box('glow', 0xe8a35c, 0.6, 0.04, 0.05, { y: 2.9, z: -0.17, bright: PLAIN ? 0.6 : 1.1 }, 0);
   for (const [x, z, w, d] of [[12.65, -12.5, 0.24, 5.25], [16.62, -10, 2.76, 0.25], [12.73, -10, 0.26, 0.25], [12.65, -6.94, 0.24, 1.9], [15.35, -6.35, 5.3, 0.2]]) {
     // Cream tiles up to the shoulder, a brass line and green paint above.
     k.from(x, 0, z);
@@ -204,8 +210,12 @@ export function alley(k: Kit, root: THREE.Group, wash: Wash): void {
   for (let i = -1; i <= 1; i++) k.box('wood', 0x94693c, 0.62, 0.03, 0.17, { y: 0.53, z: i * 0.19 }, 0);
   k.from(CUPS.x, 0, -14.48);
   const neon = (points: [number, number, number][]) => k.add('glow', 0xff2856, pipe(points, 0.041, 24, 6), { y: 2.76, bright: 1.35 });
-  neon([[-0.8, 0, 0], [-0.36, 0.27, 0], [-0.29, 0.55, 0], [0.05, 0.29, 0], [0.76, 0.03, 0], [0.3, -0.07, 0], [-0.2, -0.26, 0], [-0.8, 0, 0]]);
-  neon([[-0.8, 0, 0], [-1.15, 0.25, 0], [-1.06, 0, 0], [-1.13, -0.27, 0], [-0.8, 0, 0]]);
+  FISH.forEach(neon);
+  // Weak machines have no glow pass: there the tubes get a pale core and a halo of their own.
+  if (PLAIN) {
+    wash(CUPS.x - 0.15, 2.8, -14.52, 3.4, 1.9, 0xff1846, 0.75, 0);
+    for (const line of FISH) k.add('glow', 0xffd3da, pipe(line, 0.017, 24, 5), { y: 2.76, z: 0.034, bright: 1.25 });
+  }
   k.ball('glow', 0xffc97e, 0.051, { x: 0.41, y: 2.835, bright: 1.6 }, 8);
   for (const [x, z] of [[13.38, -13.91], [13.32, -13.07], [17.12, -13.86]]) {
     k.from(x, 0, z);

@@ -2,12 +2,15 @@
 // No names, nothing typed, no room code, no voices, nothing that would know you again. deploy/worker.js keeps it for about three months; `npm run logs` shows it.
 // The game does not need it: refused once, or without an answer three times, it is quiet until the page opens again.
 (() => {
+  // The account is shared with the other games. Sample visits, never individual lines of a match.
+  const sampled = !location.hostname?.endsWith('.aflekkas.com') || Math.random() < 0.002;
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const lines = [];
   let quiet = false, lost = 0, texts = 0;
   // Our own test browsers, which are kept apart.
   const test = navigator.webdriver === true || /[?&]test\b/.test(location.search) || undefined;
   /** `at`: milliseconds since the page was opened. */
+  if (!sampled && !test) quiet = true;
   const log = (kind, more, at = performance.now()) => { if (!quiet && lines.length < 400 && !(more?.text && ++texts > 100)) lines.push({ t: Math.round(at / 100) / 10, kind, ...more }); };
   const safe = (f, other) => { try { return f() ?? other; } catch { return other; } };
   /** What the game itself has to say (src/note.ts). */

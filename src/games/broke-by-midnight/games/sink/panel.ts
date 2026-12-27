@@ -2,7 +2,6 @@ import { screen } from '../../screen';
 import type { Panel } from '../../ui/panels';
 import { el } from '../../ui/dom';
 import { money } from '../../money';
-import { scrub } from './sound';
 import { inAlley, platePay } from '../../sim/evening';
 import { SCRUBS } from '../../sim/world';
 
@@ -15,8 +14,7 @@ export const panel = (): Panel => ({
     let held = false, last = -1, progress = -1;
     const wash = () => {
       ui.act({ k: 'scrub' });
-      const sound = ui.sound();
-      if (sound) scrub(sound);
+      ui.sound()?.play('casino-scrub');
     };
     const b = big('Hold to scrub', 'go', wash);
     b.disabled = w.phase !== 'day' || !left;

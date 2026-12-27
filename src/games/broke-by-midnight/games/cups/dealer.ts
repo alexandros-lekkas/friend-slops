@@ -4,7 +4,7 @@ import { moving, pipe } from '../../render/deco';
 import { BRASS } from '../../render/furniture';
 import { HIDEABLE } from '../../render/part';
 
-const skin = 0xb06f48, shirt = 0xffe6bf, ink = 0x301916;
+const skin = 0xa87a50, shirt = 0xffe6bf, ink = 0x301916;
 const vertical = new THREE.Vector3(0, 1, 0), direction = new THREE.Vector3();
 
 function face() {

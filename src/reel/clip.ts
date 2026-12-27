@@ -249,7 +249,7 @@ export class Clip {
       if (!this.about?.description) throw new Error('nothing came out of the encoder');
       const film = { bits: this.bits, long: from + CARD, width, height, about: bytes(this.about.description), colours: this.about.colorSpace };
       last.width = 0;
-      return (heard) => new File([mp4(film, heard)], 'hungry-totem.mp4', { type: 'video/mp4' });
+      return (heard) => new File([mp4(film, heard)], 'friend-slops.mp4', { type: 'video/mp4' });
     } finally { this.drop(); }
   }
 

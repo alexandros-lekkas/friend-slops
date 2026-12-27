@@ -1,14 +1,14 @@
 /** Keep the usual walking and shoulder view on the floor. Sitting gives each table its own camera and pointer. */
-import type { Drawing } from '../../render/drawing';
 import { PLAIN } from '../../render/quality';
 import { choose, keyOf, settings } from '../../settings';
-import type { Lobby } from '../../net/lobby';
-import type { GateGame } from '../gate';
+import { Round, type Library } from '../gate';
 import { Sound } from './audio';
-import { invited, Match, type TableSession } from './match';
+import type { Session } from '../party/session';
+import { RULES } from './sim/game';
+import type { World, Act, Event } from './sim/world';
 import { Results } from './ui/results';
 import { Controls } from './party/input';
-import { idleInput } from './party/types';
+import { idleInput } from '../party/types';
 import type { Actor } from './render/stage';
 import { View } from './render/view';
 import { leaveTables } from './games/leave';
@@ -17,43 +17,29 @@ import { queued } from './games/sink/rules';
 import { sitHint } from './hint';
 import { shares } from './sim/final';
 import { PLACES } from './sim/room';
-import { standings, type Act } from './sim/world';
+import { standings } from './sim/world';
 import { $, button, el, icon } from './ui/dom';
 import { Hud } from './ui/hud';
 import { WORDMARK } from '../../plaza/wordmark';
 import style from './entrance.css?inline';
 import play from './ui/play.html?raw';
 
-interface Library {
-  drawing: Drawing;
-  room(): Lobby | undefined;
-  outside(): void;
-  finish(): void;
-  leave(): void;
-  invite(): void;
-  settings(): void;
-  tuning(): boolean;
-  mic(): void;
-  speaking(): boolean;
-  talking(): Set<number>;
-  test: boolean;
-}
-
 /** One table at the door. Scenery and controls belong to one visit. */
-export class Casino implements GateGame<TableSession> {
+export default (app: Library) => new Casino(app);
+
+class Casino extends Round<World, Act, Event> {
+  readonly ownSound = true;
   readonly view: View;
   readonly controls: Controls;
   private hud: Hud;
   private results = new Results((a) => this.act(a));
   private audio?: Sound;
-  private walked = 0;
   private wasBusy = false;
   private board = '';
   private lastVoice?: boolean;
-  match?: Match;
-  current?: TableSession;
 
-  constructor(private app: Library) {
+  constructor(app: Library) {
+    super(app, RULES);
     screen.innerHTML = `<style>${style}</style><div id="view"></div>
       <section id="door"><div id="title">${WORDMARK}</div>
         <button class="btn" id="back">Plaza</button><div id="front"></div>
@@ -104,25 +90,30 @@ export class Casino implements GateGame<TableSession> {
       if (e.code === 'Tab') this.hud.panels.tab(e.shiftKey);
       if (e.code === 'Enter') { e.preventDefault(); this.hud.panels.press(); }
     }, { signal });
-    hall.addEventListener('pointerdown', () => this.wake(), { capture: true, signal });
+    // An iPhone counts the lifted finger as the touch that allows sound, not the one put down.
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => this.wake(), { capture: true, passive: true, signal });
+    hall.addEventListener('click', (e) => { if (e.composedPath().some((n) => n instanceof HTMLButtonElement)) this.audio?.click(); }, { capture: true, signal });
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.hidden ? this.audio?.rest() : this.wake(), { signal });
   }
 
+  gamepad(pad: Gamepad | undefined, now: number, dt: number): void { this.controls.gamepad(pad, now, dt); }
   get visible(): boolean { return !hall.hidden; }
   get paused(): boolean { return !$('pause').hidden || this.app.tuning(); }
   private get seated(): boolean { return (this.current?.world.players[this.current.me]?.at ?? -1) >= 0; }
   private get intermission(): boolean { return this.current?.world.phase === 'night' || this.current?.world.phase === 'final' || this.current?.world.phase === 'over'; }
   private get busy(): boolean { return this.seated || this.intermission; }
 
-  sound(effects: number, music: number): void {
-    if (!this.audio) return;
-    this.audio.volume = effects;
-    this.audio.music = music;
-    this.audio.muted = !this.visible;
-  }
+  sound(effects: number, music: number): void { this.audio?.levels(effects, music); }
+  /** Voice chat, 1 is nobody speaking. */
+  dip(to: number): void { this.audio?.dip(to); }
   private wake(): void {
-    this.audio ??= new Sound();
-    this.sound(settings.sounds, settings.music);
-    if (this.audio.ctx.state === 'suspended') void this.audio.ctx.resume();
+    if (!this.visible || (typeof document !== 'undefined' && document.hidden)) return;
+    if (!this.audio) {
+      this.audio = new Sound((name) => this.app.sound.piece(name), this.controls.touch || PLAIN);
+      this.sound(settings.sounds, settings.music);
+      this.dip(this.app.sound.dipped);
+    }
+    this.audio.wake();
   }
 
   private pause(): void {
@@ -130,11 +121,8 @@ export class Casino implements GateGame<TableSession> {
     $('pause').hidden = false;
     $('hud').inert = true;
     this.controls.unlock();
-    $('actions').replaceChildren(
-      button('Resume', 'btn main', () => this.resume()),
-      button('Settings', 'btn', this.app.settings),
-      this.app.room()?.hosting ? button('End game', 'btn', () => this.end()) : button('Leave room', 'btn', this.app.leave),
-    );
+    $('actions').replaceChildren(...this.pauseChoices(() => this.resume()).map(({ label, main, press }) =>
+      button(label, main ? 'btn main' : 'btn', press!)));
   }
   private resume(): void {
     $('pause').hidden = true;
@@ -148,46 +136,23 @@ export class Casino implements GateGame<TableSession> {
     this.controls.unlock();
     leaveTables();
     closeHall();
-    if (this.audio) {
-      this.audio.muted = true;
-      void this.audio.ctx.close();
-      this.audio = undefined;
-    }
+    this.audio?.close();
+    this.audio = undefined;
     this.view.dispose();
   }
   private act(a: Act): void { this.audio?.click(); this.current?.act(a); }
-  start(room: Lobby): void {
-    if (this.match || !room.hosting || room.who.length < 1) return;
+  protected stopped(): void { this.audio?.clear(); this.controls.unlock(); }
+  session(_next: Session<World, Act, Event>): void {
     this.wake();
-    void this.controls.lock();
-    this.match = this.make(room);
-    this.match.start();
-  }
-  private make(room: Lobby): Match {
-    return new Match(room, (s) => this.session(s), () => {
-      this.current = this.match = undefined;
-      this.controls.unlock();
-      this.app.finish();
-    });
-  }
-  receive(room: Lobby, peer: string, message: unknown): void {
-    if (invited(message) && !room.hosting && !this.match) {
-      this.match = this.make(room);
-      this.match.join(message);
-    } else this.match?.receive(peer, message);
-  }
-  session(next: TableSession): void {
-    this.current = next;
+    if (this.app.room()?.hosting) void this.controls.lock();
     this.controls.forced = this.app.test && !this.controls.touch;
     this.controls.yaw = Math.PI;
     this.controls.pitch = 0;
     this.hud.reset();
     this.board = '';
-    this.walked = 0;
     if (this.controls.touch) void this.controls.lock();
     else if (!this.controls.active && !this.controls.locking) this.controls.free = true;
   }
-  end(): void { this.match?.end(); }
 
   /** The free seat nearest me, roughly where I look. */
   private guide = '';
@@ -252,7 +217,7 @@ export class Casino implements GateGame<TableSession> {
     if (!s || !this.match?.ready()) return;
     const me = s.world.players[s.me];
     s.tick(me.at >= 0 ? idleInput(PLACES[me.at].seats[me.seat].yaw) : this.paused || this.intermission ? idleInput(this.controls.yaw) : this.controls.read());
-    if (document.hidden) s.take();
+    if (typeof document !== 'undefined' && document.hidden) s.take();
   }
 
   /** At the rail before the start, and on the podium after each night. */
@@ -283,21 +248,19 @@ export class Casino implements GateGame<TableSession> {
         const front = $('front');
         front.replaceChildren();
         if (this.match) front.append(el('strong', '', 'Waiting for friends…'));
-        else {
-          front.append(button(`Invite · ${room.code}`, 'btn', this.app.invite));
-          if (room.hosting) front.append(button('Start', 'btn main', () => this.start(room)));
-          else front.append(el('strong', '', `Waiting for ${room.who[0]?.name ?? 'host'}`));
+        else for (const { label, main, press } of this.lobbyChoices(room)) {
+          front.append(press ? button(label, main ? 'btn main' : 'btn', press) : el('strong', '', label));
         }
       }
     }
     this.view.frame(dt, s, new Set(), 0, 0, { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, podium: !!ranks.length && ranks[0].worth !== ranks[1]?.worth });
-    this.audio?.frame(undefined);
+    this.audio?.frame(w?.phase === 'lobby' ? undefined : w, s?.poses, s?.me);
   }
 
   frame(dt: number, now: number): void {
     hall.hidden = false;
     const s = this.current;
-    if (!s || s.world.phase === 'lobby') return this.lobby(dt, now / 1000);
+    if (!s || s.world.phase === 'lobby') return this.lobby(dt, now);
     if (!this.audio) this.wake();
     s.frame(1);
     const { world: w, me, poses } = s, controls = this.controls;
@@ -314,7 +277,7 @@ export class Casino implements GateGame<TableSession> {
       else if (!this.paused) { controls.yaw = poses[me].yaw; controls.pitch = 0; void controls.lock(); }
     }
     $('hud').hidden = this.intermission;
-    if (this.intermission) return this.lobby(dt, now / 1000);
+    if (this.intermission) return this.lobby(dt, now);
     this.results.hide();
     $('door').hidden = true;
     // Chrome can grant the lock a frame after Start or after leaving a table.
@@ -322,7 +285,7 @@ export class Casino implements GateGame<TableSession> {
     if (this.paused && controls.active && !controls.forced) controls.unlock();
     const talking = this.app.talking(), seat = this.reach();
     const use = keyOf('KeyE').replace(/^Key/, '');
-    const hint = this.guide || seat >= 0 ? (controls.touch ? '' : use + '  ') + (this.guide || PLACES[seat].name) : controls.free ? 'Click to look around' : '';
+    const hint = this.guide || seat >= 0 ? (controls.touch ? '' : use + '  ') + (this.guide.replace('Sit · ', '') || PLACES[seat].name) : controls.free ? 'Click to look around' : '';
     this.hud.frame(s, hint, dt, talking);
     hall.classList.toggle('seated', this.seated);
     $('cue-walk').hidden = controls.walked || this.seated;
@@ -336,12 +299,7 @@ export class Casino implements GateGame<TableSession> {
     const wash = seat < 0 && w.players[me] && queued(w, w.players[me]);
     $('t-use').classList.toggle('on', seat >= 0 || wash);
     if (controls.touch) $('t-use').textContent = wash ? 'Wash' : 'Sit';
-    const mine = poses[me];
-    if (mine && !this.seated && mine.y < 0.05) {
-      this.walked += Math.hypot(mine.vx, mine.vz) * dt;
-      if (this.walked > 1.35) { this.walked = 0; this.audio?.step(1); }
-    }
-    this.audio?.frame(w, mine);
+    this.audio?.frame(w, poses, me);
     this.view.frame(dt, s, talking, controls.yaw, controls.pitch);
   }
 }

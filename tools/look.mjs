@@ -1,8 +1,8 @@
-// Plays the live game in Chrome and saves screenshots. Needs a machine with a graphics card.
+// Plays the game in Chrome and saves screenshots: your own dev server, or the address in GAME_URL. Needs a machine with a graphics card.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
-const URL_ = process.env.GAME_URL ?? 'https://hungry-totem.aflekkas.com';
+const URL_ = process.env.GAME_URL ?? 'http://localhost:5173';
 mkdirSync('out', { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] });
 const open = async (path = '') => {

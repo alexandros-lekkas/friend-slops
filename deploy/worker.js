@@ -241,7 +241,7 @@ async function ice(req, env, url, logs) {
   // A page that asks its own site sends no Origin. Browsers without Sec-Fetch-Site still say which page it was.
   const from = req.headers.get('origin') ?? url.origin, site = req.headers.get('sec-fetch-site');
   if (from !== url.origin || (site ? site !== 'same-origin' : !(req.headers.get('referer') ?? '').startsWith(`${url.origin}/`))) return none(403);
-  const may = await allowed(env.ICE_EACH, sender(req)) && await allowed(env.ICE_ALL, 'ice');
+  const may = !env.FREE_ONLY && await allowed(env.ICE_EACH, sender(req)) && await allowed(env.ICE_ALL, 'ice');
   return Response.json({ iceServers: may ? await hand(env, logs(), share(req)) : [] }, { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 }
 /** Compares without telling by the time it takes how much of the key was right. */
@@ -281,5 +281,5 @@ export default {
     } catch { return none(503); }
     return none(404);
   },
-  async scheduled(_, env) { await watch(env, env.LOGS.get(env.LOGS.idFromName('all'))); },
+  async scheduled(_, env) { if (!env.FREE_ONLY) await watch(env, env.LOGS.get(env.LOGS.idFromName('all'))); },
 };

@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest';
-import { GuestSession, HostSession, type Snap } from '../party/session';
+import { GuestSession, HostSession, type Snap } from '../../party/session';
 import { RULES } from '../sim/game';
 import type { Act, Event, World } from '../sim/world';
-import { idleInput } from '../party/types';
+import { idleInput } from '../../party/types';
 import { dice } from './helpers';
 
 it('keeps a guest on the floor through delayed snapshots and midnight', () => {

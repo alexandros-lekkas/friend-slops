@@ -33,8 +33,6 @@
 #hud #flash .win { color: #ffdc7f; }
 #hud #flash .lose { color: #ffaba2; }
 #hud #flash small { display: block; color: var(--bone); font-size: 15px; line-height: 1.15; margin-top: 2px; }
-/* One notice at a time: while the table says whom it waits for, news waits its turn. */
-:host(.seated) #hud:has(#panel .status:not(:empty)) #flash { visibility: hidden; }
 @keyframes notice { from { opacity: 0; transform: translateY(-8px) scale(0.9); } }
 @media (max-width: 760px), (max-height: 520px) {
   #bar { padding: 5px 10px; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); border-radius: 16px; gap: 9px; }
@@ -55,7 +53,11 @@
 }
 @media (max-width: 640px) {
   :host(.seated) #hud:has(#flash:not(:empty), #golden:not([hidden])) #ranks { visibility: hidden; }
-  :host(.seated) #hud:has(#panel .dice-count) #flash { margin-top: 46px; }
+  /* My own money stands in the bar. The others' are for bigger screens. */
+  #hud #ranks ol { display: none; }
+  #hud #flash .more { display: none; }
+  #hud #panel .dice-count { display: none; }
+  #hud #panel[data-kind=liars] header .clock { padding: 5px 10px; border-radius: 14px; background: #210b0bde; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   :host(.seated) #hud #ranks { --step: clamp(24px, 8vh, 36px); }

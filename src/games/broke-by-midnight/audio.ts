@@ -1,146 +1,184 @@
-/** Every sound, made in code. */
+/** The casino's own speakers. What sounds is made by the shared worker (src/audio/casino.ts); the end of the chain is shared as well. */
+import { desk, felt } from '../../audio/desk';
+import { Band } from './band';
+import { hear } from './games/sounds';
+import type { Body } from '../party/types';
 import type { Event, World } from './sim/world';
-import * as effects from './games/sounds';
-import { PLACES } from './sim/room';
-import type { Body } from './party/types';
-import { flight } from './flight';
 import { tableSounds } from './tablesound';
 
-const sounds: Partial<Record<Event['k'], (sound: Sound, volume: number) => void>> = effects;
+export interface Play {
+  gain?: number;
+  rate?: number;
+  /** Seconds from now. */
+  at?: number;
+  /** How far the pitch strays each time, as a share. */
+  vary?: number;
+  /** Nothing much above this many hertz. */
+  dull?: number;
+  band?: boolean;
+}
+export type Pieces = (name: string) => AudioBuffer | undefined;
+interface Way { into: AudioNode; move(x: number, z: number): void }
 
+/** Right beside you, and where nothing is heard any more, in metres. */
+const NEAR = 2.2, FAR = 22;
+/** How loud a thing is that many metres away. */
+export function reach(far: number): number {
+  const edge = Math.min(1, Math.max(0, (FAR - far) / (FAR * 0.35)));
+  return (NEAR / Math.max(NEAR, far)) ** 1.15 * edge * edge * (3 - 2 * edge);
+}
 
 export class Sound {
   readonly ctx = new AudioContext();
-  readonly out = this.ctx.createGain();
-  /** Everything that is not a friend's voice goes through here. */
-  private master = this.ctx.createGain();
-  private band = this.ctx.createGain();
-  private duck = this.ctx.createGain();
   readonly noise: AudioBuffer;
-  private tableLoop = effects.tableLoop(this);
+  private table: GainNode;
+  private band: GainNode;
+  private duck: GainNode;
+  private below: GainNode;
+  private master: GainNode;
+  private live = new Map<AudioBufferSourceNode, GainNode>();
+  private ear?: Body;
+  /** Where whatever is played now comes from. */
+  private here?: AudioNode;
+  private trio = new Band(this);
   private tables = tableSounds(this);
-  private next = 0;
-  private beat = 0;
+  private room = 1;
 
-  constructor() {
-    const squash = this.ctx.createDynamicsCompressor();
-    this.out.connect(squash).connect(this.master).connect(this.ctx.destination);
-    this.band.connect(this.duck).connect(squash);
-    this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+  constructor(private pieces: Pieces = () => undefined, private small = false) {
+    const { ctx } = this;
+    const { into, below, out } = desk(ctx, small);
+    const gain = (v = 1) => new GainNode(ctx, { gain: v });
+    this.master = gain(0);
+    this.table = gain(0);
+    this.band = gain(0);
+    this.duck = gain();
+    this.below = below;
+    out.connect(this.master).connect(ctx.destination);
+    this.table.connect(into);
+    this.band.connect(this.duck).connect(into);
+    this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  get volume(): number { return this.out.gain.value; }
-  set volume(v: number) { this.out.gain.value = v; }
-  set music(v: number) { this.band.gain.value = v * 0.16; }
 
-  get muted(): boolean { return this.master.gain.value === 0; }
-  set muted(on: boolean) { this.master.gain.value = on ? 0 : 1; }
+  private to(p: AudioParam, v: number, seconds: number): void { p.setTargetAtTime(v, this.ctx.currentTime, seconds / 3); }
+  /** Nothing may be started on a stopped clock, or it would all come out at once later. */
+  get running(): boolean { return this.ctx.state === 'running'; }
 
-  tone(f: number, long: number, loud: number, o: { type?: OscillatorType; to?: number; at?: number; into?: AudioNode; soft?: number } = {}): void {
-    const t = this.ctx.currentTime + (o.at ?? 0);
-    const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
-    osc.type = o.type ?? 'sine';
-    osc.frequency.setValueAtTime(f, t);
-    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + long);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(loud, t + (o.soft ?? 0.004));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + long);
-    osc.connect(g).connect(o.into ?? this.out);
-    osc.start(t);
-    osc.stop(t + long + 0.02);
+  /** What people chose, each from 0 to 1. */
+  levels(effects: number, music: number): void {
+    this.to(this.table.gain, felt(effects), 0.09);
+    // As loud as the music of the island, so that steps and cards stay above it.
+    this.to(this.band.gain, 0.8 * felt(music), 0.09);
   }
-  hiss(long: number, loud: number, f: number, o: { type?: BiquadFilterType; at?: number; into?: AudioNode; to?: number } = {}): void {
-    const t = this.ctx.currentTime + (o.at ?? 0);
-    const src = this.ctx.createBufferSource(), filter = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-    src.buffer = this.noise;
-    src.loop = true;
-    filter.type = o.type ?? 'bandpass';
-    filter.frequency.setValueAtTime(f, t);
-    if (o.to) filter.frequency.exponentialRampToValueAtTime(o.to, t + long);
-    g.gain.setValueAtTime(loud, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + long);
-    src.connect(filter).connect(g).connect(o.into ?? this.out);
-    src.start(t, Math.random());
-    src.stop(t + long);
+  /** Browsers allow sound only from a touch or a key, and may take it away again. */
+  wake(): void {
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => undefined);
+    this.to(this.master.gain, 1, 0.2);
+  }
+  /** Out of sight. The clock stops, so nothing is left over for later. */
+  rest(): void {
+    if (this.ctx.state === 'running') void this.ctx.suspend().catch(() => undefined);
+  }
+  /** Voice chat: everything steps back while a friend speaks, and the band a little more. 1 is normal. */
+  dip(to: number): void {
+    const long = to < this.room ? 0.15 : 0.6;
+    this.room = to;
+    this.to(this.below.gain, to, long);
+    this.to(this.duck.gain, this.quiet, long);
+  }
+  private get quiet(): number { return this.room < 0.8 ? 0.75 : 1; }
+
+  /** Lets go of everything that was started for this round, the band's notes as well. */
+  clear(seconds = 0.12): void {
+    const { currentTime: now } = this.ctx;
+    for (const [src, g] of this.live) { this.to(g.gain, 0, seconds * 0.7); src.stop(now + seconds); }
+    this.live.clear();
+  }
+  /** Leaving: a short way down, then the clock is given back. */
+  close(): void {
+    clearInterval(this.beat);
+    this.to(this.master.gain, 0, 0.09);
+    this.clear();
+    setTimeout(() => { if (this.ctx.state !== 'closed') void this.ctx.close(); }, 200);
   }
 
-  click(): void { this.tone(1500, 0.04, 0.1, { type: 'triangle' }); }
+  play(name: string, { gain = 1, rate = 1, at = 0, vary = 0.05, dull = 0, band = false }: Play = {}): void {
+    if (!this.running || gain < 0.01) return;
+    // A full room of eight must not choke a phone.
+    if (!band && this.live.size > (this.small ? 26 : 48)) return;
+    const buffer = this.pieces(name);
+    if (!buffer) return;
+    const { ctx } = this, start = ctx.currentTime + at;
+    const src = new AudioBufferSourceNode(ctx, { buffer, playbackRate: rate * (1 + (Math.random() * 2 - 1) * vary) });
+    const g = new GainNode(ctx, { gain: gain * (band ? 1 : 0.9 + Math.random() * 0.2) });
+    const low = dull ? new BiquadFilterNode(ctx, { type: 'lowpass', frequency: dull, Q: 0.4 }) : undefined;
+    (low ? src.connect(low) : src).connect(g).connect(band ? this.band : this.here ?? this.table);
+    this.live.set(src, g);
+    src.onended = () => { this.live.delete(src); g.disconnect(); };
+    src.start(start);
+  }
+
+  /** A place in the room for something that goes on and may move. */
+  way(): Way {
+    const { ctx } = this;
+    const into = new GainNode(ctx, { gain: 0 }), low = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 15000, Q: 0.4 }), pan = new StereoPannerNode(ctx);
+    into.connect(low).connect(pan).connect(this.table);
+    return { into, move: (x, z) => { const h = this.from(x, z); this.to(into.gain, h.gain, 0.15); this.to(low.frequency, h.tune, 0.15); this.to(pan.pan, h.pan, 0.15); } };
+  }
+  private from(x: number, z: number): { gain: number; tune: number; pan: number } {
+    const { ear } = this;
+    if (!ear) return { gain: 1, tune: 15000, pan: 0 };
+    const dx = x - ear.x, dz = z - ear.z, far = Math.hypot(dx, dz);
+    const side = far < 0.4 ? 0 : (-dx * Math.cos(ear.yaw) + dz * Math.sin(ear.yaw)) / far;
+    return { gain: reach(far), tune: 15000 / (1 + (far / 9) ** 1.9), pan: 0.7 * side * Math.min(1, far / 3) };
+  }
+  /** All that `does` plays comes from one spot in the room. */
+  at(x: number, z: number, does: () => void): void {
+    const h = this.from(x, z);
+    if (!this.running || h.gain < 0.02) return;
+    const { ctx } = this;
+    const into = new GainNode(ctx, { gain: h.gain });
+    into.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: h.tune, Q: 0.4 })).connect(new StereoPannerNode(ctx, { pan: h.pan })).connect(this.table);
+    const was = this.here;
+    this.here = into;
+    try { does(); } finally { this.here = was; }
+  }
+
+  /** The same button as on every menu inside a game. */
+  click(): void {
+    // A button that also acts is still one press.
+    if (this.ctx.currentTime - this.pressed < 0.05) return;
+    this.pressed = this.ctx.currentTime;
+    this.play('click', { vary: 0.02 });
+  }
+  private pressed = -1;
 
   event(e: Event, w: World, poses: Body[], me: number): void {
-    const ear = poses[me];
-    const from = 'p' in e ? poses[e.p] : undefined;
-    const far = ear && from ? Math.hypot(from.x - ear.x, from.z - ear.z) : 0;
-    const v = Math.max(0.06, 1 / (1 + far * 0.35));
-    switch (e.k) {
-      case 'bet': for (let i = 0; i < 3; i++) { this.tone(2600 + Math.random() * 900, 0.05, 0.1 * v, { type: 'triangle', at: i * 0.045 }); this.hiss(0.03, 0.12 * v, 5200, { at: i * 0.045 }); }
-        effects.onBet[PLACES[e.s].kind]?.(this, v);
-        break;
-      case 'net': {
-        const net = e.pay - e.stake;
-        const big = net > Math.max(100, w.players[e.p].cash) * 0.25;
-        if (net > 0) (big ? [523, 659, 784, 1047, 1319, 1568] : [659, 988]).forEach((f, i) => { this.tone(f, 0.35, 0.13 * v, { type: 'triangle', at: i * 0.08 }); this.tone(f * 2, 0.2, 0.05 * v, { at: i * 0.08 }); });
-        if (big) {
-          for (let i = 0; i < 16; i++) this.tone(2000 + Math.random() * 1800, 0.08, 0.06 * v, { type: 'triangle', at: 0.3 + Math.random() * 0.9 });
-          this.hush(1.4);
-        }
-        if (net < 0) { this.tone(230, 0.28, 0.15 * v, { type: 'triangle', to: 150 }); this.tone(170, 0.45, 0.15 * v, { type: 'triangle', to: 85, at: 0.2 }); }
-        break;
-      }
-      case 'card': this.hiss(0.09, 0.28 * v, 2600, { to: 900 }); break;
-      case 'grab': this.tone(700, 0.18, 0.16 * v, { type: 'triangle', to: 1500 }); break;
-      case 'bomb': case 'burst': this.hiss(0.9, 0.75 * (e.k === 'bomb' ? v : 0.6), 900, { type: 'lowpass', to: 70 }); this.tone(130, 0.7, 0.45 * (e.k === 'bomb' ? v : 0.6), { to: 32 }); break;
-      case 'shove': case 'throw': case 'punch':
-        this.hiss(0.15, 0.2 * v, 900, { to: 2600 });
-        if (e.k === 'punch' || ('hit' in e && e.hit >= 0)) {
-          const at = e.k === 'throw' ? flight(e, w.clock) : 0.05;
-          this.tone(190, 0.18, 0.5 * v, { to: 55, at });
-          this.hiss(0.08, 0.45 * v, 1500, { at });
-          this.tone(520, 0.35, 0.12 * v, { type: 'sawtooth', to: 260, at: at + 0.07, soft: 0.05 });
-        }
-        break;
-      case 'golden': for (let i = 0; i < 14; i++) this.tone([784, 988, 1175, 1568][i % 4], 0.22, 0.1, { type: 'triangle', at: i * 0.07 }); break;
-      case 'morning': [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.5, 0.13, { type: 'triangle', at: i * 0.13 })); break;
-      case 'bell': for (let i = 0; i < 3; i++) for (const h of [1, 2.01, 2.8, 5.2]) this.tone(262 * h, 1.7, 0.13 / h, { at: i * 0.75 }); break;
-      case 'night': case 'over': (!w.players.some((p) => p.here && p.short) ? [523, 659, 784, 1047] : [392, 370, 349, 220]).forEach((f, i) => this.tone(f, 0.6, 0.18, { type: 'triangle', at: i * 0.22 })); break;
-      default: sounds[e.k]?.(this, v);
-    }
+    this.ear = poses[me];
+    hear(this, e, w, poses, me);
   }
+
   /** The band steps back for a moment. */
-  private hush(seconds: number): void {
+  hush(seconds: number): void {
     const t = this.ctx.currentTime, g = this.duck.gain;
     g.cancelScheduledValues(t);
-    g.setTargetAtTime(0.3, t, 0.05);
-    g.setTargetAtTime(1, t + seconds, 0.4);
-  }
-  step(loud: number): void { this.hiss(0.06, 0.07 * loud, 260, { type: 'lowpass' }); }
-
-  frame(w: World | undefined, ear?: Body): void {
-    if (this.ctx.state !== 'running') return;
-    this.tableLoop(w, ear);
-    this.tables(w, ear);
-    this.play(w);
+    g.setTargetAtTime(0.3 * this.quiet, t, 0.05);
+    g.setTargetAtTime(this.quiet, t + seconds, 0.4);
   }
 
-  /** A lazy lounge trio. Faster when time runs out. */
-  private play(w?: World): void {
+  private tempo: [pace: number, hush: boolean] = [112, false];
+  /** Also while the pictures stutter: the band must not trip over a slow one. */
+  private beat = setInterval(() => this.keep(), 120);
+  private keep(): void { if (this.running) this.trio.update(this.ctx.currentTime, ...this.tempo); }
+
+  frame(w?: World, poses: Body[] = [], me = 0): void {
+    if (!this.running) return;
+    this.ear = poses[me];
+    this.tables(w, poses, me);
     const left = w?.phase === 'day' ? w.until - w.clock : 99;
-    const eighth = 60 / (left < 30 ? 168 : w && w.clock < w.golden ? 140 : 108) / 2;
-    if (this.next < this.ctx.currentTime) this.next = this.ctx.currentTime + 0.05;
-    while (this.next < this.ctx.currentTime + 0.25) {
-      const at = this.next - this.ctx.currentTime;
-      const chords = [[45, 60, 64, 67, 71], [50, 60, 65, 69, 72], [43, 59, 62, 65, 69], [48, 59, 64, 67, 71], [41, 60, 64, 69, 72], [47, 57, 62, 65, 69], [40, 59, 62, 68, 74], [45, 60, 64, 67, 71]];
-      const bar = Math.floor(this.beat / 8) % chords.length, n = this.beat % 8;
-      const f = (note: number) => 440 * 2 ** ((note - 69) / 12);
-      const chord = chords[bar], nextRoot = chords[(bar + 1) % chords.length][0];
-      const lag = n % 2 ? eighth * 0.28 : 0;
-      if (n % 2 === 0) { const walk = [chord[0], chord[0] + 7, chord[0] + 12, nextRoot + (nextRoot > chord[0] ? -1 : 1)][n / 2]; this.tone(f(walk), eighth * 2.1, 0.75, { type: 'triangle', at, into: this.band }); }
-      if ([1, 4, 7].includes(n) && (bar + n) % 5) for (const note of chord.slice(1)) { this.tone(f(note), 0.8, 0.14, { at: at + lag, into: this.band, soft: 0.01 }); this.tone(f(note) * 2, 0.3, 0.035, { at: at + lag, into: this.band }); }
-      this.hiss(n === 2 || n === 6 ? 0.13 : 0.05, n % 2 ? 0.12 : 0.17, 7500, { type: 'highpass', at: at + lag, into: this.band });
-      const lead = (this.beat * 7 + bar * 3) % 11;
-      if (lead < 3 && Math.floor(this.beat / 64) % 2) this.tone(f(chord[1 + (this.beat % 4)] + 12), 0.4, 0.17, { type: 'triangle', at: at + lag, into: this.band, soft: 0.02 });
-      this.next += eighth;
-      this.beat++;
-    }
+    // The faster it gets the less is played, so that the clock and the shark can be heard.
+    this.tempo = [left < 30 ? 150 : w && w.phase === 'day' && w.clock < w.golden ? 132 : 112, left < 30 || w?.phase === 'last' || w?.phase === 'final'];
+    this.keep();
   }
 }
