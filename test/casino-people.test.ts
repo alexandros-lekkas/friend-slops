@@ -9,7 +9,7 @@ const { PEOPLE, filesOf, wearing } = await import('../src/render/cast');
 const { FINGERS, HAIR, HAND, SKIRT } = await import('../src/games/broke-by-midnight/people/bones');
 const { Human, LOOKS, GUESTS, DEALER, DEALER2, BARMAN, PAWN, BOSS } = await import('../src/games/broke-by-midnight/render/people');
 const { at, started, goTo } = await import('../src/games/broke-by-midnight/test/helpers');
-const { stance, deeds } = await import('../src/games/broke-by-midnight/render/stances');
+const { stance, deeds, pokerPose } = await import('../src/games/broke-by-midnight/render/stances');
 
 const staff = [DEALER, DEALER2, BARMAN, PAWN, BOSS];
 const cast = [...LOOKS, ...staff, ...GUESTS];
@@ -101,6 +101,63 @@ describe('the casino cast', () => {
       if (p.z > 0.4) bottom[side] = Math.min(bottom[side], p.y);
     }
     for (const y of bottom) expect(Math.abs(y - 0.91)).toBeLessThan(0.02);
+    actor.dispose();
+  });
+
+  it('shows a check, fold and showdown for a seated guest using only public information', () => {
+    const game = started(7, 2), s = at('poker'), w = game.world;
+    for (const p of w.players) { goTo(game, p.id, s); game.act(p.id, { k: 'again' }); }
+    const k = w.tables[s].poker!;
+    for (let i = 0; i < 600 && k.turn < 0; i++) game.step();
+    const hero = k.hands[k.turn], guest = k.hands.find(h => h !== hero)!;
+    guest.p = -8;
+    guest.did = 'check';
+    const pose = pokerPose(w, s, guest.p)!;
+    expect(pose.look).toMatchObject({ y: 1.38 });
+    expect(pose.move?.act).toBe('check');
+    guest.cards = [52, 52];
+    expect(pokerPose(w, s, guest.p)).toEqual(pose);
+    guest.did = undefined;
+    guest.last = 'all in';
+    expect(pokerPose(w, s, guest.p)?.move?.act).toBe('allin');
+    guest.out = true;
+    expect(pokerPose(w, s, guest.p)?.move?.act).toBe('fold');
+    guest.out = false;
+    k.showing = true;
+    expect(pokerPose(w, s, guest.p)?.move?.act).toBe('show');
+    k.round = 5;
+    guest.won = guest.all + 1;
+    expect(pokerPose(w, s, guest.p)?.move?.act).toBe('rake');
+    guest.won = 0;
+    guest.all = 2;
+    expect(pokerPose(w, s, guest.p)?.move?.act).toBe('lose');
+  });
+
+  it.each(['fold', 'show'] as const)('hands the cards to the table once after a %s', act => {
+    const actor = new Human(GUESTS[3]);
+    const seat = { at: 'poker', seat: 1 } as const;
+    actor.live(0.3, { ...seat, now: 5, hold: 'cards' });
+    const cards = actor.root.children.find(child => child.type === 'Group')!;
+    const go = (frame: number) => actor.live(1 / 60, { ...seat, now: 5 + frame / 60, move: { act, at: 5 } });
+    for (let i = 0; i < 22; i++) go(i);
+    expect(cards.parent).toBe(actor.root);
+    expect(cards.position.z).toBeGreaterThan(0.6);
+    expect(cards.position.y).toBeGreaterThan(0.885);
+    const back = new THREE.Vector3(0, 0, 1).applyQuaternion(cards.quaternion);
+    expect(back.y * (act === 'fold' ? 1 : -1)).toBeGreaterThan(0.9);
+    for (let i = 22; i < 90; i++) go(i);
+    expect(cards.parent).toBeNull();
+    actor.dispose();
+  });
+
+  it('pushes all the chips with the free hand and keeps the private pair', () => {
+    const actor = new Human(LOOKS[5]);
+    const groups = () => actor.root.children.filter(o => o.type === 'Group' && o.visible);
+    for (let i = 0; i < 60; i++) {
+      actor.live(1 / 60, { now: i / 60, at: 'poker', seat: 7, hold: 'cards', move: { act: 'allin', at: 0 } });
+      if (i === 20) expect(groups()).toHaveLength(4);
+    }
+    expect(groups()).toHaveLength(1);
     actor.dispose();
   });
 

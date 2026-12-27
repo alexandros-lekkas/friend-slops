@@ -52,14 +52,15 @@ function drinking(b: Posing, now: number, own: number, high: number, ahead: numb
   b.palm(1, -0.2 * size, high + 0.085 * size, ahead + 0.08, 1, 0, 0.3, 1.45); b.grip(1, 0.85); b.elbow(1, 1);
   b.hand(1, -0.085 * size, f.neck + (0.015 + 0.03 * tip) * size, 0.3 * size, up); b.lay(1, up, -0.2 - 0.25 * tip, 0.95, 1.4); b.grip(1, 0.85, up); b.elbow(1, 0.85 + 0.5 * tip, up);
 }
+export const peek = (now: number, own: number) => swell(frac(now / 7.3 + own * 11) * 7.3, 0.4, 0.95, 2.15, 2.85);
 function reading(b: Posing, now: number, own: number): void {
-  const { size, f } = b, u = frac(now / 7.3 + own * 11) * 7.3;
+  const { size, f } = b;
   // Raise the pair for a peek, leaving the betting hand free. Look over the top of
   // the cards between peeks, even under the widest brim.
-  const near = swell(u, 0.4, 0.95, 2.15, 2.85), over = swell(u, 3.5, 3.8, 5, 5.4);
-  b.add(C.cp, 0.015 + 0.04 * near); b.add(C.np, 0.025 + 0.09 * near - 0.055 * over);
-  b.add(C.nw, 0.16 * near + 0.5 * over * sin(u * 2.4)); b.add(C.nr, 0.05 * near);
-  b.hand(0, (0.18 - 0.045 * near) * size, f.waist + (0.195 + 0.12 * near) * size, (0.375 - 0.046 * near) * size);
+  const near = peek(now, own);
+  b.add(C.cp, 0.015 + 0.04 * near); b.add(C.np, 0.025 + 0.18 * near);
+  b.add(C.nw, 0.2 * near); b.add(C.nr, 0.05 * near);
+  b.hand(0, (0.18 - 0.045 * near) * size, f.waist + (0.235 + 0.103 * near) * size, (0.375 - 0.046 * near) * size);
   b.lay(0, 1, -0.62 - 0.28 * near, 0.47, 1.18); b.grip(0, 0.74); b.elbow(0, 0.65);
 }
 /** Bent over somebody, a palm out, and he has time. Now and then the fingers ask again. */
