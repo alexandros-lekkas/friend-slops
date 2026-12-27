@@ -1,0 +1,12 @@
+.honey-hud { position: fixed; z-index: 3; top: 72px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; color: #f0b03d; padding: 7px 14px; border-radius: 18px; background: #3b2a24e8; font: 800 19px/1 Nunito, sans-serif; pointer-events: none; box-shadow: 0 3px 12px #1b0f0a66; }
+.honey-hud[hidden], .honey-shade[hidden] { display: none; }
+.honey-bag, .honey-bank { display: flex; align-items: center; gap: 4px; }
+.honey-bank { color: #f6e8cf; gap: 5px; }
+.honey-hud svg { width: 18px; height: 24px; transition: scale .15s, opacity .15s; }
+.honey-bag svg { opacity: .22; scale: .88; }
+.honey-bag svg.full { opacity: 1; scale: 1; }
+.honey-hud.big .honey-bag { filter: drop-shadow(0 0 5px #ffb937); }
+.honey-hud time { color: #f6e8cf; min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.honey-hud time.late { color: #ff9f6b; }
+.honey-shade { position: fixed; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 17vmin 5vmin #1d0c08; }
+@media (max-height: 450px) { .honey-hud { top: 62px; scale: .85; transform-origin: left top; } }
