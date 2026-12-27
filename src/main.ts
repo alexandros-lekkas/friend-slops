@@ -1476,12 +1476,12 @@ function showCasino(dt: number): boolean {
 
 stage.onFound = (plaza) => {
   const ready = plaza.ready;
-  plaza.preloadGate = (gate) => {
+  plaza.approach = (gate) => {
     if (gate.game === 'broke-by-midnight') void prepareCasino().catch(() => plaza.slop.say('Try again in a moment!'));
   };
   plaza.ready = (gate) => {
     if (gate.game !== 'broke-by-midnight') return ready(gate);
-    plaza.preloadGate?.(gate);
+    plaza.approach?.(gate);
     return !!entrance;
   };
   plaza.tell = (bytes) => lobby?.place(bytes);

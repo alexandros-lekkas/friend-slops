@@ -9,15 +9,17 @@ export const RADIUS = 19;
 /** Of the round floor in the middle. */
 export const FLOOR = 7.4;
 /** Where newcomers arrive, looking at the middle. */
-export const ARRIVE = 12.5;
+export const ARRIVE = 11.6;
 
 /** A gate always leads to a playable game. */
 export interface Gate { turn: number; color: string; game: 'hungry-totem' | 'broke-by-midnight' }
 /** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
 export const GATES: Gate[] = [
-  { turn: -0.55, color: '#e0762a', game: 'hungry-totem' },
-  { turn: 0.55, color: '#3f8fd0', game: 'broke-by-midnight' },
+  { turn: 0, color: '#e0762a', game: 'hungry-totem' },
 ];
+if (Object.keys(import.meta.glob('../games/broke-by-midnight/entrance.ts')).length) {
+  GATES.push({ turn: 0.84, color: '#8f2d32', game: 'broke-by-midnight' });
+}
 /** The spot this far from the middle on the way to a gate, and so far to the side of it. */
 export const along = (turn: number, far: number, aside = 0): [x: number, z: number] =>
   [Math.sin(turn) * far + Math.cos(turn) * aside, -Math.cos(turn) * far + Math.sin(turn) * aside];
@@ -30,12 +32,122 @@ export const onPad = (g: Gate, x: number, z: number): boolean => { const [px, pz
 /** What nobody walks through. `tall`: the camera does not go in either. */
 export interface Block { x: number; z: number; r: number; tall?: boolean }
 const at = ([x, z]: [number, number], r: number, tall = false): Block => ({ x, z, r, tall });
-/** The stone itself and its two torches. */
-export const BLOCKS: Block[] = GATES.flatMap((g) => [
-  at(along(g.turn, RADIUS + 2.6), 3.6, true),
-  at(along(g.turn, RADIUS - 3, 3.5), 0.35),
-  at(along(g.turn, RADIUS - 3, -3.5), 0.35),
-]);
+export const TORCHES = [[-4.5, -14.9], [4.5, -14.9]];
+/** Position and girth. Slender silver birches grow in pairs at the wood's edge. */
+export const TREES = [
+  [-6.38, 10.77, 1.05], [7.03, 12.64, 0.84], [13.7, 3.2, 1.42], [14, 8, 0.83], [9, 14, 1.19],
+  [-6.65, -15.1, 0.79], [-7.13, -14.2, 0.69], [8.44, -19.75, 0.82], [6.85, -14.2, 0.84],
+  [6.06, -13.7, 0.74], [17.12, -4.43, 0.79], [14.2, 9.91, 0.71],
+];
+export const HULL = [-7.6, 13.92];
+export const BLOCKS: Block[] = [
+  at([-3.62, 11.51], 0.67),
+  at([-2.94, 11.82], 0.44),
+  at([-11.1, -17.12], 1.74, true),
+  at([0, -21.6], 4.25, true),
+  ...TORCHES.map(([x, z]) => at([x, z], 0.24)),
+  ...TREES.map(([x, z, r]) => at([x, z], r < 0.87 ? (z < -12 ? 0.43 : 0.29) : r * 0.88, true)),
+  ...[-1, 0, 1].map((s) => at([HULL[0] + s, HULL[1] - s * 0.37], 0.78)),
+  ...[-1, 1].flatMap((s) => [
+    at([4.75 * s, -17.6], 1.63, true),
+    ...GATES.slice(1).flatMap(({ turn }) => [
+      at(along(turn, 15.77, s * 3.12), 0.65, true),
+      at(along(turn, 16.8, s * 3.63), 1.26, true),
+      at(along(turn, 18.5, s * 4.72), 1.26, true),
+    ]),
+  ]),
+];
+
+const { hypot, sin, cos, abs, min, max } = Math;
+const fade = (value: number) => {
+  const t = max(0, min(1, value));
+  return t * t * (3 - 2 * t);
+};
+
+/** A sandy tongue runs out from the clearing. Negative beyond the waterline. */
+export function inland(x: number, z: number) {
+  return min(14.1 + 1.25 * sin(x * 0.57) - z, x + 8.2 - 1.3 * cos(z * 0.46) - 1.24 * fade((z - 1) / 3) * fade((9 - z) / 3) + 0.12 * z * z * fade(-z / 12));
+}
+export const LEVEL = 1.39;
+export function land(x: number, z: number): number {
+  const r = hypot(x, z);
+  const shore = inland(x, z);
+  const hills = fade((r - FLOOR) / 8) * fade((abs(x) - 3.1) / 3) * (!GATES[1] ? 1 : fade((abs(x * cos(GATES[1].turn) + z * sin(GATES[1].turn)) - 2) / 3));
+  const height = LEVEL + hills * (0.86 + 0.46 * sin(x * 0.59 + z * 0.4) + 0.34 * cos(z * 0.96));
+  const rise = fade(max(abs(x - 10.1) - 2.3, abs(z - 3.4) - 3.36) / 2.6);
+  return (LEVEL + (height - LEVEL) * rise) * fade(shore / 3.8) + min(0, shore * 0.28);
+}
+
+export interface Rock { x: number; z: number; r: number; top: number }
+/** The smaller islands are stepping stones. A miss drops you into shallow water. */
+export const ROCKS: Rock[] = [
+  { x: -7.05, z: 4.38, r: 1.47, top: 0.98 },
+  { x: -10.1, z: 5.3, r: 0.96, top: 1.39 },
+  { x: -12.8, z: 4.4, r: 1.11, top: 1.98 },
+  { x: -15.1, z: 2.7, r: 1.27, top: 2.55 },
+  { x: -16, z: -4.4, r: 1.33, top: 3.81 },
+  { x: -14, z: -6.8, r: 1, top: 4.43 },
+  { x: -11.1, z: -11.3, r: 2.2, top: 5.47 },
+];
+export const LADDER = { x: -11.1, z: -12, start: ROCKS[6].top, rise: 0.37, run: 0.32, steps: 5 };
+export const BRIDGES = [[ROCKS[3], ROCKS[4]], [ROCKS[5], ROCKS[6]]];
+export function bridgeHeight(from: Rock, to: Rock, position: number) {
+  // Start the slope at the lip of each rock so a walker never hits a wall at either end.
+  const length = hypot(to.x - from.x, to.z - from.z);
+  const t = max(0, min(1, (position * length - from.r) / (length - from.r - to.r)));
+  return from.top + (to.top - from.top) * t - 1.45 * t * (1 - t);
+}
+
+export const TERRACES = Array.from({ length: 4 }, (_, n) => ({
+  x: 8.44 + n * 1.24, z: 3.4, half: 3.18 - n * 0.39, top: LEVEL + 0.39 * (n + 1),
+}));
+export const terraceAt = (x: number, z: number) => TERRACES.find((r) => abs(x - r.x) <= 0.62 && abs(z - r.z) < r.half);
+
+export const SEATS = Array.from({ length: 8 }, (_, i) => {
+  const u = i % 4 - 1.5, side = i < 4 ? -1 : 1;
+  return side < 0
+    ? { x: -4.58 - u * 0.22, z: 1.14 - u * 1.11, yaw: 1.77 }
+    : { x: 4.55 + u * 0.65, z: 5.82 - u, yaw: -2.15 };
+});
+export function seatAt(x: number, z: number) {
+  const row = x > 7 && terraceAt(x, z);
+  if (row && x < row.x + 0.12) return { x, z, yaw: -Math.PI / 2 };
+  return SEATS.find((s) => hypot(s.x - x, s.z - z) < 0.55);
+}
+
+/** Everybody draws the same height under a player. Only the jump above it needs a byte. */
+export function ground(x: number, z: number): number {
+  if (x < -5.8) {
+    const { x: centre, z: foot, run, start, rise, steps } = LADDER;
+    const d = foot - z, side = abs(x - centre);
+    if (d >= 0 && d < run * steps && side < 0.74) return start + (1 + Math.floor(d / run)) * rise;
+    if (d >= run * steps && d < run * steps + 1.67 && side < 1.84) return start + steps * rise;
+    for (const rock of ROCKS) if (hypot(x - rock.x, z - rock.z) <= rock.r) return rock.top;
+    for (const [a, b] of BRIDGES) {
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const t = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz);
+      if (t > 0 && t < 1 && hypot(x - a.x - t * dx, z - a.z - t * dz) < 0.89) return bridgeHeight(a, b, t);
+    }
+  }
+  if (x > 7) return terraceAt(x, z)?.top ?? max(-0.2, land(x, z));
+  const seat = z > -2 && z < 9 && seatAt(x, z);
+  return seat ? land(seat.x, seat.z) + 0.45 : max(-0.2, land(x, z));
+}
+
+/** Foot traffic peters out across the field. Two well worn ways lead out of it. */
+export function traffic(x: number, z: number) {
+  const turn = GATES[1]?.turn;
+  const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
+  const casino = turn === undefined ? Infinity : abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
+  const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
+  return fade((2.29 - min(casino, trail, shore + 0.67) + 0.085 * sin(x * 3 + z)) / 1.27);
+}
+
+/** Dust on the worn ways, trampled leaves in grass. Bare feet keep the seats, shallows and climbs clean. */
+export function soil(x: number, z: number) {
+  if (inland(x, z) < 0.6 || ground(x, z) !== land(x, z)) return;
+  return inland(x, z) > 2.6 && traffic(x, z) < 0.35 ? 'grass' : 'path';
+}
 
 /** Where to, at most 1 long, on the place's own axes. */
 export interface Push { x: number; z: number; run: boolean; jump: boolean }
@@ -44,15 +156,36 @@ const BODY = 0.32;
 
 /** Where newcomers stand: side by side, the first in the middle. */
 export function arrival(nth: number): { x: number; z: number; yaw: number } {
-  const aside = Math.ceil(nth / 2) * (nth % 2 ? 1.25 : -1.25);
-  return { x: aside, z: ARRIVE + Math.abs(aside) * 0.25, yaw: Math.PI };
+  const col = nth % 5, aside = Math.ceil(col / 2) * (col % 2 ? 1.03 : -1.03);
+  return { x: aside, z: ARRIVE - Math.floor(nth / 5) * 1.14, yaw: Math.PI };
 }
 
 export function walk(w: Walker, push: Push, dt: number): void {
   // Split slow pictures so a jump keeps its height and nobody steps across a post.
   const steps = Math.max(1, Math.ceil(dt / TICK));
   const input = { mx: push.x, mz: push.z, sprint: push.run, jump: push.jump };
-  for (let i = 0; i < steps; i++) stride(w, input, dt / steps, fence);
+  for (let i = 0; i < steps; i++) {
+    const { x, z } = w, last = ground(x, z);
+    // A push off the wet stepping stones gives a standing leap enough reach.
+    if (w.grounded && input.jump && !w.jumpHeld && input.sprint && x < -5 && z < 6 && z > -8 && Math.hypot(w.vx, w.vz) < 3.65) {
+      w.vx = 3.65 * push.x;
+      w.vz = 3.65 * push.z;
+    }
+    stride(w, input, dt / steps, fence);
+    const above = last + w.y;
+    let floor = ground(w.x, w.z);
+    if (floor > above + (w.grounded ? 0.49 : 0.08)) {
+      if (ground(w.x, z) <= above + 0.08) w.z = z;
+      else if (ground(x, w.z) <= above + 0.08) w.x = x;
+      else { w.x = x; w.z = z; }
+      floor = ground(w.x, w.z);
+    }
+    if (!w.grounded || last - floor > 0.49) {
+      w.y = max(0, above - floor);
+      w.grounded = w.y === 0;
+      if (w.grounded) w.vy = 0;
+    }
+  }
 }
 
 function fence(w: Walker): void {
@@ -76,6 +209,12 @@ function fence(w: Walker): void {
 /** How far the camera may stand behind somebody at x, z, looking along `yaw`, without being inside anything tall. */
 export function clearBehind(x: number, z: number, yaw: number, most: number): number {
   const [bx, bz] = [-Math.sin(yaw), -Math.cos(yaw)];
+  const level = ground(x, z);
+  for (let far = 0.6; far <= most; far += 0.2) {
+    const u = x + bx * far, v = z + bz * far;
+    const shelter = level >= LADDER.start && v < -15 && u < -8.65;
+    if (shelter || ground(u, v) > level + 1.45) { most = Math.max(0.6, far - 0.2); break; }
+  }
   for (const b of BLOCKS) {
     if (!b.tall) continue;
     const dx = b.x - x, dz = b.z - z, ahead = bx * dx + bz * dz;
@@ -92,12 +231,13 @@ export function clearBehind(x: number, z: number, yaw: number, most: number): nu
 export function throughGate(x: number, z: number): Gate | undefined {
   return GATES.find((g) => {
     const far = x * Math.sin(g.turn) - z * Math.cos(g.turn), aside = x * Math.cos(g.turn) + z * Math.sin(g.turn);
-    return far > RADIUS - 1.9 && Math.abs(aside) < 1.7;
+    return far > RADIUS - 2.37 && Math.abs(aside) < 1.7;
   });
 }
 /** Out of it again: before the gate, with the back to it. */
 export function outside(g: Gate, nth: number): { x: number; z: number; yaw: number } {
-  const [x, z] = along(g.turn, RADIUS - 4.4, (Math.ceil(nth / 2) * (nth % 2 ? 1 : -1)) * 0.95);
+  const { x: side, z: row } = arrival(nth);
+  const [x, z] = along(g.turn, RADIUS - 4 + row - ARRIVE, side * 0.87);
   return { x, z, yaw: Math.atan2(-x, -z) };
 }
 // --- What goes over the line ------------------------------------------------------------------------------------
@@ -112,7 +252,8 @@ export function packPlace(w: Walker, room = 0): Uint8Array {
   m.setUint8(0, TAG);
   m.setInt16(1, Math.round(w.x * 1000));
   m.setInt16(3, Math.round(w.z * 1000));
-  m.setUint8(5, Math.min(255, Math.max(0, Math.round(w.y * 100))));
+  // Preserve centimetres for ordinary jumps, spend the remaining codes on longer falls.
+  m.setUint8(5, Math.min(255, Math.max(0, Math.round(w.y <= 1.5 ? w.y * 100 : 150 + (w.y - 1.5) * 20))));
   m.setInt16(6, Math.round(Math.atan2(Math.sin(w.yaw), Math.cos(w.yaw)) * 10000));
   m.setInt8(8, Math.round(w.vx * 12));
   m.setInt8(9, Math.round(w.vz * 12));
@@ -129,7 +270,8 @@ export function readPlace(bytes: Uint8Array): (Walker & { room: number }) | unde
   const room = m.getUint8(11);
   if (room > GATES.length) return undefined;
   const [vx, vz] = [m.getInt8(8) / 12, m.getInt8(9) / 12];
-  return { x, z, y: Math.min(1.5, m.getUint8(5) / 100), vy: 0, yaw: m.getInt16(6) / 10000, vx, vz, speed: Math.min(RUN, Math.hypot(vx, vz)), grounded: m.getUint8(10) === 1, room };
+  const jump = m.getUint8(5);
+  return { x, z, y: jump <= 150 ? jump / 100 : 1.5 + (jump - 150) / 20, vy: 0, yaw: m.getInt16(6) / 10000, vx, vz, speed: Math.min(RUN, Math.hypot(vx, vz)), grounded: m.getUint8(10) === 1, room };
 }
 
 type Point = { x: number; z: number };
@@ -137,13 +279,29 @@ type Point3 = Point & { y: number };
 
 /** A ray from the camera, in plaza coordinates. The stone face above the floor counts as its door. */
 export function destination(from: Point3, ray: Point3): Point | undefined {
-  const floor = ray.y < 0 ? -from.y / ray.y : Infinity;
+  // A tap can land on the raised lawn, stairs or rocks. Stop at the first surface along the ray.
+  const step = 0.12 / hypot(ray.x, ray.y, ray.z);
+  if (!Number.isFinite(step)) return;
+  let floor = Infinity;
+  const above = (t: number) => from.y + ray.y * t > ground(from.x + ray.x * t, from.z + ray.z * t);
+  for (let i = 1; i <= 420; i++) {
+    const t = i * step;
+    if (hypot(from.x + ray.x * t, from.z + ray.z * t) > RADIUS || above(t)) continue;
+    let low = t - step;
+    floor = t;
+    for (let j = 0; j < 6; j++) {
+      const mid = (low + floor) / 2;
+      if (above(mid)) low = mid;
+      else floor = mid;
+    }
+    break;
+  }
   for (const gate of GATES) {
     const [nx, nz] = along(gate.turn, 1);
     const forward = nx * ray.x + nz * ray.z;
     if (forward <= 0) continue;
     const t = (RADIUS - nx * from.x - nz * from.z) / forward;
-    if (t <= 0 || t > floor || from.y + t * ray.y > 8) continue;
+    if (t <= 0 || t > floor || from.y + t * ray.y > LEVEL + 8) continue;
     const side = nz * (from.x + t * ray.x) - nx * (from.z + t * ray.z);
     if (Math.abs(side) <= 3.6) return { x: nx * (RADIUS - 1.5), z: nz * (RADIUS - 1.5) };
   }
