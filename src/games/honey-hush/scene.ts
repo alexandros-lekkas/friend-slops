@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
 import type { Anchors } from '../game';
 import { ball, shape, smooth, solid, tube } from '../../render/kit';
 import { GLOW, SMOOTH } from '../../render/patterns';
@@ -11,7 +11,7 @@ import { BIG, BIG_WORTH, carried, caught, ROUND, type HoneyWorld } from './rules
 export const winter: Mood = {
   ...day, sun: ['#a9c4f5', 1.15], sky: ['#8fa9dc', '#8a5230', 0.62],
   direction: [-0.55, 0.75, 0.75], fog: ['#7f95c2', 0.018], zenith: '#46629c', air: 0.004,
-  exposure: 1.22, lamps: [15, 1.7, 4], bloom: 0.35, glow: 1, saturation: 1.1,
+  exposure: 1.42, lamps: [15, 1.7, 4], bloom: 0.35, glow: 1, saturation: 1.1,
 };
 const { sin, cos, PI, max, min, exp } = Math;
 const BEAR = -7.6;
@@ -22,6 +22,9 @@ let now: HoneyWorld | undefined;
 export function legs(id: number, runner: object): void {
   if (now?.clock && caught(now, id)) Object.assign(runner, { speed: 5.4, grounded: true });
 }
+
+/** Where somebody stands now, for sparks and dust. */
+export const spot = (seat = 0) => now?.players[seat] ?? { x: 0, y: 0, z: 0 };
 
 /** Both arms round whatever they took. A shove is both hands out. */
 export function hands(w: HoneyWorld, id: number, time: number, { arms }: { arms: (side: number, lift: number, spread: number, bend: number) => void }): void {
@@ -108,7 +111,10 @@ export function scene(scene: LitScene, signal: AbortSignal) {
   const flakes = new Float32Array(260 * 3);
   for (let i = 0; i < 260; i++) flakes.set([sin(i * 9.7) * 14, (i * 1.37) % 8, 3.6 + (i * 1.93) % 18], i * 3);
   const fall = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(flakes, 3));
-  const snowfall = [0, 8].map(() => { const p = new Points(fall, new PointsMaterial({ size: 0.03, color: '#eef5fb', transparent: true, opacity: 0.75, depthWrite: false })); scene.add(p); return p; });
+  // Round flakes. A bare point is a square.
+  const round = new DataTexture(new Uint8Array(Array.from({ length: 256 }, (_, i) => [255, 255, 255, 255 * max(0, min(1, 1.6 - Math.hypot(i % 16 - 7.5, Math.floor(i / 16) - 7.5) / 5))]).flat()), 16, 16);
+  round.needsUpdate = true;
+  const snowfall = [0, 8].map(() => { const p = new Points(fall, new PointsMaterial({ map: round, size: 0.05, color: '#eef5fb', transparent: true, opacity: 0.75, depthWrite: false })); scene.add(p); return p; });
   const LAMPS: [number, number, number, string, number][] = [[-3.6, 2.5, -4.6, '#ff9d3a', 26], [3.6, 2.5, -4.6, '#ff9d3a', 26], [0.4, 4.2, -2.6, '#ffc583', 34], [0, 2.6, -11.4, '#ff9a2e', 46]];
   scene.lights.forEach((light, i) => { const [x, y, z, color] = LAMPS[i]; light.position.set(x, y, z); light.color.set(color); });
 
