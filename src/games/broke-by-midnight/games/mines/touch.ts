@@ -46,6 +46,15 @@ function find(): number {
   const tile = tileAt(PLACES[board.s].z - (origin.z + direction.z * far), origin.y + direction.y * far);
   return tile >= 0 && board.can(tile) ? tile : -1;
 }
+export function clearBoard(): void {
+  mouse = false;
+  board.camera = undefined;
+  board.s = board.over = -1;
+  board.ready = -Infinity;
+  board.keyed = board.held = false;
+  board.can = () => true;
+  board.go = () => {};
+}
 /** Before every picture: the camera sways, so what is under a still mouse changes. */
 export function look(camera: THREE.Camera): void {
   board.camera = camera;
