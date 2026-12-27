@@ -131,6 +131,7 @@ Wait for the Release run at that SHA to pass before moving on. A failed step or 
 
 ```sh
 node tools/cutover-check.mjs "$site" --dist dist
+node tools/friends-check.mjs "$site" --gpu --shots "$(mktemp -d)" # two browsers, both gates, public relays
 ```
 
 5. **Only for the separately approved handoff**, freeze releases from the original pipeline and keep a terminal ready for rollback. Use an authenticated Wrangler session authorized for the existing Worker and the same account, with jq installed. Require one active version at 100%. Save that ID independently before the release. Never use a Git SHA as a Worker version ID.
