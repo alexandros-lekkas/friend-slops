@@ -81,7 +81,7 @@ it('a guest sees a friend on the map where that friend stands, whichever way the
   expect(off.length).toBeGreaterThan(300);
   expect(Math.max(...off)).toBeLessThan(0.5);
   expect(Math.max(...hops)).toBeLessThan(0.5);
-}, 60000);
+});
 
 /** Me and one friend, and a killer who stands in the open. */
 function two() {
