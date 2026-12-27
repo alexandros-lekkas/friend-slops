@@ -203,4 +203,16 @@ npm run typecheck
 npx vitest run src/games/hop test/plaza.test.ts test/newgate.test.ts
 ```
 
+To measure the plaza with extra games, run `node tools/plaza-gates.mjs <original-checkout> <output-directory>` on a machine with Chrome and a GPU. Both checkouts need their dependencies installed. The fixture adds copies of Hop in memory and keeps the first two gates. For the old layout, which had only four places, the fixture continues the ring for the 8- and 12-gate runs.
+
+Measured looking east from the middle at 800 × 450 on an RTX 3060 Ti. Each value is the median of 60 frames after 20 warm-up frames. Frame time includes shadows, post-processing and a pixel readback to wait for the GPU.
+
+| Registered games | Ring draw calls | Clearing draw calls | Ring frame (ms) | Clearing frame (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 2 | 55 | 55 | 9.4 | 8.2 |
+| 8 | 63 | 60 | 8.8 | 8.6 |
+| 12 | 69 | 60 | 8.4 | 7.6 |
+
+Timing varies with machine load and gate models. The two-game runs draw the same geometry.
+
 Then play it in two windows: reload one in the middle of a round, let the host leave, press Again, go back to the plaza. Look at it on a phone too.

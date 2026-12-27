@@ -23,7 +23,7 @@ export function gatePlace(index: number): Pick<Gate, 'turn' | 'clearing'> {
   return { turn: index % 2 ? Math.PI : 0, clearing: 24 + 12 * Math.floor((index - 2) / 2) };
 }
 
-const GAMES: Omit<Gate, 'turn'>[] = [
+const GAMES: Omit<Gate, 'turn' | 'clearing'>[] = [
   { game: 'hungry-totem', name: 'Totem', color: '#e0762a' },
   { game: 'broke-by-midnight', name: 'Casino', color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
   // Append yours here. Room numbers follow this order, so never reorder.

@@ -28,7 +28,7 @@ export function gatePoint(g: Gate, far: number, aside = 0): [number, number] {
 function laneDistance(x: number, z: number) {
   return Math.hypot(x - Math.max(9, Math.min(laneEnd, x)), z - LANE_Z);
 }
-function inside(x: number, z: number, margin = 0) {
+export function inside(x: number, z: number, margin = 0) {
   return Math.hypot(x, z) <= RADIUS + margin || !!laneEnd && laneDistance(x, z) <= 10 + margin;
 }
 
@@ -36,7 +36,10 @@ function inside(x: number, z: number, margin = 0) {
 export const PAD = 2.3;
 export const padOf = (g: Gate): [x: number, z: number] => gatePoint(g, RADIUS - 3.6);
 /** So near that its game may come and get ready. Nobody on the straight way to another gate comes that near. */
-export const near = (g: Gate, x: number, z: number): boolean => { const [px, pz] = padOf(g); return Math.hypot(x - px, z - pz) < 12; };
+export function near(g: Gate, x: number, z: number): boolean {
+  const [px, pz] = padOf(g);
+  return Math.hypot(x - px, z - pz) < (g.clearing ? 4.5 : 12);
+}
 export const onPad = (g: Gate, x: number, z: number): boolean => { const [px, pz] = padOf(g); return Math.hypot(x - px, z - pz) < PAD; };
 
 /** What nobody walks through. `tall`: the camera does not go in either. */
@@ -56,6 +59,8 @@ export const TREES = [
   [-6.65, -15.1, 0.79], [-7.13, -14.2, 0.69], [8.44, -19.75, 0.82], [6.85, -14.2, 0.84],
   [6.06, -13.7, 0.74], [17.12, -4.43, 0.79], [14.2, 9.91, 0.71],
 ].filter((tree) => !cleared(tree));
+// A tree between neighbouring openings frames each doorway without blocking its path.
+export const trailTrees = GATES.filter(g => g.clearing).map(g => gatePoint(g, RADIUS - 0.7, 5.7));
 export const FALLS: [number, number] = [-11.85, -5.57];
 export const HULL = [-7.6, 13.92];
 export const BLOCKS: Block[] = [
@@ -63,6 +68,7 @@ export const BLOCKS: Block[] = [
   at([-2.94, 11.82], 0.44),
   at([-11.1, -17.12], 1.74, true),
   at([0, -21.6], 4.25, true),
+  ...trailTrees.map(p => at(p, 0.35, true)),
   ...TORCHES.map(([x, z]) => at([x, z], 0.24)),
   ...TREES.map(([x, z, r]) => at([x, z], r < 0.87 ? (z < -12 ? 0.43 : 0.29) : r * 0.88, true)),
   ...[-1, 0, 1].map((s) => at([HULL[0] + s, HULL[1] - s * 0.37], 0.78)),
@@ -101,7 +107,11 @@ export function land(x: number, z: number): number {
   for (const [s, c] of paths) hills *= fade((abs(x * c + z * s) - 2) / 3);
   if (laneEnd) hills *= 1 - fade((x - 3) / 4) * (1 - fade((abs(z - LANE_Z) - 2) / 2));
   if (laneEnd && x > 15) hills *= 1 - fade((x - 15) / 4);
-  const height = LEVEL + hills * (0.86 + 0.46 * sin(x * 0.59 + z * 0.4) + 0.34 * cos(z * 0.96));
+  // A low wooded bank closes the view just past the last playable clearing.
+  const bank = laneEnd && x > laneEnd + 8
+    ? 3.7 * fade((x - laneEnd - 8) / 7) * fade((laneEnd + 24 - x) / 9) * fade((18 - abs(z - LANE_Z)) / 7)
+    : 0;
+  const height = LEVEL + bank + hills * (0.86 + 0.46 * sin(x * 0.59 + z * 0.4) + 0.34 * cos(z * 0.96));
   const rise = fade(max(abs(x - 10.1) - 2.3, abs(z - 3.4) - 3.36) / 2.6);
   return (LEVEL + (height - LEVEL) * rise) * fade(shore / 3.8) + min(0, shore * 0.28);
 }
@@ -315,7 +325,7 @@ export function packPlace(w: Walker, room = 0): Uint8Array {
   m.setUint8(11, room);
   return new Uint8Array(m.buffer);
 }
-/** Whatever a stranger sends, the place stays round. */
+/** Reject positions beyond the plaza and its registered clearings. */
 export function readPlace(bytes: Uint8Array): (Walker & { room: number }) | undefined {
   if (!isPlace(bytes)) return undefined;
   const m = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);

@@ -192,6 +192,24 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
       add('fern', x - 0.27, z, 1.09, land(x, z) + 0.44);
     }
   }
+  for (const gate of GATES) if (gate.clearing) {
+    for (const side of [-1, 1]) {
+      const [x, z] = gatePoint(gate, 15.4, side * 3.85);
+      bed(x, z, 0.93 + 0.24 * rand(x + z));
+      for (let i = 0; i < 4; i++) {
+        const [u, v] = gatePoint(gate, 13.5 + rand(i + x), side * (3.1 + i * 0.7));
+        add('blossom', u, v, 0.51 + 0.24 * rand(i + v));
+      }
+    }
+  }
+  for (let x = 30; x < laneEnd; x += 12) for (const side of [-1, 1]) {
+    const z = LANE_Z + side * (3.4 + rand(x));
+    bed(x, z, 1.55);
+    bed(x + 1.7 * side, z + 1.4 * side, 1.04);
+  }
+  if (laneEnd) for (let i = -3; i <= 3; i++) {
+    bed(laneEnd + 10 + 2 * cos(i), LANE_Z + i * 2.1, 1.65);
+  }
   // Roots and scree have spread down from the ledges to the water.
   for (const side of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
@@ -325,6 +343,6 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
   }
   return { show, press(x: number, z: number, weight: number) {
     const i = cell(x, z);
-    pressed[i] = max(weight, pressed[i]);
+    if (Math.abs(x) < 25.6 && Math.abs(z) < 25.6) pressed[i] = max(weight, pressed[i]);
   } };
 }

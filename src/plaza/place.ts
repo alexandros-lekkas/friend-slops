@@ -61,7 +61,7 @@ export async function build(prepare: (group: THREE.Group) => void) {
   const torches = new THREE.InstancedMesh(shapeOf('torch', false), daylight, TORCHES.length);
   torches.receiveShadow = true;
   root.add(island(), lagoon(), falls(), spray(), torches, totem.root, top.root);
-  if (laneEnd) root.add(island(laneEnd + 15 - 29));
+  if (laneEnd) root.add(island(laneEnd + 25 - 29));
   await breathe();
   root.add(lintel());
   prepare(root);
@@ -69,15 +69,23 @@ export async function build(prepare: (group: THREE.Group) => void) {
     root.add(await make());
     await breathe();
   }
-  const trailModels: THREE.Object3D[] = [];
+  const trail: { x: number; z: number; plant(): Promise<THREE.Object3D>; model?: THREE.Object3D; retry: number }[] = [];
   for (const gate of GATES) if (gate.model) {
-    const model = (await gate.model()).default();
     const [x, z] = gatePoint(gate, RADIUS - 1.94);
-    model.position.set(x, ground(x, z), z);
-    model.rotation.y = -gate.turn;
-    root.add(model);
-    if (gate.clearing) trailModels.push(model);
-    await breathe();
+    const load = gate.model;
+    async function plant() {
+      const model = (await load()).default();
+      model.position.set(x, ground(x, z), z);
+      model.rotation.y = -gate.turn;
+      root.add(model);
+      return model;
+    }
+    if (gate.clearing) {
+      trail.push({ x, z, plant, retry: 0 });
+    } else {
+      await plant();
+      await breathe();
+    }
   }
   const flowers: Playground['flowers'] = [];
   const { show, press } = await grove(root, flowers);
@@ -110,10 +118,21 @@ export async function build(prepare: (group: THREE.Group) => void) {
   const scenery: THREE.Object3D[] = [];
   root.traverse(o => { if (o.castShadow) scenery.push(o); });
   const eye = new THREE.Vector3();
-  return { root, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number) {
+  return { root, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number, title: boolean) {
     for (const o of scenery) o.castShadow = party < 4;
     root.worldToLocal(eye.copy(camera.position));
-    for (const model of trailModels) model.visible = model.position.distanceToSquared(eye) < 34 ** 2;
+    for (const gate of trail) {
+      const near = !title && (gate.x - eye.x) ** 2 + (gate.z - eye.z) ** 2 < 34 ** 2;
+      if (gate.model) gate.model.visible = near;
+      else if (near && performance.now() >= gate.retry) {
+        gate.retry = Infinity;
+        void gate.plant().then(model => {
+          gate.model = model;
+          model.visible = false;
+          model.traverse(o => { if (o.castShadow) scenery.push(o); });
+        }).catch(() => { gate.retry = performance.now() + 5000; });
+      }
+    }
     show(camera, party);
     top.move(time, jump);
     boat.position.y = Math.sin(time * 1.5) * 0.048;

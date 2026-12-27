@@ -9,7 +9,7 @@ vi.mock('../src/games/load', async (real) => {
   return { gatePlace, GATES: Array.from({ length: 18 }, (_, i) => GATES[i] ?? { ...hop, game: 'hop' + i, ...gatePlace(i) }) };
 });
 import { GATES } from '../src/games/load';
-import { BLOCKS, LEVEL, TREES, gatePoint, way, towards, clearBehind, land, onPad, outside, readPlace, packPlace, throughGate, traffic, walk } from '../src/plaza/layout';
+import { BLOCKS, LANE_Z, LEVEL, TREES, near, padOf, gatePoint, way, towards, clearBehind, land, onPad, outside, readPlace, packPlace, throughGate, traffic, walk } from '../src/plaza/layout';
 import { walker } from '../src/sim/stride';
 
 it.each(GATES)('the ground, the path and the door are clear at $game', (gate) => {
@@ -36,6 +36,14 @@ it.each(GATES)('the ground, the path and the door are clear at $game', (gate) =>
     expect(traffic(...gatePoint(gate, 14))).toBeGreaterThan(0.5);
   }
   expect(readPlace(packPlace(w, GATES.indexOf(gate) + 1))?.room).toBe(GATES.indexOf(gate) + 1);
+});
+
+it('loads clearing games at their pads and leaves them asleep on the main path', () => {
+  for (const gate of GATES) {
+    if (!gate.clearing) continue;
+    expect(near(gate, gate.clearing, LANE_Z)).toBe(false);
+    expect(near(gate, ...padOf(gate))).toBe(true);
+  }
 });
 
 it('takes trees away only for a gate that is there', async () => {
