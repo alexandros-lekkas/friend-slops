@@ -8,7 +8,7 @@
 #show .words[hidden] { display: none; }
 #show .who { display: flex; align-items: center; gap: 4px; }
 #show .sign { height: 40px; }
-#show .tab { height: 34px; margin: 0; padding: 0 16px 1px; font-size: 22px; }
+#show .tab { height: 34px; margin: 0; padding: 0 16px 1px; font-size: calc((22px) * var(--text-scale, 1)); }
 #show h3 { margin: 0; font: 400 clamp(38px, min(11vh, 6.6vw), 104px) / 0.98 var(--ui-hand); text-shadow: var(--ui-cutout); text-wrap: balance; }
 #show p { margin: 0.2em 0 0; font: 500 clamp(18px, 3.3vh, 30px) / 1.2 Cabin, system-ui, sans-serif; text-shadow: var(--ui-cutout); }
 #show h3 .traitor { color: #d7b6ff; }
@@ -36,8 +36,8 @@
   #show .pips { top: auto; right: max(86px, calc(env(safe-area-inset-right) + 72px)); bottom: calc(max(1.8vh, env(safe-area-inset-bottom)) + 26px); justify-content: center; }
   #show .words, #show.both .words { left: 20px; right: 20px; bottom: calc(max(1.8vh, env(safe-area-inset-bottom)) + 78px); align-items: center; text-align: center; }
   #show .cheer { bottom: 30%; width: 60px; height: 60px; }
-  #show h3 { font-size: clamp(36px, min(7vh, 12.5vw), 84px); }
-  #show p { font-size: clamp(17px, 2.5vh, 26px); }
+  #show h3 { font-size: calc((clamp(36px, min(7vh, 12.5vw), 84px)) * var(--text-scale, 1)); }
+  #show p { font-size: calc((clamp(17px, 2.5vh, 26px)) * var(--text-scale, 1)); }
 }
 @media (prefers-reduced-motion: no-preference) {
   #show::after { transition: opacity 0.5s; }
@@ -54,9 +54,9 @@ body.showing :is(#end, #hud, #menu, #card, #gear) { visibility: hidden; }
 #show .who { max-width: 100%; }
 #show .sign { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 40px; }
 #show .tab { flex: none; }
-#show h3.long { font-size: clamp(26px, min(9vh, 5vw), 80px); }
+#show h3.long { font-size: calc((clamp(26px, min(9vh, 5vw), 80px)) * var(--text-scale, 1)); }
 @media (orientation: portrait) {
-  #show h3.long { font-size: clamp(23px, 7.6vw, 48px); }
+  #show h3.long { font-size: calc((clamp(23px, 7.6vw, 48px)) * var(--text-scale, 1)); }
   #show .next { width: 56px; height: 56px; }
   #show .words, #show.both .words { bottom: max(102px, calc(env(safe-area-inset-bottom) + 82px)); }
 }

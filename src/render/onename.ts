@@ -41,6 +41,12 @@ export function oneName(names: NameBox[], gone: Set<number>): void {
   for (const id of gone) if (!names.some((n) => n.id === id)) gone.delete(id);
 }
 
+/** A name that would lie on one of these, such as the line at the top, hangs right below it. */
+export function below(front: Omit<NameBox, 'id' | 'far'>[], a: NameBox): NameBox {
+  for (const b of front) if (a.w + b.w > Math.abs(a.x - b.x) && a.h + b.h > Math.abs(a.y - b.y)) a = { ...a, y: b.y + b.h + a.h + 3 };
+  return a;
+}
+
 /** Rows a name may rise above its head, on the plaza, before it goes. */
 const ROWS = 2;
 /** The nearest keeps its place. Whoever would lie on a name or on something of `front` (buttons, news, what Slop says) rises over it, and goes only when no row is free. `rows` holds where each one hangs, from one picture to the next. */

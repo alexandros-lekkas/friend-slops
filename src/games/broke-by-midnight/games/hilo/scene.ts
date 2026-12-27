@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { Kit, Screen } from '../../party/kit';
 import { HILO, PLACES } from '../../sim/room';
 import type { World } from '../../sim/world';
-import type { Scene, Tables } from '../../render/tables';
-import { feltCamera } from '../../render/framing';
+import { CHIP, type Scene, type Tables } from '../../render/tables';
+import { DEALER2 } from '../../render/people';
 import { BODY, BRASS, TOP, panels, rail, shoe, sunburst } from '../../render/furniture';
 import { moved, rounded, sweep, type Outline } from '../../render/joinery';
 import { INK, cloth } from '../../render/prints';
@@ -15,24 +15,6 @@ import { HILO_FLIP, hiLoPay } from './rules';
 
 const Z = HILO.z - 0.4;
 const NIGHT = '#241a33', WINE = '#741d31';
-
-/** An open fan of folded brass, standing on its flat side. Every leaf ends in a round tip. */
-function fan(r: number, leaves = 9): THREE.BufferGeometry {
-  const pos: number[] = [], step = Math.PI / leaves;
-  const at = (a: number, far: number, z: number) => [-Math.cos(a) * far, Math.sin(a) * far, z];
-  for (let i = 0; i < leaves; i++) {
-    const a = i * step, b = a + step, m = a + step / 2, hub = r * 0.16;
-    const low = at(a, hub, 0), mid = at(m, hub, 0.012), high = at(b, hub, 0), left = at(a, r * 0.9, 0), tip = at(m, r, 0.03), right = at(b, r * 0.9, 0), l = at(a + step * 0.2, r * 0.97, 0.012), q = at(b - step * 0.2, r * 0.97, 0.012);
-    const front = [low, mid, tip, low, tip, l, low, l, left, mid, high, tip, high, q, tip, high, right, q, [0, 0, 0.012], high, low];
-    // The back has the same folds.
-    for (const t of front) pos.push(...t);
-    for (const t of front.reverse()) pos.push(t[0], t[1], t[2] - 0.008);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
-}
 
 /** A thick brass-edged card that shows whatever it is told to, with the other colour underneath. */
 class Slab {
@@ -91,10 +73,10 @@ export function scene(tables: Tables, ids: number[]): Scene {
   k.add('wood', BODY, sweep(box(0.14, 0.26), [[-0.03, 0.1], [0, 0.51]]));
   panels(k, box(0.14, 0.26), 0.16, 0.455, (y) => -0.03 * (0.51 - y) / 0.41);
   k.add('metal', BRASS, sweep(box(0.14, 0.24), [[0, 0], [0, 0.075], [-0.02, 0.1], [-0.12, 0.105]]));
-  // Card stand at the dealer's end.
-  k.box('metal', BRASS, 0.56, 0.05, 0.15, { y: TOP + 0.022, z: -0.76 }, 0.02);
-  k.add('metal', BRASS, fan(0.38), { y: TOP + 0.045, z: -0.8, rx: -0.2 });
-  tables.fixed.push([52, HILO.x, TOP + 0.19, Z - 0.785, 0, Math.PI / 2 - 0.2]);
+  // The dealer's chips, in a sunk tray before their hands.
+  k.box('wood', 0x24110f, 0.86, 0.012, 0.17, { y: TOP + 0.002, z: -0.7 }, 0);
+  for (const s of [-1, 1]) k.box('metal', BRASS, 0.9, 0.022, 0.016, { y: TOP + 0.007, z: -0.7 + s * 0.09 }, 0.005);
+  for (let i = 0; i < 6; i++) for (let n = 0; n < 4; n++) tables.rack.push([HILO.x - 0.345 + i * 0.138, TOP + 0.017 + n * 0.019, Z - 0.7, CHIP[[1, 2, 4, 3, 0, 5][i]]]);
   tables.tumbler(HILO.x - 1.36, TOP, Z - 0.6);
   tables.loose(HILO.x - 1.12, TOP, Z - 0.66, [2, 5, 2, 0]);
   shoe(tables, HILO.x + 1.3, Z - 0.58, -0.35);
@@ -137,16 +119,13 @@ export function scene(tables: Tables, ids: number[]): Scene {
     return t?.phase === 'deal' ? 1 : t?.phase === 'done' ? 1 - ease(0.5, 1.2, since) : 0;
   };
   return {
-    camera(shot) {
-      const near = close() * closer(), { box, eye } = shot;
-      feltCamera({ ...shot, box: (_x, y, _z, w, h, d) => box(HILO.x + 0.04 * near, y, Z - 0.02 * near, w * (shot.portrait ? 0.9 - near * 0.18 : 1 - near * 0.28), h, d * (1 - near * 0.2)) });
-      if (shot.portrait) {
-        eye.x = HILO.x;
-        eye.y = 3.45;
-        eye.z = Z + 0.63;
-        shot.target.set(HILO.x, TOP, Z);
-      }
-      eye.y -= near * 0.2; eye.z -= near * 0.34;
+    staff: [DEALER2, HILO.x, Z - 1.42, 0, 0],
+    camera({ eye, target, portrait }) {
+      // From the stool, across the two cards to the dealer. The rows of chips stay clear of the buttons.
+      const near = close() * closer(), aside = !portrait && innerHeight <= 520 ? 0.42 : 0; // Beside the buttons.
+      eye.set(HILO.x + aside + (eye.x - HILO.x) * (portrait ? 0 : 0.25), (portrait ? 2.02 : 1.9) + near * 0.1, Z + (portrait ? 2.2 : 1.56) - near * 0.2);
+      target.set(HILO.x + aside, TOP - (portrait ? 0.08 : 0.03) + near * 0.17, Z);
+      return { lens: (portrait ? 92 : 60) - near * 9, glance: 0.16 };
     },
     frame(w) {
       world = w;

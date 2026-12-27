@@ -5,7 +5,7 @@ on:
     inputs:
       place:
         type: choice
-        options: [totem, staging, casino]
+        options: [totem, staging, casino, racing]
         required: true
       version:
         type: string
@@ -54,9 +54,11 @@ jobs:
         if: inputs.version == ''
         run: |
           case "$PLACE" in totem) host=hungry-totem;; staging) host=staging-hungry-totem;; casino) host=broke-by-midnight;; esac
+          from=https://${host:-}.aflekkas.com to_be=https://friend-slops.aflekkas.com/?a=1
+          if [[ "$PLACE" == racing ]]; then from=https://athensracing.com to_be=https://friend-slops.aflekkas.com/athens-racing/?a=1; fi
           for i in $(seq 20); do
-            to=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://$host.aflekkas.com/?a=1")
-            echo "$to"; [[ "$to" == "302 https://friend-slops.aflekkas.com/?a=1" ]] && break; sleep 5
+            to=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$from/?a=1")
+            echo "$to"; [[ "$to" == "302 $to_be" ]] && break; sleep 5
           done
-          [[ "$to" == "302 https://friend-slops.aflekkas.com/?a=1" ]]
+          [[ "$to" == "302 $to_be" ]]
           if [[ "$PLACE" == totem ]]; then curl -sf https://hungry-totem.aflekkas.com/carry/ | grep -q '/assets/carry-'; fi

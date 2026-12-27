@@ -3,7 +3,7 @@ import './settings.css';
 import { nudge } from './padmenu';
 import { busy } from './net/newpage';
 import { LEVEL, PHONE, quality, type Choice } from './render/quality';
-import { DEEDS, RANGE, SECOND, capOf, choose, follow, hush, moveKey, reset, settings, silent, swaying, usable, type Deed } from './settings';
+import { DEEDS, RANGE, SECOND, keyCapOf, choose, follow, hush, moveKey, reset, settings, silent, lessMotion, reducedMotion, swaying, usable, type Deed } from './settings';
 import { beside, deeper, icon, range } from './ui';
 import type { Whole } from './whole';
 import raft from './ui/raft.webp';
@@ -33,9 +33,11 @@ export class SettingsBoard {
   private wood?: HTMLImageElement[];
 
   constructor(private touch: boolean, whole: Whole) {
+    this.box.setAttribute('role', 'dialog');
+    this.box.ariaLabel = 'Settings';
     // A single group fits even when the phone is held sideways.
     const tabs = make('div', 'categories');
-    const [sees, hears, display] = ['Camera', 'Audio', 'Display'].map((name, index) => {
+    const [sees, hears, display, eases] = ['Camera', 'Audio', 'Display', 'Comfort'].map((name, index) => {
       const group = make('div', 'category');
       group.id = 'options-' + name;
       const button = make('button', '', name);
@@ -54,18 +56,26 @@ export class SettingsBoard {
       tabs.append(button);
       return group;
     });
-    this.main.append(tabs, sees, hears, display);
+    this.main.append(tabs, sees, hears, display, eases);
     sees.append(
       this.slider(touch ? 'finger' : 'look', 'Look speed'),
       this.toggle('Invert up and down', () => settings.flip, (on) => choose('flip', on)),
       this.pick('View', [['no', 'Third person'], ['yes', 'First person']], () => (settings.first ? 'yes' : 'no'), (v) => choose('first', v === 'yes')),
       this.slider('fov', 'Field of view'),
-      this.toggle('Camera shake', swaying, (on) => choose('sway', on)),
     );
     display.append(
       this.slider('light', 'Brightness'),
       ...(PHONE || LEVEL !== 'high' ? [] : [this.toggle('Reactions', () => settings.faces, (on) => choose('faces', on))]),
       this.steady(),
+    );
+    const shake = this.toggle('Camera shake', swaying, (on) => choose('sway', on));
+    // Less motion has no shake at all.
+    this.rows.push(() => { for (const input of shake.querySelectorAll('input')) input.disabled = reducedMotion(); });
+    eases.append(
+      this.toggle('Less motion', reducedMotion, lessMotion),
+      shake,
+      this.toggle('Large text', () => settings.text > 1, (on) => choose('text', on ? 1.3 : 1)),
+      this.toggle('Sound signs', () => settings.captions, (on) => choose('captions', on)),
     );
     // In a game this is a button of its own.
     const all = this.toggle('All sound', () => !silent(), (on) => hush(!on));
@@ -213,7 +223,7 @@ export class SettingsBoard {
   private talk(): HTMLElement {
     const row = this.pick('Mic', [['open', 'Always on'], ['push', '']], () => (settings.push ? 'push' : 'open'), (v) => choose('push', v === 'push'));
     const push = row.querySelectorAll('.picks span')[1];
-    this.rows.push(() => (push.innerHTML = this.touch ? 'Hold to talk' : `Hold <kbd class="key small">${capOf('KeyT', icon)}</kbd> to talk`));
+    this.rows.push(() => (push.innerHTML = this.touch ? 'Hold to talk' : `Hold <kbd class="key small">${keyCapOf('KeyT', icon)}</kbd> to talk`));
     return row;
   }
 
@@ -262,7 +272,7 @@ export class SettingsBoard {
       b.dataset.deed = d;
       b.onclick = () => { if (this.asks !== d) this.ask(d); };
       this.rows.push(() => {
-        b.lastElementChild!.innerHTML = this.asks === d ? '?' : capOf(d, icon);
+        b.lastElementChild!.innerHTML = this.asks === d ? '?' : keyCapOf(d, icon);
         b.classList.toggle('asks', this.asks === d);
       });
       return b;

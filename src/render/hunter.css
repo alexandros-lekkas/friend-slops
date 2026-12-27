@@ -35,7 +35,7 @@
 @keyframes prowl-torn { 0% { transform: scale(2) rotate(-18deg); filter: brightness(2); } }
 /* His ear: crossed out while he moves, a ring that fills once he stands. */
 #prowl > .tell { position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); }
-#prowl .tell > div { display: flex; align-items: center; gap: 10px; color: #f3ecdc; font: 400 26px/1 var(--ui-cut, inherit); text-shadow: 0 2px 6px #000; animation: prowl-in 0.25s ease-out; }
+#prowl .tell > div { display: flex; align-items: center; gap: 10px; color: #f3ecdc; font: 400 calc(26px * var(--text-scale, 1))/1 var(--ui-cut, inherit); text-shadow: 0 2px 6px #000; animation: prowl-in 0.25s ease-out; }
 #prowl .tell :is(svg, img) { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 2px 4px #0009); }
 #prowl .tell :is(b, i, u, .person) { display: block; width: 48px; height: 48px; text-decoration: none; }
 #prowl .tell .person { border-radius: 50%; background-size: cover; }
@@ -44,7 +44,7 @@
 @keyframes prowl-tap { 50% { transform: scale(0.86); } }
 @media (prefers-reduced-motion: reduce) { #prowl .up, #prowl .tell * { animation: none !important; } }
 @media (max-width: 700px), (max-height: 500px) {
-  #prowl .tell > div, #prowl > .hush { font-size: 20px; }
+  #prowl .tell > div, #prowl > .hush { font-size: calc((20px) * var(--text-scale, 1)); }
   #prowl .tell :is(b, i, .person) { width: 36px; height: 36px; }
 }
 
@@ -79,10 +79,10 @@
 @media (orientation: portrait) { .fingers #prowl > .tell, .fingers #prowl > .tell:has(.cross) { bottom: calc(max(34px, env(safe-area-inset-bottom) + 14px) + 200px); } }
 @media (orientation: portrait) and (min-width: 700px) and (min-height: 700px) { .fingers #prowl > .tell, .fingers #prowl > .tell:has(.cross) { bottom: calc(max(60px, env(safe-area-inset-bottom)) + 280px); } }
 /* Short of room between the thumbs: the ring and the words say it without the face. */
-@media (orientation: landscape) and (max-width: 740px) { .fingers #prowl .tell .cross { font-size: 16px; } .fingers #prowl .tell .cross > :first-child { display: none; } }
+@media (orientation: landscape) and (max-width: 740px) { .fingers #prowl .tell .cross { font-size: calc((16px) * var(--text-scale, 1)); } .fingers #prowl .tell .cross > :first-child { display: none; } }
 @keyframes prowl-cross { 0%, 62%, 100% { transform: none; } 68%, 80% { transform: rotate(-7deg); } 74%, 86% { transform: rotate(7deg); } }
 /* Phones: upright above the trick button, on its side between the thumbs and not where he aims. */
-#prowl > .hush { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); white-space: nowrap; color: #dbe6f5; font: 400 26px/1 var(--ui-cut, inherit); text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity 0.6s; }
+#prowl > .hush { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); white-space: nowrap; color: #dbe6f5; font: 400 calc(26px * var(--text-scale, 1))/1 var(--ui-cut, inherit); text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity 0.6s; }
 #prowl > .hush[data-word='true'] { opacity: 0.85; }
 @media (orientation: portrait) and (max-width: 500px) { .fingers #prowl > .hush { bottom: calc(max(34px, env(safe-area-inset-bottom) + 14px) + 190px); } }
 @media (orientation: landscape) and (max-height: 460px) { .fingers #prowl > .hush { bottom: max(26px, env(safe-area-inset-bottom) + 14px); } }

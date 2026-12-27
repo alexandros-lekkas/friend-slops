@@ -26,7 +26,8 @@ export interface Library {
   outside(): void;
   finish(winnerRow?: number): void;
   leave(): void;
-  invite(): void;
+  /** Says in a word what became of it: a link to send, or the code to tell. */
+  invite(): void | Promise<string>;
   settings(): void;
   tuning(): boolean;
   mic(): void;
@@ -46,11 +47,15 @@ export interface Visit {
   prepareRound?(): Promise<void>;
   /** Escape and Android Back leave the frontmost screen. */
   back(): void;
+  /** In a round, on your feet and with no board open. */
+  readonly walks?: boolean;
   gamepad?(pad: Gamepad | undefined, now: number, dt: number): void;
   emote?(row: number, emote: number): void;
   readonly match?: Pick<Match<PartyWorld, never, never>, 'members' | 'seatOf' | 'save' | 'seated' | 'game' | 'number'>;
   readonly current?: { readonly finished: boolean };
   receive(room: Lobby, peer: string, message: unknown): void;
+  /** Something small and often from a friend, straight from their browser (Lobby.cast). */
+  heard?(peer: string, bytes: Uint8Array): void;
   /** The round goes on in this browser. See Match.takeOver. */
   goOn?(room: Lobby, kept: Partial<Kept>, alone?: boolean): void;
   end(): void;
@@ -69,7 +74,7 @@ export abstract class Round<W extends PartyWorld, A, E> {
   match?: Match<W, A, E>;
   current?: Session<W, A, E>;
 
-  constructor(protected app: Library, private rules: Rules<W, A, E>, private players: [number, number] = [1, 8]) {}
+  constructor(protected app: Library, private rules: Rules<W, A, E>, private players: [number, number] = [1, 8], private countdown = false) {}
 
   abstract session(next: Session<W, A, E>): void;
   protected abstract stopped(): void;
@@ -92,7 +97,7 @@ export abstract class Round<W extends PartyWorld, A, E> {
       this.current = this.match = undefined;
       this.stopped();
       if (!again) this.app.finish(winner !== undefined && winner >= 0 ? winner : undefined);
-    }, this.app.id, this.players, () => !!this.app.nextGame?.reading());
+    }, this.app.id, this.players, this.countdown, () => !!this.app.nextGame?.reading());
   }
 
   private enough(room: Lobby): boolean {

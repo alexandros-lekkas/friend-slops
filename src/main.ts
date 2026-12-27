@@ -61,8 +61,9 @@ import { Naming } from './naming';
 import { HouseBoard } from './house';
 import { islandFor, keptRules, seatsFor } from './rules';
 import { NextGame } from './plaza/next-game';
-import { padMenu } from './padmenu';
-import { follow, hush, settings, silent } from './settings';
+import { padCovered, padMenu } from './padmenu';
+import { onPad } from './gamepad';
+import { follow, hush, settings, signsChanged, silent } from './settings';
 import { SettingsBoard } from './settings-board';
 import type { Bargain } from './render/weight';
 import { otherLook } from './twins';
@@ -467,6 +468,7 @@ let asked = 0;
 let raising = false;
 /** Builds an island a few milliseconds at a time, so that the page never stands still. The match that follows finds it ready. */
 async function raiseIsland(isle: number, size: number): Promise<void> {
+  keepGame('hungry-totem');
   let from = performance.now();
   return prepareIsland(isle, size, async () => {
     // Behind the loading picture only a rope burns, and the island may take longer turns.
@@ -737,7 +739,8 @@ function picture(now: number): void {
   const holding = nextGame.holding;
   for (const button of nextGameBlocked) button.disabled = holding;
   const inside = gates.frame(dt, now / 1000);
-  emotes.visit(inside);
+  // A game in which nobody waves needs no button for it.
+  emotes.visit(inside && !!gates.active?.emote);
   if (inside) return;
   controls.fingers?.among(!!lobby);
   const time = now / 1000;
@@ -915,7 +918,7 @@ function signs(): void {
       const far = (gate: Gate) => { const [x, z] = padOf(gate); return Math.hypot(x - walking.x, z - walking.z); };
       const near = GATES.reduce((a, b) => (far(b) < far(a) ? b : a));
       const approaching = far(near) < 8 ? near : undefined;
-      if (approaching && approaching.game in doors && !doors[approaching.game as GameName].here()) void approach(approaching.game as GameName);
+      if (approaching && !here(approaching.game)) void approach(approaching.game as GameName);
       if (approaching?.game !== 'hungry-totem') {
         const wait = $('wait');
         if (gates.called) wait.textContent ||= gateWait;
@@ -1086,6 +1089,7 @@ function tellList(): void {
   $('listed').querySelector('span')!.textContent = listed ? 'Public' : 'Code only';
   const { name, look } = member();
   const room = mine && listed && !lobby!.shut ? { code: lobby!.code, host: name, look, people: Math.max(1, lobby!.who.length), most: MAX_PLAYERS, playing: gatePlaying() || raising || loading || (playing && !finished) } : undefined;
+  if (room) lobby!.strangers = true;
   if (mine) sessionStorage.setItem('listed', listed ? lobby!.code : '');
   const says = room ? JSON.stringify(room) : '';
   if (says === shown) return;
@@ -1228,6 +1232,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     gateOver: () => !!gates.active?.current?.finished,
     gate: (peer, data) => gates.receive(peer, data),
     nextGame: (peer, data) => nextGame.receive(peer, data),
+    gateCast: (peer, bytes) => gates.active?.heard?.(peer, bytes),
     place: (peer, bytes) => stage.plaza?.heard(peer, bytes),
     emote(who, seat, emote) {
       if (gates.active?.emote) return gates.active.emote(who, emote);
@@ -1505,16 +1510,18 @@ const totem: GateGame<Session> = {
   end: finish,
 };
 /** Coming near a gate brings its game. Only crossing the threshold or joining a round opens it. */
-const doors: Record<GameName, { come(): Promise<unknown>; here(): boolean }> = {
-  'hungry-totem': { come: () => { if (lobby?.hosting) void engine().catch(() => undefined); return hungry(); }, here: () => stage.camped },
-  'broke-by-midnight': { come: () => bring('broke-by-midnight'), here: () => false },
+const come = (game: GameName): Promise<unknown> => {
+  if (game !== 'hungry-totem') return bring(game);
+  if (lobby?.hosting) void engine().catch(() => undefined);
+  return hungry();
 };
+const here = (game: string) => game === 'hungry-totem' && stage.camped;
 let retryGate = 0;
 function approach(game: GameName): Promise<unknown> {
   if (performance.now() < retryGate) return Promise.resolve();
-  return doors[game].come().catch(() => {
+  return come(game).catch(() => {
     retryGate = performance.now() + 3000;
-    if (game === 'broke-by-midnight') stage.plaza?.slop.say('Try again in a moment!');
+    if (game !== 'hungry-totem') stage.plaza?.slop.say('Try again in a moment!');
   });
 }
 // The camp stands in for a plaza that would not come.
@@ -1526,7 +1533,7 @@ const gates = new Shell({
   island: () => !!session,
   back: () => showMenu('lobby'),
   leave: leaveRoom,
-  invite: () => void invite(),
+  invite: () => invite(),
   settings: () => settingsBoard.open(),
   tuning: () => settingsBoard.isOpen,
   mic: () => voice.turn(!voice.on),
@@ -1582,7 +1589,7 @@ stage.onFound = (plaza) => {
   const afterShell = plaza.ready;
   plaza.ready = (gate) => {
     if (!gate.load) {
-      if (doors[gate.game as GameName]?.here()) return true;
+      if (here(gate.game)) return true;
       void approach(gate.game as GameName);
       if (gate.game === 'hungry-totem' && !$('wait').textContent) $('wait').textContent = gateWait;
       return false;
@@ -1621,24 +1628,28 @@ async function duel(): Promise<void> {
 $('duel').onclick = () => void duel();
 $('learn').onclick = () => show('school');
 /** Phones have their own way to send a link. Elsewhere it is copied. */
-async function invite(code = lobby?.code): Promise<void> {
+async function invite(code = lobby?.code): Promise<string> {
   const url = `${location.origin}/#${code}`;
   try {
     // What was sent shows in the share sheet itself.
-    if (controls.touch && navigator.share) return await navigator.share({ url });
+    if (controls.touch && navigator.share) {
+      await navigator.share({ url });
+      return '';
+    }
     await navigator.clipboard.writeText(url);
   } catch {
     // They closed the share sheet, or the browser keeps the clipboard to itself. Then the code has to do.
-    if (controls.touch && 'share' in navigator) return;
+    if (controls.touch && 'share' in navigator) return '';
     shake($('code'));
     inviteSays('invite', 'Use code', code);
     clearTimeout(said);
     said = window.setTimeout(inviteSays, 2200);
-    return;
+    return 'Use code ' + code;
   }
   inviteSays('done', 'Copied');
   clearTimeout(said);
   said = window.setTimeout(inviteSays, 2200);
+  return 'Link copied';
 }
 let said = 0;
 /** `letters`: what is left to tell a friend. In a match the code stands nowhere else. */
@@ -1683,16 +1694,26 @@ $('again').onclick = () => {
   else if (lobby.duel && lobby.mayDuel) void duel();
   else toRoom(lobby);
 };
-const leavePad = () => { delete document.body.dataset.pad; };
+const leavePad = (e: Event) => { if (!e.isTrusted || !onPad()) return; delete document.body.dataset.pad; signsChanged(); };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
+controls.onPause = () => {
+  if (!gates.active?.visible || gates.active.gamepad) return false;
+  if (!padCovered()) gates.active.back();
+  return true;
+};
+/** The press that closes the settings is not one for the game underneath. */
+let boardPress = false;
 controls.onMenu = (pad, now, dt = 1 / 60) => {
   if (nextGame.dialog.open) return padMenu(pad, now, undefined, nextGame.dialog);
-  if (gates.active?.visible && emotes.pad(pad)) return;
-  if (gates.active?.visible && gates.active.gamepad && !settingsBoard.isOpen) return gates.active.gamepad(pad, now, dt);
+  boardPress = settingsBoard.isOpen || boardPress && !!pad?.buttons.some((b) => b.pressed);
+  const visit = gates.active?.visible ? gates.active : undefined;
+  // In a round the left button is for doing things, so there one waves with down on the cross, as in Hungry Totem.
+  if (visit && emotes.pad(pad, visit.current && !visit.current.finished ? visit.walks ? 13 : -1 : 2)) return;
+  if (visit?.gamepad && !settingsBoard.isOpen) return boardPress ? undefined : visit.gamepad(pad, now, dt);
   if (finished && !settingsBoard.isOpen && !manual.isOpen && !emotes.open) return padMenu(pad, now, undefined, $('end'));
-  const hands = stage.plaza?.hands, wheel = !gates.active?.visible && emotes.pad(pad);
-  if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;
+  const hands = stage.plaza?.hands, wheel = !gates.active?.visible && (emotes.open || !padCovered()) && emotes.pad(pad);
+  if (hands?.on && hands.pad(wheel || padCovered() ? undefined : pad, now, dt)) hands.turned = now / 1000;
   if (!wheel) padMenu(pad, now, hands?.on ? hands.down : undefined);
 };
 const settingsBoard = new SettingsBoard(controls.touch, whole);
@@ -1711,6 +1732,13 @@ follow(() => {
 document.querySelector('#lobby .voice')?.classList.add('round');
 watchSelf();
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && finished && !$('end').hidden) {
+    // Many still press it from the match. It goes back to the room once the buttons are there, and never out of a friend's room.
+    if (!$('home2').checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) return;
+    if (!lobby) leaveMatch();
+    else if (!$('again').hidden) toRoom(lobby);
+    return;
+  }
   if (e.key === 'Escape' && !$('menu').hidden && $('home').hidden && (seeking || $('lobby').hidden)) back();
 });
 // A host who reloads opens the same room again.

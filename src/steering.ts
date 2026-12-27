@@ -4,6 +4,7 @@ import { clamp, cos, sin } from './sim/exact';
 
 const REST = { x: 0, y: 0, run: false };
 const bend = (x: number, y: number) => {
+  x = Number.isFinite(x) ? x : 0; y = Number.isFinite(y) ? y : 0;
   const size = Math.hypot(x, y), pull = clamp((size - 0.16) / 0.78, 0, 1);
   return size ? { x: (x / size) * pull, y: (y / size) * pull } : REST;
 };

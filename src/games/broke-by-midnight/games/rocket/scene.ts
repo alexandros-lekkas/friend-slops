@@ -130,7 +130,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       if (w.players[me]?.at === ids[0]) view.shake = 0.5;
     },
     camera({ x, z, eye, target, portrait, box }) {
-      eye.y = 2.42;
+      eye.y = portrait ? 2.42 : 1.9;
       if (portrait) eye.z += 0.42;
       eye.x += (x - eye.x) * 0.82;
       target.y = 2.92;
