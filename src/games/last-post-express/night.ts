@@ -72,7 +72,8 @@ export function night(scene: LitScene) {
       tunnel.visible = z > -LONG / 2 - 90 && z < LONG / 2 + 90;
       tunnel.position.z = z;
       const deep = tunnel.visible ? Math.max(0, Math.min(1, (LONG / 2 + 8 - Math.abs(z)) / 16)) : 0;
-      for (const f of [...fields, flakes, more]) f.visible = deep < 1;
+      for (const f of fields) f.visible = deep < 1;
+      flakes.visible = more.visible = !deep;
       const every = deep > .5 ? LAMPS : POSTS, at = deep > .5 ? z - LONG / 2 + LAMPS / 2 : gone - FIELD / 2 + 8;
       return { deep, lamp: ((at % every) + every * 1.5) % every - every / 2, every };
     },

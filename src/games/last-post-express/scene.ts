@@ -90,19 +90,19 @@ function letters(scene: LitScene) {
   };
 }
 
-/** Black from head to foot. Only the eyes are left. */
-const SOOT = new Color('#5a4e4f'), blackened = new WeakMap<object, MeshStandardMaterial>();
+/** Grey with ash from head to foot, whatever was below it. Only the eyes are left. */
+const SOOT = new Color(.05, .075, .1), ASH = new Color('#33363d'), blackened = new WeakMap<object, MeshStandardMaterial>();
 function blacken(root: Object3D) {
   root.traverse((o) => {
     const mesh = o as SkinnedMesh;
     if (!mesh.isSkinnedMesh) return;
     const worn = mesh.material as MeshStandardMaterial;
     // While somebody makes way they wear a glassy copy of their own.
-    if (worn.transparent) { worn.color.copy(SOOT); return; }
+    if (worn.transparent) { worn.color.copy(SOOT); worn.emissive.copy(ASH); return; }
     let black = blackened.get(worn);
     if (!black) {
       black = worn.clone(); black.defines = { ...worn.defines };
-      black.onBeforeCompile = worn.onBeforeCompile; black.customProgramCacheKey = worn.customProgramCacheKey; black.color.copy(SOOT);
+      black.onBeforeCompile = worn.onBeforeCompile; black.customProgramCacheKey = worn.customProgramCacheKey; black.color.copy(SOOT); black.emissive.copy(ASH);
       blackened.set(worn, black);
     }
     mesh.material = black;
@@ -139,7 +139,10 @@ export function carriage(scene: LitScene, signal: AbortSignal) {
     jolt *= exp(-dt * 2.4);
     for (const { hung, long, lag } of swings) hung.rotation.z = (sway * (1.1 / (.6 + long)) + (calm ? 0 : sin(seconds * 13 + lag) * jolt * .35 + sin(seconds * 3 + lag * 2) * .03));
     for (const { bag, x, z, free } of slides) { bag.position.z = z + (sway * 1.6 + sin(seconds * 17 + z) * jolt * .1) * free; bag.rotation.y = sway * free * .8; bag.position.x = x + sway * .1; }
-    trolleys(w.clock).forEach((t, i) => { const c = carts[i]; c.rotation.y += (t.x - c.position.x) * 1.4; c.rotation.z = -sway * .35; c.position.set(t.x, 0, t.z); });
+    trolleys(w.clock).forEach((t, i) => { const c = carts[i]; c.rotation.y += (t.x - c.position.x) * 1.4; c.rotation.z = -sway * .35; c.position.set(t.x, 0, t.z);
+      // For the line-up the camera may stand right behind it.
+      c.visible = (w.clock > 0 && s.winner === -1) || !eye || eye.position.distanceTo(c.position) > 3;
+    });
     way.outside.rotation.z = calm ? 0 : -sway * .22;
     if (eye && w.clock && !calm) { eye.rotateZ(-sway * .085 + sin(seconds * 11) * .0012); eye.updateMatrixWorld(); }
 
@@ -163,8 +166,8 @@ export function carriage(scene: LitScene, signal: AbortSignal) {
       if (eye) { eye.getWorldPosition(TO); parcel.root.rotation.set(0, Math.atan2(TO.x - crown.x, TO.z - crown.z) + (1 - hop) * 5, 0); }
       if (eye) {
         const far = AT.copy(crown).applyMatrix4(eye.matrixWorldInverse).z, tall = far < -.5 ? innerHeight * .5 * eye.projectionMatrix.elements[5] / -far : 0;
-        AT.copy(crown).project(eye); face.style.width = `${tall * .7}px`; face.style.height = `${tall * 1.05}px`;
-        face.style.transform = `translate(${(AT.x + 1) / 2 * innerWidth - tall * .35}px,${(1 - AT.y) / 2 * innerHeight - tall * .62}px)`; face.hidden = !tall;
+        AT.copy(crown).project(eye); face.style.width = `${tall * .7}px`; face.style.height = `${tall * 1.2}px`;
+        face.style.transform = `translate(${(AT.x + 1) / 2 * innerWidth - tall * .35}px,${(1 - AT.y) / 2 * innerHeight - tall * .8}px)`; face.hidden = !tall;
       }
       if ((steam -= dt) < 0 && angry > .3) {
         steam = .28 - angry * .2;
