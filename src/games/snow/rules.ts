@@ -15,7 +15,7 @@ type Wall = Point & { hp: number; made: number; until: number };
 /** Where it started, which way and when. Everything else follows from the clock, for host and guest alike. */
 export type Shot = Point & { id: number; dx: number; dz: number; owner: number; roll: boolean; born: number; lift: number };
 /** `ice`: since when they are a snowman. `ride`: the ball they are stuck in. 0 is neither. */
-type Coat = { hits: number; ready: number; roll: number; shield: number; threw: number; ice: number; ride: number };
+export type Coat = { hits: number; ready: number; roll: number; shield: number; threw: number; ice: number; ride: number };
 /** On its snowman while `until` is 0 and nobody has it. Otherwise it lies in the snow until then. */
 type Hat = Point & { by: number; until: number };
 type State = { score: number[]; hats: Hat[]; coats: Coat[]; walls: Wall[]; shots: Shot[]; next: number };

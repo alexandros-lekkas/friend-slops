@@ -8,61 +8,22 @@ body[data-inside=snow] .gate-play > strong {
   font-size: clamp(22px, 4.4vmin, 34px);
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  padding: 8px 18px;
+  padding: 8px 14px;
   border: 3px solid #f4faff;
   border-radius: 40px;
   color: #fff;
-  background: linear-gradient(90deg, #d9583a 0 calc(50% - 1.62em), #172f49 0 calc(50% + 1.62em), #1f9284 0);
+  background: linear-gradient(90deg, #d9583a 0 calc(50% - 1.45em), #172f49 0 calc(50% + 1.45em), #1f9284 0);
 }
 body[data-inside=snow] .gate-play > span {
   border-color: #d0e6f390;
   font-size: 13px;
   padding: 3px 9px;
 }
-body[data-inside=snow] .gate-play:not(#gate-menu) .move {
-  --d: 74px;
-  width: var(--d);
-  height: var(--d);
-  min-width: 0;
-  padding: 0;
-  border-radius: 50%;
-  font-size: 0;
-  background: #172f49d9 var(--icon) center / 60% no-repeat;
-}
-body[data-inside=snow] .gate-play:not(#gate-menu) .move:active { background-color: #3b719a; }
-body[data-inside=snow] .gate-play:not(#gate-menu) .move:nth-of-type(2) { --key: 'E'; --pad: 'X'; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23eff8ff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='31' cy='17' r='9.5' fill='%23eff8ff'/%3E%3Cpath d='M6 41 19 28M5 27l8-6M20 43l7-8'/%3E%3C/svg%3E"); }
-body[data-inside=snow] .gate-play:not(#gate-menu) .move:nth-of-type(3) { --key: 'F'; --pad: 'Y'; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23eff8ff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='27' cy='27' r='16' fill='%23eff8ff'/%3E%3Ccircle cx='30' cy='21' r='4.6' fill='%23e86b49' stroke='%23172f49' stroke-width='2.4'/%3E%3Cpath stroke='%23172f49' stroke-width='3' d='M29 26 24 33M27 28l-7-3M28 28l7 4M24 33l-6 1M24 33l2 6'/%3E%3Cpath d='M3 43h38M3 34h5M2 26h6'/%3E%3C/svg%3E"); }
-body[data-inside=snow] .gate-play:not(#gate-menu) .move:nth-of-type(4) { --key: 'G'; --pad: 'B'; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23eff8ff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='%23eff8ff' stroke='%23172f49' stroke-width='2.6' d='M5 28h12v13H5zM18 28h12v13H18zM31 28h12v13H31zM11 15h12v13H11zM25 15h12v13H25z'/%3E%3C/svg%3E"); }
-body[data-inside=snow] .gate-play:not(#gate-menu) .move:nth-of-type(5) { display: none; }
-@media (pointer: fine) {
-  body[data-inside=snow] .gate-play:not(#gate-menu) .move {
-    --d: 66px;
-    right: calc(20px + (2 - var(--n)) * 80px);
-    bottom: max(20px, env(safe-area-inset-bottom));
-  }
-  body[data-inside=snow] .gate-play:not(#gate-menu) .move::after {
-    content: var(--key);
-    position: absolute;
-    left: 50%;
-    top: -12px;
-    translate: -50%;
-    padding: 2px 8px;
-    border-radius: 7px;
-    background: #aed7ef;
-    color: #172f49;
-    font-size: 14px;
-    line-height: 1.2;
-  }
-  body[data-inside=snow][data-pad] .gate-play:not(#gate-menu) .move::after { content: var(--pad); }
-  body[data-inside=snow] .gate-play > aside { right: auto; left: 20px; bottom: 24px; display: flex; align-items: center; gap: 7px; }
-}
-/* In a ring round the jump under the thumb. */
-@media (pointer: coarse) {
-  body[data-inside=snow] .gate-play:not(#gate-menu) .move:nth-of-type(2) { --d: 82px; right: calc(var(--right) + 98px); bottom: calc(var(--low) + 4px); }
-  body[data-inside=snow] .gate-play:not(#gate-menu) .move:nth-of-type(3) { right: calc(var(--right) + 82px); bottom: calc(var(--low) + 94px); }
-  body[data-inside=snow] .gate-play:not(#gate-menu) .move:nth-of-type(4) { --d: 64px; right: var(--right); bottom: calc(var(--low) + 112px); }
-  body[data-inside=snow] .gate-play { --right: calc(18px + env(safe-area-inset-right)); --low: calc(26px + env(safe-area-inset-bottom)); }
-}
+/* Clicking throws too, which needs no button of its own. */
+body[data-inside=snow] .gate-play > .move:last-of-type { display: none !important; }
 @media (max-width: 550px) {
   body[data-inside=snow] #gate-menu h1 { margin-top: 9vh; }
 }
+/* In one line, clear of the buttons. */
+body[data-inside=snow] .gate-play > aside { right: auto; left: 20px; bottom: 24px; }
+body[data-inside=snow] .gate-play > aside kbd { display: inline-grid; }

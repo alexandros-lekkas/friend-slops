@@ -4,6 +4,7 @@ import type { Anchors, Props } from '../game';
 import type { LitScene } from '../../render/light';
 import type { Actor } from '../../render/stage';
 import { rand } from '../../render/kit';
+import { fadeTo } from '../../render/makeway';
 import { belly, bucket, cap, COAT, nose, pack, scarf, snowhead, snowman, suit, topHat } from './props';
 import { bases, duration, FIRE, height, onPond, radius, spot, team, travel, type News, type Rink } from './rules';
 import type { Snowfx } from './effects';
@@ -43,6 +44,9 @@ function wedge(size: number) {
   const s = new T.Shape([[0, 1], [0.8, -0.45], [0, -0.12], [-0.8, -0.45]].map(([x, y]) => new T.Vector2(x * size, y * size)));
   return new T.ExtrudeGeometry(s, { depth: size * 0.22, bevelEnabled: false }).rotateX(Math.PI / 2);
 }
+
+/** Bodies arrive a little after their owners. */
+const dressed = (root: T.Object3D) => !!(root.getObjectByProperty('isSkinnedMesh', true) as T.SkinnedMesh | undefined)?.geometry.attributes.position;
 
 export function snowfield(scene: LitScene, fx: Snowfx) {
   const dynamic = new T.Group();
@@ -104,6 +108,7 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
   const time = flurries(dynamic);
   const feet: { x: number; z: number; size: number; yaw: number; end: number }[] = [];
   const last = Array.from({ length: 8 }, () => ({ x: 0, z: 0, side: 1 }));
+  const met = new WeakSet<T.Object3D>(), peeked: T.Object3D[] = [];
   let before = 0, now: Rink | undefined;
 
   /** Where this player should go next. */
@@ -123,6 +128,7 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
     now = w;
     time.value = seconds;
     fx.begin(dt);
+    for (const o of peeked.splice(0)) o.visible = false;
     for (const mesh of batches) {
       mesh.count = 0;
       dummy.rotation.set(0, 0, 0);
@@ -166,7 +172,8 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
       const want = { cap: on && c.hits > 0 && !hatted && !c.ride, belly: on && c.hits === 2, suit: on && !!c.ice };
       for (const k of ['cap', 'belly', 'suit'] as const) {
         const s = one.size[k] += ((want[k] ? 1 : 0) - one.size[k]) * Math.min(1, dt * 16);
-        one[k].visible = s > 0.02;
+        // In the countdown too small to see, for the same reason as below.
+        one[k].visible = s > 0.02 || !clock;
         one[k].scale.setScalar(Math.max(0.001, s));
       }
       one.nose.visible = one.suit.visible;
@@ -183,6 +190,14 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
         Object.assign(mine, { x: p.x, z: p.z });
       }
     });
+
+    // Whoever comes between you and the camera is seen through, and making the shaders for that takes a moment, as for closed eyes.
+    // Better now, for a single picture, than in play.
+    if (!clock) for (const { root } of people) if (root && !met.has(root) && dressed(root)) {
+      met.add(root);
+      root.traverse(o => { if (!o.visible) { o.visible = true; peeked.push(o); } });
+      fadeTo(root, 0.9, 1);
+    }
 
     for (const { x, z, hp, made, until } of w.state.walls) {
       const salt = Math.floor((x + 10) * 491 + (z + 14) * 17);
