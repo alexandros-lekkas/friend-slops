@@ -70,6 +70,8 @@ export interface Options {
   bus?: Bus;
   /** Seconds from now. */
   wait?: number;
+  /** Absolute audio time for starting several layers on the same sample. */
+  when?: number;
   loop?: boolean;
   /** Start somewhere inside, for loops. */
   from?: number;
@@ -385,7 +387,7 @@ export class Mixer {
     if (!v.loop && v.heard < FLOOR) return undefined;
     if (!this.room(v)) return undefined;
 
-    const at = this.now + (o.wait ?? 0);
+    const at = o.when ?? this.now + (o.wait ?? 0);
     const rate = o.rate ?? 1;
     v.src = new AudioBufferSourceNode(ctx, { buffer, loop: v.loop, playbackRate: rate });
     v.gain = new GainNode(ctx, { gain: 0 });

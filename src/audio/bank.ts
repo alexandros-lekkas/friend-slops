@@ -1,3 +1,5 @@
+import { tracks } from './moods';
+import { party } from './party';
 /**
  * Every sound in the game, as a recipe. Each is made once, when the page loads, by worker.ts.
  * `lufs` is how loud it is when it is `near` metres away or closer. Nothing has to be balanced by ear later.
@@ -70,6 +72,7 @@ const steps = Object.fromEntries(GROUNDS.flatMap((g): [string, Recipe][] => [
 const higherLid: Mode[] = KEG.map(([f, g, t]) => [f * 1.9, g, t * 0.4]);
 /** Order matters: what is needed first is made first. */
 export const BANK: Record<string, Recipe> = {
+  ...tracks, ...party,
   // --- Interface: small, dry and wooden ---
   hover: { lufs: -41, takes: 2, make: (rng) => strike(jitter(rng, [[1180, 1, 0.03], [2700, 0.2, 0.02]]), 0.06, 0.0015) },
   click: { lufs: -29, takes: 2, make: (rng) => blend(0.16, [strike(jitter(rng, [[523, 1, 0.09], [1570, 0.3, 0.05], [3230, 0.1, 0.03]], 0.01), 0.15, 0.0008)], [puff(rng, 700, 3000, 0.001, 0.015), 0, 0.2]) },
@@ -854,7 +857,7 @@ export function render(name: string, take: number, rng: Rng): Wave {
 }
 
 /** What a sound waits for before it is made: tonight's killer (his voice, his things), or something few nights have. */
-export const only = (name: string): string | undefined => /-(fisherman|clown|hermit|junkman)$/.exec(name)?.[1] ?? (name.startsWith('iron-') ? 'junkman' : name.startsWith('casino-') ? 'broke-by-midnight' : undefined) ?? (NIGHTS[name] ? name.split('-')[0] : throatOf(name) && `throat${throatOf(name)}`);
+export const only = (name: string): string | undefined => Object.hasOwn(tracks, name) ? name.slice(0, name.lastIndexOf('-')) : Object.hasOwn(party, name) ? name : /-(fisherman|clown|hermit|junkman)$/.exec(name)?.[1] ?? (name.startsWith('iron-') ? 'junkman' : name.startsWith('casino-') ? 'broke-by-midnight' : undefined) ?? (NIGHTS[name] ? name.split('-')[0] : throatOf(name) && `throat${throatOf(name)}`);
 
 /** What the first minute of a match cannot do without. */
 const FIRST = [/^(click|hover|plaza-click|plaza-hover|chirp-.)$/, /^air-night/, /^(reed|clap|skin|log|tine|wood|bass|fog|flute|shell|slap|seeds|scrape)/, /^(heart|swing|swish|punch|loosed|hurt)$/, /^(boot|step)-/, /^(plaza-|falls$|fire$)/, /^role-/, /^(shriek|crickets|leaves|night|surf|chorus|yell|eat|pickup|found)$/, /^(choir|stone|squeeze|organ|bone)-/];
