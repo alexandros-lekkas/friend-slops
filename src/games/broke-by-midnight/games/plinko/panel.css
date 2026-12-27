@@ -1,0 +1,4 @@
+.tray { color: #ffdf97; font-size: 17px; font-variant-numeric: tabular-nums; }
+@media (min-width: 900px) and (min-height: 581px) {
+  #panel[data-kind=plinko] { left: auto; right: 4vw; bottom: 20%; transform: none; }
+}

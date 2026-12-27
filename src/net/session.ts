@@ -1,3 +1,4 @@
+import { accrue } from './credit';
 /** A running match, as seen by one browser. */
 import { Bots, turnTo } from '../sim/bots';
 import type { Duel } from '../sim/duel';
@@ -495,9 +496,7 @@ export class HostSession implements Session {
     const { queue } = remote;
     // How old the picture is they aim at.
     this.game.musket.late.set(remote.seat, (remote.n - remote.got) * SNAP_EVERY + (this.ticks % SNAP_EVERY) + LATE + 2);
-    const now = performance.now();
-    remote.credit = Math.min(remote.credit + (now - remote.paid) / TICK_MS, QUEUE_MOST);
-    remote.paid = now;
+    accrue(remote, TICK_MS, QUEUE_MOST);
     // Normally one input per tick. More when a slow connection delivered a clump, or to work off a delay.
     // Keys that came after he had been taken to stand still find their moments gone, and would keep him late for the rest of the match. He gets
     // back the moments he stood, a few at a time. For more than that a key is left out, never one that presses something, and while he runs

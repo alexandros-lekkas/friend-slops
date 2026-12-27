@@ -141,6 +141,9 @@ export interface LobbyEvents {
   emote?(who: number, seat: number, emote: number): void;
   /** Where one of them stands between two games. */
   place?(peer: string, bytes: Uint8Array): void;
+  /** Ordered game messages. Only between the current host and admitted members. */
+  gatePlaying?(): boolean;
+  gate?(peer: string, data: unknown): void;
   /** The duel is off, because this one has gone. Back to the room. */
   off?(who: string): void;
   closed(reason: string): void;
@@ -409,6 +412,12 @@ export class Lobby {
       told: (peer, message) => {
         // Not even a late word from somebody who has left: they would sit here for ever.
         if (!open() || !this.near.has(peer) || !message || typeof message !== 'object') return;
+        if ((message as { t?: string }).t === 'gate') {
+          if (this.hosting ? this.guests.has(peer) && this.limit(peer).tossed.ok() : peer === this.hostPeer && peer === this.proved) {
+            this.on.gate?.(peer, (message as { data?: unknown }).data);
+          }
+          return;
+        }
         if (!this.hosting) {
           // Two came at once, and the first to let me in has me.
           if (!this.hostPeer && this.hosts.has(peer) && (message as FromHost).t === 'lobby') this.proved = peer;
@@ -478,7 +487,8 @@ export class Lobby {
     if (up !== undefined && up < SEEK_AGAIN - 500) return void (this.seeker = setTimeout(() => this.seekAgain(), up ? SEEK_AGAIN - up : 1000) as unknown as number);
     // Reaching the other guests is no use while the host was missed. Once found, stay: friends talk while they wait for a host to return.
     // Give a busy host the full search interval to answer a line already coming up.
-    const nearly = !this.found && this.waited * SEEK_AGAIN < FIND_TIME && this.reaching;
+    const nearly = !this.hostPeer && this.waited * SEEK_AGAIN < FIND_TIME &&
+      (this.found ? !this.near.size && this.link.making?.() : this.reaching);
     if (nearly) this.waited++;
     // Going on alone, I look for them for as long as it takes, whoever else is here.
     if (!nearly && (!this.near.size || !this.found || this.alone)) this.call();
@@ -580,7 +590,8 @@ export class Lobby {
     if (message.t !== 'hello' || !this.limit(peer).hello.ok()) return;
     if (message.build !== BUILD) {
       this.on.other?.(false, false);
-      return this.tell(peer, { t: 'old', playing: !!this.host, ...(this.host && { build: BUILD }) });
+      const playing = !!this.host || !!this.on.gatePlaying?.();
+      return this.tell(peer, { t: 'old', playing, ...(playing && { build: BUILD }) });
     }
     // Who read the results with me is settled before anybody comes back: they may still be playing with somebody else.
     this.noteEnd();
@@ -769,12 +780,13 @@ export class Lobby {
     const who: [string, number][] = [['', this.host?.me ?? -1], ...[...this.guests].map(([peer, { key }]): [string, number] => [peer, this.places.get(key) ?? -1])];
     this.who = [this.self, ...publicList.slice(1)].map((m, i) => ({ ...m, peer: who[i][0], seat: who[i][1] }));
     this.faces = playing ? [] : this.rounds.faces(this.keys);
-    if (!only) this.on.members(this.who, playing);
     // Somebody went, and instead of the balloon a night with a riddle comes: its house needs another island.
     if (this.hosting && this.riddle && this.isle < LOCKED) this.isle = this.islandNext(this.isle);
     const isle = !playing && this.plan ? this.ahead(this.plan) : undefined;
     if (isle && !only) this.on.ahead?.(...isle);
     for (const peer of only ? [only] : this.guests.keys()) this.tell(peer, { t: 'lobby', members: publicList, playing, who: (only && this.reading) || (!this.running && !this.places.has(this.guests.get(peer)!.key)) ? who.map(([p]) => [p, -1]) : who, you: who.findIndex(([p]) => p === peer), away: this.away, term: this.term, ...this.stop(peer), ...(isle && { isle }), ...(this.faces.some(Boolean) && { faces: this.faces }), ...(isPlain(this.rules) ? {} : { rules: this.rules }) });
+    // A gate invitation sent by members must follow the lobby packet that admits its recipient.
+    if (!only) this.on.members(this.who, playing);
     if (!only) for (const peer of this.sitting) this.tell(peer, { t: 'lobby', members: [], playing: !!this.host && this.host.world.phase !== 'over', term: this.term });
   }
 
@@ -842,7 +854,7 @@ export class Lobby {
   /** Everything, as it is this moment. */
   pack(): string | undefined {
     // Whoever took over on the results has no match, but the room is theirs to hand on.
-    return this.host || this.reading ? this.packed() : undefined;
+    return this.host || this.reading || (this.hosting && this.on.gatePlaying?.()) ? this.packed() : undefined;
   }
   /** The same in the waiting room too: then it is only the room. */
   private packed(): string {
@@ -1340,6 +1352,16 @@ export class Lobby {
   place(bytes: Uint8Array): void {
     if (this.closed) return;
     for (const { peer } of this.who) if (peer && this.near.has(peer)) this.link.toss(peer, bytes);
+  }
+
+  /** Host only. Never put a returning player’s key on the wire. */
+  playerKey(peer: string): string | undefined { return this.guests.get(peer)?.key; }
+
+  /** Guests can write only to the host. Passing the empty string addresses the host. */
+  gate(peer: string, data: object): void {
+    if (this.closed || this.host || this.guest) return;
+    if (this.hosting ? !this.guests.has(peer) : peer || !this.hostPeer) return;
+    this.link.tell(peer || this.hostPeer, { t: 'gate', data });
   }
 
   /** What is special about each match of this room (deck.ts). */
@@ -1890,8 +1912,10 @@ export class Lobby {
     // Those who are left can go on talking while they wait.
     for (const w of this.who) w.seat = -1;
     clearTimeout(this.seeker);
-    // With nobody left at all it is my own line that broke.
-    this.seeker = setTimeout(() => this.seekAgain(), this.near.size ? SEEK_AGAIN : 2500) as unknown as number;
+    // A reloading host answers our offer on the existing line. Starting over
+    // mid-offer leaves the host trying to reach the discarded connection.
+    this.waited = 0;
+    this.seeker = setTimeout(() => this.seekAgain(), SEEK_AGAIN) as unknown as number;
     const { first } = this;
     if (first && !this.guest) {
       // They finish the island first.

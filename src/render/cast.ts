@@ -5,6 +5,8 @@
  * tools/people.mjs bakes heads (src/people/person0.bin ...) and clothes (plaza.bin ...) apart, and `dress` puts one of each together when it is
  * loaded. Clothes are baked with white skin and with the marks `MAIN` and `DEEP`, which take the colours of whoever wears them.
  */
+import { LENDER_EYES, sharkFace } from './lender';
+import { cuts, evening, eveningFile, house, houseHead } from './evening';
 import { GEAR } from './accessories';
 import { PEOPLE, type Someone } from '../people';
 export { PEOPLE } from '../people';
@@ -39,6 +41,24 @@ function fitted(y: number, r: number, make: (skull: Shape) => Part[]): Part[] {
   const k = HEAD_R / r;
   const there = put(put(SKULL, [0, -HEAD_Y, 0]), [0, y, 0], [0, 0, 0], 1 / k);
   return make(there).map((p) => ({ stuff: 'hair', on: 'head', ...p, shape: put(put(p.shape, [0, -y, 0]), [0, HEAD_Y, 0], [0, 0, 0], k) }));
+}
+
+/** Carve parting lines into one sweep. They fan out from the crown and fade into the sides. */
+function comb(hair: Shape, long: boolean): Shape {
+  const partings = long ? [-0.19, -0.084, 0.051, 0.178] : [-0.154, -0.027, 0.118];
+  return (x, y, z) => {
+    const d = hair(x, y, z);
+    if (z > -0.08 || d > 0.02) return d;
+    const t = ease(1.48, long ? 0.92 : 1.08, y);
+    const bend = long ? 0.044 * Math.sin(6 * t - 0.85) : 0.05 * cos(4.4 * t + 0.3);
+    const fan = 0.57 + 0.43 * ease(0, 0.64, t);
+    let groove = 0;
+    for (const part of partings) {
+      const along = x - (part * fan + bend);
+      groove = max(groove, ease(long ? 0.035 : 0.027, 0, abs(along)));
+    }
+    return d + groove * (long ? 0.012 : 0.01) * ease(-0.08, -0.17, z) * ease(0.06, 0.34, t);
+  };
 }
 
 const HAIR = {
@@ -99,27 +119,24 @@ const HAIR = {
       tube([[0.012, 1.455, 0.035, 0.08], [-0.103, 1.472, 0.028, 0.083], [-0.189, 1.438, 0.051, 0.06], [-0.233, 1.481, 0.054, 0.031]]),
     ];
     const sides = mirror(tube([[0.128, 1.415, 0.028, 0.079], [0.206, 1.379, 0.043, 0.072], [0.257, 1.322, 0.017, 0.049], [0.296, 1.309, -0.023, 0.019]]));
-    const back = melt(0.034,
-      put(egg([0, 0, 0], [0.226, 0.172, 0.129]), [0, 1.271, -0.126], [0, 0.04, -0.16]),
-      tube([[0.101, 1.459, -0.009, 0.062], [0.014, 1.431, -0.103, 0.094], [-0.137, 1.353, -0.156, 0.092], [-0.228, 1.335, -0.122, 0.041]]),
-      egg([0.164, 1.229, -0.118], [0.088, 0.112, 0.083]));
-    return [{ color, stuff: 'hair', on: 'head', fine: 0.74, shape: melt(0.021, shell(SKULL, 0.022, 1.402, 1.245, 1.122), sides, back, ...fringe) }];
+    const back = put(egg([0, 0, 0], [0.247, 0.206, 0.159]), [0, 1.281, -0.116], [0.15, 0.12, -0.17]);
+    const hair = melt(0.032, shell(SKULL, 0.022, 1.402, 1.245, 1.122), sides, back, ...fringe);
+    return [{ color, stuff: 'hair', on: 'head', fine: 0.74, shape: comb(hair, false) }];
   },
   // The part sits off centre. Both sides roll out over the ear, then turn under on the shoulder.
   waves: (color: string): Part[] => {
     const crown = shell(SKULL, 0.027, 1.404, 1.247, 1.126);
     const side = mirror(tube([[0.108, 1.431, 0.038, 0.087], [0.208, 1.334, 0.04, 0.076], [0.237, 1.203, 0.038, 0.063],
       [0.259, 1.092, 0.008, 0.082], [0.231, 1.023, 0.025, 0.078], [0.179, 0.99, 0.034, 0.049]]));
-    // One long diagonal sweep falls over the smaller wave on the other shoulder.
-    const back = melt(0.021,
-      put(egg([0, 0, 0], [0.247, 0.241, 0.114]), [0, 1.194, -0.128], [0.1, 0, 0.13]),
-      tube([[0.034, 1.437, -0.05, 0.07], [0.129, 1.299, -0.134, 0.134], [0.072, 1.166, -0.19, 0.122],
-        [0.001, 1.051, -0.19, 0.111], [-0.067, 0.982, -0.163, 0.073]]),
-      tube([[0.025, 1.426, -0.046, 0.069], [-0.101, 1.332, -0.138, 0.125], [-0.156, 1.196, -0.163, 0.114],
-        [-0.194, 1.079, -0.119, 0.108], [-0.173, 1.004, -0.089, 0.066]]));
+    // A broad curtain, fuller just above the shoulders, with a loose inward turn at the ends.
+    const fall = egg([0, 1.203, -0.124], [0.254, 0.274, 0.158]);
+    const back: Shape = (x, y, z) => {
+      const wave = cos((y - 1.093) * 15 + x * 4);
+      return fall(x * (0.91 - 0.06 * wave), y + 0.015 * cos(17 * x + 0.8) + 0.32 * x * x, z + 0.017 * wave);
+    };
     const left = tube([[0.054, 1.458, 0.097, 0.055], [-0.038, 1.433, 0.143, 0.078], [-0.129, 1.355, 0.166, 0.065], [-0.231, 1.287, 0.121, 0.054], [-0.288, 1.274, 0.074, 0.027]]);
     const right = tube([[0.055, 1.458, 0.089, 0.057], [0.141, 1.403, 0.132, 0.063], [0.202, 1.313, 0.117, 0.054], [0.264, 1.243, 0.096, 0.038]]);
-    return [{ color, stuff: 'hair', on: 'head', shape: melt(0.02, crown, back, side, left, right) }];
+    return [{ color, stuff: 'hair', on: 'head', fine: 0.76, shape: comb(melt(0.038, crown, back, side, left, right), true) }];
   },
 };
 export type Haircut = keyof typeof HAIR;
@@ -338,7 +355,9 @@ const everyday = (tint: Tint, print: Print, look: number): Clothes => {
     sewTrousers(c, back, legs, 0.62, 0.47, 0.158, end + 0.02, 'rgba(255,255,255,0.22)');
   } };
 };
-const CLOTHES = { plaza: everyday, island: everyday };
+const night = (wear: keyof typeof cuts) => (tint: Tint, _print: Print, look: number) =>
+  evening(cuts[wear](look), tint, BASE, SKULL, ARM, HAND);
+const CLOTHES = { plaza: everyday, island: everyday, casino: night('casino'), guest: night('guest'), staff: night('staff') };
 export type Wear = keyof typeof CLOTHES;
 export const WEARS = Object.keys(CLOTHES) as Wear[];
 
@@ -355,49 +374,66 @@ export function sharedLook(key: string): string {
 
 /** The files such a name is made of. */
 function pattern(wear: Wear, look: number): string {
+  if (wear in cuts) return eveningFile(wear as keyof typeof cuts, look);
   if (CLOTHES[wear] !== everyday) return wear;
   const cut = PEOPLE[look].cut;
   return cut === 'jumper' ? 'plaza' : cut === 'holiday' ? 'island' : 'day' + cut;
 }
-export function filesOf(key: string): { wear: Wear; clothes: string; uses: number; head: string; heads: number; who: Someone } | undefined {
+export function filesOf(key: string): { wear: Wear; clothes: string; head: string; who: Someone } | undefined {
   const [, wear, n] = /^([a-z]+)(\d+)$/.exec(key) ?? [];
   if (!WEARS.includes(wear as Wear) || !PEOPLE[Number(n)]) return undefined;
   const clothes = pattern(wear as Wear, Number(n));
   const head = headKey(wear as Wear, Number(n));
-  return { wear: wear as Wear, clothes, uses: patterns.get(clothes)!.uses, head, heads: heads.get(head)!, who: PEOPLE[Number(n)] };
+  const person = PEOPLE[Number(n)];
+  const who = head === 'personHouselender' ? { ...person, skin: '#e69a54' } : person;
+  return { wear: wear as Wear, clothes, head, who };
 }
 /** What tools/people.mjs bakes. */
-const headKey = (_wear: Wear, look: number) => `person${look}`;
-const heads = new Map<string, number>();
-const patterns = new Map<string, { wear: Wear; look: number; uses: number }>();
+const headKey = (wear: Wear, look: number) => wear === 'staff' || wear === 'guest' ? `personHouse${houseHead(wear, look)}` : `person${look}`;
+const heads = new Set<string>();
+const patterns = new Map<string, { wear: Wear; look: number }>();
 for (const wear of WEARS) PEOPLE.forEach((_, look) => {
   if (sharedLook(wear + look) !== wear + look) return;
-  const head = headKey(wear, look);
-  heads.set(head, (heads.get(head) ?? 0) + 1);
-  const name = pattern(wear, look), old = patterns.get(name);
-  if (old) old.uses++;
-  else patterns.set(name, { wear, look, uses: 1 });
+  heads.add(headKey(wear, look));
+  const name = pattern(wear, look);
+  if (!patterns.has(name)) patterns.set(name, { wear, look });
 });
-export const BAKED = [...patterns.keys(), ...heads.keys()];
+export const BAKED = [...patterns.keys(), ...heads];
+
+/** Only combinations made in this wardrobe can reuse an unpacked piece. */
+export function pieceUses(wears: readonly Wear[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  const keys = new Set(wears.flatMap(wear => PEOPLE.map((_, look) => sharedLook(wear + look))));
+  for (const key of keys) {
+    const { head, clothes } = filesOf(key)!;
+    for (const name of [head, clothes]) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return counts;
+}
 const plain = { frame: BASE, build: BUILD, rough: 0.7, eyes: EYES };
+const lender = { ...plain, build: { ...BUILD, head: 1.22 }, eyes: LENDER_EYES };
 /** An outfit for a dressed person, or for one of the two halves. The other half only throws its shade then. */
 export function castOutfit(key: string): Outfit | undefined {
   const marks: Tint = { main: MAIN, deep: DEEP, trousers: '#808080' };
   const n = /^person(\d+)$/.exec(key)?.[1];
-  if (n !== undefined && PEOPLE[Number(n)]) {
+  const role = key.startsWith('personHouse') ? house[key.slice('personHouse'.length) as keyof typeof house] : undefined;
+  if (role || (n !== undefined && PEOPLE[Number(n)])) {
     const chest = loft([[0.8, 0.17, 0.14], [0.89, 0.156, 0.124], [0.95, 0.122, 0.1], [1.0, 0.084, 0.084], [1.06, 0.066, 0.066]]);
-    const who = PEOPLE[Number(n)];
-    return { ...plain, most: 23500, parts: [headOf(who.skin), ...hairOf(who), ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
+    const who = role ? { ...PEOPLE[role.look], gear: undefined, color: role.color } : PEOPLE[Number(n)];
+    if (role === house.lender) return { ...lender, most: 11500, parts: sharkFace() };
+    const hair = hairOf(who);
+    if (role) for (const part of hair) part.shape = below(part.shape, role.crown);
+    return { ...plain, most: role ? 9800 : 23500, parts: [headOf(who.skin), ...hair, ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
   }
   const cut = patterns.get(key);
   if (cut) {
-    const { parts, paint } = CLOTHES[cut.wear](marks, PEOPLE[cut.look].print, cut.look);
-    return { ...plain, most: 23500, paint, parts: [...parts, { color: WHITE, ghost: true, on: 'head', shape: SKULL }] };
+    const { parts, paint, ...cutDetails } = CLOTHES[cut.wear](marks, PEOPLE[cut.look].print, cut.look);
+    return { ...(key === 'staffshark' ? lender : plain), ...cutDetails, most: cut.wear in cuts ? 13500 : 23500, paint, parts: [...parts, { color: WHITE, ghost: true, on: 'head', shape: SKULL }] };
   }
   const files = filesOf(key);
   if (!files) return undefined;
-  const { parts, paint } = CLOTHES[files.wear](files.who.tint, files.who.print, PEOPLE.indexOf(files.who));
-  return { ...plain, paint, parts: [...parts, headOf(files.who.skin)] };
+  const { parts, paint } = CLOTHES[files.wear](files.who.tint, files.who.print, Number(key.slice(files.wear.length)));
+  return { ...(files.clothes === 'staffshark' ? lender : plain), paint, parts: [...parts, headOf(files.who.skin)] };
 }
 
 /** As stuff.ts writes a colour into a point, in the steps pack.ts keeps, so that neck and head are exactly alike. */

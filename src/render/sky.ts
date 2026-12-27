@@ -1,6 +1,6 @@
 /** The sky and the halo round a glowing thing. */
 import * as THREE from 'three';
-import { MIST, MOON_WAY, sunlight } from './mist';
+import { MIST, MOON_WAY, gradeShift, sunlight } from './mist';
 
 function glowTexture(): THREE.Texture {
   const canvas = document.createElement('canvas');
@@ -57,7 +57,7 @@ function heapTile(): THREE.DataTexture {
 export function makeSky(direction = MOON_WAY, zenith?: THREE.ColorRepresentation): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, defines: { DAY: zenith !== undefined },
-    uniforms: { sunlight, zenith: { value: new THREE.Color(zenith ?? 0) }, tile: { value: heapTile() }, haze: { value: new THREE.Color() }, red: { value: 0 }, time: { value: 0 }, moon: { value: direction } },
+    uniforms: { sunlight, gradeShift, zenith: { value: new THREE.Color(zenith ?? 0) }, tile: { value: heapTile() }, haze: { value: new THREE.Color() }, red: { value: 0 }, time: { value: 0 }, moon: { value: direction } },
     vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 vWay; uniform vec3 zenith; uniform vec3 haze; uniform vec3 moon; uniform float red; uniform float time;
       ${MIST}
@@ -128,7 +128,8 @@ export function makeSky(direction = MOON_WAY, zenith?: THREE.ColorRepresentation
         c += tint * (0.075 / (1.0 + off * off * 2.2) + 0.045 * exp(-off * 0.42) + 0.022 * exp(-off * 0.16)) * step(0.0, dot(d, moon));
         c = mix(c, face * 1.15, disc);
         #ifdef DAY
-          c = mix(haze, zenith, smoothstep(-0.02, 0.65, d.y)) + vec3(1.0, 0.84, 0.59) * (disc * 5.0 + pow(near, 12.0) * 0.48);
+          c = mix(haze, zenith, smoothstep(-0.12, 0.48, d.y)) + vec3(1.0, 0.84, 0.59) * (disc * 5.0 + pow(near, 12.0) * 0.48);
+          cover *= smoothstep(0.18, 0.95, cover);
           puff = mix(haze, vec3(1.45, 1.36, 1.2), lining * 0.72);
         #endif
         c = mix(c, puff, cover * 0.94);

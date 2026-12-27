@@ -1,0 +1,29 @@
+  <div id="hud" hidden>
+    <div id="bar">
+      <div id="top">
+        <div id="cash"></div>
+        <div id="due" hidden><span id="owed"></span></div>
+      </div>
+      <div id="time"><span id="clock"></span><span id="day"></span></div>
+    </div>
+    <div id="ranks"><ol></ol><button id="ask" type="button" aria-label="Invite a friend"></button></div>
+    <div id="golden" hidden>Happy hour</div>
+    <div id="flash" role="status" aria-atomic="true"></div>
+    <div id="cross"></div>
+    <div id="hint"></div>
+    <div id="bag"></div>
+    <div id="corner"><button id="talk" type="button" aria-label="Microphone" aria-pressed="false"></button><button id="t-menu" type="button" aria-label="Menu"></button></div>
+    <section id="panel" hidden></section>
+    <div id="cues"><span id="cue-walk">Walk</span><span id="cue-look">Look</span></div>
+    <div id="thumbs"><button id="t-jump" type="button" aria-label="Jump">↑</button><button id="t-throw" type="button" aria-label="Throw a shoe"></button><button id="t-shove" type="button" aria-label="Shove"></button><button id="t-use" type="button">Sit</button></div>
+  </div>
+  <div id="stick"></div>
+
+  <section id="receipt" role="dialog" aria-labelledby="outcome" hidden>
+    <article>
+      <h2 id="outcome"></h2>
+      <ol id="totals" aria-label="Net worth"></ol>
+      <footer><span id="settled"></span><span id="soon"></span></footer>
+      <button id="next" type="button" class="btn"></button>
+    </article>
+  </section>
