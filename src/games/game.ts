@@ -38,6 +38,9 @@ export interface Game<W extends World, A, E> {
   style?: Style;
   music?: Library['sound']['tune'];
   outfit?: Wear;
+  /** Show nameplates during play. Defaults to true. */
+  names?: boolean;
+  arms?(w: W, id: number, time: number, actor: Pick<Actor['person'], 'arms'>): void;
   /** Points or the like by seat, for the results. */
   scores?(w: W): number[];
   /** Whether this viewer can draw a person and their name, including on the host. */
@@ -49,8 +52,8 @@ export interface Game<W extends World, A, E> {
   shore?(x: number, z: number): number;
   /** A fixed view with screen-relative controls. Returns true when it set the camera. */
   view?(camera: PerspectiveCamera, w: W, dt: number, stage: boolean): boolean;
-  /** The floor rises and falls, as on stairs: people always stand on it and nobody jumps. */
-  floor?: boolean;
+  /** True disables jumping. A callback reports ground contact on a moving surface. */
+  floor?: boolean | ((w: W, id: number) => boolean);
   /** Where a person is drawn, just before drawing: change `runner`, for a load carried by two. */
   pose?(id: number, count: number, runner: { x: number; y: number; z: number; yaw: number }): void;
   /** The match has ended or been left: put away what only it needed. */
@@ -132,7 +135,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.root.append(this.menu, this.prompt, this.mic, this.hint);
     if (this.thumbs) {
       this.root.append(this.thumbs);
-      if (spec.floor) this.root.dataset.floor = '';
+      if (spec.floor === true) this.root.dataset.floor = '';
     }
     for (const [i, { label, action }] of (spec.buttons ?? []).entries()) {
       const b = button(label, () => this.current?.act(action), 'move');
@@ -169,7 +172,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       const key = (k: Deed) => keyOf(k).replace(/^Key/, '');
       const move = pad ? 'Left stick' : [key('KeyW'), key('KeyA'), key('KeyS'), key('KeyD')].join('');
       this.hint.replaceChildren(element('kbd', move), ' Move ');
-      if (!this.spec.floor) this.hint.append(element('kbd', pad ? 'A' : key('Space')), ' Jump ');
+      if (this.spec.floor !== true) this.hint.append(element('kbd', pad ? 'A' : key('Space')), ' Jump ');
       this.hint.append(element('kbd', pad ? 'Start' : 'Esc'), ' Pause');
     }
     this.grounded = true;
@@ -316,7 +319,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     } else if (!stage && p) {
       if (!framed) this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, this.reach);
       if (spec.inside) freeCamera(camera.position, p, spec.inside);
-      const grounded = spec.floor || p.y <= 0.001;
+      const grounded = typeof spec.floor === 'function' ? spec.floor(s!.world, s!.me) : spec.floor || pose!.y <= 0.001;
       if (grounded !== this.grounded) app.sound.effect(grounded ? 'land' : 'jump');
       this.grounded = grounded;
       if (grounded && (this.walked += Math.hypot(p.vx, p.vz) * dt) >= 1.35) {
@@ -338,14 +341,15 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       }
       const actor = actors[id], pose = s?.poses[id];
       const body = stage || !pose ? walker((id - (people.length - 1) / 2) * 1.35, 0, 0)
-        : { ...pose, grounded: spec.floor || pose.y <= 0.001, speed: Math.hypot(pose.vx, pose.vz) };
+        : { ...pose, grounded: typeof spec.floor === 'function' ? spec.floor(s!.world, id) : spec.floor || pose.y <= 0.001, speed: Math.hypot(pose.vx, pose.vz) };
       if (!stage) spec.pose?.(id, people.length, body);
       const away = s && (!s.world.players[id].here || spec.visible?.(s.world, id, s.me) === false);
       actor.mood.act = this.winner === id ? 'win' : undefined;
       actor.walk(body, dt, seconds, away);
+      if (s && !stage && !away) spec.arms?.(s.world, id, seconds, actor.person);
       if (!this.labels[id]) this.root.append(this.labels[id] = element('span'));
       const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);
-      label.hidden = !!(spot.hidden || away || (state === 'results' && (people.length === 1 || id === this.winner)) || (!stage && id === s?.me));
+      label.hidden = !!((!stage && spec.names === false) || spot.hidden || away || (state === 'results' && (people.length === 1 || id === this.winner)) || (!stage && id === s?.me));
       if (label.hidden) return;
       if (label.textContent !== f.name) label.textContent = f.name;
       label.classList.toggle('speaks', talking.has(id));
