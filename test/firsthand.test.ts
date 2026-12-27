@@ -42,7 +42,7 @@ beforeAll(async () => {
     terminate() {}
   });
   await eyes();
-}, 30000);
+});
 
 it('a punch is drawn back, lands in the middle, stays there and never shows the end of the arm', async () => {
   const { m, go, cam, inside, seen } = await eyes();

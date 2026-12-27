@@ -32,11 +32,12 @@ export function freeCamera(cam: { x: number; y: number; z: number }, from: { x: 
   cam.z = goal.z;
 }
 
-const mats = (mesh: THREE.Mesh) => Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+type Look = THREE.Mesh['material'];
+interface Pair { solid: Look; glassy: Look; /** The solid ones as they were copied. */ versions: number[] }
 /** What a thing is made of, and the glassy copy that stands in while it fades. */
-const pairs = new WeakMap<THREE.Mesh, { solid: THREE.Material | THREE.Material[]; glassy: THREE.Material | THREE.Material[] }>();
-const glassy = (m: THREE.Material): THREE.Material => {
-  const copy = m.clone();
+const pairs = new WeakMap<THREE.Object3D, Pair>();
+const list = (look: Look): THREE.Material[] => Array.isArray(look) ? look : [look];
+const finish = (copy: THREE.Material, m: THREE.Material): THREE.Material => {
   // clone() leaves the shader hooks and their switches behind, and with them the look of skin, hair and cloth.
   if (m.defines) copy.defines = { ...m.defines };
   copy.onBeforeCompile = m.onBeforeCompile;
@@ -44,6 +45,34 @@ const glassy = (m: THREE.Material): THREE.Material => {
   copy.transparent = true;
   return copy;
 };
+const glassy = (m: THREE.Material): THREE.Material => finish(m.clone(), m);
+/** The pair of a mesh, made anew when somebody has given it another material meanwhile. */
+function pairOf(mesh: THREE.Mesh): Pair {
+  let pair = pairs.get(mesh);
+  const { material: worn } = mesh;
+  if (!pair || (worn !== pair.solid && worn !== pair.glassy)) {
+    pairs.set(mesh, pair = { solid: worn, glassy: Array.isArray(worn) ? worn.map(glassy) : glassy(worn), versions: list(worn).map((m) => m.version) });
+  }
+  return pair;
+}
+/** Colours and pictures may have changed since the copy was made. A shader of its own keeps its values where the card already looks for them. */
+function renew({ solid, glassy, versions }: Pair): void {
+  const copies = list(glassy);
+  list(solid).forEach((m, i) => {
+    if (!(m as THREE.ShaderMaterial).isShaderMaterial) finish(copies[i].copy(m), m);
+    if (versions[i] !== m.version) copies[i].needsUpdate = true;
+    versions[i] = m.version;
+  });
+}
+/** This may fade later. warm() then gets its glassy look ready too, and nobody waits for it in the middle of a round. */
+export function mayFade(group: THREE.Object3D): void {
+  group.traverse((o) => { if (o instanceof THREE.Mesh) pairOf(o); });
+}
+/** The look of a pair that a mesh does not wear now. */
+export function otherLook(o: THREE.Object3D): Look | undefined {
+  const pair = pairs.get(o), worn = (o as THREE.Mesh).material;
+  return pair && (worn === pair.solid ? pair.glassy : worn === pair.glassy ? pair.solid : undefined);
+}
 
 export function fadeTo(group: THREE.Object3D, want: number, dt: number): void {
   const now = group.userData.fade ?? 1;
@@ -53,14 +82,15 @@ export function fadeTo(group: THREE.Object3D, want: number, dt: number): void {
   group.visible = next > 0.02;
   group.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
-    let pair = pairs.get(obj);
     if (next >= 0.98) {
+      const pair = pairs.get(obj);
       if (pair && obj.material === pair.glassy) obj.material = pair.solid;
       return;
     }
-    if (!pair) pairs.set(obj, pair = { solid: obj.material, glassy: Array.isArray(obj.material) ? obj.material.map(glassy) : glassy(obj.material) });
+    const pair = pairOf(obj);
+    if (obj.material !== pair.glassy) renew(pair);
     obj.material = pair.glassy;
-    for (const m of mats(obj)) {
+    for (const m of list(obj.material)) {
       m.opacity = next;
       m.depthWrite = next > 0.95;
     }

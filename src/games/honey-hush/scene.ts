@@ -183,7 +183,7 @@ export function scene(scene: LitScene, signal: AbortSignal) {
       // Whoever was caught leaves their feet out of it.
       const was = were[p.id] ??= { stage: '', big: false };
       if (!w.clock || !caught(w, p.id)) { was.stage = ''; continue; }
-      const go = carried(bag, p.id, w.clock);
+      const go = carried(bag, p.id, w.clock, w.state.luck);
       let root: Object3D = hold.chest;
       while (root.parent && root.parent !== scene) root = root.parent;
       if (go.stage !== was.stage) {

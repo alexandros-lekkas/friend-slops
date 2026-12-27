@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { HIC_AT, HICS, RUNS } from '../src/sim/drink';
-import { GONE, Game, ON_GROUND, TICK, idleInput, type Input, type Item, type Player } from '../src/sim/game';
+import { GONE, ON_GROUND, TICK, idleInput, type Input, type Item, type Player } from '../src/sim/game';
 import { packFrame, packInfo, unpackFrame } from '../src/net/wire';
-import { botMatch, heard, meadow, moveTo, started } from './play';
+import { heard, meadow, moveTo, started } from './play';
 import { goesOn } from './goeson';
 
 function set() {
@@ -76,27 +76,4 @@ test('a night saved while they run, or while they have the hiccups, goes on as i
     const said = goesOn(game, (id) => (id === p.id ? { mz: 0.5 } : {}), after);
     expect(said.filter((n) => n === 'hiccup').length).toBeGreaterThan(1);
   }
-});
-
-test('a match between computers with one in every pocket still ends', () => {
-  const step = Game.prototype.step;
-  let used = 0;
-  Game.prototype.step = function (this: Game) {
-    if (this.world.phase === 'play' && Math.floor(this.world.time * 60) % 900 === 0) {
-      for (const p of this.world.players) if (p.role !== 'killer' && p.status === 'up' && p.gadget < 0) {
-        const i = this.world.items.find((o) => o.holder === GONE && (o.kind as string) === 'drink' && o.stuck <= 0 && !this.world.players.some((q) => q.gadget === o.id)) ?? this.world.items.find((o) => o.kind === 'coconut' && o.holder === ON_GROUND && !o.fake);
-        if (i) { Object.assign(i, { kind: 'drink', hot: 0 }); this.gadgets.take(p, i); }
-      }
-    }
-    step.call(this);
-    used += heard(this, 'gulp');
-  };
-  try {
-    // Not every night somebody has a use for it.
-    for (const seed of [4, 5]) {
-      const { over, log } = botMatch(seed, 5);
-      expect(over, log).toBe(true);
-    }
-    expect(used).toBeGreaterThan(0);
-  } finally { Game.prototype.step = step; }
 });

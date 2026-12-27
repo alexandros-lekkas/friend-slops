@@ -161,6 +161,6 @@ it('takes a guest along on his own screen just as on the host, without a jerk', 
   // Swimming and the hardest pull together make 0.07 m a tick.
   expect(worst).toBeLessThan(0.1);
   expect(offshore(last.x, last.z)).toBeGreaterThan(17);
-}, 60000);
+});
 
 afterAll(() => { vi.useRealTimers(); });

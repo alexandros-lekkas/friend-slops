@@ -109,7 +109,7 @@ describe.each(HOUSES)('$kind', ({ kind, up, front, both, room }) => {
       if (run(110, () => me.hp < 3)) found++;
     }
     expect(found).toBeGreaterThan(1);
-  }, 120_000);
+  });
 
   it('a computer friend carries a part down from there', () => {
     const { game, world, killer, me, friend, at, put, run } = stage(kind);

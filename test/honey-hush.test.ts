@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BIG, BIG_WORTH, caught, honey, landing, LICK, ROAR, ROUND, winner } from '../src/games/honey-hush/rules';
 import { idleInput, type Input } from '../src/games/party/types';
+import { makeRng } from '../src/sim/exact';
+import { sameLuck } from './play';
 import { GuestSession, HostSession, type Snap } from '../src/games/party/session';
 
+sameLuck();
 const setup = (friends = 2) => { const g = honey.create(); for (let i = 0; i < friends; i++) g.join(`Friend ${i}`, i); g.world.clock = 1; return g; };
 type Party = ReturnType<typeof setup>;
 const ticks = (g: Party, n: number, keys: Partial<Input>[] = []) => {
@@ -39,8 +42,8 @@ describe('Honey Hush', () => {
     expect(caught(g.world, 0)).toBe(true); expect(bag.honey).toBe(0); expect(caught(g.world, 1)).toBe(false);
     ticks(g, 60 * LICK.up); expect(p.y).toBeGreaterThan(1.9); expect(p.z).toBeLessThan(-3);
     ticks(g, 60 * LICK.out); expect(caught(g.world, 0)).toBe(false);
-    expect(p.y).toBe(0); expect(p.z).toBeCloseTo(landing(0).z); expect(p.grounded).toBe(true);
-    ticks(g, 20, [{ mx: 1 }]); expect(p.x).toBeGreaterThan(landing(0).x + 0.5);
+    expect(p.y).toBe(0); expect(p.z).toBeCloseTo(landing(0, g.world.state.luck).z); expect(p.grounded).toBe(true);
+    ticks(g, 20, [{ mx: 1 }]); expect(p.x).toBeGreaterThan(landing(0, g.world.state.luck).x + 0.5);
   });
   it('has two paws and roars at the third', () => {
     const g = setup(3); watch(g);
@@ -83,13 +86,37 @@ describe('Honey Hush', () => {
     const next = honey.load!(JSON.parse(JSON.stringify(g.world)), undefined);
     ticks(g, 260); ticks(next, 260); expect(next.world).toEqual(g.world);
   });
-  it('plays a whole round with bots: honey comes home, and somebody is caught', () => {
-    const g = honey.create(); g.join('Friend', 0); honey.start!(g);
+  it('plays whole rounds with bots: honey comes home, and somebody is caught', () => {
     let busted = 0, shoves = 0;
-    for (let i = 0; i <= ROUND * 60; i++) { ticks(g, 1); for (const e of g.events.splice(0)) { busted += +(e.k === 'grab' || e.k === 'roar'); shoves += +(e.k === 'shove'); } }
-    expect(honey.over(g.world)).toBe(true); expect(g.world.players).toHaveLength(4);
-    const banks = g.world.state.pockets.slice(1).map((p) => p.bank);
-    expect(Math.min(...banks)).toBeGreaterThan(3); expect(busted).toBeGreaterThan(1); expect(shoves).toBeGreaterThan(1);
+    for (let round = 0; round < 5; round++) {
+      const g = honey.create(); g.join('Friend', 0); honey.start!(g);
+      for (let i = 0; i <= ROUND * 60; i++) { ticks(g, 1); for (const e of g.events.splice(0)) { busted += +(e.k === 'grab' || e.k === 'roar'); shoves += +(e.k === 'shove'); } }
+      expect(honey.over(g.world)).toBe(true); expect(g.world.players).toHaveLength(4);
+      expect(Math.min(...g.world.state.pockets.slice(1).map((p) => p.bank))).toBeGreaterThan(3);
+    }
+    expect(busted).toBeGreaterThan(5); expect(shoves).toBeGreaterThan(10);
+  });
+  it('starts everybody as near to the cave, and draws the places anew every round', () => {
+    const seen = Array.from({ length: 8 }, () => new Set<number>());
+    for (let round = 0; round < 40; round++) {
+      const { players } = setup(8).world;
+      expect(new Set(players.map((p) => p.x)).size).toBe(8); expect(new Set(players.map((p) => p.z)).size).toBe(1);
+      for (const p of players) seen[p.id].add(p.x);
+    }
+    expect(seen.map((places) => places.size)).toEqual(Array(8).fill(4));
+  });
+  it('lets every seat win some rounds, whoever joined first', () => {
+    const wins = [0, 0, 0, 0], sums = [0, 0, 0, 0], rng = makeRng(7);
+    for (let round = 0; round < 40; round++) {
+      const g = honey.create(); g.join('Friend', round); honey.start!(g);
+      for (const p of g.world.players) { p.bot = true; p.x += rng() * 0.3 - 0.15; p.z += rng() * 0.3 - 0.15; }
+      while (!honey.over(g.world)) { g.step(); g.events.length = 0; }
+      const best = winner(g.world);
+      if (typeof best === 'number') wins[best]++;
+      g.world.state.pockets.forEach((b, i) => { sums[i] += b.bank; });
+    }
+    expect(Math.min(...wins), `wins by seat ${wins}`).toBeGreaterThan(3);
+    expect(Math.max(...sums) / Math.min(...sums), `jars by seat ${sums}`).toBeLessThan(1.35);
   });
   it('carries eight friends, a guest’s shove, the catch and the scores over the line', () => {
     const messages = new Map<string, Snap>();

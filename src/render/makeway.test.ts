@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { clearTo, fadeTo, freeCamera, hides, inWay } from './makeway';
+import { clearTo, fadeTo, freeCamera, hides, inWay, mayFade, otherLook } from './makeway';
 
 it('keeps the shader of whoever fades, and gives back the shared material afterwards', () => {
   const skin = new THREE.MeshStandardMaterial(), hook = () => undefined;
@@ -18,6 +18,27 @@ it('keeps the shader of whoever fades, and gives back the shared material afterw
   for (let i = 0; i < 40; i++) fadeTo(group, 1, 0.1);
   expect(mesh.material).toBe(skin);
   expect(group.visible).toBe(true);
+});
+
+it('the glassy look is made before it is needed, keeps up with the solid one and is never made twice', () => {
+  const solid = new THREE.MeshStandardMaterial(), mesh = new THREE.Mesh(new THREE.BufferGeometry(), solid), group = new THREE.Group().add(mesh);
+  expect(otherLook(mesh)).toBeUndefined();
+  mayFade(group);
+  expect(mesh.material).toBe(solid);
+  const glass = otherLook(mesh) as THREE.MeshStandardMaterial;
+  solid.color.set('red');
+  fadeTo(group, 0, 0.1);
+  expect(mesh.material).toBe(glass);
+  expect(glass).toMatchObject({ transparent: true, version: 0 });
+  expect(glass.color.getHexString()).toBe('ff0000');
+  // Low quality may come right now, and then the solid one has to be there as well.
+  expect(otherLook(mesh)).toBe(solid);
+  for (let i = 0; i < 40; i++) fadeTo(group, 1, 0.1);
+  // Somebody paints it meanwhile: fading must not bring the old paint back.
+  const paint = mesh.material = new THREE.MeshStandardMaterial();
+  fadeTo(group, 0, 0.1);
+  for (let i = 0; i < 40; i++) fadeTo(group, 1, 0.1);
+  expect(mesh.material).toBe(paint);
 });
 
 it('a thing is in the way when it stands before the player, not when only its box does', () => {

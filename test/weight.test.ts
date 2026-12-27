@@ -379,8 +379,9 @@ describe('the end', () => {
   });
 });
 
-it('computer players answer, and matches end', () => {
-  for (const seed of LONG ? [1, 2, 3, 4, 5, 6, 7, 8] : [3]) {
+// The quick run plays whole matches in match, bots and pockets.test.ts.
+it.runIf(LONG)('computer players answer, and matches end', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
     const { over, log } = botMatch(seed);
     expect(over, log).toBe(true);
   }

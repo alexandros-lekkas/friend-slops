@@ -7,6 +7,7 @@ import { relative } from 'node:path';
 import { BaseSequencer, type TestSpecification } from 'vitest/node';
 import seconds from './tools/test-times.json' with { type: 'json' };
 import { defineConfig } from 'vitest/config';
+import { keepIslands } from './tools/keep-islands.mjs';
 
 const HANG = 15 * 60_000;
 // All runners must agree on the split, even with different local Vitest caches.
@@ -18,7 +19,7 @@ class Balanced extends BaseSequencer {
     const weights: Record<string, number> = seconds;
     const ranked = files.map((file) => {
       const path = relative(this.ctx.config.root, file.moduleId).replaceAll('\\', '/');
-      return { file, path, cost: weights[path] ?? 3 };
+      return { file, path, cost: weights[path] ?? 2 };
     });
     ranked.sort((a, b) => b.cost - a.cost || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     for (const { file, cost } of ranked) {
@@ -35,6 +36,7 @@ class Balanced extends BaseSequencer {
 }
 
 export default defineConfig({
+  plugins: keepIslands(),
   test: {
     testTimeout: HANG, hookTimeout: HANG, setupFiles: ['test/ready.ts'],
     maxWorkers: Math.min(4, availableParallelism()),

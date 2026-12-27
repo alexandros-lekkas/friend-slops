@@ -32,7 +32,7 @@ describe('a sound says what happened', () => {
     expect(names()).toEqual(['stall']);
     sound.hear(event('cough', world.players[2]));
     expect(names()).toEqual(['cough']);
-  }, 30_000);
+  });
 
   it('keeps the jaws of a snare for somebody who is caught', () => {
     const { world } = started(3, 3);
@@ -60,7 +60,7 @@ describe('a sound says what happened', () => {
     friend.snared -= 0.3;
     wait(0.1);
     expect(names().filter((n) => n === 'chain').length).toBe(1);
-  }, 30_000);
+  });
 
   it('tears no bush open when the Hermit only settles beside it', () => {
     const { world } = started(3, 3);
@@ -80,7 +80,7 @@ describe('a sound says what happened', () => {
     // Looking into it still does.
     sound.hear(event('hide', he));
     expect(names()).toContain('tear');
-  }, 30_000);
+  });
 
   it('hears the boar run into a rock, and a blow when it hits somebody', () => {
     const { world } = started(3, 3);
@@ -96,7 +96,7 @@ describe('a sound says what happened', () => {
     Object.defineProperty(foley, 'blow', { value: true });
     sound.hear(event('hit', { x: you.x + 6, z: you.z }));
     expect(names()).not.toContain('beast-crash');
-  }, 30_000);
+  });
 
   it('does not say twice that somebody is back, or that he is awake', () => {
     const { world } = started(3, 3);
@@ -109,5 +109,5 @@ describe('a sound says what happened', () => {
     expect(names()).toEqual([]);
     sound.hear({ type: 'news', text: 'The boat is leaving' });
     expect(names()).toEqual(['news']);
-  }, 30_000);
+  });
 });
