@@ -31,12 +31,15 @@ export type Bell = 'sneeze' | 'burst' | 'sold' | 'miss' | 'swap' | 'lights';
 
 /** Everybody finds a place while the searcher's head is in a bag. */
 export const DARK = 9;
-const ROUND = 80, HOLD = 13, AGAIN = 4, MISS = 4;
+export const AGAIN = 4;
+const ROUND = 80, HOLD = 13, MISS = 4;
 export const HALF = { x: 8.4, z: 5.8 };
 /** The two carts in the middle, which one can hide behind. */
 export const CARTS = [{ x: -3.7, z: -0.4 }, { x: 3.7, z: 0.4 }];
 const CART = { x: 1.45, z: 0.8 };
 const STOCK = 30;
+/** Things stay this much nearer to the middle, with room behind them to look out from. */
+const EDGE = 0.7;
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
 const luck = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -46,15 +49,15 @@ const spots = (lots: Lot[]) => lots.map((l): [number, number, number] => [l.x, l
 export const dark = (w: Market) => w.state.guard >= 0 && w.clock < DARK;
 
 /** Keeps a round thing out of the carts and inside the street. */
-function keep(p: { x: number; z: number }, r: number) {
+function keep(p: { x: number; z: number }, r: number, edge = 0) {
   for (const c of CARTS) {
     const dx = p.x - c.x, dz = p.z - c.z, ox = CART.x + r - Math.abs(dx), oz = CART.z + r - Math.abs(dz);
     if (ox <= 0 || oz <= 0) continue;
     if (ox < oz) p.x = c.x + (CART.x + r) * (dx < 0 ? -1 : 1);
     else p.z = c.z + (CART.z + r) * (dz < 0 ? -1 : 1);
   }
-  p.x = Math.max(-HALF.x, Math.min(HALF.x, p.x));
-  p.z = Math.max(-HALF.z, Math.min(HALF.z, p.z));
+  p.x = Math.max(edge - HALF.x, Math.min(HALF.x - edge, p.x));
+  p.z = Math.max(edge - HALF.z, Math.min(HALF.z - edge, p.z));
 }
 function apart(p: { x: number; z: number }, lots: Lot[], room: number, self = -1) {
   lots.forEach((lot, i) => {
@@ -70,9 +73,9 @@ function apart(p: { x: number; z: number }, lots: Lot[], room: number, self = -1
 function stock(): Lot[] {
   const lots: Lot[] = [];
   for (let tries = 0; lots.length < STOCK && tries < 4000; tries++) {
-    const at = { x: round((luck() * 2 - 1) * HALF.x), z: round((luck() * 2 - 1) * HALF.z) };
+    const at = { x: round((luck() * 2 - 1) * (HALF.x - EDGE)), z: round((luck() * 2 - 1) * (HALF.z - EDGE)) };
     const was = { ...at };
-    keep(at, 0.5);
+    keep(at, 0.5, EDGE);
     if (at.x !== was.x || at.z !== was.z || hypot(at.x, at.z - 4.6) < 1.4) continue;
     if (lots.some((l) => hypot(l.x - at.x, l.z - at.z) < 1.15)) continue;
     lots.push({ ...at, kind: lots.length % titles.length, turn: round(luck() * 6.28), by: -1, who: -1, at: 0 });
@@ -188,7 +191,7 @@ function sneak(w: Market, seat: number, mx: number, mz: number) {
   const step = TICK * (dark(w) ? 3.4 : 1.5) / Math.max(1, hypot(mx, mz));
   const at = { x: lot.x + mx * step, z: lot.z + mz * step };
   apart(at, s.lots, 0.85, id);
-  keep(at, 0.45);
+  keep(at, 0.45, EDGE);
   lot.x = round(at.x);
   lot.z = round(at.z);
   lot.turn = round(lot.turn + angleBetween(lot.turn, atan2(mx, mz)) * 0.12);

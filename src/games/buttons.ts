@@ -46,7 +46,7 @@ export const wordPicture = (word: string): string | undefined => WORDS.find(([li
 const picture = (name: string): string => name.startsWith('<') ? name : OWN[name] ?? icon(SIGN_NAMES.includes(name as never) ? name as IconName : 'take');
 
 /** Middles of the round buttons, left of and above the jump button's, in CSS pixels. The first is its own place, for a game where nobody jumps. */
-export const SPOTS = [[0, 0], [96, 0], [68, 68], [0, 96], [72, 144], [0, 172]] as const;
+export const SPOTS = [[0, 0], [96, 0], [66, 74], [0, 100], [72, 144], [0, 172]] as const;
 
 export class Buttons<W, A> {
   readonly all: { b: HTMLButtonElement; spec: GameButton<W, A>; was: string; hidden: boolean; full: number }[];
@@ -97,7 +97,8 @@ export class Buttons<W, A> {
           parts.push(Object.assign(el('kbd'), { innerHTML: cap }));
           parts[0].classList.toggle('round', onPad());
         }
-        if (!quiet) parts.push(el('b', '', word));
+        // An arrow for a word would only be there twice.
+        if (!quiet && (!touch || /[a-z]{2}/i.test(word))) parts.push(el('b', '', word));
         b.replaceChildren(...parts);
       }
       const ready = spec.ready?.(w, me) ?? true, full = Math.round(Math.max(0, Math.min(1, Number(ready))) * 50) / 50;
