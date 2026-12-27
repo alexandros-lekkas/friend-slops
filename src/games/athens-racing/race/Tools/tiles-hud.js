@@ -110,6 +110,10 @@ const map=`
 ${D} #trial-map{left:auto;right:var(--edge);top:var(--edge);bottom:auto;width:17rem;max-height:none;box-sizing:content-box;padding:0;border:0;
  background:radial-gradient(closest-side,rgba(6,8,12,.5),rgba(6,8,12,.34) 55%,transparent);clip-path:none;box-shadow:none;transition:${fade}}
 ${D} #trial-map svg{width:100%;height:100%}
+/* On a phone it hangs under the three round buttons. */
+${T} #trial-map{left:auto;right:calc(12px + env(safe-area-inset-right));top:calc(66px + env(safe-area-inset-top));bottom:auto;width:116px;max-height:none;padding:0;border:0;
+ background:radial-gradient(closest-side,rgba(6,8,12,.5),rgba(6,8,12,.34) 55%,transparent);clip-path:none;box-shadow:none;pointer-events:none}
+${T} #trial-map svg{width:100%;height:100%}
 body[data-trial=countdown] #trial-map{transform:none;opacity:0}
 `;
 

@@ -237,7 +237,8 @@ export function touchDrive(driver,trial){
     f.x=x;f.y=y;
     f.which=pedalAt(x,y,pedalAbs,.3*u);
     const b=f.which&&pedalAbs[f.which];
-    f.level=b?pedalLevel(y,b.y,b.y+b.h):0;
+    // The brake is a press, wherever the thumb lands: only the gas goes by height.
+    f.level=!b?0:f.which==='brake'?1:pedalLevel(y,b.y,b.y+b.h);
   }
   const arrowAt=(x,y)=>{
     const i=arrowAbs.findIndex(b=>x>=b.x-8&&x<=b.x+b.w+8&&y>=b.y-u*.6&&y<=b.y+b.h+u*.4);

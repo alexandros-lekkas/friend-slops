@@ -264,7 +264,7 @@ export function steering(car,dt,steer,keySteer,throttle,handbrake){
     // Keep the normal response at low speed and during firm DSC cuts.
     const sustained=clamp((u-10)/6,0,1)*clamp((car.powerTime-.5)*2,0,1)*(1-car.firm);
     const rateLimit=mix(1.65-.9*wound,reverseRate,sustained)*dt;
-    const gain=!handbrake && car.stability===.5 && steer*drift>0 && delta*drift>0
+    const gain=!handbrake && car.stability>0 && car.stability<1 && steer*drift>0 && delta*drift>0
       ? sliding*clamp((Math.abs(steer)-.5)*2,0,1)*slidePedal(car) : 0;
     car.steerCommand+=mix(delta,clamp(delta,-rateLimit,rateLimit),gain);
   }else if(want*car.steerCommand<0){

@@ -204,7 +204,7 @@ function bakedPlans({id}){
  return new Promise((resolve,reject)=>{
   worker.onmessage=({data})=>data.error?reject(new Error('unpacking bakes: '+data.error)):resolve(data.buffer);
   worker.onerror=e=>reject(new Error('unpacking bakes: '+e.message));
-  worker.postMessage(take(id));
+  early(take(id)).then(([text,move])=>worker.postMessage(text,move));
  }).finally(()=>{worker.terminate();URL.revokeObjectURL(url);});
 }
 // The road and the ground come first, since the build starts from them. The bakes,
@@ -409,10 +409,10 @@ async function play(){
  const offThread=worldWorker(window.course);
  const boot=$('#boot'),stageLine=$('#load-stage'),pct=$('#load-pct');
  let percent=-1;
- // The last 14% of the bar are the start's own work (`gated`, 0 to 1), done behind the loading screen.
+ // The first half of the bar is the download (Tools/boot.js), the last 14% the start's own work (`gated`, 0 to 1), done behind the loading screen.
  let gated=0;
- const total=()=>percent>=100?100:Math.floor(percent*.86+14*gated);
- const showTotal=()=>{boot.setAttribute('aria-valuenow',total());pct.textContent=total()+'%';};
+ const total=()=>gated>=1?100:Math.floor(50+Math.max(0,percent)*.36+14*gated),said=$('#load-say b');
+ const showTotal=()=>{const t=total();boot.setAttribute('aria-valuenow',t);pct.textContent=said.textContent=t+'%';};
  const showGate=share=>{gated=share;boot.style.setProperty('--gate',String(share));showTotal();};
  const show=(fraction,label=stageLine.textContent)=>{
   const next=Math.max(percent,Math.min(100,Math.floor(fraction*100)));
@@ -719,6 +719,9 @@ async function play(){
  const updateLamps=lamps(shell);
  const updateMirrors=sideMirrors(shell,renderer,scene,software);
  const person=createDriver(car,{mirrors:updateMirrors,model:hands});
+ // Whoever walked in through the gate drives. Without them the game's own driver does.
+ // My own person. On a weak signal the race does not wait long for them: they sit down when they come.
+ if(friends)await Promise.race([friends.figure().then(mine=>person.wear(mine)).catch(error=>console.warn(error)),new Promise(done=>setTimeout(done,6000))]);
  // Yields between the larger pieces, so none of them holds the page for long.
  await yieldToPage();
  // Garage lane: the saved paint, wheels, calipers, tint and plate, before the ghost and damage copy the car.

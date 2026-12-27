@@ -69,7 +69,7 @@ window.soundLoaded=new Promise(done=>{const s=document.createElement('script');s
   // A frame does not know of the notch: the page around it says how wide it is (race/Tools/address.js).
   const safe = (text) => text.replace(/env\(safe-area-inset-(\w+)\)/g, 'var(--safe-$1,0px)');
   const play = put('play.js', Buffer.from(safe((await bundle({
-    stdin: { contents: "import 'race-data';import './Tools/boot.js';import './Tools/play.js';", resolveDir: RACE },
+    stdin: { contents: "import 'race-data';import './Tools/play.js';", resolveDir: RACE },
     inject: [join(RACE, 'Tools/address.js')],
     define: { location: 'raceAddress', 'globalThis.location': 'raceAddress' },
     plugins: [own, lateJson, { name: 'race-data', setup(b) {
@@ -88,12 +88,14 @@ window.soundLoaded=new Promise(done=>{const s=document.createElement('script');s
     if (text.split(from).length !== 2) throw new Error(`race/Tools/player.html has changed: ${from}`);
     return text.replace(from, () => to);
   };
+  // What the first picture needs, the largest last. The page brings it (race/Tools/boot.js), and the entrance ahead of that while somebody walks up.
+  const boot = put('boot.js', read('Tools/boot.js'));
+  const ahead = [play, blocks['model-0'], blocks['late-Terrain'], blocks['world-worker'], blocks['bake-worker'], blocks['model-1'], blocks['model-2'], blocks['model-3'], blocks['model-4'], blocks.tyre, sound, blocks.bakes];
   let page = safe(read('Tools/player.html').toString());
   page = fill(page, '<!--start-picture-->', picture);
   page = page.replace('<style>', () => '<style>' + fonts);
-  page = fill(page, '</body>', Object.entries(blocks).map(([id, src]) => `<script type="application/octet-stream" id="${id}" data-src="${src}"></script>`).join('') + `<script src="${play}"></script></body>`);
-  // What the first picture needs, the largest last: the entrance fetches it while somebody walks up.
-  return { files, page, ahead: [play, blocks['model-0'], blocks['late-Terrain'], blocks['world-worker'], blocks['bake-worker'], blocks['model-1'], blocks['model-2'], blocks['model-3'], blocks['model-4'], blocks.tyre, sound, blocks.bakes] };
+  page = fill(page, '</body>', Object.entries(blocks).map(([id, src]) => `<script type="application/octet-stream" id="${id}" data-src="${src}"></script>`).join('') + `<script src="${boot}" data-game="${play}" data-files='${JSON.stringify(ahead.map((file) => [file, files.get(file.slice(base.length)).length]))}'></script></body>`);
+  return { files, page, ahead: [boot, ...ahead] };
 }
 
 const TYPES = { js: 'text/javascript', webp: 'image/webp', woff2: 'font/woff2' };

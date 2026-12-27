@@ -176,6 +176,11 @@ export class RaceRoom {
     const found = row === this.lobby()?.me ? this.id : this.drivers.find((p) => p.peer === peer && !p.away)?.id;
     return found ? Number(found) : undefined;
   }
+  /** The person from the plaza who drives as `id`, or I myself. */
+  lookOf(id?: string): number {
+    const lobby = this.lobby(), row = id === undefined ? lobby?.me ?? 0 : lobby?.who.findIndex((_, i) => String(this.seatOf(i)) === id) ?? -1;
+    return lobby?.who[row]?.look ?? 0;
+  }
   seated(peer: string): boolean { return peer ? this.drivers.some((p) => p.peer === peer && !p.away) : !!this.meeting && !!this.id; }
   save(_whole?: boolean): Kept | undefined {
     if (!this.meeting || !this.leader) return undefined;
