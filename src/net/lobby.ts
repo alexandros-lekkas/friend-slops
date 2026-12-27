@@ -146,6 +146,8 @@ export interface LobbyEvents {
   closed(reason: string): void;
   /** No relay answers, so nobody can find anybody yet. Or one does again. */
   cut?(off: boolean): void;
+  /** The host proved the room, before the first list arrives. */
+  found?(): void;
   /** Nobody has answered for a good while. I go on looking. */
   slow?(): void;
   /** Somebody is there, and no line to them comes about. Or it has by now. */
@@ -369,7 +371,10 @@ export class Lobby {
         // A host who reloads can be back before the old line is seen to be dead. Or one comes back whose match somebody else runs now.
         // Which it is shows in the first list they send. Until then I stay where I am.
         if (this.hostPeer && peer !== this.hostPeer) this.rival = peer;
-        else this.proved = peer;
+        else {
+          this.proved = peer;
+          if (!this.found) this.on.found?.();
+        }
         this.hello(peer);
       },
       left: (peer) => {
@@ -426,7 +431,7 @@ export class Lobby {
       failed: (why) => open() && this.failed(why),
       stuck: () => {
         // A friend who cannot reach another friend can still play, only not talk with them.
-        if (!open() || this.hostPeer || (!this.hosting && this.found)) return;
+        if (!open() || this.hostPeer || this.proved || (!this.hosting && this.found)) return;
         this.walled = true;
         this.on.stuck?.(true);
         clearTimeout(this.wall);
@@ -467,13 +472,13 @@ export class Lobby {
   private seekAgain(): void {
     if (this.closed) return;
     // Found, and still not let in: a word may have been lost, or the last one who proved to host has given the room back since.
-    if (this.found && !this.hostPeer) for (const peer of this.near) this.hosts.has(peer) ? this.hello(peer) : this.link.ask?.(peer);
+    if (!this.hostPeer) for (const peer of this.near) this.hosts.has(peer) ? this.hello(peer) : this.link.ask?.(peer);
     // Nobody can have answered before a relay was open for a while.
     const up = this.found ? undefined : this.link.up?.();
     if (up !== undefined && up < SEEK_AGAIN - 500) return void (this.seeker = setTimeout(() => this.seekAgain(), up ? SEEK_AGAIN - up : 1000) as unknown as number);
     // Reaching the other guests is no use while the host was missed. Once found, stay: friends talk while they wait for a host to return.
-    // A slow host may take longer than this to answer a line that is already up.
-    const nearly = !this.found && this.waited < 2 && this.reaching;
+    // Give a busy host the full search interval to answer a line already coming up.
+    const nearly = !this.found && this.waited * SEEK_AGAIN < FIND_TIME && this.reaching;
     if (nearly) this.waited++;
     // Going on alone, I look for them for as long as it takes, whoever else is here.
     if (!nearly && (!this.near.size || !this.found || this.alone)) this.call();
@@ -492,7 +497,7 @@ export class Lobby {
 
   private failed(why: 'relays' | 'peer'): void {
     // In a match nobody is sent away: it stands still, or goes on alone, and the line is tried again.
-    if (this.hostPeer || this.guests.size || this.host || this.guest || this.first || this.alone) return;
+    if (this.hostPeer || this.proved || this.guests.size || this.host || this.guest || this.first || this.alone) return;
     // My own room stays, however long it takes. I may be in another app, sending the link.
     // And somebody who looks for a friend waits too: beginning anew would throw away a line that is almost up.
     if (why === 'relays') {
