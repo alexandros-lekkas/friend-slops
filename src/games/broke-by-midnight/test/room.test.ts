@@ -70,6 +70,8 @@ it.each([2, 8])('plays five nights with %i friends, then starts again in the sam
     step(30);
     expect(w.players.filter((p) => p.here)).toHaveLength(n - 1);
     expect(guest.session!.me).toBe(seat);
+    expect(host.match!.seatOf(n - 2)).toBe(seat);
+    expect(guest.match!.seatOf(n - 2)).toBe(seat);
   }
   step(12);
   expect(w.players[seat].x).not.toBe(x);

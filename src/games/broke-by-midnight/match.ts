@@ -14,7 +14,7 @@ type Message = { round: number } & (
   | { t: 'here' | 'end' }
   | { t: 'act'; a: Act }
   | { t: 'keys'; keys: unknown }
-  | Snap
+  | (Snap & { seats?: [string, number][] })
 );
 
 export function invited(data: unknown): data is Extract<Message, { t: 'come' }> {
@@ -48,6 +48,7 @@ export class Match {
   private round = 0;
   private seat = 0;
   private seats = new Map<string, number>();
+  private changed = new Set<string>();
   private owners = new Map<number, string>();
   private retry = 0;
   private loading = new Set<string>();
@@ -60,7 +61,10 @@ export class Match {
   start(): void {
     if (!this.room.hosting || this.host || this.room.who.length < 1 || this.room.who.length > MOST) return;
     this.round = crypto.getRandomValues(new Uint32Array(1))[0];
-    const host = this.host = new HostSession({ ...RULES, valid }, 0, (peer, s) => this.room.gate(peer, { ...s, round: this.round }));
+    const host = this.host = new HostSession({ ...RULES, valid }, 0, (peer, s) => {
+      const seats = this.changed.delete(peer) || s.w ? [...this.seats] : undefined;
+      this.room.gate(peer, { ...s, round: this.round, seats });
+    });
     const [first] = this.room.who;
     host.game.join(first.name, first.look);
     this.members();
@@ -75,6 +79,11 @@ export class Match {
     this.room.gate('', { t: 'here', round: this.round });
   }
 
+  /** Lobby rows move when somebody leaves. Voices follow peers to their seats. */
+  seatOf(row: number): number | undefined {
+    return row === 0 ? 0 : this.seats.get(this.room.who[row]?.peer);
+  }
+
   members(): void {
     const host = this.host;
     if (!host || this.closed) return;
@@ -83,6 +92,7 @@ export class Match {
       if (this.loading.delete(peer)) host.game.leave(seat);
       else host.drop(peer);
       this.seats.delete(peer);
+      this.changed.delete(peer);
     }
     if (host.world.phase === 'over') return;
     for (const { peer, name, look } of this.room.who.slice(1)) {
@@ -94,6 +104,7 @@ export class Match {
       if (seat < 0) continue;
       this.owners.set(seat, key);
       this.seats.set(peer, seat);
+      for (const friend of this.seats.keys()) this.changed.add(friend);
       this.loading.add(peer);
       this.room.gate(peer, { t: 'come', round: this.round, seat });
     }
@@ -113,6 +124,7 @@ export class Match {
       if (m.t === 'end') return this.end();
       if (m.t !== 'snap' || !Array.isArray(m.f) || !Number.isFinite(m.c)) return;
       try {
+        if (m.seats) this.seats = new Map(m.seats);
         if (this.guest) this.guest.receive(m);
         else if (m.w) {
           this.guest = new GuestSession(RULES, this.seat, m, (packet) => this.room.gate('', { ...packet, round: this.round }));

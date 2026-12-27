@@ -1322,7 +1322,10 @@ function prepareCasino(): Promise<Casino> {
       tuning: () => settingsBoard.isOpen,
       mic: () => voice.turn(!voice.on),
       speaking: () => voice.on,
-      talking: () => new Set([...$('members').children].flatMap((row, i) => row.classList.contains('speaks') ? [i] : [])),
+      talking: () => new Set([...$('members').children].flatMap((row, i) => {
+        const seat = casino?.match?.seatOf(i);
+        return seat !== undefined && row.classList.contains('speaks') ? [seat] : [];
+      })),
       test: params.has('test'),
     }))
     .catch((err) => { approaching = undefined; throw err; });
