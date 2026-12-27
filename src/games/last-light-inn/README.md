@@ -1,28 +1,22 @@
 # Last Light Inn
 
-A 150-second chase through a seaside hotel's three verandas. Friends light all
-twelve lamps and keep them lit together for five seconds. The ghost snuffs lamps,
-folds corridor doors shut and says boo to make friends drop their lanterns.
-Dropped lanterns can be collected after one second and return after eight.
-Side stairs connect the floors. Mirrors reveal a nearby ghost even in the dark.
+Friends light all twelve lamps of a crooked inn and keep them lit together for five seconds. One of them, drawn by lot,
+is the ghost: it puts lamps out, lets an oak flap fall across the terrace and says boo, and whoever hears it jumps and
+throws the lantern away. After 150 seconds the ghost has won.
 
-One to eight people can enter; bots fill a party to four. Keyboard actions are
-E (light, snuff or collect), F (boo) and G (slam). Touch has the same action
-buttons; a gamepad uses X, Y and B. Only the ghost sees the last two actions.
+One to eight people, and bots fill up to four. With four, friends win about 75 % (1,200 rounds of bots: 74 %).
+E lights, puts out or picks up. F is boo and G the flap, for the ghost alone.
 
-`rules.ts` owns movement, interactions, bot routes and visibility. `visible`
-removes the ghost's position, velocity and facing from every hidden snapshot.
-Only a lit or reflected ghost is transmitted to other players. The render hook
-also suppresses the ordinary character and name, including on the host.
-Visibility changes must be sent even when the hidden player stands still.
+- `rules.ts`: movement, actions, bots and who sees the ghost. `visible` takes its place and speed out of every snapshot
+  of somebody who cannot see it. Lamplight, a lantern, a mirror or its own boo (for a moment, close by) shows it.
+  Events go to everybody, so a boo names the friend who jumped and never the ghost's place.
+- `house.ts`: the inn. Every window in it belongs to one lamp, so the front of the house is the score.
+- `ghost.ts`: a friend under a bedsheet. `scene.ts`: lamps, flaps, mirrors, arrow, the little house at the top.
+- What belongs to the ghost and the house hangs under one root, or the kit fades it like any loose thing before the camera.
 
-Departed players become bots. A recovered complete world continues the round.
-If host migration has only a single guest's incomplete view, the round ends in a
-draw rather than reconstructing a hidden position. The mirrors are stylized
-ghost reflections, not full scene reflections. Furniture is decorative.
+If the host vanishes and one guest is left, the ghost begins again in the attic. The mirrors show only the ghost.
+Furniture and the hanging things have no walls of their own.
 
-The shared kit needed per-viewer fast snapshots, visibility-only delta updates,
-and a local body/name visibility hook. Role-specific action labels currently
-adapt the kit's buttons inside the game's scene wrapper. The pack generator
-still classifies all `entrance` chunks as casino content; it needs a game-aware
-classification before individual offline game packs are offered.
+Missing in the shared kit: the camera for `scene` (here taken from `onBeforeRender` of the sea), height in `inside`
+(terraces above each other), a cheer for a side that wins together, names and people of a hidden body in the results,
+and sprites that fade before the camera.
