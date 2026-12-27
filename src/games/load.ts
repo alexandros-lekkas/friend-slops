@@ -10,7 +10,9 @@ export interface Gate {
   /** The curtain between the plaza and the game. */
   color: string;
   /** The plaza builds this small model. Only the player who approaches downloads the game. */
-  model?: () => Promise<{ default(): Object3D }>;
+  model?: () => Promise<{ default(): Object3D & { openGate?(amount: number): void } }>;
+  /** Without a setting, a curtain in the game's colour, sparks and voices. */
+  life?: 'embers' | 'cards';
   load?: () => Promise<{ default: Open }>;
   /** Where it stands, in radians from the way straight ahead, right is positive. */
   turn: number;
@@ -20,8 +22,8 @@ export interface Gate {
 export const PLACES = [0, 0.84, 1.37, 2.42];
 
 const GAMES: Omit<Gate, 'turn'>[] = [
-  { game: 'hungry-totem', name: 'Totem', color: '#e0762a' },
-  { game: 'broke-by-midnight', name: 'Casino', color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
+  { game: 'hungry-totem', name: 'Totem', life: 'embers', color: '#e0762a' },
+  { game: 'broke-by-midnight', name: 'Casino', life: 'cards', color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
   // Append yours here. Room numbers follow this order, so never reorder.
 ];
 

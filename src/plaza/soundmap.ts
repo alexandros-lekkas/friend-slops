@@ -2,19 +2,18 @@
 import { FALLS, GATES, LADDER, PAD, ROCKS, TREES, ground, land, padOf, soil, terraceAt, type Gate } from './layout';
 
 export type Surface = 'stone' | 'dirt' | 'grass' | 'planks' | 'water';
-type Source = { at: [number, number]; near: number; far: number; sound: 'falls' | 'treehouse' | 'totem' | 'midnight' | 'hammer' };
+type Source = { at: [number, number]; near: number; far: number; sound: 'falls' | 'treehouse' | 'totem' | 'midnight' | 'guests' | 'hammer' };
 export interface SoundMap {
   surface(x: number, z: number): Surface;
   sources: Source[];
   trees: number[][];
 }
 
-const doors: Record<string, Source['sound']> = { 'hungry-totem': 'totem', 'broke-by-midnight': 'midnight' };
 export function gateSources(gates: readonly Gate[]): Source[] {
-  return gates.flatMap((gate): Source[] => {
-    const sound = doors[gate.game];
-    return sound ? [{ at: padOf(gate), near: PAD, far: 6, sound }] : [];
-  });
+  return gates.map((gate) => ({
+    at: padOf(gate), near: PAD, far: 7.5,
+    sound: gate.life === 'cards' ? 'midnight' : gate.life === 'embers' ? 'totem' : 'guests',
+  }));
 }
 
 export const SOUNDMAP: SoundMap = {

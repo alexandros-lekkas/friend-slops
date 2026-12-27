@@ -8,6 +8,7 @@ import { breathe } from '../render/warm';
 import { daylight } from './day';
 import { woods } from './oak';
 import { grove, island } from './garden';
+import { gateLife } from './life';
 import { lintel, temple } from './gates';
 import { horizon } from './horizon';
 import { camp, crossings, falls, lagoon, spray } from './lagoon';
@@ -68,13 +69,17 @@ export async function build(prepare: (group: THREE.Group) => void) {
     root.add(await make());
     await breathe();
   }
-  for (const gate of GATES) if (gate.model) {
-    const model = (await gate.model()).default();
+  const doors = [];
+  for (const gate of GATES) {
+    const model = gate.model && (await gate.model()).default();
     const [x, z] = along(gate.turn, RADIUS - 1.94);
-    model.position.set(x, ground(x, z), z);
-    model.rotation.y = -gate.turn;
-    root.add(model);
-    await breathe();
+    const door = gateLife(gate, model?.openGate?.bind(model));
+    door.root.position.set(x, ground(x, z), z);
+    door.root.rotation.y = -gate.turn;
+    if (model) door.root.add(model);
+    doors.push(door);
+    root.add(door.root);
+    if (model) await breathe();
   }
   const flowers: Playground['flowers'] = [];
   const { show, press } = await grove(root, flowers);
@@ -106,7 +111,7 @@ export async function build(prepare: (group: THREE.Group) => void) {
   // drawing the entire static set again into the sun map behind them.
   const scenery: THREE.Object3D[] = [];
   root.traverse(o => { if (o.castShadow) scenery.push(o); });
-  return { root, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number) {
+  return { root, doors, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number) {
     for (const o of scenery) o.castShadow = party < 4;
     show(camera, party);
     top.move(time, jump);

@@ -1,7 +1,7 @@
 /** The shrine and its arch. */
 import { Clay } from '../render/clay';
 import { makeTotem } from '../render/models';
-import { MOSSY, STONE } from '../render/patterns';
+import { GLOW, IRON, MOSSY, STONE } from '../render/patterns';
 import { LEVEL, RADIUS } from './layout';
 
 export function temple() {
@@ -30,6 +30,13 @@ export function lintel() {
     const x = i * 0.86 + (row % 2 ? 0.16 : -0.07), z = 0.47 + row * 0.71;
     c.box([x, -0.056, z], [0.83, 0.19, 0.68], { color: row < 0 ? '#584938' : '#81795d', pattern: STONE, rough: 0.035, bevel: 0.083, soft: true });
     if (Math.abs(i) === 2 || (i + row) % 3 === 0) c.blob([x + 0.16, 0.036, z - 0.23], [0.29, 0.045, 0.11], { color: '#657131', pattern: MOSSY, fine: 6 });
+  }
+  // Fire bowls just behind the lip. The light and rising coals move with the jaw.
+  for (const side of [-1, 1]) {
+    const x = 2.02 * side;
+    c.lathe([x, 0, -0.78], [[0.42, 0], [0.42, 0.15], [0.31, 0.21], [0.26, 0.76], [0.4, 0.81], [0.4, 0.92]], 8, { color: '#604636', pattern: STONE });
+    c.lathe([x, 0.92, -0.78], [[0.2, 0], [0.46, 0.21], [0.49, 0.22], [0.49, 0.3], [0.42, 0.31]], 10, { color: '#995227', pattern: IRON });
+    for (let i = -2; i <= 2; i++) c.blob([x + i * 0.14, 1.22, -0.78 + 0.11 * sin(i * 2)], [0.13, 0.15, 0.16], { color: '#ff7b24', pattern: GLOW, fine: 5 });
   }
   const mesh = c.mesh();
   mesh.position.set(0, LEVEL, -16.68);

@@ -113,8 +113,25 @@ it('keeps my own jump and only the closest two in a crowd, including ties', () =
   expect(names().filter((n) => n === 'plaza-hop')).toHaveLength(3);
 });
 
+it('gives a new gate voices that get louder on approach and fade on leaving', () => {
+  const gate = { game: 'hop', color: '#208f80', turn: 0 };
+  const { me, step, heard } = park(undefined, gateSources([gate]), []);
+  const [x, z] = padOf(gate);
+  me.x = x; me.z = z + 6;
+  step();
+  const voices = heard.find(v => v.name === 'plaza-guests')!;
+  const distant = voices.opts.gain!;
+  expect(distant).toBeGreaterThan(0);
+  me.z = z;
+  step();
+  expect(voices.opts.gain).toBeGreaterThan(distant);
+  me.z = z + 10;
+  step();
+  expect(voices.stop).toHaveBeenCalledOnce();
+});
+
 it('turns towards the falls, hears only the nearest door and leaves the clearing silent on exit', () => {
-  const gates = [GATES[0], { game: 'broke-by-midnight' as const, turn: 0.84, color: '#8f2d32' }];
+  const gates = GATES.slice(0, 2);
   expect(SOUNDMAP.sources.some((s) => s.sound === 'midnight')).toBe(GATES.some((g) => g.game === 'broke-by-midnight'));
   const { me, step, heard, p, names } = park(undefined, [
     ...SOUNDMAP.sources.filter((s) => s.sound === 'falls' || s.sound === 'treehouse'), ...gateSources(gates),
