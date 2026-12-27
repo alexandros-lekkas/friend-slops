@@ -28,7 +28,7 @@ export function* headlands() {
 }
 
 export function island() {
-  const steps = PLAIN ? 52 : 79;
+  const steps = PLAIN ? 50 : 72;
   const g = new THREE.PlaneGeometry(58, 58, steps, steps).rotateX(-Math.PI / 2);
   const p = g.getAttribute('position'), color = new Float32Array(p.count * 4), soil = new Float32Array(p.count * 4);
   const grass = new THREE.Color('#717e37'), deep = new THREE.Color('#39522c'), sand = new THREE.Color('#a5855b'), wet = new THREE.Color('#534438');
@@ -143,7 +143,7 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
       if (i > 1) add('shroom', x - side * 1.19, z + side * 0.23, 0.14 + 0.11 * rand(i), land(x - side * 1.19, z + side * 0.23), 1.53);
     }
   }
-  for (const [x, z] of [[-3.15, 8.52], [3.14, 10.1], [2.76, 12.54], [-4.72, 11.4], [-4.18, 12.46]]) {
+  for (const [x, z] of [[-3.15, 8.52], [3.14, 10.1], [2.76, 12.54], [-4.72, 11.4], [-4.48, 12.84]]) {
     add('rock', x, z, 0.98, land(x, z) - 0.25, 0.66);
   }
   for (const [x, z] of [[-2.76, 8.19], [-3.23, 10.1], [3.26, 10.4], [2.4, 9.7], [2.77, 12.22]]) {
@@ -196,6 +196,11 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
       add('fern', x - side * 0.66, z, 0.69, h + r * 0.76);
       if (i % 3 === 0) add('blossom', x - side * 0.48, z + 0.17, 0.79, h + r * 0.82);
     }
+  }
+  // The cut end of the fallen oak sits in a bed of bracken and oxeyes.
+  for (const [x, z, size] of [[-3.54, 12.02, 0.94], [-2.64, 12.21, 0.72], [-2.4, 11.26, 0.55], [2.83, 11.73, 0.77], [2.12, 10.02, 0.68]]) {
+    add('fern', x, z, size);
+    add('blossom', x + 0.17, z + 0.16, size * 0.86);
   }
   const edges = verge.mesh();
   edges.castShadow = false;
@@ -258,7 +263,7 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
     }
     mesh.castShadow = false;
     mesh.receiveShadow = true;
-    mesh.onBeforeRender = () => draws(g, kind === 'boulder' ? 68 : kind === 'rock' ? 33 : PLAIN ? 24 : 15);
+    mesh.onBeforeRender = () => draws(g, kind === 'boulder' ? 68 : kind === 'rock' ? 33 : PLAIN ? 24 : 18);
     mesh.onAfterRender = () => whole(g);
     if (!g.boundingSphere) g.computeBoundingSphere();
     const bounds = matrices.map((v) => g.boundingSphere!.clone().applyMatrix4(v));

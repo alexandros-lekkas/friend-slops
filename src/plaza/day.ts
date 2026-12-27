@@ -5,10 +5,10 @@ import { rimmed } from '../render/surface';
 /** The coordinates of the clearing in the renderer's world, away from the camp and all islands. */
 export const [X, Z] = [3000, 1500];
 
-function lit(land: boolean) {
-  const material = rimmed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: land ? 1 : 0.92, side: land ? THREE.FrontSide : THREE.DoubleSide }), land ? 0.03 : 0.12, { color: '#ffd59b', land });
+function lit(land: boolean, rest = false) {
+  const material = rimmed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: land ? 1 : 0.92, side: land ? THREE.FrontSide : THREE.DoubleSide }), land ? 0.03 : 0.12, { color: '#ffd59b', land, rest });
   const island = material.onBeforeCompile;
-  material.customProgramCacheKey = () => 'clearing' + land;
+  material.customProgramCacheKey = () => 'clearing' + land + rest;
   material.onBeforeCompile = function (shader, renderer) {
     island.call(this, shader, renderer);
     shader.vertexShader = shader.vertexShader.replace('loose * gust *', 'loose * (gust + .65) *');
@@ -43,9 +43,9 @@ function lit(land: boolean) {
             outgoingLight *= .69 - .57*smoothstep(.71,.81,fleck);
           }
           if (vColor.a > 15.95 && vColor.a < 16.8) {
-            vec3 bark = vRest * vec3(21.,2.9,21.);
+            vec3 bark = vRest * vec3(24.,1.45,24.);
             float split = noise3(bark) + .36*noise3(bark*2.7);
-            outgoingLight *= .66 + split*.54;
+            outgoingLight *= .57 + split*.66;
           }
         #endif
         float air = 1.-exp(-.00021 * pow(max(0.,length(vFogWay)-35.),2.));
@@ -58,4 +58,5 @@ function lit(land: boolean) {
 }
 
 export const daylight = lit(false);
+export const barkLight = lit(false, true);
 export const earth = lit(true);

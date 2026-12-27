@@ -5,6 +5,7 @@ import { shapeOf } from '../render/land';
 import { LIVING, WOOD_X } from '../render/patterns';
 import { slim, thrifty } from '../render/thrift';
 import { breathe } from '../render/warm';
+import { daylight } from './day';
 import { woods } from './oak';
 import { grove, island } from './garden';
 import { lintel, midnight, temple } from './gates';
@@ -74,7 +75,7 @@ export async function build() {
       return { room: i + 1, a: knot(-1), b: knot(1) };
     }),
   };
-  const torches = new THREE.InstancedMesh(shapeOf('torch', false), clayed, TORCHES.length);
+  const torches = new THREE.InstancedMesh(shapeOf('torch', false), daylight, TORCHES.length);
   torches.receiveShadow = true;
   root.add(torches);
   const fires = TORCHES.map(([x, z], i) => {

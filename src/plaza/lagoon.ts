@@ -13,6 +13,12 @@ export function crossings() {
   const c = new Clay(803);
   for (const { x, z, top, r } of ROCKS) {
     const h = top + 0.64;
+    for (let j = 0; j < 5; j++) {
+      const a = j * 2.4 + z, width = r * (0.32 + 0.17 * Math.cos(x + j));
+      const height = Math.min(0.74, top * 0.47) * (0.91 + 0.39 * Math.sin(a));
+      c.blob([x + 1.07 * r * Math.cos(a), 0.04, z + 1.07 * r * Math.sin(a)], [width, height, width * 1.12],
+        { color: '#565952', pattern: STONE, lump: 0.14, fine: 6 });
+    }
     if (top > 1.9) {
       // Broken ledges, roots and moss break the waterline at the feet of the taller pillars.
       for (let j = 0; j < 8; j++) {
@@ -134,7 +140,7 @@ export function falls() {
 
 /** Patchy light reflected off ripples. Use the same noise field as the leaves and shore. */
 export function lagoon() {
-  const g = new THREE.PlaneGeometry(112, 112, PLAIN ? 34 : 53, PLAIN ? 34 : 53).rotateX(-Math.PI / 2);
+  const g = new THREE.PlaneGeometry(112, 112, PLAIN ? 34 : 49, PLAIN ? 34 : 49).rotateX(-Math.PI / 2);
   const p = g.getAttribute('position'), depth = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) depth[i] = -inland(p.getX(i), p.getZ(i));
   g.setAttribute('deep', new THREE.BufferAttribute(depth, 1));
@@ -162,7 +168,7 @@ export function lagoon() {
         vec3 water = mix(vec3(0.086,0.36,0.285), vec3(0.012,0.12,0.16), smoothstep(0.,9.,edge));
         water += vec3(.59,.79,.74) * (smoothstep(1.44,1.81,n + rip) + 0.085 * smoothstep(0.55,0.94,rip));
         water = mix(water, vec3(.41,.44,.28), (1. - smoothstep(-.45,1.05,edge)) * .78);
-        water += vec3(.77,.88,.91) * (1.-smoothstep(0.4,3.35,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.39+n);
+        water += vec3(.77,.88,.91) * (1.-smoothstep(0.64,3.74,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.39+n);
         water = mix(water,vec3(0.12,0.25,0.28),smoothstep(19.,46.,length(p)+n*2.));
         gl_FragColor = vec4(water,1.);
         #include <tonemapping_fragment>

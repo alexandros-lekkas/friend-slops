@@ -32,7 +32,7 @@ import { build, type Built } from './place';
 export interface Friend { look: number; name: string; peer?: string }
 const { sin, cos, min, max, hypot, atan2 } = Math;
 const day: Mood = {
-  direction: [-46, 39, 34], sun: ['#ffdfad', 5.2], sky: ['#fff2d6', '#e3b891', 2.13],
+  direction: [-46, 39, 34], sun: ['#ffdfa5', 5.65], sky: ['#fff2d6', '#e3b891', 2.13],
   fog: ['#859db2', 0.0028], zenith: '#488fc2', exposure: 1.34, air: 0, glow: 0.66,
 };
 /** Times a second that others hear where I am, and when I stand still. */
@@ -249,10 +249,10 @@ export class Plaza {
       const ready = b.actor.ready;
       // Until the worker returns a friend's cheaper shadow, keep the contact shade
       // under their feet without a second full-detail draw of hair and clothes.
-      if (ready && i !== this.me) for (const mesh of b.actor.person.root.children) {
+      if (ready && (i !== this.me || this.bodies.length >= 4)) for (const mesh of b.actor.person.root.children) {
         if (!(mesh instanceof THREE.SkinnedMesh)) continue;
         shades(mesh.geometry);
-        mesh.castShadow = this.bodies.length < 4 && mesh.geometry.drawRange.count < 54000;
+        mesh.castShadow = mesh.geometry.drawRange.count < 54000 && (this.bodies.length < 4 || i === this.me && mesh.geometry.drawRange.count < 12000);
         whole(mesh.geometry);
       }
     });
