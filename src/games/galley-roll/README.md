@@ -1,11 +1,14 @@
 # Galley Roll
 
-A three-minute cooperative shift aboard a storm-tossed ferry. Make 18 dinners across three one-minute waves. Two pantry baskets supply tomatoes and fish. Picture tickets over the hatch show what passengers want.
+A three-minute shift in the galley of a ship that will not keep still. Three gulls sit at the hatch, each with its order over its head. Together, make eight dinners for each cook, up to six cooks.
 
-- Work (E / gamepad X): grab, chop three times at the board, put chopped food on the stove, collect it after four seconds, then serve at the hatch. Away from a station, set food down. Empty-handed, peel food off your head first.
-- Throw (F / gamepad Y): toss food in the direction you face. It sticks to friends, who can peel it off and finish the dish. Up to three pieces can stick to a person.
-- Jump over sliding pans. Each wave adds a pan and stronger sideways drift.
+- E does what the button says where you stand: grab, chop three times, cook, take it out when the lid dances, serve. Away from everything it puts food down. With empty hands it peels food off your own head first.
+- F throws. Food sticks to friends, and a finished dinner can be thrown straight into a beak.
+- Big waves come at the times in `WAVES`. The ship leans the wrong way first. Then whoever stands in the open goes across the deck on their back and their dinner flies on without them. Hold on beside a counter, or jump as it hits.
+- Pans slide where the deck goes and take your feet away. One more joins every minute.
 
-The shared game shell supplies touch buttons, movement, gamepad support and host migration. Solo play adds two helpful cooks; up to eight friends can play. All food, cooking deadlines, tickets and cooldowns live in the host snapshot. Movement uses the same deterministic storm drift for hosts and guest prediction.
+With one player two bots help, but dinner needs you.
 
-All models and pictograms are original procedural geometry or inline SVG. No external assets or dependencies.
+`heel` is the angle of the ship, and all that swings, slides or leans follows it. The ship itself stands still in the scene: the camera and the sea lean instead, so feet stay on the deck. `sweep` moves people and depends only on the clock and where they stand, so a guest predicts it.
+
+`ship.ts` is the room, `sea.ts` the water, `gulls.ts` the guests, `food.ts` the food, `scene.ts` moves them. All of it is made in code.

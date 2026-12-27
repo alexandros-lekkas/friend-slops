@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { galley, goal, held, LENGTH, STATIONS, type World } from '../src/games/galley-roll/rules';
+import { chore, down, galley, goal, held, LENGTH, next, STATIONS, WAVES, type World } from '../src/games/galley-roll/rules';
 import { HostSession } from '../src/games/party/session';
 import { idleInput } from '../src/games/party/types';
 const create = () => { const sim = galley.create(); sim.join('Cook', 0); sim.join('Friend', 1); return sim; };
@@ -25,7 +25,7 @@ describe('Galley Roll', () => {
     Object.assign(sim.world.players[1], { x: 0, z: 0 });
     sim.act(0, { type: 'throw' }); wait(sim, 0.3);
     const fish = sim.world.state.food[0];
-    expect(fish.holder).toBe(1); expect(fish.stuck).toBe(true); expect(sim.events).toContain('splat');
+    expect(fish.holder).toBe(1); expect(fish.stuck).toBe(true); expect(sim.events.map((e) => e.k)).toContain('splat');
     sim.act(1, { type: 'work' }); expect(held(sim.world, 1)?.kind).toBe('fish'); expect(fish.stuck).toBe(false);
   });
   it('rejects remote, absent, rapid and finished actions', () => {
@@ -88,5 +88,33 @@ describe('Galley Roll', () => {
     expect(sim.world.state.delivered).toBeGreaterThanOrEqual(goal(sim.world));
     const before = structuredClone(sim.world.state); sim.act(0, { type: 'throw' }); sim.step();
     expect(sim.world.state).toEqual(before);
+  });
+  it('sweeps whoever stands in the open off their feet, dinner and all, and nobody who holds on or jumps', () => {
+    const sim = galley.create(); for (let i = 0; i < 4; i++) sim.join('Cook', i);
+    work(sim, 'tomato'); sim.world.clock = WAVES[0] - 0.1;
+    const [open, counter, sill, high] = sim.world.players;
+    Object.assign(open, { x: -1.5, z: 0 }); Object.assign(counter, { x: -3.4, z: 0 }); Object.assign(sill, { x: 0, z: -3.6 }); Object.assign(high, { x: -1.5, z: 2 });
+    for (let i = 0; i < 75; i++) {
+      sim.drive(3, { ...idleInput(), jump: sim.world.clock > WAVES[0] + 0.08 });
+      sim.step();
+    }
+    expect([0, 1, 2, 3].map((id) => down(sim.world, id))).toEqual([true, false, false, false]);
+    expect(held(sim.world, 0)).toBeUndefined();
+    sim.drive(0, idleInput()); expect(high.x).toBeLessThan(0.5); expect(counter.x).toBeLessThan(-3);
+  });
+  it('lets a dinner be thrown into the beak that asked for it', () => {
+    const sim = create(); work(sim, 'tomato'); held(sim.world, 0)!.stage = 4;
+    Object.assign(sim.world.players[0], { x: 0, z: -1.5, yaw: Math.PI }); Object.assign(sim.world.players[1], { x: 3, z: 3 });
+    sim.act(0, { type: 'throw' }); wait(sim, 0.6);
+    expect(sim.world.state.delivered).toBe(1); expect(sim.world.state.food).toHaveLength(0);
+  });
+  it('says on the button what the hands will do, and where to go next', () => {
+    const sim = create(); Object.assign(sim.world.players[0], { x: 0, z: 1 });
+    expect(chore(sim.world, 0)).toBe(''); expect(next(sim.world, 0)).toBe(STATIONS.tomato);
+    Object.assign(sim.world.players[0], STATIONS.tomato); expect(chore(sim.world, 0)).toBe('Grab');
+    work(sim, 'tomato'); expect(next(sim.world, 0)).toBe(STATIONS.chop);
+    Object.assign(sim.world.players[0], STATIONS.chop); expect(chore(sim.world, 0)).toBe('Chop');
+    for (let i = 0; i < 3; i++) work(sim, 'chop');
+    Object.assign(sim.world.players[0], STATIONS.cook); expect(chore(sim.world, 0)).toBe('Cook');
   });
 });
