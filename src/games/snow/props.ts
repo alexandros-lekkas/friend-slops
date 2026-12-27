@@ -8,10 +8,9 @@ export function pack(radius: number, detail = 16) {
   const vertices = geometry.attributes.position;
   for (let i = 0; i < vertices.count; i++) {
     const x = vertices.getX(i) / radius, y = vertices.getY(i) / radius, z = vertices.getZ(i) / radius;
-    const scale = 1 + 0.047 * Math.sin(7 * x + 2 * y) * Math.cos(5 * z - 3 * y) + 0.025 * Math.cos(13 * y + 4 * x + z);
+    const scale = 1 + 0.035 * Math.sin(7 * x + 2 * y) * Math.cos(5 * z - 3 * y) + 0.012 * Math.cos(13 * y + 4 * x + z);
     vertices.setXYZ(i, x * scale * radius, y * scale * radius, z * scale * radius);
   }
-  geometry.computeVertexNormals();
   return geometry;
 }
 
@@ -26,9 +25,9 @@ export function topHat(color: string) {
 
 export function snowman(color: string, arms = false) {
   return solid([
-    shape(pack(0.64), '#dae9f8', 1, { at: [0, 0.51, 0], size: [1, 0.92, 0.98] }),
-    shape(pack(0.49), '#e4f2fc', 1, { at: [0, 1.15, 0], size: [1, 0.95, 0.98] }),
-    shape(pack(0.34), '#effaff', 1, { at: [0, 1.64, 0] }),
+    shape(pack(0.64), '#dae9f8', SMOOTH, { at: [0, 0.51, 0], size: [1, 0.92, 0.98] }),
+    shape(pack(0.49), '#e4f2fc', SMOOTH, { at: [0, 1.15, 0], size: [1, 0.95, 0.98] }),
+    shape(pack(0.34), '#effaff', SMOOTH, { at: [0, 1.64, 0] }),
     shape(tube(0.285, 0.34, 0.135, 20), color, 1, { at: [0, 1.46, 0] }),
     shape(box(0.14, 0.37, 0.07), color, 1, { at: [0.24, 1.32, 0.3], turn: [0.25, 0, 0.23] }),
     shape(tube(0.011, 0.079, 0.24, 9), '#ff863c', 1, { at: [0, 1.62, 0.39], turn: [Math.PI / 2, 0, 0] }),

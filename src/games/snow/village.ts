@@ -20,7 +20,7 @@ const groundLevel = (x: number, z: number) => {
 };
 
 function terrain() {
-  const geo = new T.PlaneGeometry(115, 115, 135, 135).rotateX(-Math.PI / 2);
+  const geo = new T.PlaneGeometry(115, 115, 96, 96).rotateX(-Math.PI / 2);
   const colors: number[] = [];
   const position = geo.attributes.position;
   const base = new T.Color('#cadcf0'), packed = new T.Color('#94adc7');
@@ -29,7 +29,8 @@ function terrain() {
     position.setY(i, groundLevel(x, z));
     const path = Math.min(1, Math.abs(x - 1.8 * Math.sin(z * 0.19)) / 3);
     const shade = Math.sin(x * 0.67 + Math.cos(z * 0.9)) * Math.cos(z * 0.52 + Math.sin(x * 0.83));
-    tint.copy(base).lerp(packed, (1 - path) * 0.42).multiplyScalar(0.94 + shade * 0.09);
+    const ripples = Math.sin(x * 1.8 + z * 0.88 + Math.sin(z * 0.45) * 2);
+    tint.copy(base).lerp(packed, (1 - path) * 0.56).multiplyScalar(0.94 + shade * 0.11 + ripples * 0.032);
     colors.push(tint.r, tint.g, tint.b);
   }
   geo.computeVertexNormals();
@@ -95,6 +96,19 @@ function cabin(cladding: string, trim: string) {
   return solid(oak, surface);
 }
 
+function bough(width: number, height: number, phase: number, drift = false) {
+  const branch = tube(0, width, height, 9);
+  const rim = branch.attributes.position;
+  for (let i = 0; i < rim.count; i++) {
+    const x = rim.getX(i), z = rim.getZ(i), y = rim.getY(i);
+    if (Math.hypot(x, z) < 0.001) continue;
+    const angle = Math.atan2(z, x), fan = Math.sin(3 * angle + phase) + 0.6 * Math.cos(5 * angle - phase);
+    const spread = 1 + fan * (drift ? 0.16 : 0.11);
+    rim.setXYZ(i, x * spread, y + fan * height * (drift ? 0.16 : 0.08), z * spread);
+  }
+  return branch;
+}
+
 function firs(scene: LitScene) {
   const near: Part[] = [], far: Part[] = [];
   let next = 977;
@@ -110,8 +124,9 @@ function firs(scene: LitScene) {
     for (let k = 0; k < 4; k++) {
       const width = h * size * (0.21 - k * 0.035), turn: Vec3 = [0, i * 1.98 + k * 0.49, 0];
       const at: Vec3 = [x + 0.06 * k * Math.sin(i), y + h * (0.4 + k * 0.17), z];
-      parts.push(shape(tube(0, width, h * 0.57, 9), greens[(i + k) % 3], 1, { at, turn }));
-      parts.push(shape(tube(0, width * 0.80, h * 0.467, 9), i < 34 ? '#a3bbd4' : '#7f9ab5', 1, {
+      const flutter = i * 5.63 + k * 1.27;
+      parts.push(shape(bough(width, h * 0.57, flutter), greens[(i + k) % 3], 1, { at, turn }));
+      parts.push(shape(bough(width * 0.82, h * 0.467, flutter + 0.71, true), i < 34 ? '#a3bbd4' : '#7f9ab5', 1, {
         at: [at[0] - 0.012 * k, at[1] + h * 0.068, at[2]], turn,
       }));
     }

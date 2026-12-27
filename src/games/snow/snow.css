@@ -14,7 +14,6 @@ body[data-inside=snow] .gate-play > span {
   font-size: 13px;
   padding: 3px 9px;
 }
-body[data-inside=snow] .gate-play .move:first-of-type { --key: ''; }
 body[data-inside=snow] .gate-play .move:nth-of-type(2) { --key: 'E'; --pad: 'X'; }
 body[data-inside=snow] .gate-play .move:nth-of-type(3) { --key: 'F'; --pad: 'Y'; }
 body[data-inside=snow] .gate-play .move:nth-of-type(4) { --key: 'G'; --pad: 'B'; }
