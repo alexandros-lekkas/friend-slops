@@ -12,6 +12,15 @@ const { Person, makeBody, lookKey } = await import('../src/render/person');
 const { HELD } = await import('../src/render/bodies');
 const { makeSky } = await import('../src/render/sky');
 
+it('releases the sky cloud texture with its material', () => {
+  const sky = makeSky();
+  const dispose = vi.fn();
+  sky.material.uniforms.tile.value.addEventListener('dispose', dispose);
+  sky.material.dispose();
+  sky.geometry.dispose();
+  expect(dispose).toHaveBeenCalledOnce();
+});
+
 beforeAll(bodies);
 const stander = (killer: boolean) => ({
   id: 0, role: killer ? 'killer' : 'survivor', look: 0, status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, hp: 3, food: 0, stamina: 100, tired: false, grounded: true,

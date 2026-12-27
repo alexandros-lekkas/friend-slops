@@ -45,6 +45,7 @@ export class Sound {
   private trio = new Band(this);
   private tables = tableSounds(this);
   private room = 1;
+  private closed = false;
 
   constructor(private pieces: Pieces = () => undefined, private small = false) {
     const { ctx } = this;
@@ -85,11 +86,15 @@ export class Sound {
   }
   /** Browsers allow sound only from a touch or a key, and may take it away again. */
   wake(): void {
+    if (this.closed) return;
+    this.beat ??= setInterval(() => this.keep(), 120);
     if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => undefined);
     this.to(this.master.gain, 1, 0.2);
   }
   /** Out of sight. The clock stops, so nothing is left over for later. */
   rest(): void {
+    clearInterval(this.beat);
+    this.beat = undefined;
     if (this.ctx.state === 'running') void this.ctx.suspend().catch(() => undefined);
   }
   /** Voice chat: everything steps back while a friend speaks, and the band a little more. 1 is normal. */
@@ -109,7 +114,9 @@ export class Sound {
   }
   /** Leaving: a short way down, then the clock is given back. */
   close(): void {
+    this.closed = true;
     clearInterval(this.beat);
+    this.beat = undefined;
     this.to(this.master.gain, 0, 0.09);
     this.clear();
     setTimeout(() => { if (this.ctx.state !== 'closed') void this.ctx.close(); }, 200);
@@ -187,7 +194,7 @@ export class Sound {
 
   private tempo: [pace: number, hush: boolean] = [112, false];
   /** Also while the pictures stutter: the band must not trip over a slow one. */
-  private beat = setInterval(() => this.keep(), 120);
+  private beat?: ReturnType<typeof setInterval>;
   private keep(): void { if (this.running) this.trio.update(this.ctx.currentTime, ...this.tempo); }
 
   frame(w?: World, poses: Body[] = [], me = 0): void {

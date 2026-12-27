@@ -55,9 +55,10 @@ function heapTile(): THREE.DataTexture {
 }
 
 export function makeSky(direction = MOON_WAY, zenith?: THREE.ColorRepresentation): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
+  const tile = heapTile();
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, defines: { DAY: zenith !== undefined },
-    uniforms: { sunlight, gradeShift, zenith: { value: new THREE.Color(zenith ?? 0) }, tile: { value: heapTile() }, haze: { value: new THREE.Color() }, red: { value: 0 }, time: { value: 0 }, moon: { value: direction } },
+    uniforms: { sunlight, gradeShift, zenith: { value: new THREE.Color(zenith ?? 0) }, tile: { value: tile }, haze: { value: new THREE.Color() }, red: { value: 0 }, time: { value: 0 }, moon: { value: direction } },
     vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 vWay; uniform vec3 zenith; uniform vec3 haze; uniform vec3 moon; uniform float red; uniform float time;
       ${MIST}
@@ -142,6 +143,7 @@ export function makeSky(direction = MOON_WAY, zenith?: THREE.ColorRepresentation
         #endif
       }`,
   });
+  mat.addEventListener('dispose', () => tile.dispose());
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), mat);
   sky.frustumCulled = false;
   // Last of all that is solid, so it is only painted where nothing covers it.

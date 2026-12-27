@@ -35,7 +35,8 @@
     "people": "node tools/people.mjs",
     "home:stills": "sh tools/cast.sh --home",
     "logs": "node tools/logs.mjs",
-    "light": "node tools/broke-by-midnight/light.mjs"
+    "light": "node tools/broke-by-midnight/light.mjs",
+    "test:visits": "node tools/visits.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

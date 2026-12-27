@@ -41,6 +41,7 @@ import { Regulars } from './regulars';
 import { Tables } from './tables';
 import { money } from '../money';
 import { options } from '../options';
+import { pace } from './pace';
 
 /** How near the camera people fade: on foot nobody's hat fills the picture, at a table the neighbours stay. And how tall they are. */
 const WALKING = 1.2, SITTING = 0.6, TALL = 1.7;
@@ -51,11 +52,6 @@ const COINS = 420;
 const BRISK = 12, HURRY = 70, MOST = 150;
 /** Milliseconds from one picture to the next. */
 const CRAWL = 200;
-const pace = () => new Promise<number>((done) => {
-  // No pictures at all: nobody looks.
-  const late = setTimeout(() => done(0), 3000);
-  requestAnimationFrame((a) => requestAnimationFrame((b) => (clearTimeout(late), done(b - a))));
-});
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
@@ -64,6 +60,7 @@ export class View {
     else this.people.get(id)?.human.play(n);
   }
 
+  private visit = new AbortController();
   private wardrobe = new Wardrobe(['casino', 'guest', 'staff']);
   readonly scene = new LitScene({ ...casino }, this.wardrobe.signal);
   private counter?: THREE.Group;
@@ -151,7 +148,12 @@ export class View {
     const brisk = () => Math.max(waited() ? HURRY : BRISK, Math.min(lastTurn, MOST));
     const alive = () => !this.gone && !this.shown, { drawing, scene, camera } = this;
     // A machine that draws so slowly is done sooner in one go.
-    if (!document.hidden && Math.min(await pace(), await pace()) > CRAWL) return;
+    if (!document.hidden) {
+      const first = await pace(this.visit.signal);
+      if (!alive()) return;
+      const second = await pace(this.visit.signal);
+      if (Math.min(first, second) > CRAWL) return;
+    }
     if (!alive()) return;
     let from = performance.now();
     while (!this.raising.next().done) {
@@ -176,6 +178,7 @@ export class View {
 
   dispose(): void {
     this.gone = true;
+    this.visit.abort();
     // A blink or a held object may already have left the scene.
     this.stage?.hide();
     this.finale?.hide();
