@@ -9,6 +9,7 @@ const { PEOPLE, filesOf, wearing } = await import('../src/render/cast');
 const { FINGERS, HAIR, HAND, SKIRT } = await import('../src/games/broke-by-midnight/people/bones');
 const { Human, LOOKS, GUESTS, DEALER, DEALER2, BARMAN, PAWN, BOSS } = await import('../src/games/broke-by-midnight/render/people');
 const { at, started, goTo } = await import('../src/games/broke-by-midnight/test/helpers');
+const { TURN } = await import('../src/games/broke-by-midnight/games/poker/rules');
 const { stance, deeds, pokerPose } = await import('../src/games/broke-by-midnight/render/stances');
 
 const staff = [DEALER, DEALER2, BARMAN, PAWN, BOSS];
@@ -23,7 +24,11 @@ describe('the casino cast', () => {
     expect(LOOKS).toHaveLength(PEOPLE.length);
     const outfits = LOOKS.map(({ key }, i) => {
       const outfit = filesOf(key)!;
-      expect(outfit.head).toBe(filesOf(wearing('plaza', i))!.head);
+      const day = filesOf(wearing('plaza', i))!;
+      expect(outfit.head).toBe('personBare' + i);
+      expect(day.who.gear).toBeDefined();
+      expect(outfit.who.gear).toBeUndefined();
+      expect(outfit.who).toEqual({ ...day.who, gear: undefined, tint: outfit.who.tint });
       return outfit.clothes;
     });
     expect(new Set(outfits).size).toBe(LOOKS.length);
@@ -73,8 +78,8 @@ describe('the casino cast', () => {
     actor.dispose();
   });
 
-  it('leaves no skin under the elbows of full-length suit jackets', () => {
-    for (const { key } of [LOOKS[0], LOOKS[1], LOOKS[5], LOOKS[7], BOSS]) {
+  it('leaves no skin under the elbows of full-length coats and jackets', () => {
+    for (const { key } of [LOOKS[0], LOOKS[1], LOOKS[2], LOOKS[5], LOOKS[7], GUESTS[0], GUESTS[4], BOSS]) {
       const { color, position } = makeBody(key).geometry.attributes;
       let exposed = 0;
       for (let i = 0; i < position.count; i++) {
@@ -124,7 +129,13 @@ describe('the casino cast', () => {
     expect(pokerPose(w, s, guest.p)?.move?.act).toBe('fold');
     guest.out = false;
     k.showing = true;
-    expect(pokerPose(w, s, guest.p)?.move?.act).toBe('show');
+    k.since = w.clock;
+    k.hands = [hero, { ...guest, p: -7, out: true }, guest];
+    expect(pokerPose(w, s, hero.p)?.move).toEqual({ act: 'show', at: k.since });
+    expect(pokerPose(w, s, guest.p)?.hold).toBe('cards');
+    expect(pokerPose(w, s, guest.p)?.move).toBeUndefined();
+    w.clock += TURN;
+    expect(pokerPose(w, s, guest.p)?.move).toEqual({ act: 'show', at: w.clock });
     k.round = 5;
     guest.won = guest.all + 1;
     expect(pokerPose(w, s, guest.p)?.move?.act).toBe('rake');
