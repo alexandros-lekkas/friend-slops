@@ -6,7 +6,7 @@ import { LONG, SPOTS, WIDE, nameOf, next, pickAt } from './layout';
 import { BETS, BLACK, RED, REDS, worth } from './rules';
 
 /** The printed bets on the table: the middle, how large, and how high. The scene fills it in. */
-export const cloth = { x: 0, y: 0, z: 0, w: 1, d: 1, tall: false };
+export const cloth = { x: 0, y: 0, z: 0, w: 1, d: 1, tall: false, reverse: false };
 /** Where the chip for a bet lies in the room. */
 export const spotOf = (pick: number): [x: number, z: number] => { const [u, v] = SPOTS[pick]; return [cloth.x + (u / LONG - 0.5) * cloth.w, cloth.z + (v / WIDE - 0.5) * cloth.d]; };
 export const colorName = (pick: number) => (pick === 0 ? 'zero' : pick === RED || (pick <= 36 && REDS.has(pick)) ? 'red' : pick === BLACK || pick <= 36 ? 'black' : '');
@@ -67,7 +67,7 @@ export class Board {
   }
   private at(e: PointerEvent): number {
     const p = under(e.clientX, e.clientY, cloth.y);
-    return p ? pickAt(((p[0] - cloth.x) / cloth.w + 0.5) * LONG, ((p[1] - cloth.z) / cloth.d + 0.5) * WIDE) : -1;
+    return p ? pickAt(((p[0] - cloth.x) / cloth.w + 0.5) * LONG, ((p[1] - cloth.z) / cloth.d + 0.5) * WIDE, e.pointerType === 'touch') : -1;
   }
   private said = '';
   show(pick: number): void {
@@ -92,6 +92,7 @@ export class Board {
   move(code: string): void {
     const [x, y] = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[code]!;
     this.keyed = true;
-    this.show(aim.pick < 0 ? 17 : next(aim.pick, cloth.tall ? y : x, cloth.tall ? -x : y));
+    const dir = cloth.reverse ? -1 : 1;
+    this.show(aim.pick < 0 ? 17 : next(aim.pick, cloth.tall ? y : dir * x, cloth.tall ? -x : dir * y));
   }
 }

@@ -2,7 +2,7 @@ import { pick, type TableRules } from '../types';
 import { freshTable, type Table } from '../../sim/world';
 
 export const ROWS = 10;
-export const BINS = [40, 8, 2.5, 1.2, 0.6, 0.3, 0.6, 1.2, 2.5, 8, 40];
+export const BINS = [40, 8, 2.5, 1, 0.6, 0.2, 0.6, 1, 2.5, 8, 40];
 export const DROP = 3.6;
 export const MOST_BALLS = 5;
 /** Balls of one player that have not landed yet. */

@@ -1,3 +1,4 @@
+import { tableHands } from '../reach';
 import * as THREE from 'three';
 import { Kit } from '../../party/kit';
 import { ROULETTE } from '../../sim/room';
@@ -60,8 +61,12 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.039, 18, 12), new THREE.MeshStandardMaterial({ color: 0xfff6e6, roughness: 0.2, emissive: 0x99917c }));
   ball.castShadow = true;
   tables.add(ball);
-  const pocket = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.695, 8, 1, -Math.PI / 37, Math.PI * 2 / 37),
-    new THREE.MeshBasicMaterial({ color: 0xffc054, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const shade = new THREE.Mesh(new THREE.CircleGeometry(0.048, 16),
+    new THREE.MeshBasicMaterial({ color: 0x170508, transparent: true, depthWrite: false }));
+  shade.rotation.x = -Math.PI / 2;
+  tables.add(shade);
+  const pocket = new THREE.Mesh(new THREE.RingGeometry(0.584, 0.698, 8, 1, -Math.PI / 37, Math.PI * 2 / 37),
+    new THREE.MeshBasicMaterial({ color: 0xffc054, transparent: true, opacity: 0.27, blending: THREE.AdditiveBlending, depthWrite: false }));
   pocket.rotation.order = 'YXZ';
   pocket.rotation.x = -Math.PI / 2;
   tables.add(pocket, HUB, LIFT + 0.974, Z);
@@ -74,12 +79,12 @@ export function scene(tables: Tables, ids: number[]): Scene {
   k.add('metal', BRASS, sweep(slabTop(0.3), [[-0.01, 0.728], [0.016, 0.732], [0.022, 0.745], [0.016, 0.758], [-0.01, 0.762]]));
   k.add('wood', TOPWOOD, slab(slabTop(0.21, 0.09), TOP - 0.004));
   base(k, rounded(3.3, 1.3, [0.12, 0.12, 0.12, 0.12], 4), { lean: 0.03 });
-  // Two prints: one to read from the long side, one from the far end for a phone held upright.
-  const prints: THREE.Texture[] = [], print = (tall: boolean) => prints[Number(tall)] ??= cloth(2.6, 1.8, '#1c4a38', (g) => { g.translate(0.09, 0); felt(g, tall); });
+  // Keep the numbers in their physical pockets while turning the type towards the reader.
+  const prints: THREE.Texture[] = [], print = (tall: boolean, reverse = false) => prints[reverse ? 2 : Number(tall)] ??= cloth(2.6, 1.8, '#1c4a38', (g) => { g.translate(0.09, 0); felt(g, tall, reverse); });
   const green = moved(rounded(2.5, 1.8, [0.14, 0.14, 0.02, 0.02], 6), ROULETTE.x + 0.72, Z);
   const table = tables.cloth(green, TOP, print(innerWidth < innerHeight), 2.6, 1.8, BETS - 0.09, Z);
   watch(table);
-  Object.assign(felt3d, { x: BETS, y: TOP, z: Z, ...LAYOUT, tall: innerWidth < innerHeight });
+  Object.assign(felt3d, { x: BETS, y: TOP, z: Z, ...LAYOUT, tall: innerWidth < innerHeight, reverse: false });
   // The numbers under the finger light up.
   const glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(LAYOUT.w / LONG, LAYOUT.d / WIDE).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.38, depthWrite: false }), 18);
   glow.count = 0;
@@ -113,34 +118,37 @@ export function scene(tables: Tables, ids: number[]): Scene {
   /** When a pile last grew, so that new chips drop onto it. */
   const grown = new Map<string, { amt: number; at: number }>();
   return {
+    held: tableHands,
     still({ k }) { lowLamp(k, ROULETTE); },
-    // Hide the next stool's occupant if they block the overhead view.
-    hide(pose, eye) {
-      return Math.hypot(pose.x - eye.x, pose.y + 1.4 - eye.y, pose.z - eye.z) < (innerWidth < innerHeight ? 2.7 : 1.75);
-    },
-    camera({ x, z, eye, target, portrait, box }) {
-      // Everybody reads the cloth the right way up: from the long side, or from its end on a phone held upright.
-      const near = close(), mix = (a: number, b: number) => a + (b - a) * near, bets = betting(), flat = innerHeight < 521 && !portrait;
-      const small = portrait || flat;
-      if (portrait) {
-        eye.set(mix(bets ? BETS + 0.5 : x + 2.6, HUB + 1.2), mix(3.4, 2.7), z);
-        target.set(mix(bets ? BETS - 0.02 : x - 0.1, HUB), 0.94, z);
-      } else {
-        eye.set(mix(bets ? (small ? BETS : x) : x - 0.2, HUB + 0.25), mix(bets ? 3.3 : 2.9, 2.5), z + mix(bets ? 1.25 : 2.1, 1.5));
-        target.set(mix(small && bets ? BETS : x, HUB), 0.94, z);
+    camera({ z, eye, target, portrait, box }) {
+      const near = close(), bets = betting();
+      const side = Math.sign(eye.z - z) || 1;
+      if (bets) {
+        // Lean over the printed bets. On a tall screen read down the long edge.
+        if (portrait) eye.set(BETS + 1.16, 2.24, z);
+        else eye.set(BETS - 0.38, 2.38, z + side * 0.93);
+        target.set(portrait ? BETS : BETS - 0.46, TOP, z);
+        box(BETS, TOP, z, 2.36, 0.02, 1.24);
+        if (!portrait) {
+          box(HUB, 1.03, z, 1.24, 0.1, 1.16);
+        }
+        return;
       }
-      if (!small || !bets) box(HUB, 1, z, mix(1.7, 1.52), 0.1, mix(1.7, 1.52));
-      box(mix(BETS, HUB), 0.9, z, mix(small && bets ? 2.36 : 2.34, 1), 0.02, 1.24);
-      // The bank and the roster share the top of a tall screen.
-      if (portrait && bets) box(BETS - 1.38, 0.9, z, 0, 0, 0);
+      eye.y = 1.7 + 0.18 * near;
+      eye.x += (HUB - eye.x) * 0.24;
+      target.set(HUB, 0.985, z);
+      box(HUB, 1.02, z, 1.54 - near * 0.16, 0.19, 1.54 - near * 0.16);
     },
-    frame(w) {
+    frame(w, viewer) {
       world = w;
       const tall = innerWidth < innerHeight;
-      if (tall !== felt3d.tall) {
+      const me = viewer === undefined ? undefined : w.players[viewer];
+      const reverse = !tall && me?.at === ids[0] && PLACES[ids[0]].seats[me.seat].z < Z;
+      if (tall !== felt3d.tall || reverse !== felt3d.reverse) {
+        felt3d.reverse = reverse;
         felt3d.tall = tall;
         table.material.map?.dispose();
-        table.material.map = print(tall);
+        table.material.map = print(tall, reverse);
       }
       const lit = aim.pick < 0 ? [] : aim.covers;
       glow.count = lit.length;
@@ -153,12 +161,15 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const now = w.clock, t = w.tables[ids[0]], n: number | undefined = t.result[0];
       wheel.rotation.z = wheelAt(now);
       ball.visible = t.phase === 'run' || t.phase === 'done';
+      shade.visible = ball.visible;
       pocket.visible = false;
       if (ball.visible) {
         const { a, r, up, fall } = ballAt(t.phase === 'run' ? t.since : t.since - SPIN, n, now);
         pocket.visible = fall >= 1;
         pocket.rotation.y = a;
         ball.position.set(HUB + Math.cos(a) * r, surface(r) + 0.038 + up, Z - Math.sin(a) * r);
+        shade.position.set(ball.position.x + 0.01, surface(r) + 0.006, ball.position.z + 0.008);
+        shade.material.opacity = 0.62 * Math.max(0, 1 - 8 * up);
       }
       // The house rakes in what lost, pays what won, and then everybody pulls their winnings home.
       const after = now - t.since - 0.8;

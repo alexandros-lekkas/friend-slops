@@ -1,3 +1,5 @@
+import { tableHands } from '../reach';
+import { televisions } from '../../render/afterhours';
 import { backed } from './panel';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -206,12 +208,15 @@ export function scene(tables: Tables, ids: number[]): Scene {
   for (const h of horses) h.updateMatrixWorld(true);
   tables.root.add(boned(parts, bones));
 
+  const tv = televisions(), runners = HORSES.map(() => 0);
+  tables.root.add(tv.mesh);
   const tote = new Screen(2.86, 0.36, 1024, 128);
   tables.add(tote.mesh, TRACK.x, 2.36, TRACK.z - 4.885);
   const ticket = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.19, 5), new THREE.MeshBasicMaterial({ color: 0xffde6b }));
   ticket.rotation.z = Math.PI;
   tables.add(ticket);
   return {
+    held: tableHands,
     still({ k, stools, sign, flat }) {
       k.from(TRACK.x, 0, TRACK.z);
       // A walnut bed with a brass foot, and panels where people sit.
@@ -249,16 +254,17 @@ export function scene(tables: Tables, ids: number[]): Scene {
       for (let i = -7; i <= 7; i++) if (i) k.ball('glow', 0xffdb98, 0.028, { x: i * 0.245, y: 2.085, z: -4.93, bright: 1.6 }, 6);
       k.box('metal', BRASS, 3.1, 0.03, 0.1, { y: 2.1, z: -4.96 }, 0.01);
       flat(lanes(), WIDE, LONG, TRACK.x, 0.43, TRACK.z);
-      sign('HORSES', 0x7dff6a, 1.1, HALF_X - 0.35, 3.4, 0, -Math.PI / 2);
+      sign('HORSES', 0x7dff6a, 1.1, -HALF_X + 0.35, 4.25, TRACK.z, Math.PI / 2);
       stools(ids[0]);
     },
     camera({ x, eye, target, portrait, box }) {
       const raceZ = horses.reduce((sum, horse) => sum + horse.position.z, 0) / horses.length;
-      eye.set(x - (portrait ? 4.4 : 3.8), portrait ? 4.25 : 4.05, raceZ + 2.45);
-      target.set(x, 1, raceZ);
-      box(x, 1, raceZ, 3, 1.3, 3.55);
-      if (raceZ < TRACK.z - 2.5) box(x, 2.36, Math.max(TRACK.z - 5, raceZ - 0.9), 3.1, 0.25, 0);
-      return portrait ? 0 : 106;
+      // The whole straight runs past the rail. On a narrow phone follow the pack to the line.
+      const centre = portrait ? THREE.MathUtils.clamp(raceZ, TRACK.z - 3.8, TRACK.z + 3.8) : TRACK.z;
+      eye.set(x + (portrait ? 4.1 : 5.3), portrait ? 2.8 : 3.08, centre);
+      target.set(x, 1, centre);
+      box(x, 1, centre, 2.46, 1.32, portrait ? 3.65 : 10.85);
+      if (!portrait || centre < TRACK.z - 2.5) box(x, 2.36, TRACK.z - 5, 2.8, 0.25, 0);
     },
     frame(w) {
       const now = w.clock;
@@ -267,6 +273,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         const running = h.phase === 'run' || h.phase === 'done';
         const t = h.phase === 'run' ? now - h.since : RACE;
         const at = running ? horseAt(i, h.result[0], h.result[1 + i], t) : 0;
+        runners[i] = running ? at : 0.44;
         const gallop = h.phase === 'run' && t < RACE;
         const wins = h.phase === 'done' && i === h.result[0];
         const beat = now * 11 + i * 1.3, sway = now * 1.4 + i * 1.9;
@@ -289,8 +296,9 @@ export function scene(tables: Tables, ids: number[]): Scene {
       ticket.visible = backed >= 0 && h.phase !== 'done';
       if (ticket.visible) {
         ticket.position.copy(horses[backed].position);
-        ticket.position.y += 1.54 + Math.sin(now * 5) * 0.035;
+        ticket.position.y += 1.37 + Math.sin(now * 5) * 0.025;
       }
+      tv.draw(runners, h.phase === 'run' ? now : 0);
       const says = h.phase === 'done' ? HORSES[h.result[0]].name : h.phase === 'run' ? (now - h.since > RACE * 0.72 ? 'HOME STRETCH' : 'AND THEY ARE OFF') : h.phase === 'count' ? `OFF IN ${Math.max(0, Math.ceil(h.until - now))}` : 'PLACE YOUR BETS';
       tote.show(says, (g, cw, ch) => { g.fillStyle = '#12080a'; g.fillRect(0, 0, cw, ch); g.fillStyle = '#ffcf6a'; g.font = `76px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(says.toUpperCase(), cw / 2, ch / 2 + 4); });
     },

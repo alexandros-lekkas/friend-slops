@@ -143,5 +143,5 @@ export function sculptAhead(first: readonly string[] = []): void {
   };
   setTimeout(next, 300);
 }
-/** Who plays on the island, as makeBody wants them: people in their holiday clothes, or the killer. */
+/** Who plays on the island, as makeBody wants them: people in their everyday clothes, or the killer. */
 export const lookKey = (p: { role: string; look: number }, killer: KillerLook) => (p.role === 'killer' ? killer : wearing('island', cleanLook(p.look)));

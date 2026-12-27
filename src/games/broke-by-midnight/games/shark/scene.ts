@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit } from '../../party/kit';
-import { SHARK } from '../../sim/room';
+import { BAR, SHARK } from '../../sim/room';
 import type { Scene, Tables } from '../../render/tables';
 import { counterCamera } from '../../render/framing';
 import { BOSS } from '../../render/people';
@@ -47,7 +47,12 @@ export function scene(tables: Tables, ids: number[]): Scene {
         #include <colorspace_fragment>
       }`,
   });
-  tables.add(new THREE.Mesh(new THREE.PlaneGeometry(6.5, 2.8), water), SHARK.x, 2.78, SHARK.z - 1.96);
+  const tank = new THREE.Group();
+  tank.rotation.y = -Math.PI / 2;
+  tables.add(tank, BAR.x - 0.56, 0, BAR.z);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 2.8), water);
+  glass.position.set(0, 2.78, -1.96);
+  tank.add(glass);
 
   // The shark swims towards +x. Slate above, pale below, and the last third swings.
   const girth = (t: number) => 0.32 * Math.sin(Math.PI * Math.min(1, t * 0.965) ** 0.62) ** 0.8;
@@ -81,7 +86,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const swim = new THREE.Group();
   swim.scale.z = 0.22;
   swim.add(shark);
-  tables.add(swim);
+  tank.add(swim);
 
   // Small fish: a body, a forked tail, an eye.
   const fish = new THREE.InstancedMesh(fuse(new Kit()
@@ -91,7 +96,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     .ball('matte', 0xffffff, 0.017, { x: 0.05, y: 0.014, sz: 1.75 }, 7).ball('matte', 0x0a0a0a, 0.01, { x: 0.055, y: 0.014, sz: 3.5 }, 6)), mix(), 16);
   for (let i = 0; i < 16; i++) fish.setColorAt(i, new THREE.Color(i % 4 ? 0xffb640 : 0xf07050));
   fish.frustumCulled = false;
-  tables.root.add(fish);
+  tank.add(fish);
   const matrix = new THREE.Matrix4(), size = new THREE.Vector3();
   return {
     staff: [BOSS, SHARK.x, SHARK.z - 0.95, 0, -0.12],
@@ -142,6 +147,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       k.add('leather', 0x6e1a2c, board(pane(1.38, 1.54, 0.2), 0.045, 0.03, 6), { y: 1.29, z: -1.29 });
       for (const x of [-0.2, 0.2]) for (const y of [1.2, 1.5]) k.ball('metal', BRASS, 0.018, { x, y, z: -1.243 }, 8);
       k.add('leather', 0x6e1a2c, cushion(1.05, 0.2, 0.9, 0.07, 0.03), { y: 0.5, z: -0.95 });
+      k.from(tank.position.x, 0, tank.position.z, tank.rotation.y);
       // A stepped brass proscenium and a lit fan above the aquarium.
       for (const side of [-1, 1]) for (let j = 0; j < 3; j++) {
         const x = side * (3.37 + j * 0.14), h = 3.34 - j * 0.43;
@@ -168,7 +174,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const now = w.clock;
       water.uniforms.t.value = now;
       const lap = now * 0.32;
-      swim.position.set(SHARK.x + Math.sin(lap) * 2.05, 2.95 + Math.sin(now * 0.5) * 0.35, SHARK.z - 1.78);
+      swim.position.set(Math.sin(lap) * 2.05, 2.95 + Math.sin(now * 0.5) * 0.35, -1.78);
       const way = THREE.MathUtils.clamp(Math.cos(lap) * 3.2, -1, 1);
       shark.rotation.y = (1 - Math.sin((way * Math.PI) / 2)) * Math.PI * -0.5;
       tail.rotation.y = Math.sin(now * 4) * 0.45;
@@ -176,7 +182,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         const a = now * (0.13 + ((i * 7) % 5) * 0.028) + i * 2.4;
         const s = i % 3 ? 0.8 : 1.25;
         matrix.makeRotationY(Math.cos(a) > 0 ? 0 : Math.PI).scale(size.set(s, s, s));
-        matrix.setPosition(SHARK.x + Math.sin(a) * 2.9, 1.75 + ((i * 3) % 7) * 0.32 + Math.sin(a * 3) * 0.06, SHARK.z - 1.9);
+        matrix.setPosition(Math.sin(a) * 2.9, 1.75 + ((i * 3) % 7) * 0.32 + Math.sin(a * 3) * 0.06, -1.9);
         fish.setMatrixAt(i, matrix);
       }
       fish.instanceMatrix.needsUpdate = true;
