@@ -24,7 +24,7 @@ const only = args.includes('--shape') ? args[args.indexOf('--shape') + 1] : '';
  * of a picture of that height. Under 480 pixels it looks elsewhere: `plain` is for a phone on its side. Phones draw a simpler scene.
  */
 const SHOTS = [
-  ['wide', [1920, 873], 1.5, 80, '&quality=high'], ['plain', [1040, 473], 655 / 473, 80, 'phone'], ['tall', [726, 1170], 1.5, 80, 'phone'],
+  ['wide', [1920, 873], 1.5, 58, '&quality=high'], ['plain', [1040, 473], 655 / 473, 80, 'phone'], ['tall', [726, 1170], 1.5, 80, 'phone'],
 ].filter(([name]) => !only || name === only);
 const looks = check ? [0, 5] : LOOK_IDS;
 const url = await serve(dist);
