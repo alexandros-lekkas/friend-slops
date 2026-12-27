@@ -1,6 +1,6 @@
 # Moving Hungry Totem
 
-**Done on 27 December 2026 at 11:17 Athens** with `eec868bb`, Worker version `0d893b2b-2cb4-48be-b2c9-664bcae99808`. Going back: target `cutover-back`, version `9d4e87a5-5e64-4597-9e26-a0c919d17287`. The rest of this page is how it was prepared.
+**Done on 27 December 2026 at 11:17 Athens** with `eec868bb`, Worker version `0d893b2b-2cb4-48be-b2c9-664bcae99808`. Going back: target `cutover-back`, version `9d4e87a5-5e64-4597-9e26-a0c919d17287`. Later that day the owner asked for the old addresses to go: they now send everybody to Friend Slops (`deploy/moved.js`). The rest of this page is how the move was prepared.
 
 The owner approved both on 27 December 2026: Friend Slops at its own address now, the move later and under conditions.
 

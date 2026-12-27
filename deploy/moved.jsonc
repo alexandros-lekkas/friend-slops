@@ -1,0 +1,27 @@
+// The three addresses from before Friend Slops. Published only by .github/workflows/moved.yml, as a new version of each existing Worker:
+// domains, secrets, clocks and stores stay untouched, and the version before can come back.
+{
+  "name": "moved-local",
+  "main": "moved.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "env": {
+    "totem": {
+      "name": "hungry-totem",
+      "assets": { "directory": "../dist", "binding": "ASSETS", "run_worker_first": true },
+      "durable_objects": { "bindings": [{ "name": "LOGS", "class_name": "Logs" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Logs"] }]
+    },
+    "staging": {
+      "name": "hungry-totem-staging",
+      "durable_objects": { "bindings": [{ "name": "LOGS", "class_name": "Logs" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Logs"] }]
+    },
+    "casino": {
+      "name": "broke-by-midnight",
+      "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "Budget" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget"] }]
+    }
+  }
+}

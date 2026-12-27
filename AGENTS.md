@@ -51,6 +51,5 @@ It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its firs
 ## Going live
 
 - At friend-slops.aflekkas.com. A push only checks. `gh workflow run deploy.yml --ref main -f target=live` checks and releases main, `-f target=back` gives everybody the version before, and the same again comes back. The first release and the later move of Hungry Totem are in `docs/cutover.md`.
-- hungry-totem.aflekkas.com serves this same game since 27 December 2026. Never release from the old `hungry-totem` repository: its Deploy would overwrite the move. Undo: `-f target=cutover-back -f version=9d4e87a5-5e64-4597-9e26-a0c919d17287`.
-- `live` updates friend-slops.aflekkas.com only. The old address stays at the build of the move (`eec868bb`) until the workflow gets a target for it: `cutover` checks that the original game is still there, so it cannot run twice.
+- The addresses from before (hungry-totem, staging-hungry-totem and broke-by-midnight, all .aflekkas.com) only send people to Friend Slops since 27 December 2026: `deploy/moved.js`, published with `gh workflow run moved.yml -f place=totem|staging|casino`. `-f version=<back id of the run>` brings one back. `/carry/` on the first still hands a player's name and album over. Never release from the old repositories: it would overwrite this.
 - If the old repository still gets fixes, take them over with `git fetch hungry-totem` and `git cherry-pick` or `git merge hungry-totem/main`, and leave its deploy files out.

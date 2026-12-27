@@ -1,0 +1,62 @@
+# Sends the addresses from before Friend Slops to the plaza (deploy/moved.js), or gives one its earlier version back.
+name: Old addresses
+on:
+  workflow_dispatch:
+    inputs:
+      place:
+        type: choice
+        options: [totem, staging, casino]
+        required: true
+      version:
+        type: string
+        description: Empty sends the address to Friend Slops. A Worker version ID, as printed by an earlier run, brings that version back
+        required: false
+permissions: { contents: read }
+concurrency: { group: release, cancel-in-progress: false }
+env:
+  WRANGLER_SEND_METRICS: 'false'
+jobs:
+  move:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: cutover
+    timeout-minutes: 15
+    env:
+      PLACE: ${{ inputs.place }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 24 }
+      - run: npm ci
+      - name: The page that hands over a profile, and the files of open tabs
+        if: inputs.place == 'totem' && inputs.version == ''
+        run: |
+          npm run build
+          node deploy/keep.mjs dist https://hungry-totem.aflekkas.com --required
+      - name: Change what the address answers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          W="npx wrangler --config deploy/moved.jsonc --env $PLACE"
+          now=$($W deployments status --json | jq -er '.versions | select(length == 1) | .[0].version_id')
+          echo "$PLACE back=$now" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ -z "$VERSION" ]]; then
+            WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/moved.json" $W versions upload --keep-vars --message "To Friend Slops, $GITHUB_SHA"
+            VERSION=$(jq -ers '[.[] | select(.type == "version-upload")] | select(length == 1) | .[0].version_id' "$RUNNER_TEMP/moved.json")
+          fi
+          [[ "$VERSION" =~ ^[a-f0-9-]{36}$ && "$VERSION" != "$now" ]]
+          $W versions deploy "$VERSION@100%" --yes --message "From $now"
+          echo "$PLACE now=$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Look at it as a browser would
+        if: inputs.version == ''
+        run: |
+          case "$PLACE" in totem) host=hungry-totem;; staging) host=staging-hungry-totem;; casino) host=broke-by-midnight;; esac
+          for i in $(seq 20); do
+            to=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://$host.aflekkas.com/?a=1")
+            echo "$to"; [[ "$to" == "302 https://friend-slops.aflekkas.com/?a=1" ]] && break; sleep 5
+          done
+          [[ "$to" == "302 https://friend-slops.aflekkas.com/?a=1" ]]
+          if [[ "$PLACE" == totem ]]; then curl -sf https://hungry-totem.aflekkas.com/carry/ | grep -q '/assets/carry-'; fi
