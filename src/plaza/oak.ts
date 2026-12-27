@@ -76,8 +76,14 @@ export async function woods() {
     const birch = kind === 'birch', far = kind === 'far', great = kind === 'great';
     const gateOak = birch && z < -12 && Math.abs(x) > 6.4;
     const seed = x * 7 + z, first = x < 0 && z > 9 && kind === 'oak';
+    // A tall silver spire, a spreading veteran, or a wind-pruned shore oak.
+    const slender = birch && !gateOak;
+    const spreader = great || first || gateOak && x < 0 || far && roll(seed) < 0.41;
+    const young = !spreader && !slender && roll(seed + 13) < 0.54;
+    const height = slender ? 1.16 : young ? 0.79 : 1;
+    const drift = far || young ? 0.94 * sin(seed) : 0;
     const limb = (path: Point[], width: number, end: number, sides: number) => {
-      const points = path.map(([u, h, v]): Point => [x + u * size, y + h * size, z + v * size]);
+      const points = path.map(([u, h, v]): Point => [x + u * size, y + h * size * height, z + v * size]);
       // Unroll the grain along the limb so it follows the bends of a fork.
       const grain: number[] = [];
       const length = Math.hypot(...path[path.length - 1].map((v, i) => v - path[0][i])) * size;
@@ -117,30 +123,34 @@ export async function woods() {
       }
     }
     const tone = mixed('#cdda92', '#fffacf', roll(seed + 12)).multiplyScalar(gateOak ? 1.43 : birch ? 1.73 : 1.52);
-    const count = far ? 4 : birch ? 6 : 8;
+    const count = far ? 4 : slender ? 7 : young ? 5 : 8;
     for (let i = 0; i < count; i++) {
-      const a = angle + i * 2.4, reach = (gateOak ? 2.23 : birch ? 1.76 : 3.32) * (0.7 + 0.52 * roll(seed + i));
+      const a = angle + i * 2.4, level = i / (count - 1);
+      const span = slender ? 1.89 - 1.24 * level : gateOak ? 2.53 : spreader ? 4.12 : young ? 2.45 : 3.34;
+      const reach = span * (0.7 + 0.52 * roll(seed + i));
       // The clearing is pruned back over the arch, the shelter and both paths.
       const temple = z < -12 && Math.abs(x) < 15;
       const inward = temple && x * cos(a) < 0;
-      const u = cos(a) * (inward ? Math.min(reach, (Math.abs(x) - 5.85) / size) : reach);
+      const u = (inward ? 0 : drift) + cos(a) * (inward ? Math.min(reach, (Math.abs(x) - 5.85) / size) : reach);
       const v = sin(a) * reach * (great && sin(a) > 0 ? 0.29 : 1);
-      const h = (first ? 3.31 : 3.05) + i * 0.43 + 0.63 * roll(seed + i * 17) + (inward ? 0.77 : 0) + (birch ? 1.1 + 0.76 * sin(seed) : 0);
-      limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, h + 2.34, v]], width * 0.51, gateOak ? 0.042 : birch ? 0.018 : 0.043, far || birch ? 4 : 7);
+      const h = (first ? 3.31 : 3.05) + level * (slender ? 3.22 : spreader ? 1.66 : 2.82) + 0.71 * roll(seed + i * 17) + (inward ? 0.77 : 0) + (birch ? 1.1 + 0.76 * sin(seed) : 0);
+      const tip = h + (slender ? 1.72 : spreader ? 1.67 + 0.47 * cos(a) : 2.34);
+      limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, tip, v]], width * 0.51, gateOak ? 0.042 : birch ? 0.018 : 0.043, far || birch ? 4 : 7);
       const n = far ? 6 : birch ? 8 : PLAIN ? 10 : 14;
       const scale = 0.76 + 0.51 * roll(seed + 13 * i);
       const radius = scale * (first ? 0.91 : gateOak ? 1.14 : birch ? 0.88 : far ? 1.74 : inward ? 1.11 : 1.44);
       for (let j = 0; j < n; j++) {
         const b = j * 2.4 + a, lift = 2 * roll(seed + j * 43 + i) - 1;
         const spread = j ? radius * Math.sqrt(1 - lift * lift) * (0.74 + 0.83 * roll(j + seed)) : 0;
-        const side = spread * cos(b), rise = j ? radius * lift * 0.81 : 0;
+        const side = spread * cos(b) * (spreader ? 1.22 : slender ? 0.72 : 1);
+        const rise = j ? radius * lift * (spreader ? 0.56 : slender ? 1.42 : 0.91) : 0;
         const light = 0.74 + 0.064 * i + (rise - side * 0.51) * 0.31 / radius;
         const r = radius * (j ? 0.27 + 0.51 * roll(seed + j * 11 + i) : 0.86);
-        tuft(x + (u + side) * size, y + (h + 2.29 + rise) * size,
+        tuft(x + (u + side) * size, y + (tip + rise) * height * size,
           z + (v + spread * sin(b)) * size, r * size, tone.clone().multiplyScalar(light));
       }
     }
-    tuft(x + dx * size, y + 7.12 * size, z - dz * size, (birch ? 1.12 : 2.05) * size, tone);
+    tuft(x + dx * size, y + 7.12 * height * size, z - dz * size, (slender ? 0.96 : spreader ? 1.49 : 1.71) * size, tone);
   }
   for (const [x, z, r] of TREES) tree(x, land(x, z) - 0.15, z, r, r < 0.87 ? 'birch' : 'oak');
   tree(-12.2, 1.45, -17.9, 1.98, 'great');

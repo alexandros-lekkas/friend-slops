@@ -55,9 +55,16 @@ function swing(root: THREE.Group): Playground['swing'] {
 export type Built = Awaited<ReturnType<typeof build>>;
 
 /** Let the page draw and answer taps between jobs, including on the way to a match. */
-export async function build() {
+export async function build(prepare: (group: THREE.Group) => void) {
   const root = new THREE.Group();
-  for (const make of [island, lagoon, falls, spray, horizon, ...(GATES[1] ? [midnight] : []), woods, lintel, crossings, camp]) {
+  const totem = temple(), top = lookout();
+  const torches = new THREE.InstancedMesh(shapeOf('torch', false), daylight, TORCHES.length);
+  torches.receiveShadow = true;
+  root.add(island(), lagoon(), falls(), spray(), torches, totem.root, top.root);
+  await breathe();
+  root.add(lintel());
+  prepare(root);
+  for (const make of [horizon, ...(GATES[1] ? [midnight] : []), woods, crossings, camp]) {
     root.add(await make());
     await breathe();
   }
@@ -75,21 +82,18 @@ export async function build() {
       return { room: i + 1, a: knot(-1), b: knot(1) };
     }),
   };
-  const torches = new THREE.InstancedMesh(shapeOf('torch', false), daylight, TORCHES.length);
-  torches.receiveShadow = true;
-  root.add(torches);
   const fires = TORCHES.map(([x, z], i) => {
     const size = 1.17, y = land(x, z);
     torches.setMatrixAt(i, new THREE.Matrix4().makeScale(size, size, size).setPosition(x, y, z));
     return { x, z, y: y + size * 1.72, size: 0.89 };
   });
-  const boat = new THREE.Mesh(shapeOf('rowboat', false), clayed), totem = temple(), top = lookout();
+  const boat = new THREE.Mesh(shapeOf('rowboat', false), clayed);
   slim(boat.geometry);
   thrifty(boat);
   boat.receiveShadow = true;
   boat.position.set(HULL[0], 0, HULL[1]);
   boat.rotation.y = 1.21;
-  root.add(boat, totem.root, top.root);
+  root.add(boat);
   // In a crowd keep contact shading and the nearby walkers' shadows. Avoid
   // drawing the entire static set again into the sun map behind them.
   const scenery: THREE.Object3D[] = [];

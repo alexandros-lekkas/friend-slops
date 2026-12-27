@@ -9,6 +9,19 @@ import { BRIDGES, ROCKS, SEATS, TERRACES, bridgeHeight, inland, land } from './l
 
 const wood = { color: '#785037', pattern: WOOD_X, rough: 0.02 };
 
+/** Darken only the stone below the splash line, in the same mesh as the dry rock. */
+export function wetFeet(mesh: THREE.Mesh) {
+  const { position, color } = mesh.geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    if (Math.floor(color.getW(i)) !== STONE) continue;
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+    const spray = Math.max(0, 1 - Math.hypot(x + 11.85, z + 6.4) / 5.2);
+    const wet = 1 - THREE.MathUtils.smoothstep(y, 0.13, 0.48 + 1.35 * spray + 0.11 * Math.sin(x * 5 + z));
+    color.setXYZ(i, color.getX(i) * (1 - 0.76 * wet), color.getY(i) * (1 - 0.65 * wet), color.getZ(i) * (1 - 0.47 * wet));
+  }
+  return mesh;
+}
+
 export function crossings() {
   const c = new Clay(803);
   for (const { x, z, top, r } of ROCKS) {
@@ -57,7 +70,7 @@ export function crossings() {
       }
     });
   }
-  return c.mesh();
+  return wetFeet(c.mesh());
 }
 
 export function camp() {
@@ -91,7 +104,7 @@ export function camp() {
     c.blob([x, y / 2 - 0.54, z - 1.39], [1.41, y * 0.59, 1.94], { color: '#817b6e', pattern: STONE, lump: 0.067, fine: 11, turn: [0.09, i / 7, 0.17 * Math.sin(i * 5)] });
     c.blob([x, y - 0.24, z - 0.95], [1.25, 0.37, 1.45], { color: '#556e31' });
   }
-  return c.mesh();
+  return wetFeet(c.mesh());
 }
 
 /** The cheaper render settings already have this noise field for the island. */
@@ -167,7 +180,10 @@ export function lagoon() {
         float edge = shore.z + 0.25 * sin(p.x * 2. + time) + 0.31 * (n - 0.4);
         vec3 water = mix(vec3(0.086,0.36,0.285), vec3(0.012,0.12,0.16), smoothstep(0.,9.,edge));
         water += vec3(.59,.79,.74) * (smoothstep(1.44,1.81,n + rip) + 0.085 * smoothstep(0.55,0.94,rip));
-        water = mix(water, vec3(.41,.44,.28), (1. - smoothstep(-.45,1.05,edge)) * .78);
+        // Sunlit sand shows through the shallows in a narrow, uneven band.
+        water = mix(water, vec3(.12,.55,.44), .63 * (1. - smoothstep(.46,3.8,edge)));
+        water = mix(water, vec3(.49,.45,.26), (1. - smoothstep(-.48,1.26,edge)) * (.57 + .27*n));
+        water += vec3(.19,.21,.15) * (1.-smoothstep(.0,.103,abs(edge-.3))) * (.32+.6*rip);
         water += vec3(.77,.88,.91) * (1.-smoothstep(0.64,3.74,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.39+n);
         water = mix(water,vec3(0.12,0.25,0.28),smoothstep(17.,44.,length(p)+n*3.+4.*sin(p.x*.66+p.y*.23)));
         gl_FragColor = vec4(water,1.);

@@ -8,6 +8,7 @@ import { PLAIN } from '../render/surface';
 import { draws, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
 import { blossom, bracken, deadfall } from './meadow';
+import { wetFeet } from './lagoon';
 import { daylight, earth } from './day';
 import { GATES, TREES, ROCKS, SEATS, TORCHES, inland, land, terraceAt, traffic } from './layout';
 import type { Sway } from './toys';
@@ -101,6 +102,11 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
       const a = 2.4 * j + x, u = x + sin(a) * size, v = z + cos(a) * size;
       add(j === 1 ? 'blossom' : 'fern', u, v, size * (0.38 + 0.46 * rand(a)));
     }
+  }
+  for (const side of [-1, 1]) for (let j = 0; j < 5; j++) {
+    const x = side * (2.31 + 0.25 * sin(j * 2.4)), z = -15.75 + j * 0.79;
+    add('fern', x, z, 0.91 - 0.073 * j);
+    add('rock', x + side * 0.39, z, 0.46, land(x, z) - 0.12, 0.53);
   }
   const verge = new Clay(705);
   // Little families at either end of each log, and on the grassy banks of the fork.
@@ -202,7 +208,23 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
     add('fern', x, z, size);
     add('blossom', x + 0.17, z + 0.16, size * 0.86);
   }
-  const edges = verge.mesh();
+  // Follow the actual strand. Each rush grows from the mud, clear of the jumps.
+  for (const z of [-4.6, -4.25, -2.35, -1.9, 0.8, 1.22, 7.56, 8.04, 8.42, 9.84]) {
+    const x = -inland(0, z) + 0.24;
+    for (let j = 0; j < 11; j++) {
+      const a = j * 2.4, u = x + 0.26 * cos(a), v = z + 0.29 * sin(a);
+      const h = 0.31 + 0.52 * rand(z + j), lean = 0.13 + 0.21 * rand(j);
+      verge.sheet((s, t) => {
+        const w = (s - 0.5) * 0.078 * (1 - t * t);
+        return [u + lean * t * t * cos(a) - w * sin(a), -0.07 + h * t, v + lean * t * t * sin(a) + w * cos(a)];
+      }, 1, 3, { color: j % 3 ? '#6d8536' : '#9d9a3e', pattern: FOLIAGE, light: (_, t) => 0.36 + t });
+      if (j % 6 === 0) {
+        verge.tube([[u, -0.08, v], [u, h, v]], 0.012, { color: '#72813f', sides: 3, steps: 1 });
+        verge.blob([u, h, v], [0.033, 0.109, 0.033], { color: '#683b22', fine: 5 });
+      }
+    }
+  }
+  const edges = wetFeet(verge.mesh());
   edges.castShadow = false;
   root.add(edges);
   await breathe();
