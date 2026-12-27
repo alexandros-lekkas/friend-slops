@@ -42,11 +42,14 @@ it('glows round what lies here now, not round what lay there in the match you le
   let time = 0;
   const watch = (world: Game['world'], pictures: number) => { for (let i = 0; i < pictures; i++) signs.update(world, 0, 0.05, (time += 0.05)); };
   const first = match(10);
+  const shapes = () => scene.children.map((o) => (o as THREE.Mesh).geometry);
+  const blanks = shapes();
   watch(first, 20);
   expect(glowing()).toEqual([10]);
   // The way home from the pause, and into another match.
   const next = match(40);
   expect.soft(glowing()).toEqual([]);
+  shapes().forEach((shape, i) => expect(shape === blanks[i]).toBe(true));
   watch(next, 20);
   expect.soft(glowing()).toEqual([40]);
   // At ten metres a loose pickup catches the eye. A thrown one still in flight does not.

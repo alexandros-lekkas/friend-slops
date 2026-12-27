@@ -23,8 +23,8 @@ export class Fit {
     const { samples } = quality.now;
     this.done = quality.version;
     this.sharp = this.size ? 1 : quality.ratio(w, h);
-    this.renderer.setPixelRatio(this.sharp);
-    this.renderer.setSize(w, h, false);
+    // setPixelRatio also resizes the canvas, with the old width and height.
+    this.renderer.setDrawingBufferSize(w, h, this.sharp);
     const { post, renderer: { domElement } } = this;
     if (post && post.scene.samples !== samples) {
       post.scene.samples = samples;

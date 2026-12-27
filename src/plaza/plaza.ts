@@ -54,6 +54,7 @@ export class Plaza {
   private lastTold = '';
   private follow = new Follow();
   private eye = new THREE.Vector3();
+  private titleStart?: { at: THREE.Vector3; turn: THREE.Quaternion; fov: number; t: number };
   /** The first screen: nobody walks, and you stand there to be chosen. */
   title = false;
   readonly hands = new Hands();
@@ -86,6 +87,10 @@ export class Plaza {
 
   /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
   enter(title = false, back = false): void {
+    const { camera } = this;
+    this.titleStart = this.title && !title && !back
+      ? { at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, t: 0 }
+      : undefined;
     this.title = title;
     this.toys?.reset();
     this.greet(back);
@@ -289,6 +294,17 @@ export class Plaza {
     }
     this.follow.update(camera, { ...me, y: ground(me.x, me.z) + me.y }, hands, dt, clearBehind, cut);
     camera.position.add(this.place.root.position);
+    // Ease from the live title into the moving follow camera. Input stays live.
+    const start = this.titleStart;
+    if (start) {
+      start.t = min(1, start.t + dt / 0.55);
+      const left = 1 - start.t * start.t * (3 - 2 * start.t);
+      camera.position.lerp(start.at, left);
+      camera.quaternion.slerp(start.turn, left);
+      camera.fov += (start.fov - camera.fov) * left;
+      camera.updateProjectionMatrix();
+      if (start.t === 1) this.titleStart = undefined;
+    }
     camera.updateMatrixWorld();
     SEEN.value.set(X + me.x, Z + me.z);
   }
