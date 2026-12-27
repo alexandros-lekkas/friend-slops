@@ -45,6 +45,10 @@ export interface Game<W extends World, A, E> {
   scene(scene: LitScene, signal: AbortSignal): void | ((w: W, dt: number, seconds: number, me: number, people: Anchors[]) => void);
   /** Sand and sea: how high the ground is. People walk at 0, and the sea lies 0.6 lower. */
   shore?(x: number, z: number): number;
+  /** Height under a player when the playing surface moves. */
+  floor?(w: W, x: number, z: number): number;
+  /** A game with a moving arena can keep its edges and surviving players in sight. */
+  view?(camera: PerspectiveCamera, w: W, me: number, pose: { x: number; y: number; z: number }, controls: { yaw: number; pitch: number }, dt: number): void;
   /** Walls the camera must stay out of: whether one is nearer than pad to this spot. Loose things and people fade by themselves. */
   inside?: Inside;
   event?(e: E, me: number, sound: Library['sound']): void;
@@ -292,9 +296,10 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       camera.lookAt(0, 0.9, 0);
       camera.updateProjectionMatrix();
     } else {
-      this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, this.reach);
+      if (spec.view) spec.view(camera, s!.world, s!.me, p, app.controls, dt);
+      else this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, this.reach);
       if (spec.inside) freeCamera(camera.position, p, spec.inside);
-      const grounded = p.y <= 0.001;
+      const grounded = p.y <= (spec.floor ? spec.floor(s!.world, p.x, p.z) + 0.04 : 0.001);
       if (grounded !== this.grounded) app.sound.effect(grounded ? 'land' : 'jump');
       this.grounded = grounded;
       if (grounded && (this.walked += Math.hypot(p.vx, p.vz) * dt) >= 1.35) {
@@ -316,9 +321,10 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       }
       const actor = actors[id], pose = s?.poses[id];
       const body = stage || !pose ? walker((id - (people.length - 1) / 2) * 1.35, 0, 0)
-        : { ...pose, grounded: pose.y <= 0.001, speed: Math.hypot(pose.vx, pose.vz) };
+        : { ...pose, grounded: pose.y <= (spec.floor ? spec.floor(s!.world, pose.x, pose.z) + 0.04 : 0.001), speed: Math.hypot(pose.vx, pose.vz) };
       const away = s && !s.world.players[id].here;
       actor.mood.act = this.winner === id ? 'win' : undefined;
+      actor.p.swings = s?.world.players[id].swings ?? 0;
       actor.walk(body, dt, seconds, away);
       if (!this.labels[id]) this.root.append(this.labels[id] = element('span'));
       const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);

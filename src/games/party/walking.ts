@@ -3,12 +3,13 @@ import { atan2, cos, sin } from '../../sim/exact';
 import { stride, TICK, walker, type Walker } from '../../sim/stride';
 import { idleInput, type Body, type Input, type Person, type Rules } from './types';
 
-export interface Runner extends Person, Walker { name: string; look: number; bot?: boolean }
+export interface Runner extends Person, Walker { name: string; look: number; bot?: boolean; swings?: number }
 export interface Field<S> { players: Runner[]; clock: number; state: S }
 
 interface Play<S, A, E> {
   create(): S;
   spawn?(p: Runner, w: Field<S>): void;
+  floor?(w: Field<S>, x: number, z: number): number;
   fence?(p: Runner, w: Field<S>): void;
   step(w: Field<S>, events: E[]): void;
   /** With fewer people than this, bots take the seats that are left. */
@@ -34,7 +35,7 @@ function stroll({ id, x, z }: Runner, { clock }: { clock: number }): Partial<Inp
 /** Fixed seats, the plaza walk and the same collisions in prediction and play. */
 export function walking<S, A = never, E = never>(play: Play<S, A, E>): Rules<Field<S>, A, E> {
   const move = (body: Body, input: Input, w: Field<S>) => {
-    stride(body as Runner, input, TICK, play.fence && (() => play.fence!(body as Runner, w)));
+    stride(body as Runner, input, TICK, play.fence && (() => play.fence!(body as Runner, w)), play.floor?.(w, body.x, body.z));
     body.pitch = input.pitch;
   };
   const rules: Rules<Field<S>, A, E> = {

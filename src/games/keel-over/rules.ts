@@ -13,7 +13,7 @@ const fresh = () => ({
 });
 export type Voyage = Field<ReturnType<typeof fresh>>;
 export type Noise = 'knock' | 'plop' | 'swish';
-export const waterline = (w: Voyage) => -1.65 + Math.max(0, w.clock - w.state.since - 32) * 0.105;
+export const waterline = (w: Voyage) => -0.86 + Math.max(0, w.clock - w.state.since - 40) * 0.105;
 export const deck = (w: Voyage, x: number, z: number) => -w.state.heelX * x - w.state.heelZ * z;
 const aboard = (x: number, z: number) => Math.abs(x) <= BEAM && Math.abs(z) <= LENGTH;
 function berth(p: Runner) {
@@ -33,6 +33,7 @@ function shove(w: Voyage, id: number, sounds: Noise[]) {
   const s = w.state, p = w.players[id];
   if (!p?.here || s.rest || s.done || s.wet[id] || w.clock < s.ready[id]) return;
   s.ready[id] = w.clock + 0.9;
+  p.swings = (p.swings ?? 0) + 1;
   const dx = sin(p.yaw), dz = cos(p.yaw);
   let hit = false;
   for (const target of [...w.players.filter(q => q !== p && q.here && !s.wet[q.id] && Math.abs(p.y - q.y) < 1.3), ...s.barrels.filter(b => !b.away)]) {
@@ -45,7 +46,7 @@ function shove(w: Voyage, id: number, sounds: Noise[]) {
   sounds.push(hit ? 'knock' : 'swish');
 }
 export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
-  create: fresh, bots: 4, spawn: berth, valid: a => a?.k === 'shove',
+  create: fresh, bots: 4, floor: deck, spawn: berth, valid: a => a?.k === 'shove',
   act: (w, id, _a, e) => shove(w, id, e),
   bot(p, w) {
     const q = closest(w, p);
@@ -83,6 +84,19 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
       w.players.forEach(berth);
       return;
     }
+    // Shoulders make room before weighing the deck. A crowd can still push someone over.
+    for (let i = 0; i < w.players.length; i++) {
+      const a = w.players[i];
+      if (!a.here || s.wet[a.id]) continue;
+      for (const b of w.players.slice(i + 1)) {
+        if (!b.here || s.wet[b.id] || Math.abs(a.y - b.y) > 1) continue;
+        const dx = b.x - a.x, dz = b.z - a.z, distance = hypot(dx, dz);
+        if (distance >= 0.92) continue;
+        const overlap = (0.92 - distance) * 0.5;
+        const x = (distance ? dx / distance : 1) * overlap, z = (distance ? dz / distance : 0) * overlap;
+        a.x -= x; a.z -= z; b.x += x; b.z += z;
+      }
+    }
     let x = 0, z = 0, mass = 0;
     for (const p of w.players) {
       if (!p.here || s.wet[p.id] || !p.grounded) continue;
@@ -115,6 +129,7 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
     }
     for (const p of w.players) {
       if (!p.here || s.wet[p.id]) continue;
+      if (p.grounded) p.y = deck(w, p.x, p.z);
       if (!aboard(p.x, p.z) || p.y <= waterline(w)) {
         s.wet[p.id] = true; p.y = waterline(w) - 1; sounds.push('plop');
       } else if (p.bot && (w.clock - s.since > 1.4)) {
