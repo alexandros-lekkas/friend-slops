@@ -25,7 +25,11 @@ env:
   SITE: https://friend-slops.aflekkas.com
   WRANGLER_SEND_METRICS: 'false'
 jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/check.yml
   staging:
+    needs: check
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: staging
@@ -43,12 +47,12 @@ jobs:
         run: |
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           if [[ "$TARGET" == cutover ]]; then
+            test -s deploy/MOVE.md
             [[ "$PREVIOUS" =~ ^[a-f0-9-]{36}$ ]]
           fi
           [[ "$FIRST" == false || "$TARGET" == live ]]
       - run: npm ci
       - run: npm run build
-      - run: npm test
       - run: node deploy/keep.mjs dist "$STAGE"
         timeout-minutes: 3
       - run: npx wrangler deploy --env staging
@@ -69,7 +73,6 @@ jobs:
         with: { node-version: 24 }
       - run: npm ci
       - run: npm run build
-      - run: npm test
       - name: Require the exact staged page and its offline copy
         run: node tools/cutover-check.mjs "$STAGE" --dist dist
       - name: Prepare Friend Slops alone
@@ -82,30 +85,62 @@ jobs:
           else
             node deploy/keep.mjs dist "$SITE" --required
           fi
-      - name: Require this release on Friend Slops and keep files for open Hungry Totem tabs
+      - name: Publish Friend Slops alone
+        if: inputs.target == 'live'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          npx wrangler deploy --env live
+      - name: Read the exact original release for rollback
+        if: inputs.target == 'cutover'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: alexandros-lekkas/hungry-totem
+          ref: ed05805c39bf1536b11501989df3b4f8b9def987
+          path: .legacy
+          persist-credentials: false
+      - name: Check both games and prepare both generations of files
         if: inputs.target == 'cutover'
         run: |
+          (cd .legacy && npm ci && npm run build)
+          node tools/cutover-check.mjs "$ORIGINAL" --old --dist .legacy/dist
           node tools/cutover-check.mjs "$SITE" --dist dist
           node deploy/keep.mjs dist "$ORIGINAL" --required
-      - name: Record the Hungry Totem rollback version
+          node deploy/keep.mjs .legacy/dist "$SITE" --required
+          node deploy/verify-pair.mjs .legacy dist
+      - name: Upload both versions without changing traffic
         if: inputs.target == 'cutover'
+        id: prepared
         env:
           EXPECTED: ${{ inputs.previous }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          npx wrangler deployments status --env cutover --json > "$RUNNER_TEMP/before.json"
-          previous=$(jq -er '.versions | select(length == 1 and .[0].percentage == 100) | .[0].version_id' "$RUNNER_TEMP/before.json")
-          test "$previous" = "$EXPECTED"
-          echo "Rollback version $previous" >> "$GITHUB_STEP_SUMMARY"
-      - name: Deploy only the approved environment
+          current=$(npx wrangler deployments status --env cutover --json |
+            jq -er '.versions | select(length == 1 and .[0].percentage == 100) | .[0].version_id')
+          test "$current" = "$EXPECTED"
+          WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/back.json" npx wrangler versions upload --config .legacy/wrangler.jsonc --env="" --keep-vars --message "0.58.0 with Friend Slops files"
+          WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/next.json" npx wrangler versions upload --env cutover --keep-vars --message "Friend Slops $GITHUB_SHA"
+          for key in back next; do
+            id=$(jq -ers '[.[] | select(.type == "version-upload" and .worker_name == "hungry-totem")] | select(length == 1) | .[0].version_id' "$RUNNER_TEMP/$key.json")
+            [[ "$id" =~ ^[a-f0-9-]{36}$ ]]
+            echo "$key=$id" >> "$GITHUB_OUTPUT"
+            echo "$key=$id" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Move the existing Worker in one traffic change
+        if: inputs.target == 'cutover'
         env:
-          TARGET: ${{ inputs.target }}
+          EXPECTED: ${{ inputs.previous }}
+          NEXT: ${{ steps.prepared.outputs.next }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-          npx wrangler deploy --env "$TARGET"
+          npx wrangler deployments status --env cutover --json |
+            jq -e --arg id "$EXPECTED" '.versions | length == 1 and .[0].version_id == $id and .[0].percentage == 100'
+          npx wrangler versions deploy "$NEXT@100%" --env cutover --yes
       - name: Verify the version and the Worker
         env:
           TARGET: ${{ inputs.target }}

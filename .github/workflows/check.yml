@@ -3,8 +3,14 @@ name: Check
 on:
   push: { branches: [main] }
   workflow_dispatch:
+    inputs:
+      rehearsal:
+        type: string
+        description: Optional public commit SHA to build for a local migration rehearsal
+        required: false
+  workflow_call:
 permissions: { contents: read }
-concurrency: { group: 'check-${{ github.ref }}', cancel-in-progress: true }
+concurrency: { group: 'check-${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true }
 
 jobs:
   types:
@@ -54,3 +60,27 @@ jobs:
     timeout-minutes: 2
     steps:
       - run: test "${{ needs.types.result }}" = success && test "${{ needs.build.result }}" = success && test "${{ needs.tests.result }}" = success
+
+  rehearsal:
+    name: Pack candidate for local Chrome
+    if: github.event_name == 'workflow_dispatch' && inputs.rehearsal != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.rehearsal }}
+          persist-credentials: false
+      - *node
+      - name: Require an exact commit of this repository
+        env:
+          REF: ${{ inputs.rehearsal }}
+        run: test "$(git rev-parse HEAD)" = "$REF"
+      - *install
+      - run: npm run build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rehearsal-${{ inputs.rehearsal }}
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
