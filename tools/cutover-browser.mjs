@@ -55,6 +55,8 @@ export function blind() {
     Object.defineProperty(f().view, 'ready', { value: true });
     Object.assign(f().view, { render() {}, async begin(world) { this.items = world.items.map(() => new this.match.constructor()); } });
     Object.assign(f().portrait, { async begin() {} });
+    // Play waits for the first picture, which never comes here.
+    f().stage.wake?.();
     Object.assign(f().stage, { render: () => false, show() {}, spots: () => [] });
   } });
 }
