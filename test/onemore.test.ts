@@ -211,3 +211,26 @@ it('protects another game from automatic reloads until the room closes', async (
   expect(levels).toHaveBeenCalledOnce();
   expect([busy.now(), busy.soon()]).toEqual([false, false]);
 });
+
+it('cancels a download on end and gives up waiting for the first snapshot', async () => {
+  await press('host'); await press('make');
+  const room = now.rooms.at(-1);
+  room.hosting = false;
+  const { busy } = await import('../src/net/newpage');
+  const invite = (round: number) => room.on.gate('host', { t: 'come', round, seat: 1 });
+  invite(5);
+  room.on.gate('host', { t: 'end', round: 5 });
+  await soon();
+  expect(busy.now()).toBe(false);
+  invite(5);
+  await soon();
+  expect(busy.now()).toBe(false);
+  invite(6);
+  await soon();
+  expect(busy.now()).toBe(true);
+  await vi.advanceTimersByTimeAsync(46000);
+  expect(busy.now()).toBe(false);
+  invite(6);
+  await soon();
+  expect(busy.now()).toBe(false);
+});

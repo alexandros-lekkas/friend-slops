@@ -1047,6 +1047,13 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     if (!met) note('join', { ms: Math.round(performance.now() - called), relays: Object.values(getRelaySockets()).filter((s) => s.readyState === 1).length, failed, why });
     met = true;
   };
+  // The host may end a round while the game code or its first snapshot is in flight.
+  const ended = new Set<number>();
+  let arrival: { round: number; timer: number } | undefined;
+  function cancelArrival() {
+    clearTimeout(arrival?.timer);
+    arrival = undefined;
+  }
   // Away for long, a friend may be running it by now. Then I am a guest in it.
   lobby = new Lobby(code, hosting && !(old && longAgo(code, key)), member(), {
     moved(mine) {
@@ -1082,6 +1089,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       return raiseFor(world.map, world.size, false);
     },
     start(next) {
+      cancelArrival();
       remember(code);
       totem.session(next);
     },
@@ -1101,12 +1109,35 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     gate(peer, data) {
       const room = lobby;
       if (!room || session) return;
-      if (casino) casino.receive(room, peer, data);
-      else if (!room.hosting && (data as { t?: string })?.t === 'come') {
-        void prepareCasino().then((game) => {
-          if (lobby === room && !session) game.receive(room, peer, data);
-        }).catch(() => stage.plaza?.slop.say('Try again in a moment!'));
+      if (room.hosting) return casino?.receive(room, peer, data);
+      const m = data as { t?: string; round: number };
+      if (!Number.isSafeInteger(m?.round) || ended.has(m.round)) return;
+      if (m.t === 'end') {
+        ended.add(m.round);
+        if (arrival?.round === m.round) cancelArrival();
       }
+      if (m.t !== 'come' || casino?.match) {
+        casino?.receive(room, peer, data);
+        if (casino?.current && arrival?.round === m.round) cancelArrival();
+        return;
+      }
+      if (arrival?.round === m.round) return;
+      if (arrival) ended.add(arrival.round);
+      cancelArrival();
+      const pending = arrival = { round: m.round, timer: window.setTimeout(() => {
+        if (lobby !== room || arrival !== pending) return;
+        ended.add(m.round);
+        cancelArrival();
+        casino?.end();
+        stage.plaza?.slop.say('Couldn’t join this round.');
+      }, 45000) };
+      void prepareCasino().then((game) => {
+        if (lobby === room && !session && arrival === pending) game.receive(room, peer, data);
+      }).catch(() => {
+        if (arrival !== pending) return;
+        cancelArrival();
+        stage.plaza?.slop.say('Try again in a moment!');
+      });
     },
     place: (peer, bytes) => stage.plaza?.heard(peer, bytes),
     emote(who, seat, emote) {
@@ -1134,6 +1165,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       else if (mine) $('wait').textContent = '';
     },
     waiting() {
+      cancelArrival();
       if (casino?.match) {
         casino.end();
         stage.plaza?.slop.say('Your host left. Back to the plaza!');
@@ -1149,6 +1181,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       $('wait').classList.remove('busy');
     },
     closed(reason) {
+      cancelArrival();
       const chose = !!seeking?.picked;
       reached(true, whyOf(reason));
       lobby = undefined;
