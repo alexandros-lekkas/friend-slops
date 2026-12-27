@@ -1,12 +1,14 @@
 /** The circuit round the pit, the raised salon and the rooms off the public floor. */
 import * as THREE from 'three';
 import { Kit } from '../party/kit';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { isOpen } from '../sim/evening';
 import { BARRIERS, gated, HALF_X, HALF_Z, PIT, PLACES, RAILS, SALON, SHARK, TRACK, type Box } from '../sim/room';
 import type { World } from '../sim/world';
-import { BRASS, DEEP, HIDE, panel, WALNUT } from './fittings';
+import { BRASS, DEEP, HIDE, panel, velvet, WALNUT } from './fittings';
 import { kitchenDoor } from './afterhours';
-import { moving, pipe } from './deco';
+import { board, moving, outline, pipe } from './deco';
+import { paint } from '../party/kit';
 
 /** One continuous weave across three levels. Vertical risers are finished separately. */
 export function floorPlan() {
@@ -122,11 +124,75 @@ function booth(k: Kit, side: number) {
   k.tube('glow', 0xffbc6b, 0.16, 0.26, 0.34, { x: lamp, y: 1.62, z: 0.73, bright: 1.55 }, 12);
 }
 
+/** Two tall windows on the night behind the round tables. */
+const PANE = { w: 1.66, sill: 1.52, rise: 1.75 };
+export function nightWindows(k: Kit): THREE.Mesh {
+  const map = paint(256, 384, (g, w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#0b1636'); sky.addColorStop(0.62, '#23335f'); sky.addColorStop(1, '#5b4a66');
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 58; i++) {
+      const size = i % 9 ? 1.6 : 3;
+      g.fillStyle = i % 4 ? '#c9d8ff' : '#ffe6b4';
+      g.fillRect((i * 71.3) % w, (i * i * 3.71) % (h * 0.62), size, size);
+    }
+    for (const [ink, base, step] of [['#1c2444', 0.72, 37], ['#0c1026', 0.8, 29]] as const) {
+      for (let x = 0, i = 0; x < w; x += step, i++) {
+        const top = h * base - ((i * 47 + step) % 64);
+        g.fillStyle = ink; g.fillRect(x, top, step + 1, h - top);
+        g.fillStyle = '#ffc46a';
+        for (let y = top + 8; y < h; y += 13) for (let j = 5; j < step - 5; j += 9) if ((i * 5 + y * 3 + j * 7 | 0) % 5 === 0) g.fillRect(x + j, y, 3.4, 5);
+      }
+    }
+  });
+  const { w, sill, rise } = PANE, r = w / 2;
+  const arch = (out: number) => {
+    const s = new THREE.Shape();
+    s.moveTo(-r - out, -out); s.lineTo(r + out, -out); s.lineTo(r + out, rise);
+    s.absarc(0, rise, r + out, 0, Math.PI, false);
+    s.lineTo(-r - out, -out);
+    return s;
+  };
+  const glass: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    k.from(side * 3.7, SALON.y + sill - 0.54, -HALF_Z);
+    k.add('wood', WALNUT, board(arch(0.15), 0.09, 0.01, 10), { z: 0.01 });
+    k.add('metal', BRASS, board(arch(0.05), 0.09, 0.01, 10), { z: 0.03 });
+    const g = new THREE.ShapeGeometry(arch(-0.02), 14), at = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < at.count; i++) uv.setXY(i, 0.5 + at.getX(i) / w * side, at.getY(i) / (rise + r));
+    glass.push(g.translate(side * 3.7, SALON.y + sill - 0.54, 0.135 - HALF_Z));
+    for (const x of [-r / 3, r / 3]) k.box('metal', BRASS, 0.026, rise + 0.75, 0.03, { x, y: (rise + 0.75) / 2, z: 0.145 }, 0);
+    for (const y of [0.62, 1.22, rise]) k.box('metal', BRASS, w, 0.026, 0.03, { y, z: 0.145 }, 0);
+    k.box('wood', WALNUT, w + 0.5, 0.07, 0.3, { y: -0.12, z: 0.15 }, 0);
+    velvet(k.from(side * 3.7, 0, 0.3 - HALF_Z), 2.72, 4.36, 0.66);
+    // A narrow table with a lamp and roses, against the wall.
+    k.from(side * 1.62, SALON.y, 0.36 - HALF_Z);
+    k.box('wood', WALNUT, 0.72, 0.05, 0.4, { y: 0.86 }, 0.015);
+    k.box('metal', BRASS, 0.74, 0.02, 0.42, { y: 0.825 }, 0);
+    for (const x of [-0.29, 0.29]) k.turned('metal', BRASS, [[0.05, 0], [0.02, 0.06], [0.026, 0.45], [0.018, 0.83]], { x }, 7);
+    k.turned('metal', BRASS, [[0.09, 0.885], [0.085, 0.91], [0.02, 0.94], [0.026, 1.05], [0.014, 1.2]], { x: -0.17 }, 10);
+    k.turned('glow', 0xffb45e, [[0.19, 1.13], [0.1, 1.39]], { x: -0.17, bright: 0.95 }, 12);
+    k.turned('gloss', 0x1c5547, [[0.05, 0.885], [0.085, 0.96], [0.05, 1.05], [0.065, 1.08]], { x: 0.18 }, 10);
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2.4, out = i ? 0.1 : 0;
+      k.ball('felt', i % 2 ? 0xa3182f : 0x7c1024, 0.066, { x: 0.18 + Math.sin(a) * out, y: 1.18 - out * 0.35, z: Math.cos(a) * out }, 7);
+    }
+  }
+  // A gilt niche holds the brass fan.
+  k.from(0, 0, -HALF_Z);
+  k.box('wood', WALNUT, 2.34, 3.02, 0.08, { y: 2.98, z: 0.05 }, 0.02);
+  k.box('metal', BRASS, 2.2, 2.88, 0.08, { y: 2.98, z: 0.07 }, 0.02);
+  k.box('felt', 0x133f31, 2.08, 2.76, 0.08, { y: 2.98, z: 0.085 }, 0);
+  k.from();
+  return new THREE.Mesh(mergeGeometries(glass), new THREE.MeshBasicMaterial({ map, color: new THREE.Color().setScalar(0.62) }));
+}
+
 export function rooms(k: Kit): void {
   for (const b of BARRIERS.pit) {
     k.from(b.x, 0, b.z, b.w > b.d ? 0 : Math.PI / 2);
     k.box('wood', WALNUT, Math.max(b.w, b.d), -PIT.y, 0.08, { y: PIT.y / 2 }, 0);
     k.box('metal', BRASS, Math.max(b.w, b.d), 0.027, 0.11, { y: -0.005 }, 0);
+    k.box('glow', 0xffa040, Math.max(b.w, b.d), 0.014, 0.1, { y: -0.034, bright: 1.05 }, 0);
   }
   for (const b of RAILS) {
     k.from(b.x, 0, b.z, b.w > b.d ? 0 : Math.PI / 2);
@@ -152,6 +218,7 @@ export function rooms(k: Kit): void {
     const h = (3 - i) * SALON.y / 3;
     k.box('wood', DEEP, SALON.x * 2, h, 0.3, { y: h / 2, z: 0.12 + i * 0.28 }, 0);
     k.box('metal', BRASS, SALON.x * 2, 0.035, 0.075, { y: h - 0.015, z: 0.258 + i * 0.28 }, 0);
+    k.box('glow', 0xffa040, SALON.x * 2, 0.014, 0.012, { y: h - 0.042, z: 0.277 + i * 0.28, bright: 1.05 }, 0);
     k.box('felt', 0x174439, 3.2, h + 0.016, 0.3, { y: h / 2, z: 0.12 + i * 0.28 }, 0);
   }
   for (const side of [-1, 1]) {
@@ -187,7 +254,17 @@ export function rooms(k: Kit): void {
   for (let i = 0; i < 5; i++) k.box('matte', i % 2 ? 0x9b805b : 0xe7d59e, 0.37, 0.075, 0.43, { x: -1.92, y: 1 + 0.078 * i, ry: 0.32 * Math.sin(i * 3.81) }, 0);
 
   for (const x of [-2.4, 2.4]) k.box('wood', DEEP, 0.23, 4.65, 2.6, { x, y: 2.32, z: -0.92 }, 0);
-  k.box('wood', DEEP, 5, 1.5, 0.36, { y: 3.94, z: -0.1 }, 0);
+  k.box('wood', DEEP, 5, 2.05, 0.36, { y: 4.5, z: -0.1 }, 0);
+  // Over the desk: three panels, a warm strip and his crest, a fin over two waves.
+  for (const x of [-1.68, 0, 1.68]) panel(k, x, 4.42, 0.085, 1.52, 1.36, x ? WALNUT : 0x17442e);
+  for (const y of [3.6, 5.2]) k.box('metal', BRASS, 5.04, 0.05, 0.07, { y, z: 0.11 }, 0);
+  k.box('glow', 0xffb050, 4.7, 0.025, 0.05, { y: 3.55, z: 0.13, bright: 1.1 }, 0);
+  k.add('metal', BRASS, board(outline([[-0.44, 0], [-0.24, 0.3], [0.04, 0.56], [0.28, 0.66], [0.2, 0.42], [0.23, 0.2], [0.4, 0]]), 0.07, 0.012), { y: 4.22, z: 0.12 });
+  for (const [y, w] of [[4.14, 0.57], [4.03, 0.44]]) k.add('metal', BRASS, pipe([[-w, y, 0.15], [-w / 2, y + 0.06, 0.15], [0, y, 0.15], [w / 2, y + 0.06, 0.15], [w, y, 0.15]], 0.02, 20, 5));
+  for (const x of [-2.4, 2.4]) {
+    k.box('metal', BRASS, 0.27, 0.05, 0.06, { x, y: 0.2, z: 0.39 }, 0);
+    k.box('metal', BRASS, 0.05, 4.2, 0.03, { x, y: 2.4, z: 0.39 }, 0);
+  }
   k.from(-17.54, 0, TRACK.z, Math.PI / 2);
   for (let i = -2; i <= 2; i++) {
     k.box('wood', DEEP, 2.24, 1.44, 0.13, { x: i * 2.25, y: 2.63 }, 0);

@@ -1,19 +1,20 @@
 /** The building and everything in it that never moves. */
 import * as THREE from 'three';
 import { detail, FINISHES, GRAIN, type Kit } from '../party/kit';
-import { BAR, CRAPS, ground, LIARS, SALON, PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS, TRACK } from '../sim/room';
+import { BAR, CRAPS, ground, LIARS, POKER, SALON, PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS, TRACK } from '../sim/room';
 import type { Tables } from './tables';
 import { stool } from './chairs';
 import { PENDANT } from './lamps';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BRASS, curtain, DEEP, doors, framed, palm, panel, plant, velvet, sconce, sofa, WALNUT } from './fittings';
 import { alley } from './afterhours';
-import { floorPlan, rooms } from './rooms';
+import { floorPlan, nightWindows, rooms } from './rooms';
 import { part } from './part';
 import * as art from './art';
 
 const TALL = 5.6;
-export const WATCH_AT = new THREE.Vector3(0, 3.96, SALON.front + 1.12);
+export const WATCH_AT = new THREE.Vector3(0, 3.95, SALON.front + 1.12);
+export const WATCH_SIZE = 1.5;
 
 /** A green enamel dome. The lower lip and the opal glass are visible from every stool. */
 function pokerLamp(k: Kit, { x, z }: { x: number; z: number }, y = PENDANT.y): void {
@@ -112,6 +113,28 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
       wash(x + at * c + 0.23 * n, 2.75, z - at * n + 0.23 * c, 3.6, 3.1, 0xffb255, 0.12, ry);
     }
   }
+  // The kitchen block stands inside the room: paper and panelling on the sides that guests see.
+  const dress = (x: number, z: number, ry: number, w: number) => {
+    const wall = new THREE.PlaneGeometry(w, TALL), uv = wall.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 1.15, uv.getY(i) * TALL / 1.15);
+    walls.push(wall.rotateY(ry).translate(x, TALL / 2, z));
+    calm.from(x, 0, z, ry);
+    calm.box('wood', DEEP, w, 1.15, 0.05, { y: 0.575, z: 0.02 }, 0);
+    calm.box('wood', DEEP, w, 0.17, 0.1, { y: 0.085, z: 0.05 }, 0);
+    calm.box('wood', WALNUT, w, 0.09, 0.09, { y: 1.13, z: 0.045 }, 0);
+    calm.box('metal', BRASS, w, 0.045, 0.11, { y: 1.195, z: 0.055 }, 0);
+    calm.box('wood', WALNUT, w, 0.2, 0.22, { y: 4.76, z: 0.11 }, 0);
+    calm.box('metal', BRASS, w, 0.045, 0.25, { y: 4.64, z: 0.12 }, 0);
+    const n = Math.max(1, Math.round(w / 1.3));
+    for (let i = 0; i < n; i++) panel(calm, (i + 0.5 - n / 2) * w / n, 0.635, 0.045, w / n - 0.12, 0.76);
+  };
+  dress(12.52, -12.5, -Math.PI / 2, 5);
+  dress(12.52, -6.93, -Math.PI / 2, 1.92);
+  dress(15.3, -6.24, 0, 5.4);
+  for (const z of [-10.75, -7.1]) {
+    part(root, 12.5, 0, z, (lamp) => sconce(lamp, 0, 2.08, 0), -Math.PI / 2);
+    wash(12.49, 2.75, z, 2.6, 2.9, 0xffb255, 0.12, -Math.PI / 2);
+  }
   const paper = new THREE.Mesh(mergeGeometries(walls), new THREE.MeshStandardMaterial({ map: art.wallpaper(), roughness: 0.7 }));
   paper.receiveShadow = true;
   root.add(paper);
@@ -138,6 +161,19 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   for (const x of [-5.8, -0.2, 0.2, 5.8]) {
     calm.box('glow', 0xffaa52, 0.048, 0.028, 25.9, { x, y: 5.4, bright: 0.86 }, 0);
   }
+  // Gilded rounds over the two tables in the salon, lit from behind their rims.
+  for (const x of [POKER.x, LIARS.x]) {
+    calm.from(x, TALL, POKER.z);
+    for (const [r, wide, y] of [[1.72, 0.07, -0.05], [1.2, 0.05, -0.035], [0.34, 0.06, -0.04]]) calm.ring('metal', BRASS, r, wide, { y, rx: Math.PI / 2, sz: 0.6 });
+    calm.ring('glow', 0xffa848, 1.6, 0.03, { y: -0.03, rx: Math.PI / 2, bright: 1.1 });
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8;
+      calm.box('metal', BRASS, 0.05, 0.03, i % 2 ? 0.5 : 0.76, { x: Math.sin(a) * 0.76, y: -0.02, z: Math.cos(a) * 0.76, ry: a }, 0);
+    }
+    calm.from();
+    const m = new THREE.Matrix4().makeRotationX(Math.PI / 2);
+    washes.push({ m: m.scale(new THREE.Vector3(5.6, 5.6, 1)).setPosition(x, TALL - 0.015, POKER.z), c: new THREE.Color(0xffa040).multiplyScalar(0.3) });
+  }
   // Chandeliers: three rings on spokes, globes above and glass drops below.
   for (const x of [-4, 4]) {
     calm.from(x, 0, 5.2);
@@ -152,8 +188,8 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
       }
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2, x1 = Math.cos(a) * r, z1 = Math.sin(a) * r;
-        calm.add('glow', 0xffc071, new THREE.IcosahedronGeometry(0.074), { x: x1, y: y + 0.09, z: z1, bright: 2.5 });
-        if (!weak) calm.add('glow', 0xffdaa4, new THREE.OctahedronGeometry(0.03), { x: x1, y: y - 0.115, z: z1, sy: 3, bright: 1.2 });
+        calm.add('glow', 0xffc071, new THREE.IcosahedronGeometry(0.074, weak ? 0 : 1), { x: x1, y: y + 0.09, z: z1, bright: 1.35 });
+        if (!weak) calm.add('glow', 0xffdaa4, new THREE.OctahedronGeometry(0.03), { x: x1, y: y - 0.115, z: z1, sy: 3, bright: 0.7 });
       }
     });
   }
@@ -167,7 +203,8 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   }
   k.on();
   rooms(k);
-  alley(k, root);
+  root.add(nightWindows(k));
+  alley(k, root, wash);
   part(root, PENDANT.x, 0, PENDANT.z, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }));
   part(root, LIARS.x, 0, LIARS.z, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }));
   part(root, CRAPS.x, 0, CRAPS.z - 0.4, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }, 3.35));
@@ -204,12 +241,13 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   doors(calm.from(0, 0, HALF_Z, Math.PI));
   // On the long walls: pictures between the lamps, and a drape in the corner by Mines.
   const hung: THREE.BufferGeometry[] = [];
-  for (const [which, x, z, ry, at] of [[2, 0, HALF_Z, Math.PI, 14], [0, 0, HALF_Z, Math.PI, -14], [0, HALF_X, 0, -Math.PI / 2, -9], [1, HALF_X, 0, -Math.PI / 2, 7]] as const) {
+  for (const [which, x, z, ry, at] of [[2, 0, HALF_Z, Math.PI, 14], [0, 0, HALF_Z, Math.PI, -14], [1, HALF_X, 0, -Math.PI / 2, 7]] as const) {
     hung.push(framed(calm.from(x, 0, z, ry), which, at, 2.75).applyMatrix4(new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z)));
   }
-  for (const [which, x, y, h, angle] of [[2, -14.1, 2.83, 1.88, -0.13], [0, -15.38, 3.49, 0.67, 0.11], [1, -12.92, 2.32, 0.74, 0.09], [2, 4.28, 2.95, 1.16, 0.12]]) {
+  for (const [which, x, y, h, angle] of [[2, -14.1, 2.83, 1.88, -0.13], [0, -15.38, 3.49, 0.67, 0.11], [1, -12.92, 2.32, 0.74, 0.09]]) {
     hung.push(framed(k.from(0, 0, -HALF_Z), which, x, y, h, angle).translate(0, 0, -HALF_Z));
   }
+  hung.push(framed(k.from(12.5, 0, -12.5, -Math.PI / 2), 2, 0.35, 2.85, 1.5).applyMatrix4(new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(12.5, 0, -12.5)));
   root.add(new THREE.Mesh(mergeGeometries(hung), new THREE.MeshStandardMaterial({ map: art.posters(), roughness: 0.8 })));
   curtain(calm.from(-HALF_X, 0, 9, Math.PI / 2), 2.9, 3.7);
   sign('BROKE BY MIDNIGHT', 0xff3d5a, 0.95, 0, 3.85, HALF_Z - 0.35, Math.PI);

@@ -71,10 +71,15 @@ vec3 roomLight( vec3 p, vec3 n, out float pool ) {
   // The hall that brass mirrors is no lamp: it adds no plain light, and in dark corners there is less to mirror.
   change('lights_fragment_maps', 'irradiance += getIBLIrradiance( geometryNormal );', '');
   change('lights_fragment_maps', 'radiance += iblRadiance;', 'radiance += iblRadiance * clamp( roomPool * 2.6, roomLevels.z, roomLevels.w );');
-  // Lit things stop short of glowing: white print on a cloth and the edge of a brass rail stay sharp. Only what shines by itself blooms.
+  // Lit things stop below the threshold of the glow (Mood.glow): white print on a cloth and the edge of a brass rail stay sharp. Only what shines by itself blooms.
   chunks.lights_fragment_end += `
 	float litPeak = max3( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular );
-	float litScale = litPeak > .65 ? ( .65 + .6 * ( 1. - exp( ( .65 - litPeak ) / .6 ) ) ) / litPeak : 1.;
+	float litMost = .19;
+	#ifdef STANDARD
+		// Polished metal keeps a brighter streak.
+		litMost += .16 * metalnessFactor;
+	#endif
+	float litScale = litPeak > .27 ? ( .27 + litMost * ( 1. - exp( ( .27 - litPeak ) / litMost ) ) ) / litPeak : 1.;
 	reflectedLight.directDiffuse *= litScale; reflectedLight.indirectDiffuse *= litScale; reflectedLight.directSpecular *= litScale; reflectedLight.indirectSpecular *= litScale;
 `;
 

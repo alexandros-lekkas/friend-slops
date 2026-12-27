@@ -97,6 +97,15 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
           }
         }
       #endif
+      // Under a lamp a person keeps the colour of skin, fur and cloth, and stays below the glow. Dark skin stays darker than pale.
+      if (!glow) {
+        float top = max(max3(outgoingLight), 1e-4);
+        vec3 pigment = paint * paint;
+        float deep = max3(pigment);
+        if (flesh) outgoingLight = mix(outgoingLight, pigment * mix(vec3(1.0), vec3(1.0, 0.84, 0.7), smoothstep(0.3, 0.8, deep)) * top / max(deep, 0.02), 0.72);
+        float knee = flesh ? 0.02 + 0.03 * deep : 0.1, most = flesh ? 0.15 + 0.19 * deep : 0.38;
+        if (top > knee) outgoingLight *= (knee + (most - knee) * (1.0 - exp((knee - top) / (most - knee)))) / top;
+      }
       #include <opaque_fragment>`);
   };
   return material;

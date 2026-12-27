@@ -18,7 +18,7 @@ import * as art from './art';
 import { watch } from '../../../render/watch';
 import { haze } from './haze';
 import { Gates } from './rooms';
-import { buildCasino, WATCH_AT } from './casino';
+import { buildCasino, WATCH_AT, WATCH_SIZE } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
 import { props } from './props';
@@ -86,7 +86,7 @@ export class View {
     this.scene.background = new THREE.Color(0x0a0508);
     this.mist = haze(weak);
     this.clock.root.position.copy(WATCH_AT);
-    this.clock.root.scale.setScalar(1.58);
+    this.clock.root.scale.setScalar(WATCH_SIZE);
     this.scene.add(this.gates.root, this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak, this.wardrobe)).root);
 
@@ -255,6 +255,9 @@ export class View {
     const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
     this.gates.frame(dt, cast ? undefined : w);
     this.clock.tick(left * 60, time);
+    // On the steps below it the clock would only show its lower half: it makes way for the salon, like the plants do.
+    readyFade(this.clock.root);
+    fadeTo(this.clock.root, cast || this.camera.position.distanceTo(WATCH_AT) > 5.6 ? 1 : 0, dt);
     this.staffFrame(dt, w, session?.poses, session?.me);
     this.crown.wear(w && !cast ? this.richest(w) : undefined);
     const seat = w?.players[session!.me]?.at ?? -1;

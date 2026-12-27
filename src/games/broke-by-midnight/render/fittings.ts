@@ -4,7 +4,7 @@ import { detail, type Kit } from '../party/kit';
 import { fabric as sheet, frond, drape, swag } from '../../../render/finery';
 import { board, crease, pane } from './deco';
 
-export const WALNUT = 0x5a3a24, DEEP = 0x3a2418, BRASS = 0xd9a24a, HIDE = 0x74172c, IVORY = 0xf3e6c8;
+export const WALNUT = 0x4f3527, DEEP = 0x34221a, BRASS = 0xd9ae5e, HIDE = 0x74172c, IVORY = 0xf3e6c8;
 
 /** How finely to bend something: weak phones get the second number. */
 export const fine = (full: number, low: number) => detail.low ? low : full;
@@ -78,7 +78,7 @@ export function sconce(k: Kit, x: number, y: number, z: number): void {
   k.box('metal', BRASS, 0.05, 0.04, 0.15, { x, y: y - 0.05, z: z + 0.09 }, 0);
   k.turned('metal', BRASS, [[0, -0.15], [0.022, -0.13], [0.012, -0.1], [0.06, -0.06], [0.13, 0.035], [0.12, 0.055]], { x, y, z: z + 0.2 }, 12);
   k.turned('metal', BRASS, [[0.21, 0.312], [0.217, 0.34], [0.2, 0.342]], { x, y, z: z + 0.2 }, 12);
-  k.turned('glow', 0xffbd72, cup, { x, y: y + 0.03, z: z + 0.2, bright: 1.75 }, 12);
+  k.turned('glow', 0xffbd72, cup, { x, y: y + 0.03, z: z + 0.2, bright: 1.05 }, 12);
 }
 
 /** A chesterfield for three. Its back is towards -z. */
