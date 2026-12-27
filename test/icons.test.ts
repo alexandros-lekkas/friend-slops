@@ -23,10 +23,10 @@ it.each([...links, ...icons])('$src', ({ src, sizes, type }) => {
 });
 
 it('keeps installed app identity, versioned art and a discoverable home', () => {
-  const site = 'https://hungry-totem.aflekkas.com/';
+  const site = 'https://friend-slops.aflekkas.com/';
   expect(page).toContain(`property="og:url" content="${site}"`);
   expect(page).toMatch(/name="description" content="[^"]*Hungry Totem/);
-  expect(page).toMatch(/property="og:image" content="https:\/\/hungry-totem\.aflekkas\.com\/art\/share-v\d+\.jpg"/);
+  expect(page).toMatch(/property="og:image" content="https:\/\/friend-slops\.aflekkas\.com\/art\/share-v\d+\.jpg"/);
   expect(page).not.toContain('og:video');
   expect(JSON.parse(String(read('public/manifest.webmanifest')))).toMatchObject({ id: '/', scope: '/', start_url: '/' });
   for (const icon of [...links, ...icons]) expect(icon.src).toMatch(/\?v=\d+$/);

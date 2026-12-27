@@ -1,15 +1,15 @@
 {
-  "name": "friend-slops",
+  "name": "friend-slops-local",
   "main": "deploy/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
+  "triggers": { "crons": [] },
   "preview_urls": false,
-  // No address yet: that is Alex's to choose. Never hungry-totem.aflekkas.com from here: the live game has it.
-  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/ice", "/log", "/logs", "/rooms", "/art/cover.mp4"] },
+  // No routes or triggers by default. Only the approved workflow may select live.
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/ice", "/log", "/logs", "/rooms"] },
   "durable_objects": { "bindings": [{ "name": "LOGS", "class_name": "Logs" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Logs"] }],
-  // Optional TURN_CONFIG secret (JSON, see deploy/ice.js). Check usage even when nobody new joins.
-  "triggers": { "crons": ["*/15 * * * *"] },
+  // No TURN issuance, even on the original Worker which may still hold relay secrets.
   // For /log: each sender, all together, and /logs. Requests in 60 seconds, counted in each of Cloudflare's places.
   "ratelimits": [
     { "name": "EACH", "namespace_id": "261226001", "simple": { "limit": 60, "period": 60 } },
@@ -19,4 +19,36 @@
     { "name": "ICE_EACH", "namespace_id": "261226004", "simple": { "limit": 30, "period": 60 } },
     { "name": "ICE_ALL", "namespace_id": "261226005", "simple": { "limit": 120, "period": 60 } },
   ],
+  "env": {
+    "live": {
+      "name": "friend-slops",
+      "routes": [{ "pattern": "friend-slops.aflekkas.com", "custom_domain": true }],
+      // Hungry Totem and its staging site are on the same account.
+      "vars": { "FREE_ONLY": "1", "LIMITS": "{\"rows\":300,\"shareRows\":120,\"tests\":50,\"total\":100000000,\"file\":200000000,\"ice\":100,\"iceMonth\":1000}" },
+      "durable_objects": { "bindings": [{ "name": "LOGS", "class_name": "Logs" }] },
+      "ratelimits": [
+        { "name": "EACH", "namespace_id": "261226021", "simple": { "limit": 60, "period": 60 } },
+        { "name": "ALL", "namespace_id": "261226022", "simple": { "limit": 300, "period": 60 } },
+        { "name": "READ", "namespace_id": "261226023", "simple": { "limit": 120, "period": 60 } },
+        { "name": "ICE_EACH", "namespace_id": "261226024", "simple": { "limit": 30, "period": 60 } },
+        { "name": "ICE_ALL", "namespace_id": "261226025", "simple": { "limit": 120, "period": 60 } }
+      ]
+    },
+    // Keep the existing Worker, Durable Objects, secrets, domain and rate-limit counters in place.
+    "cutover": {
+      "name": "hungry-totem",
+      "routes": [{ "pattern": "hungry-totem.aflekkas.com", "custom_domain": true }],
+      "vars": { "FREE_ONLY": "1", "LIMITS": "{\"rows\":1000,\"tests\":100,\"file\":800000000,\"total\":500000000}" },
+      // Same namespace for logs and rooms. Version-only promotion leaves the original routes and triggers alone.
+      "durable_objects": { "bindings": [{ "name": "LOGS", "class_name": "Logs" }] },
+      "triggers": { "crons": ["*/15 * * * *"] },
+      "ratelimits": [
+        { "name": "EACH", "namespace_id": "241223001", "simple": { "limit": 60, "period": 60 } },
+        { "name": "ALL", "namespace_id": "241223002", "simple": { "limit": 300, "period": 60 } },
+        { "name": "READ", "namespace_id": "241223003", "simple": { "limit": 120, "period": 60 } },
+        { "name": "ICE_EACH", "namespace_id": "241225001", "simple": { "limit": 30, "period": 60 } },
+        { "name": "ICE_ALL", "namespace_id": "241225002", "simple": { "limit": 120, "period": 60 } }
+      ]
+    }
+  }
 }
