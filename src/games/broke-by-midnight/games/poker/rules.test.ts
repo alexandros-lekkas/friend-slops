@@ -42,8 +42,8 @@ describe('hands', () => {
     expect(say([2, 14, 5, 7, 25])[1]).toBe('King high');
   });
   it('beat each other down to the last card', () => {
-    const order = [[2, 14, 5, 7, 25], [2, 14, 5, 7, 26], [2, 15, 5, 7, 22], [2, 15, 5, 7, 23], [0, 14, 2, 3, 4], [1, 15, 2 + 13 + 13 - 13 + 13, 3, 4 + 13]];
-    const n = order.slice(0, 5).map(strength);
+    const order = [[2, 14, 5, 7, 25], [2, 14, 5, 7, 26], [2, 15, 5, 7, 22], [2, 15, 5, 7, 23], [0, 14, 2, 3, 4]];
+    const n = order.map(strength);
     expect([...n].sort((a, b) => a - b)).toEqual(n);
     // The wheel is the lowest straight.
     expect(strength([1, 15, 3, 4, 5])).toBeGreaterThan(strength([0, 14, 2, 3, 4]));
@@ -125,6 +125,29 @@ describe('Texas Hold’em', () => {
     until(g, () => K(g).round === 5);
     expect(K(g).board).toHaveLength(5);
     expect(all(g.world)).toBe(before);
+  });
+  it('runs out the board without asking for an unmatched bet when the big blind is short', () => {
+    const g = started(71, 2);
+    g.world.regulars = [];
+    for (const id of [0, 1]) { goTo(g, id, S); g.act(id, { k: 'again' }); }
+    g.world.players[1].cash = 3;
+    until(g, () => K(g).round === 5, 7);
+    expect(K(g).board).toHaveLength(5);
+    expect(K(g).hands.map((h) => h.all)).toEqual([3, 5]);
+  });
+  it('keeps an all-in locked if a payout arrives from another table', () => {
+    const g = friends(3), [a, b, c] = K(g).hands;
+    g.world.players[c.p].cash = 10;
+    g.act(c.p, { k: 'call' });
+    g.world.players[c.p].cash += 25;
+    g.act(c.p, { k: 'leave' });
+    g.act(a.p, { k: 'call' });
+    g.act(b.p, { k: 'call' });
+    until(g, () => K(g).turn >= 0);
+    expect(c.out).toBeFalsy();
+    g.act(a.p, { k: 'call' });
+    g.act(b.p, { k: 'call' });
+    expect(K(g).round).toBe(3);
   });
   it('deals reproducible, distinct cards to two through eight friends and settles before the deadline', () => {
     for (let n = 2; n <= 8; n++) {
@@ -292,4 +315,19 @@ describe('the guests of the house', () => {
     expect(pot(K(h))).toBeGreaterThan(0);
     expect(live(K(h)).length).toBeGreaterThan(0);
   });
+});
+
+it.each([true, false])('locks an all-in through an outside payout, leaving the seat = %s', (leave) => {
+  const g = friends(2), [big, small] = K(g).hands;
+  g.act(small.p, { k: 'raise', amt: 240 });
+  if (leave) g.act(small.p, { k: 'leave' });
+  g.world.players[small.p].cash++;
+  g.world.players[big.p].cash += 100;
+  g.step();
+  expect(small.out).toBeFalsy();
+  expect(canRaise(g.world, K(g), big)).toBe(false);
+  g.act(big.p, { k: 'call' });
+  until(g, () => K(g).round === 5);
+  expect(K(g).board).toHaveLength(5);
+  expect(small.won! + big.won!).toBe(500);
 });
