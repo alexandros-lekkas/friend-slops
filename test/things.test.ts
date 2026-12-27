@@ -1,5 +1,7 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { idleInput } from '../src/games/party/types';
+import { GuestSession, HostSession, type Snap } from '../src/games/party/session';
+import { ThingPicture } from '../src/games/party/thing-picture';
 import { pass } from './things/rules';
 
 function round() {
@@ -60,4 +62,61 @@ it('shoves the nearest loose load or friend, with friction and a cooldown', () =
   s.act(0, { k: 'shove' });
   s.drive(1, idleInput());
   expect(b.z).toBeLessThan(-1);
+});
+
+it('draws a delayed guest grab and throw locally, and leaves the host checkpoint authoritative', () => {
+  let tick = 0;
+  const timer = vi.spyOn(performance, 'now').mockImplementation(() => tick * 1000 / 60);
+  try {
+    const rules = { ...pass, over: () => false };
+    const host = new HostSession(rules, 0, (_peer, snap) => incoming.push({ at: tick + 9, snap }), round());
+    const incoming: { at: number; snap: Snap }[] = [], outgoing: (() => void)[][] = [];
+    host.world.players[0].x = 4;
+    Object.assign(host.world.players[1], { z: 0, yaw: Math.PI });
+    host.add('visitor', 1);
+    const picture = new ThingPicture();
+    let guest: GuestSession<typeof host.world, { k: 'grab' | 'throw' | 'shove' }, never> | undefined;
+    const one = () => {
+      tick++;
+      outgoing[tick]?.forEach(f => f());
+      host.tick(idleInput(Math.PI));
+      for (const { at, snap } of incoming) if (at === tick) {
+        if (guest) guest.receive(snap);
+        else guest = new GuestSession(rules, 1, snap, msg => {
+          if (msg.t === 'act') (outgoing[tick + 9] ??= []).push(() => host.actFrom('visitor', msg.a));
+        });
+      }
+      if (guest) { guest.frame(1); picture.frame(guest, 1 / 60); }
+    };
+    const wait = (frames: number) => { for (let i = 0; i < frames; i++) one(); };
+    wait(12);
+    const visitor = guest!;
+    const press = (k: 'grab' | 'throw') => { picture.press(visitor, { k }); visitor.act({ k }); one(); };
+    press('grab');
+    expect(picture.items[0].by).toEqual([1]);
+    expect(visitor.last.state.things[0].by).toEqual([]);
+    expect(host.world.state.things[0].by).toEqual([]);
+    wait(23);
+    expect(visitor.last.state.things[0].by).toEqual([1]);
+    press('throw');
+    expect(picture.items[0].by).toEqual([]);
+    expect(visitor.last.state.things[0].by).toEqual([1]);
+    const z = Array.from({ length: 14 }, () => { one(); return picture.points[0].z; });
+    expect(z.slice(1).every((n,i) => n < z[i] && z[i] - n < 0.23)).toBe(true);
+    wait(28);
+    expect(visitor.last.state.moves[1].k).toBe('throw');
+    expect(picture.points[0].z).toBeCloseTo(visitor.last.state.things[0].z, 0);
+    const resumed = pass.load!(visitor.last, undefined);
+    expect(resumed.world.state.things[0].by).toEqual([]);
+    // A stale guest still sees a loose ball when the nearer host has just picked it up.
+    Object.assign(host.world.state.things[0], { x: 0, y: 0.23, z: -0.8, vx: 0, vy: 0, vz: 0 });
+    wait(15);
+    host.world.players[0].x = 0;
+    host.act({ k: 'grab' });
+    press('grab');
+    expect(picture.items[0].by).toEqual([1]);
+    wait(30);
+    expect(picture.items[0].by).toEqual([0]);
+    expect(picture.moves[1].k).toBe('catch');
+  } finally { timer.mockRestore(); }
 });
