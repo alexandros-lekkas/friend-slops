@@ -3,8 +3,8 @@
 kind=$1; shift
 cores=$(nproc)
 case $kind in
-  heavy) n=$((cores / 4)) ;;
-  browser) n=$((cores / 3)) ;;
+  heavy) n=$((cores / 6)) ;;
+  browser) n=$((cores / 5)) ;;
   *) echo "slot.sh heavy|browser command…"; exit 2 ;;
 esac
 dir=$HOME/.cache/friend-slops-swarm/slots; mkdir -p "$dir"

@@ -45,3 +45,4 @@ Commits end with: Co-Authored-By: Codex <noreply@openai.com>
 - node_modules: copy from `~/.t3/worktrees/friend-slops/steer-merge/node_modules` if package-lock.json is the same.
 - Push whenever something works; begin nothing large after 23:00 Athens. The steering thread merges and releases, nobody else.
 - Never kill a process you did not start in that same command: before any `kill` print `ps -o pid,ppid,user,args -p <pid>` and check that it is yours. No `kill` of a parent PID, no pkill, killall, `kill 0`, `kill -1`, negative PIDs, never a systemd process.
+- The graphics machine was at a load of 118 at 14:20. One browser for each agent, at most three pages in it, closed as soon as the look is done; EVERY browser and every build, test or simulation goes through slot.sh. Never `--enable-unsafe-swiftshader` with many pages.
