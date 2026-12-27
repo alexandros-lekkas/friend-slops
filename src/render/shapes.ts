@@ -40,10 +40,12 @@ function soon(url: string): Promise<Response | undefined> | undefined {
 }
 
 /** `later`: nobody waits for it yet, so whatever else is on its way goes first. */
-export async function shapes<K extends Packed>(kind: K, url: string, later = false): Promise<Unpacked[K]> {
+export async function shapes<K extends Packed>(kind: K, url: string, later = false, signal?: AbortSignal): Promise<Unpacked[K]> {
   for (let wait = 500; ; wait = Math.min(8000, wait * 2)) {
+    signal?.throwIfAborted();
     try {
-      const file = (await soon(url)) ?? await fetch(url, { priority: later ? 'low' : 'high' });
+      const file = (await soon(url)) ?? await fetch(url, { signal, priority: later ? 'low' : 'high' });
+      signal?.throwIfAborted();
       if (!file.ok) {
         void lost();
         throw new Error(`${file.status}`);
@@ -51,7 +53,16 @@ export async function shapes<K extends Packed>(kind: K, url: string, later = fal
       return await open(kind, await file.arrayBuffer());
     } catch {
       // A bad connection: try again rather than leaving somebody invisible.
-      await new Promise((done) => setTimeout(done, wait));
+      signal?.throwIfAborted();
+      await new Promise<void>((done) => {
+        const resume = () => {
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', resume);
+          done();
+        };
+        const timer = setTimeout(resume, wait);
+        signal?.addEventListener('abort', resume);
+      });
     }
   }
 }

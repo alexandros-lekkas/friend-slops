@@ -24,28 +24,28 @@ export class Controls {
   private stick = { id: -1, x: 0, y: 0, dx: 0, dy: 0 };
   private finger = { id: -1, x: 0, y: 0 };
 
-  constructor(private canvas: HTMLElement, private knob: HTMLElement) {
+  constructor(private canvas: HTMLElement, private knob: HTMLElement, signal: AbortSignal) {
     const typing = (e: Event) => e.target instanceof HTMLInputElement;
     addEventListener('keydown', (e) => {
       if (typing(e) || e.metaKey || e.ctrlKey || !this.owns()) return;
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
       this.down.add(meant(e));
       if (!e.repeat) this.onKey?.(meant(e));
-    });
-    addEventListener('keyup', (e) => this.down.delete(meant(e)));
-    addEventListener('blur', () => this.down.clear());
-    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    }, { signal });
+    addEventListener('keyup', (e) => this.down.delete(meant(e)), { signal });
+    addEventListener('blur', () => this.down.clear(), { signal });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
     canvas.addEventListener('mousedown', (e) => {
       if (this.touch || !this.owns() || !this.active) return;
       this.onKey?.(e.button === 2 ? 'RightClick' : 'Click');
-    });
+    }, { signal });
     addEventListener('mousemove', (e) => {
       // Chrome now and then reports one huge jump that the hand never made.
       if (this.touch || !this.owns() || !this.active || Math.abs(e.movementX) > 350 || Math.abs(e.movementY) > 350) return;
       this.turn(e.movementX * 0.0022, e.movementY * 0.002);
-    });
-    document.addEventListener('pointerlockchange', () => { this.down.clear(); this.onLock?.(this.active); });
-    if (this.touch) this.fingers();
+    }, { signal });
+    document.addEventListener('pointerlockchange', () => { this.down.clear(); this.onLock?.(this.active); }, { signal });
+    if (this.touch) this.fingers(signal);
   }
 
   private turn(x: number, y: number): void {
@@ -55,7 +55,7 @@ export class Controls {
   }
 
   /** Left half walks, right half looks. */
-  private fingers(): void {
+  private fingers(signal: AbortSignal): void {
     const { stick, finger, knob } = this;
     this.canvas.addEventListener('pointerdown', (e) => {
       if (!this.active) return;
@@ -64,7 +64,7 @@ export class Controls {
         knob.style.cssText = `left:${e.clientX}px;top:${e.clientY}px;--x:0px;--y:0px`;
         knob.hidden = false;
       } else if (finger.id < 0) Object.assign(finger, { id: e.pointerId, x: e.clientX, y: e.clientY });
-    });
+    }, { signal });
     addEventListener('pointermove', (e) => {
       if (e.pointerId === stick.id) {
         const x = e.clientX - stick.x, y = e.clientY - stick.y;
@@ -80,13 +80,13 @@ export class Controls {
         finger.x = e.clientX;
         finger.y = e.clientY;
       }
-    });
+    }, { signal });
     const lift = (e: PointerEvent) => {
       if (e.pointerId === stick.id) this.drop();
       if (e.pointerId === finger.id) finger.id = -1;
     };
-    addEventListener('pointerup', lift);
-    addEventListener('pointercancel', lift);
+    addEventListener('pointerup', lift, { signal });
+    addEventListener('pointercancel', lift, { signal });
   }
   private drop(): void {
     Object.assign(this.stick, { id: -1, dx: 0, dy: 0 });

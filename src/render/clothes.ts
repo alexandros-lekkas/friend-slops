@@ -7,7 +7,8 @@ import { strokes } from './strokes';
 let worker: Worker | undefined;
 /** The worker did not load: the page paints everything itself. */
 let alone = false;
-const waiting = new Map<string, (picture?: ImageData) => void>();
+const waiting = new Map<string, Promise<ImageData | undefined>>();
+const finish = new Map<string, (picture?: ImageData) => void>();
 
 /** Painted, and sent to the graphics card, which then has the only copy. When it loses its memory they are painted again. */
 const sent = new Map<THREE.Texture, () => void>();
@@ -26,7 +27,8 @@ function start(): void {
   };
 }
 function answer(key: string, picture?: ImageData): void {
-  waiting.get(key)?.(picture);
+  finish.get(key)?.(picture);
+  finish.delete(key);
   waiting.delete(key);
 }
 
@@ -39,16 +41,18 @@ export function clothesOf(key: string, outfit: Outfit): [map: THREE.Texture | nu
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.generateMipmaps = map.flipY = true;
   map.unpackAlignment = 4;
-  const paint = () => new Promise<ImageData | undefined>((done) => {
-    if (alone) return done(undefined);
-    waiting.set(key, done);
-    if (!worker) start();
-    worker!.postMessage({ key, plain: PLAIN });
-  }).then((picture) => {
+  map.addEventListener('dispose', () => sent.delete(map));
+  const paint = async () => {
+    if (!alone && !waiting.has(key)) {
+      waiting.set(key, new Promise((done) => finish.set(key, done)));
+      if (!worker) start();
+      worker!.postMessage({ key, plain: PLAIN });
+    }
+    const picture = await waiting.get(key);
     const { width, height, data } = picture ?? strokes(outfit, (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), PLAIN);
     map.image = { width, height, data: new Uint8Array(data.buffer) };
     map.needsUpdate = true;
-  });
+  };
   map.onUpdate = () => {
     map.image = { width: map.image.width, height: map.image.height, data: null };
     sent.set(map, paint);

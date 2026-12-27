@@ -195,6 +195,7 @@ vi.mock('../src/games/broke-by-midnight/entrance', () => ({ Casino: class {
   receive() { this.match = {}; }
   end() { this.hide(); }
   hide() { this.match = undefined; }
+  dispose() { this.hide(); }
 } }));
 
 it('protects another game from automatic reloads until the room closes', async () => {

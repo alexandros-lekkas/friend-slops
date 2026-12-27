@@ -1,7 +1,7 @@
 /** The plaza cast at night. Keep the table poses, deals and reactions local to this game. */
 import * as THREE from 'three';
 import { LOOK_IDS } from '../../../people';
-import { makeBody, type Body } from '../../../render/bodies';
+import { makeBody, type Body, type Wardrobe } from '../../../render/bodies';
 import { filesOf, wearing } from '../../../render/cast';
 import { Face } from '../../../render/faces';
 import { EYE } from '../../../render/person';
@@ -94,10 +94,10 @@ export class Human {
   readonly gaze = new THREE.Vector3();
   gazes = false;
 
-  constructor(readonly s: Style, private weak = false) {
+  constructor(readonly s: Style, private weak = false, wardrobe?: Wardrobe) {
     this.root.rotation.order = 'YXZ';
     // The proprietor alone towers over the players, even behind the loan desk.
-    this.body = makeBody(s.key);
+    this.body = wardrobe ? wardrobe.body(s.key) : makeBody(s.key);
     this.rig = new Rig(this.root, finished(this.body.outfit));
     if (s === BOSS) {
       this.root.scale.set(2.94, 2, 2.12);

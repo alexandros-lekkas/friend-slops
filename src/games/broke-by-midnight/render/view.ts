@@ -1,5 +1,6 @@
 /** The scene, the camera and everybody in it. */
 import * as THREE from 'three';
+import { Wardrobe } from '../../../render/bodies';
 import { pictureHeight } from '../../../glass';
 import type { Drawing } from '../../../render/drawing';
 import { LitScene } from '../../../render/light';
@@ -10,7 +11,7 @@ import { DAY, standings, type Act, type Event, type World } from '../sim/world';
 import { PLACES } from '../sim/room';
 import { frameTable } from './framing';
 import * as art from './art';
-import { watch } from './watch';
+import { watch } from '../../../render/watch';
 import { haze } from './haze';
 import { buildCasino } from './casino';
 import { Effects } from './effects';
@@ -33,7 +34,8 @@ const COINS = 420;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
-  readonly scene = new LitScene(casino);
+  private wardrobe = new Wardrobe();
+  readonly scene = new LitScene(casino, this.wardrobe.signal);
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
   readonly tables: Tables;
   private people = new Map<number, { human: Human; look: number; name: string; tag: THREE.Sprite; wave: THREE.Mesh }>();
@@ -66,7 +68,7 @@ export class View {
     this.mist = haze(weak);
     this.clock.root.position.set(0, 3.68, 2.55);
     this.scene.add(this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
-    this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak)).root);
+    this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak, this.wardrobe)).root);
 
     for (const [kind, scene] of this.tables.byKind) {
       if (!scene.staff) continue;
@@ -74,7 +76,7 @@ export class View {
       // Stand at the shoe, leaving a clear sightline to the desk from the entrance.
       const x = kind === 'blackjack' ? centre + 0.78 : centre;
       const place = PLACES.findIndex((p) => p.kind === kind);
-      const human = new Human(style, weak);
+      const human = new Human(style, weak, this.wardrobe);
       human.root.position.set(x, y, z);
       human.root.rotation.y = yaw;
       this.scene.add(human.root);
@@ -88,6 +90,11 @@ export class View {
     this.scene.add(this.coinMesh);
   }
 
+  dispose(): void {
+    this.drawing.release(this.scene);
+    this.wardrobe.dispose();
+  }
+
   /** Whoever leads now, a friend or a guest of the house. */
   private richest(w: World): Human | undefined {
     if (w.phase !== 'day' && w.phase !== 'last') return;
@@ -98,7 +105,7 @@ export class View {
     let one = this.people.get(id);
     if (one && one.look === look && one.name === name) return one;
     if (one) this.forget(id);
-    const human = new Human(LOOKS[look % LOOKS.length], this.weak);
+    const human = new Human(LOOKS[look % LOOKS.length], this.weak, this.wardrobe);
     const map = paint(512, 96, (g, w, h) => { g.font = `54px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#180a0e'; g.strokeText(name, w / 2, h / 2); g.fillStyle = '#fff4dc'; g.fillText(name, w / 2, h / 2); });
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
     tag.scale.set(1.28, 0.24, 1);
@@ -205,7 +212,7 @@ export class View {
       this.tables.frame(w ?? IDLE(performance.now() / 1000));
       this.tonight.frame();
       for (const { human, tag, wave } of this.people.values()) human.root.visible = tag.visible = wave.visible = false;
-      if (cast) (this.stage ??= new Stage(this.scene, this.weak)).frame(dt, cast, this.camera, this.mouse);
+      if (cast) (this.stage ??= new Stage(this.scene, this.weak, this.wardrobe)).frame(dt, cast, this.camera, this.mouse);
     }
     if (!calm.matches) this.mist.time.value += dt;
     const time = w?.clock ?? this.mist.time.value;
@@ -222,7 +229,7 @@ export class View {
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     this.tables.chairs.sort(this.camera);
-    drawing.draw(scene, camera, performance.now() / 1000);
+    drawing.draw(scene, camera, performance.now() / 1000, { every: this.weak ? 6 : 1 });
   }
 
   /** The shark leaves his desk before midnight. */

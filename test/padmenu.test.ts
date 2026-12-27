@@ -25,7 +25,7 @@ it('moves down settings one row at a time even when the switches sit far to the 
 
 it('A jumps on the plaza and still presses a focused button', () => {
   const button = { offsetWidth: 42, click: vi.fn() }, body = { dataset: {} };
-  const page = { body, activeElement: body, getElementById: () => ({ querySelectorAll: () => [button] }) };
+  const page = { body, activeElement: body as unknown, getElementById: () => ({ querySelectorAll: () => [button] }) };
   vi.stubGlobal('document', page);
   const keys = new Set<string>(), a = { axes: [0, 0], buttons: [{ pressed: true }] } as unknown as Gamepad;
   padMenu(a, 0, keys);

@@ -2,7 +2,7 @@ import { screen } from '../../screen';
 import type { Panel } from '../../ui/panels';
 import { el } from '../../ui/dom';
 import { money } from '../../money';
-import { keys } from '../keys';
+import { keys } from '../../screen';
 import { BOMBS, takeMines } from './rules';
 import { board, listen, step } from './touch';
 

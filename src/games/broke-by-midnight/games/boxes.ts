@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { el } from '../ui/dom';
 import type { Tables } from '../render/tables';
 import { boxAt, nextBox, type Box } from './boxat';
-import { keys } from './keys';
+import { keys } from '../screen';
 import { cursor } from './cursor';
 import { pin, under } from './pins';
 

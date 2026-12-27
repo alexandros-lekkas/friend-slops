@@ -267,7 +267,7 @@ async function swap(): Promise<void> {
 }
 
 function showMenu(screen: Screen = 'home', note = ''): void {
-  hideCasino();
+  closeCasino();
   // Once done, How to play goes back beside Practice (index.html).
   if (Tutorial.seen) {
     $('alone').prepend($('learn'));
@@ -677,7 +677,7 @@ function picture(now: number): void {
   view.tuning = settingsBoard.isOpen;
   // A chapter of How to play is a lesson, played alone.
   view.hunted = !!session && !session.world.lesson;
-  if (casino && showCasino(dt)) return;
+  if (entrance && showCasino(dt)) return;
   controls.fingers?.among(!!lobby);
   const time = now / 1000;
   emotes.dress();
@@ -1142,8 +1142,8 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
         casino?.end();
         stage.plaza?.slop.say('Couldn’t join this round.');
       }, 45000) };
-      void prepareCasino().then((game) => {
-        if (lobby === room && !session && arrival === pending) game.receive(room, peer, data);
+      void prepareCasino().then(() => {
+        if (lobby === room && !session && arrival === pending) openCasino().receive(room, peer, data);
       }).catch(() => {
         if (arrival !== pending) return;
         cancelArrival();
@@ -1361,32 +1361,38 @@ const totem: GateGame<Session> = {
 };
 $('start').onclick = () => { if (lobby) totem.start(lobby); };
 let casino: Casino | undefined;
-let approaching: Promise<Casino> | undefined;
-function prepareCasino(): Promise<Casino> {
+// Coming near downloads the game. Only crossing the threshold or joining a round creates a room.
+let entrance: typeof Casino | undefined;
+let approaching: Promise<typeof Casino> | undefined;
+function prepareCasino(): Promise<typeof Casino> {
   return approaching ??= import('./games/broke-by-midnight/entrance')
-    .then(({ Casino }) => casino = new Casino({
-      drawing: view,
-      room: () => lobby,
-      outside: () => stage.plaza?.comeOut(),
-      finish: finishCasino,
-      leave: leaveRoom,
-      invite: () => void invite(),
-      settings: () => settingsBoard.open(),
-      tuning: () => settingsBoard.isOpen,
-      mic: () => voice.turn(!voice.on),
-      speaking: () => voice.on,
-      talking: () => new Set([...$('members').children].flatMap((row, i) => {
-        const seat = casino?.match?.seatOf(i);
-        return seat !== undefined && row.classList.contains('speaks') ? [seat] : [];
-      })),
-      test: params.has('test'),
-    }))
+    .then(({ Casino }) => entrance = Casino)
     .catch((err) => { approaching = undefined; throw err; });
 }
-function hideCasino(): void {
-  if (!casino?.visible && !casino?.match) return;
-  casino.hide();
+function openCasino(): Casino {
+  return casino ??= new entrance!({
+    drawing: view,
+    room: () => lobby,
+    outside: () => stage.plaza?.comeOut(),
+    finish: finishCasino,
+    leave: leaveRoom,
+    invite: () => void invite(),
+    settings: () => settingsBoard.open(),
+    tuning: () => settingsBoard.isOpen,
+    mic: () => voice.turn(!voice.on),
+    speaking: () => voice.on,
+    talking: () => new Set([...$('members').children].flatMap((row, i) => {
+      const seat = casino?.match?.seatOf(i);
+      return seat !== undefined && row.classList.contains('speaks') ? [seat] : [];
+    })),
+    test: params.has('test'),
+  });
+}
+function closeCasino(): void {
+  if (!casino) return;
+  casino.dispose();
   totem.sound(settings.sounds, settings.music);
+  casino = undefined;
 }
 function finishCasino(): void {
   const room = lobby, plaza = stage.plaza;
@@ -1401,9 +1407,9 @@ function finishCasino(): void {
 }
 function showCasino(dt: number): boolean {
   const plaza = stage.plaza;
-  if (!casino) return false;
-  if (lobby && !session && (casino.match || (plaza?.inside?.game === 'broke-by-midnight' && stage.showing === 'lobby'))) {
-    if (!casino.visible) {
+  if (lobby && !session && (casino?.match || (plaza?.inside?.game === 'broke-by-midnight' && stage.showing === 'lobby'))) {
+    const game = openCasino();
+    if (!game.visible) {
       if (plaza) plaza.hands.on = false;
       stage.onPlaza = false;
       delete document.body.dataset.plaza;
@@ -1411,13 +1417,13 @@ function showCasino(dt: number): boolean {
       $('menu').hidden = true;
       sound.mute(true);
     }
-    if (!casino.match) plaza?.idle();
-    casino.frame(dt, performance.now());
+    if (!game.match) plaza?.idle();
+    game.frame(dt, performance.now());
     plaza?.wipe.open();
     return true;
   }
-  if (casino.visible || casino.match) {
-    hideCasino();
+  if (casino) {
+    closeCasino();
     $('menu').hidden = !!session;
   }
   return false;
@@ -1431,7 +1437,7 @@ stage.onFound = (plaza) => {
   plaza.ready = (gate) => {
     if (gate.game !== 'broke-by-midnight') return ready(gate);
     plaza.approach?.(gate);
-    return !!casino;
+    return !!entrance;
   };
   plaza.tell = (bytes) => lobby?.place(bytes);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
