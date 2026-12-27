@@ -38,6 +38,7 @@ const { lerp } = THREE.MathUtils;
 // Centres of the pads, or of what lies between them, in the sculpt's own coordinates.
 const GRASP = {
   pinch: [-0.061, 0.148, -0.093],
+  fan: [-0.043, 0.125, -0.081],
   grip: [0, 0.09, -0.06],
   palm: [0, 0.107, -0.048],
   point: [-0.053, 0.196, -0.008],

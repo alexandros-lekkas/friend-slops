@@ -118,3 +118,54 @@ it('mirrors the prop with the fingers in the same frame', () => {
   }
   hand.dispose();
 });
+
+const { PokerHands } = await import('../src/render/pokerhands');
+
+it('fans private cards above the controls, lifts them together and lets the other hand bet', () => {
+  const seat = new PokerHands(hoodie);
+  for (const [fov, aspect] of [[62, 16 / 9], [85, 390 / 844], [62, 844 / 390]]) {
+    const view = new THREE.PerspectiveCamera(fov, aspect, 0.06, 80);
+    seat.cancel();
+    seat.update(view, 1, false);
+    expect(seat.children.every(c => !c.visible)).toBe(true);
+    seat.update(view, 0.4, true);
+    expect(seat.left.visible && !seat.right.visible).toBe(true);
+    const [a, b] = seat.cards;
+    expect(a.rotation.z).toBeGreaterThan(b.rotation.z);
+    const at = (mesh: THREE.Group) => mesh.position.clone().project(view);
+    expect(at(a).x).toBeLessThan(0);
+    expect(at(b).x).toBeGreaterThan(0);
+    const rest = at(a);
+    for (const card of seat.cards) {
+      expect(card.visible).toBe(true);
+      card.updateMatrix();
+      for (const x of [-0.1, 0.1]) for (const y of [-0.14, 0.14]) {
+        const corner = new THREE.Vector3(x, y, 0).applyMatrix4(card.matrix).project(view);
+        expect(Math.abs(corner.x)).toBeLessThan(0.94);
+        expect(corner.y).toBeGreaterThan(-1 + 120 / (aspect < 1 ? 844 : aspect > 2 ? 390 : 720));
+      }
+    }
+    seat.update(view, 0.3, true, true);
+    expect(at(a).y).toBeGreaterThan(rest.y);
+    expect(at(a).z).toBeLessThan(rest.z);
+    for (const action of ['knock', 'push', 'all', 'rake'] as const) {
+      seat.play(action);
+      seat.update(view, 0.31, true);
+      expect(seat.children.every(c => c.visible)).toBe(true);
+      seat.update(view, 1, true);
+      expect(seat.right.visible).toBe(false);
+      expect(rest.distanceTo(at(a))).toBeLessThan(0.0001);
+    }
+    for (const action of ['fold', 'open'] as const) {
+      seat.update(view, 0.4, true);
+      seat.play(action);
+      seat.update(view, 0.55, false);
+      expect(a.visible && b.visible).toBe(true);
+      expect(at(a).z).toBeGreaterThan(rest.z);
+      expect(Math.cos(a.rotation.x) < 0).toBe(action === 'fold');
+      seat.update(view, 0.2, false);
+      expect(seat.children.every(c => !c.visible)).toBe(true);
+    }
+  }
+  seat.dispose();
+});
