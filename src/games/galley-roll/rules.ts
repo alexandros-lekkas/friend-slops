@@ -6,7 +6,7 @@ export const LENGTH = 180;
 /** Dinners for each cook. More than six get in each other's way. */
 export const EACH = 8;
 /** Bots help, but dinner needs you: two of them alone fall short. */
-const PAUSE = 1.3;
+const PAUSE = 1.6;
 export const goal = (w: { players: unknown[] }) => EACH * Math.min(6, w.players.length);
 export type Kind = 'tomato' | 'fish';
 export interface Action { type: 'work' | 'throw' }

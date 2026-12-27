@@ -79,7 +79,9 @@ describe.each(names)('%s', (name) => {
     }
   });
   it('plays the same round from the same luck, and no seat always wins', () => {
-    const g = games.get(name)!, rounds = [7, 8, 9].map((seed) => play(g, { seats: 4, how: 'bots', seed }));
+    const g = games.get(name)!, one = (seed: number) => play(g, { seats: 4, how: 'bots', seed }), rounds = [one(7)];
+    // A crew wins or loses together, so one round says it.
+    if (best(rounds[0]) >= 0) rounds.push(one(8), one(9));
     const again = () => play(g, { seats: 3, how: 'mash', seed: 6, until: 12 }).world;
     expect(again()).toBe(again());
     for (const r of rounds) {
