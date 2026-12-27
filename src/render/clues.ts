@@ -9,6 +9,7 @@
  * blue sparks the battery, pale cuts the propeller. Dull means gone.
  */
 import * as THREE from 'three';
+import { reducedMotion } from '../settings';
 import { ON_GROUND, type PartKind, type World } from '../sim/game';
 import { BOAT, LOCKS, dist, floorAt, landHeight, type Vec2 } from '../sim/island';
 import { inHouse } from '../sim/vaulthouse';
@@ -200,7 +201,7 @@ export class Clues {
         float on = ${WAVE} * ${APART} / max(0.5, length(onward.xz));
         float runs = step(on, 1.0);
         glow = mix(0.1, 1.5, runs);
-        if (kind > 0.5 && kind < 1.5) glow *= mix(0.5 + step(0.45, fract(sin(floor(time * 13.0) + s) * 43.7)), 1.0, runs);
+        if (kind > 0.5 && kind < 1.5) glow *= mix(0.85 + 0.15 * sin(time * 2.0 + s), 1.0, runs);
         p += onward * on * runs;
         size *= 1.0 + 0.8 * runs;
         p.y += 0.12 + 0.1 * sin(time * 1.4 + s) * (1.0 - runs);
@@ -214,11 +215,11 @@ export class Clues {
           glow = 0.3 * fade;
         } else if (kind < 1.5) {
           // Sparks: jump up, and now and then the whole thing crackles.
-          float storm = step(0.72, fract(sin(floor(time * 1.3) * 12.9) * 43.7)) * step(0.4, fract(time * 11.0));
+          float storm = 0.5 + 0.5 * sin(time * 2.0);
           p += vec3(sin(s) * t * 1.3, t * ${TALL.toFixed(1)} * (0.5 + 0.5 * fract(s)), cos(s * 1.3) * t * 1.3);
           stretch = vec2(0.4, 1.5);
           size *= 0.62;
-          glow = fade * (0.55 + 1.6 * storm) * (0.4 + step(0.4, fract(sin(floor(time * 17.0) + s) * 91.7)));
+          glow = fade * (0.55 + 1.6 * storm) * (0.85 + 0.15 * sin(time * 2.4 + s));
         } else {
           // A lazy whirl of torn leaves.
           float w = time * 1.6 + s + t * 5.0;
@@ -354,6 +355,7 @@ export class Clues {
 
   /** Light the nearest signs leave in the mist, so they show over bushes and between trees. */
   glows(cam: { x: number; y: number; z: number }, time: number): Glow[] {
+    if (reducedMotion()) time = 0;
     const high = Math.min(1, Math.max(0, (cam.y - 7) / 6));
     const far = 75 + high * 31;
     // The boat's lamp turns slowly, and shows through the mist from anywhere, out at sea too. It is how you find home.
@@ -361,7 +363,7 @@ export class Clues {
     const home: Glow = { x: BOAT.x, y: 5, z: BOAT.z, color: HOME, tight: 0.07, power: 0.05 * (0.3 + turn) * Math.min(1, Math.max(0, (dist(BOAT, cam) - 14) / 30)) };
     const parts = this.lit.filter((n) => dist(n, cam) < far).sort((a, b) => dist(a, cam) - dist(b, cam)).slice(0, 2).map((n) => {
       const d = dist(n, cam);
-      const beat = n.kind === 'battery' ? (Math.sin(time * 1.9) + Math.sin(time * 5.3) > 1 ? 1.6 : 0.35) * (0.7 + 0.3 * Math.sin(time * 41)) : n.kind === 'propeller' ? 0.75 + 0.25 * Math.sin(time * 1.1) : 0.8 + 0.2 * Math.sin(time * 0.6);
+      const beat = n.kind === 'battery' ? 0.85 + 0.25 * Math.sin(time * 2) : n.kind === 'propeller' ? 0.75 + 0.25 * Math.sin(time * 1.1) : 0.8 + 0.2 * Math.sin(time * 0.6);
       return { x: n.x, y: n.y + 2.4, z: n.z, color: GLOWING[n.kind], tight: 0.35, power: 0.012 * beat * Math.min(1, (far - d) / 14) * Math.min(1, d / 6) };
     });
     return [home, ...parts];

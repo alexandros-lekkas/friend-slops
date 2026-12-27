@@ -613,7 +613,16 @@ export class Sound {
   play(name: SoundName | 'win' | 'lose' | 'off', e?: Vec2): void {
     const { mix, world } = this;
     // It ended while the sound was off: its last tune is still owed.
-    if (!mix?.live) { if (name === 'win' || name === 'lose' || name === 'off') this.late = { how: name, at: performance.now() }; return; }
+    if (!mix?.live) {
+      if (name === 'win' || name === 'lose' || name === 'off') this.late = { how: name, at: performance.now() };
+      else if (mix && e && world) {
+        const me = world.players[this.me];
+        Object.assign(mix.ear, { x: me.x, y: me.y + 1.6, z: me.z, yaw: me.yaw });
+        // Only direct sound recipes; distant scripted sequences retain their own audibility rules.
+        mix.sign(name, { at: { x: e.x, z: e.z } });
+      }
+      return;
+    }
     if (name === 'win' || name === 'lose' || name === 'off') {
       this.late = undefined;
       this.overAt = mix.now;

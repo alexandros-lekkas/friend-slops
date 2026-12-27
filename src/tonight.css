@@ -1,17 +1,17 @@
 /* What is different tonight: one small plank with a sign and a name. */
-.tonight { --icon: 44px; position: relative; display: inline-flex; align-items: center; gap: 10px; width: max-content; padding: 8px 24px 10px 14px; border: 0 solid transparent; border-image: url(./ui/dark.webp) 34 44 fill / 17px 22px; color: var(--ui-paper); font: 400 28px / 1 var(--ui-hand); text-shadow: 0 1px 1px #0b0705; pointer-events: auto; outline: none; -webkit-tap-highlight-color: transparent; }
+.tonight { --icon: 44px; position: relative; display: inline-flex; align-items: center; gap: 10px; width: max-content; padding: 8px 24px 10px 14px; border: 0 solid transparent; border-image: url(./ui/dark.webp) 34 44 fill / 17px 22px; color: var(--ui-paper); font: 400 calc(28px * var(--text-scale, 1)) / 1 var(--ui-hand); text-shadow: 0 1px 1px #0b0705; pointer-events: auto; outline: none; -webkit-tap-highlight-color: transparent; }
 .tonight > .sheeted { flex: none; width: var(--icon); height: var(--icon); }
 .tonight > b { font-weight: 400; }
 .tonight:focus-visible > b { text-decoration: underline 2px; text-underline-offset: 4px; }
 /* What it means. It moves nothing. */
-.tonight > span { position: absolute; z-index: 2; left: 50%; top: calc(100% + 2px); translate: -50% 0; width: max-content; padding: 5px 14px 6px; border-radius: 10px; background: #0c1219e8; font: 600 17px / 1.25 Cabin, system-ui, sans-serif; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.tonight > span { position: absolute; z-index: 2; left: 50%; top: calc(100% + 2px); translate: -50% 0; width: max-content; padding: 5px 14px 6px; border-radius: 10px; background: #0c1219e8; font: 600 calc(17px * var(--text-scale, 1)) / 1.25 Cabin, system-ui, sans-serif; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 .tonight:is(:hover, :focus) > span { opacity: 1; }
 #pinned { position: absolute; left: max(24px, env(safe-area-inset-left)); top: max(22px, env(safe-area-inset-top)); }
 #pinned .tonight > span { left: 0; translate: none; }
 /* The names of who is there have the left of a phone. */
 @media (max-aspect-ratio: 11/10), (max-height: 520px) {
-  .tonight { --icon: 34px; gap: 8px; padding: 6px 18px 8px 11px; font-size: 22px; }
-  .tonight > span { max-width: calc(100vw - 24px); box-sizing: border-box; font-size: 15px; }
+  .tonight { --icon: 34px; gap: 8px; padding: 6px 18px 8px 11px; font-size: calc((22px) * var(--text-scale, 1)); }
+  .tonight > span { max-width: calc(100vw - 24px); box-sizing: border-box; font-size: calc((15px) * var(--text-scale, 1)); }
   #pinned { left: auto; right: max(14px, env(safe-area-inset-right)); }
   #pinned .tonight > span { left: auto; right: 0; }
   #card:has(#pinned) #here { right: 164px; }
@@ -20,10 +20,10 @@
 #night-row { display: none; }
 .mapped #night-row:not(:empty) { display: block; margin: 0 0 4px -12px; }
 .mapped.chased #night-row { visibility: hidden; }
-#night-row .tonight { --icon: 40px; gap: 9px; padding: 7px 22px 9px 14px; font-size: 25px; }
+#night-row .tonight { --icon: 40px; gap: 9px; padding: 7px 22px 9px 14px; font-size: calc((25px) * var(--text-scale, 1)); }
 #night-row .tonight > span { left: 0; translate: none; }
 .fingers .mapped #night-row { margin-left: -6px; }
-.fingers #night-row .tonight { --icon: 30px; gap: 6px; padding: 5px 14px 6px 9px; font-size: 20px; }
+.fingers #night-row .tonight { --icon: 30px; gap: 6px; padding: 5px 14px 6px 9px; font-size: calc((20px) * var(--text-scale, 1)); }
 
 /* The open map: the parts become the row of a way out. Its sign, and what it still needs. */
 #ways { display: contents; }

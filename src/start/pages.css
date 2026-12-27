@@ -18,7 +18,7 @@
 #shows figure > i { position: absolute; left: -8px; bottom: -8px; box-sizing: border-box; width: var(--sign); height: var(--sign); padding: clamp(6px, 1vh, 10px); border-radius: 50%; background: url(../ui/disc-red.svg) center / 100%; box-shadow: 0 3px 9px #000a; }
 #shows figure > .survivor { background-image: url(../ui/disc.svg); }
 #shows figure > .traitor { background-image: url(../ui/disc-dark.svg); }
-#shows kbd { position: absolute; left: calc(var(--sign) - 14px); bottom: -10px; box-sizing: border-box; display: grid; place-items: center; min-width: 38px; height: 39px; padding: 0 9px 5px; border: 0 solid transparent; border-image: url(../ui/key.svg) 22 20 25 20 fill / 17px 15px 20px 15px; font: 400 20px / 1 var(--ui-cut); color: #24161a; white-space: nowrap; }
+#shows kbd { position: absolute; left: calc(var(--sign) - 14px); bottom: -10px; box-sizing: border-box; display: grid; place-items: center; min-width: 38px; height: 39px; padding: 0 9px 5px; border: 0 solid transparent; border-image: url(../ui/key.svg) 22 20 25 20 fill / 17px 15px 20px 15px; font: 400 calc(20px * var(--text-scale, 1)) / 1 var(--ui-cut); color: #24161a; white-space: nowrap; }
 #shows kbd svg { width: 24px; height: 26px; }
 #shows li > b { display: block; margin-top: 14px; font: 400 clamp(20px, 2.8vh, 28px) / 1.05 var(--ui-cut); text-shadow: var(--ui-cutout); }
 /* The parts this boat lacks, or the ways there are tonight. */
@@ -39,7 +39,7 @@
 #ring svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
 #ring circle { fill: none; stroke: #3f201633; stroke-width: 6; }
 #ring circle + circle { stroke: var(--ui-blood, #c8402f); stroke-dasharray: 100; stroke-dashoffset: calc(var(--left, 100) - 100); transition: stroke-dashoffset 1s linear; }
-#ring b { font: 400 20px / 1 var(--ui-cut); font-variant-numeric: tabular-nums; }
+#ring b { font: 400 calc(20px * var(--text-scale, 1)) / 1 var(--ui-cut); font-variant-numeric: tabular-nums; }
 /* Said. The others still read. */
 .sent #next { pointer-events: none; opacity: 0.75; }
 .sent #next kbd, .sent #ring > * { display: none; }
@@ -57,23 +57,23 @@ body:has(#card.paged:not([hidden])) #mic { top: max(16px, env(safe-area-inset-to
   #shows li { flex: 1 1 0; min-width: 0; }
   /* Two are wider, so no taller. */
   #shows li:nth-last-child(2):first-child figure, #shows li:nth-last-child(2):first-child + li figure { aspect-ratio: 6 / 5; }
-  #shows li > b { margin-top: 12px; font-size: 19px; }
+  #shows li > b { margin-top: 12px; font-size: calc((19px) * var(--text-scale, 1)); }
   #shows { --part: 27px; }
   #shows em { padding: 3px; }
   #shows u { right: 4px; top: 4px; gap: 2px; }
   #pages footer { left: 20px; right: 20px; flex-direction: column; align-items: stretch; gap: 8px; }
   #ready-place { flex: none; order: 0; min-height: 48px; }
-  #pages .btn.main { --h: 92px; justify-content: center; font-size: 40px; }
+  #pages .btn.main { --h: 92px; justify-content: center; font-size: calc((40px) * var(--text-scale, 1)); }
 }
 @media (max-height: 520px) {
   #card.paged { --gap: 10px; padding-bottom: calc(var(--b) + 92px); }
   #shows { --s: min(33vh, 17vw); gap: 14px; }
-  #shows li > b { margin-top: 9px; font-size: 18px; }
+  #shows li > b { margin-top: 9px; font-size: calc((18px) * var(--text-scale, 1)); }
   #shows { --part: 26px; }
   #shows em { padding: 3px; }
   #pages .btn.main { --h: 70px; min-width: 190px; }
   #ring { width: 44px; height: 44px; }
-  #ring b { font-size: 17px; }
+  #ring b { font-size: calc((17px) * var(--text-scale, 1)); }
 }
 /* His own trick needs two lines and a sentence: on a phone held sideways the title would be pushed off the top. */
 @media (max-height: 420px) { #shows:has(.junkman) figure { aspect-ratio: 1.3; } }
@@ -83,17 +83,17 @@ body:has(#card.paged:not([hidden])) #mic { top: max(16px, env(safe-area-inset-to
 #pages.sent #next { opacity: 1; filter: none; }
 @media (max-aspect-ratio: 8/10) {
   #card.paged h2 { font-size: min(14vw, calc(157vw / var(--n, 8))); }
-  #card.paged p { font-size: clamp(17px, 5vw, 22px); }
+  #card.paged p { font-size: calc((clamp(17px, 5vw, 22px)) * var(--text-scale, 1)); }
   #shows { --sign: 44px; min-height: min(55vw, 25vh); }
   #shows li > b { text-wrap: balance; }
-  #pages .btn.main { --h: 82px; font-size: 34px; }
+  #pages .btn.main { --h: 82px; font-size: calc((34px) * var(--text-scale, 1)); }
 }
 @media (max-height: 520px) {
   #card.paged h2 { font-size: min(13vh, 6vw); }
-  #card.paged p { font-size: clamp(16px, 5vh, 21px); }
+  #card.paged p { font-size: calc((clamp(16px, 5vh, 21px)) * var(--text-scale, 1)); }
   #shows { --s: min(31vh, 15vw); }
   #pages footer { gap: 18px; }
-  #pages .btn.main { font-size: 25px; gap: 8px; }
+  #pages .btn.main { font-size: calc((25px) * var(--text-scale, 1)); gap: 8px; }
 }
 
 @media (min-aspect-ratio: 4/5) {

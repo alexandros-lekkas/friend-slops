@@ -1,5 +1,5 @@
 /* Everything on screen while playing. Dark glass, warm paper, gold for "do this". */
-#hud { --edge: max(20px, env(safe-area-inset-left)); --right: max(20px, env(safe-area-inset-right)); position: fixed; inset: 0; pointer-events: none; font-size: 18px; text-shadow: 0 1px 3px #000b; }
+#hud { --edge: max(20px, env(safe-area-inset-left)); --right: max(20px, env(safe-area-inset-right)); position: fixed; inset: 0; pointer-events: none; font-size: calc((18px) * var(--text-scale, 1)); text-shadow: 0 1px 3px #000b; }
 #hud :is(svg, img) { display: block; width: 100%; height: 100%; overflow: visible; object-fit: contain; }
 /* A round frame for a face, as in the lobby. */
 #hud .person { display: block; width: 100%; height: 100%; border-radius: 50%; background: #2b4457 50% 12% / 134% no-repeat; }
@@ -65,7 +65,7 @@ body:has(#emotes:not([hidden])) #hud :is(#goal, #crew, #top, #foot, #signs, #mar
 /* Found once, and lying about somewhere. */
 .slot.dropped > img { opacity: 0.85; }
 .slot > b.lies { background: var(--ui-paper); color: var(--ui-ink); }
-.slot > b.unknown { display: grid; place-items: center; font: 400 25px / 1 var(--ui-cut); }
+.slot > b.unknown { display: grid; place-items: center; font: 400 calc(25px * var(--text-scale, 1)) / 1 var(--ui-cut); }
 .slot > b.who { right: -4px; bottom: -4px; width: 26px; height: 26px; padding: 2px; background: var(--ui-lamp); color: var(--ui-ink); }
 /* The traitor wants it the other way round: out of the boat. */
 [data-role=traitor] #goal { flex-direction: row-reverse; }
@@ -104,9 +104,9 @@ body:not(.fingers) .mapped #corner { z-index: 1; }
 .fingers #hud:is(.hurting, .helping) #tip, .fingers #hud:has(#thumbs.rescue) #tip { visibility: hidden; }
 #state:empty, #news:empty, #hint:empty, #prompt:empty { display: none; }
 /* Cut-out letters straight on the night: no boards. */
-#state { display: flex; align-items: center; gap: 12px; font: 400 32px / 1.1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
+#state { display: flex; align-items: center; gap: 12px; font: 400 calc(32px * var(--text-scale, 1)) / 1.1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
 #state > :is(svg, img, .mug) { width: 56px; height: 56px; }
-#state strong { font-size: 46px; font-weight: 400; line-height: 1; min-width: 1.1em; text-align: center; font-variant-numeric: tabular-nums; }
+#state strong { font-size: calc((46px) * var(--text-scale, 1)); font-weight: 400; line-height: 1; min-width: 1.1em; text-align: center; font-variant-numeric: tabular-nums; }
 #state > i { width: 30px; height: 30px; }
 #state .seats { display: flex; gap: 7px; }
 #hud #state .seats i { width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--ui-edge); opacity: 0.85; filter: grayscale(1) brightness(0.8); transition: 0.4s; }
@@ -114,11 +114,11 @@ body:not(.fingers) .mapped #corner { z-index: 1; }
 /* You hold to leave: whoever would stay behind lights up. */
 #hud #state.leaving .seats i:not(.in) { opacity: 1; filter: none; box-shadow: 0 0 0 3px var(--danger), 0 0 0 5px var(--ui-edge); }
 #state.soon .ring { margin-right: 10px; background: conic-gradient(var(--danger) var(--full), #ffffff26 0); }
-#state.wait { gap: 0.3em; font-size: 24px; }
+#state.wait { gap: 0.3em; font-size: calc((24px) * var(--text-scale, 1)); }
 #state.wait strong { color: #ffd58a; font-size: 1.24em; min-width: 1ch; }
 #state .go { color: var(--gold); }
 #state .dim { width: 18px; height: 18px; opacity: 0.6; }
-#state .ring { display: grid; place-items: center; width: var(--sign); height: var(--sign); border-radius: 50%; background: conic-gradient(var(--ui-lamp) var(--full), #ffffff26 0); font: 400 25px / 1 var(--ui-cut); }
+#state .ring { display: grid; place-items: center; width: var(--sign); height: var(--sign); border-radius: 50%; background: conic-gradient(var(--ui-lamp) var(--full), #ffffff26 0); font: 400 calc(25px * var(--text-scale, 1)) / 1 var(--ui-cut); }
 #state .ring.red { background: conic-gradient(var(--danger) var(--full), #ffffff26 0); }
 .ring > span { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--ui-disc); }
 #hud #state .ring :is(svg, img, .sheeted) { width: 38px; height: 38px; }
@@ -126,7 +126,7 @@ body:not(.fingers) .mapped #corner { z-index: 1; }
 /* What the red moon changes: one sign after the other, each with its few words under it. */
 #state.moon { align-items: flex-start; gap: 8px; }
 :is(#state.moon, #omens) ul { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
-:is(#state.moon, #omens) li { display: grid; justify-items: center; gap: 4px; width: 5.4em; font: 400 21px / 1.05 var(--ui-cut); text-align: center; text-wrap: balance; }
+:is(#state.moon, #omens) li { display: grid; justify-items: center; gap: 4px; width: 5.4em; font: 400 calc(21px * var(--text-scale, 1)) / 1.05 var(--ui-cut); text-align: center; text-wrap: balance; }
 :is(#state.moon, #omens) li > i { display: flex; height: 56px; align-items: center; }
 #hud :is(#state.moon, #omens) li > i > * { width: auto; height: 48px; }
 :is(#state.moon, #omens) li > i > * + * { margin-left: -14px; }
@@ -147,7 +147,7 @@ body:not(.fingers) .mapped #corner { z-index: 1; }
 #state .back { position: relative; width: 60px; height: 60px; }
 #hud #state .back i { display: block; width: 60px; height: 60px; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--ui-edge); filter: grayscale(0.7); }
 #state .back b { position: absolute; right: -12px; bottom: -8px; width: 32px; height: 32px; }
-#news { display: flex; align-items: center; gap: 11px; font: 400 23px / 1.1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
+#news { display: flex; align-items: center; gap: 11px; font: 400 calc(23px * var(--text-scale, 1)) / 1.1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
 #hud #news :is(svg, img, .person, .sheeted) { width: 38px; height: 38px; flex: none; }
 #hud #news .person { box-shadow: 0 0 0 2.5px var(--ui-edge); }
 #tip { display: flex; align-items: center; gap: 10px; }
@@ -159,19 +159,19 @@ body:not(.fingers) .mapped #corner { z-index: 1; }
 #tip.aside > i > :first-child { animation: turned 0.12s 0.55s ease-in both; }
 #tip.aside > i > :last-child { animation: turned 0.16s 0.67s ease-out reverse both; }
 @keyframes turned { to { transform: scaleX(0); } }
-#tip p { position: relative; padding: 11px 26px 15px 32px; border: 0 solid transparent; border-image: url(./ui/tag.webp) 0 70 0 80 fill / 0 26px 0 30px; color: var(--ui-ink); font-size: 20px; line-height: 1.25; text-shadow: none; text-wrap: balance; }
+#tip p { position: relative; padding: 11px 26px 15px 32px; border: 0 solid transparent; border-image: url(./ui/tag.webp) 0 70 0 80 fill / 0 26px 0 30px; color: var(--ui-ink); font-size: calc((20px) * var(--text-scale, 1)); line-height: 1.25; text-shadow: none; text-wrap: balance; }
 #tip p::before { content: ''; position: absolute; left: -8px; top: 50%; margin-top: -12px; border: 9px solid transparent; border-right: 14px solid #b9a686; border-left: 0; }
 #tip p b { white-space: nowrap; }
 #hud #tip p b :is(svg, img) { display: inline-block; width: 1.7em; height: 1.7em; margin: -0.5em 0.2em -0.5em 0; vertical-align: middle; }
 #tip[data-by=note] p { font-style: italic; transform: rotate(-1deg); }
 #tip[data-by=note] p::before { display: none; }
-#tip.yell p { font: 400 27px / 1.1 var(--ui-cut); color: #a32a22; }
+#tip.yell p { font: 400 calc(27px * var(--text-scale, 1)) / 1.1 var(--ui-cut); color: #a32a22; }
 
 /* Bottom */
 #foot { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; justify-items: center; gap: 14px; }
 #prompt, #hint { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 /* #prompt is hidden: src/render/interact.ts hangs it on the thing itself, and the thumb button and screen readers read it here. */
-#hud kbd:not(#signs kbd) { display: grid; place-items: center; min-width: 52px; height: 54px; padding: 0 13px 6px; border: 0 solid transparent; border-image: url(./ui/key.svg) 22 20 25 20 fill / 22px 20px 25px 20px; font: 400 25px / 1 var(--ui-cut); color: var(--ui-ink); text-shadow: none; }
+#hud kbd:not(#signs kbd) { display: grid; place-items: center; min-width: 52px; height: 54px; padding: 0 13px 6px; border: 0 solid transparent; border-image: url(./ui/key.svg) 22 20 25 20 fill / 22px 20px 25px 20px; font: 400 calc(25px * var(--text-scale, 1)) / 1 var(--ui-cut); color: var(--ui-ink); text-shadow: none; }
 /* Align on the bottom row of keys even when W is present. The painted face sits 3px above centre. */
 #hint { align-items: flex-end; gap: 10px; }
 #hint > b { display: flex; align-items: center; height: 54px; padding-bottom: 6px; }
@@ -203,7 +203,7 @@ body:not(.fingers) .mapped #corner { z-index: 1; }
 #bag :is(img, svg, .sheeted) { width: var(--sign-mark); height: var(--sign-mark); filter: drop-shadow(0 0 1px var(--ui-edge)) drop-shadow(0 0 1px var(--ui-edge)) drop-shadow(0 3px 4px #0009); }
 #bag img + img, #bag .sheeted + .sheeted { margin-left: -14px; }
 /* What it is thrown with, until you know. */
-#hud #status #bag kbd { align-self: flex-end; min-width: 32px; height: 33px; margin: 0 6px -4px -12px; padding: 0 6px 4px; font-size: 17px; border-image-width: 14px 13px 16px 13px; z-index: 1; }
+#hud #status #bag kbd { align-self: flex-end; min-width: 32px; height: 33px; margin: 0 6px -4px -12px; padding: 0 6px 4px; font-size: calc((17px) * var(--text-scale, 1)); border-image-width: 14px 13px 16px 13px; z-index: 1; }
 #bag svg + .sheeted { margin-left: -4px; }
 /* The one pocket. */
 #pocket { position: relative; }
@@ -215,7 +215,7 @@ body:not(.fingers) .mapped #corner { z-index: 1; }
 #hud #status #pocket.on:has(b) kbd { display: none; }
 #pocket > :is(img, svg) { width: var(--sign-mark); height: var(--sign-mark); filter: drop-shadow(0 0 1px var(--ui-edge)) drop-shadow(0 0 1px var(--ui-edge)) drop-shadow(0 3px 4px #0009); }
 #pocket.on > :is(img, svg) { filter: drop-shadow(0 0 1px var(--ui-edge)) drop-shadow(0 0 5px var(--ui-lamp)); }
-#hud #status #pocket kbd { position: absolute; left: 60%; top: 52%; min-width: 32px; height: 33px; margin: 0; padding: 0 6px 4px; font-size: 17px; border-image-width: 14px 13px 16px 13px; }
+#hud #status #pocket kbd { position: absolute; left: 60%; top: 52%; min-width: 32px; height: 33px; margin: 0; padding: 0 6px 4px; font-size: calc((17px) * var(--text-scale, 1)); border-image-width: 14px 13px 16px 13px; }
 #trick { position: relative; transition: opacity 0.6s; }
 #trick.lit { opacity: 1; }
 /* Comes last: a sign that hangs on something hides it, lit or not. */
@@ -230,7 +230,7 @@ body:not(.fingers) .mapped #corner { z-index: 1; }
 #hearts.dead .scare b > svg:last-child:not(:only-child) { position: absolute; right: -4px; bottom: -3px; width: 20px; height: 20px; padding: 2px; background: #397549; border-radius: 50%; }
 #hearts.dead .scare.ready { background: #397549; box-shadow: 0 0 0 2px #bef19b; }
 #hearts.dead .scare.alone b > svg:last-child { background: #bf443a; }
-#hearts.dead .scare kbd { min-width: 32px; height: 32px; font-size: 17px; }
+#hearts.dead .scare kbd { min-width: 32px; height: 32px; font-size: calc((17px) * var(--text-scale, 1)); }
 #hud #hearts .shield, #hud #marks .mark.shield > div { background: radial-gradient(closest-side, #182f39 80%, #0000 81%), conic-gradient(#84eafa var(--left), #17110f 0); border-radius: 50%; padding: 6px; }
 #hud #hearts .shield { align-self: center; width: 44px; height: 44px; }
 .fingers #hud #hearts.dead { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); }
@@ -246,7 +246,7 @@ body:not(.fingers) #hearts.dead img:not([src*=none]) { padding: 4px; }
 /* Iron on a dark night. */
 #trick span img { filter: brightness(1.6) drop-shadow(0 0 1px #000); }
 #trick span { width: 52px; height: 52px; padding: 4px; border-radius: 50%; background: var(--ui-disc); }
-#hud #trick kbd { position: absolute; left: calc(var(--sign) - 14px); top: -12px; min-width: var(--sign-key); height: 31px; padding: 0 6px 4px; font-size: 17px; border-image-width: 13px 12px 15px 12px; }
+#hud #trick kbd { position: absolute; left: calc(var(--sign) - 14px); top: -12px; min-width: var(--sign-key); height: 31px; padding: 0 6px 4px; font-size: calc((17px) * var(--text-scale, 1)); border-image-width: 13px 12px 15px 12px; }
 [data-role=traitor] #trick > div { background: conic-gradient(var(--violet) var(--full), #ffffff26 0); }
 #breath { grid-column: 1 / -1; display: flex; align-items: center; height: 10px; }
 /* Why you go no faster. It hangs at the end of the bar and takes no room. */
@@ -273,9 +273,9 @@ body:not(.fingers) #hearts.dead img:not([src*=none]) { padding: 4px; }
 #hud #marks .mark.boat.timed > div { padding: 4px; background: radial-gradient(closest-side, #4a2d20 74%, #17110f 75% 79%, #0000 80% 91%, #17110f 92%), conic-gradient(#eda63a var(--left, 100%), #2b1719 0); }
 #hud #marks .mark.boat.soon > div { background: radial-gradient(closest-side, #4a2d20 74%, #17110f 75% 79%, #0000 80% 91%, #17110f 92%), conic-gradient(var(--danger) var(--left, 100%), #2b1719 0); }
 #marks .mark.boat.soon > small { color: var(--danger); }
-#marks .mark.boat .n { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--ui-disc); color: #fff; font: 400 23px / 1 var(--ui-cut); }
+#marks .mark.boat .n { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--ui-disc); color: #fff; font: 400 calc(23px * var(--text-scale, 1)) / 1 var(--ui-cut); }
 .helping :is(#goal, #redmoon) { display: none; }
-#marks .mark > small { position: absolute; top: 26px; left: -50px; width: 100px; text-align: center; font: 400 19px / 1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
+#marks .mark > small { position: absolute; top: 26px; left: -50px; width: 100px; text-align: center; font: 400 calc(19px * var(--text-scale, 1)) / 1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
 /* The arrow points down: the distance moves out of its way. */
 #marks .mark.edge.low > small { top: -45px; }
 #marks .mark > i { position: absolute; left: -41px; top: -41px; width: 82px; height: 82px; color: var(--ui-lamp); display: none; }
@@ -317,7 +317,7 @@ body:not(.fingers) #hearts.dead img:not([src*=none]) { padding: 4px; }
 .fingers .slot { width: 46px; height: 46px; }
 .fingers .slot > b { width: 18px; height: 18px; padding: 3px; }
 .fingers .slot > b.who { width: 24px; height: 24px; }
-.fingers .slot > b.unknown { font-size: 18px; }
+.fingers .slot > b.unknown { font-size: calc((18px) * var(--text-scale, 1)); }
 .fingers .face { width: 34px; height: 34px; padding: 2px; }
 .fingers .face > b { width: 17px; height: 17px; padding: 3px; }
 .fingers [data-role=killer] .face { width: 36px; height: 36px; }
@@ -336,28 +336,28 @@ body:not(.fingers) #hearts.dead img:not([src*=none]) { padding: 4px; }
 .fingers #goal.many .slot { width: 38px; height: 38px; }
 /* Under the light and pause buttons. */
 .fingers #top { top: calc(max(10px, env(safe-area-inset-top)) + 178px); max-width: 88vw; gap: 7px; }
-.fingers #news { font-size: 18px; }
+.fingers #news { font-size: calc((18px) * var(--text-scale, 1)); }
 .fingers #hud #news :is(svg, img, .person, .sheeted) { width: 28px; height: 28px; }
 .fingers #tip { gap: 9px; }
 .fingers #tip > i { width: 54px; height: 54px; }
-.fingers #tip p { font-size: 16px; padding: 9px 20px 13px 24px; border-image-width: 0 20px 0 23px; }
-.fingers #tip.yell p { font-size: 21px; }
-.fingers #state { font-size: 24px; gap: 9px; }
+.fingers #tip p { font-size: calc((16px) * var(--text-scale, 1)); padding: 9px 20px 13px 24px; border-image-width: 0 20px 0 23px; }
+.fingers #tip.yell p { font-size: calc((21px) * var(--text-scale, 1)); }
+.fingers #state { font-size: calc((24px) * var(--text-scale, 1)); gap: 9px; }
 .fingers #state > :is(svg, img, .mug) { width: 34px; height: 34px; }
-.fingers #state strong { font-size: 31px; }
+.fingers #state strong { font-size: calc((31px) * var(--text-scale, 1)); }
 .fingers #state.moon, .fingers #state.moon ul, .fingers #omens ul { gap: 6px; }
-.fingers :is(#state.moon, #omens) li { font-size: 16px; }
+.fingers :is(#state.moon, #omens) li { font-size: calc((16px) * var(--text-scale, 1)); }
 .fingers :is(#state.moon, #omens) li > i { height: 36px; }
 .fingers #hud :is(#state.moon, #omens) li > i > *, .fingers #hud #omens > svg { height: 34px; }
 .fingers #hud #omens > svg { width: 34px; }
 .fingers #hud #state .seats i { width: 28px; height: 28px; }
 .fingers #state .seats { gap: 6px; }
-.fingers #state .ring { width: 48px; height: 48px; font-size: 20px; }
+.fingers #state .ring { width: 48px; height: 48px; font-size: calc((20px) * var(--text-scale, 1)); }
 .fingers .ring > span { width: 38px; height: 38px; }
 .fingers #hud #state .ring :is(svg, img, .sheeted) { width: 27px; height: 27px; }
 .nudge #map { filter: drop-shadow(0 0 6px var(--gold)) drop-shadow(0 0 2px var(--gold)); }
 .fingers #marks .mark > div { width: 38px; height: 38px; left: -19px; top: -19px; }
-.fingers #marks .mark > small { top: 23px; font-size: 17px; }
+.fingers #marks .mark > small { top: 23px; font-size: calc((17px) * var(--text-scale, 1)); }
 .fingers #marks .mark.edge.low > small { top: -42px; }
 .fingers #marks .mark > i { left: -37px; top: -37px; width: 74px; height: 74px; }
 .fingers #marks .mark > i svg { width: 16px; height: 16px; }
@@ -365,18 +365,18 @@ body:not(.fingers) #hearts.dead img:not([src*=none]) { padding: 4px; }
   /* Between the parts and the two buttons by the map. */
   .fingers #top { top: 10px; left: calc(var(--edge) + 160px); right: calc(var(--right) + 166px); width: auto; max-width: none; transform: none; }
   .fingers #tip > i { width: 46px; height: 46px; }
-  .fingers #tip p { font-size: 15px; padding: 7px 17px 10px 20px; }
+  .fingers #tip p { font-size: calc((15px) * var(--text-scale, 1)); padding: 7px 17px 10px 20px; }
 }
 /* The totem and the last part need a gap even with a short screen. */
 @media (orientation: landscape) and (max-height: 520px) {
   .fingers #hud #top { left: calc(var(--edge) + 172px); right: calc(var(--right) + 224px); top: max(12px, env(safe-area-inset-top)); width: auto; max-width: none; transform: none; }
   .fingers #hud[data-role=killer] #top { left: calc(var(--edge) + 150px); right: calc(var(--right) + 150px); }
-  .fingers #hud #state.wait { font-size: 20px; }
-  .fingers #hud #prowl > .hush { font-size: clamp(15px, 3.2vw, 20px); text-shadow: var(--ui-cutout); }
+  .fingers #hud #state.wait { font-size: calc((20px) * var(--text-scale, 1)); }
+  .fingers #hud #prowl > .hush { font-size: calc((clamp(15px, 3.2vw, 20px)) * var(--text-scale, 1)); text-shadow: var(--ui-cutout); }
 }
 @media (orientation: landscape) and (max-width: 680px) {
   .fingers #hud #tip > i { display: none; }
-  .fingers #hud #tip p { padding: 6px 15px 9px 18px; font-size: 14px; text-align: center; }
+  .fingers #hud #tip p { padding: 6px 15px 9px 18px; font-size: calc((14px) * var(--text-scale, 1)); text-align: center; }
   .fingers #hud #tip p::before { display: none; }
 }
 @media (orientation: portrait) and (max-width: 500px) {
@@ -394,7 +394,7 @@ body:not(.fingers) #hearts.dead img:not([src*=none]) { padding: 4px; }
     /* Between the parts and the map. */
   body:not(.fingers) #top { left: calc(var(--edge) + 224px); right: calc(var(--right) + 180px); width: auto; max-width: none; transform: none; }
   body:not(.fingers) #tip > i { width: 62px; height: 62px; }
-  body:not(.fingers) #tip p { font-size: 18px; }
+  body:not(.fingers) #tip p { font-size: calc((18px) * var(--text-scale, 1)); }
 }
 @media (min-width: 701px) and (max-width: 1120px) {
   body:not(.fingers) #hud[data-role=killer] #top { left: calc(var(--edge) + 180px); }
@@ -431,11 +431,11 @@ body:not(.fingers) #hearts.dead img:not([src*=none]) { padding: 4px; }
   @keyframes throb { 50% { transform: scale(1.1); } }
   .slot.fitted > b, .slot.carried > b { animation: pop 0.3s cubic-bezier(0.2, 1.8, 0.5, 1); }}
 
-#pocket > span { position: absolute; left: 0; bottom: calc(100% + 6px); white-space: nowrap; font: 400 20px/1 var(--ui-hand); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
-#hud #thumbs .pocket .word { width: 6em; white-space: normal; text-align: center; font-size: 15px; bottom: -1.5em; }
-#state.sail .yet { display: flex; align-items: center; font: 400 23px/1 var(--ui-hand); gap: 3px; }
+#pocket > span { position: absolute; left: 0; bottom: calc(100% + 6px); white-space: nowrap; font: 400 calc(20px * var(--text-scale, 1))/1 var(--ui-hand); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
+#hud #thumbs .pocket .word { width: 6em; white-space: normal; text-align: center; font-size: calc((15px) * var(--text-scale, 1)); bottom: -1.5em; }
+#state.sail .yet { display: flex; align-items: center; font: 400 calc(23px * var(--text-scale, 1))/1 var(--ui-hand); gap: 3px; }
 #state.sail .yet svg { width: 15px; height: 23px; }
-#state.sail .ring { flex: none; font-size: 22px; }
+#state.sail .ring { flex: none; font-size: calc((22px) * var(--text-scale, 1)); }
 .fingers #state.sail { gap: 7px; }
 .fingers #state.sail > svg { width: 38px; height: 38px; }
-.fingers #state.sail .ring { font-size: 17px; }
+.fingers #state.sail .ring { font-size: calc((17px) * var(--text-scale, 1)); }
