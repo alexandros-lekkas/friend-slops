@@ -169,7 +169,7 @@ buttons: [
 
 `ready` dims it while it is false or below 1, and a number fills a ring. A press still goes to the rules, which decide. Do not place or write on these buttons in a stylesheet of your own, and leave keys out of `prompt`.
 
-Names of friends hang clear of the prompt and of each other by themselves.
+Names of friends keep off the prompt, the buttons, each other and your own body by themselves, and stay whole at the edge. They also keep off what your game adds to `document.body` in `scene`, such as a score. On an upright phone the emote button is on the right, 118 to 164 px from the top.
 
 ### Ground that is not level
 
