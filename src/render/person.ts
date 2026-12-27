@@ -629,8 +629,8 @@ export class Person {
     else if (on) {
       off.yaw = p.yaw;
       off.held = true;
-      off.ahead += clamp(this.toward(p) - off.ahead, -3 * dt, (p.pose === Pose.hang ? 8 : 3) * dt);
-      off.down += clamp(grasp.down - off.down, -3 * dt, (p.pose === Pose.hang ? 8 : 3) * dt);
+      off.ahead += clamp(this.toward(p) - off.ahead, -3 * dt, (p.pose === Pose.hang ? 10 : 3) * dt);
+      off.down += clamp(grasp.down - off.down, -3 * dt, (p.pose === Pose.hang ? 10 : 3) * dt);
     } else if (soon) {
       // On the way there already, or they would be beside the stone when the hands close.
       const { at, in: left } = grasp.then, k = dt / (left + dt);
