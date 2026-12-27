@@ -1,155 +1,214 @@
-import { BufferGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Points, PointsMaterial, RingGeometry } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
 import type { Anchors } from '../game';
-import { ball, box, shape, solid, surface, tube } from '../../render/kit';
-import { WOOD_X, WOOD_Z } from '../../render/patterns';
+import { ball, shape, smooth, solid, tube } from '../../render/kit';
+import { SMOOTH } from '../../render/patterns';
 import { day, type LitScene, type Mood } from '../../render/light';
 import { bear } from './bear';
-import { HOME, POTS, type HoneyWorld } from './rules';
+import { cave, ground, jar, lantern } from './cave';
+import './honey.css';
+import { BIG, BIG_WORTH, carried, caught, ROUND, type HoneyWorld } from './rules';
 
 export const winter: Mood = {
-  ...day, sun: ['#e3edff', 1.9], sky: ['#b8cee0', '#665241', 0.85],
-  direction: [-0.65, 0.8, 0.55], fog: ['#879db1', 0.022], zenith: '#7c99b6',
-  exposure: 1.12, lamps: [13, 2, 3], bloom: 0.12,
+  ...day, sun: ['#a9c4f5', 1.15], sky: ['#8fa9dc', '#8a5230', 0.62],
+  direction: [-0.55, 0.75, 0.75], fog: ['#7f95c2', 0.018], zenith: '#46629c', air: 0.004,
+  exposure: 1.22, lamps: [15, 1.7, 4], bloom: 0.35, glow: 1, saturation: 1.1,
 };
-const snow = '#d5e2e7', stone = '#65717a';
-const lump = (x: number, y: number, z: number, sx: number, sy: number, sz: number, color = stone, seed = 0) =>
-  shape(new IcosahedronGeometry(1, 1), color, 0.32, { at: [x, y, z], size: [sx, sy, sz], turn: [seed * 0.7, seed, seed * 0.13] });
-const ell = (x: number, y: number, z: number, sx: number, sy: number, sz: number, color: string) =>
-  shape(ball(1, 14), color, undefined, { at: [x, y, z], size: [sx, sy, sz] });
+const { sin, cos, PI, max, min, exp } = Math;
+const BEAR = -7.6;
+/** The world the pictures are drawn from, for `pose`. */
+let now: HoneyWorld | undefined;
 
-function jar(scale = 1) {
-  const g = new Group();
-  g.add(solid([
-    shape(tube(0.42, 0.31, 0.65, 14), '#aa632a', undefined, { at: [0, 0.34, 0] }),
-    shape(tube(0.46, 0.46, 0.11, 14), '#d19a55', undefined, { at: [0, 0.64, 0] }),
-    shape(tube(0.39, 0.39, 0.025, 20), '#e6b042', undefined, { at: [0, 0.705, 0] }),
-    ell(0.23, 0.52, 0.31, 0.08, 0.2, 0.055, '#e7b23d'),
-    shape(box(0.22, 0.23, 0.025), '#ecce8b', undefined, { at: [0, 0.35, 0.37] }),
-  ], surface));
-  g.scale.setScalar(scale); return g;
+/** Head first in the snow, their legs go on running. */
+export function legs(id: number, runner: object): void {
+  if (now?.clock && caught(now, id)) Object.assign(runner, { speed: 5.4, grounded: true });
 }
 
-export function scene(scene: LitScene) {
-  const ground: BufferGeometry[] = [shape(box(100, 0.5, 100), snow, undefined, { at: [0, -0.31, 0] }),
-    shape(box(12.8, 0.08, 14), '#766b5b', undefined, { at: [0, -0.045, -3] })];
-  // Ragged snow fingers reach into the cave. Worn trails join the two honey shelves.
-  for (let i = 0; i < 20; i++) ground.push(ell((i - 9.5) * 0.64, -0.08, 2.3 + Math.sin(i * 4) * 0.6, 0.62, 0.12, 1.2 + i % 3 * 0.2, snow));
-  for (let i = 0; i < 60; i++) {
-    const x = Math.sin(i * 2.39) * (2 + i % 5), z = Math.cos(i * 1.71) * 6 - 1;
-    ground.push(ell(x, -0.01, z, 0.12 + i % 4 * 0.04, 0.025, 0.2, i % 2 ? '#8a7e68' : '#5c564d'));
+/** Both arms round whatever they took. A shove is both hands out. */
+export function hands(w: HoneyWorld, id: number, time: number, { arms }: { arms: (side: number, lift: number, spread: number, bend: number) => void }): void {
+  const bag = w.state.pockets[id], shoved = w.clock - bag.shoved, held = w.clock - bag.flight;
+  for (const side of [0, 1]) {
+    const sign = side ? 1 : -1;
+    if (caught(w, id)) arms(side, -2.2 + sin(time * 19 + side * 2) * 0.7, sign * (0.7 + sin(time * 13) * 0.3), held < 0.3 ? -0.2 : -0.5);
+    else if (shoved < 0.32) arms(side, -1.55 + max(0, shoved - 0.14) * 4, sign * 0.06, -0.08);
+    else if (w.clock < bag.bump + 0.12) arms(side, -2 + sin(time * 26 + side * 3) * 0.6, sign * 1, -0.3);
+    else if (bag.honey || bag.big) arms(side, bag.big ? -0.95 : -0.8, sign * (bag.big ? 0.42 : 0.12), bag.big ? -0.5 : -0.95);
   }
-  // A line of branches marks where a stolen jar becomes safe.
-  for (let i = 0; i < 9; i++) ground.push(shape(tube(0.055, 0.075, 1.1, 7), '#705540', WOOD_X, { at: [(i - 4) * 1.25, 0.05, HOME], turn: [0, 0, Math.PI / 2] }));
-  scene.add(solid(ground, surface));
-  const cliffs: BufferGeometry[] = [];
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 11; i++) {
-      const x = side * (7.3 + Math.sin(i * 1.7) * 0.5), z = 3 - i * 1.45, h = 2.5 + (i % 3) * 0.7;
-      cliffs.push(lump(x, h * 0.48, z, 1.6, h, 1.5, i % 2 ? '#69747b' : '#77818a', i));
-      cliffs.push(lump(x, h * 1.33, z, 1.5, 0.45, 1.4, snow, i));
-      if (i < 4) cliffs.push(lump(side * 6.9, 0.2, z + 0.1, 1.2, 0.4, 1.5, snow, i));
-    }
-  }
-  for (let i = 0; i < 11; i++) {
-    const x = (i - 5) * 1.45;
-    cliffs.push(lump(x, 2.6, -10, 1.7, 3.2, 1.5, '#57616a', i + 5));
-    cliffs.push(lump(x, 5.3, -9, 1.8, 1, 2.2, '#68737d', i + 2));
-    if (i % 2) cliffs.push(shape(tube(0.22, 0.015, 1.2, 6), '#c0d6df', undefined, { at: [x, 4.7, -7.6] }));
-  }
-  // A deep overhang makes the honey end a den, with the entrance open to winter.
-  for (let i = 0; i < 8; i++) {
-    const x = (i - 3.5) * 1.65;
-    cliffs.push(lump(x, 6.15 + Math.sin(i * 2) * 0.2, -5.7, 2, 1.2, 3.6, '#4c5963', i + 17));
-    cliffs.push(lump(x, 7.05, -4.5, 2, 0.45, 3.1, snow, i + 17));
-    if (i % 2 === 0) cliffs.push(shape(tube(0.2, 0.015, 0.85, 6), '#c0d6df', undefined, { at: [x, 4.8, -2.9] }));
-  }
-  scene.add(solid(cliffs, surface));
-  const forest: BufferGeometry[] = [];
-  for (let i = 0; i < 24; i++) {
-    const side = i % 2 ? 1 : -1, x = side * (9 + i % 5 * 3), z = 6 + Math.floor(i / 2) * 2.5, h = 5 + i % 4;
-    forest.push(shape(tube(0.12, 0.28, h, 9), '#635744', WOOD_Z, { at: [x, h / 2, z] }));
-    for (let j = 0; j < 5; j++) {
-      const y = h * (0.32 + j * 0.14), r = (1 - j / 6) * 2;
-      forest.push(shape(tube(0.04, r, 2.1, 9), '#425c60', undefined, { at: [x, y, z], turn: [0, i + j, 0] }));
-      forest.push(shape(tube(0.04, r * 0.88, 1.5, 9), '#c5d7df', undefined, { at: [x, y + 0.35, z], turn: [0, i + j, 0] }));
-    }
-    forest.push(lump(x, 0.1, z, 2.3, 0.5, 2, snow, i));
-  }
-  scene.add(solid(forest, surface));
-  const nest: BufferGeometry[] = [];
-  for (let i = 0; i < 85; i++) {
-    const a = i * 2.39996, r = 1 + (i % 13) / 13 * 2.2;
-    nest.push(shape(tube(0.025, 0.04, 0.9, 5), i % 2 ? '#9a8259' : '#b39b6d', WOOD_X, { at: [Math.sin(a) * r, 0.04 + i % 3 * 0.025, -7.2 + Math.cos(a) * r * 0.6], turn: [Math.PI / 2, 0, a] }));
-  }
-  scene.add(solid(nest, surface));
-  const sleeper = bear(); sleeper.root.position.set(0, 0, -7.1); scene.add(sleeper.root);
-  for (const x of POTS) {
-    const shelf = solid([lump(x, 0.14, -5, 1.2, 0.3, 0.9, '#62605a', x), ell(x, 0.015, -4.45, 1.05, 0.025, 0.85, '#c49546')], surface); scene.add(shelf);
-    for (let i = 0; i < 3; i++) { const pot = jar(1 + i * 0.1); pot.position.set(x + (i - 1) * 0.65, 0.35, -5.1 - (i % 2) * 0.35); scene.add(pot); }
-  }
-  // The empty sled is the bank: its warm timber is visible against the snow.
-  const sled = solid([
-    ...[-1, 1].map(s => shape(box(0.1, 0.16, 2), '#5b4535', WOOD_Z, { at: [s * 0.64 - 4.6, 0.12, 6.2] })),
-    ...Array.from({ length: 6 }, (_, i) => shape(box(1.5, 0.12, 0.22), '#a88356', WOOD_X, { at: [-4.6, 0.3, 5.5 + i * 0.27] })),
-  ], surface); scene.add(sled);
-  const homeJars = Array.from({ length: 9 }, (_, i) => { const p = jar(0.6); p.position.set(-5.08 + i % 3 * 0.47, 0.36, 5.7 + Math.floor(i / 3) * 0.45); scene.add(p); return p; });
-  // Frost, loose pebbles and fallen timber break the edge into human-sized detail.
-  const detail: BufferGeometry[] = [];
-  for (let i = 0; i < 90; i++) {
-    const side = i % 2 ? 1 : -1, x = side * (5.9 + (i % 7) * 0.16), z = (i % 27) * 0.5 - 6;
-    detail.push(lump(x, 0.07, z, 0.12 + i % 3 * 0.07, 0.12, 0.2, i % 4 ? '#7c8790' : snow, i));
-    if (i % 4 === 0) detail.push(shape(tube(0.01, 0.025, 0.5, 5), '#968b76', undefined, { at: [x, 0.23, z], turn: [0.3, i, 0.3] }));
-  }
-  scene.add(solid(detail, surface));
-  scene.lights.forEach((light, i) => {
-    light.color.set('#ffcc7b'); light.intensity = i < 2 ? 18 : 24;
-    light.position.set(i < 2 ? POTS[i] : -0.8, i < 2 ? 2.4 : 3.8, i < 2 ? -4 : -3.7);
+}
+
+const UP = new Vector3(0, 1, 0), SPOT = new Vector3(), SIZE = new Vector3(), TURN = new Quaternion(), M = new Matrix4();
+
+/** Clods of snow and drops of honey, all in one draw. */
+function clods(scene: LitScene) {
+  const many = 90, mesh = new InstancedMesh(ball(1, 7), new MeshStandardMaterial({ roughness: 0.7 }), many);
+  const bits = Array.from({ length: many }, () => ({ x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, r: 0, life: 0 }));
+  mesh.frustumCulled = false; mesh.castShadow = true;
+  const white = new Color('#e8f1f8');
+  for (let i = 0; i < many; i++) mesh.setColorAt(i, white);
+  scene.add(mesh);
+  let next = 0;
+  return {
+    burst(x: number, y: number, z: number, count: number, color: string, force: number, r = 0.09) {
+      const paint = new Color(color);
+      for (let i = 0; i < count; i++) {
+        const a = i * 2.4, k = 0.4 + (i * 0.618) % 1 * 0.8, id = next = (next + 1) % many;
+        Object.assign(bits[id], { x, y, z, vx: sin(a) * force * k * 0.55, vy: force * (0.5 + (i * 0.37) % 1 * 0.7), vz: cos(a) * force * k * 0.55, r: r * (0.5 + k), life: 1 });
+        mesh.setColorAt(id, paint);
+      }
+      mesh.instanceColor!.needsUpdate = true;
+    },
+    frame(dt: number) {
+      bits.forEach((b, i) => {
+        if (b.life > 0) {
+          b.vy -= 13 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+          if (b.y < 0.03) { b.y = 0.03; b.vx = b.vz = b.vy = 0; b.life -= dt * 0.9; }
+        }
+        mesh.setMatrixAt(i, M.compose(SPOT.set(b.x, b.y, b.z), TURN.identity(), SIZE.setScalar(b.life > 0 ? b.r * min(1, b.life * 2) : 0)));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+function bee() {
+  const g = new Group(), wings = new Group();
+  g.add(solid([
+    shape(ball(1, 12), '#f0ae2e', SMOOTH, { size: [0.075, 0.07, 0.1] }), shape(tube(0.074, 0.074, 0.03, 12), '#2c1c17', SMOOTH, { at: [0, 0, 0.012], turn: [PI / 2, 0, 0] }),
+    shape(tube(0.055, 0.055, 0.025, 12), '#2c1c17', SMOOTH, { at: [0, 0, -0.06], turn: [PI / 2, 0, 0] }), shape(ball(1, 10), '#2c1c17', SMOOTH, { at: [0, 0.01, 0.1], size: [0.05, 0.05, 0.045] }),
+  ], smooth), wings);
+  wings.add(solid([-1, 1].map((s) => shape(ball(1, 8), '#f5efe0', SMOOTH, { at: [s * 0.09, 0.07, 0], size: [0.085, 0.008, 0.045] })), smooth));
+  return Object.assign(g, { wings });
+}
+
+const JAR = '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M6 3h12v4H6z" fill="#f5d9a0"/><path d="M5 8h14l2 5v11q0 3-3 3H6q-3 0-3-3V13z" fill="currentColor"/><path d="M8 13h8v8H8z" fill="#ffe6a8"/></svg>';
+
+export function scene(scene: LitScene, signal: AbortSignal) {
+  const hud = document.createElement('div'), shade = document.createElement('div');
+  hud.className = 'honey-hud'; shade.className = 'honey-shade';
+  hud.innerHTML = `<div class="honey-bag">${JAR.repeat(3)}</div><div class="honey-bank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z" fill="#f6e8cf"/></svg><b>0</b></div><time></time>`;
+  hud.hidden = shade.hidden = true;
+  document.body.append(shade, hud);
+  signal.addEventListener('abort', () => { hud.remove(); shade.remove(); now = undefined; }, { once: true });
+  const held = [...hud.querySelectorAll('.honey-bag svg')], bank = hud.querySelector('b')!, time = hud.querySelector('time')!;
+
+  scene.add(ground());
+  // In parts, so that no wall counts as a loose thing.
+  scene.add(cave());
+  const post = lantern(); post.position.set(-5.6, 0, 5); scene.add(post);
+  const sleeper = bear(); sleeper.root.position.z = BEAR; scene.add(sleeper.root);
+  const prize = jar(true); scene.add(prize);
+  const stores = Array.from({ length: 24 }, (_, i) => {
+    const p = jar(), layer = i < 12 ? 0 : i < 20 ? 1 : 2, at = i - [0, 12, 20][layer], wide = [4, 4, 2][layer];
+    p.position.set(-5.05 + (at % wide) * 0.37 + layer * 0.06 + (layer > 1 ? 0.3 : 0), 0.31 + layer * 0.4, 5.75 + Math.floor(at / wide) * 0.42 + layer * 0.12);
+    p.scale.setScalar(0.66); scene.add(p);
+    return p;
   });
-  const ring = new Mesh(new RingGeometry(2.43, 2.5, 64), new MeshBasicMaterial({ color: '#e7be65', transparent: true, opacity: 0.75, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; scene.add(ring);
-  const pebble = solid([lump(0, 0, 0, 0.1, 0.08, 0.12, '#333d47')], surface); scene.add(pebble);
-  const breaths = Array.from({ length: 3 }, () => {
-    const p = new Mesh(ball(1, 12), new MeshBasicMaterial({ color: '#d5e3e5', transparent: true, opacity: 0, depthWrite: false })); scene.add(p); return p;
-  });
-  const flakes = new Float32Array(100 * 3);
-  for (let i = 0; i < 100; i++) { flakes[i * 3] = Math.sin(i * 9.7) * 15; flakes[i * 3 + 1] = (i * 1.37) % 9; flakes[i * 3 + 2] = 3.5 + (i * 1.93) % 22; }
-  const flakeGeo = new BufferGeometry(); flakeGeo.setAttribute('position', new Float32BufferAttribute(flakes, 3));
-  const snowfall = new Points(flakeGeo, new PointsMaterial({ size: 0.045, color: '#e8f1f5', transparent: true, opacity: 0.7, depthWrite: false })); scene.add(snowfall);
-  const carried: Group[] = [];
+  const spare = Array.from({ length: 12 }, () => { const p = [jar(), jar(true)]; scene.add(...p); return p; });
+  const bees = Array.from({ length: 5 }, () => { const b = bee(); scene.add(b); return b; });
+  const bits = clods(scene);
+  const flakes = new Float32Array(260 * 3);
+  for (let i = 0; i < 260; i++) flakes.set([sin(i * 9.7) * 14, (i * 1.37) % 8, 3.6 + (i * 1.93) % 18], i * 3);
+  const fall = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(flakes, 3));
+  const snowfall = [0, 8].map(() => { const p = new Points(fall, new PointsMaterial({ size: 0.04, color: '#eef5fb', transparent: true, opacity: 0.75, depthWrite: false })); scene.add(p); return p; });
+  const LAMPS: [number, number, number, string, number][] = [[-3.6, 2.5, -4.6, '#ff9d3a', 26], [3.6, 2.5, -4.6, '#ff9d3a', 26], [0, 4.1, -3.2, '#ffb765', 30], [-5, 1.9, 5, '#ffb95e', 9]];
+  scene.lights.forEach((light, i) => { const [x, y, z, color] = LAMPS[i]; light.position.set(x, y, z); light.color.set(color); });
+
+  /** Three in the arms, one on top of the other, and the big one alone. */
+  const loads: { small: Group[]; big: Group; root: Group; count: number }[] = [];
+  const crown = new Group(), hat = jar(); hat.rotation.set(PI + 0.14, 0, 0.1); hat.position.y = 0.5; hat.scale.set(1.15, 0.9, 1.15); crown.add(hat);
+  const were: { stage: string; big: boolean }[] = [];
   let alert = 0;
-  return (w: HoneyWorld, dt: number, seconds: number, _me: number, people: Anchors[]) => {
-    const s = w.state, asleep = s.phase === 'sleep', target = asleep ? 0 : s.phase === 'settle' ? 0.15 : s.phase === 'stir' ? 0.65 : 1;
-    alert += (target - alert) * Math.min(1, dt * (target > alert ? 3.5 : 1.5));
-    const breath = Math.sin(seconds * 1.5);
-    sleeper.chest.scale.set(1 + breath * 0.018 * (1 - alert), 1 + breath * 0.04 * (1 - alert), 1 + breath * 0.025);
-    sleeper.chest.position.y = 1.65 + alert * 0.15;
-    sleeper.head.rotation.x = 0.2 * (1 - alert) - alert * 0.08 + breath * 0.035;
-    sleeper.head.rotation.z = -0.1 * (1 - alert);
-    sleeper.head.rotation.y = alert * (s.noise ? Math.atan2(s.noise.x, s.noise.z + 7.1) : Math.sin(seconds * 0.75) * 0.32);
-    sleeper.jaw.rotation.x = (1 - alert) * (0.09 + Math.max(0, breath) * 0.22);
-    sleeper.eyes.forEach(eye => eye.scale.y = Math.max(0.06, alert));
-    sleeper.brows.forEach((b, i) => b.rotation.z = (i ? -1 : 1) * alert * 0.18);
-    const swipe = Math.max(0, 1 - (w.clock - s.swat) / 0.75);
-    sleeper.paws.forEach((p, i) => { const active = (s.swatX < 0 ? 0 : 1) === i; p.rotation.z = (i ? 1 : -1) * (alert * 0.08 + (active ? Math.sin(swipe * Math.PI) * 1.2 : 0)); p.rotation.x = active ? -Math.sin(swipe * Math.PI) * 0.8 : 0; });
-    for (const [i, puff] of breaths.entries()) {
-      const t = ((seconds * 0.48 + i / 3) % 1); puff.position.set(-0.2 + t * 0.5, 2.6 + t * 0.45, -4.9 + t * 1.1);
-      puff.scale.setScalar(0.12 + t * 0.35); puff.material.opacity = (1 - alert) * Math.sin(t * Math.PI) * 0.16;
+  return (w: HoneyWorld, dt: number, seconds: number, me: number, people: Anchors[]) => {
+    now = w;
+    const s = w.state, playing = w.clock > 0 && w.clock < ROUND;
+    alert += ((s.phase === 'watch' ? 1 : s.phase === 'stir' ? 0.45 : 0) - alert) * (1 - exp(-dt * 6));
+    sleeper.pose(w, dt, seconds, BEAR);
+    scene.lights.forEach((light, i) => { light.intensity = LAMPS[i][4] * (1 + sin(seconds * (3 + i * 0.7) + i * 2) * 0.05 + sin(seconds * 11 + i) * 0.02) * (i < 2 ? 1 - alert * 0.35 : 1); });
+    hud.hidden = shade.hidden = !playing;
+    shade.style.opacity = String(alert * 0.75);
+    const pocket = s.pockets[me];
+    if (pocket && playing) {
+      const have = pocket.big ? 3 : pocket.honey, left = Math.ceil(ROUND - w.clock);
+      held.forEach((icon, i) => icon.classList.toggle('full', i < have));
+      hud.classList.toggle('big', pocket.big);
+      hud.setAttribute('aria-label', `${pocket.big ? BIG_WORTH : pocket.honey} carried, ${pocket.bank} home, ${left} seconds left`);
+      if (bank.textContent !== String(pocket.bank)) {
+        bank.textContent = String(pocket.bank);
+        if (pocket.bank) bank.parentElement!.animate([{ scale: 1.5 }, { scale: 1 }], { duration: 380, easing: 'ease-out' });
+      }
+      time.textContent = String(left); time.classList.toggle('late', left <= 10);
     }
-    ring.visible = !!s.noise; pebble.visible = !!s.noise && w.clock - s.noise.at < 0.45;
-    if (s.noise) {
-      ring.position.set(s.noise.x, 0.035, s.noise.z); ring.material.opacity = s.phase === 'watch' ? 0.85 : 0.35 + Math.sin(seconds * 12) * 0.15;
-      const t = Math.min(1, (w.clock - s.noise.at) / 0.45);
-      pebble.position.set(s.noise.fromX * (1 - t) + s.noise.x * t, 1 * (1 - t) + Math.sin(t * Math.PI) * 1.6, s.noise.fromZ * (1 - t) + s.noise.z * t);
-    }
+    prize.visible = w.clock >= s.bigAt;
+    prize.position.set(BIG.x, 0.02 + max(0, 1 - (w.clock - s.bigAt) * 3) * 0.5, BIG.z - 0.5);
+    prize.rotation.y = sin(seconds * 0.7) * 0.2;
+    spare.forEach(([small, big], i) => {
+      const d = s.drops[i];
+      small.visible = !!d && !d.big; big.visible = !!d?.big;
+      if (!d) return;
+      const t = min(1, (w.clock - d.at) / 0.45), roll = min(1, (w.clock - d.at) / 0.9), y = 1.1 * (1 - t) + sin(t * PI) * 0.7 + (t === 1 ? Math.abs(sin((roll - 0.5) * 2 * PI)) * 0.12 * (1 - roll) : 0);
+      const pot = d.big ? big : small;
+      pot.position.set(d.x, y + 0.02, d.z); pot.rotation.set((1 - roll) * 5, d.x * 9, (1 - roll) * 3);
+    });
+    const best = max(...s.pockets.map((p) => p.bank), 0), first = best ? s.pockets.findIndex((p) => p.bank === best) : -1;
+    crown.visible = first >= 0 && w.clock > 0;
+    if (first >= 0 && people[first] && crown.parent !== people[first].head) people[first].head.add(crown);
     for (const p of w.players) {
-      if (!people[p.id]) continue;
-      if (!carried[p.id]) { const pot = jar(0.44); pot.position.set(0, -0.12, 0); people[p.id].hand.add(pot); carried[p.id] = pot; }
-      if (carried[p.id].parent !== people[p.id].hand) people[p.id].hand.add(carried[p.id]);
-      carried[p.id].visible = s.pockets[p.id].honey > 0;
-      carried[p.id].scale.setScalar(0.38 + s.pockets[p.id].honey * 0.06);
+      const hold = people[p.id], bag = s.pockets[p.id];
+      if (!hold?.chest.parent || !bag) continue;
+      let load = loads[p.id];
+      if (!load) {
+        const root = new Group(), small = [0, 1, 2].map((i) => { const pot = jar(); pot.position.set(sin(i * 4) * 0.04, i * 0.31, 0); pot.scale.setScalar(0.55); root.add(pot); return pot; }), big = jar(true);
+        big.scale.setScalar(0.85); root.add(big);
+        load = loads[p.id] = { root, small, big, count: 0 };
+      }
+      if (load.root.parent !== hold.chest) hold.chest.add(load.root);
+      load.root.visible = playing;
+      const count = bag.big ? 5 : bag.honey, sway = min(1, Math.hypot(p.vx, p.vz) / 4);
+      load.root.position.set(0, (bag.big ? -0.3 : -0.2), 0.36);
+      load.root.scale.setScalar(1 + (load.count < count ? 0.35 : 0));
+      load.count += (count - load.count) * (1 - exp(-dt * 12));
+      load.root.rotation.z = sin(seconds * 8 + p.id) * 0.07 * sway;
+      load.small.forEach((pot, i) => { pot.visible = i < bag.honey; pot.rotation.z = sin(seconds * 8 + p.id + i * 0.7) * 0.06 * i * sway; });
+      load.big.visible = bag.big;
+      // Whoever was caught leaves their feet out of it.
+      const was = were[p.id] ??= { stage: '', big: false };
+      if (!w.clock || !caught(w, p.id)) { was.stage = ''; continue; }
+      const go = carried(bag, p.id, w.clock);
+      let root: Object3D = hold.chest;
+      while (root.parent && root.parent !== scene) root = root.parent;
+      if (go.stage !== was.stage) {
+        if (go.stage === 'snow') bits.burst(go.x, 0.15, go.z + 0.2, 24, '#e8f1f8', 5, 0.055);
+        if (go.stage === 'air') bits.burst(go.x, go.y + 1.2, go.z, 12, '#f2a52c', 3.4, 0.045);
+        was.stage = go.stage;
+      }
+      const { x, y, z } = root.position;
+      if (go.stage === 'held') {
+        const k = min(1, go.t / 0.4);
+        if (bag.paw >= 0) TURN.setFromAxisAngle(UP, (bag.paw ? -0.35 : 0.35) + PI + sin(go.t * 9) * 0.12 * k);
+        else TURN.setFromAxisAngle(UP, 0);
+        root.quaternion.slerp(TURN, k);
+        root.rotateZ(sin(go.t * 17) * 0.13 * k);
+      } else {
+        // Over and over, and in head first.
+        const end = go.stage === 'snow', lean = end ? sin(go.t * 21) * 0.09 * exp(-go.t * 2) : 0, out = end ? min(1, max(0, (go.t - 0.68) / 0.22)) : 0;
+        const spin = end ? PI * (1 - out) : -PI + (1 + go.t / 0.85) * PI * 4;
+        TURN.setFromAxisAngle(SPOT.set(1, 0, 0), spin + lean);
+        root.quaternion.copy(TURN);
+        root.rotateZ(end ? sin(go.t * 13) * 0.1 * (1 - out) : 0);
+        const middle = 0.8, drop = end ? 0.42 * (1 - out) : 0;
+        SPOT.set(0, -middle, 0).applyQuaternion(root.quaternion);
+        root.position.set(x + SPOT.x, max(y, 0) + middle + SPOT.y - drop, z + SPOT.z);
+      }
+      root.updateMatrixWorld(true);
     }
-    const banked = s.pockets.reduce((sum, p) => sum + p.bank, 0);
-    homeJars.forEach((p, i) => p.visible = i < banked);
-    snowfall.position.y = -(seconds * 0.22) % 3;
+    const total = s.pockets.reduce((sum, p) => sum + p.bank, 0);
+    stores.forEach((p, i) => { p.visible = i < total; });
+    bees.forEach((b, i) => {
+      const t = seconds * (0.5 + i * 0.07) + i * 2.1, side = i % 2 ? 1 : -1, wide = 1.1 + i * 0.18;
+      const at = (q: number) => SPOT.set(side * 3.7 + sin(q) * wide, 1.7 + sin(q * 2.3) * 0.35, -5 + cos(q * 1.3) * 0.9);
+      const to = at(t + 0.05).clone(); b.position.copy(at(t)); b.lookAt(to.x, b.position.y, to.z);
+      b.wings.scale.y = 1; b.wings.rotation.z = sin(seconds * 90 + i) * 0.4;
+    });
+    bits.frame(dt);
+    snowfall.forEach((p, i) => { p.position.set(sin(seconds * 0.3) * 0.4, ((-seconds * 0.7) % 8) + i * 8, 0); });
   };
 }
