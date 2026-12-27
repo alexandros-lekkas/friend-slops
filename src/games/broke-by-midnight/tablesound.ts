@@ -1,6 +1,6 @@
 /** The sounds that follow something moving: the roulette ball, the horses and the money wheel. */
 import type { Sound } from './audio';
-import type { Body } from './party/types';
+import type { Body } from '../party/types';
 import type { World } from './sim/world';
 import { PLACES, TRACK, type Kind } from './sim/room';
 import { HORSES, RACE, horseAt } from './games/horses/rules';

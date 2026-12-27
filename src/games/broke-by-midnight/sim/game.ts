@@ -3,7 +3,7 @@ import { PERKS, buyIn, inAlley, mayPlay, stake } from './evening';
 import { offer, spin, startSpin } from './final';
 /** The rules. No drawing, no network, no real clock: tests play whole games with it. */
 import { arrival, barriers, PLACES } from './room';
-import type { Body, Input, Rules } from '../party/types';
+import type { Body, Input, Rules } from '../../party/types';
 import { TICK, move } from './move';
 import { finishPlate, startPlate } from '../games/sink/rules';
 import * as rules from '../games/rules';
@@ -14,7 +14,7 @@ import { bump, makeRoom, regulars, whereabouts } from './regulars';
 import { rivals } from './rivals';
 import { pickUp, spill, sweep } from './floor';
 import { collect, drag, prowl } from './shark';
-import { DAY, DAYS, DOWN, DRAG, GOLDEN, LEAST, MOST, NIGHT, NO_LIMIT, pileFor, PRACTICE, freshNight, freshStock, freshTable, freshWorld,
+import { DAY, DAYS, DOWN, DRAG, GOLDEN, ITEMS, LEAST, MOST, NIGHT, NO_LIMIT, pileFor, PRACTICE, freshNight, freshStock, freshTable, freshWorld,
   standings, most, newcomer, riding, safe, worth, type Act, type Bet, type Event, type Player, type Table, type World } from './world';
 
 /** On foot, for the host and for a guest's own browser alike: nobody walks through anybody. */
@@ -515,9 +515,38 @@ export class Game {
   }
 }
 
+/** Check indices before handing a stranger's choices to a table. Its rules check prices, turn and ownership. */
+function valid(a: Act): boolean {
+  if (!a || typeof a !== 'object') return false;
+  switch (a.k) {
+    case 'sit': return Number.isInteger(a.s) && !!PLACES[a.s];
+    case 'start': return false;
+    case 'perk': return typeof a.perk === 'string' && Object.hasOwn(PERKS, a.perk);
+    case 'support': return Number.isSafeInteger(a.p);
+    case 'final': return Number.isSafeInteger(a.pick) && Number.isSafeInteger(a.amt);
+    case 'buy': return typeof a.item === 'string' && Object.hasOwn(ITEMS, a.item);
+    case 'bet': return Number.isSafeInteger(a.pick) && Number.isSafeInteger(a.amt);
+    case 'back': return (a.pick === undefined || Number.isSafeInteger(a.pick)) && (a.amt === undefined || Number.isSafeInteger(a.amt));
+    case 'move': return Number.isSafeInteger(a.pick);
+    case 'hint': return Number.isSafeInteger(a.p) && typeof a.hit === 'boolean';
+    case 'pass': return Number.isSafeInteger(a.p);
+    case 'raise': return a.amt === undefined || (Number.isSafeInteger(a.amt) && a.amt > 0);
+    case 'open': return Number.isSafeInteger(a.tile);
+    case 'bets': return Array.isArray(a.bets) && a.bets.every((b) => Array.isArray(b) && b.length === 2 && b.every(Number.isSafeInteger));
+    case 'leave': case 'shove': case 'throw': case 'grab': case 'hit': case 'stand': case 'double':
+    case 'split': case 'scrub': case 'toast': case 'pay': case 'roll': case 'ready': case 'again':
+    case 'call': case 'fold': return true;
+    default: return false;
+  }
+}
+
 /** What the party code needs from this game. */
 export const RULES: Rules<World, Act, Event> = {
-  valid: (a) => a.k !== 'start',
+  valid,
+  start: (game) => game.act(0, { k: 'start' }),
+  over: (world) => world.phase === 'over',
+  open: openSeats,
+  returnAfter: 12,
   create: (world) => new Game(world),
   visible(w, key, seat) {
     if (key !== 'tables' || !w.tables.some((t) => t.liars || t.poker?.hands.length)) return;

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, globSync, readFileSync, writeFileSync } from 'node:fs';
 import { addons } from 'three-speedrun/vite';
 import { defineConfig, type Plugin } from 'vite';
-import { games } from './tools/packs.mjs';
+import { games, gateFiles } from './tools/packs.mjs';
 import { lean } from './tools/lean.mjs';
 import { lighten } from './tools/lighten.mjs';
 
@@ -28,12 +28,15 @@ const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|fa
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
 const atGate = Object.values(games).flatMap((game) => game.files);
+let behindGates = new Set<string>();
 const offlineFiles: Plugin = {
+  name: 'offline-files',
+  generateBundle(_, bundle) { behindGates = gateFiles(bundle); },
   apply: 'build',
   closeBundle() {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
-    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'assets.json' && f !== 'index.html' && f !== 'carry/index.html' && !atGate.some((pattern) => pattern.test(f)) && !UNUSED.test(f)).sort();
+    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'assets.json' && f !== 'carry/index.html' && f !== 'index.html' && !behindGates.has(f) && !atGate.some((pattern) => pattern.test(f)) && !UNUSED.test(f)).sort();
     const hash = createHash('sha256');
     for (const f of [...files, 'index.html']) hash.update(readFileSync(`${out}/${f}`));
     const worker = readFileSync('public/sw.js', 'utf8')

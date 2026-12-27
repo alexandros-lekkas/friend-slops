@@ -1,67 +1,93 @@
-/** Hop the line. Cross at z = -2 in the air to win. No changes to the shared controls or view. */
-import { PerspectiveCamera, Scene } from 'three';
 import { expect, it, vi } from 'vitest';
-import type { GateGame } from '../src/games/gate';
+import { HostSession, GuestSession, type Snap } from '../src/games/party/session';
+import { idleInput } from '../src/games/party/types';
+import { walking } from '../src/games/party/walking';
 import { Pace } from '../src/pace';
-import { Follow } from '../src/render/follow';
-import { nameAt, project } from '../src/render/onename';
-import { Emote } from '../src/sim/emotes';
-import { TICK, stride, walker } from '../src/sim/stride';
+import { TICK } from '../src/sim/stride';
 import { Steering } from '../src/steering';
-import { bodies } from './measure';
+import { hop } from './hop/rules';
 
-vi.stubGlobal('addEventListener', () => {});
-vi.stubGlobal('innerWidth', 1280);
-vi.stubGlobal('innerHeight', 720);
-vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
-const { Actor, Place } = await import('../src/render/stage');
-
-it.each([true, false])('Hop the Line, with jump = %s', async (jump) => {
-  await bodies();
-  const scene = new Scene(), camera = new PerspectiveCamera(60, 16 / 9), follow = new Follow();
-  const keys = new Steering(), pace = new Pace(), runner = walker();
-  const actor = new Actor(new Place(0, 0, 0), 'island0', [0, 0], runner.yaw).enter(scene);
-  let result = '', sound = 0, sign;
-  const game = {
-    lobby() { sign = 'Jump over the line'; },
-    start() { game.session(walker()); },
-    session(p) { Object.assign(runner, p); keys.yaw = runner.yaw; },
-    tick() {
-      if (result) return;
-      stride(runner, keys.direction());
-      if (runner.z <= -2) { result = runner.grounded ? 'Try again' : 'Cleared'; runner.speed = 0; }
-    },
-    frame(dt, now) {
-      actor.walk(runner, dt, now);
-      follow.update(camera, runner, keys, dt);
-      camera.updateMatrixWorld();
-      sign = nameAt(camera, runner, 0);
-      expect(sign.hidden).toBe(false);
-      expect(sign.x).toBeGreaterThan(0);
-      expect(sign.x).toBeLessThan(innerWidth / 2);
-      expect(sign.y).toBeGreaterThan(0);
-      expect(sign.feet).toBeLessThan(innerHeight);
-    },
-    sound(effects) { sound = effects; },
-    end() { actor.dispose(); pace.forget(); },
-  } satisfies GateGame<typeof runner>;
-  game.lobby();
-  expect(sign).toBe('Jump over the line');
-  game.start();
+it.each([true, false])('Hop the Line, with jump = %s', (jump) => {
+  const keys = new Steering(), pace = new Pace(), snapshots: Snap[] = [];
+  const host = new HostSession(hop, 0, (_, snap) => snapshots.push(structuredClone(snap)));
+  keys.yaw = Math.PI;
   keys.down.add('KeyW');
-  for (let frame = 0; frame < 20; frame++) {
-    if (jump && frame === 9) keys.down.add('Space');
-    pace.pass(2 * TICK, false);
-    while (pace.step()) game.tick();
-    game.frame(2 * TICK, frame / 30);
+  host.game.join('Kit', 1);
+  host.add('B', host.game.join('Lou', 3));
+  for (let frame = 0; frame < 20 && !host.finished; frame++) {
+    if (frame === 9 && jump) keys.down.add('Space');
+    pace.pass(2 * TICK, true);
+    while (pace.step() && !host.finished) host.tick({ ...idleInput(), ...keys.direction() });
   }
-  expect(result).toBe(jump ? 'Cleared' : 'Try again');
-  expect(project(camera, 0, 0, -2).behind).toBe(false);
-  game.sound(0.5);
-  expect(sound).toBe(0.5);
-  actor.act(Emote.wave, 1);
-  game.frame(TICK, 1);
-  expect(actor.p.emote).toBe(Emote.wave);
-  game.end();
-  expect(scene.children).toEqual([]);
+  expect(host.finished).toBe(jump);
+  expect(host.world.state.winner).toBe(jump ? 0 : -1);
+  const guest = new GuestSession(hop, 1, snapshots.shift()!, () => {});
+  guest.tick({ ...idleInput(), jump: true });
+  guest.frame(1);
+  expect(guest.poses[1].y).toBeGreaterThan(0);
+  for (const packet of snapshots) guest.receive(packet);
+  guest.frame(1);
+  expect(guest.finished).toBe(jump);
+  expect(guest.world.state).toEqual(host.world.state);
+  if (jump) {
+    expect(snapshots.at(-1)?.final).toBe(true);
+    expect(guest.poses[0].y).toBeCloseTo(host.world.players[0].y, 3);
+    expect(guest.poses[1].y).toBe(0);
+  }
+});
+
+it('keeps secrets private, checks actions, and preserves seats on return', () => {
+  const rules = walking<{ secrets: number[] }, { push: number }, number>({
+    create: () => ({ secrets: [47, 51] }),
+    visible: ({ state }, seat) => ({ secrets: [state.secrets[seat]] }),
+    valid: (a) => a?.push === 1,
+    act: (_, seat, _a, events) => events.push(seat),
+    step: () => {}, over: () => false,
+  });
+  const sent = vi.fn(), host = new HostSession(rules, 0, sent);
+  host.game.join('Kit', 0);
+  host.add('B', host.game.join('Lou', 1));
+  host.actFrom('B', { push: 42 });
+  host.actFrom('B', { push: 1 });
+  for (let i = 0; i < 3; i++) host.tick(idleInput());
+  const snap = sent.mock.calls[0][1] as Snap;
+  expect(JSON.parse(snap.w!).state).toEqual({ secrets: [51] });
+  expect(snap.e).toEqual([1]);
+  host.drop('B');
+  expect(host.game.join('C', 2)).toBe(-1);
+  expect(host.game.back(1)).toBe(true);
+  expect(host.world.players[1]).toMatchObject({ name: 'Lou', look: 1, here: true });
+});
+
+it('bots fill the empty seats, stay inside and make room for a friend', () => {
+  const rules = walking({ create: () => ({}), bots: 4, fence: (p) => { p.x = Math.min(3, p.x); }, step() {}, over: () => false });
+  const game = rules.create();
+  game.join('Kit', 7);
+  rules.start!(game);
+  const { players } = game.world;
+  expect(players.map((p) => !!p.bot)).toEqual([false, true, true, true]);
+  expect(new Set(players.map((p) => p.look)).size).toBe(4);
+  let far = 0;
+  for (let i = 0; i < 1200; i++) {
+    game.step();
+    for (const p of players.slice(1)) {
+      expect(p.x).toBeLessThanOrEqual(3);
+      far = Math.max(far, Math.hypot(p.x, p.z));
+    }
+  }
+  expect(far).toBeGreaterThan(3);
+  expect(far).toBeLessThan(7);
+  expect(Math.hypot(players[0].x, players[0].z)).toBe(0);
+  expect(game.join('Lou', 1, 2)).toBe(2);
+  expect(players[2]).toMatchObject({ name: 'Lou', here: true });
+  expect(players[2].bot).toBeUndefined();
+  expect(game.join('Max', 2, 2)).toBe(-1);
+});
+
+it('Hop the Line can be lost to a bot', () => {
+  const game = hop.create();
+  game.join('Kit', 0);
+  hop.start!(game);
+  while (!hop.over(game.world)) game.step();
+  expect(game.world.state.winner).toBe(1);
 });

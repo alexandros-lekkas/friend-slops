@@ -5,7 +5,8 @@ import { RATE } from './audio/dsp';
 import { Bored } from './audio/bored';
 import { Foley } from './audio/foley';
 import { hideKind } from './audio/ground';
-import { Mixer, type Playing } from './audio/mixer';
+import { Mixer, type Options, type Playing } from './audio/mixer';
+import { BANK } from './audio/bank';
 import { Score } from './audio/score';
 import { TWISTS } from './audio/nights';
 import { isGadget } from './sim/gadgets';
@@ -76,7 +77,14 @@ const offlineClock = (ctx?: BaseAudioContext) => ctx instanceof OfflineAudioCont
 /** What is different tonight, if anything is. */
 const tonightOf = (world: World) => (world as { twist?: { name: string; says?: string } }).twist;
 
+export const effects = Object.keys(BANK);
+
 export class Sound {
+  /** A non-spatial cue needs only the shared mixer. It works before any island has been built. */
+  effect(name: string, options: Pick<Options, 'gain' | 'rate' | 'pan' | 'wait' | 'take'> = {}): Playing | undefined {
+    if (!this.muted && Object.hasOwn(BANK, name)) return this.mix?.play(name, { ...options, bus: 'ui' });
+  }
+
   private ctx?: BaseAudioContext;
   private mix?: Mixer;
   private ambience!: Ambience;
@@ -343,6 +351,8 @@ export class Sound {
     if (this.muted !== silent) this.mute(silent);
   }
   private chosen: [number, number] = [1, 1];
+  /** What the band plays in the game behind a gate. */
+  tune?: 'plaza' | 'menu' | 'silent';
 
   mute(on: boolean): void {
     this.muted = on;
@@ -378,11 +388,12 @@ export class Sound {
     const over = this.overAt >= 0 && mix.now - this.overAt > 1;
     const { band } = this.score;
     const plaza = offlineClock(mix.ctx) ? undefined : document.body?.dataset.plaza;
+    const place = plaza ? 'plaza' : this.tune ?? 'menu';
     if (plaza || ((!playing || over) && !band.busy)) {
-      band.mood = { ...band.mood, place: plaza ? 'plaza' : 'menu', home: plaza === 'home' };
+      band.mood = { ...band.mood, place, home: plaza === 'home' };
       band.loud(over && playing ? 0.6 : 0.85, 2);
     }
-    this.night(!playing && !plaza);
+    this.night(!playing && place === 'menu');
     // Also while the pictures stutter: the band must not trip over a slow one.
     band.update();
     if (!playing) mix.update();

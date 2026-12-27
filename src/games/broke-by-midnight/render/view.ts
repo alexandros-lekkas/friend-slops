@@ -5,14 +5,15 @@ import { pictureHeight } from '../../../glass';
 import type { Drawing } from '../../../render/drawing';
 import { LitScene } from '../../../render/light';
 import { detail, paint } from '../party/kit';
-import type { Session } from '../party/session';
-import type { Body } from '../party/types';
+import type { Session } from '../../party/session';
+import type { Body } from '../../party/types';
 import { DAY, standings, type Act, type Event, type World } from '../sim/world';
 import { ground, PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
-import { clearAisle, freeCamera } from './aisle';
-import { fadeTo, HIDEABLE, inWay, SITTING, WALKING } from './part';
+import { fadeTo, inWay } from '../../../render/makeway';
+import { clearAisle, freeAisle } from './aisle';
+import { HIDEABLE } from './part';
 import { frameTable } from './framing';
 import * as art from './art';
 import { watch } from '../../../render/watch';
@@ -37,6 +38,8 @@ import { Tables } from './tables';
 import { money } from '../money';
 import { options } from '../options';
 
+/** How near the camera people fade: on foot nobody's hat fills the picture, at a table the neighbours stay. And how tall they are. */
+const WALKING = 1.2, SITTING = 0.6, TALL = 1.7;
 const AT = new THREE.Vector3(), AWAY = new THREE.Vector3();
 interface Coin { p: THREE.Vector3; v: THREE.Vector3; r: number; life: number; color: number; size: number }
 const COINS = 420;
@@ -226,7 +229,7 @@ export class View {
         one.human.root.visible = (!mine || this.following) && !inShot && !inside;
         if (one.human.root.visible && session) {
           const minePose = session.poses[session.me];
-          fadeTo(one.human.root, minePose && inWay(one.human.root.position, this.camera.position, new THREE.Vector3(minePose.x, minePose.y + 1.2, minePose.z), 0.35, undefined, !mine && mySeat < 0 ? WALKING : SITTING) ? 0 : 1, dt);
+          fadeTo(one.human.root, minePose && inWay(one.human.root.position, this.camera.position, new THREE.Vector3(minePose.x, minePose.y + 1.2, minePose.z), 0.35, undefined, !mine && mySeat < 0 ? WALKING : SITTING, TALL) ? 0 : 1, dt);
         }
         one.tag.position.set(pose.x, y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
@@ -358,11 +361,11 @@ export class View {
       fadeTo(obj, me && inWay(at, cam, player, 0.4, box) ? 0 : 1, dt);
     }
     for (const s of this.staff) {
-      fadeTo(s.human.root, me && inWay(s.human.root.position, cam, player, 0.35, undefined, near) ? 0 : 1, dt);
+      fadeTo(s.human.root, me && inWay(s.human.root.position, cam, player, 0.35, undefined, near, TALL) ? 0 : 1, dt);
     }
     for (const guest of this.regulars.root.children) {
       if (!guest.visible) continue;
-      fadeTo(guest, me && inWay(guest.position, cam, player, 0.35, undefined, near) ? 0 : 1, dt);
+      fadeTo(guest, me && inWay(guest.position, cam, player, 0.35, undefined, near, TALL) ? 0 : 1, dt);
     }
   }
 
@@ -376,7 +379,7 @@ export class View {
     const speed = place ? 0 : Math.hypot(pose.vx, pose.vz);
     if (!place && !down && !settings.first) {
       this.follow.update(cam, { x: pose.x, y: pose.y + ground(pose.x, pose.z), z: pose.z, speed }, { yaw, pitch }, dt, clearAisle, !this.following);
-      freeCamera(cam.position, pose);
+      freeAisle(cam.position, pose);
       this.following = true;
       this.offset.set(0, 0);
       this.lean = this.shake = 0;

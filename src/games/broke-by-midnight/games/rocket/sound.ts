@@ -1,6 +1,6 @@
 import type { Sound } from '../../audio';
 import type { World } from '../../sim/world';
-import type { Body } from '../../party/types';
+import type { Body } from '../../../party/types';
 import { PLACES } from '../../sim/room';
 import { rocketAt } from './rules';
 

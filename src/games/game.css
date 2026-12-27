@@ -1,0 +1,71 @@
+.gate-play {
+  position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none;
+  font: 900 clamp(16px, 2.8vmin, 24px)/1.15 Nunito, sans-serif;
+  --safe: max(14px, env(safe-area-inset-top)); --gold: #ffc044; --letters: #233856; --plate: #fffdf6; --dark: var(--letters);
+  --rim: color-mix(in srgb, var(--gold), white 12%); --shade: 0 3px 0 color-mix(in srgb, var(--gold), #33210a 55%), 0 5px 12px #24355750;
+  color: var(--letters); font-family: var(--font, Nunito), sans-serif;
+}
+/* Light writing on a dark plate. The plate is what can be read on the main button. */
+.gate-play[data-style] { --dark: var(--plate); }
+:is(.gate-play > button, #gate-menu button), #gate-menu b, .gate-play > strong, .gate-play > span {
+  color: inherit; background: var(--plate); border-radius: 40px; box-shadow: var(--shade);
+  border: 3px solid var(--rim); padding: 10px 18px; font: inherit;
+}
+:is(.gate-play > button, #gate-menu button) { pointer-events: auto; cursor: pointer; min-height: 48px; }
+:is(.gate-play > button, #gate-menu button).main { background: var(--gold); color: var(--dark); border-color: color-mix(in srgb, var(--gold), white 80%); min-width: 9.5em; }
+:is(.gate-play > button, #gate-menu button:not(.main)):hover { background: color-mix(in srgb, var(--plate), var(--gold) 25%); }
+@media (hover: hover) {
+  #gate-menu button.main:hover { background: color-mix(in srgb, var(--gold), white 15%); translate: 0 -3px; filter: brightness(1.04); }
+}
+@media (hover: none) { #gate-menu button.main:hover { background: var(--gold); } }
+#gate-menu button.leave { color: #983b26; }
+[data-pad] #gate-menu button:focus, :is(.gate-play > button, #gate-menu button):focus-visible { outline: 4px solid #2d598b; outline-offset: 3px; box-shadow: 0 0 0 4px #fff9d6, var(--shade); }
+:is(.gate-play > button, #gate-menu button):active { translate: 0 2px; }
+.gate-play .mic { position: absolute; left: max(15px, env(safe-area-inset-left)); top: var(--safe); width: 50px; height: 50px; padding: 0; --icon: 26px; }
+.gate-play .mic[aria-pressed=false]::after { content: ''; position: absolute; inset: 8px 20px; rotate: -42deg; background: #bd4436; border-radius: 2px; }
+.gate-play > span { position: absolute; left: 0; top: 0; padding: 4px 12px; font-size: 16px; border-width: 2px; box-shadow: 0 2px 6px #24355755; max-width: 12em; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.gate-play > span.speaks, .gate-play .mic[aria-pressed=true] { background: #95f2b7; color: #233856; border-color: white; }
+.gate-play > strong { position: absolute; left: 50%; translate: -50%; top: var(--safe); text-align: center; }
+.gate-play > strong:empty, .gate-play:not([data-screen=play]) .move { display: none; }
+.gate-play .move { position: absolute; right: 16px; bottom: calc(132px + 60px * var(--n)); }
+#gate-menu { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 12px; padding: max(4vh, var(--safe)) 10px max(6vh, env(safe-area-inset-bottom)); }
+#gate-menu h1 { position: static; transform: none; width: auto; margin: 0; max-width: calc(100vw - 150px); text-align: center; font: 1000 clamp(30px, 7vmin, 72px)/1 var(--font, Nunito), sans-serif; color: white; text-shadow: 0 0.08em 0 var(--edge, #234469), 0 0.12em 0.25em #1d385c88; -webkit-text-stroke: 0.09em var(--edge, #234469); paint-order: stroke fill; }
+#gate-menu > div { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.gate-play[data-style] h1 { --edge: var(--plate); color: var(--letters); }
+#gate-menu ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 auto; padding: 0; list-style: none; }
+#gate-menu li { background: var(--plate); border: 2px solid var(--rim); border-radius: 32px; padding: 5px 14px; }
+#gate-menu li b { all: unset; color: color-mix(in srgb, var(--letters), var(--gold) 65%); }
+.gate-play[data-screen=pause] #gate-menu { background: #231d31a6; justify-content: center; gap: 5vh; }
+@media (max-width: 550px) {
+  #gate-menu h1 { margin-top: 5vh; max-width: 94vw; font-size: 9vw; }
+  #gate-menu > div { width: min(94vw, 310px); gap: 14px; }
+  :is(.gate-play > button, #gate-menu button) { padding: 9px 13px; font-size: 18px; }
+  #gate-menu button.main { width: 100%; order: -1; }
+  .gate-play > strong { font-size: 15px; padding: 8px 14px; }
+}
+
+.gate-play #thumbs .jump { right: calc(var(--r) + 10px); bottom: calc(var(--b) + 12px); }
+.gate-play #thumbs .stop { top: var(--safe); right: var(--r); }
+.gate-play #thumbs .say { top: var(--safe); right: calc(var(--r) + 60px); }
+@media (max-width: 600px) {
+  .gate-play #thumbs .say { right: var(--r); top: calc(var(--safe) + 60px); }
+}
+.gate-play #thumbs :is(.jump,.stop,.say) {
+  border-radius: 50%; padding: 0; background: var(--plate); border: 3px solid var(--rim); box-shadow: var(--shade); color: var(--letters);
+}
+.gate-play #thumbs :is(.jump,.stop,.say).down { background: var(--gold); color: var(--dark); }
+.gate-play #thumbs :is(.stop,.say) { --s: 50px; }
+.gate-play #thumbs :is(.jump,.stop,.say) > span { filter: none; }
+.gate-play .mic { display: grid; place-items: center; padding: 0; }
+.gate-play .mic .ui-icon { margin: 0; translate: -4px -2px; }
+.gate-play > aside {
+  position: absolute; right: 3vw; bottom: 4vh; padding: 9px 16px;
+  border-radius: 32px; font-size: clamp(14px, 2.3vmin, 19px); white-space: nowrap;
+  background: var(--plate); border: 2px solid var(--rim); box-shadow: var(--shade);
+}
+.gate-play kbd { font: inherit; color: var(--dark); background: color-mix(in srgb, var(--gold), white 30%); border-radius: 7px; padding: 1px 6px; }
+.gate-play kbd + kbd { margin-left: 14px; }
+.gate-play #thumbs .stick:not(.on) { opacity: 0.8; --rim: #fff0ba; }
+.gate-play > span.me::before { content: '▼ '; color: #bc650a; }
+[data-pad] #gate-menu button.main::before { content: 'Ⓐ  '; font-family: sans-serif; }
+.gate-play[data-style] > span.me::before { color: var(--gold); }

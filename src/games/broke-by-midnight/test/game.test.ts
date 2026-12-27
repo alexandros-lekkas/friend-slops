@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RED } from '../games/roulette/rules';
 import { at, goTo, started } from './helpers';
-import { idleInput } from '../party/types';
+import { idleInput } from '../../party/types';
 import { move } from '../sim/move';
 import { BOXES, HALF_X, HALF_Z, PLACES } from '../sim/room';
 

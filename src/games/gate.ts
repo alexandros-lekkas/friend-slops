@@ -1,6 +1,12 @@
 import type { Lobby } from '../net/lobby';
+import type { Drawing } from '../render/drawing';
+import type { Sound } from '../audio';
+import type { Controls } from '../input';
+import { Match, invited } from './party/match';
+import type { Session } from './party/session';
+import type { PartyWorld, Rules } from './party/types';
 
-/** What a game behind a gate supplies. Each keeps its own session, rules and pictures. */
+/** The island has its own match. It shares the clock and the room with gate games. */
 export interface GateGame<S> {
   lobby(dt: number, seconds: number): void;
   start(room: Lobby): void;
@@ -9,4 +15,105 @@ export interface GateGame<S> {
   frame(dt: number, now: number): void;
   sound(effects: number, music: number): void;
   end(): void;
+}
+
+export interface Library {
+  id: string;
+  drawing: Drawing;
+  controls: Controls;
+  sound: Sound;
+  room(): Lobby | undefined;
+  outside(): void;
+  finish(): void;
+  leave(): void;
+  invite(): void;
+  settings(): void;
+  tuning(): boolean;
+  mic(): void;
+  speaking(): boolean;
+  talking(): Set<number>;
+  test: boolean;
+}
+
+/** The page only needs to know which visit owns the screen, voices and packets. */
+export interface Visit {
+  readonly visible: boolean;
+  readonly ownSound?: boolean;
+  /** Escape and Android Back leave the frontmost screen. */
+  back(): void;
+  gamepad?(pad: Gamepad | undefined, now: number, dt: number): void;
+  emote?(row: number, emote: number): void;
+  readonly match?: Pick<Match<PartyWorld, never, never>, 'members' | 'seatOf'>;
+  readonly current?: unknown;
+  receive(room: Lobby, peer: string, message: unknown): void;
+  end(): void;
+  tick(): void;
+  frame(dt: number, seconds: number): void;
+  sound?(effects: number, music: number): void;
+  dispose(): void;
+}
+
+interface Choice { label: string; press?: () => void; main?: boolean; back?: boolean; leave?: boolean }
+
+/** One visit can play several rounds. The lobby survives them all, with the same room and microphone. */
+export abstract class Round<W extends PartyWorld, A, E> {
+  match?: Match<W, A, E>;
+  current?: Session<W, A, E>;
+
+  constructor(protected app: Library, private rules: Rules<W, A, E>, private players: [number, number] = [1, 8]) {}
+
+  abstract session(next: Session<W, A, E>): void;
+  protected abstract stopped(): void;
+
+  private make(room: Lobby): Match<W, A, E> {
+    return this.match = new Match(room, this.rules, (s) => {
+      this.current = s;
+      this.session(s);
+    }, (again) => {
+      this.current = this.match = undefined;
+      this.stopped();
+      if (!again) this.app.finish();
+    }, this.app.id, this.players);
+  }
+
+  private enough(room: Lobby): boolean {
+    const n = room.who.length;
+    return n >= this.players[0] && n <= this.players[1];
+  }
+
+  protected lobbyChoices(room: Lobby, result = false): Choice[] {
+    const list: Choice[] = [];
+    if (!result) list.push({ label: 'Invite · ' + room.code, press: this.app.invite });
+    if (!room.hosting) list.push({ label: 'Waiting for ' + (room.who[0]?.name ?? 'host') });
+    else if (!this.enough(room)) list.push({ label: this.players.join('–') + ' players' });
+    else list.push({ label: result ? 'Again' : 'Start', main: true, press: () => result ? this.again() : this.start(room) });
+    return list;
+  }
+
+  protected pauseChoices(resume: () => void): Choice[] {
+    return [
+      { label: 'Resume', main: true, back: true, press: resume },
+      { label: 'Settings', press: this.app.settings },
+      this.app.room()?.hosting ? { label: 'End game', leave: true, press: () => this.end() }
+        : { label: 'Leave room', leave: true, press: this.app.leave },
+    ];
+  }
+
+  start(room: Lobby): void {
+    if (!this.match && room.hosting && this.enough(room)) this.make(room).start();
+  }
+
+  receive(room: Lobby, peer: string, message: unknown): void {
+    if (invited(message) && message.game === this.app.id && !room.hosting && !this.match) this.make(room).join(message);
+    else this.match?.receive(peer, message);
+  }
+
+  protected again(): void {
+    const room = this.app.room();
+    if (!room?.hosting || !this.current?.finished || !this.enough(room)) return;
+    this.match?.end(true);
+    this.start(room);
+  }
+
+  end(): void { this.match?.end(); }
 }
