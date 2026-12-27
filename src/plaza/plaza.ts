@@ -78,7 +78,28 @@ export class Plaza {
   }
 
   async build(): Promise<void> {
-    const built = (this.built = await build());
+    const { renderer, post } = this.view;
+    // Submit the common shaders while the CPU still has the hills and trees to build.
+    // The usual warm pass checks readiness and uploads the completed scene.
+    const built = (this.built = await build((group) => {
+      const previous = renderer.getRenderTarget();
+      renderer.setRenderTarget(post?.scene ?? null);
+      try {
+        // The cast and the idol arrive asynchronously. A shader linked before
+        // their colours arrive would take RGB and lose the fourth pattern channel.
+        for (const part of [...group.children, ...this.scene.children]) {
+          if (part instanceof THREE.Light) continue;
+          let ready = true;
+          part.traverse(o => {
+            if (o instanceof THREE.Mesh && !o.geometry.attributes.position) ready = false;
+          });
+          if (ready) renderer.compile(part, this.camera, this.scene);
+        }
+        renderer.getContext().flush();
+      } finally {
+        renderer.setRenderTarget(previous);
+      }
+    }));
     this.toys = new Toys(built.toys);
     this.place.root.add(built.root, this.toys.mesh);
     this.fires = new Fires(built.fires.map((f) => { const p = this.place.out(f.x, f.y, f.z); return { x: p.x, y: p.y, z: p.z, size: f.size }; }));
@@ -86,7 +107,6 @@ export class Plaza {
     this.move(0.016, 0);
     this.look(0.016, true);
     this.light(0);
-    const { renderer, post } = this.view;
     await warm(renderer, this.scene, this.camera, post?.scene);
   }
 
@@ -328,6 +348,8 @@ export class Plaza {
     const { place, built } = this;
     if (!built) return;
     const me = this.bodies[this.me] ?? { x: 0, z: 9 };
+    // Warm sky reflected off the path when looking back at the player's face.
+    this.scene.ambient.intensity = day.sky[2] + (this.title ? 0.83 : 0);
     const centre = place.out(me.x * 0.75, 0, me.z * 0.75);
     this.scene.aim(centre.x, centre.y, centre.z);
     const hungry = GATES[0], [px, pz] = padOf(hungry);

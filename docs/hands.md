@@ -26,7 +26,7 @@ const tap: HandAction = [
 hand.play(tap);
 ```
 
-Each row gives increasing seconds, pose, wrist x and y, distance in metres, then pitch, palm turn and inward roll in degrees. The centre is zero, the outer edge is x = 1 and the bottom is y = −1. Portrait framing keeps the gesture near the lower edge. Use `open`, `grip`, `pinch`, `fist`, `point`, `palm` or `thumb`. Turn the wrist to show the palm. The four prop contact points are `grip`, `pinch`, `palm` and `point`.
+Each row gives increasing seconds, pose, wrist x and y, distance in metres, then pitch, palm turn and inward roll in degrees. The centre is zero, the outer edge is x = 1 and the bottom is y = −1. Portrait framing keeps the gesture near the lower edge. Use `open`, `grip`, `pinch`, `fist`, `point`, `palm`, `thumb`, `crook` or `fan`. Turn the wrist to show the palm. The prop contact points are `fan`, `grip`, `pinch`, `palm` and `point`.
 
 ## Shared actions
 
@@ -56,10 +56,10 @@ Island actions follow the existing player, item and emote clocks. The shared mov
 | Situation | What appears and when |
 |---|---|
 | Idle, walking, sprinting, floating, down and still | No hands. Running moves the load. |
-| Fuel can, battery, propeller, totem, cake and musket | One supporting palm rises in 200 ms, follows the lower rim through 460, leaves by 680. Keep the load low. Aiming alone brings the sights toward centre. Recoil and reload use the gun clock. |
+| Fuel can, battery, propeller, totem, cake and musket | Reach over the fuel can by its handle, support the others from below. Rise in 200 ms, follow through 460, leave by 680. Keep the load low. Aiming alone brings the sights toward centre. Recoil and reload use the gun clock. |
 | Coconut, fish, bandage and powder | Follow the pickup from the ground to the support at 240 ms. Keep food low. Stow bandage and powder over 500–780. With a lamp, briefly show food across from it. |
-| Throw | Catch the underside by 38 ms, lift at 77, fingers spread at 128, roll through 180 and exit at 410. The local object joins its flight at 260. |
-| Put down | Meet the weight at 63 ms, descend to 126, spread by 250, exit at 440. The object settles by 500. |
+| Throw | Catch the underside by 38 ms, lift at 77, fingers spread at 128, sweep across by 200, turn the wrist down at 255 and exit at 410. The local object joins its flight at 260. |
+| Put down | Meet the weight at 63 ms, descend to 162, loosen at 335, spread by 385, exit at 510. The object settles by 500. |
 | Feed | Cup at 72 ms, open at 135, follow to 195, exit at 420. The bite reaches the totem at 200. The totem does the eating. |
 | Punch | Draw back to 30 ms, land on the existing 62 ms hit cue, hold through 145, withdraw by 360. Use the actual striking side. |
 | Wave, high five, point, beckon, hush, thumbs up | Enter over 240 ms for a wave or beckon, turn the wave in for a high five. Point at 210, repeat at 1290. Beckon twice at 810 ms intervals. Hush at 280, lift again at 1160. The thumb follows the shared track. End at 2400, 2800, 2500, 2700 and 2200 respectively. |
@@ -71,3 +71,29 @@ Island actions follow the existing player, item and emote clocks. The shared mov
 | Dive, slide, get up, illness, cough, dying, ghost | No extra hand layer. The camera, effects and outside poses carry these moments. Hiding, shivering, sitting, dancing and the killer's own emote already use the outside camera. |
 | Fisherman, hermit, clown and junkman | Keep the custom weapons, hook cast and return, hammer, snare and bush rake on their existing clocks. Bring the mechanical claw up only to act. |
 | Digging | The island's digging belongs to animals. The shared scoop is available to games with a player dig action. |
+
+## Poker
+
+The player keeps one hand in view while holding private cards. The fan moves left during a bet to keep the other hand visible beside the chips. Attach the table's own card meshes to the two sockets. Each card is 0.2 × 0.28 with the face towards +Z and its top towards +Y. Use `inFront(mesh, true)` from `foreground.ts` so fingers and cards share a depth range.
+
+```ts
+const seat = new PokerHands(body);
+camera.add(seat);
+seat.cards[0].add(firstCard);
+seat.cards[1].add(secondCard);
+seat.play('push'); // once on the bet
+seat.update(camera, dt, hasPrivateCards, lookingCloser);
+```
+
+On fold or showdown, call `play('fold')` or `play('open')` before updating with an empty hand. Keep the two faces for the 720 ms release. The table owns the chips and the final resting cards. Cancel on leaving the seat, dispose on changing person.
+
+| Action | Entry | Contact | Follow-through and exit |
+|---|---|---|---|
+| Hold two cards | Draw up in 340 ms | Left thumb rests on the lower corners | Stay fanned above the controls while held |
+| Lift to look | Lift and spread for 260 ms | Turn the faces toward the eye | Lower in 220 ms on release |
+| Fold | Wind left for 120 ms | Let go over 260–360 | Flick faces down, withdraw by 720 |
+| Knock | Fist raised at 120 ms | Tap at 200 and 360 | Rebound, withdraw by 650 |
+| Push chips | Cup at 160 ms | Push from 240 to 410 | Fingers trail to 490, out by 780 |
+| Push all | Sweep wide at 220 ms | Gather at 360, push to 640 | Reach across to 750, out by 1050 |
+| Lay open | Draw back for 120 ms | Let go over 260–360 | Spread face up over the felt, out by 720 |
+| Rake in | Reach over at 260 ms | Hook fingers by 360 | Draw back to 720, out by 940 |
