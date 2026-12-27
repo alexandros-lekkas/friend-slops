@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, globSync, readFileSync, writeFileSync } from 'node:fs';
 import { addons } from 'three-speedrun/vite';
 import { defineConfig, type Plugin } from 'vite';
+import { games } from './tools/packs.mjs';
 import { lean } from './tools/lean.mjs';
 import { lighten } from './tools/lighten.mjs';
 
@@ -23,23 +24,13 @@ const rootIcon: Plugin = {
 const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png)$|^art\/(share\.jpg|icon-(192|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
-const atGate = new Set<string>();
+const atGate = Object.values(games).flatMap((game) => game.files);
 const offlineFiles: Plugin = {
-  name: 'offline-files',
-  // The door is part of the plaza. Only the game behind it waits until somebody approaches.
-  generateBundle(_, bundle) {
-    for (const file of Object.values(bundle)) {
-      const behind = file.type === 'asset'
-        ? file.originalFileNames.some((path) => /src\/(games\/broke-by-midnight\/|people\/(?:casino|staff|guest|personHouse)\w+\.bin)/.test(path))
-        : file.moduleIds.some((path) => path.includes('/src/games/broke-by-midnight/'));
-      if (behind) atGate.add(file.fileName);
-    }
-  },
   apply: 'build',
   closeBundle() {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
-    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'index.html' && !atGate.has(f) && !UNUSED.test(f)).sort();
+    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'index.html' && !atGate.some((pattern) => pattern.test(f)) && !UNUSED.test(f)).sort();
     const hash = createHash('sha256');
     for (const f of [...files, 'index.html']) hash.update(readFileSync(`${out}/${f}`));
     const worker = readFileSync('public/sw.js', 'utf8')
@@ -90,7 +81,7 @@ const lightFiles: Plugin = {
     const kind = /\/src\/(people|things|hands)\/([^/]+\.bin)$/.exec(path);
     if (!kind || query !== 'url') return;
     this.addWatchFile(path);
-    const file = this.emitFile({ type: 'asset', originalFileName: path.slice(path.lastIndexOf('/src/') + 1), name: kind[1] === 'hands' ? `hand-${kind[2]}` : kind[2], source: await lighten(readFileSync(path), kind[1], kind[2]) });
+    const file = this.emitFile({ type: 'asset', name: kind[1] === 'hands' ? `hand-${kind[2]}` : kind[2], source: await lighten(readFileSync(path), kind[1], kind[2]) });
     return `export default import.meta.ROLLUP_FILE_URL_${file};`;
   },
 };
