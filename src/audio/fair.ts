@@ -132,7 +132,7 @@ export const FAIR: Record<string, Recipe> = {
   'plaza-step-grass': { lufs: -32, takes: 3, make: (rng) => blend(0.16,
     [contact('grass', rng, false)], [puff(rng, 1500, 4800, 0.002, 0.055), 0.03, 0.7]) },
   'plaza-step-planks': { lufs: -32, takes: 3, make: (rng) => blend(0.27,
-    [contact('planks', rng, false)], [strike(jitter(rng, [[510, 1, 0.13], [1330, 0.6, 0.095], [1890, 0.32, 0.06]]), 0.15), 0.047, 0.84]) },
+    [contact('planks', rng, false)], [strike(jitter(rng, [[510, 1, 0.17], [1330, 0.6, 0.095], [2250, 0.52, 0.065]]), 0.18), 0.047, 1.12]) },
   'plaza-step-water': { lufs: -30, takes: 3, make: (rng) => {
     const x = blend(0.235, [splash(rng, 0.16, 0.45)], [thump(160, 95, 0.08), 0, 0.31],
       [level(puff(rng, 950, 4850, 0.004, 0.046)), 0.006, 0.56]);

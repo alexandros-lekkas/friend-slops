@@ -83,6 +83,23 @@ it('notices a friend once, tracks them across seats and outfits, and ignores act
   expect(names().filter((n) => /join|leave|step-|hop/.test(n))).toEqual(['plaza-join', 'plaza-step-grass', 'plaza-leave']);
 });
 
+it('makes room for a friend cue even on the same frame, then restores normal footfalls', () => {
+  const { me, step, heard } = park();
+  const friend = body('a');
+  step();
+  me.actor.person.steps++;
+  step([friend]);
+  for (let i = 0; i < 3; i++) step([friend]);
+  me.actor.person.steps += 2;
+  step([friend]);
+  me.actor.person.steps += 2;
+  step();
+  const gains = heard.filter((v) => v.name.startsWith('plaza-step')).map((v) => v.opts.gain!);
+  expect(gains).toHaveLength(3);
+  expect(gains[0]).toBeLessThan(gains[1] / 2);
+  expect(gains[2]).toBe(gains[0]);
+});
+
 it('keeps my own jump and only the closest two in a crowd, including ties', () => {
   const { me, step, names } = park();
   const group = Array.from({ length: 7 }, (_, i) => body('friend-' + i));
@@ -125,7 +142,7 @@ it('turns towards the falls, hears only the nearest door and leaves the clearing
     const casino = gate.game === 'broke-by-midnight';
     expect(live().filter((name) => !['falls', 'plaza-fair'].includes(name))).toEqual(
       casino ? ['plaza-midnight', 'plaza-chips'] : ['fire', 'plaza-temple']);
-    expect(p.music).toBeCloseTo(casino ? 0.54 : 0.71);
+    expect(p.music).toBeCloseTo(casino ? 0.43 : 0.71);
   }
   expect(names()).toContain('plaza-laugh');
   expect(heard.find((v) => v.name === 'plaza-midnight')?.opts.bus).toBe('music');

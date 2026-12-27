@@ -68,16 +68,30 @@ export class Park {
     }
     if (title) { this.feet.clear(); return; }
 
+    // Establish who is here before playing steps. A foot falling on the same frame yields to the greeting.
     let joined = false, left = false;
     for (const w of list) {
       if (w.room) continue;
-      const steps = w.actor.person.steps, old = this.feet.get(w.peer);
-      if (!old) {
+      const feet = this.feet.get(w.peer);
+      if (feet) feet.seen = this.frame;
+      else {
         if (w !== mine) joined = true;
-        this.feet.set(w.peer, { steps, grounded: w.grounded, last: -1, seen: this.frame });
-        continue;
+        this.feet.set(w.peer, { steps: w.actor.person.steps, grounded: w.grounded, last: -1, seen: this.frame });
       }
-      old.seen = this.frame;
+    }
+    for (const [id, feet] of this.feet) if (feet.seen !== this.frame) {
+      this.feet.delete(id);
+      left = true;
+    }
+    // One sound even if a whole group arrives together. No roll call on first entering.
+    if ((joined || left) && this.frame > 1 && now - this.changed > 0.35) {
+      this.play(joined ? 'plaza-join' : 'plaza-leave');
+      this.changed = now;
+    }
+    const underGreeting = now - this.changed < 0.46 ? 0.42 : 1;
+    for (const w of list) {
+      if (w.room) continue;
+      const steps = w.actor.person.steps, old = this.feet.get(w.peer)!;
       if (old.steps === steps && old.grounded === w.grounded) continue;
       const jump = old.grounded !== w.grounded;
       const step = steps > old.steps && w.grounded && w.speed > 0.45 && now - old.last > 0.13;
@@ -105,17 +119,8 @@ export class Park {
       const surface = this.map.surface(w.x, w.z);
       const strength = jump ? 1.04 : (steps % 2 ? 0.63 : 0.87) * (w.speed > 5 ? 1.1 : 1);
       this.play(`plaza-step-${surface}`, {
-        gain: gain * strength, pan, rate: (jump ? 0.86 : 1.04) + Math.random() * 0.12,
+        gain: gain * strength * underGreeting, pan, rate: (jump ? 0.86 : 1.04) + Math.random() * 0.12,
       });
-    }
-    for (const [id, feet] of this.feet) if (feet.seen !== this.frame) {
-      this.feet.delete(id);
-      left = true;
-    }
-    // One sound even if a whole group arrives together. No roll call on first entering.
-    if ((joined || left) && this.frame > 1 && now - this.changed > 0.35) {
-      this.play(joined ? 'plaza-join' : 'plaza-leave');
-      this.changed = now;
     }
   }
 
@@ -166,7 +171,7 @@ export class Park {
         this.laugh = now + 7 + Math.random() * 9;
       }
       if (sound === 'totem' || sound === 'midnight') {
-        this.music = Math.min(this.music, 1 - (sound === 'totem' ? 0.29 : 0.46) * gain);
+        this.music = Math.min(this.music, 1 - (sound === 'totem' ? 0.29 : 0.57) * gain);
       }
       for (const name of layers[sound]) {
         const band = name === 'plaza-midnight';
