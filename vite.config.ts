@@ -129,17 +129,11 @@ const rightTime: Plugin = {
   name: 'right-time',
   apply: 'build',
   transform(code, id) {
-    if (/@trystero-p2p\/nostr\/dist\/index/.test(id)) {
-      // What was heard before I came into the room again: see src/net/stale.ts.
-      const hear = 'if (topicTag?.[1]) {';
-      if (code.split(hear).length !== 2) return this.error('Trystero hears its relays in another way now. Look at rightTime in vite.config.ts.');
-      return { code: code.replace(hear, 'if (topicTag?.[1] && !globalThis.oldSignal?.(payload)) {'), map: null };
-    }
-    // One name for as long as the page is open, unless it has slept: see src/net/stale.ts.
+    // Another name each time it enters a room again: see src/net/stale.ts.
     if (/@trystero-p2p\/core\/dist\/strategy\.mjs/.test(id)) {
       const name = '\tconst clientId = createIdentityClientId();\n', enter = '\treturn ((config, roomId, ...extra) => {\n';
       if (code.split(name).length !== 2 || code.split(enter).length !== 2) return this.error('Trystero names a page in another way now. Look at rightTime in vite.config.ts.');
-      return { code: code.replace(name, name.replace('const', 'let')).replace(enter, `${enter}\t\tif (globalThis.slept?.()) clientId = createIdentityClientId();\n`), map: null };
+      return { code: code.replace(name, name.replace('const', 'let')).replace(enter, `${enter}\t\tif (globalThis.newName?.()) clientId = createIdentityClientId();\n`), map: null };
     }
     if (!/@trystero-p2p\/nostr\/dist\/protocol/.test(id)) return;
     const clock = 'const now = () => Math.floor(Date.now() / 1e3);';
