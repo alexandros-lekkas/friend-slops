@@ -1,6 +1,6 @@
 /** Simpler versions of a shape: only those that are used are kept, and each is what the worker made. */
 import * as THREE from 'three';
-import { MeshoptSimplifier } from 'meshoptimizer';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { expect, test, vi } from 'vitest';
 import type { Done, Task } from '../src/render/thin.worker';
 

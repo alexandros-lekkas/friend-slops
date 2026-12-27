@@ -1,5 +1,5 @@
 /**
- * What the live game wrote into its log. Needs the key in LOG_KEY.
+ * What the live game wrote into its log. Needs its address in --site or SITE, and the key in LOG_KEY.
  *   npm run logs                     one entry for each time somebody had the page open
  *   npm run logs -- matches          one line for each match
  *   npm run logs -- match <number>   that match as a story, and its map as a picture beside it
@@ -7,7 +7,7 @@
  *   npm run logs -- giveups          where people give up: screens, steps of the tutorial, rooms, matches
  *   npm run logs -- builds           the versions of the game that were played, the newest first
  * --build <first letters> takes only one of those versions, --phones and --computers only such devices: before and after a change.
- * --days 30 goes further back than a week, --tests shows our own test browsers instead, --site <address> asks another copy.
+ * --days 30 goes further back than a week, --tests shows our own test browsers instead, --site <address> says which copy to ask, or SITE does.
  */
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,10 +17,11 @@ import { buildsOf, choose, lineOf, mapOf, matchesOf, middle, plain, storyOf, sum
 
 const args = process.argv.slice(2);
 const opt = (name, other) => (args.includes(`--${name}`) ? args.splice(args.indexOf(`--${name}`), 2)[1] : other);
-const site = opt('site', 'https://hungry-totem.aflekkas.com'), days = Number(opt('days', 7)), build = opt('build'), out = opt('out', tmpdir());
+const site = opt('site', process.env.SITE), days = Number(opt('days', 7)), build = opt('build'), out = opt('out', tmpdir());
 const tests = args.includes('--tests');
 const [what = 'visits', which] = args.filter((a) => !a.startsWith('--'));
 const { LOG_KEY } = process.env;
+if (!site) throw new Error('Say which site: --site https://...');
 if (!LOG_KEY) throw new Error('Set LOG_KEY to the key of the live site.');
 const rows = [];
 for (let since = 0; ;) {

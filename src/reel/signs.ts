@@ -1,4 +1,4 @@
-/** What is written on the film itself: names on wooden signs, and the name of the game at the end. */
+/** What is written on the film itself: names on wooden signs, and where to play at the end. */
 import type { Role } from '../sim/game';
 import signUrl from '../ui/sign.svg?url';
 import tabUrl from '../ui/tab-violet.svg?url';
@@ -7,7 +7,8 @@ const load = (src: string) => Object.assign(new Image(), { src });
 const board = load(signUrl);
 const tab = load(tabUrl);
 const logo = load('/art/logo.webp');
-export const ADDRESS = 'hungry-totem.aflekkas.com';
+/** Where this page was opened: right on every address it is ever put on. */
+export const ADDRESS = location.host;
 /** The letters of the rest of the game. */
 const FONT = `${getComputedStyle(document.documentElement).getPropertyValue('--ui-hand').trim() || "'Totem Cut'"}, Cabin, sans-serif`;
 

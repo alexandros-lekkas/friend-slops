@@ -65,7 +65,7 @@ export async function roomPage(code: string, build: string, savedHost = false): 
     const match = JSON.stringify([code, build]);
     if ((!savedHost && sessionStorage.getItem('match page') !== match) || sessionStorage.getItem('return page') === match) return;
     for (const name of await caches.keys()) {
-      if (!name.startsWith('hungry-totem-')) continue;
+      if (!/^(friend-slops|hungry-totem)-/.test(name)) continue;
       const cache = await caches.open(name);
       const page = await cache.match('/');
       if (!page || !(await cache.match(`/assets/${build}`)) || !(await page.clone().text()).includes(`src="/assets/${build}"`)) continue;

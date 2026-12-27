@@ -12,11 +12,15 @@
  */
 export interface News { name: string; day: string; from: string; to: string; points: string[]; pictures: string[] }
 
-export const REPOSITORY = 'https://github.com/alexandros-lekkas/hungry-totem';
+export const REPOSITORY = 'https://github.com/alexandros-lekkas/friend-slops';
+/** Up to this version Hungry Totem was released from a repository of its own, and those pages are still there. Taking over a newer one from it: raise this. */
+const LAST_THERE = '0.58.0';
+export const home = (news: News): string =>
+  NEWS.indexOf(news) < NEWS.findIndex(({ name }) => name === LAST_THERE) ? REPOSITORY : 'https://github.com/alexandros-lekkas/hungry-totem';
 /** The page of one version. tools/releases.mjs makes it. */
-export const release = ({ name }: News): string => `${REPOSITORY}/releases/tag/v${name}`;
+export const release = (news: News): string => `${home(news)}/releases/tag/v${news.name}`;
 /** Every line that changed, for that page. */
-export const changes = ({ from, to }: News): string => `${REPOSITORY}/compare/${from}...${to}`;
+export const changes = (news: News): string => `${home(news)}/compare/${news.from}...${news.to}`;
 
 export const NEWS: News[] = [
   {
