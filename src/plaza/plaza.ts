@@ -51,6 +51,7 @@ export class Plaza {
   private lastTold = '';
   private follow = new Follow();
   private eye = new THREE.Vector3();
+  private approach?: { at: THREE.Vector3; turn: THREE.Quaternion; fov: number; t: number };
   /** The first screen: nobody walks, and you stand there to be chosen. */
   title = false;
   readonly hands = new Hands();
@@ -59,7 +60,7 @@ export class Plaza {
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
-  approach?: (gate: Gate) => void;
+  preloadGate?: (gate: Gate) => void;
   ready: (gate: Gate) => boolean = () => false;
 
   constructor(private view: Drawing) {
@@ -81,6 +82,10 @@ export class Plaza {
 
   /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
   enter(title = false, back = false): void {
+    const { camera } = this;
+    this.approach = this.title && !title && !back
+      ? { at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, t: 0 }
+      : undefined;
     this.title = title;
     this.greet(back);
     // The page's own name stands there.
@@ -218,7 +223,7 @@ export class Plaza {
       if (b.room) return b.actor.walk(b, dt, time, true);
       if (i === this.me) {
         walk(b, push, dt);
-        if (!this.title && this.approach) for (const g of GATES) if (g.game && onPad(g, b.x, b.z)) this.approach(g);
+        if (!this.title && this.preloadGate) for (const g of GATES) if (g.game && onPad(g, b.x, b.z)) this.preloadGate(g);
         const gate = !this.title && throughGate(b.x, b.z);
         if (gate && this.ready(gate)) this.wipe.close(gate.color, () => { if (!this.title && !b.room) this.into(b, GATES.indexOf(gate) + 1); });
       }
@@ -268,6 +273,17 @@ export class Plaza {
     }
     this.follow.update(camera, me, hands, dt, clearBehind, cut);
     camera.position.add(this.place.root.position);
+    // Ease from the live title into the moving follow camera. Input stays live.
+    const start = this.approach;
+    if (start) {
+      start.t = min(1, start.t + dt / 0.55);
+      const left = 1 - start.t * start.t * (3 - 2 * start.t);
+      camera.position.lerp(start.at, left);
+      camera.quaternion.slerp(start.turn, left);
+      camera.fov += (start.fov - camera.fov) * left;
+      camera.updateProjectionMatrix();
+      if (start.t === 1) this.approach = undefined;
+    }
     camera.updateMatrixWorld();
     SEEN.value.set(X + me.x, Z + me.z);
   }

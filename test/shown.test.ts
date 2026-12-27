@@ -47,7 +47,7 @@ it('a chosen quality gets its pixels and its grass at once, and only then', () =
   let sized = 0;
   const tufts = { count: 0, userData: { all: 800 } };
   const scene = new LitScene(night);
-  const fit = new Fit({ domElement: {}, setPixelRatio() {}, setSize() { sized++; } } as never);
+  const fit = new Fit({ domElement: {}, setDrawingBufferSize() { sized++; } } as never);
   fit.size = [1280, 720];
   fit.update(scene, 0);
   sized = 0;
@@ -69,7 +69,7 @@ it('drops the previous shadow on a switch and restores the canvas even if a draw
   const a = new LitScene({ ...night, skin: [1, 1.5, 1.7], zenith: false }), b = new LitScene(night);
   const target = new THREE.WebGLRenderTarget(), dispose = vi.spyOn(target, 'dispose');
   let bound = target;
-  const r = { info: { reset() {} }, setPixelRatio() {}, setSize() {}, domElement: {}, toneMappingExposure: 2,
+  const r = { info: { reset() {} }, setDrawingBufferSize() {}, domElement: {}, toneMappingExposure: 2,
     shadowMap: { autoUpdate: false }, getRenderTarget: () => bound, setRenderTarget(to: typeof target) { bound = to; },
     render() { throw new Error('lost'); } };
   const fit = new Fit(r as never);
@@ -219,4 +219,29 @@ it('in a real match nobody clears the mist by a click: it comes with the next ma
 it('main.ts tells a real match from How to play', async () => {
   const { default: main } = await import('../src/main.ts?raw');
   expect(main).toContain('view.hunted = !!session && !session.world.lesson;');
+});
+
+it('keeps the live title picture behind the room until the first walking picture', () => {
+  const stage = stageOf({
+    now: 'menu', drawn: 'menu', onPlaza: true, camp: {}, pace: { step: 0 },
+    plaza: { hands: {}, title: true }, view: { share() {} },
+  });
+  const { dataset } = document.body;
+  const previous = { ...dataset };
+  try {
+    Object.assign(dataset, { stage: 'menu', plaza: 'home' });
+    (stage.show as (name: string) => void)('lobby');
+    expect(dataset.stage).toBe('menu');
+    expect(stage.covers).toBe(false);
+    Object.assign(stage, { wake() {}, plaza: {
+      title: true, enter() {}, wipe: { open() {} },
+      render() { expect(dataset.stage).toBe('menu'); },
+    } });
+    (stage.render as (dt: number, time: number) => void)(1 / 60, 1);
+    expect(dataset.stage).toBe('lobby');
+    expect(stage.covers).toBe(true);
+  } finally {
+    for (const key of Object.keys(dataset)) delete dataset[key];
+    Object.assign(dataset, previous);
+  }
 });
