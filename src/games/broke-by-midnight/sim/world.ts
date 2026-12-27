@@ -204,6 +204,8 @@ export type Event =
   | { k: 'result'; p: number; s: number; stake: number; pay: number }
   /** Everything one player had on the round, once, after its results. */
   | { k: 'net'; p: number; s: number; stake: number; pay: number }
+  /** The house's present with somebody's first result. */
+  | { k: 'welcome'; p: number; amt: number }
   | { k: 'roll' | 'spin' | 'flip'; s: number; p: number }
   | { k: 'bet'; p: number; s: number; amt: number }
   /** r is a house guest's look, when one of them was hit. */

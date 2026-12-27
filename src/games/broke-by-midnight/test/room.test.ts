@@ -10,6 +10,7 @@ import type { World, Act, Event } from '../sim/world';
 type TableSession = Session<World, Act, Event>;
 import { idleInput } from '../../party/types';
 import { DAYS, standings } from '../sim/world';
+import { WELCOME } from '../sim/evening';
 import { PLACES } from '../sim/room';
 import type { Game } from '../sim/game';
 
@@ -394,11 +395,12 @@ it('pays a bet that stayed open through a cut once', () => {
   w.until = w.clock + 30;
   for (let i = 0; i < 20 * 60 && w.tables[s].bets[0]?.pay === undefined; i++) advance(host, 1);
   const paid = w.tables[s].bets[0]?.pay ?? 0;
-  expect(w.players[seat].cash).toBe(cash + paid);
+  // The first result of the evening brings the house's present, apart from what the bet paid.
+  expect(w.players[seat].cash).toBe(cash + paid + WELCOME);
   const back = new Friend(net, 9, 'key-1');
   advance(host, 90);
   expect(back.session?.me).toBe(seat);
-  expect(w.players[seat].cash).toBe(cash + paid);
+  expect(w.players[seat].cash).toBe(cash + paid + WELCOME);
   expect(w.tables[s].bets.filter((b) => b.p === seat && b.pay !== undefined)).toHaveLength(1);
   held.mockRestore();
 });

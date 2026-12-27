@@ -151,6 +151,7 @@ export class Hud {
       if (my) this.gain(net, place, net ? '' : 'Money back');
       else if (Math.abs(net) >= much) this.say(e.p, w, `${net > 0 ? 'won' : 'lost'} ${money(Math.abs(net))}`, place, net > 0 ? 'win' : 'lose');
     }
+    if (e.k === 'welcome' && my) this.flash(`Welcome +${money(e.amt)}`, 'win', '', undefined, true);
     if (e.k === 'tip') { if (my) this.gain(e.amt, 'Envelope'); else this.say(e.p, w, `got ${money(e.amt)}`, 'Envelope', 'win'); }
     if (e.k === 'buy' && my) {
       this.purchase = e.item;

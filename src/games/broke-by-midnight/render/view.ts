@@ -7,12 +7,14 @@ import { LitScene } from '../../../render/light';
 import { detail, paint } from '../party/kit';
 import type { Session } from '../../party/session';
 import type { Body } from '../../party/types';
+import { DAYS } from '../sim/evening';
 import { DAY, standings, type Act, type Event, type World } from '../sim/world';
 import { ground, PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
 import { turn, warm } from '../../../render/warm';
 import { fadeTo, inWay } from '../../../render/makeway';
+import { warm } from '../../../render/warm';
 import { clearAisle, freeAisle } from './aisle';
 import { HIDEABLE } from './part';
 import { frameTable } from './framing';
@@ -66,6 +68,8 @@ export class View {
   private tonight = new Tonight();
   private stage?: Stage;
   private finale?: Finale;
+  /** How far the last wheel is made ahead: pictures until its next piece, and whether the card has it. */
+  private ahead = { wait: 0, sent: false, gone: false };
   private clock = watch();
   private gates = new Gates();
   private mist!: ReturnType<typeof haze>;
@@ -158,6 +162,8 @@ export class View {
     // A blink or a held object may already have left the scene.
     this.stage?.hide();
     this.finale?.hide();
+    this.finale?.clear();
+    this.ahead.gone = true;
     this.regulars.dispose();
     for (const { human } of this.staff) human.dispose();
     for (const { human } of this.people.values()) human.dispose();
@@ -168,6 +174,25 @@ export class View {
     }
     this.scene.unload();
     this.wardrobe.dispose();
+  }
+
+  private stageLast(): Finale { return (this.finale ??= new Finale(this.scene, this.weak, this.wardrobe, (...a) => this.burst(...a))); }
+  /** The last wheel and its people are built a piece at a time from the receipt before the last night on, and sent to the card. Its first picture then waits for nothing. */
+  private prepare(w: World): void {
+    const soon = w.day === DAYS ? w.phase === 'day' || w.phase === 'last' : w.day === DAYS - 1 && w.phase === 'night';
+    if (!soon) {
+      if (this.ahead.sent && w.day < DAYS - 1) { this.ahead.sent = false; this.finale?.clear(); }
+      return;
+    }
+    if (this.ahead.sent || w.dragging || this.ahead.wait-- > 0) return;
+    this.ahead.wait = 8;
+    if (!this.finale) return void this.stageLast();
+    if (this.finale.expect(standings(w).filter((a) => !a.out).map((a) => ({ id: a.p < 0 ? 200 + a.look : a.p, look: a.look })))) return;
+    this.ahead.sent = true;
+    const { scene, drawing, finale } = this;
+    // Only what is new, in the light of the whole room.
+    const part = Object.create(scene, { traverse: { value: (f: (o: THREE.Object3D) => void) => { scene.traverse((o) => { if ((o as THREE.Light).isLight) f(o); }); finale.traverse(f); } } }) as THREE.Scene;
+    void warm(drawing.renderer, part, this.camera, drawing.post?.scene, () => !this.ahead.gone).catch(() => undefined);
   }
 
   /** Whoever leads now, a friend or a guest of the house. */
@@ -252,6 +277,7 @@ export class View {
     if (cast) this.following = false;
     if (!cast || cast.last) this.stage?.hide();
     if (!cast?.last) this.finale?.hide();
+    if (w) this.prepare(w);
     if (w && session && !cast) {
       if (w.dragging) this.eviction(dt, w, session);
       else { this.filmed = undefined; this.watch(dt, w, session, yaw, pitch); }
@@ -305,7 +331,7 @@ export class View {
       this.tables.frame(w ?? IDLE(performance.now() / 1000));
       this.tonight.frame();
       for (const { human, tag, wave } of this.people.values()) human.root.visible = tag.visible = wave.visible = false;
-      if (cast?.last) (this.finale ??= new Finale(this.scene, this.weak, this.wardrobe, (...a) => this.burst(...a))).frame(dt, w!, cast.crew, cast.last.free, camera, cast.last.sign);
+      if (cast?.last) this.stageLast().frame(dt, w!, cast.crew, cast.last.free, camera, cast.last.sign);
       else if (cast) (this.stage ??= new Stage(this.scene, this.weak, this.wardrobe)).frame(dt, cast, this.camera, this.mouse);
     }
     if (!calm.matches) this.mist.time.value += dt;

@@ -2,10 +2,10 @@
 import { PLAIN } from '../../../render/quality';
 import * as THREE from 'three';
 import { detail, FINISHES, GRAIN, type Kit } from '../party/kit';
-import { BAR, CRAPS, ground, LIARS, POKER, SALON, PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS, TRACK } from '../sim/room';
+import { BAR, CRAPS, ground, JACK, LIARS, POKER, SALON, PLACES, PLANTS, HALF_X, HALF_Z, ROULETTE, SHOP, SOFAS, TRACK } from '../sim/room';
 import type { Tables } from './tables';
 import { stool } from './chairs';
-import { PENDANT } from './lamps';
+import { PENDANT, RUNNERS } from './lamps';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BRASS, curtain, DEEP, doors, framed, palm, panel, plant, velvet, sconce, sofa, WALNUT } from './fittings';
 import { alley } from './afterhours';
@@ -234,6 +234,9 @@ export function* raiseCasino(weak: boolean, tables: Tables): Generator<void, THR
   // Lamplight on the green runner leads from the pit up to the round tables.
   wash(0, 0.02, -6.35, 5.2, 3.4, 0xff9a3c, PLAIN ? 0.04 : 0.13);
   wash(0, SALON.y + 0.02, -10, 3.2, 4.4, 0xff9a3c, PLAIN ? 0.04 : 0.12);
+  // What the lamps throw past the tables of the pit onto their rugs, and before the stools at the track.
+  for (const [{ x, z }, w, d] of [[ROULETTE, 7.4, 6.4], [CRAPS, 6.6, 6.6], [JACK, 7.6, 6.2]] as const) wash(x, 0.025, z, w, d, 0xffa54a, PLAIN ? 0.04 : 0.1);
+  for (const { x, z } of RUNNERS) wash(x + 3.5, 0.02, z, 5.4, 6.6, 0xffa54a, PLAIN ? 0.03 : 0.08);
   part(root, PENDANT.x, 0, PENDANT.z, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }));
   part(root, LIARS.x, 0, LIARS.z, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }));
   part(root, CRAPS.x, 0, CRAPS.z - 0.4, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }, 3.35));
@@ -285,6 +288,7 @@ export function* raiseCasino(weak: boolean, tables: Tables): Generator<void, THR
   curtain(calm.from(-HALF_X, 0, 9, Math.PI / 2), 2.9, 3.7);
   sign('BROKE BY MIDNIGHT', 0xff3d5a, PLAIN ? 0.78 : 0.95, 0, 3.85, HALF_Z - 0.35, Math.PI);
 
+  for (const at of RUNNERS) pokerLamp(k, at, at.y);
   // The brass horseshoe and the row of bulbs over the photo finish.
   k.from(TRACK.x, 0, TRACK.z - 5);
   for (const [metal, radius, width, z] of [[true, 0.445, 0.088, 0.07], [false, 0.445, 0.032, 0.145]] as const) {

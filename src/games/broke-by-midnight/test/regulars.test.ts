@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../sim/game';
 import { PLACES, SHARK } from '../sim/room';
-import { REGULARS, inside, route, whereabouts } from '../sim/regulars';
+import { RAIL, REGULARS, inside, route, whereabouts } from '../sim/regulars';
 import { TICK } from '../sim/move';
 import { standings } from '../sim/world';
 import { ANTE } from '../games/liars/rules';
@@ -185,4 +185,22 @@ it('still fills liar\'s dice with house guests while poker keeps its company', (
   run(g, 1.4);
   expect(w.tables[dice].liars!.hands.filter((h) => h.p < 0).length).toBeGreaterThanOrEqual(1);
   expect(w.tables[dice].liars!.hands).toHaveLength(6);
+});
+
+it('lets the guests watch the wheel, the dice, the cards and the horses from the rail', () => {
+  const g = started(1, 1), w = g.world, seen = new Set<number>();
+  w.day = 3;
+  for (const { x, z } of RAIL) expect(route({ x: 0, z: 10.1 }, { x, z }, w).length, `${x} ${z}`).toBeGreaterThan(3);
+  w.until = w.clock + 1e4;
+  for (let i = 0; i < 2400; i++) {
+    run(g, 0.2);
+    for (const r of w.regulars!) {
+      const now = whereabouts(r, w.clock), at = RAIL.findIndex((s) => r.at < 0 && s.x === now.x && s.z === now.z);
+      if (at < 0 || !now.there) continue;
+      seen.add(at);
+      const { to } = RAIL[at], far = Math.hypot(to.x - now.x, to.z - now.z);
+      expect((Math.sin(now.yaw) * (to.x - now.x) + Math.cos(now.yaw) * (to.z - now.z)) / far).toBeCloseTo(1);
+    }
+  }
+  expect(seen.size).toBeGreaterThan(2);
 });
