@@ -8,6 +8,9 @@ export const MOST = 1.2;
 /** Bottom of the green shade. It hangs in the middle of the felt, above the sightline across it. */
 export const PENDANT = { ...POKER, y: SALON.y + 2.06 };
 
+/** The two shades over the track. They leave the sign on the wall free. */
+export const RUNNERS = [-3.1, 3.1].map((d) => ({ x: TRACK.x, y: 3.8, z: TRACK.z + d }));
+
 export interface Lamp {
   at: [x: number, y: number, z: number];
   /** Towards here; without it the lamp shines all round. */
@@ -37,9 +40,9 @@ function shade({ x, z }: typeof POKER): Lamp[] {
 
 export const LAMPS: Lamp[] = [
   // Warm pools on the pit, cutting off before the dark aisle.
-  down(ROULETTE.x, 3.19, ROULETTE.z, 2.2, 0.6, 285, 0xffc683, 78),
-  down(JACK.x, 4.45, JACK.z - 0.8, 2.2, 0.6, 389, 0xffc683, 61),
-  down(CRAPS.x, 3.15, CRAPS.z - 0.4, 1.2, 1, 268, 0xffc579, 79),
+  down(ROULETTE.x, 3.19, ROULETTE.z, 2.2, 0.6, 400, 0xffc683, 70),
+  down(JACK.x, 4.45, JACK.z - 0.8, 2.2, 0.6, 560, 0xffc683, 54),
+  down(CRAPS.x, 3.15, CRAPS.z - 0.4, 1.2, 1, 390, 0xffc579, 70),
   down(HILO.x, 3.5, HILO.z - 0.4, 1.6, 1, 262, 0xffc577, 78),
   ...shade(POKER), ...shade(LIARS),
   // Three steps up to the golden salon. Pick out the edge of the clock and the curtain pleats.
@@ -79,8 +82,9 @@ export const LAMPS: Lamp[] = [
   { at: [CUPS.x, 2.62, -14.17], size: [1.83, 0.45], color: 0xff1458, power: 13 },
   down(CUPS.x + 0.15, 3.3, CUPS.z + 0.47, 0.7, 0.7, 74, 0xffe2b8, 84),
   down(14, 2.79, -10.25, 1.65, 0.45, 38, 0xffbf73, 91),
-  // The runners, monitors and the finish line at the north end of the track.
-  ...[-4, 0, 4].map(d => down(TRACK.x, 4.4, TRACK.z + d, 1, 2, 123, 0xffc98d, 83)),
+  // The runners in the light, the floor before them dark. Then the monitors.
+  ...RUNNERS.map(({ x, y, z }) => down(x, y - 0.09, z, 0.9, 1.1, 330, 0xffcf96, 84)),
+  down(TRACK.x, 4.6, TRACK.z, 1, 8, 90, 0xffc98d, 70),
   { at: [-17.2, 2.73, TRACK.z], to: [-12.5, 0.95, TRACK.z], size: [8.8, 1.13], wide: 101, color: 0x7cead5, power: 91 },
   ...MINES_Z.map((z): Lamp => ({ at: [-15.9, 1.6, z], to: [-12.5, 0.4, z], size: [0.9, 0.9], wide: 150, color: 0x6affa8, power: 13 })),
   down(-15.15, 4.26, -11.79, 0.65, 3.2, 81, 0xffba69, 92),

@@ -2,7 +2,7 @@
  * The other guests: whoever the crew did not pick wanders about, plays a little and gets up when a player wants the seat.
  * Their money is in rivals.ts. A walk is one line in the world, and where they are on it follows from the clock.
  */
-import { barriers, BOXES, HALF_X, HALF_Z, PLACES, type Box, type Kind } from './room';
+import { barriers, BOXES, CRAPS, HALF_X, HALF_Z, JACK, PLACES, ROULETTE, TRACK, type Box, type Kind } from './room';
 import { DAY, GUESTS, HOUSE, LIMITS, MOST, PRACTICE, loan, newcomer, type World } from './world';
 import { isOpen, mayPlay, type Entry } from './evening';
 import type { Game } from './game';
@@ -48,6 +48,11 @@ const DOOR = { x: 0, z: 10.1 };
 const WAITING = [[-3.1, 6.48], [5.47, 7.3], [11.6, 2.5], [-8.45, 10.1], [6.8, 8.84]];
 /** Spots to stand and look: at the tank, by the sofas, between the tables. */
 const SPOTS = [[11.7, -5.42], [6.6, 8.4], [-11.6, 11.7], [12.4, 12.5], [-3.1, 10.3], [9.44, 2.4], [-7.3, 10.5], [2.4, 8.48]];
+/** And where the rail is best, with what they look at from there: the wheel, the dice, the cards, the horses. */
+export const RAIL: { x: number; z: number; to: { x: number; z: number } }[] = [
+  { x: -7.6, z: 2.2, to: ROULETTE }, { x: 2.2, z: 1.8, to: CRAPS }, { x: 2.7, z: -3.8, to: JACK },
+  { x: -11.5, z: -3.4, to: TRACK }, { x: -11.5, z: -0.2, to: TRACK },
+];
 export const IDLE: Kind[] = ['sink', 'shop', 'shark', 'bar', 'liars', 'cups'];
 const BAR = PLACES.findIndex((p) => p.kind === 'bar'), POKER = PLACES.findIndex((p) => p.kind === 'poker');
 const SOLO = (s: number) => PLACES[s].seats.length === 1;
@@ -142,6 +147,8 @@ export function whereabouts(r: Regular, clock: number): { x: number; z: number; 
   const seat = PLACES[r.at]?.seats[r.seat];
   if (seat) return { ...seat, speed: 0, there: true };
   const x = way.at(-2)!, z = way.at(-1)!;
+  const { to } = RAIL.find((s) => s.x === x && s.z === z) ?? {};
+  if (to) return { x, z, yaw: Math.atan2(to.x - x, to.z - z), speed: 0, there: true };
   // Standing about, they turn to the middle of the room.
   return { x, z, yaw: Math.atan2(-x, -2 - z), speed: 0, there: true };
 }
@@ -250,6 +257,8 @@ function drink(w: World, r: Regular): boolean {
   return walk(w, r, PLACES[BAR].seats[seat], BAR, seat, 20 + chance(r, 4) * 20);
 }
 function stand(w: World, r: Regular): void {
+  const rail = RAIL.filter((s) => isOpen(w, s.to === TRACK ? 'races' : 'pit') && !w.regulars!.some((o) => o !== r && o.at < 0 && o.way.at(-2) === s.x && o.way.at(-1) === s.z));
+  if (rail.length && chance(r, 10) < 0.7 && walk(w, r, rail[Math.floor(chance(r, 11) * rail.length)], -1, 0, 6 + chance(r, 6) * 6)) return;
   const [x, z] = SPOTS[Math.floor(chance(r, 5) * SPOTS.length)];
   if (!walk(w, r, { x, z }, -1, 0, 3 + chance(r, 6) * 4)) Object.assign(r, { way: [DOOR.x, DOOR.z], since: w.clock, at: -1, until: w.clock + 2 });
 }
