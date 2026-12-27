@@ -1,5 +1,19 @@
-.golf-putt{position:fixed;z-index:12;right:max(22px,env(safe-area-inset-right));bottom:max(84px,env(safe-area-inset-bottom));width:132px;height:154px;padding:4px 8px 10px;border:2px solid #b59867;border-radius:70px 70px 18px 18px;background:#293d36ed;color:#f0dfb8;box-shadow:0 5px 20px #192b2866;font:600 12px Lexend,sans-serif;touch-action:none;cursor:grab;overflow:hidden;user-select:none}
-.golf-putt svg{position:relative;z-index:1;width:108px;height:108px;fill:none;stroke:currentColor;stroke-width:2;pointer-events:none}.golf-putt svg path{stroke-width:3}.golf-putt b{position:relative;z-index:1;display:block;font:inherit}.golf-putt:active{cursor:grabbing}.golf-putt:focus-visible{outline:3px solid #fff0b9;outline-offset:5px}.golf-putt:disabled{opacity:.65;cursor:default}.golf-charge{position:absolute;left:0;right:0;bottom:0;height:calc(var(--power,0)*100%);background:#bc925b36;pointer-events:none}.golf-putt[hidden]{display:none}@media(max-width:600px){.golf-putt{right:14px;bottom:110px;width:105px;height:126px}.golf-putt svg{width:84px;height:84px}body:has(.golf-putt) .gate-play>strong{font-size:12px!important;max-width:90vw;text-align:center}}
-
-body[data-inside=golf] .gate-play>span{font-size:11px;padding:2px 6px;border-width:1px;box-shadow:none}
-@media(min-aspect-ratio:19/10) and (max-height:600px){.golf-putt{width:94px;height:112px;right:14px;bottom:48px;font-size:10px}.golf-putt svg{width:76px;height:76px}body[data-inside=golf] .gate-play>strong{font-size:11px;padding:5px 14px}}
+.golf-putt { position: fixed; z-index: 12; right: max(22px, env(safe-area-inset-right)); bottom: max(84px, env(safe-area-inset-bottom)); width: 128px; height: 128px; padding: 0; border: 4px solid #ffd77c; border-radius: 50%; background: conic-gradient(#ff6a48 calc(var(--power, 0) * 100%), transparent 0), #17606a; color: #fff6de; box-shadow: 0 4px 0 #9c6a1d, 0 8px 18px #16353d66; touch-action: none; cursor: grab; overflow: visible; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.golf-putt[hidden] { display: none; }
+.golf-putt::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: #1f7680; }
+.golf-putt:active { cursor: grabbing; }
+.golf-putt:focus-visible { outline: 3px solid #fff0b9; outline-offset: 5px; }
+.golf-putt svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.golf-putt .aim { transform: rotate(var(--turn, 0rad)); transform-origin: 60px 58px; }
+.golf-putt .band { stroke: #ffd77c; stroke-width: 5; stroke-dasharray: 1 10; }
+.golf-putt .ball { fill: var(--mine, #ffd23f); stroke: #fff; stroke-width: 4; }
+.golf-putt .hand path { fill: #fff6de; stroke: #17454d; stroke-width: 4; }
+.golf-putt:not([data-state=show]) .hand, .golf-putt:is([data-state=roll], [data-state=in]) .aim { display: none; }
+.golf-putt:is([data-state=roll], [data-state=in]) { opacity: 0.45; cursor: default; }
+.golf-putt[data-state=show] .hand { animation: golf-pull 1.7s ease-in-out infinite; }
+.golf-putt[data-state=show] .band { animation: golf-band 1.7s ease-in-out infinite; }
+@keyframes golf-pull { 0%, 15% { transform: translateY(-22px); } 65%, 80% { transform: translateY(8px); opacity: 1; } 92%, 100% { transform: translateY(8px); opacity: 0; } }
+@keyframes golf-band { 0%, 15% { opacity: 0; } 60%, 100% { opacity: 1; } }
+body[data-inside=golf] .gate-play #thumbs .jump { display: none; }
+@media (max-width: 600px) { .golf-putt { right: 16px; bottom: 96px; width: 118px; height: 118px; } }
+@media (min-aspect-ratio: 19/10) and (max-height: 600px) { .golf-putt { width: 108px; height: 108px; right: max(16px, env(safe-area-inset-right)); bottom: 34px; } }
