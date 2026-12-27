@@ -33,11 +33,11 @@ export const canDouble = (g: Game['world'], b: Bet) => (g.phase === 'day' || g.p
 export const canSplit = (g: Game['world'], b: Bet) => canDouble(g, b) && !b.pick && worth(b.cards![0]) === worth(b.cards![1]);
 
 const THINK = 15, MORE = 7;
-function draw(g: Game, bet: Bet): void {
+function draw(g: Game, t: Table, bet: Bet): void {
   bet.cards!.push(card(g.luck));
   if (count(bet.cards!) >= 21) bet.stood = true;
   delete bet.hints;
-  g.events.push({ k: 'card', p: bet.p });
+  g.events.push({ k: 'card', p: bet.p, s: g.world.tables.indexOf(t) });
 }
 
 /** Only who has nothing left to decide, and only before the dealer goes on. */
@@ -65,11 +65,11 @@ export const rules: TableRules = {
     const bet = turn(t, p.id);
     if (!bet) return;
     if (a.k === 'stand') bet.stood = true;
-    else if (a.k === 'hit') draw(g, bet);
+    else if (a.k === 'hit') draw(g, t, bet);
     else if (a.k === 'double' && canDouble(w, bet)) {
       p.cash -= bet.amt;
       bet.amt *= 2;
-      draw(g, bet);
+      draw(g, t, bet);
       bet.stood = true;
     } else if (a.k === 'split' && canSplit(w, bet)) {
       p.cash -= bet.amt;
@@ -77,7 +77,7 @@ export const rules: TableRules = {
       Object.assign(bet, { pick: FIRST, cards: [one] });
       t.bets.splice(t.bets.indexOf(bet) + 1, 0, other);
       for (const b of [bet, other]) {
-        draw(g, b);
+        draw(g, t, b);
         // Aces get one card each, as everywhere.
         if (face(one) === 1) b.stood = true;
       }
@@ -100,7 +100,7 @@ export const rules: TableRules = {
     if (more && t.phase === 'run') return g.go(t, 'deal', 0.7);
     if (more) {
       result.push(card(g.luck));
-      g.events.push({ k: 'card', p: -1 });
+      g.events.push({ k: 'card', p: -1, s });
       // The longest wait is where the next card can break him.
       return g.go(t, 'deal', count(result) < 17 ? 1.15 : 0.8);
     }

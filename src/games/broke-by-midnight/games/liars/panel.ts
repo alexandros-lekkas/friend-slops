@@ -5,13 +5,11 @@ import { $, button, el } from '../../ui/dom';
 import { nameOf } from '../friends';
 import { onPage } from '../pins';
 import { ANTE, DICE, encode, face, maximum, order, quantity, SEATS } from './rules';
-import { rattle } from './sound';
 
 const pips = (pip: number) => String.fromCodePoint(0x267f + pip);
 const claim = (bid: number) => `${quantity(bid)} × ${pips(face(bid))}`;
 
 export function panel(): Panel {
-  let stamp = '';
   let adjust: ((n: number) => void) | undefined;
   return {
     service: true,
@@ -37,10 +35,6 @@ export function panel(): Panel {
         moves.append(join);
         return;
       }
-      const event = `${t.since}/${r.bid}/${t.phase}/${r.shown}`;
-      const sound = ui.sound();
-      if (event !== stamp && sound) rattle(sound, t);
-      stamp = event;
       const turn = r.hands[r.turn], mine = p.id === turn.p;
       const name = (id: number) => id === p.id ? 'You' : nameOf(w, id);
       const n = r.hands.length * DICE;

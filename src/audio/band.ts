@@ -35,6 +35,8 @@ export class Band {
   private floor: GainNode;
   private next = -1;
   private outside = false;
+  /** The bands behind the gates keep time with the one in the square. */
+  plazaStart = 0;
   private fogs?: { src: AudioBufferSourceNode; gain: GainNode }[];
   private fogSince = 0;
   private sounding: number[] = [];
@@ -127,6 +129,7 @@ export class Band {
     if (outside !== this.outside) {
       // One clock through the gate. Crossfade even long samples already scheduled on the other side.
       this.outside = outside;
+      if (outside) this.plazaStart = next;
       for (const layer of Object.keys(this.strips) as Layer[]) this.cut(layer, next, true);
       for (const { src } of this.fogs ?? []) src.stop(next + 0.6);
       this.fogs = undefined;

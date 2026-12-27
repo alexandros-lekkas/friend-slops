@@ -60,6 +60,7 @@ export class Plaza {
   readonly hands = new Hands();
   readonly slop = new Slop();
   readonly wipe = new Wipe();
+  listen?: (list: readonly Body[], me: number, yaw: number, title: boolean) => void;
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
@@ -385,6 +386,7 @@ export class Plaza {
     PRONE.value = 0;
     const step = min(0.1, dt);
     this.move(step, time);
+    this.listen?.(this.bodies, this.me, this.hands.yaw, this.title);
     this.toys?.update(this.title ? [] : this.bodies, time, step, this.hands.yaw, swaying(), this.bodies[this.me]);
     this.look(step);
     this.watch(step);

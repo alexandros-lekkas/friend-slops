@@ -40,6 +40,7 @@ export const TREES = [
   [-6.65, -15.1, 0.79], [-7.13, -14.2, 0.69], [8.44, -19.75, 0.82], [6.85, -14.2, 0.84],
   [6.06, -13.7, 0.74], [17.12, -4.43, 0.79], [14.2, 9.91, 0.71],
 ].filter((tree) => !cleared(tree));
+export const FALLS: [number, number] = [-11.85, -5.57];
 export const HULL = [-7.6, 13.92];
 export const BLOCKS: Block[] = [
   at([-3.62, 11.51], 0.67),

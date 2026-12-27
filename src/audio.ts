@@ -7,6 +7,7 @@ import { Foley } from './audio/foley';
 import { hideKind } from './audio/ground';
 import { Mixer, type Options, type Playing } from './audio/mixer';
 import { BANK } from './audio/bank';
+import { Park } from './audio/park';
 import { Score } from './audio/score';
 import { TWISTS } from './audio/nights';
 import { isGadget } from './sim/gadgets';
@@ -91,6 +92,7 @@ export class Sound {
   private foley!: Foley;
   private bored = new Bored();
   private score!: Score;
+  park?: Park;
   private worker?: Worker;
   /** Speech has a worker of its own, or an early tip would wait behind the menu music. */
   private mouth?: Worker;
@@ -205,10 +207,10 @@ export class Sound {
     // Browsers only allow sound after a click or a key, and may take it away again.
     for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => this.wake(), { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (this.ctx) document.hidden ? this.rest() : this.wake(); });
-    document.addEventListener('click', (e) => { if ((e.target as Element).closest?.('button')) this.mix?.play('click', { bus: 'ui' }); }, { capture: true });
+    document.addEventListener('click', (e) => { if ((e.target as Element).closest?.('button')) this.button('click'); }, { capture: true });
     document.addEventListener('pointerover', (e) => {
       const button = (e.target as Element).closest?.('button');
-      if (e.pointerType === 'mouse' && button && !button.contains(e.relatedTarget as Node)) this.mix?.play('hover', { bus: 'ui' });
+      if (e.pointerType === 'mouse' && button && !button.contains(e.relatedTarget as Node)) this.button('hover');
     });
     setInterval(() => this.idle(), 120);
   }
@@ -226,6 +228,11 @@ export class Sound {
     if (this.mix) this.mix.add(m.name, m.take, m.wave, m.rate);
     else this.waiting.push(m);
   }
+
+  /** One of the shared sounds, for a game that has speakers of its own. */
+  piece(name: string): AudioBuffer | undefined { return this.mix?.piece(name); }
+  /** How far everything steps back for a friend who speaks now. */
+  get dipped(): number { return this.low; }
 
   /** Has sounds made that most nights can do without (nights.ts): 'musket', 'gimmick', 'airdrop', 'rowboat', 'beast', 'parrots'. Ask as soon as it is known that tonight has them. */
   need(...what: string[]): void {
@@ -303,8 +310,10 @@ export class Sound {
   private low = 1;
   /** Everything makes room, and what is always there makes a little more. */
   private under(to: number): void {
-    this.mix?.beneath(to);
-    this.mix?.lean(to < 0.8 ? 0.75 : 1);
+    // Voice chat already holds through pauses. Let the clearing return promptly afterwards.
+    const release = this.park?.active ? 0.2 : 1;
+    this.mix?.beneath(to, release);
+    this.mix?.lean(to < 0.8 ? 0.75 : 1, release);
   }
 
   private open(ctx: BaseAudioContext, light: boolean, hand?: { now: number }): void {
@@ -313,6 +322,7 @@ export class Sound {
     this.ambience = new Ambience(this.mix);
     this.foley = new Foley(this.mix);
     this.score = new Score(this.mix);
+    this.park = new Park(this.mix, this.score.band);
     Object.assign(this.foley, this.heard);
     this.foley.tread = () => this.score.band.yield();
     // What was made before the first click is seventy megabytes by now. As much as eight thousandths of a second allow at a time, the most urgent first.
@@ -389,9 +399,10 @@ export class Sound {
     const { band } = this.score;
     const plaza = offlineClock(mix.ctx) ? undefined : document.body?.dataset.plaza;
     const place = plaza ? 'plaza' : this.tune ?? 'menu';
+    if (!plaza) this.park?.stop();
     if (plaza || ((!playing || over) && !band.busy)) {
       band.mood = { ...band.mood, place, home: plaza === 'home' };
-      band.loud(over && playing ? 0.6 : 0.85, 2);
+      band.loud(over && playing ? 0.6 : 0.85 * (this.park?.music ?? 1), plaza ? 0.65 : 2);
     }
     this.night(!playing && place === 'menu');
     // Also while the pictures stutter: the band must not trip over a slow one.
@@ -516,8 +527,26 @@ export class Sound {
     return this.mix && { voices: this.mix.count, ...this.mix.tally, danger: this.score.danger, omen: this.score.omen, around: this.ambience.now };
   }
 
-  /** One letter of what the star on the plaza says. */
-  chirp(name: string, take: number, rate: number): void { this.mix?.play(name, { bus: 'ui', take, rate }); }
+  private button(what: 'hover' | 'click'): void {
+    this.mix?.play(document.body.dataset.plaza ? `plaza-${what}` : what, { bus: 'ui' });
+  }
+
+  wipe(way: 'shut' | 'open'): void {
+    this.mix?.play(`plaza-${way}`, { bus: 'ui' });
+  }
+
+  /** Keep the band down between letters. A friend can still bring it lower through dip(). */
+  private chirped = -1;
+  chirp(name: string, take: number, rate: number): void {
+    const { mix } = this;
+    const chatting = this.low < 0.8;
+    if (!mix || !this.chosen[0] || (chatting && mix.now - this.chirped < 0.16)) return;
+    if (!mix.play(name, { bus: 'ui', take, rate, gain: chatting ? 0.38 : 0.55 })) return;
+    if (mix.now - this.chirped > 0.12) {
+      mix.duck(0.65, 0.34);
+      this.chirped = mix.now;
+    }
+  }
 
   /** The two answers to a press: done, or not now. The same everywhere. Before either, your hand goes out. */
   sign(what: 'yes' | 'no' | 'press' | 'flowers' | 'crown'): void {

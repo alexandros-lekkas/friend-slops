@@ -20,7 +20,7 @@ it('approaching downloads once, crossing opens once, walking out releases the vi
   const menu = { hidden: true };
   vi.stubGlobal('document', { getElementById: () => menu });
   const shell = new Shell({
-    stage: { plaza, showing: 'lobby' }, room: () => ({}), island: () => false, sound: { levels: vi.fn() },
+    stage: { plaza, showing: 'lobby' }, room: () => ({}), island: () => false, sound: { levels: vi.fn(), need: vi.fn() },
   } as unknown as ConstructorParameters<typeof Shell>[0]);
   shell.connect(plaza);
   expect(plaza.ready(GATES[0])).toBe(true);
