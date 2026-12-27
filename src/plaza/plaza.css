@@ -130,9 +130,9 @@ body[data-plaza] {
   &:has(:is(#settings, #guide, #manual, #tidings, #emotes, #games, #join, #school):not([hidden]), #lobby:not([hidden]) #wait:not(:empty), #home:not([hidden]) #note:not(:empty)) #slop { visibility: hidden; }
 }
 #slop {
-  position: fixed; z-index: 2; left: 0; top: 0; width: max-content; max-width: min(312px, 68vw);
-  padding: 12px 20px; border-radius: 24px; background: white; box-shadow: 0 0 0 3px var(--rim), 0 6px 14px #14334b42;
-  color: var(--ui-ink); font: 900 clamp(16px, 2.7vmin, 20px)/1.25 var(--ui-hand); text-align: center; text-wrap: balance;
+  position: fixed; z-index: 2; left: 0; top: 0; width: max-content; max-width: min(250px, 65vw);
+  padding: 9px 18px 10px; border-radius: 30px; background: white; box-shadow: 0 0 0 3px var(--rim), 0 6px 14px #14334b42;
+  color: var(--ui-ink); font: 900 clamp(15px, 2.7vmin, 18px)/1.25 var(--ui-hand); text-align: center; text-wrap: balance;
   pointer-events: none; transform-origin: var(--tip) bottom; animation: slop 240ms var(--ui-spring);
 }
 #slop::before, #slop::after { content: ''; position: absolute; left: var(--tip, 50%); top: 100%; width: 26px; height: 18px; margin-left: -13px; background: var(--rim); clip-path: polygon(0 0, 100% 0, 50% 100%); }
