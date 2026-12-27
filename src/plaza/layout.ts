@@ -31,6 +31,9 @@ const cleared = ([x, z, r]: number[]) => GATES.slice(1).some(({ turn }) => {
   const far = x * Math.sin(turn) - z * Math.cos(turn), aside = Math.abs(x * Math.cos(turn) + z * Math.sin(turn));
   return far > 0 && aside < (far < 12 ? 1.6 : r > 1 ? 6.7 : 4.2);
 });
+/** Whether scenery here would stand over the way to a new gate. The first two have theirs composed by hand. */
+export const crowds = (x: number, z: number, wide: number) => GATES.slice(2).some(({ turn }) =>
+  x * Math.sin(turn) > z * Math.cos(turn) && Math.abs(x * Math.cos(turn) + z * Math.sin(turn)) < wide);
 /** Position and girth. Slender silver birches grow in pairs at the wood's edge. */
 export const TREES = [
   [-6.38, 10.77, 1.05], [7.03, 12.64, 0.84], [13.7, 3.2, 1.42], [14, 8, 0.83], [9, 14, 1.19],

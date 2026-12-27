@@ -10,7 +10,7 @@ import { breathe } from '../render/warm';
 import { blossom, bracken, deadfall } from './meadow';
 import { wetFeet } from './lagoon';
 import { daylight, earth } from './day';
-import { GATES, TREES, ROCKS, SEATS, TORCHES, inland, land, terraceAt, traffic } from './layout';
+import { GATES, TREES, ROCKS, SEATS, TORCHES, crowds, inland, land, terraceAt, traffic } from './layout';
 import type { Sway } from './toys';
 
 const { sin, cos, abs, max, hypot } = Math;
@@ -173,6 +173,7 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
   await breathe();
   for (let i = 0; i < 10; i++) {
     const z = i * 0.92 - 0.74, x = 13.45 + 0.37 * sin(z);
+    if (crowds(x, z, 3.5)) continue;
     add('rock', x, z, 1 + 0.42 * rand(i), land(x, z));
     add('fern', x - 0.56, z, 1.11, land(x, z) + 0.74);
   }
