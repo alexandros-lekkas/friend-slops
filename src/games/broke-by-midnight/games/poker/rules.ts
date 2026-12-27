@@ -159,6 +159,17 @@ function end(g: Game, t: Table): void {
   g.go(t, 'deal', shown ? SHOWN : 2.2);
 }
 
+/** The host vanished and some cards are known to nobody. Never deal them anew: everybody takes back what they put in. */
+export function callOff(g: Game, t: Table): void {
+  const k = t.poker;
+  if (!k || k.round === 5 || !k.hands.some((h) => !h.out && h.cards.some((c) => c > 51))) return;
+  for (const h of k.hands) {
+    const from = purse(g.world, h.p);
+    if (from) from.cash += h.all;
+  }
+  close(g, t);
+}
+
 function close(g: Game, t: Table): void {
   const k = t.poker!, more = g.world.phase === 'day' || g.world.phase === 'lobby';
   Object.assign(k, { hands: [], board: [], round: 0, showing: false, turn: -1 });

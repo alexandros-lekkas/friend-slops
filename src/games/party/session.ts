@@ -56,8 +56,8 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
   finished = false;
   private told = new Map<string, string>();
 
-  constructor(private rules: Rules<W, A, E>, public me: number, private send: (peer: string, snap: Snap) => void, world?: W) {
-    this.game = rules.create(world);
+  constructor(private rules: Rules<W, A, E>, public me: number, private send: (peer: string, snap: Snap) => void, game?: Sim<W, A, E>) {
+    this.game = game ?? rules.create();
   }
   get world(): W { return this.game.world; }
 
@@ -172,6 +172,7 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
   private events: E[] = [];
   private offset = 0;
   private sat = -1;
+  private heard = 0;
   finished = false;
 
   constructor(private rules: Rules<W, A, E>, public me: number, first: Snap, private send: (m: { t: 'keys'; keys: Keys[] } | { t: 'act'; a: A }) => void) {
@@ -183,6 +184,12 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
     if (this.finished) return;
     this.finished = !!s.final;
     const clock = s.c;
+    if (s.w && this.world) {
+      // Somebody else runs it now, or the line was cut. They have none of the keys from before and never will.
+      this.pending = [];
+      this.snaps = [];
+      this.offset = 0;
+    }
     if (s.w || (s.d && this.world)) {
       const old = this.world?.players;
       this.world = s.w ? JSON.parse(s.w) : { ...this.world, ...JSON.parse(s.d!) };
@@ -192,7 +199,7 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
     if (!this.world) return;
     const ahead = clock - now / 1000;
     this.offset = !this.offset || Math.abs(ahead - this.offset) > 0.5 ? ahead : this.offset + (ahead - this.offset) * 0.05;
-    this.world.clock = clock;
+    this.world.clock = this.heard = clock;
     for (const [id, x, y, z, vx, vy, vz, yaw, pitch] of s.f) Object.assign(this.world.players[id] ?? {}, { x, y, z, vx, vy, vz, yaw, pitch });
     this.snaps.push({ at: now, f: s.f });
     if (this.snaps.length > 30) this.snaps.shift();
@@ -211,6 +218,9 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
     }
     this.before ??= bodyOf(this.self);
   }
+
+  /** All I was ever told, as it last was: to go on from when the host is gone. */
+  get last(): W { return { ...structuredClone(this.world), clock: this.heard }; }
 
   private walk(p: W['players'][number], input: Input): void {
     if ((p.at ?? -1) < 0) this.rules.predict(this.self, p, input, this.world.clock, this.world);

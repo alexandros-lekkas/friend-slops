@@ -54,7 +54,10 @@ type FromHost =
   | { t: 'heir'; id: string; need: number; share: Share; heirs: string[] }
   | { t: 'sealed'; id: string } & Part
   /** The host leaves, and the match is yours from now on. */
-  | { t: 'yours' } & Part
+  /** `raw`: not packed, as a page that closes has no time for it. */
+  | { t: 'yours'; raw?: boolean } & Part
+  /** To the only friend in a game behind a gate: the room and who sits where, for when I vanish. Nothing they may not see. */
+  | { t: 'only'; pack: string }
   /** Somebody waves in the room or on the results: which member, and what. */
   | { t: 'emote'; who: number; emote: number }
   | { t: 'start'; match: number; seat: number; info: Info }
@@ -107,6 +110,8 @@ interface Pack {
   /** Those of the match who pressed Leave. */
   left?: string[];
   match?: { id: number; game: Saved };
+  /** The round of a game behind a gate (games/party/match.ts). */
+  gate?: unknown;
   /** How often the match has changed hands. */
   term: number;
   /** Whom the host sent away, and whether newcomers are still let in. */
@@ -148,6 +153,14 @@ export interface LobbyEvents {
   /** Ordered game messages. Only between the current host and admitted members. */
   gatePlaying?(): boolean;
   gate?(peer: string, data: unknown): void;
+  /** What is played behind the gate, for the next host. `whole`: with every secret. */
+  gateSave?(whole: boolean): unknown;
+  /** Whether that friend has a place in it. '' is me. */
+  gateSeat?(peer: string): boolean;
+  /** It goes on in this browser. `alone`: only from what I saw, until the host is back. */
+  gateOn?(saved: unknown, alone: boolean): void;
+  /** Its end is on the screen, and the host has nothing more to say about it. */
+  gateOver?(): boolean;
   /** The duel is off, because this one has gone. Back to the room. */
   off?(who: string): void;
   closed(reason: string): void;
@@ -191,6 +204,11 @@ const LOOK_TIME = 8000;
 /** Friends are here and none of them hosts: then nobody does. */
 const LOOK_SHORT = 3000;
 const SEALS = 3;
+/** Behind a gate nobody stands still for long. The host is gone for good after so much silence, and somebody takes over so soon after. */
+const GATE_SILENT = 6;
+const GATE_AFTER = 1200;
+/** A round there is a few KB, so it is written down and sealed every second. */
+const GATE_KEEP = 1000;
 /** How often whoever hosts writes the match down. */
 const KEEP_EVERY = 2000;
 /** And gives it, sealed, to a few guests: every second time. */
@@ -231,6 +249,14 @@ export const whyOf = (reason: string): string => Object.entries(WHY).find(([, te
 /** Cannot be worked out from what it gave before. */
 const chance = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 export { codeReady, newCode } from './proof';
+/** A friend runs such a round within seconds of its host's going. So whoever comes back looks for them first. */
+export function behindGate(pack: string | undefined): boolean {
+  try {
+    return !!(JSON.parse(pack ?? '{}') as Pack).gate;
+  } catch {
+    return false;
+  }
+}
 export const cleanCode = (raw: string) => raw.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
 
 const cleanEmote = (n: unknown) => (Number.isInteger(n) && (n as number) > 0 && (n as number) <= EMOTES.length ? (n as number) : 0);
@@ -418,6 +444,7 @@ export class Lobby {
         if (!open() || !this.near.has(peer) || !message || typeof message !== 'object') return;
         if ((message as { t?: string }).t === 'gate') {
           if (this.hosting ? this.guests.has(peer) && this.limit(peer).tossed.ok() : peer === this.hostPeer && peer === this.proved) {
+            this.heard = true;
             this.on.gate?.(peer, (message as { data?: unknown }).data);
           }
           return;
@@ -612,7 +639,7 @@ export class Lobby {
       // Not a word about who sits where: this could be anybody.
       if (this.sitting.size < 16) this.sitting.add(peer);
       if (known?.key === key) this.lose(peer);
-      return this.tell(peer, { t: 'lobby', members: [], playing: !!this.host && this.host.world.phase !== 'over', term: this.term });
+      return this.tell(peer, { t: 'lobby', members: [], playing: this.running || this.gating, term: this.term });
     }
     this.sitting.delete(peer);
     if (known?.key === key) {
@@ -796,7 +823,7 @@ export class Lobby {
     for (const peer of only ? [only] : this.guests.keys()) this.tell(peer, { t: 'lobby', members: publicList, playing, who: (only && this.reading) || (!this.running && !this.places.has(this.guests.get(peer)!.key)) ? who.map(([p]) => [p, -1]) : who, you: who.findIndex(([p]) => p === peer), away: this.away, term: this.term, ...this.stop(peer), ...(isle && { isle }), ...(this.faces.some(Boolean) && { faces: this.faces }), ...(isPlain(this.rules) ? {} : { rules: this.rules }) });
     // A gate invitation sent by members must follow the lobby packet that admits its recipient.
     if (!only) this.on.members(this.who, playing);
-    if (!only) for (const peer of this.sitting) this.tell(peer, { t: 'lobby', members: [], playing: !!this.host && this.host.world.phase !== 'over', term: this.term });
+    if (!only) for (const peer of this.sitting) this.tell(peer, { t: 'lobby', members: [], playing: this.running || this.gating, term: this.term });
   }
 
   // --- Leaving and coming back (docs/hill-climb/rejoin.md) ---
@@ -842,8 +869,16 @@ export class Lobby {
   /** Writes the match down every now and then. */
   private keepUp(): void {
     clearTimeout(this.keeper);
-    const { host } = this;
-    if (!(host || this.reading) || this.closed) return;
+    const { host, gating } = this;
+    const ended = this.gated && !gating;
+    this.gated = gating;
+    if (ended && this.hosting && !this.closed) {
+      // Nobody comes back to a round that is over.
+      this.trust = undefined;
+      this.on.keep?.(undefined);
+      this.announce();
+    }
+    if (!(host || this.reading || gating) || this.closed) return;
     const pack = this.pack();
     this.on.keep?.(pack);
     if (pack) void this.entrust(pack);
@@ -852,8 +887,22 @@ export class Lobby {
     this.seatWaiting();
     if (host && (String(host.away) !== String(this.away) || this.ended === this.running)) this.announce();
     this.ended = !this.running;
-    this.keeper = setTimeout(() => this.keepUp(), KEEP_EVERY) as unknown as number;
+    this.keeper = setTimeout(() => this.keepUp(), gating ? GATE_KEEP : KEEP_EVERY) as unknown as number;
   }
+
+  /** A round behind a gate has begun here, or goes on here. */
+  tend(): void { this.keepUp(); }
+  private gated = false;
+  /** I run a round behind a gate, and it can go on elsewhere. */
+  private get gating(): boolean {
+    return this.hosting && !!this.on.gateSave && !!this.on.gatePlaying?.();
+  }
+  /** I am a guest in one. */
+  private get visiting(): boolean {
+    return !this.hosting && !this.resting && !!this.on.gateOn && !!this.on.gateSeat?.('');
+  }
+  /** Friends in it, first come first. */
+  private get seated(): string[] { return this.next.filter((peer) => this.on.gateSeat?.(peer)); }
 
   /** A match is on, and not over yet. */
   private get running(): boolean {
@@ -867,6 +916,7 @@ export class Lobby {
   }
   /** The same in the waiting room too: then it is only the room. */
   private packed(): string {
+    const gate = this.gating && !(this.leaving && this.guests.size && !this.seated.length) ? this.on.gateSave!(true) : undefined;
     const { host } = this;
     // Whoever leaves a duel takes it along: the other one gets the room, and not where everything lies.
     const over = !host || host.world.phase === 'over' || (this.leaving && !!this.duel);
@@ -879,7 +929,7 @@ export class Lobby {
       here: [...this.guests.values()].filter((g) => !this.running || this.places.has(g.key)).map((g) => [g.key, g.member.name]),
       left: [...this.left, ...(this.leaving ? [this.key] : [])],
       held: [...(this.leaving ? [] : [this.key]), ...this.expected, ...waiting],
-      ...(game && { match: { id: host!.match, game } }),
+      ...(game && { match: { id: host!.match, game } }), ...(gate !== undefined && { gate }),
       term: this.term, room: roomSecret(this.code), over, ...(over && { owed: this.letDown, grudges: this.wrongs }), ...(this.duel && !this.leaving && { duel: this.score, ground: this.ground }), ...(this.shut && { barred: [...this.barred], shut: true }),
     };
     return JSON.stringify(pack);
@@ -926,7 +976,11 @@ export class Lobby {
       // Between its two rounds the duel goes on as soon as the other one is here.
       if (pack.over && this.duel) this.attend();
       // The room goes on, and the next match keeps to whose turn it is.
-      if (pack.over) return this.missing.clear(), false;
+      if (pack.over) {
+        this.missing.clear();
+        if (pack.gate) this.on.gateOn?.(pack.gate, false);
+        return false;
+      }
       if (pack.match) this.run(loadGame(pack.match.game, chance, isHonest), this.places.get(this.key) ?? 0, pack.match.id, true);
       else this.begin = setTimeout(() => this.start(this.total), this.missing.size ? 4000 : 0) as unknown as number;
       if (pack.match) return true;
@@ -992,9 +1046,14 @@ export class Lobby {
     // While I was away for so long a friend may have taken over. With computer players only there is nobody who could.
     // And where I took over myself, the one before me may be back and have a match on with the others: I look first, and claim nothing.
     if (this.hosting && this.term > 0) return this.stepAside(true);
-    if (this.hosting && this.host && this.places.size > 1) return this.stepAside();
+    if (this.hosting && ((this.host && this.places.size > 1) || (this.gating && this.guests.size))) return this.stepAside();
     if (this.hosting) for (const peer of [...this.guests.keys()]) this.lose(peer);
     else if (this.hostPeer) this.lostHost();
+    // It was I who was away. The others have most likely played on, and what I last saw is old.
+    if (this.visiting) {
+      clearTimeout(this.successor);
+      this.successor = setTimeout(() => this.succeed(performance.now()), ALONE_AFTER) as unknown as number;
+    }
     this.call();
   }
 
@@ -1031,8 +1090,10 @@ export class Lobby {
 
   /** Gives the sealed match to a few guests, and each a share of its key. Until it is over whoever came late gets none: a cheat could come in several times. */
   private async entrust(pack: string): Promise<void> {
-    const { running } = this;
-    const list = this.next.filter((peer) => !running || !this.late.has(this.guests.get(peer)!.key));
+    const { running, gating } = this;
+    const list = gating ? this.seated : this.next.filter((peer) => !running || !this.late.has(this.guests.get(peer)!.key));
+    if (gating && list.length === 1) this.confide(list[0]);
+    else this.confided = '';
     if (list.length < 2) return void (this.trust = undefined);
     // The results get a key of their own, and at once.
     const who = [this.host?.match, running, ...list].join();
@@ -1043,7 +1104,7 @@ export class Lobby {
       split(key, list.length, need).forEach((share, i) => this.tell(list[i], { t: 'heir', id: this.trust!.id, need, share, heirs: list }));
     }
     // Much bigger than anything else that is sent, so not as often as for myself.
-    else if (performance.now() - this.sealedAt < Math.max(SEAL_EVERY, this.sealedSize / SEAL_RATE)) return;
+    else if (performance.now() - this.sealedAt < Math.max(gating ? GATE_KEEP - 100 : SEAL_EVERY, this.sealedSize / SEAL_RATE)) return;
     this.sealedAt = performance.now();
     const { id, key } = this.trust;
     const data = await seal(pack, key);
@@ -1059,6 +1120,24 @@ export class Lobby {
     }
   }
 
+  /**
+   * With a single friend a key cannot be shared out, and with the whole key they could look into my cards while we play. So they get
+   * no secret at all, sealed or not: only the room and who sits where. If I vanish without a word they go on from what they saw,
+   * and the game calls off fairly what hangs on something hidden (`load` in games/party/types.ts).
+   */
+  private confide(peer: string): void {
+    const pack = JSON.stringify({
+      build: BUILD, code: this.code, total: this.total, taught: true, turns: '', places: [], late: [], here: [], held: [this.key, ...this.expected],
+      term: this.term, room: roomSecret(this.code), over: true, gate: this.on.gateSave!(false), ...(this.shut && { barred: [...this.barred], shut: true }),
+    } satisfies Pack);
+    if (this.confided === peer + pack) return;
+    this.confided = peer + pack;
+    this.tell(peer, { t: 'only', pack });
+  }
+  private confided = '';
+  /** What the host confided to me. */
+  private only?: string;
+
   private leaving = false;
   private saidBye = false;
   /** Somebody leaves on purpose. A guest only says so. When it is whoever hosts, the next one gets everything at once. This closes the lobby, unless there is nobody to take it: then false. */
@@ -1072,10 +1151,12 @@ export class Lobby {
     this.leaving = false;
     // Not to somebody whose phone is locked, while another is awake: nobody would run it.
     const asleep = (peer: string) => !!this.host?.silent(peer);
-    const next = this.next;
+    const next = this.gating && this.seated.length ? this.seated : this.next;
     const roomOnly = !pack || !next.length;
     const [heir, ...rest] = (roomOnly ? [...this.guests.keys()] : next).sort((a, b) => +asleep(a) - +asleep(b));
     if (!this.hosting || !heir) return false;
+    // Everybody else in the room, also those who have no place in the round.
+    if (this.gating) for (const peer of this.guests.keys()) if (peer !== heir && !rest.includes(peer)) rest.push(peer);
     if (this.host) this.host.paused = true;
     const parts = roomOnly ? [] : cut(base64(await squeeze(pack)));
     if (this.closed || !this.guests.has(heir) || !parts) return false;
@@ -1104,7 +1185,8 @@ export class Lobby {
   /** Every now and then while the host is away for good. My share goes to whoever is next, by the host's own last list. */
   private succeed(since: number): void {
     clearTimeout(this.successor);
-    if (this.closed || this.hosting || this.hostPeer || !(this.playing || this.sawEnd || this.promised) || this.dueling) return;
+    if (this.closed || this.hosting || this.hostPeer || !(this.playing || this.sawEnd || this.promised || this.visiting) || this.dueling) return;
+    if (this.visiting && this.only) return this.become(this.only, 1);
     // lostHost would begin the whole order again.
     if (this.playing) clearTimeout(this.timer);
     const passed = Math.floor((performance.now() - since) / HEIR_TIME);
@@ -1149,7 +1231,7 @@ export class Lobby {
       const some = all.filter((_, i) => bits & (1 << i));
       if (some.length !== piece.need || new Set(some.map((s) => s.x)).size < piece.need) continue;
       const pack = await unseal(sealed.data, join(some));
-      await Promise.all([engine(), matchCode()]);
+      if (!behindGate(pack)) await Promise.all([engine(), matchCode()]);
       if (this.closed || this.hosting || this.hostPeer || this.proved) return;
       if (pack) return this.become(pack, 1);
     }
@@ -1167,7 +1249,7 @@ export class Lobby {
       // It may have been sealed a moment before the end. I have seen that there was one.
       if (more && this.sawEnd) pack = JSON.stringify(Object.assign(all, { match: undefined, over: true }));
       setRoomSecret(all.room);
-      this.reading = more > 0 && !!all.over && !this.dueling;
+      this.reading = more > 0 && !!all.over && !all.gate && !this.dueling;
     } catch {
       return;
     }
@@ -1183,6 +1265,7 @@ export class Lobby {
     this.hostPeer = this.proved = this.rival = '';
     this.guest = this.opening = this.sealed = this.first = this.goesOn = undefined;
     this.pieces = [];
+    this.only = undefined;
     this.coming.clear();
     this.mine.clear();
     this.stopAlone();
@@ -1252,7 +1335,7 @@ export class Lobby {
   private meet(peer: string): void {
     // Not whoever only looks in because I am back: they are with the other one.
     const stay = [...this.guests.values()].some((g) => performance.now() - g.since > 3000);
-    const [match, term, guests, dice] = [this.running && stay ? 1 : 0, this.term, this.guests.size, chance()];
+    const [match, term, guests, dice] = [(this.running || this.gating) && stay ? 1 : 0, this.term, this.guests.size, chance()];
     this.said.set(peer, [match, term, guests, dice]);
     this.tell(peer, { t: 'newer', term, match, guests, dice });
     this.settle(peer);
@@ -1289,11 +1372,24 @@ export class Lobby {
   }
 
   private silent = 0;
+  /** Something came from the host about the game behind the gate. */
+  private heard = false;
   private watcher = 0;
   /** A host whose phone is locked is still on the line, but says nothing. Counted by my own steps: I may have slept too. */
   private watch(): void {
     if (this.closed) return;
     this.watcher = setTimeout(() => this.watch(), 500) as unknown as number;
+    if (this.hostPeer && this.visiting) {
+      const quiet = !this.heard && !this.on.gateOver?.();
+      this.heard = false;
+      this.silent = quiet ? this.silent + 0.5 : 0;
+      if (this.silent < GATE_SILENT) return;
+      this.silent = 0;
+      this.proved = '';
+      this.link.drop?.(this.hostPeer);
+      if (this.hostPeer) this.lostHost();
+      return;
+    }
     if (!this.playing || !this.hostPeer) return;
     if (this.guest!.silence < 2.5) {
       if (this.silent) this.awaited = '';
@@ -1315,6 +1411,10 @@ export class Lobby {
   private alone?: HostSession;
   /** The host does not come back. I go on from what I saw, against computer players, until they do. */
   private goAlone(): void {
+    if (this.visiting) {
+      this.awaited = '';
+      return this.on.gateOn!(undefined, true);
+    }
     // A guest does not wait for the engine to get into a match, so it may still be on its way.
     if (!physicsHere()) return void engine().then(() => this.goAlone());
     const seen = this.guest;
@@ -1364,7 +1464,7 @@ export class Lobby {
   }
 
   /** Host only. Never put a returning player’s key on the wire. */
-  playerKey(peer: string): string | undefined { return this.guests.get(peer)?.key; }
+  playerKey(peer: string): string | undefined { return peer ? this.guests.get(peer)?.key : this.key; }
 
   /** Guests can write only to the host. Passing the empty string addresses the host. */
   gate(peer: string, data: object): void {
@@ -1742,10 +1842,12 @@ export class Lobby {
       return this.become(undefined, 1);
     }
     if (message.t === 'bye' && this.hostPeer) {
-      if ((!this.playing || this.dueling) && !this.first && message.heir !== true) return this.close(WHY.left);
+      if ((!this.playing || this.dueling) && !this.first && !this.visiting && message.heir !== true) return this.close(WHY.left);
       // They handed the match to one of us, who will be here in a moment. If not, there is still the sealed one.
       this.proved = '';
       this.lostHost();
+      // It waits for its next host, and then somebody takes over.
+      if (this.visiting) return;
       if (message.heir !== true) this.succeed(performance.now());
       // Their line may have changed at that very moment. In a match the time runs already.
       else if (this.pieces.length && !this.playing && !this.sawEnd) {
@@ -1760,10 +1862,16 @@ export class Lobby {
       if (data === undefined) return;
       this.proved = '';
       this.lostHost();
-      void unsqueeze(unbase64(data)).then(async (pack) => { await Promise.all([engine(), matchCode()]); if (!this.closed && !this.hosting && !this.hostPeer) this.become(pack, 1); }, () => undefined);
+      const { raw } = message;
+      void Promise.resolve(raw ? data : unsqueeze(unbase64(data))).then(async (pack) => { if (!behindGate(pack)) await Promise.all([engine(), matchCode()]); if (!this.closed && !this.hosting && !this.hostPeer) this.become(pack, 1); }, () => undefined);
       return;
     }
+    if (message.t === 'only' && this.hostPeer && typeof message.pack === 'string') {
+      this.only = message.pack;
+      this.pieces = [];
+    }
     if (message.t === 'heir' && this.hostPeer && Array.isArray(message.heirs) && typeof message.id === 'string' && cleanShare(message.share)) {
+      this.only = undefined;
       this.heirs = message.heirs.filter((p) => typeof p === 'string').slice(0, MAX_PLAYERS);
       // Everybody gets a share at their own place in the list.
       this.myPlace = message.share.x - 1;
@@ -1950,6 +2058,14 @@ export class Lobby {
       }, DUEL_WAIT) as unknown as number;
       return this.on.waiting?.();
     }
+    if (this.visiting) {
+      // It stays on the screen, and nobody moves.
+      this.awaited = this.who[0]?.name || 'the host';
+      clearTimeout(this.timer);
+      clearTimeout(this.successor);
+      this.successor = setTimeout(() => this.succeed(performance.now()), GATE_AFTER) as unknown as number;
+      return this.on.waiting?.();
+    }
     if (this.playing) {
       // The island stays, and nobody moves.
       this.awaited = this.who[0]?.name ?? '';
@@ -1980,7 +2096,17 @@ export class Lobby {
     clearTimeout(this.begin);
     clearTimeout(this.attending);
     clearTimeout(this.wall);
-    if (this.hosting) this.on.keep?.(returning ? this.pack() : undefined);
+    const pack = this.hosting && returning ? this.pack() : undefined;
+    if (this.hosting) this.on.keep?.(pack);
+    // A page that closes or is loaded anew: a friend goes on with the round at once, and whoever comes back is their guest.
+    if (pack && this.gating) {
+      const [heir, ...rest] = this.seated, parts = heir ? cut(pack) : undefined;
+      for (const part of parts ?? []) this.tell(heir, { t: 'yours', raw: true, ...part });
+      if (parts) {
+        for (const peer of new Set([...rest, ...this.guests.keys()])) if (peer !== heir) this.tell(peer, { t: 'bye', heir: true });
+        this.saidBye = true;
+      }
+    }
     this.stopAlone();
     if (this.hosting && !returning && this.guests.size) {
       for (const peer of this.guests.keys()) this.tell(peer, { t: 'bye' });
