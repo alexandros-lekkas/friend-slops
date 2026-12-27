@@ -1,5 +1,5 @@
 import { atan2, clamp, cos, hypot, sin } from '../../sim/exact';
-import { walking, type Field, type Runner } from '../party/walking';
+import { chance, walking, type Field, type Runner } from '../party/walking';
 
 export const closing = 90;
 export const displays = [-3, -9, -15].flatMap((z, row) =>
@@ -15,6 +15,8 @@ const create = () => ({
   bags: Array.from({ length: 8 }, () => ({ loot: 0, safe: 0, ready: 0, immune: 0, note: '', until: 0 })),
   refill: displays.map(() => 0),
   lift: [] as number[], returned: 0,
+  /** Which bot does what, another one every round. */
+  luck: chance(840),
   guards: [-5, -11].map(z => ({ x: 0, z, yaw: 0, alert: 0, target: -1, asleep: false })),
 });
 export type Hall = Field<ReturnType<typeof create>>;
@@ -22,6 +24,12 @@ type Cue = { id: number; sound: string };
 function tell(w: Hall, events: Cue[], id: number, note: string, sound: string) {
   Object.assign(w.state.bags[id], { note, until: w.clock + 1.5 });
   events.push({ id, sound });
+}
+
+/** The bot that goes for the goose now. They take turns, so no seat is worth more than another. */
+function gooseBot({ clock, players, state }: Hall, p: Runner) {
+  const bots = players.filter(q => q.here && q.bot);
+  return bots[(state.luck + Math.floor(clock / 24)) % bots.length] === p;
 }
 
 export function target(w: Hall, p: Runner) {
@@ -104,10 +112,10 @@ function destination(w: Hall, p: Runner): Spot {
     return { x: lift[0] === p.id ? -0.6 : 0.6, z: 6 };
   }
   if (bags[p.id].loot >= 4 || w.clock > closing - 6) return door;
-  if (lift.length === 1 || (w.clock > 12 && w.clock >= returned && p.id === 1)) return goose;
+  if (lift.length === 1 || (w.clock > 12 && w.clock >= returned && gooseBot(w, p))) return goose;
   let best = Infinity, goal: Spot = door;
   displays.forEach((d, i) => {
-    const cost = distance(p, d) + (i % 3 === p.id % 3 ? 0 : 5);
+    const cost = distance(p, d) + (i % 3 === (p.id + w.state.luck) % 3 ? 0 : 5);
     if (refill[i] <= w.clock && cost < best) { goal = d; best = cost; }
   });
   return goal;
@@ -149,7 +157,7 @@ export const heist = walking<ReturnType<typeof create>, { k: 'take' }, Cue>({
       if (p.bot && !lift.includes(p.id) && !outside(p)) {
         const aim = target(w, p);
         if (aim && (aim.label !== 'Lift' || destination(w, p) === goose) &&
-            (!aim.victim || (p.id === 3 && !b.loot))) take(w, p, events);
+            (!aim.victim || ((p.id + w.state.luck) % 4 === 3 && !b.loot))) take(w, p, events);
       }
       if (outside(p) && b.loot) {
         b.safe += b.loot;

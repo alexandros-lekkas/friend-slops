@@ -27,6 +27,9 @@ interface Play<S, A, E> {
   mend?(w: Field<S>): void;
 }
 
+/** A whole number below `n`, new in every round. Draw it in `create` and keep it in the state, so the next host has it too. */
+export const chance = (n: number): number => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+
 const NAMES = ['Gary', 'Linda', 'Kevin', 'Brenda', 'Todd', 'Susan', 'Craig'];
 /** Runs from place to place near the middle, each in its own time. */
 function stroll({ id, x, z }: Runner, { clock }: { clock: number }): Partial<Input> {
