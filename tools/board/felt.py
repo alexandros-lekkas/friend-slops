@@ -103,7 +103,7 @@ def pack():
     os.makedirs(out, exist_ok=True)
     total = 0
     for name, im in cut.items():
-        f = os.path.join(out, name + '.webp')
+        f = os.path.join(out, f'felt-{name}.webp')
         im.save(f, quality=74 if name in ('logo', 'flags', 'rope') else 80, alpha_quality=70, method=6)
         total += os.path.getsize(f)
         print(f'{name:13} {im.width}x{im.height} {os.path.getsize(f) / 1000:.1f} KB')

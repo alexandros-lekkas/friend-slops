@@ -8,25 +8,25 @@ body[data-plaza] {
   --yellow: #ffc83c;
   --red: #c93a33;
   --green: #4c7a2b;
-  --round-cream: url(./felt/round-cream.webp?no-inline);
-  --round-yellow: url(./felt/round-yellow.webp?no-inline);
-  --round-red: url(./felt/round-red.webp?no-inline);
-  --round-green: url(./felt/round-green.webp?no-inline);
-  --round-blue: url(./felt/round-blue.webp?no-inline);
-  --short-cream: url(./felt/short-cream.webp?no-inline);
-  --short-yellow: url(./felt/short-yellow.webp?no-inline);
-  --short-red: url(./felt/short-red.webp?no-inline);
-  --long-cream: url(./felt/long-cream.webp?no-inline);
-  --long-yellow: url(./felt/long-yellow.webp?no-inline);
-  --patch: url(./felt/patch.webp?no-inline);
-  --flags: url(./felt/flags.webp?no-inline);
-  --rope: url(./felt/rope.webp?no-inline);
-  --peg: url(./felt/peg.webp?no-inline);
-  --sprig: url(./felt/sprig.webp?no-inline);
-  --logo: url(./felt/logo.webp?no-inline);
+  --round-cream: url(./felt/felt-round-cream.webp?no-inline);
+  --round-yellow: url(./felt/felt-round-yellow.webp?no-inline);
+  --round-red: url(./felt/felt-round-red.webp?no-inline);
+  --round-green: url(./felt/felt-round-green.webp?no-inline);
+  --round-blue: url(./felt/felt-round-blue.webp?no-inline);
+  --short-cream: url(./felt/felt-short-cream.webp?no-inline);
+  --short-yellow: url(./felt/felt-short-yellow.webp?no-inline);
+  --short-red: url(./felt/felt-short-red.webp?no-inline);
+  --long-cream: url(./felt/felt-long-cream.webp?no-inline);
+  --long-yellow: url(./felt/felt-long-yellow.webp?no-inline);
+  --patch: url(./felt/felt-patch.webp?no-inline);
+  --flags: url(./felt/felt-flags.webp?no-inline);
+  --rope: url(./felt/felt-rope.webp?no-inline);
+  --peg: url(./felt/felt-peg.webp?no-inline);
+  --sprig: url(./felt/felt-sprig.webp?no-inline);
+  --logo: url(./felt/felt-logo.webp?no-inline);
   /* Its corners end 67 pixels in, and 14 of the 42 on the page are shadow. */
-  --sheet: url(./felt/sheet.webp?no-inline) 67 fill / 42px / 14px round;
-  --scrap: url(./felt/sheet.webp?no-inline) 67 fill / 24px / 8px round;
+  --sheet: url(./felt/felt-sheet.webp?no-inline) 67 fill / 42px / 14px round;
+  --scrap: url(./felt/felt-sheet.webp?no-inline) 67 fill / 24px / 8px round;
 
   /* A cushion of any width. `--h` is its height, the rest says where its round ends are. */
   .btn.btn, #menu #post #host, #rooms .game, #settings .categories button[aria-pressed=true], #settings .picks input:checked + span, #hop, #emotes button {

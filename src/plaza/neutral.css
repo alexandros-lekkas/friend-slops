@@ -45,7 +45,7 @@ body[data-plaza] {
     content: ''; position: absolute; z-index: -1; left: 50%; bottom: calc(100% - 23px); width: 86px; height: 68px; margin-left: -43px;
     background: var(--sprig) center / contain no-repeat; pointer-events: none;
   }
-  #menu #fresh.btn.btn.btn { font-size: 15px; opacity: 1; top: calc(var(--t) + 10px); right: calc(var(--r) + var(--step) + 8px); left: auto; }
+  #menu #fresh.btn.btn.btn { font-size: 15px; opacity: 1; top: calc(var(--t) + 10px); right: calc(var(--r) + var(--step) + 8px) !important; left: auto; }
   #fresh .lamp { display: none; }
   #fresh.lit::after { content: ''; position: absolute; right: -2px; top: -2px; width: 14px; height: 14px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--chalk); }
 
@@ -126,8 +126,8 @@ body[data-plaza] {
   #tiles.wrong i.invalid:not(.none) { outline: 4px solid var(--red); outline-offset: 2px; border-radius: 6px; }
 
   @media (max-aspect-ratio: 11/10) {
-    #menu #fresh.btn.btn.btn { left: var(--l); right: auto; }
-    #menu:has(#offer:not([hidden])) #fresh.btn.btn.btn { left: auto; right: var(--r); top: calc(var(--t) + var(--step) + 14px); }
+    #menu #fresh.btn.btn.btn { left: var(--l); right: auto !important; top: calc(var(--t) + 10px) !important; }
+    #menu:has(#offer:not([hidden])) #fresh.btn.btn.btn { left: auto; right: var(--r) !important; top: calc(var(--t) + var(--step) + 20px) !important; }
     #menu:has(#home:not([hidden])) { display: flex; flex-direction: column-reverse; align-items: center; gap: 16px; padding-bottom: var(--b); }
     #menu #home { position: static; width: min(340px, 88vw); }
     #menu #home h1 { position: absolute; top: calc(var(--t) + 44px); left: 50%; margin: 0; transform: translateX(-50%); width: min(70vw, 34vh); }
@@ -171,7 +171,7 @@ body[data-plaza] {
   #settings .categories button[aria-pressed=true][aria-pressed] { --skin: var(--short-yellow); --under: #fdcc48; font-weight: 900; }
   #settings .set { font-size: clamp(16px, 2.6vmin, 20px); }
   #settings .set + .set { border-top: 1px solid #c9ad7a66; }
-  #settings .picks span { --h: 42px; color: #4b4636; font-size: clamp(17px, 2.8vmin, 20px); min-height: 44px; border-radius: 999px; }
+  #settings .picks span { --h: 42px; color: #4b4636; font-size: clamp(17px, 2.8vmin, 20px); min-height: 44px; border-radius: 999px; padding-inline: 13px; }
   /* A row of four or five begins where the sliders do. */
   @container settings (min-width: 580px) {
     #options-Display .set:has(label:nth-child(4)) > span { flex: 0 0 var(--name); }
