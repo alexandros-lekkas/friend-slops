@@ -10,6 +10,7 @@ export class Controls extends Steering {
   readonly touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
   onLock?: (on: boolean) => void;
   owns: () => boolean = () => this.active;
+  onTableButton?: (button: number) => boolean;
   onKey?: (code: string) => void;
   walked = false;
   looked = false;
@@ -27,7 +28,8 @@ export class Controls extends Steering {
     this.pitch = 0;
     const thumb = this.thumb = new Thumb(knob);
     addEventListener('keydown', (e) => {
-      if (!this.owns() || e.metaKey || e.ctrlKey || e.altKey || e.composedPath()[0] instanceof HTMLInputElement) return;
+      // Escape belongs to the visit, including the lobby and pause menu.
+      if (e.code === 'Escape' || !this.owns() || e.metaKey || e.ctrlKey || e.altKey || e.composedPath()[0] instanceof HTMLInputElement) return;
       const key = meant(e);
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(key)) e.preventDefault();
       if (!e.repeat) this.press(key);
@@ -83,7 +85,7 @@ export class Controls extends Steering {
     this.pad(this.active && this.owns() ? pad : undefined, now, dt);
     if (!pressed.has(0)) this.down.delete('PadA');
     for (const [button, key] of [[0, 'PadA'], [1, 'Back'], [2, 'KeyE'], [3, 'KeyF'], [5, 'Click'], [7, 'Click'], [9, 'Escape'], [11, 'KeyV'], [12, 'Up'], [13, 'Down'], [14, 'Up'], [15, 'Down']] as const) {
-      if (!pressed.has(button) || before.has(button)) continue;
+      if (!pressed.has(button) || before.has(button) || this.onTableButton?.(button)) continue;
       if (button === 0 && this.active && this.owns()) this.press(key);
       else this.onKey?.(key);
     }

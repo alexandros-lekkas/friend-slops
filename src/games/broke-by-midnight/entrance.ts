@@ -11,6 +11,7 @@ import { Controls } from './party/input';
 import { idleInput } from '../party/types';
 import type { Actor } from './render/stage';
 import { View } from './render/view';
+import { leaveTables } from './games/leave';
 import { closeHall, hall, openHall, screen } from './screen';
 import { PLACES } from './sim/room';
 import { standings } from './sim/world';
@@ -56,6 +57,7 @@ class Casino extends Round<World, Act, Event> {
     controls.onLock = (on) => { if (!on && this.current && !this.busy && !this.paused) this.pause(); };
     controls.onKey = (code) => this.key(code);
     this.hud = new Hud((a) => this.act(a), () => this.audio, controls.touch, app.invite);
+    controls.onTableButton = button => controls.owns() && this.seated && this.hud.panels.pad(button);
     this.hud.panels.onLeave = () => this.act({ k: 'leave' });
     $('back').onclick = app.outside;
     $('next').onclick = () => {
@@ -81,11 +83,7 @@ class Casino extends Round<World, Act, Event> {
     }, { signal });
     addEventListener('keydown', (e) => {
       if (!this.visible || e.repeat || app.tuning()) return;
-      if (e.code === 'Escape') {
-        if (!this.match) app.outside();
-        else if (this.paused) this.resume();
-        else if (!this.intermission) this.pause();
-      }
+      if (e.code === 'Escape') return this.key('Escape');
       if (!controls.owns() || !this.seated) return;
       if (e.code === 'Tab') this.hud.panels.tab(e.shiftKey);
       if (e.code === 'Enter') { e.preventDefault(); this.hud.panels.press(); }
@@ -131,6 +129,7 @@ class Casino extends Round<World, Act, Event> {
     this.current = this.match = undefined;
     this.controls.forced = false;
     this.controls.unlock();
+    leaveTables();
     closeHall();
     if (this.audio) {
       this.audio.muted = true;

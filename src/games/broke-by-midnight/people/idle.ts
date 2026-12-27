@@ -158,8 +158,8 @@ export function dealing(b: Posing, h: House, high: number, ahead: number): void 
     const k = s ? -1 : 1;
     // At rest: fingertips on the rim, a little apart, one now and then tidying.
     const tidy = 0.03 * sin(h.now * 0.9 + s * 2 + h.own * 7) * (1 - d);
-    b.palm(s, k * (0.17 + 0.02 * sin(h.now * 0.37 + s)) * size, y, ahead + 0.07 + tidy, 1, 0.04, 0.3);
-    b.elbow(s, 0.95);
+    b.palm(s, k * (0.14 + s * 0.044 + 0.02 * sin(h.now * 0.37 + s)) * size, y, ahead + 0.033 - s * 0.102 + tidy, 1, 0.04, 0.34 + s * 0.44, 0.21 * s);
+    b.elbow(s, 1.2 + s * 0.54);
     // The house pays: both palms go out over the felt and come back.
     b.palm(s, k * lerp(0.13, 0.24, wipe) * size, y + 0.01, ahead + 0.07 + 0.2 * wipe, wipe, 0.02, 0.1);
   }
@@ -167,17 +167,14 @@ export function dealing(b: Posing, h: House, high: number, ahead: number): void 
   b.palm(1, lerp(0.05, to, out) * size, y + 0.02 + 0.05 * sin(PI * clamp(u * 1.6, 0, 1)), ahead + lerp(0.13, 0.31, out), d, lerp(0.1, -0.15, out), lerp(0.7, -to * 0.8, out)); b.grip(1, lerp(0.8, 0.1, step(0.4, 0.55, u)), d);
 }
 
-/** He owns the room. One signet taps, the other hand stays planted on the desk. */
+/** He sits with his fists folded together at the back edge of the desk. */
 export function lending(b: Posing, now: number, near: number): void {
-  // His seat is 12 cm below the floor origin and he stands twice as tall.
-  const desk = (0.92 + 0.12) / 2;
-  b.add(C.hp, 0.045 + 0.04 * near); b.add(C.cp, 0.075 + 0.05 * near);
-  b.add(C.np, 0.04 * sin(now * 0.31));
-  const u = frac(now / 5) * 5;
-  const tap = swell(u, 1, 1.15, 1.18, 1.29) + swell(u, 1.36, 1.48, 1.5, 1.6);
+  // The chair sits 12 cm below the floor origin. The shark is twice as tall.
+  const desk = (0.91 + 0.12) / 2, breath = sin(now * 1.45);
+  b.add(C.hp, 0.075 + 0.04 * near); b.add(C.cp, 0.085 + 0.045 * near + 0.013 * breath);
+  b.add(C.np, 0.024 * sin(now * 0.45) - 0.015 * breath);
   for (const i of [0, 1]) {
-    const lift = i * tap;
-    b.palm(i, (i ? -1 : 1) * 0.185, desk + 0.077 + 0.022 * lift, 0.295, 1, -0.18 * lift, 0.32);
-    b.elbow(i, 1.15); b.grip(i, 0.16 + 0.22 * lift);
+    b.palm(i, (i ? -1 : 1) * 0.08, desk + 0.108, 0.288 + 0.012 * i, 1, -0.04, 0.82, -1.65);
+    b.elbow(i, 1.65); b.grip(i, 0.62);
   }
 }
