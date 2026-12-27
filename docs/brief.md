@@ -1,0 +1,31 @@
+# Brief for the swarm, from 27 December 2026
+
+Read this, then AGENTS.md and docs/swarm.md (its rules on style, sharing and the public repository hold). For a new game also docs/adding-a-game.md and docs/style.md. This page wins where they differ.
+
+## Start
+- `git fetch origin && git switch -C swarm/<piece> origin/main` in your own worktree. If you are in the shared checkout `~/documents/friend-slops`, stop and say so.
+- If package-lock.json is unchanged and `~/documents/friend-slops/node_modules` exists: `cp -a --reflink=auto ~/documents/friend-slops/node_modules .`, then `npx tsc --version`. Otherwise `npm ci`.
+- `git show origin/swarm/brief:tools/slot.sh > ~/.cache/friend-slops-swarm/slot-<piece>.sh`. About fifty agents share two machines. EVERYTHING heavy goes through it: `bash <that file> heavy npm run typecheck`, `… heavy npx vitest run --maxWorkers=2 <files>`, `… heavy npm run build`, `… browser node <script>`. One heavy thing at a time for each agent. Scripts that measure last about a minute. The whole suite runs on GitHub: `gh workflow run check.yml --ref swarm/<piece>`, once, at the end.
+- Chrome: `channel: 'chrome'`, on the machine with the graphics card `--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist`. Close it after every run. Dev server: a free port above 5300, only 127.0.0.1; stop the one you started, by its own process id.
+
+## Never
+- Push main, deploy, force push, touch DNS or Cloudflare, post anywhere, buy anything, change GitHub settings.
+- Kill a process you did not start in that same command; no pkill, killall, negative ids. Reset, stash or revert what is not yours.
+- Put anything private in the repository: home paths, mail, keys, names of people. Paintings and check pictures stay in `~/.cache/friend-slops-swarm/<piece>/`.
+- Names, characters, music or files of Nintendo or any other game. All of it is ours.
+
+## Spend with care
+- Paid credits. No subagents, except judges: at most two at a time and three rounds, only for what is looked at (`delegate_task`, provider `codexApi`, model `gpt-6.3-astra`, shared checkout, read only; they get pictures and rubric, not your view). If that tool is missing, judge yourself with a written score.
+- Do not read long logs or whole big files into your context. Wait for long commands in one call, not by asking again and again.
+- Commit and push whenever something works. If you are blocked twice by the same thing, push, say so and stop.
+
+## A new game
+- One folder in `src/games/<name>/` and one line in `load.ts`, 2 to 8 friends, bots so that one person can try it, a round of 1 to 4 minutes, understood in ten seconds without reading. Funny because of what friends do to each other.
+- First prove the fun with plain shapes, then paint one target picture (your image generation) in the style of `docs/style.md`, then model until the game holds up beside it. Own light, own place, detail near and far; not toys on a green plate.
+- The host decides, no randomness in movement, everything survives the host leaving. Tests in `test/` as for hop. Works by touch and gamepad.
+- Do not mend shared things yourself unless your game cannot run without it; write down what the guide or the kit lacked, in your last message. That list is worth as much as the game.
+- It goes to the test link and the owner picks what goes live.
+
+## End
+Push, green check. Last message, at most 15 lines: what a player sees now; branch and commit; check link; scores; the path of one picture and one GIF of 3 to 6 seconds (at most 900 px wide, 6 MB) in `~/.cache/friend-slops-swarm/<piece>/`; what is not done or not checked.
+Commits end with: Co-Authored-By: Codex <noreply@openai.com>
