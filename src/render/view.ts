@@ -1,7 +1,7 @@
 import { measureHeight, pictureHeight } from '../glass';
 /** Draws the island and everyone on it. */
 import { shining, wear } from './belt';
-import { oneName, type NameBox } from './onename';
+import { oneName, project, type NameBox } from './onename';
 import { Gulp } from './gulp';
 import * as THREE from 'three';
 import { TILE_UNIFORMS, tilesReady } from './tiles';
@@ -487,13 +487,7 @@ export class View extends Drawing {
     this.night?.update(world, camera, 3, 0);
   }
 
-  /** Where a point in the world is on screen, in CSS pixels. */
-  spot(x: number, y: number, z: number): { x: number; y: number; behind: boolean } {
-    const v = new THREE.Vector3(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
-    const behind = v.z > -0.1;
-    v.applyMatrix4(this.camera.projectionMatrix);
-    return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * pictureHeight(), behind };
-  }
+  readonly spot = project.bind(null, this.camera);
 
   /** Where the totem has just begun to turn in somebody's arms, once. */
   ground(): { x: number; y: number; z: number } | undefined {

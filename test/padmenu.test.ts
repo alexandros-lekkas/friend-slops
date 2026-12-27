@@ -22,3 +22,18 @@ it('moves down settings one row at a time even when the switches sit far to the 
   }
   vi.unstubAllGlobals();
 });
+
+it('A jumps on the plaza and still presses a focused button', () => {
+  const button = { offsetWidth: 42, click: vi.fn() }, body = {};
+  const page = { body, activeElement: body, getElementById: () => ({ querySelectorAll: () => [button] }) };
+  vi.stubGlobal('document', page);
+  const keys = new Set<string>(), a = { axes: [0, 0], buttons: [{ pressed: true }] } as unknown as Gamepad;
+  padMenu(a, 0, keys);
+  expect(keys.has('PadA')).toBe(true);
+  padMenu(undefined, 20, keys);
+  page.activeElement = button;
+  padMenu(a, 40, keys);
+  expect(keys.size).toBe(0);
+  expect(button.click).toHaveBeenCalledOnce();
+  vi.unstubAllGlobals();
+});

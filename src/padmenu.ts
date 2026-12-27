@@ -19,13 +19,19 @@ function things(): HTMLElement[] {
 const middle = (b: Element) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 
 /** With every picture while nobody plays. */
-export function padMenu(pad: Gamepad | undefined, now: number): void {
+export function padMenu(pad: Gamepad | undefined, now: number, walking?: Set<string>): void {
   const down = new Set([0, 1].filter((n) => pad?.buttons[n]?.pressed));
   // On the plaza the stick walks (src/plaza/hands.ts), unless a board is open in front of it.
-  const walks = !!document.body.dataset.plaza && !document.querySelector(':is(#emotes, #guide, #manual, #settings, #house, #tidings):not([hidden])');
+  const walks = !!walking;
   const way = pad ? WAYS.findIndex(([x, y, n]) => pad.buttons[n]?.pressed || (!walks && pad.axes[0] * x + pad.axes[1] * y > 0.6)) : -1;
   const fresh = [...down].filter((n) => !pressed.has(n));
   pressed = down;
+  // A jumps until a direction on the cross gives a button focus.
+  if (!down.has(0)) walking?.delete('PadA');
+  if (walking && fresh.includes(0) && document.activeElement === document.body && way < 0) {
+    walking.add('PadA');
+    return;
+  }
   if (way !== held) again = now + 380;
   const go = way >= 0 && (way !== held || now > again);
   if (go && way === held) again = now + 110;

@@ -51,10 +51,12 @@ import { CONFESS_TIME, Weight, listener, type Act } from './weight';
 import type { SchoolLesson } from './school/chapter';
 import { SPARED, SPILL, perchOf, trunkAt, trunkBefore, wear } from './trees';
 
+import { TICK } from './stride';
+
 export { PERSON, idleInput, movePlayer } from './move';
 export type { Input, Mover, Role, Status } from './move';
 
-export const TICK = 1 / 60;
+export { TICK };
 export const MAX_PLAYERS = 8;
 export const PART_KINDS = ['fuel can', 'battery', 'propeller'] as const;
 export type PartKind = (typeof PART_KINDS)[number];
