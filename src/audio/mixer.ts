@@ -8,7 +8,8 @@
  */
 import { clearLine, landHeight } from '../sim/island';
 import { BANK } from './bank';
-import { RATE, clamp01, db, type Wave } from './dsp';
+import { desk, felt } from './desk';
+import { RATE, clamp01, type Wave } from './dsp';
 import { Seat, ears, type Ears } from './ears';
 
 export interface Spot {
@@ -153,15 +154,12 @@ export class Mixer {
     // Below this a small speaker only shakes.
     this.bus.music.connect(filter(ctx, { type: 'highpass', frequency: 45, Q: 0.6 })).connect(music);
     this.bus.ui.connect(sounds);
-    // The browser's compressor turns itself up to make good what it takes away. `trim` undoes that.
-    const limit = new DynamicsCompressorNode(ctx, { threshold: -14, knee: 8, ratio: 14, attack: 0.002, release: 0.16 });
-    const trim = gain(db(-3));
-    const safety = new WaveShaperNode(ctx, { curve: ceiling(), oversample: light ? 'none' : '2x' });
+    const { into, below, out } = desk(ctx, light);
     this.volume = gain(0);
-    this.whole = safety;
-    this.below = gain();
-    // Behind the limiter: before it, a blow that is held down anyway would hardly have become quieter.
-    sum.connect(limit).connect(trim).connect(this.below).connect(safety).connect(this.volume).connect(ctx.destination);
+    this.whole = out;
+    this.below = below;
+    sum.connect(into);
+    out.connect(this.volume).connect(ctx.destination);
     this.his = new GainNode(ctx, { channelCount: 2, channelCountMode: 'explicit' });
     if (light) this.his.connect(this.bus.world);
     else {
@@ -206,8 +204,8 @@ export class Mixer {
 
   /** From 0 to 1, as a slider feels: half of it sounds about half as loud. */
   levels(sounds: number, music: number): void {
-    this.chosen.sounds.gain.setTargetAtTime(sounds ** 1.7, this.now, 0.03);
-    this.chosen.music.gain.setTargetAtTime(music ** 1.7, this.now, 0.03);
+    this.chosen.sounds.gain.setTargetAtTime(felt(sounds), this.now, 0.03);
+    this.chosen.music.gain.setTargetAtTime(felt(music), this.now, 0.03);
   }
 
   /** The whole world heard from inside a barrel, or from the floor, or from beyond the grave. */
@@ -340,16 +338,25 @@ export class Mixer {
     return !!this.buffers.get(name)?.length;
   }
 
+  /** Of five takes, none that was among the last two. */
+  private turnOf(name: string, takes: number, asked?: number): number {
+    const last = (this.lastTakes.get(name) ?? []).slice(0, Math.floor(takes / 2));
+    let k = asked ?? Math.floor(Math.random() * takes);
+    if (asked === undefined) while (last.includes(k)) k = (k + 1) % takes;
+    this.lastTakes.set(name, [k, ...last]);
+    return k % takes;
+  }
+  /** The next take, for a game with speakers of its own. */
+  piece(name: string): AudioBuffer | undefined {
+    const takes = this.buffers.get(name)?.filter(Boolean);
+    return takes?.length ? takes[this.turnOf(name, takes.length)] : undefined;
+  }
+
   play(name: string, o: Options = {}): Playing | undefined {
     const takes = this.buffers.get(name)?.filter(Boolean);
     if (!takes?.length) return undefined;
-    let k = o.take ?? Math.floor(Math.random() * takes.length);
-    // Of five takes, none that was among the last two.
-    const last = (this.lastTakes.get(name) ?? []).slice(0, Math.floor(takes.length / 2));
-    if (o.take === undefined) while (last.includes(k)) k = (k + 1) % takes.length;
-    this.lastTakes.set(name, [k, ...last]);
     const r = BANK[name];
-    return this.start(name, takes[k % takes.length], r.lufs, { loop: r.loop, near: r.near, far: r.far, ...o });
+    return this.start(name, takes[this.turnOf(name, takes.length, o.take)], r.lufs, { loop: r.loop, near: r.near, far: r.far, ...o });
   }
 
   /** One ear's half of a layer that has no place in the world. It starts silent. */
@@ -537,17 +544,4 @@ export class Mixer {
   clear(seconds = 0.4): void {
     for (const v of this.voices) if (v.bus !== 'ui' && v.bus !== 'music') v.stop(seconds);
   }
-}
-
-/** Leaves everything below about -4 dB alone and bends the rest so it can never pass -1 dB. */
-function ceiling(): Float32Array<ArrayBuffer> {
-  const n = 4097;
-  const curve = new Float32Array(n);
-  const [knee, top] = [0.62, 0.89];
-  for (let i = 0; i < n; i++) {
-    const v = (i / (n - 1)) * 2 - 1;
-    const m = Math.abs(v);
-    curve[i] = m <= knee ? v : Math.sign(v) * (knee + (top - knee) * Math.tanh((m - knee) / (top - knee)));
-  }
-  return curve;
 }

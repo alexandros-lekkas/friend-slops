@@ -34,6 +34,9 @@ interface Library {
   settings(): void;
   tuning(): boolean;
   mic(): void;
+  /** A sound from the shared bank, and how far everything steps back for a friend's voice now. */
+  piece?(name: string): AudioBuffer | undefined;
+  dipped?(): number;
   speaking(): boolean;
   talking(): Set<number>;
   test: boolean;
@@ -46,7 +49,6 @@ export class Casino implements GateGame<TableSession> {
   private hud: Hud;
   private results = new Results((a) => this.act(a));
   private audio?: Sound;
-  private walked = 0;
   private wasBusy = false;
   private board = '';
   private lastVoice?: boolean;
@@ -104,7 +106,10 @@ export class Casino implements GateGame<TableSession> {
       if (e.code === 'Tab') this.hud.panels.tab(e.shiftKey);
       if (e.code === 'Enter') { e.preventDefault(); this.hud.panels.press(); }
     }, { signal });
-    hall.addEventListener('pointerdown', () => this.wake(), { capture: true, signal });
+    // An iPhone counts the lifted finger as the touch that allows sound, not the one put down.
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => this.wake(), { capture: true, passive: true, signal });
+    hall.addEventListener('click', (e) => { if (e.composedPath().some((n) => n instanceof HTMLButtonElement)) this.audio?.click(); }, { capture: true, signal });
+    document.addEventListener('visibilitychange', () => document.hidden ? this.audio?.rest() : this.wake(), { signal });
   }
 
   get visible(): boolean { return !hall.hidden; }
@@ -113,16 +118,17 @@ export class Casino implements GateGame<TableSession> {
   private get intermission(): boolean { return this.current?.world.phase === 'night' || this.current?.world.phase === 'final' || this.current?.world.phase === 'over'; }
   private get busy(): boolean { return this.seated || this.intermission; }
 
-  sound(effects: number, music: number): void {
-    if (!this.audio) return;
-    this.audio.volume = effects;
-    this.audio.music = music;
-    this.audio.muted = !this.visible;
-  }
+  sound(effects: number, music: number): void { this.audio?.levels(effects, music); }
+  /** Voice chat, 1 is nobody speaking. */
+  dip(to: number): void { this.audio?.dip(to); }
   private wake(): void {
-    this.audio ??= new Sound();
-    this.sound(settings.sounds, settings.music);
-    if (this.audio.ctx.state === 'suspended') void this.audio.ctx.resume();
+    if (!this.visible || document.hidden) return;
+    if (!this.audio) {
+      this.audio = new Sound(this.app.piece, this.controls.touch || PLAIN);
+      this.sound(settings.sounds, settings.music);
+      this.dip(this.app.dipped?.() ?? 1);
+    }
+    this.audio.wake();
   }
 
   private pause(): void {
@@ -148,11 +154,8 @@ export class Casino implements GateGame<TableSession> {
     this.controls.unlock();
     leaveTables();
     closeHall();
-    if (this.audio) {
-      this.audio.muted = true;
-      void this.audio.ctx.close();
-      this.audio = undefined;
-    }
+    this.audio?.close();
+    this.audio = undefined;
     this.view.dispose();
   }
   private act(a: Act): void { this.audio?.click(); this.current?.act(a); }
@@ -165,6 +168,7 @@ export class Casino implements GateGame<TableSession> {
   }
   private make(room: Lobby): Match {
     return new Match(room, (s) => this.session(s), () => {
+      this.audio?.clear();
       this.current = this.match = undefined;
       this.controls.unlock();
       this.app.finish();
@@ -183,7 +187,6 @@ export class Casino implements GateGame<TableSession> {
     this.controls.pitch = 0;
     this.hud.reset();
     this.board = '';
-    this.walked = 0;
     if (this.controls.touch) void this.controls.lock();
     else if (!this.controls.active && !this.controls.locking) this.controls.free = true;
   }
@@ -291,7 +294,7 @@ export class Casino implements GateGame<TableSession> {
       }
     }
     this.view.frame(dt, s, new Set(), 0, 0, { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, podium: !!ranks.length && ranks[0].worth !== ranks[1]?.worth });
-    this.audio?.frame(undefined);
+    this.audio?.frame(w?.phase === 'lobby' ? undefined : w, s?.poses, s?.me);
   }
 
   frame(dt: number, now: number): void {
@@ -336,12 +339,7 @@ export class Casino implements GateGame<TableSession> {
     const wash = seat < 0 && w.players[me] && queued(w, w.players[me]);
     $('t-use').classList.toggle('on', seat >= 0 || wash);
     if (controls.touch) $('t-use').textContent = wash ? 'Wash' : 'Sit';
-    const mine = poses[me];
-    if (mine && !this.seated && mine.y < 0.05) {
-      this.walked += Math.hypot(mine.vx, mine.vz) * dt;
-      if (this.walked > 1.35) { this.walked = 0; this.audio?.step(1); }
-    }
-    this.audio?.frame(w, mine);
+    this.audio?.frame(w, poses, me);
     this.view.frame(dt, s, talking, controls.yaw, controls.pitch);
   }
 }

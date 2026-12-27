@@ -87,7 +87,7 @@ function reveal(g: Game, t: Table): void {
   const k = t.poker!;
   const [c] = deal(1, [...k.board, ...k.hands.flatMap((h) => h.cards)], g.luck);
   k.board.push(c);
-  g.events.push({ k: 'card', p: -1 });
+  g.events.push({ k: 'card', p: -1, s: g.world.tables.indexOf(t) });
   t.until = g.world.clock + REVEAL;
 }
 
@@ -202,7 +202,7 @@ export const rules: TableRules = {
       g.events.push({ k: 'bet', p: h.p, s, amt });
     }
     g.go(t, 'run', 1.15);
-    g.events.push({ k: 'card', p: k.in[0] });
+    g.events.push({ k: 'card', p: k.in[0], s });
   },
   step(g, t, s) {
     const w = g.world, k = t.poker!, late = w.clock >= t.until;

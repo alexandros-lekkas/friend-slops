@@ -221,6 +221,11 @@ export class Sound {
     else this.waiting.push(m);
   }
 
+  /** One of the shared sounds, for a game that has speakers of its own. */
+  piece(name: string): AudioBuffer | undefined { return this.mix?.piece(name); }
+  /** How far everything steps back for a friend who speaks now. */
+  get dipped(): number { return this.low; }
+
   /** Has sounds made that most nights can do without (nights.ts): 'musket', 'gimmick', 'airdrop', 'rowboat', 'beast', 'parrots'. Ask as soon as it is known that tonight has them. */
   need(...what: string[]): void {
     for (const w of what) if (!this.needed.has(w)) { this.needed.set(w, false); this.mouth?.postMessage({ need: w }); }

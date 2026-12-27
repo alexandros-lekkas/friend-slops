@@ -154,7 +154,7 @@ const pace = new Pace();
 /** Voice chat. It looks after itself, buttons included. */
 const voice = new Voice({
   around: () => ({ lobby, session, loading, playing: playing && !finished, calling: !!session && !document.hidden && controls.pocketed && controls.held('KeyR') && !controls.wheel?.open }),
-  dip: (to) => sound.dip(to),
+  dip: (to) => { sound.dip(to); casino?.dip(to); },
   see: view.spot,
   talkers: view.talkers,
   levels: view.levels,
@@ -1410,6 +1410,7 @@ let casino: Casino | undefined;
 let entrance: typeof Casino | undefined;
 let approaching: Promise<typeof Casino> | undefined;
 function prepareCasino(): Promise<typeof Casino> {
+  sound.need('casino');
   return approaching ??= gamesAt['broke-by-midnight']()
     .then(({ Casino }) => entrance = Casino)
     .catch((err) => { approaching = undefined; throw err; });
@@ -1425,6 +1426,8 @@ function openCasino(): Casino {
     settings: () => settingsBoard.open(),
     tuning: () => settingsBoard.isOpen,
     mic: () => voice.turn(!voice.on),
+    piece: (name) => sound.piece(name),
+    dipped: () => sound.dipped,
     speaking: () => voice.on,
     talking: () => new Set([...$('members').children].flatMap((row, i) => {
       const seat = casino?.match?.seatOf(i);
