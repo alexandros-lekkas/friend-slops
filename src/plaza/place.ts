@@ -28,8 +28,8 @@ function prop(kind: 'rowboat' | 'torch') {
 
 /** Hang a plank from the oak just beside the path in. Both ropes turn at the bough. */
 function swing(root: THREE.Group): Playground['swing'] {
-  const [tx, tz] = TREES[1], yaw = -1.13, length = 3.08;
-  const x = tx - 2.45 * Math.cos(yaw), z = tz + 2.45 * Math.sin(yaw), y = ground(x, z) + 0.49;
+  const [tx, tz] = TREES[0], yaw = 1.13, length = 3.08;
+  const x = tx + 2.45 * Math.cos(yaw), z = tz - 2.45 * Math.sin(yaw), y = ground(x, z) + 0.49;
   const oak = new Clay(37), seat = new Clay(53);
   oak.tube([[2.45, -1.26, 0], [1.73, -0.37, 0], [0.83, 0, 0], [-0.73, 0, 0], [-1.44, 0.39, 0.1]],
     t => 0.34 - t * 0.25, { sides: 10, pattern: LIVING, color: '#674831' });
@@ -56,6 +56,7 @@ function swing(root: THREE.Group): Playground['swing'] {
   const bough = oak.mesh(), board = seat.mesh();
   bough.position.set(x, y + length, z);
   bough.rotation.y = yaw;
+  bough.scale.x = -1;
   bough.add(board);
   root.add(bough);
   return { x, y, z, length, yaw, tilt(angle) { board.rotation.x = -angle; } };
