@@ -3,7 +3,7 @@ import type { Recipe } from './bank';
 import {
   between, blank, blend, filter, level, line, looped, mix, pink, pluck, shape, strike, swell, tone, type Rng,
 } from './dsp';
-import { band, breathe, bubble, cloth, contact, CRATE, creak, grunt, jitter, leaves, pizz, puff, room, splash, thump, tuba, whoosh } from './stuff';
+import { band, breathe, bubble, cloth, contact, CRATE, creak, grunt, jitter, leaves, pizz, puff, room, splash, thump, tuba, whoosh, xylo } from './stuff';
 
 /** A soft glass button. The rim rings just after the middle pops in. */
 const button = (f: number, s: number) => blend(s,
@@ -124,6 +124,7 @@ export const FAIR: Record<string, Recipe> = {
   'plaza-open': { lufs: -30, make: (rng) => blend(0.5, [level(whoosh(rng, 0.4, 200, 1850, 0.7, 0.22))], [button(587, 0.32), 0.04, 0.32], [button(880, 0.32), 0.13, 0.22]) },
   'plaza-hop': { lufs: -32, takes: 2, make: (rng) => blend(0.26, [thump(180, 94, 0.09)],
     [shape(tone(line([0, 230], [0.14, 530], [0.22, 574]), 0.22, [1, 0.22]), swell(0.06, 0.22)), 0.02, 0.6], [cloth(rng, 0.24, 2)]) },
+  'plaza-bar': { lufs: -29, make: (rng) => xylo(66, 0.88, rng) },
   'plaza-land': { lufs: -33, takes: 2, make: (rng) => blend(0.24, [thump(192, 81, 0.18)], [puff(rng, 240, 980, 0.004, 0.13)], [thump(146, 77, 0.13), 0.044, 0.64]) },
 
   // Loose earth scuffs under the sole. Stone answers the heel with a higher, pitched knock.

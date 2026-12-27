@@ -22,6 +22,8 @@ import { warm } from '../render/warm';
 import { bodiesReady } from '../render/bodies';
 import { closest } from '../render/company';
 import { Emote } from '../sim/emotes';
+import { Footing, Recess } from './recess';
+import { Field } from './field';
 import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
@@ -41,7 +43,7 @@ const day: Mood = {
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
 
-interface Body extends Walker { /** 0 is the plaza, and then the gates from 1. */ room: number; actor: Actor; peer: string; /** Theirs, as last heard, and when. */ heard?: Walker & { room: number }; at: number }
+interface Body extends Walker { strike?: number; /** 0 is the plaza, and then the gates from 1. */ room: number; actor: Actor; peer: string; /** Theirs, as last heard, and when. */ heard?: Walker & { room: number }; at: number }
 
 /** A light on the ground round what the mouse is over. */
 function halo() {
@@ -67,6 +69,9 @@ export class Plaza {
   private fires?: Fires;
   private built?: Built;
   private toys?: Toys;
+  private recess = new Recess();
+  private footing = new Footing();
+  private field?: Field;
   private bodies: Body[] = [];
   private me = 0;
   private told = 0;
@@ -146,7 +151,8 @@ export class Plaza {
     const deadline = performance.now() + 3500;
     while (!bodiesReady() && performance.now() < deadline) await new Promise((done) => setTimeout(done, 8));
     this.toys = new Toys(built.toys);
-    this.place.root.add(built.root, this.toys.mesh);
+    this.field = new Field();
+    this.place.root.add(built.root, this.toys.mesh, this.field.root);
     this.fires = new Fires(built.fires.map((f) => { const p = this.place.out(f.x, f.y, f.z); return { x: p.x, y: p.y, z: p.z, size: f.size }; }));
     this.scene.add(this.fires.mesh);
     this.move(0.016, 0);
@@ -164,6 +170,8 @@ export class Plaza {
       ? { at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, t: 0 }
       : undefined;
     this.title = title;
+    if (title) this.recess = new Recess();
+    if (this.field) this.field.root.visible = !title;
     this.toys?.reset();
     this.greet(back);
     if (title || !back) this.bodies.forEach((b, i) => {
@@ -323,6 +331,8 @@ export class Plaza {
     if (!b || !at) return;
     if (at.room !== b.room) this.into(b, at.room);
     if (at.room) return void (b.at = performance.now() / 1000);
+    if (b === this.referee) this.recess.read(bytes);
+    b.strike = bytes[10] >> 1;
     // Heard for the first time, or far off: there at once.
     if (!b.heard || hypot(at.x - b.x, at.z - b.z) > 5) Object.assign(b, { x: at.x, y: at.y, z: at.z, yaw: at.yaw });
     b.heard = at;
@@ -399,6 +409,7 @@ export class Plaza {
         }
         // On the title you turn along a little, or your neck would have to do it all.
         if (this.title) b.yaw = -0.32 + this.hands.lean.yaw * 0.6;
+        if (!this.title) this.footing.step(b, this.bodies, dt);
         walk(b, step ? { ...step, jump: push.jump } : push, dt);
         if (!this.title && this.nearGate) for (const g of GATES) if (near(g, b.x, b.z)) this.nearGate(g);
         const gate = !this.title && throughGate(b.x, b.z);
@@ -437,13 +448,22 @@ export class Plaza {
         whole(mesh.geometry);
       }
     });
+    if (!this.title) {
+      this.recess.step(this.bodies, dt, this.referee === this.bodies[this.me]);
+      this.field?.update(this.recess, this.bodies, dt, time);
+    }
     this.share(now);
   }
+
+  private get referee() { return this.bodies.find(b => !b.room && !b.peer.startsWith('nobody ')); }
 
   private share(now: number): void {
     const mine = this.bodies[this.me];
     if (this.title || !mine || !this.tell || now - this.told < 1 / TELLS) return;
-    const bytes = packPlace(mine, mine.room), says = bytes.join();
+    const owner = mine === this.referee;
+    const bytes = packPlace(mine, mine.room, mine.strike, owner);
+    if (owner) this.recess.write(bytes);
+    const says = bytes.join();
     if (says === this.lastTold && now - this.told < 1 / IDLES) return;
     this.told = now;
     this.lastTold = says;

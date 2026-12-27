@@ -1,3 +1,4 @@
+import { barAt, LOG, onLog } from './pond';
 /**
  * The round place everybody stands on between two games: what is where, and how one walks about on it.
  * x goes right, z towards you as you arrive. The middle is 0, 0. No three.js, so tests can walk here too.
@@ -155,6 +156,7 @@ export function seatAt(x: number, z: number) {
 
 /** Everybody draws the same height under a player. Only the jump above it needs a byte. */
 export function ground(x: number, z: number): number {
+  if (onLog(x, z)) return LOG.top;
   if (x < -5.8) {
     const { x: centre, z: foot, run, start, rise, steps } = LADDER;
     const d = foot - z, side = abs(x - centre);
@@ -167,6 +169,7 @@ export function ground(x: number, z: number): number {
       if (t > 0 && t < 1 && hypot(x - a.x - t * dx, z - a.z - t * dz) < 0.89) return bridgeHeight(a, b, t);
     }
   }
+  if (x > 5.6 && barAt(x, z) >= 0) return LEVEL + 0.16;
   if (x > 7) return terraceAt(x, z)?.top ?? max(-0.2, land(x, z));
   const seat = z > -2 && z < 9 && seatAt(x, z);
   return seat ? land(seat.x, seat.z) + 0.45 : max(-0.2, land(x, z));
@@ -309,10 +312,11 @@ export function outside(g: Gate, nth: number): { x: number; z: number; yaw: numb
 const TAG = 0xb7;
 const LONG = 12;
 const positionScale = laneEnd ? Math.min(1000, Math.floor(32767 / (laneEnd + 11))) : 1000;
-export const isPlace = (m: Uint8Array): boolean => m[0] === TAG && m.length === LONG;
+export const WITH_PLAY = LONG + 9;
+export const isPlace = (m: Uint8Array): boolean => m[0] === TAG && (m.length === LONG || m.length === WITH_PLAY);
 /** `room`: 0 is the plaza, and then the gates from 1. */
-export function packPlace(w: Walker, room = 0): Uint8Array {
-  const m = new DataView(new ArrayBuffer(LONG));
+export function packPlace(w: Walker, room = 0, strike = 0, play = false): Uint8Array {
+  const m = new DataView(new ArrayBuffer(play ? WITH_PLAY : LONG));
   m.setUint8(0, TAG);
   m.setInt16(1, Math.round(w.x * positionScale));
   m.setInt16(3, Math.round(w.z * positionScale));
@@ -321,7 +325,7 @@ export function packPlace(w: Walker, room = 0): Uint8Array {
   m.setInt16(6, Math.round(Math.atan2(Math.sin(w.yaw), Math.cos(w.yaw)) * 10000));
   m.setInt8(8, Math.round(w.vx * 12));
   m.setInt8(9, Math.round(w.vz * 12));
-  m.setUint8(10, w.grounded ? 1 : 0);
+  m.setUint8(10, (strike << 1) | +w.grounded);
   m.setUint8(11, room);
   return new Uint8Array(m.buffer);
 }
@@ -335,7 +339,7 @@ export function readPlace(bytes: Uint8Array): (Walker & { room: number }) | unde
   if (room > GATES.length) return undefined;
   const [vx, vz] = [m.getInt8(8) / 12, m.getInt8(9) / 12];
   const jump = m.getUint8(5);
-  return { x, z, y: jump <= 150 ? jump / 100 : 1.5 + (jump - 150) / 20, vy: 0, yaw: m.getInt16(6) / 10000, vx, vz, speed: Math.min(RUN, Math.hypot(vx, vz)), grounded: m.getUint8(10) === 1, room };
+  return { x, z, y: jump <= 150 ? jump / 100 : 1.5 + (jump - 150) / 20, vy: 0, yaw: m.getInt16(6) / 10000, vx, vz, speed: Math.min(RUN, Math.hypot(vx, vz)), grounded: !!(m.getUint8(10) & 1), room };
 }
 
 type Point = { x: number; z: number };
