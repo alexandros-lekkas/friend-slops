@@ -69,7 +69,11 @@ body[data-plaza] {
   #menu #note .reload { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 24px; border-radius: 30px; background: var(--yellow); color: var(--ui-ink); box-shadow: var(--lift); }
   #menu #post #host:is(:focus-visible, [data-pad] :focus) { outline: 4px solid var(--focus); outline-offset: 5px; }
   #menu #post :is(#host, #rejoin) { grid-column: 1/-1; width: 100%; --h: clamp(54px, 10.5vh, 80px); font-size: clamp(28px, 5vh, 40px); }
-  #menu #post #host:not(.main) { --skin: var(--long-cream); --end: 69; --cap: .76; --out: .26; font-size: clamp(16px, 2.5vh, 20px); --h: clamp(46px, 7.5vh, 56px); }
+  /* The star carries the primary Play patch while its menu is open. */
+  #menu:has(#patches:not([hidden])) #post #host.main, #menu #post #host:not(.main) {
+    --skin: var(--long-cream); --under: #fcf3df; --end: 69; --cap: .76; --out: .26;
+  }
+  #menu #post #host:not(.main) { font-size: clamp(16px, 2.5vh, 20px); --h: clamp(46px, 7.5vh, 56px); }
   #menu #post #host:not(.main)::after { display: none; }
   #menu #home:has(#rejoin:not([hidden]), #note:not(:empty)) { gap: 24px; }
 
@@ -80,7 +84,7 @@ body[data-plaza] {
     inset: var(--t) var(--r) var(--b) var(--l); margin: auto;
     align-items: center; justify-content: center; padding: 0; gap: 22px; width: auto;
   }
-  #menu :is(#games, #join) .post { align-items: center; gap: 14px; width: min(312px, 86vw); flex: none; }
+  #menu :is(#games, #join) .post { align-items: center; gap: 14px; width: min(312px, 86vw, 100%); flex: none; }
   #menu :is(#games, #join) .btn.btn { width: 100%; --h: 54px; }
   #menu :is(#games, #join) .btn.btn.main { --h: clamp(56px, 9vh, 70px); font-size: clamp(23px, 4vh, 28px); }
   #menu :is(#games, #join) .btn.btn.out, #manual > .btn.btn.main { width: 134px; --h: 48px; font-size: 19px; }
@@ -104,6 +108,15 @@ body[data-plaza] {
   #rooms .game::after { border-width: 3px 3px 0 0; }
   #games #open #none, #open #roomHint { color: var(--ui-ink); font: 700 20px/1.3 var(--ui-hand); }
   #open #roomHint { font-size: 16px; }
+  /* Allow room for a host's name beside the portrait and attendance. */
+  @media (max-width: 370px), (max-height: 500px) and (max-width: 660px) {
+    #rooms { padding-inline: 4px; }
+    #rooms .game { gap: 6px; padding-inline: 9px 16px; font-size: 16px; }
+    #rooms .game:disabled { padding-right: 32px; }
+    #rooms .game img { width: 34px; height: 40px; }
+    #rooms .game span, #rooms .game small { font-size: 15px; }
+    #rooms .game:enabled::after { width: 7px; height: 7px; }
+  }
   #menu #join { gap: 20px; width: min(420px, 100vw - 44px); height: fit-content; box-sizing: border-box; padding: 24px 20px 26px; }
   #join .title, #open h2, #tidings h1 { position: relative; align-self: center; margin: 0; padding: 0; color: var(--ui-ink); font: 700 26px/1.1 var(--ui-hand); text-shadow: none; }
   #open h2 { margin: 2px auto 10px; }
@@ -112,10 +125,10 @@ body[data-plaza] {
     #offer .shut { right: -40px; }
   }
   .slots { border: 0; border-image-source: none; padding: 0; gap: calc(var(--flag) * .1); background: none; box-shadow: none; }
-  #join #tiles { --flag: min(58px, 13.4vw, 15vh); width: fit-content; margin: 6px auto 4px; }
+  #join #tiles { --flag: min(58px, (100vw - 74px) / 6.6, 15vh); width: fit-content; margin: 6px auto 4px; }
   /* The rope they hang from. */
   #join #tiles::before {
-    content: ''; position: absolute; z-index: -1; left: calc(var(--flag) * -.5); width: calc(var(--flag) * 6.6); aspect-ratio: 880/132; top: calc(var(--flag) * -.36);
+    content: ''; position: absolute; z-index: -1; left: 50%; translate: -50% 0; width: calc(var(--flag) * 6.6); aspect-ratio: 880/132; top: calc(var(--flag) * -.36);
     background: var(--rope) center / contain no-repeat;
   }
   .slots i::after { left: 26%; right: 26%; bottom: 36%; border-radius: 8px; height: 5px; background: currentColor; }
@@ -136,11 +149,23 @@ body[data-plaza] {
     #rooms { gap: 13px; }
     #rooms .game { font-size: 19px; }
   }
+  @media (max-width: 370px) and (min-height: 540px) and (max-height: 600px) {
+    #rooms { max-height: 236px; padding-block: 8px 16px; scroll-snap-type: y proximity; scroll-padding-block: 8px; }
+    #rooms li { scroll-snap-align: start; }
+  }
+  @media (max-height: 500px), (max-width: 370px) and (min-height: 540px) and (max-height: 600px) {
+    #games #open:has(li:nth-child(4))::after {
+      content: ''; width: 10px; height: 10px; flex: none; margin: -5px auto 5px;
+      border: solid var(--ink); border-width: 0 3px 3px 0; rotate: 45deg;
+    }
+  }
   @media (max-height: 500px) {
     #menu #home { left: max(var(--l), 6vw); gap: 22px; }
     #menu #home h1 { width: min(100%, 60vh); margin: 0; }
     #menu #home:has(#rejoin:not([hidden]), #note:not(:empty)) h1 { display: block; width: 40vh; }
     #menu #home:has(#note:not(:empty)) { gap: 12px; }
+    #menu #home:has(#note:not(:empty)) h1 { width: min(40vh, 30vw); }
+    #menu #note:not(:empty) { font-size: 15px; padding: 10px 12px; margin: 0; }
     #menu #home #post { gap: 12px 10px; }
     #menu #games .post { width: min(262px, 38vw); }
     #games #open { padding: 10px 10px 6px; }
@@ -149,10 +174,6 @@ body[data-plaza] {
     #rooms { gap: 12px; max-height: 226px; scroll-snap-type: y proximity; scroll-padding-block: 7px; }
     #rooms li { scroll-snap-align: start; }
     #rooms .game { --h: 58px; }
-    #games #open:has(li:nth-child(4))::after {
-      content: ''; width: 10px; height: 10px; flex: none; margin: -5px auto 5px;
-      border: solid var(--ink); border-width: 0 3px 3px 0; rotate: 45deg;
-    }
     #menu #join, #menu #join .post { gap: 12px; }
   }
 
@@ -160,11 +181,13 @@ body[data-plaza] {
   #settings { inset: 0; }
   @media (min-height: 561px) {
     #settings .sets:not(.keys) { grid-template-rows: auto auto auto; }
+    /* Reserve six rows for Audio so the tabs stay where they are. */
+    #settings .category:not([hidden]) { display: flex; flex-direction: column; }
+    #settings .category { align-self: start; min-height: clamp(300px, 54vh, 384px); }
+    #settings .category > .set { flex-grow: 1; }
   }
-  #settings .categories button:is(:focus-visible, [data-pad] :focus) { outline-offset: 1px; }
+  #settings .categories button:is(:focus-visible, [data-pad] :focus) { outline-width: 3px; outline-offset: 2px; }
   #settings .sets { padding: clamp(16px, 3.5vmin, 32px); }
-  /* As high as five rows on every tab, so the tabs stay where they are. */
-  @media (min-height: 561px) { #settings .category { align-self: start; min-height: 320px; } }
   #settings :is(.set, .categories button, .picks span, .key-help) { text-shadow: none; font-family: var(--ui-hand); font-weight: 700; }
   .categories { gap: 10px; padding: 0 4px 4px; background: none; }
   #settings .categories button { --h: 46px; font-size: clamp(16px, 3vmin, 22px); color: var(--ui-ink); min-height: var(--h); padding: 0; border-radius: 999px; }
@@ -187,7 +210,9 @@ body[data-plaza] {
   /* A strip of felt, as green as far as it goes. */
   #settings .range {
     --track: calc(19px + (100% - 38px) * var(--at));
-    background: linear-gradient(to right, #5b8a35 var(--track), #d9c59a var(--track)) center / calc(100% - 12px) 12px no-repeat;
+    background:
+      linear-gradient(#53380e55, transparent 35%, #fff5) center / calc(100% - 12px) 12px no-repeat,
+      linear-gradient(to right, #5b8a35 var(--track), #d9c59a var(--track)) center / calc(100% - 12px) 12px no-repeat;
     border-radius: 12px; filter: none; height: 48px;
   }
   #settings .range::-webkit-slider-runnable-track { height: 48px; background: none; box-shadow: none; }
@@ -196,19 +221,56 @@ body[data-plaza] {
   @media (max-aspect-ratio: 11/10) {
     #settings { padding: calc(var(--t) + var(--step) + 14px) 20px var(--b); }
     #settings .sets { padding: 14px; }
-    #settings .category .set { min-height: 60px; }
-    #settings .category { min-height: 300px; }
+    #settings .category .set { min-height: clamp(50px, 8vh, 60px); }
+    #settings .category { min-height: clamp(300px, 48vh, 360px); }
     #settings .categories button { font-size: 16px; }
   }
   @media (max-height: 560px) {
     #settings { padding: var(--t) calc(var(--r) + var(--step) + 12px) var(--b) calc(var(--l) + 6px); }
     #settings .sets { padding: 14px; }
     #settings .category::before { display: none; }
+    /* Put the tabs beside the rows even on a 568 × 320 screen. */
+    @container settings (min-width: 440px) {
+      #settings .sets:not(.keys) { grid-template: 1fr auto / clamp(104px, 22%, 160px) minmax(0, 1fr); gap: 8px 18px; }
+      #settings .categories { flex-direction: column; }
+      #settings .categories button { flex: none; }
+      #settings .category { grid-area: 1 / 2 / 3; min-height: 264px; align-content: center; }
+      #settings .sets .row { flex-wrap: wrap; gap: 6px; }
+      #settings .sets .row .btn.btn { width: 100%; }
+    }
     #settings .picks span { font-size: 16px; padding-inline: 9px; }
     #settings .set { font-size: 17px; }
   }
+  #settings .deeper {
+    inset: auto var(--r) var(--b) auto; width: 32px; height: 32px; padding: 0; place-items: center;
+    background: var(--chalk); border-radius: 50%; box-shadow: var(--lift);
+    i { width: 10px; height: 10px; margin-top: -4px; border-width: 0 3px 3px 0; border-color: var(--ink); }
+  }
+  @media (max-height: 620px) {
+    #settings .sets:not(.keys) { gap: 6px 16px; }
+    #settings .sets:not(.keys) .set { gap: 0 6px; min-height: 44px; }
+    #settings .sets .set .range { height: 44px; min-height: 44px; }
+    #settings .range::-webkit-slider-runnable-track { height: 44px; }
+    #settings .range::-webkit-slider-thumb { margin-top: -3px; }
+    #settings .set:has(.range) > span { flex-basis: 6.5em; }
+    #settings .sets:not(.keys) .category { min-height: 270px; }
+    #settings .sets .row .btn.btn { --h: 44px; }
+  }
   @media (max-width: 370px), (max-width: 720px) and (orientation: landscape) {
-    #settings .picks span { font-size: 14.5px; padding-inline: 7px; }
+    #settings .picks span { font-size: 15px; padding-inline: 7px; }
+    #settings .picks:has(input[value=off]) { gap: 0; margin-right: 0; }
+    #settings .picks label:has(input[value=on], input[value=off]) span { min-width: 44px; }
+    #settings .sets:not(.keys) .set { font-size: 15px; line-height: 1.2; padding-block: 0; }
+    #settings .set > .range { flex-basis: 90px; }
+  }
+  @media (max-width: 370px) and (min-height: 561px) {
+    #settings .sets:not(.keys) .category { min-height: 310px; }
+    #settings .set:has(.picks) > span { flex: 1 0 3em; text-wrap: balance; }
+    #settings .set:has(.picks label:nth-child(4)) > span { flex-basis: 100%; }
+    #settings .set:has(.picks) .picks { max-width: 100%; }
+  }
+  @media (max-height: 340px) {
+    #settings .sets:not(.keys) { padding-block: 12px; }
   }
   #offer { border: 0 solid transparent; border-image: var(--scrap); background: linear-gradient(#fcf3df, #fcf3df) center / calc(100% - 14px) calc(100% - 14px) no-repeat; padding: 14px; top: var(--t); box-shadow: none; }
   #offer.hang::before, #offer.hang::after { content: none; }
@@ -277,6 +339,7 @@ body[data-plaza] {
     outline: 4px solid var(--focus); outline-offset: 3px; filter: none;
   }
   #join #tiles:focus-within { outline: none; }
+  #join #tiles:not(.wrong):focus-within i.at.none { outline: 3px solid var(--focus); outline-offset: 1px; border-radius: 6px; }
   #rooms .game:is(:focus-visible, [data-pad] :focus) { outline-offset: -4px; }
   #menu #post .btn:enabled:is(:active, .down), #menu .btn.btn:enabled:is(:active, .down), #settings button:active, #rooms .game:enabled:active, #listed:active {
     --near: .95; transition-duration: 55ms; filter: brightness(.9);
