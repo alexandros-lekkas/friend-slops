@@ -157,6 +157,31 @@ it('can hand on the plaza without handing on private casino state', () => {
   expect(guest.session).toBeUndefined();
 });
 
+it('reopens the plaza with two late friends if the host tab disappears', async () => {
+  await physicsReady;
+  const net = new FakeNet();
+  const host = new Friend(net, 0);
+  await sealed();
+  advance(host);
+  host.open().start();
+  advance(host);
+  const a = new Friend(net, 1), b = new Friend(net, 2);
+  advance(host);
+  await sealed();
+  advance(host);
+  expect([a.session?.me, b.session?.me]).toEqual([1, 2]);
+  host.room.close('', true);
+  vi.advanceTimersByTime(18000);
+  await sealed();
+  vi.advanceTimersByTime(3000);
+  expect([a.back, b.back]).toEqual([1, 1]);
+  const [next] = [a, b].filter((f) => f.room.hosting);
+  for (const f of [a, b]) expect(f.room.who).toHaveLength(2);
+  next.open().start();
+  advance(next);
+  for (const f of [a, b]) expect(f.session?.world.phase).toBe('day');
+});
+
 it('returns both friends to the same plaza when their host hands over', async () => {
   await physicsReady;
   const net = new FakeNet();

@@ -7,7 +7,7 @@ import { PLACES } from './sim/room';
 export type TableSession = Session<World, Act, Event>;
 type Host = HostSession<World, Act, Event>;
 type Guest = GuestSession<World, Act, Event>;
-type Room = Pick<Lobby, 'playerKey' | 'gate' | 'hosting' | 'who' | 'me'>;
+type Room = Pick<Lobby, 'playerKey' | 'gate' | 'keepGate' | 'hosting' | 'who' | 'me'>;
 
 type Message = { round: number } & (
   | { t: 'come'; seat: number }
@@ -87,6 +87,7 @@ export class Match {
   members(): void {
     const host = this.host;
     if (!host || this.closed) return;
+    this.room.keepGate();
     for (const [peer, seat] of this.seats) {
       if (this.room.who.some((p) => p.peer === peer)) continue;
       if (this.loading.delete(peer)) host.game.leave(seat);

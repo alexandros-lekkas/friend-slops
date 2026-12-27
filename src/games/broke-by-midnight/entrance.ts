@@ -118,8 +118,9 @@ export class Casino implements GateGame<TableSession> {
     $('actions').replaceChildren(
       button('Resume', 'btn main', () => this.resume()),
       button('Settings', 'btn', this.app.settings),
-      this.app.room()?.hosting ? button('End game', 'btn', () => this.end()) : button('Leave room', 'btn', this.app.leave),
+      button('Leave room', 'btn', this.app.leave),
     );
+    if (this.app.room()?.hosting) $('actions').append(button('End game', 'btn', () => this.end()));
   }
   private resume(): void {
     $('pause').hidden = true;

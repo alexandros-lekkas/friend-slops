@@ -51,7 +51,7 @@ type FromHost =
   /** `away`: places whose people are gone for now. `pause`: nobody moves until those named are back. */
   | { t: 'lobby'; members: Member[]; playing: boolean; who?: [peer: string, seat: number][]; you?: number; away?: number[]; pause?: string; term?: number; isle?: [map: number, size: number]; faces?: (KillerLook | 0)[]; rules?: Rules }
   /** My share of the key to the sealed match, and who takes over when I am gone, first come first. */
-  | { t: 'heir'; id: string; need: number; share: Share; heirs: string[] }
+  | { t: 'heir'; id: string; need: number; share: Share; heirs: string[]; gate?: boolean }
   | { t: 'sealed'; id: string } & Part
   /** The host leaves, and the match is yours from now on. */
   | { t: 'yours' } & Part
@@ -114,6 +114,8 @@ interface Pack {
   room?: string;
   /** Everybody looks at the results. */
   over?: boolean;
+  /** The game behind a gate ends with its host. Only the plaza changes hands. */
+  gate?: boolean;
   /** Who was let down in the match that is over. */
   owed?: string[];
   /** The duel that is on, and its island. */
@@ -864,6 +866,7 @@ export class Lobby {
       left: [...this.left, ...(this.leaving ? [this.key] : [])],
       held: [...(this.leaving ? [] : [this.key]), ...this.expected, ...waiting],
       ...(game && { match: { id: host!.match, game } }),
+      ...(!host && this.on.gatePlaying?.() && { gate: true }),
       term: this.term, room: roomSecret(this.code), over, ...(over && { owed: this.letDown, grudges: this.wrongs }), ...(this.duel && !this.leaving && { duel: this.score, ground: this.ground }), ...(this.shut && { barred: [...this.barred], shut: true }),
     };
     return JSON.stringify(pack);
@@ -1006,6 +1009,7 @@ export class Lobby {
   private successor = 0;
   /** The host left, and one of us is to have the room. */
   private promised = false;
+  private gateHeir = false;
 
   /** Those who can take over: in the match, and those from its start first. Once it is over everybody can. */
   private get next(): string[] {
@@ -1014,17 +1018,17 @@ export class Lobby {
   }
 
   /** Gives the sealed match to a few guests, and each a share of its key. Until it is over whoever came late gets none: a cheat could come in several times. */
-  private async entrust(pack: string): Promise<void> {
+  private async entrust(pack: string, gate = false): Promise<void> {
     const { running } = this;
     const list = this.next.filter((peer) => !running || !this.late.has(this.guests.get(peer)!.key));
     if (list.length < 2) return void (this.trust = undefined);
     // The results get a key of their own, and at once.
-    const who = [this.host?.match, running, ...list].join();
+    const who = [this.host?.match, running, gate, ...list].join();
     if (this.trust?.who !== who) {
       const key = freshKey();
       this.trust = { id: base64(freshKey()).slice(0, 12), key, who };
       const need = needed(list.length);
-      split(key, list.length, need).forEach((share, i) => this.tell(list[i], { t: 'heir', id: this.trust!.id, need, share, heirs: list }));
+      split(key, list.length, need).forEach((share, i) => this.tell(list[i], { t: 'heir', id: this.trust!.id, need, share, heirs: list, gate }));
     }
     // Much bigger than anything else that is sent, so not as often as for myself.
     else if (performance.now() - this.sealedAt < Math.max(SEAL_EVERY, this.sealedSize / SEAL_RATE)) return;
@@ -1151,7 +1155,7 @@ export class Lobby {
       // It may have been sealed a moment before the end. I have seen that there was one.
       if (more && this.sawEnd) pack = JSON.stringify(Object.assign(all, { match: undefined, over: true }));
       setRoomSecret(all.room);
-      this.reading = more > 0 && !!all.over && !this.dueling;
+      this.reading = more > 0 && !!all.over && !all.gate && !this.dueling;
     } catch {
       return;
     }
@@ -1349,6 +1353,11 @@ export class Lobby {
 
   /** Host only. Never put a returning player’s key on the wire. */
   playerKey(peer: string): string | undefined { return this.guests.get(peer)?.key; }
+
+  /** A game outside the island has no island save timer. Keep the plaza with its current members. */
+  keepGate(): void {
+    if (this.hosting && !this.closed && !this.host && this.on.gatePlaying?.()) void this.entrust(this.packed(), true);
+  }
 
   /** Guests can write only to the host. Passing the empty string addresses the host. */
   gate(peer: string, data: object): void {
@@ -1733,6 +1742,7 @@ export class Lobby {
       if (message.heir !== true) this.succeed(performance.now());
       // Their line may have changed at that very moment. In a match the time runs already.
       else if (this.pieces.length && !this.playing && !this.sawEnd) {
+        clearTimeout(this.successor);
         this.promised = true;
         this.giveUpAfter(RETURN_TIME + HEIR_TIME, WHY.left);
         this.successor = setTimeout(() => this.succeed(performance.now()), TAKE_TIME) as unknown as number;
@@ -1748,6 +1758,13 @@ export class Lobby {
       return;
     }
     if (message.t === 'heir' && this.hostPeer && Array.isArray(message.heirs) && typeof message.id === 'string' && cleanShare(message.share)) {
+      // Never resume the preceding island when the room behind a gate disappears.
+      if (this.gateHeir !== !!message.gate) {
+        this.gateHeir = !!message.gate;
+        this.pieces = [];
+        this.sealed = undefined;
+        this.coming.clear();
+      }
       this.heirs = message.heirs.filter((p) => typeof p === 'string').slice(0, MAX_PLAYERS);
       // Everybody gets a share at their own place in the list.
       this.myPlace = message.share.x - 1;
@@ -1935,9 +1952,10 @@ export class Lobby {
       this.timer = setTimeout(() => this.succeed(performance.now()), ALONE_AFTER) as unknown as number;
       return this.on.waiting?.();
     }
+    this.promised = this.gateHeir && !!this.on.gatePlaying?.();
     this.on.waiting?.();
     clearTimeout(this.successor);
-    if (this.sawEnd) {
+    if (this.sawEnd || this.promised) {
       this.giveUpAfter(STAY_TIME, WHY.left);
       this.successor = setTimeout(() => this.succeed(performance.now()), ALONE_AFTER) as unknown as number;
     } else {
