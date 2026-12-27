@@ -67,7 +67,7 @@ export class Board {
   }
   private at(e: PointerEvent): number {
     const p = under(e.clientX, e.clientY, cloth.y);
-    return p ? pickAt(((p[0] - cloth.x) / cloth.w + 0.5) * LONG, ((p[1] - cloth.z) / cloth.d + 0.5) * WIDE) : -1;
+    return p ? pickAt(((p[0] - cloth.x) / cloth.w + 0.5) * LONG, ((p[1] - cloth.z) / cloth.d + 0.5) * WIDE, e.pointerType === 'touch') : -1;
   }
   private said = '';
   show(pick: number): void {

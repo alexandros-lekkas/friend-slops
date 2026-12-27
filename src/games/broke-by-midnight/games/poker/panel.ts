@@ -1,13 +1,13 @@
 import type { Panel } from '../../ui/panels';
 import { money } from '../../money';
-import { bestFive, title } from '../../sim/hands';
+import { bestFive, grouped, title } from '../../sim/hands';
 import type { Hand, Poker, World } from '../../sim/world';
 import { button, cards, el } from '../../ui/dom';
 import { nameOf, who } from '../friends';
 import { keys } from '../keys';
 import { Tags } from '../tags';
 import { cardBoxes, mine, signs, turned } from './cards';
-import { bigBlind, canRaise, pot, smallBlind, toCall } from './rules';
+import { REVEAL, TURN, bigBlind, canRaise, live, pot, smallBlind, toCall } from './rules';
 
 const SAID = { check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise', 'all in': 'All in', fold: 'Fold' };
 const signed = (n: number) => n ? `${n > 0 ? '+' : ''}${money(n)}` : 'Push';
@@ -49,10 +49,26 @@ export function panel(): Panel {
         moves.append(b);
         return b;
       };
-      if (k?.round === 5 && k.showing) {
-        const winner = k.hands.find((q) => q.won && q.best)!;
+      if (k?.showing && k.round < 5) {
+        line.textContent = 'Showdown';
         const show = el('div', 'showdown');
-        show.append(cards(winner.best!), el('span', '', title(winner.best!)));
+        // At an end seat or on portrait the other end of the rail may be out of shot.
+        // Show each pair in the tray in lockstep with the dealer turning it up.
+        const left = live(k);
+        let last = -1;
+        ui.live.push((world) => {
+          const index = Math.min(left.length - 1, Math.floor((world.clock - k.since - 0.41) / TURN));
+          if (index < 0 || last === index) return;
+          last = index;
+          const q = left[index];
+          line.textContent = nameOf(world, q.p);
+          show.replaceChildren(cards(q.cards), el('span', '', title(bestFive([...k.board, ...q.cards]))));
+        });
+        moves.append(show);
+      } else if (k?.round === 5 && k.showing) {
+        const winner = h?.won ? h : k.hands.reduce((a, b) => (a.won ?? 0) >= (b.won ?? 0) ? a : b);
+        const show = el('div', 'showdown');
+        show.append(cards(grouped(winner.best!)), el('span', '', title(winner.best!)));
         moves.append(show);
         line.textContent = result(w, k, h);
       } else if (k && h && !h.out && k.round < 5) {
@@ -81,10 +97,10 @@ export function panel(): Panel {
         }
         const status = el('div', 'status');
         body.push(status);
-        line.textContent = k.showing ? 'Showdown' : !p.cash ? 'All in' : h.bet ? `Bet ${money(h.bet)}` : streets[k.round - 1];
+        line.textContent = h.allIn ? 'All in' : h.bet ? `Bet ${money(h.bet)}` : streets[k.round - 1];
         ui.live.push((world) => {
           const q = world.tables[p.at], a = q.poker!, hand = a.hands[a.turn];
-          const text = hand ? `${now ? 'Your turn' : nameOf(world, hand.p)} · ${Math.max(0, Math.ceil(q.until - world.clock))}` : '';
+          const text = hand ? `${now ? 'Your turn' : nameOf(world, hand.p)} · ${Math.max(0, Math.ceil(q.until - world.clock - 1e-6))}` : '';
           if (status.textContent !== text) status.textContent = text;
         });
       } else {
@@ -97,18 +113,26 @@ export function panel(): Panel {
       // Recalculate hand names only on a new snapshot, not on every frame.
       const names = new Map<number, string>();
       for (const q of k?.hands ?? []) if (q.p === p.id || (k!.showing && !q.out)) names.set(q.p, title(bestFive([...k!.board, ...q.cards])));
+      // Keep the old name until the new face can actually be read.
+      const prior = h && k?.board.length ? title(bestFive([...k.board.slice(0, -1), ...h.cards])) : '';
       ui.live.push((world) => {
         mine.p = p.id;
         mine.seen = performance.now();
         if (k?.hands.length) {
           const at = signs.get('pot'), total = pot(k);
           if (at && k.round < 5) tags.set('pot', at, 'pot', String(total), () => ['Pot ', el('em', 'win', money(total))]);
+          const age = world.clock - k.since;
+          const ready = k.showing || k.round === 5 || age >= (k.round === 1 ? 1 : (k.round === 2 ? (k.board.length - 1) * REVEAL : 0) + 0.3);
           for (const q of k.hands) {
             const place = signs.get(q.p), my = q.p === p.id, now = k.hands[k.turn] === q;
             if (!place || q.out) continue;
-            const label = (my || turned.has(q.p)) ? names.get(q.p) : now ? nameOf(world, q.p) : q.did ? SAID[q.did] : '';
-            const amount = q.won || q.bet;
-            tags.set(String(q.p), place, `${my ? 'me' : ''}${now ? ' now' : ''}${q.won ? ' winner' : ''}`, `${label}|${amount}|${q.seat}`, () => [
+            const compact = innerWidth <= 760 || innerHeight < 521;
+            if (k.showing && innerWidth < innerHeight && !my && !q.won) continue;
+            const label = my ? (ready ? names.get(q.p) : prior)
+              : turned.has(q.p) ? (compact && (k.hands.length > 4 || innerWidth < innerHeight) ? (q.won ? nameOf(world, q.p) : '') : names.get(q.p))
+              : now ? nameOf(world, q.p) : q.did ? SAID[q.did] : '';
+            const amount = compact && k.round === 5 ? 0 : q.won || q.bet;
+            tags.set(String(q.p), place, `${my ? 'me' : ''}${now ? ' now' : ''}${q.won ? ' winner' : ''}`, `${label}|${amount}|${q.seat}|${t.button}`, () => [
               ...(my ? [] : [who(world, q.p)]), ...(q.seat === t.button ? [el('b', 'dealer-button', 'D')] : []),
               label || '', ...(!my && amount ? [el('em', q.won ? 'win' : '', money(amount))] : []),
             ]);

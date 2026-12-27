@@ -168,7 +168,10 @@ function poker(w: World): void {
   for (const r of w.regulars!.filter((q) => q.at !== POKER && w.clock >= q.down && flush(w, q)).sort((a, b) => far(a) - far(b))) {
     if (more <= 0) break;
     const seats = PLACES[POKER].seats.map((_, i) => i).filter((i) => !sits(w, POKER, i) && !w.regulars!.some((o) => o.at === POKER && o.seat === i));
-    const seat = seats[Math.floor(chance(r, 9) * seats.length)];
+    // Fill the far arc first so even one player looks across at company.
+    const host = w.players.find((p) => p.here && p.at === POKER);
+    const across = (i: number) => Math.abs((i - (host?.seat ?? 0) + 8) % 8 - 4);
+    const seat = seats.sort((a, b) => across(a) - across(b))[0];
     if (seats.length > 1 && walk(w, r, PLACES[POKER].seats[seat], POKER, seat, 90, HURRY)) { r.turns++; more--; }
   }
 }
