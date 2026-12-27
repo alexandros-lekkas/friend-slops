@@ -235,11 +235,11 @@ To measure the plaza with extra games, run `node tools/plaza-gates.mjs <original
 
 Measured looking east from the middle at 800 × 450 on an RTX 3060 Ti. Each value is the median of 60 frames after 20 warm-up frames. Frame time includes shadows, post-processing and a pixel readback to wait for the GPU.
 
-| Registered games | Ring draw calls | Clearing draw calls | Ring frame (ms) | Clearing frame (ms) |
-| --- | ---: | ---: | ---: | ---: |
-| 2 | 55 | 55 | 9.4 | 8.2 |
-| 8 | 63 | 60 | 8.8 | 8.6 |
-| 12 | 69 | 60 | 8.4 | 7.6 |
+| Registered games | Ring draw calls | Clearing draw calls | Ring frame (ms) | Clearing frame (ms) | Ring triangles | Clearing triangles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 55 | 55 | 9.3 | 9.1 | 278,370 | 278,370 |
+| 8 | 63 | 60 | 7.9 | 6.6 | 255,018 | 293,108 |
+| 12 | 69 | 60 | 9.0 | 6.6 | 249,251 | 308,375 |
 
 Timing varies with machine load and gate models. The two-game runs draw the same geometry.
 

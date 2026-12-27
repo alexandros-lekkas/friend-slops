@@ -65,7 +65,10 @@ export async function build(prepare: (group: THREE.Group) => void) {
   await breathe();
   root.add(lintel());
   prepare(root);
-  for (const make of [horizon, woods, crossings, camp]) {
+  const skyline = await horizon();
+  root.add(skyline);
+  await breathe();
+  for (const make of [woods, crossings, camp]) {
     root.add(await make());
     await breathe();
   }
@@ -121,6 +124,12 @@ export async function build(prepare: (group: THREE.Group) => void) {
   return { root, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number, title: boolean) {
     for (const o of scenery) o.castShadow = party < 4;
     root.worldToLocal(eye.copy(camera.position));
+    if (laneEnd) {
+      // Keep the painted islands behind the entire trail, including its farthest clearing.
+      skyline.position.x = title ? 0 : Math.max(0, eye.x);
+      skyline.material.depthWrite = title;
+      skyline.renderOrder = title ? 0 : -1;
+    }
     for (const gate of trail) {
       const near = !title && (gate.x - eye.x) ** 2 + (gate.z - eye.z) ** 2 < 34 ** 2;
       if (gate.model) gate.model.visible = near;
