@@ -117,7 +117,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   said.mesh.position.y = 0.0165;
   puck.add(said.mesh);
   puck.scale.set(1.24, 1, 1.24);
-  puck.position.set(CRAPS.x - 0.85, TOP + 0.016, Z - 0.42);
+  puck.position.set(CRAPS.x - 0.47, TOP + 0.016, Z - 0.51);
   root.add(puck, ...dice);
   tables.stools(ids[0]);
   boxes.build(tables);
@@ -138,7 +138,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       if (shot.portrait) {
         eye.set(CRAPS.x, 2.62 + near * 0.6, Z + 0.96 - near * 0.4);
         shot.target.set(CRAPS.x, TOP, Z - near * 0.25);
-        box(CRAPS.x, TOP, Z - near * 0.25, 2.15 - near * 1.1, 0.14, 1.7 - near * 0.76);
+        box(CRAPS.x, TOP, Z - near * 0.25, 2.15 - near * 0.84, 0.14, 1.7 - near * 0.76);
         return;
       }
       feltCamera({ ...shot, box: (_x, y, _z, w, h, d) => box(CRAPS.x, y, Z - 0.22 * near, w * (1 - near * 0.53), h, d * (1 - near * 0.53)) });

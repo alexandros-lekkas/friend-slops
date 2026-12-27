@@ -1540,7 +1540,7 @@ $('again').onclick = () => {
 const leavePad = () => { delete document.body.dataset.pad; };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
-controls.onMenu = (pad, now, dt) => {
+controls.onMenu = (pad, now, dt = 1 / 60) => {
   if (casino?.visible && !settingsBoard.isOpen) return casino.controls.gamepad(pad, now, dt);
   const hands = stage.plaza?.hands, wheel = emotes.pad(pad);
   if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;

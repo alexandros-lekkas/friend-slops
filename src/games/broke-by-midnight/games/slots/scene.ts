@@ -192,7 +192,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
           // Whole turns of the strip on top, so it leaves from what it showed.
           map.offset.y = rest(to[i]) + (t.phase === 'run' ? left(since, STOPS[i], 4 + i * 3 + rest(from[i]) - rest(to[i])) : 0);
           const hit = t.phase === 'run' && since >= STOPS[i] ? Math.max(0, 1 - (since - STOPS[i]) / 0.18) : 0;
-          const base = lit[i] ? 1.1 + Math.sin(w.clock * 7) * 0.2 : lit.some(Boolean) ? 0.36 : 0.84 + 0.4 * hit;
+          const last = t.phase === 'run' && since > STOPS[1] && since < STOPS[2];
+          const base = last ? (i === 2 ? 1.14 : 0.69) : lit[i] ? 1.1 + Math.sin(w.clock * 7) * 0.2 : lit.some(Boolean) ? 0.36 : 0.84 + 0.4 * hit;
           for (let j = 0; j < each; j++, v++) {
             const up = drum.attributes.uv.getY(j);
             shown.setY(v, map.offset.y + up * SHOWN);

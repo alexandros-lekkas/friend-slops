@@ -142,8 +142,8 @@
 @media (max-width: 640px) and (orientation: portrait) {
   :host(.seated) #hud:has(#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])) #ranks {
     top: 76px; left: auto; right: 12px;
-    & ol { display: flex; flex-direction: row-reverse; gap: 4px; }
-    & ol li { position: relative; transform: none; order: calc(-1 * var(--row)); }
+    & ol { display: flex; flex-direction: row-reverse; height: auto; gap: 4px; transition: none; }
+    & ol li { position: relative; transform: none; transition: none; order: calc(-1 * var(--row)); }
     & .face { width: 23px; height: 23px; }
   }
 }
@@ -152,19 +152,8 @@
 #panel .moves .whole small { font-size: 15px; }
 #panel .lanes .big { display: grid; place-content: center; line-height: 1.15; }
 #panel .lanes small { display: block; font-size: 13px; font-weight: 800; color: #fff2d6; }
-/* A win sits next to the balance, off the wheel, the dealer and the dice. */
-:host(.seated) #hud:has(#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])) {
-  & #flash { width: auto; top: 24px; left: calc(50% + 94px); font-size: 28px; }
-  & #cash { font-size: 40px; }
-  @media (max-width: 640px) and (orientation: portrait) {
-    & #flash { top: 16px; left: 36%; font-size: 23px; }
-    & #cash { font-size: 34px; }
-  }
-  @media (max-height: 520px) and (orientation: landscape) {
-    & #flash { top: 12px; left: calc((100% - var(--side)) / 2 + 76px); font-size: 21px; }
-    & #cash { font-size: 30px; }
-  }
-}
+#panel[data-kind=poker] .chip:not(.all) { width: clamp(52px, 20%, 62px); font-variant-numeric: tabular-nums; }
+#panel[data-kind=poker] .moves small { font-size: 15px; }
 #panel .showdown {
   grid-column: 1 / -1; display: flex; align-items: center; justify-content: center;
   font-size: 16px; font-weight: 900; color: #ffe6ac; text-align: center; gap: 12px;
@@ -177,4 +166,78 @@
 #panel[data-kind=craps] .pass-to button { flex-shrink: 0; }
 @media (max-height: 520px) and (orientation: landscape) {
   #panel .showdown { grid-row: 1 / -1; flex-direction: column; }
+}
+#panel[data-kind=poker] .whole small { padding-left: 10px; border-left: 1px solid #ffda8b80; color: #ffdf9a; }
+#panel[data-kind=poker] .status:not(:empty) { color: #ffdf98; font-weight: 900; }
+#panel .table-rules summary { text-decoration: underline; text-underline-offset: 3px; }
+#panel .table-rules[open] summary { font-size: 0; }
+#panel .table-rules[open] summary::after { content: 'Done'; font-size: 15px; }
+@media (max-width: 640px) {
+  #panel .table-rules[open] { flex-direction: column-reverse; gap: 3px; justify-content: center; }
+  #panel .table-rules[open] p { line-height: 1.2; font-size: 15px; }
+  #panel .table-rules[open] summary { min-height: 36px; }
+}
+/* At eight seats the vertical standings can cover the outer hands. */
+@media (max-width: 1000px), (max-height: 600px) {
+  :host(.seated) #hud:has(#panel[data-kind=poker]) #ranks { display: none; }
+}
+@media (min-width: 641px) and (max-width: 810px) and (min-height: 521px) {
+  .table-deck { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+}
+#panel[data-kind=craps] .said { gap: 12px; font-size: 16px; }
+#panel[data-kind=craps] .said :is(.good, .bad) { border-radius: 6px; background: #1a080b; padding: 2px 6px; }
+#panel[data-kind=craps] .pass-to button { box-shadow: inset 0 0 0 1px #dea553; border-radius: 50%; }
+#panel[data-kind=craps] .left:has(.pass-to) .money { font-size: 16px; }
+
+/* The rail itself is the bar for the buttons. Keep the centre clear for the hand. */
+:host(.seated) #hud:has(#panel[data-kind=poker]) #ranks { display: none; }
+#panel[data-kind=poker]:has(.table-deck) {
+  left: 50%; right: auto; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom));
+  width: min(460px, calc(100vw - 18px)); padding: 0; gap: 0; background: none;
+  border: none; box-shadow: none; overflow: visible; pointer-events: none;
+  & button { pointer-events: auto; }
+  & header { position: absolute; right: 0; bottom: calc(100% + 6px); width: auto; }
+  & h2 { display: none; }
+  & .close { border-radius: 50%; background: #210c0bbd; }
+  & .table-deck { display: block; min-height: 0; text-align: center; }
+  & .moves { height: 48px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  & .moves > :nth-child(2):not(:last-child) { grid-row: auto; grid-column: auto; }
+  & .moves .big { height: 48px; border-radius: 28px; font-size: 18px; flex-direction: row; gap: 5px; }
+  & .left, & .status, & .hand-name { position: absolute; line-height: 1.15; color: #ffe8b5; border-radius: 14px; background: #210b0bde; padding: 5px 10px; white-space: nowrap; }
+  & .left { bottom: 56px; left: 50%; transform: translateX(-50%); min-height: 0; }
+  & .left:has(.stakes) { bottom: 110px; left: calc(50% + min(28vw, 36vh)); padding: 6px; }
+  & .left .money { font-size: 18px; }
+  & .left:has(.money:empty) { display:none; }
+  & .stakes { width: auto; }
+  & .stakes .chip { height: 44px; min-width: 52px; }
+  & .status { left: auto; right: 0; top: auto; bottom: 60px; font-size: 15px; }
+  & .hand-name { bottom: 60px; left: 0; font: 900 17px/1.1 var(--head); }
+  & .status:empty, & .hand-name:empty { display: none; }
+  & .showdown { flex-direction: row; background: #240e0bde; border-radius: 16px; }
+  &:has(.status) header { right: -48px; bottom: 0; }
+}
+@media (max-width: 800px), (max-height: 520px) {
+  #panel[data-kind=poker]:has(.table-deck) {
+    & .moves { gap: 5px; }
+    & .moves .big { font-size: 16px; flex-direction: column; gap: 0; }
+    & .moves .whole { flex-direction: row; gap: 6px; }
+    & .left:has(.stakes) { left: 50%; bottom: 94px; }
+    & .left:has(.money) { bottom: 57px; }
+    & .status, & .hand-name { bottom: 59px; font-size: 14px; }
+    &:has(.status) header { right: 0; bottom: calc(100dvh - 124px); }
+  }
+}
+#panel[data-kind=poker]:has(.table-deck) {
+  & .left:has(.stakes[hidden]) { display: none; }
+  & .stakes[hidden] { display: none; }
+  & .left:has(.stakes) { bottom: 94px; left: calc(50% + min(33vw, 46vh)); }
+  & .moves .big[aria-expanded=true] { flex-direction: column; gap: 0; }
+}
+.sign.wager { padding: 2px 6px; font-size: 15px; color: #ffda84; }
+.sign.friend { font-size: 16px; }
+@media (max-aspect-ratio: 1/1), (max-width: 720px) {
+  #panel[data-kind=poker]:has(.table-deck) .left:has(.stakes) { left: auto; right: 0; transform: none; bottom: 100px; }
+  #panel[data-kind=poker]:has(.table-deck) .stakes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+  .sign.wager { font-size: 13px; }
+  .sign.friend { font-size: 14px; }
 }

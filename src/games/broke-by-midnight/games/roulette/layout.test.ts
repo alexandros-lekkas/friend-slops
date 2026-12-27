@@ -6,6 +6,17 @@ it('finds every bet where its chip lies', () => {
   SPOTS.forEach(([u, v], pick) => expect(pickAt(u, v), `${BETS[pick]}`).toBe(pick));
   expect(new Set(SPOTS.map(String)).size).toBe(BETS.length);
 });
+it('lets a thumb land off-centre without losing the splits or corners', () => {
+  for (const [pick, [u, v]] of SPOTS.entries()) expect(pickAt(u, v, true)).toBe(pick);
+  for (let pick = 1; pick <= 36; pick++) {
+    const [u, v] = SPOTS[pick];
+    for (const dy of [-0.3, 0.3]) for (const dx of [-0.3, 0.3]) {
+      expect(pickAt(u + dx, v + dy, true)).toBe(pick);
+    }
+  }
+  expect(pickAt(2.2, 0.5)).toBe(pickAt(2, 0.5));
+  expect(pickAt(2.2, 0.5, true)).toBe(6);
+});
 it('puts a chip on a line between exactly the numbers it covers', () => {
   SPOTS.slice(LINES).forEach(([u, v], i) => {
     for (const n of BETS[LINES + i]) {

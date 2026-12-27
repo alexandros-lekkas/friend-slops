@@ -17,8 +17,10 @@ export const panel = (): Panel => ({
   },
   build({ ui, w, t, p, body, big, open, bet }) {
     const roller = shooter(w, t, p.at), said = el('div', 'said'), deck = el('div', 'pair'), left = el('div', 'left');
-    if (t.phase === 'done' && t.result.length) said.append(el('span', '', `Rolled ${t.result[0] + t.result[1]}`));
-    else if (t.point) {
+    if (t.phase === 'done' && t.result.length) {
+      const total = t.result[0] + t.result[1];
+      said.append(el('span', '', t.point ? `Point ${t.point}` : bet ? NAMES[bet.pick] : ''), el('span', '', `Rolled ${total}`));
+    } else if (t.point) {
       // Green is what I want to see, red is what I do not.
       const [on, off] = !bet ? ['', ''] : bet.pick === 0 ? ['good', 'bad'] : ['bad', 'good'];
       said.append(el('span', on, `${t.point} ${bet?.pick === 1 ? 'loses' : 'wins'}`), el('span', off, `7 ${bet?.pick === 1 ? 'wins' : 'loses'}`));
@@ -41,7 +43,7 @@ export const panel = (): Panel => ({
       boxes.close();
       const friends = mine && bet ? w.players.filter((q) => q.id !== p.id && q.here && q.at === p.at && t.bets.some((b) => b.p === q.id)) : [];
       if (!bet && !p.cash) left.append(el('span', 'closed', 'No cash'));
-      else if (friends.length) left.append(el('span', 'money', money(bet!.amt)));
+      else if (friends.length) left.append(el('span', 'money', `${NAMES[bet!.pick]} · ${money(bet!.amt)}`));
       else if (bet && t.phase === 'done') {
         const net = (bet.pay ?? 0) - bet.amt;
         left.append(el('span', `money ${net > 0 ? 'win' : net < 0 ? 'lose' : ''}`, net ? `${net > 0 ? '+' : ''}${money(net)}` : 'Push'));

@@ -115,10 +115,14 @@ export interface Hand {
   was: number;
   all: number;
   out?: boolean;
+  /** Still all in even if a different table pays out during the hand. */
+  allIn?: boolean;
   /** Has had their say in this round. */
   acted?: boolean;
   /** What they did last and when, and when a guest makes the next move. */
   did?: 'check' | 'call' | 'bet' | 'raise' | 'all in' | 'fold';
+  /** Still available to animate a closing check or call after the street clears. */
+  last?: Hand['did'];
   at: number;
   due?: number;
   /** The winning five, only after the showdown. */
