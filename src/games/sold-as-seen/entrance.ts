@@ -1,4 +1,4 @@
-import { DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry, SpotLight } from 'three';
+import { DoubleSide, Mesh, MeshBasicMaterial, RingGeometry, SpotLight } from 'three';
 import { game } from '../game';
 import { box, shape, solid } from '../../render/kit';
 import { GLOW, IRON } from '../../render/patterns';
@@ -39,27 +39,33 @@ export default game({
     const item = s.lots[s.owners[seat]];
     if (!item) return 'Found! Watching the guard  ·  ' + time + 's';
     const wait = Math.max(0, Math.ceil(s.ready[seat] - w.clock));
-    return 'You’re a ' + titles[item.kind] + '  ·  ' + (wait ? 'Stay still  ·  ' + s.points[seat] + ' pts' : press + ' · Rattle +1') + '  ·  ' + time + 's';
+    return 'You’re a ' + titles[item.kind] + '  ·  ' + (wait ? 'Stay still  ·  ' + s.points[seat] + (s.points[seat] === 1 ? ' pt' : ' pts') : press + ' · Rattle +1') + '  ·  ' + time + 's';
   },
   event(e, _me, sound) {
     sound.effect(e === 'rattle' ? 'plaza-creak' : e === 'sold' ? 'plaza-join' : 'plaza-shut');
   },
   scene(scene) {
     warehouse(scene);
-    const stock = new Group(), ring = marker('#ffe187',.052), echo = marker('#ffb456',.06);
+    const stock: ReturnType<typeof furniture>[] = [];
+    const ring = marker('#ffe187',.052), echo = marker('#ffb456',.06);
     const torch = solid([shape(box(.12,.13,.28),metal,IRON),shape(box(.15,.16,.09),brass,IRON,{at:[0,0,.14]}),
       shape(box(.12,.13,.015),cream,GLOW,{at:[0,0,.195]})]);
     const light = new SpotLight('#fff0b0', 42, 8, .43, .57, 1.2);
-    scene.add(stock,ring,echo,torch,light,light.target);
+    scene.add(ring,echo,torch,light,light.target);
     return (w, dt, seconds, seat) => {
       const s = w.state, guard = w.players[s.guard];
-      if (!stock.children.length) {
-        for (const [i, lot] of s.lots.entries()) stock.add(furniture(lot.kind, Math.floor(i/4) + lot.kind));
+      if (!stock.length) {
+        // Moving disguises stay visible when the camera follows their owner.
+        for (const [i, lot] of s.lots.entries()) {
+          const model = furniture(lot.kind, Math.floor(i/4) + lot.kind);
+          stock.push(model);
+          scene.add(model);
+        }
       }
       const active = !!guard && !market.over(w);
       const selected = !active ? -1 : seat === s.guard ? nearest(w) : s.owners[seat];
       for (const [i, lot] of s.lots.entries()) {
-        const model = stock.children[i];
+        const model = stock[i];
         const first = !model.userData.placed;
         const blend = first ? 1 : 1-Math.exp(-dt*25);
         model.position.x += (lot.x-model.position.x)*blend;
