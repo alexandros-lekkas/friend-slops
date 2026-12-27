@@ -5,7 +5,8 @@
  * tools/people.mjs bakes heads (src/people/person0.bin ...) and clothes (plaza.bin ...) apart, and `dress` puts one of each together when it is
  * loaded. Clothes are baked with white skin and with the marks `MAIN` and `DEEP`, which take the colours of whoever wears them.
  */
-import { sharkFace, cuts, evening, eveningFile, house, houseHead } from './evening';
+import { LENDER_EYES, sharkFace } from './lender';
+import { cuts, evening, eveningFile, house, houseHead } from './evening';
 import { GEAR } from './accessories';
 import { PEOPLE, type Someone } from '../people';
 export { PEOPLE } from '../people';
@@ -423,7 +424,9 @@ export function filesOf(key: string): { wear: Wear; clothes: string; uses: numbe
   if (!WEARS.includes(wear as Wear) || !PEOPLE[Number(n)]) return undefined;
   const clothes = pattern(wear as Wear, Number(n));
   const head = headKey(wear as Wear, Number(n));
-  return { wear: wear as Wear, clothes, uses: patterns.get(clothes)!.uses, head, heads: heads.get(head)!, who: PEOPLE[Number(n)] };
+  const person = PEOPLE[Number(n)];
+  const who = head === 'personHouselender' ? { ...person, skin: '#e69a54' } : person;
+  return { wear: wear as Wear, clothes, uses: patterns.get(clothes)!.uses, head, heads: heads.get(head)!, who };
 }
 /** What tools/people.mjs bakes. */
 const headKey = (wear: Wear, look: number) => wear === 'staff' || wear === 'guest' ? `personHouse${houseHead(wear, look)}` : `person${look}`;
@@ -446,10 +449,10 @@ export function castOutfit(key: string): Outfit | undefined {
   if (role || (n !== undefined && PEOPLE[Number(n)])) {
     const chest = loft([[0.8, 0.17, 0.14], [0.89, 0.156, 0.124], [0.95, 0.122, 0.1], [1.0, 0.084, 0.084], [1.06, 0.066, 0.066]]);
     const who = role ? { ...PEOPLE[role.look], gear: undefined, color: role.color } : PEOPLE[Number(n)];
+    if (role === house.lender) return { ...plain, most: 11500, eyes: LENDER_EYES, parts: sharkFace() };
     const hair = hairOf(who);
     if (role) for (const part of hair) part.shape = below(part.shape, role.crown);
-    const extras = role === house.beard ? sharkFace(EXTRAS.glasses(who.color)) : [];
-    return { ...plain, most: role ? 9800 : 23500, parts: [...extras, headOf(who.skin), ...hair, ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
+    return { ...plain, most: role ? 9800 : 23500, parts: [headOf(who.skin), ...hair, ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
   }
   const cut = patterns.get(key);
   if (cut) {
@@ -458,8 +461,8 @@ export function castOutfit(key: string): Outfit | undefined {
   }
   const files = filesOf(key);
   if (!files) return undefined;
-  const { parts, paint } = CLOTHES[files.wear](files.who.tint, files.who.print, PEOPLE.indexOf(files.who));
-  return { ...plain, paint, parts: [...parts, headOf(files.who.skin)] };
+  const { parts, paint } = CLOTHES[files.wear](files.who.tint, files.who.print, Number(key.slice(files.wear.length)));
+  return { ...plain, eyes: files.clothes === 'staffshark' ? LENDER_EYES : EYES, paint, parts: [...parts, headOf(files.who.skin)] };
 }
 
 /** As stuff.ts writes a colour into a point, in the steps pack.ts keeps, so that neck and head are exactly alike. */

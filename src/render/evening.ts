@@ -1,7 +1,7 @@
 /** Broke by Midnight. The same pattern can be cut in different colours, but a fur collar needs its own silhouette.
  * The bake keeps the shape of each cut once. Players and house guests keep their own skin and hair. */
 import type { Someone } from '../people';
-import { balls, band, buttons, collar, cuff, elbows, fedora, flesh, lowWrap, on, patch, RAISED, sewTrousers, sleeve, topWrap, trainers, trousers, tube, tucked, worn } from './cardroom';
+import { balls, band, buttons, collar, cuff, elbows, flesh, lowWrap, on, patch, RAISED, sewTrousers, sleeve, topWrap, trainers, trousers, tucked, worn } from './cardroom';
 import { flower, palm, rand, rect, stitch, thread, type Brush, type Frame, type Part } from './dress';
 import { above, egg, grow, join, limb, melt, mirror, put, type Shape, type V } from './sculpt';
 import { folds, loft } from './tailor';
@@ -24,18 +24,17 @@ export function eveningFile(wear: keyof typeof cuts, look: number): string {
   return (suits.some(name => name === cut) ? 'casino' : wear) + cut;
 }
 
-/** House hats replace the regular accessories. Croupiers, the broker and the shark all borrow
- * the same cuts of hair as the friends, trimmed under the crown, with their own colours. */
+/** House uniforms borrow the friends’ hairstyles, trimmed under each cap. The shark has his own face. */
 export const house = {
   moustache: { look: 1, color: '#462630', crown: 1.514 },
   silver: { look: 4, color: '#cba68d', crown: 1.404 },
   bob: { look: 6, color: '#352635', crown: 1.52 },
   waves: { look: 9, color: '#643536', crown: 1.6 },
-  beard: { look: 5, color: '#322537', crown: 1.382 },
+  lender: { look: 5, color: '#241f2b', crown: 1.52 },
 };
 export function houseHead(wear: 'guest' | 'staff', look: number): keyof typeof house {
   const cut = cuts[wear](look);
-  if (cut === 'shark') return 'beard';
+  if (cut === 'shark') return 'lender';
   if (cut === 'counter') return 'silver';
   if (cut === 'plume') return 'waves';
   if (cut === 'coral') return 'bob';
@@ -44,16 +43,6 @@ export function houseHead(wear: 'guest' | 'staff', look: number): keyof typeof h
   if (cut === 'bar') return 'moustache';
   if (cut === 'dealer') return look === 3 ? 'bob' : 'moustache';
   return look % guests.length === 5 ? 'silver' : 'bob';
-}
-
-/** The shark keeps his cigar even on his rounds. His spectacles use the shared frames. */
-export function sharkFace(frames: Part[]): Part[] {
-  return [
-    ...frames.filter(part => part.stuff === 'gloss').map(part => ({ ...part, color: BRASS, shape: grow(part.shape, 0.003) })),
-    { color: '#71311e', stuff: 'leather', on: 'head', shape: limb([0.066, 1.155, 0.191], [0.184, 1.123, 0.365], 0.024) },
-    { color: BRASS, stuff: 'metal', on: 'head', shape: limb([0.135, 1.136, 0.293], [0.142, 1.134, 0.303], 0.026) },
-    { color: '#ff5720', stuff: 'glow', on: 'head', shape: limb([0.179, 1.125, 0.357], [0.188, 1.122, 0.371], 0.023) },
-  ];
 }
 
 const bow = (at: V, angle = 0, size = 1) => put(join(
@@ -73,12 +62,7 @@ function fur(n: number, along: (u: number) => V, size: number): Shape {
 function hat(cut: Cut, main: string): Part[] {
   const pieces: Part[] = [];
   const add = (color: string, shape: Shape, stuff: Part['stuff'] = 'cloth') => pieces.push({ color, shape, fine: 0.72, on: 'head', stuff });
-  if (cut === 'shark') {
-    const { brim, crown, ribbon, bow } = fedora(0.255, 0.379, 0.225);
-    const low = (s: Shape) => put(s, [0, 1.366, 0], [0.055, 0, -0.065]);
-    add(INK, low(join(brim, crown)));
-    add('#ce2543', low(join(ribbon, bow)), 'leather');
-  } else if (cut === 'boater' || cut === 'counter' || cut === 'bar') {
+  if (cut === 'boater' || cut === 'counter' || cut === 'bar') {
     const wide = cut === 'boater', r = wide ? 0.275 : cut === 'bar' ? 0.252 : 0.206, y = wide ? 1.407 : cut === 'bar' ? 1.41 : 1.38;
     const cap = loft([[0, r, r], [0.13, r * 0.96, r * 0.96], [0.16, r * 0.9, r * 0.9]], 2, 0.018);
     const jaunty = (s: Shape) => put(s, [0, y, -0.024], [-0.08, 0, wide ? -0.11 : 0.14]);
@@ -91,7 +75,7 @@ function hat(cut: Cut, main: string): Part[] {
     add('#14765e', join(strip, peak), 'leather');
     add(SILK, band(strip, 1.425, 0.01, 0.008));
   } else if (cut === 'plume') {
-    const fan = [0, 1, 2].map((i) => put(egg([0, 0.125, 0], [0.049, 0.157, 0.028]), [0.172, 1.423, 0.117], [0, -0.34, -0.2 - i * 0.46]));
+    const fan = [0, 1, 2].map((i) => put(egg([0, 0.155, 0], [0.063, 0.185, 0.037]), [0.172, 1.423, 0.117], [0, -0.34, -0.14 - i * 0.59]));
     add(main, join(...fan));
     add(BRASS, egg([0.17, 1.43, 0.154], [0.046, 0.047, 0.027]), 'metal');
   }
@@ -105,7 +89,7 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
   const puffy = cut === 'wrap' || cut === 'boa' || cut === 'plume';
   const vest = cut === 'dealer' || cut === 'bar';
   const trim = cut === 'wrap' ? SILK : cut === 'boa' || guest ? main : cut === 'counter' ? WINE : INK;
-  const coat = cut === 'shark' || cut === 'boa' || cut === 'plume' ? INK : cut === 'counter' ? SILK : cut === 'dealer' ? WINE : cut === 'bar' ? '#1b7068' : cut === 'wrap' ? '#70284e' : main;
+  const coat = cut === 'shark' ? '#3d384a' : cut === 'boa' || cut === 'plume' ? INK : cut === 'counter' ? SILK : cut === 'dealer' ? WINE : cut === 'bar' ? '#1b7068' : cut === 'wrap' ? '#70284e' : main;
   const trousersColor = cut === 'plaid' ? '#d9bc8b' : cut === 'copper' || cut === 'tux' ? deep : cut === 'bowling' ? '#624330' : cut === 'counter' ? WINE : INK;
   const shirt = cut === 'bowling' || cut === 'varsity';
   const parts: Part[] = [...flesh('#ffffff', skull, f, 0.066, arm, hand).slice(1)];
@@ -125,15 +109,30 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
   const hem = tiers ? 0.335 : dress ? 0.39 : cut === 'varsity' ? 0.605 : 0.55;
   const body = loft([...(dress ? [[tiers ? 0.31 : 0.37, tiers || stole ? 0.269 : 0.222, tiers || stole ? 0.219 : 0.183], [0.47, tiers || stole ? 0.225 : 0.204, 0.169]] : []),
     [0.545, 0.18, 0.149], [0.62, 0.172, 0.144], [0.705, dress ? 0.147 : 0.17, dress ? 0.128 : 0.145], [0.8, 0.165, 0.144], [0.89, 0.156, 0.127], [0.953, 0.128, 0.102], [1.01, 0.079, 0.085]], 2.2, 0.014);
-  const suit = !dress && !guest && !staff && cut !== 'shark';
-  const sleeves = sleeve(f, arm, cut === 'bowling' ? 0.83 : vest ? 1.26 : 1.8, suit ? [0.032, 0.036, 0.035, 0.032, 0.031, 0.026] : [0.018, 0.022, 0.024, 0.025, 0.025, 0.023]);
+  const suit = !dress && !guest && !staff;
+  const sleeves = sleeve(f, arm, cut === 'bowling' ? 0.83 : vest ? 1.26 : 1.8, cut === 'shark' ? [0.048, 0.05, 0.049, 0.043, 0.036, 0.03] : suit ? [0.032, 0.036, 0.035, 0.032, 0.031, 0.026] : [0.018, 0.022, 0.024, 0.025, 0.025, 0.023]);
   const bare = dress && cut !== 'wrap';
   const split = vest || cut === 'varsity';
-  const cloth = folds(bare || split ? body : melt(0.038, body, mirror(sleeves.shape)), [...tucked(dress ? 0.67 : hem, 0.164, 0.14, 0.007), ...elbows(f, 0.077)]);
+  const jacket = suit && !shirt;
+  if (jacket) {
+    // A broad shoulder and the jacket front overlap, but must bend with different bones.
+    // End the unseen upper arm inside the wristband so it cannot poke out in a tight bend.
+    const skin = parts[0].shape;
+    parts[0].shape = (x, y, z) => Math.max(skin(x, y, z), Math.min(y - 0.612, Math.abs(x) - 0.083));
+  }
+  const cloth = folds(bare || split || jacket ? body : melt(0.038, body, mirror(sleeves.shape)), [...tucked(dress ? 0.67 : hem, 0.164, 0.14, 0.007), ...elbows(f, 0.077)]);
   const skirt = grow(cloth, (x, y, z) => y < 0.63 ? (0.63 - y) * 0.051 * cos(atan2(x, z) * 12 + y * 4) : 0);
   paint(above(dress ? skirt : cloth, hem));
+  if (jacket) {
+    const front = parts[parts.length - 1];
+    front.on = 'body'; front.separate = true;
+    const shape = folds(mirror(sleeves.shape), elbows(f, 0.077));
+    const wrap = cut === 'shark' ? (x: number, y: number, z: number): [number, number] =>
+      [0.08 * atan2(Math.abs(x) - 0.23 + 0.32 * (y - 0.738), Math.abs(z) + 0.016), y] : topWrap;
+    parts.push({ color: '#ffffff', shape, stuff: 'cloth', painted: true, wrap, fine: 0.69, on: 'arms', separate: true });
+  }
   if (split) add(SILK, mirror(sleeves.shape), 'arms');
-  if (!bare) add(cut === 'wrap' ? SILK : split ? cut === 'varsity' ? main : SILK : shirt ? SILK : trim, mirror(cuff(sleeves, -0.008, cut === 'wrap' ? 0.065 : 0.031, cut === 'wrap' ? 0.021 : 0.009)), 'arms');
+  if (!bare) add(cut === 'wrap' || cut === 'shark' ? SILK : split ? cut === 'varsity' ? main : SILK : shirt ? SILK : trim, mirror(cuff(sleeves, -0.008, cut === 'wrap' ? 0.065 : cut === 'shark' ? 0.022 : 0.031, cut === 'wrap' ? 0.021 : 0.009)), 'arms', cut === 'shark' ? 'plain' : 'cloth');
   if (dress) {
     add(cut === 'wrap' ? '#43172e' : deep, band(body, 0.674, 0.032, 0.013), 'body', 'leather');
     add(cut === 'coral' ? SILK : BRASS, band(skirt, hem + 0.015, 0.011, 0.007), 'legs', 'leather');
@@ -171,20 +170,19 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
       add(BRASS, mirror(egg([0.072, y, 0.148], [0.02, 0.02, 0.018])), 'body', 'metal');
     }
   } else {
-    const lapel = cut === 'copper' || cut === 'plaid' ? deep : cut === 'boater' ? SILK : INK;
-    add(cut === 'copper' ? INK : SILK, patch(body, [[-0.09, 0.973], [0.09, 0.973], [0, 0.718]], 0.002, 0.009));
+    const lapel = cut === 'copper' || cut === 'plaid' || cut === 'boater' ? deep : INK;
+    add(cut === 'copper' ? INK : SILK, patch(body, [[-0.09, 0.973], [0.09, 0.973], [0, 0.718]], 0.002, 0.009), 'chest', cut === 'shark' ? 'plain' : 'cloth');
     add(lapel, mirror(patch(body, [[0, 0.696], [0.135, 0.867], [0.102, 0.885], [0.135, 0.923], [0.068, 0.98]], 0.014, 0.011)), 'chest', 'leather');
-    if (cut === 'plaid' || cut === 'shark') add(WINE, patch(body, [[-0.033, 0.944], [0.033, 0.944], [0.016, 0.89], [0.032, 0.79], [0, 0.758], [-0.032, 0.79], [-0.016, 0.89]], 0.013, 0.008));
+    if (cut === 'plaid' || cut === 'shark') add(cut === 'shark' ? '#db1425' : WINE, patch(body, [[-0.033, 0.944], [0.033, 0.944], [0.016, 0.89], [0.032, 0.79], [0, 0.758], [-0.032, 0.79], [-0.016, 0.89]], 0.013, 0.008));
     else if (cut !== 'copper') add(cut === 'boater' || cut === 'bar' ? WINE : INK, bow([0, 0.921, 0.152], cut === 'tux' ? 0.32 : 0, cut === 'tux' ? 1.42 : 0.77), 'chest', 'leather');
     add(BRASS, buttons(body, cut === 'copper' ? [[-0.048, 0.71], [0.048, 0.71], [-0.048, 0.635], [0.048, 0.635]] : [[0, 0.702], [0, 0.634]], 0.015, 0.012), 'body', 'metal', 0.48);
-    add(cut === 'shark' ? WINE : SILK, patch(body, [[0.069, 0.799], [0.09, 0.837], [0.104, 0.816], [0.121, 0.84], [0.131, 0.794]], 0.009, 0.01));
-    if (cut === 'shark') add(BRASS, tube([[0, 0.741, 0.17, 0.012], [0.055, 0.644, 0.169, 0.012], [0.126, 0.68, 0.121, 0.012], [0.16, 0.739, 0.076, 0.012]]), 'body', 'metal');
+    if (cut !== 'shark') add(SILK, patch(body, [[0.069, 0.799], [0.09, 0.837], [0.104, 0.816], [0.121, 0.84], [0.131, 0.794]], 0.009, 0.01));
   }
   if (stole || tiers) for (const part of parts) {
-    if (stole || part.stuff !== 'skin') part.sleeveless = true;
+    if (stole || part.stuff !== 'skin') part.separate = true;
   }
   parts.push(...hat(cut, main));
-  return { parts, loose: stole || tiers ? 0.065 : guest || staff || cut === 'shark' ? undefined : 0.023, skirted: dress, paint(c: Brush, back: boolean) {
+  return { parts, loose: stole || tiers || jacket ? 0.065 : guest || staff ? undefined : 0.023, skirted: dress, paint(c: Brush, back: boolean) {
     rect(c, coat, -1, 0, 1, RAISED);
     rect(c, cut === 'boater' ? deep : trousersColor, -1, RAISED, 1, 2);
     if (cut === 'bar') {
@@ -197,7 +195,7 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
       }
     }
     if (cut === 'plaid' || cut === 'shark' || cut === 'boater') {
-      const w = cut === 'plaid' ? 0.086 : 0.054;
+      const w = cut === 'plaid' ? 0.086 : cut === 'shark' ? 0.06 : 0.054;
       for (let i = -7; i <= 7; i++) {
         const a = i * w;
         if (cut === 'plaid') {
@@ -206,7 +204,7 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
           rect(c, '#162d6299', -0.5, 0.8 + a, 0.5, 0.826 + a);
           rect(c, '#efbe80', -0.5, 0.8 + a, 0.5, 0.805 + a);
         }
-        rect(c, cut === 'boater' ? SILK : '#efce9dbb', a, 0.54, a + (cut === 'boater' ? 0.021 : 0.005), cut === 'plaid' ? 1.04 : 2);
+        rect(c, cut === 'boater' ? SILK : cut === 'shark' ? '#baadbb73' : '#efce9dbb', a, 0.54, a + (cut === 'boater' ? 0.018 : 0.005), cut === 'plaid' ? 1.04 : 2);
       }
     }
     if (cut === 'gold' || cut === 'jade' || cut === 'plume') {

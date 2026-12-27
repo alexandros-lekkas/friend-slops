@@ -109,7 +109,7 @@ export function apart(parts: Part[], f: Frame, all: Shape): Shape[] {
   // The same without watches and bracelets.
   const covered = thick.map((_, i) => (sleeves.some((l) => l[i] && l.indexOf(1) < N * 0.6) ? 1 : 0));
   return parts.map((part) => {
-    if (part.sleeveless || part.on === 'head' || part.on === 'legs') return part.shape;
+    if (part.separate || part.on === 'head' || part.on === 'legs') return part.shape;
     // A watch or a glove has nothing to keep apart.
     let trunk = false;
     for (let y = f.waist - 0.1; y < f.neck; y += 0.01) for (const z of [0, 0.08, 0.13, 0.16, 0.2, -0.13]) trunk ||= part.shape(0, y, z) < 0.004;

@@ -21,8 +21,8 @@ export interface Part {
   painted?: boolean;
   /** Where on the painting a point lies, in metres. Straight from the front or back otherwise, which smears the sides. */
   wrap?: (x: number, y: number, z: number, back: boolean) => [number, number];
-  /** A separate bodice or stole needs no slot cut between a sleeve and the ribs. */
-  sleeveless?: boolean;
+  /** Cut as a separate piece, with no seam to open at the armpit. */
+  separate?: boolean;
   /** Which bones may move it. Everything near it otherwise. */
   on?: 'head' | 'body' | 'arms' | 'legs' | 'chest';
   /** The surface: 0 for skin, 1 for old cloth and leather, or one of WOOD_X, WOOD_Z, IRON, HAIR. */

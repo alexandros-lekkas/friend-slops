@@ -126,7 +126,7 @@ export class Steps {
     if (moving) this.cycle = frac(this.cycle + turn);
     const [wx, wz] = speed > 0.05 ? [b.vx / speed, b.vz / speed] : [0, 0];
     const ahead = clamp((b.vx * sy + b.vz * cy) / (speed + 0.2), -0.3, 1);
-    const flick = lerp(0.66, 1, step(4.6, 6, this.pace));
+    const flick = lerp(0.98, 1, step(4.6, 6, this.pace));
     this.rest += dt * 0.16;
 
     for (const s of [0, 1]) {
@@ -191,8 +191,8 @@ export class Steps {
         }
         // The heel comes up as the body leaves it behind.
         const late = (lp > duty + 0.1 || lp < duty * 0.5) && (o.x - b.x) * b.vx + (o.z - b.z) * b.vz < 0 ? clamp((far / (stance * 0.62 + 0.08) - 0.45) / 0.55, 0, 1) : 0;
-        const push = late || clamp((lp / duty - 0.5) / 0.5, 0, 1);
-        if (moving && (late || lp < duty + 0.1)) toe = push * push * lerp(0.5, 0.85, soar) * flick * max(0, ahead);
+        const push = late || clamp((lp / duty - 0.37) / 0.63, 0, 1);
+        if (moving && (late || lp < duty + 0.1)) toe = push * push * lerp(0.75, 0.85, soar) * flick * max(0, ahead);
         // So does the heel left behind by a step into something.
         else if (!moving && this.stand[s] < 0) toe = 0.5;
       }
