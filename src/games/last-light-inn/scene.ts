@@ -1,175 +1,323 @@
-import { BufferGeometry, CanvasTexture, CircleGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, SRGBColorSpace, TorusGeometry } from 'three';
-import { ball, box, shape, solid, surface, tube, type Vec3 } from '../../render/kit';
-import { PLASTER, WORN, WOOD_Z } from '../../render/patterns';
-import type { LitScene } from '../../render/light';
+/** Everything in the inn that moves, burns or goes out. */
+import { AdditiveBlending, type Camera, CanvasTexture, CircleGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Sprite, SpriteMaterial, TorusGeometry, Vector3 } from 'three';
+import { ball, box, shape, smooth, solid, surface, tube } from '../../render/kit';
+import { CANVAS, IRON, PLANKS, SMOOTH, WATER, WOOD_X, WOOD_Z } from '../../render/patterns';
+import { night, type LitScene, type Mood } from '../../render/light';
 import type { Anchors } from '../game';
-import { bodySeen, ground, inMirror, LAMPS, MIRRORS, type World } from './rules';
+import { ghost } from './ghost';
+import { BRASS, house, IRONED, TIMBER, UP } from './house';
+import { bodySeen, floorAt, ground, inMirror, lampAt, LAMPS, LENGTH, MIRRORS, SHUT, type World } from './rules';
+import './inn.css';
 
-const wood = '#75604a', cream = '#c6c0a3', teal = '#3e6267', brass = '#b39b64';
-const b = (x: number, y: number, z: number, color: string, at: Vec3, grain = PLASTER) => shape(box(x, y, z), color, grain, { at });
-function lettering(text: string, width: number, height: number, color = '#e2d6ad', back = '#304c53') {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
-  const ctx = c.getContext('2d')!; ctx.fillStyle = back; ctx.fillRect(0, 0, c.width, c.height);
-  ctx.strokeStyle = '#a48c5e'; ctx.lineWidth = 3; ctx.strokeRect(14, 14, 996, 228);
-  ctx.fillStyle = color; ctx.font = '600 100px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 512, 130, 950);
-  const texture = new CanvasTexture(c); texture.colorSpace = SRGBColorSpace;
-  const mesh = new Mesh(new PlaneGeometry(width, height), new MeshStandardMaterial({ map: texture, roughness: .95 }));
-  return mesh;
+export const midnight: Mood = {
+  ...night, direction: [-0.6, 0.85, 0.75], sun: ['#8fb0ff', 1.25], sky: ['#5c7cc4', '#33305a', 0.68], fog: ['#22386b', 0.011],
+  lamps: [11, 1.5, 6], exposure: 1.55, air: 0.02, bloom: 0.7, glow: 0.9, saturation: 1.12,
+};
+const { sin, cos, PI, max, min, exp, abs, hypot, ceil } = Math;
+/** The flap at rest, like a drawbridge that is up. */
+const UPRIGHT = 2.98;
+const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
+/** The world the pictures are drawn from, for `pose`, and when each seat was knocked aside by a door. */
+let now: World | undefined, hit: number[] = [];
+const dropped = (w: World, id: number) => { const l = w.state.lanterns[id]; return l && !l.held && id !== w.state.ghost ? w.clock - (l.until - 8) : 99; };
+
+/** Straight up into the air at a boo, and round and round from a door. */
+export function start(id: number, runner: { y: number; yaw: number }): void {
+  if (!now?.state.started) return;
+  const t = dropped(now, id), spin = now.clock - (hit[id] ?? -9);
+  if (t < 0.55) runner.y += sin(t / 0.55 * PI) * 0.95;
+  if (spin >= 0 && spin < 0.6) { runner.yaw += (1 - (1 - spin / 0.6) ** 2) * PI * 2; runner.y += sin(spin / 0.6 * PI) * 0.3; }
 }
-function lantern() {
+/** Hands in the air until the fright is over, then they shiver in the dark. */
+export function hands(w: World, id: number, time: number, { arms }: { arms(side: number, lift: number, spread: number, bend: number): void }): void {
+  const t = dropped(w, id), spin = w.clock - (hit[id] ?? -9);
+  for (const side of [0, 1]) {
+    const sign = side ? 1 : -1;
+    if (t < 1.4) arms(side, -2.7 + sin(time * 24 + side * 2) * 0.35, sign * 0.5, -0.25);
+    else if (t < 90) arms(side, -0.95 + sin(time * 40) * 0.05, sign * -0.12, -1.35);
+    else if (spin >= 0 && spin < 0.6) arms(side, -0.4, sign * 1.4, -0.1);
+  }
+}
+/** Where something happens, for sparks and dust. */
+export const lampSpot = (i: number) => ({ x: LAMPS[i].x, y: LAMPS[i].floor * UP + 1.9, z: LAMPS[i].z });
+
+function handLantern(halo: CanvasTexture) {
   const root = new Group();
-  root.add(solid([
-    shape(tube(.12, .15, .07), brass, 0, { at: [0, .035, 0] }),
-    shape(tube(.13, .09, .08), brass, 0, { at: [0, .34, 0] }),
-    ...[-1, 1].flatMap((s) => [-1, 1].map((t) => b(.018, .27, .018, brass, [s * .095, .19, t * .095]))),
-    shape(new TorusGeometry(.1, .014, 6, 12), brass, 0, { at: [0, .45, 0] }),
-  ], surface));
-  root.add(new Mesh(tube(.075, .085, .23), new MeshBasicMaterial({ color: '#ffd390' })));
-  root.children[1].position.y = .19;
+  root.add(solid([shape(tube(0.12, 0.15, 0.07), BRASS, SMOOTH, { at: [0, 0.035, 0] }), shape(tube(0.06, 0.14, 0.12), BRASS, SMOOTH, { at: [0, 0.36, 0] }),
+    ...[-1, 1].flatMap((s) => [-1, 1].map((t) => shape(box(0.018, 0.27, 0.018), BRASS, SMOOTH, { at: [s * 0.095, 0.19, t * 0.095] }))), shape(new TorusGeometry(0.1, 0.014, 6, 12), BRASS, SMOOTH, { at: [0, 0.48, 0] })], smooth));
+  const flame = new Mesh(tube(0.085, 0.095, 0.23), new MeshBasicMaterial({ color: '#ffc873' }));
+  flame.position.y = 0.19;
+  const shine = gleam(halo, 0.6, 1.25);
+  shine.position.y = 0.2;
+  root.add(flame, shine);
   return root;
 }
-function ghost() {
+/** A street lamp that has been leant on. The glass comes apart from it, as it is dark or lit. */
+function lampPost(lean: number) {
   const g = new Group();
-  const cloth = tube(.26, .55, .92, 24);
-  const pos = cloth.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), a = Math.atan2(z, x);
-    if (y < -.4) pos.setY(i, y + Math.sin(a * 7) * .07);
-  }
-  cloth.computeVertexNormals();
-  g.add(solid([
-    shape(cloth, '#dadbd1', 0, { at: [0, .65, 0] }),
-    shape(ball(.32, 20), '#e1e0d6', 0, { at: [0, 1.16, 0], size: [1, 1.12, 1] }),
-    ...[-1, 1].map((s) => shape(ball(.065), '#223c46', 0, { at: [s * .12, 1.18, .29], size: [.8, 1.4, .42] })),
-    shape(tube(.035, .27, .47), '#5c798c', 0, { at: [.06, 1.65, -.02], turn: [0, 0, -.32] }),
-    shape(ball(.075), '#e4ddc1', 0, { at: [.15, 1.91, -.02] }),
-    ...[-1, 1].map((s) => shape(ball(.16), '#c1bbac', 0, { at: [s * .3, .12, .17], size: [1, .4, 1.4] })),
-  ], surface));
+  const parts = [shape(tube(0.17, 0.27, 0.16, 8), IRONED, IRON, { at: [0, 0.08, 0] }), shape(tube(0.11, 0.15, 0.14, 8), IRONED, IRON, { at: [0, 0.23, 0] }), shape(tube(0.045, 0.065, 1.2, 8), IRONED, IRON, { at: [0, 0.88, 0] }),
+    shape(ball(0.09, 10), BRASS, SMOOTH, { at: [0, 0.95, 0], size: [1, 0.6, 1] }), shape(tube(0.16, 0.05, 0.16, 8), IRONED, IRON, { at: [0, 1.52, 0] }), shape(tube(0.06, 0.36, 0.25, 8), IRONED, IRON, { at: [0, 2.17, 0] }), shape(ball(0.065, 10), BRASS, SMOOTH, { at: [0, 2.35, 0] })];
+  for (let i = 0; i < 4; i++) parts.push(shape(box(0.028, 0.48, 0.028), IRONED, IRON, { at: [cos(i * PI / 2 + PI / 4) * 0.25, 1.83, sin(i * PI / 2 + PI / 4) * 0.25], turn: [0, 0, -cos(i * PI / 2 + PI / 4) * 0.12] }));
+  g.add(solid(parts, surface));
+  g.rotation.z = lean;
   return g;
 }
-function suitcase(at: Vec3, color: string, turn = 0) {
-  const g = new Group(); g.position.set(...at); g.rotation.y = turn;
-  g.add(solid([
-    b(.8, .52, .3, color, [0, .26, 0]),
-    ...[-1, 1].map((s) => b(.055, .55, .32, '#b8a47c', [s * .25, .26, 0])),
-    b(.24, .035, .08, '#bd9b5d', [0, .6, 0]), b(.035, .1, .07, '#bd9b5d', [-.12, .56, 0]), b(.035, .1, .07, '#bd9b5d', [.12, .56, 0]),
-  ], surface)); return g;
+const glowPicture = (stops: [number, string][]) => {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d')!;
+  c.width = c.height = 128;
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, color] of stops) g.addColorStop(at, color);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return new CanvasTexture(c);
+};
+/** Where the picture is taken from. Light right before it would be all you see. */
+const EYE = new Vector3(), AT = new Vector3();
+let camera: Camera | undefined;
+function gleam(map: CanvasTexture, strength: number, size: number) {
+  const s = new Sprite(new SpriteMaterial({ map, color: '#ff9d3c', transparent: true, blending: AdditiveBlending, depthWrite: false }));
+  s.scale.setScalar(size);
+  s.userData.on = 1;
+  s.onBeforeRender = () => {
+    s.material.opacity = strength * s.userData.on * max(0, min(1, (EYE.distanceTo(AT.setFromMatrixPosition(s.matrixWorld)) - 1.6) / 3));
+  };
+  return s;
 }
-export function hotel(scene: LitScene) {
-  const architecture: BufferGeometry[] = [], trim: BufferGeometry[] = [];
-  for (let f = 0; f < 3; f++) {
-    const y = f * 3.6, z = -f * 12;
-    architecture.push(b(22, .35, 8.3, '#514b43', [0, y - .2, z]));
-    for (let i = 0; i < 36; i++) architecture.push(b(.6, .07, 8, i % 5 === 0 ? '#7f725a' : i % 3 === 0 ? '#655b4e' : wood, [(i - 17.5) * .61, y - .025, z], 0));
-    architecture.push(b(14.5, 3.3, .3, cream, [0, y + 1.65, z - 4.1]));
-    architecture.push(b(14.6, .94, .36, teal, [0, y + .47, z - 3.96]));
-    trim.push(b(14.6, .08, .45, '#958565', [0, y + .96, z - 3.91]), b(14.7, .18, .6, '#53605b', [0, y + 3.35, z - 4]));
-    // Panelled room doors, fanlights and key tags along the old hotel corridor.
-    for (const x of [-5, -2, 2, 5]) {
-      trim.push(b(1.32, 2.5, .12, '#405052', [x, y + 1.25, z - 3.86]));
-      for (const dx of [-.69, .69]) trim.push(b(.12, 2.65, .2, '#a99c7e', [x + dx, y + 1.32, z - 3.75]));
-      for (const h of [.55, 1.5]) trim.push(b(.96, .69, .07, '#657374', [x, y + h, z - 3.77]));
-      trim.push(shape(ball(.065), brass, 0, { at: [x + .43, y + 1.05, z - 3.67] }), b(1.5, .13, .2, '#a99c7e', [x, y + 2.65, z - 3.75]));
-      const tag = lettering(`${f + 1}0${x + 6}`, .34, .16); tag.position.set(x, y + 2.13, z - 3.71); scene.add(tag);
-    }
-    // Frayed runner, with woven borders and a quiet diamond repeat.
-    architecture.push(b(14.5, .012, 2.6, '#5c4947', [0, y + .02, z], WORN));
-    for (const d of [-1.18, 1.18]) architecture.push(b(14.5, .014, .09, '#b59e72', [0, y + .025, z + d]));
-    for (let n = -6; n <= 6; n += 1.5) architecture.push(shape(box(.52, .014, .52), '#8a7760', 0, { at: [n, y + .03, z], turn: [0, Math.PI / 4, 0] }));
-    // Balcony rails leave the play surface open to the camera and the sea.
-    for (const side of [-1, 1]) {
-      trim.push(b(.18, .14, 8, '#8c9b91', [side * 10.65, y + 1.05, z]));
-      for (let n = -4; n <= 4; n++) trim.push(b(.08, 1.05, .08, '#7d8b85', [side * 10.65, y + .525, z + n]));
-      const sofa = new Group(); sofa.position.set(side * 8.6, y, z + 2.6); sofa.rotation.y = side > 0 ? -.25 : .25;
-      sofa.add(solid([b(1.75, .36, .75, '#706e61', [0, .42, 0]), b(1.8, .65, .2, '#72776b', [0, .8, -.3]), ...[-1, 1].map((s) => b(.22, .5, .85, '#948b75', [s * .9, .58, 0])), ...[-.6, .6].map((s) => b(.14, .3, .14, wood, [s, .15, 0]))], surface)); scene.add(sofa);
-      scene.add(suitcase([side * 7.4, y, z + 3], f % 2 ? '#74614d' : '#5c7074', side * .3));
-    }
-    const sign = lettering(['LAST LIGHT INN', 'THE TIDELINE', 'THE MOON SUITE'][f], 4.1, .65); sign.position.set(0, y + 2.91, z - 3.81); scene.add(sign);
-    // Shallow slate eaves and little chimneys put layers against the night sky.
-    trim.push(shape(box(15.2, .18, 2.4), '#4c5b64', WOOD_Z, { at: [0, y + 3.6, z - 4.35], turn: [-.14, 0, 0] }));
-    for (let n = -7; n <= 7; n += .55) trim.push(b(.05, .08, 2.4, '#798183', [n, y + 3.73, z - 4.35]));
-  }
-  // Twin stairs thread the floors. Their colliders use the same continuous slope.
-  for (let f = 0; f < 2; f++) for (const side of [-1, 1]) {
-    for (let i = 0; i < 18; i++) architecture.push(b(3.2, .24, .25, i % 2 ? '#9e9781' : '#8c8775', [side * 8.7, f * 3.6 + (i + .5) * .2 - .12, -f * 12 - 4 - (i + .5) * 4 / 18]));
-    for (const edge of [-1, 1]) {
-      trim.push(shape(box(.09, .1, 5.39), '#9d9d88', WOOD_Z, { at: [side * 8.7 + edge * 1.45, f * 3.6 + 2.8, -f * 12 - 6], turn: [Math.atan(.9), 0, 0] }));
-      for (let i = 0; i <= 4; i++) trim.push(b(.08, 1, .08, '#7f8b82', [side * 8.7 + edge * 1.45, f * 3.6 + i * .9 + .5, -f * 12 - 4 - i]));
-    }
-  }
-  scene.add(solid(architecture, surface), solid(trim, surface));
-  // Moonlit seawall, distant islands and one lighthouse; all deliberately beyond play.
-  const sea = new Mesh(new PlaneGeometry(240, 240), new MeshStandardMaterial({ color: '#263f4b', roughness: .36, metalness: .35 })); sea.rotation.x = -Math.PI / 2; sea.position.y = -1.2; scene.add(sea);
-  const far: BufferGeometry[] = [];
-  for (let i = 0; i < 16; i++) far.push(shape(ball(1, 10), i % 2 ? '#3d4b58' : '#344653', 0, { at: [-66 + i * 9, -1.3, -64 - (i % 4) * 7], size: [9, 3 + i % 5, 5] }));
-  far.push(shape(tube(.8, 1.6, 13), '#9c9d94', 0, { at: [-34, 5.3, -49] }), shape(tube(1.6, 1.6, .4), '#52636b', 0, { at: [-34, 11.9, -49] }), shape(tube(.05, 1.5, 1.3), '#52636b', 0, { at: [-34, 14, -49] }));
-  scene.add(solid(far, surface));
-  const beacon = new Mesh(tube(.7, .7, 1.1), new MeshBasicMaterial({ color: '#ffda9b' })); beacon.position.set(-34, 12.7, -49); scene.add(beacon);
-  const moon = new Mesh(ball(2.2, 24), new MeshBasicMaterial({ color: '#c6d4d5', fog: false })); moon.position.set(32, 38, -75); scene.add(moon);
-  const waves = new Group(); for (let i = 0; i < 35; i++) { const m = new Mesh(new PlaneGeometry(1 + i % 4, .06), new MeshBasicMaterial({ color: '#6c8a90', transparent: true, opacity: .23 })); m.rotation.x = -Math.PI / 2; m.position.set(-35 + (i * 13) % 71, -1.17, 7 + (i * 7) % 32); waves.add(m); } scene.add(waves);
-  const glowCanvas = document.createElement('canvas'); glowCanvas.width = glowCanvas.height = 128;
-  const glowContext = glowCanvas.getContext('2d')!, glow = glowContext.createRadialGradient(64, 64, 0, 64, 64, 64);
-  glow.addColorStop(0, '#fff'); glow.addColorStop(.3, '#ffffff99'); glow.addColorStop(1, '#ffffff00');
-  glowContext.fillStyle = glow; glowContext.fillRect(0, 0, 128, 128);
-  const glowTexture = new CanvasTexture(glowCanvas);
-  const target = new Mesh(new RingGeometry(.42, .49, 32), new MeshBasicMaterial({ color: '#f5d190', transparent: true, opacity: .9, depthWrite: false }));
-  target.rotation.x = -Math.PI / 2; scene.add(target);
-  const bulbs: Mesh[] = [], pools: Mesh[] = [];
-  for (const l of LAMPS) {
-    const y = l.floor * 3.6;
-    scene.add(solid([
-      shape(tube(.12, .29, .13), brass, 0, { at: [l.x, y + .065, l.z] }),
-      shape(tube(.045, .07, 1.7), brass, 0, { at: [l.x, y + .94, l.z] }),
-      shape(tube(.3, .58, .5, 20), '#c5b389', 0, { at: [l.x, y + 1.95, l.z] }),
-      shape(ball(.065), brass, 0, { at: [l.x, y + 2.24, l.z] }),
-    ], surface));
-    const bulb = new Mesh(ball(.19), new MeshBasicMaterial({ color: '#ffd294' })); bulb.position.set(l.x, y + 1.68, l.z); scene.add(bulb); bulbs.push(bulb);
-    const pool = new Mesh(new CircleGeometry(3.5, 48), new MeshBasicMaterial({ map: glowTexture, color: '#f4b86b', transparent: true, opacity: .22, depthWrite: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(l.x, y + .055, l.z); scene.add(pool); pools.push(pool);
-  }
-  const doors = Array.from({ length: 3 }, (_, f) => {
-    const g = new Group(); g.position.set(0, f * 3.6, -f * 12 - 2.2);
-    g.add(solid([
-      b(.13, 2.4, 4.4, '#394f52', [0, 1.2, 2.2], WOOD_Z),
-      ...[.08, 1.1, 2.2, 3.3, 4.32].map((z) => b(.19, 2.4, .075, '#9d9478', [0, 1.2, z], WOOD_Z)),
-      ...[.15, 1.05, 2.35].map((y) => b(.2, .1, 4.45, '#9d9478', [0, y, 2.2], WOOD_Z)),
-      ...[.55, 1.65, 2.75, 3.85].map((z) => b(.17, .98, .78, '#647875', [0, 1.68, z], WOOD_Z)),
-      shape(ball(.09), brass, 0, { at: [.18, 1.12, 4] }),
-    ], surface)); scene.add(g); return g;
+const FLAME = '<svg viewBox="0 0 12 16" aria-hidden="true"><path d="M6 .5C7 4 11 6 11 10.500A5 5 0 0 1 1 10.500C1 8 3 7 3.500 4.500 5 5.500 5.500 3 6 .5z"/></svg>';
+
+export function hotel(scene: LitScene, signal: AbortSignal) {
+  const hud = document.createElement('div');
+  hud.className = 'inn-hud';
+  hud.hidden = true;
+  // The house itself, attic on top: one flame for each lamp where it stands.
+  hud.innerHTML = `<div class="inn-house">${[2, 1, 0].map((f) => `<p>${[0, 2, 3, 1].map((n) => `<i data-lamp="${f * 4 + n}">${FLAME}</i>`).join('')}</p>`).join('')}</div><time></time>`;
+  // The one word a ghost needs. On the page, so that names keep off it.
+  const boo = document.createElement('b');
+  boo.className = 'inn-boo';
+  boo.textContent = 'BOO!';
+  boo.hidden = true;
+  document.body.append(hud, boo);
+  now = undefined;
+  hit = [];
+  signal.addEventListener('abort', () => { hud.remove(); boo.remove(); now = camera = undefined; }, { once: true });
+  const flames = LAMPS.map((_, i) => hud.querySelector(`[data-lamp="${i}"]`)!), rows = [2, 1, 0].map((i) => hud.querySelectorAll('p')[i]), clock = hud.querySelector('time')!;
+
+  const inn = house(scene);
+  // Sea, moon and a road of light between them.
+  const sea = solid([shape(new PlaneGeometry(260, 260).rotateX(-PI / 2), '#1d3a66', WATER, { at: [0, -1.5, 0] })], surface);
+  sea.castShadow = sea.frustumCulled = false;
+  sea.onBeforeRender = (_r, _s, c) => { camera = c; EYE.setFromMatrixPosition(c.matrixWorld); };
+  const moon = new Mesh(ball(4.2, 28), new MeshBasicMaterial({ color: '#e9efff', fog: false }));
+  moon.position.set(-34, 40, -84);
+  const halo = glowPicture([[0, '#fff'], [0.25, '#ffffff88'], [1, '#ffffff00']]);
+  const ring = new Sprite(new SpriteMaterial({ map: halo, color: '#7f9be0', transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, fog: false }));
+  ring.position.copy(moon.position); ring.scale.setScalar(26);
+  const bank = new Group();
+  for (let i = 0; i < 12; i++) bank.add(new Mesh(ball(1, 9), new MeshStandardMaterial({ color: i % 2 ? '#2b3f6b' : '#263760', roughness: 1 })));
+  bank.children.forEach((m, i) => { m.position.set(-88 + i * 16, -2.5, i % 3 * 9 + (i % 2 ? 78 : -74)); m.scale.set(13, 4 + i * 5 % 6, 7); });
+  scene.add(sea, moon, ring, bank);
+
+  const { root } = inn;
+  const posts = LAMPS.map((l, i) => {
+    const g = lampPost(sin(i * 4.3) * 0.07), y = l.floor * UP;
+    g.position.set(l.x, y, l.z);
+    g.rotation.y = i * 1.3;
+    const glass = new Mesh(tube(0.23, 0.15, 0.44, 8), new MeshBasicMaterial({ color: '#26375c' })), flame = new Mesh(ball(0.1, 10), new MeshBasicMaterial({ color: '#fff3c4' }));
+    glass.position.y = 1.83; flame.position.y = 1.8;
+    g.add(glass, flame);
+    scene.add(g);
+    const shine = gleam(halo, 0.62, 2.9);
+    shine.position.set(l.x, y + 1.83, l.z);
+    const pool = new Mesh(new CircleGeometry(3.6, 40), new MeshBasicMaterial({ map: halo, color: '#ff9a3d', transparent: true, blending: AdditiveBlending, depthWrite: false }));
+    pool.rotation.x = -PI / 2;
+    pool.position.set(l.x, y + 0.05, l.z);
+    root.add(shine, pool);
+    return { g, glass: glass.material, flame, shine, pool, on: 0 };
   });
-  const reflections = MIRRORS.map((m) => {
-    const g = new Group(); g.position.set(m.x, m.floor * 3.6 + .25, m.z); g.rotation.y = m.x < 0 ? Math.PI / 2 : -Math.PI / 2;
-    g.add(solid([b(1.9, 2.6, .14, brass, [0, 1.3, 0]), b(1.68, 2.38, .05, '#213e4d', [0, 1.3, .09]), b(.035, 2.2, .01, '#7b9297', [-.65, 1.3, .13]), b(.7, .035, .01, '#7b9297', [.33, 2.3, .13])], surface));
-    const reflection = ghost(); reflection.scale.setScalar(.8); reflection.position.set(0, .45, .17); g.add(reflection); scene.add(g); return reflection;
+
+  // The more lamps, the warmer the sky over the roof.
+  const sky = new Sprite(new SpriteMaterial({ map: halo, color: '#ff9440', transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }));
+  sky.position.copy(inn.eye);
+  root.add(sky);
+
+  // A great oak flap under a hoist beam. Up it is a drawbridge, down it is a problem.
+  const flaps = [0, 1, 2].map((f) => {
+    const g = new Group(), y = f * UP, z = -f * 12;
+    root.add(solid([shape(box(0.26, 0.28, 6.5), TIMBER, WOOD_Z, { at: [0, y + 2.92, z - 0.9] }), shape(box(0.16, 1.5, 0.18), TIMBER, WOOD_Z, { at: [0, y + 2.45, z - 3.4], turn: [0.75, 0, 0] }), shape(ball(0.1, 12), BRASS, SMOOTH, { at: [0, y + 2.92, z + 2.42] })], surface));
+    g.position.set(0, y + 2.76, z);
+    const paint = ['#a33f3c', '#2f7271', '#725093'][f];
+    g.add(solid([shape(box(0.13, 2.66, 4.36), paint, PLANKS, { at: [0, -1.36, 0] }), ...[-0.3, -1.4, -2.5].map((h) => shape(box(0.21, 0.2, 4.4), TIMBER, WOOD_Z, { at: [0, h, 0] })), ...[-2.12, 0, 2.12].map((d) => shape(box(0.21, 2.66, 0.2), TIMBER, WOOD_Z, { at: [0, -1.36, d] })),
+      ...[-1, 1].flatMap((s) => [-1, 1].map((d) => shape(new TorusGeometry(0.17, 0.035, 7, 16), BRASS, SMOOTH, { at: [s * 0.15, -1.6, d * 0.7], turn: [0, PI / 2, 0] })))], surface));
+    root.add(g);
+    return { g, angle: UPRIGHT, speed: 0 };
   });
-  const sheet = ghost(); scene.add(sheet);
-  const carried: Group[] = [], dropped: Group[] = [];
-  let oldBoo = 0;
-  return (w: World, _dt: number, seconds: number, me: number, people: Anchors[]) => {
-    const s = w.state, p = w.players[s.ghost], self = w.players[me] ?? w.players[0];
-    for (let i = 0; i < bulbs.length; i++) { bulbs[i].visible = pools[i].visible = s.lit[i]; }
-    for (let f = 0; f < 3; f++) doors[f].scale.z += ((s.doors[f] > w.clock ? 1 : .12) - doors[f].scale.z) * Math.min(1, _dt * 18);
-    const lamp = self && LAMPS.find((l, i) => s.lit[i] === (me === s.ghost) && Math.abs(ground(self.z) - l.floor * 3.6) < 1 && Math.hypot(l.x - self.x, l.z - self.z) < 2);
-    target.visible = !!lamp && s.started;
-    if (lamp) { target.position.set(lamp.x, lamp.floor * 3.6 + .065, lamp.z); target.scale.setScalar(1 + Math.sin(seconds * 4) * .06); }
-    sheet.visible = s.started && bodySeen(w, me);
-    if (p && sheet.visible) { sheet.position.set(p.x, p.y + .13 + Math.sin(seconds * 2.7) * .09, p.z); sheet.rotation.y = p.yaw; }
-    for (let i = 0; i < reflections.length; i++) { reflections[i].visible = s.started && inMirror(w, me, i); reflections[i].position.x = p ? Math.max(-.4, Math.min(.4, (p.z - MIRRORS[i].z) * .16)) : 0; }
+
+  const mirrors = MIRRORS.map((m) => {
+    const g = new Group(), s = m.x < 0 ? 1 : -1;
+    g.position.set(m.x - s * 0.62, m.floor * UP + 0.1, m.z);
+    g.rotation.y = s * PI / 2;
+    g.add(solid([shape(new TorusGeometry(0.85, 0.12, 10, 32), BRASS, SMOOTH, { at: [0, 1.4, 0], size: [1, 1.42, 1] }), shape(tube(0.86, 0.86, 0.05, 32), '#54709f', SMOOTH, { at: [0, 1.4, -0.02], turn: [PI / 2, 0, 0], size: [1, 1.42, 1] }), ...[-1, 1].map((k) => shape(ball(0.15, 10), BRASS, SMOOTH, { at: [k * 0.3, 2.68, 0] })), shape(ball(0.21, 12), BRASS, SMOOTH, { at: [0, 2.76, 0] }),
+      ...[-1, 1].map((k) => shape(box(0.1, 2.3, 0.1), TIMBER, WOOD_Z, { at: [k * 1.08, 1.1, -0.05] })), shape(box(2.4, 0.1, 0.4), TIMBER, WOOD_X, { at: [0, 0, 0] })], smooth));
+    root.add(g);
+    const guest = ghost();
+    guest.root.scale.setScalar(0.92);
+    guest.root.position.set(0, 0.42, 0.12);
+    guest.root.scale.z = 0.25;
+    g.add(guest.root);
+    return guest;
+  });
+
+  const sheet = ghost();
+  root.add(sheet.root);
+  const marker = new Group(), arrow = new MeshBasicMaterial({ color: '#ffd27a', fog: false, toneMapped: false });
+  const tip = new Mesh(tube(0.2, 0.01, 0.34, 4), arrow), hoop = new Mesh(new TorusGeometry(0.5, 0.035, 6, 32).rotateX(PI / 2), arrow);
+  marker.add(tip, hoop);
+  root.add(marker);
+  const moths = Array.from({ length: 6 }, () => { const m = solid([-1, 1].map((s) => shape(ball(0.035, 6), '#f6e6c0', CANVAS, { at: [s * 0.03, 0, 0], size: [1, 0.15, 0.8] })), smooth); root.add(m); return m; });
+
+  const held: Group[] = [], loose: Group[] = [], dim = new Color('#26375c'), hot = new Color('#ffb648'), blue = new Color('#8fb0ff'), gold = new Color('#ffd27a');
+  let dawn = 0, over = 0, was = 0, count = -1, shown = -1;
+  return (w: World, dt: number, seconds: number, me: number, people: Anchors[]) => {
+    if (w.clock < was) hit = [];
+    was = w.clock;
+    now = w;
+    const s = w.state, spook = w.players[s.ghost], self = w.players[me] ?? w.players[0], haunts = me === s.ghost, playing = s.started && !s.winner;
+    over = s.winner ? over + dt : 0;
+    const lineup = over > 0.15 && !!spook, here = floorAt(self?.z ?? 0);
+
+    // Lamps, their windows, and the whole inn with them.
+    let lit = 0;
+    for (const [i, p] of posts.entries()) {
+      const on = s.winner === 'friends' || s.lit[i] && s.winner !== 'ghost';
+      lit += +on;
+      // A flame catches with a leap and goes out at once.
+      p.on += ((on ? 1 : 0) - p.on) * ease(on ? 9 : 16, dt);
+      const flicker = p.on * (1 + sin(seconds * 9 + i * 2) * 0.03 + sin(seconds * 23 + i) * 0.02);
+      p.glass.color.lerpColors(dim, hot, flicker);
+      
+      p.flame.scale.set(flicker, 1.6 * flicker + sin(seconds * 14 + i) * 0.12, flicker);
+      p.shine.userData.on = flicker;
+      // One that stands right before the camera steps aside.
+      const close = playing && hypot(EYE.x - LAMPS[i].x, EYE.z - LAMPS[i].z) < 1.1 && abs(EYE.y - LAMPS[i].floor * UP - 2) < 1.8;
+      for (const part of p.g.children) if (part !== p.flame) part.visible = !close;
+      p.shine.scale.setScalar(2.4 + 0.5 * flicker);
+      p.pool.material.opacity = 0.34 * flicker;
+      p.flame.visible = p.on > 0.05 && !close;
+      p.pool.visible = p.shine.visible = p.on > 0.02;
+      inn.glass[i].color.lerpColors(inn.dark, inn.warm, flicker);
+    }
+    const all = lit === LAMPS.length;
+    dawn += (lit / 12 - dawn) * ease(3, dt);
+    sky.scale.setScalar(12 + dawn * 34);
+    sky.material.opacity = dawn * (all ? 0.75 : 0.45);
+    inn.beacon.color.lerpColors(inn.dark, inn.warm, min(1, lit / 12 * 0.8 + (all ? 0.2 : 0))).multiplyScalar(all ? 1.6 + sin(seconds * 5) * 0.25 : 1);
+
+    for (const [f, flap] of flaps.entries()) {
+      const left = s.doors[f] - w.clock, shut = playing && left > 0, before = flap.angle;
+      if (shut) {
+        // It falls, hits the stop and shudders.
+        flap.speed = min(flap.speed, before > 0.5 ? -9 : 9) - 70 * dt;
+        flap.angle += flap.speed * dt;
+        if (flap.angle < 0) { flap.angle = 0; flap.speed = abs(flap.speed) > 1.5 ? -flap.speed * 0.22 : 0; }
+        if (before > 0.6 && flap.angle <= 0.6 || left > SHUT - 0.05) for (const q of w.players) {
+          if (q.id !== s.ghost && q.here && floorAt(q.z) === f && abs(q.x) < 1.6 && abs(q.z + f * 12) < 2.2 && w.clock - (hit[q.id] ?? -9) > 1) hit[q.id] = w.clock;
+        }
+      } else { flap.speed = 0; flap.angle += (UPRIGHT - flap.angle) * ease(3.5, dt); }
+      flap.g.rotation.z = flap.angle;
+    }
+
+    // One arrow: where to go now.
+    let goal: { x: number; y: number; z: number } | undefined;
+    const lantern = s.lanterns[me], near = playing && self ? lampAt(w, me) : -1;
+    if (playing && self) {
+      if (!haunts && lantern && !lantern.held) goal = { x: lantern.x, y: ground(lantern.z) + 0.75, z: lantern.z };
+      else {
+        const far = (l: typeof LAMPS[number]) => hypot(l.x - self.x, l.z - self.z) + abs(l.floor - here) * 9;
+        const next = LAMPS.filter((_, i) => s.lit[i] === haunts && (haunts || s.smoke[i] <= w.clock)).sort((a, b) => far(a) - far(b))[0];
+        if (next) goal = next.floor === here ? { x: next.x, y: next.floor * UP + 2.75, z: next.z }
+          : { x: self.x < 0 ? -8.7 : 8.7, y: ground(-(here + min(0, next.floor - here)) * 12 - 6) + 2, z: -(here + min(0, next.floor - here)) * 12 - 6 };
+      }
+    }
+    marker.visible = !!goal;
+    if (goal) {
+      arrow.color.copy(haunts ? blue : gold);
+      marker.position.set(goal.x, goal.y, goal.z);
+      tip.position.y = abs(sin(seconds * 3.5)) * 0.22;
+      tip.rotation.y = seconds * 1.6;
+      hoop.visible = near >= 0;
+      hoop.position.y = -2.68;
+      hoop.scale.setScalar(1 + sin(seconds * 5) * 0.08);
+    }
+
+    const since = w.clock - s.boo;
+    sheet.root.visible = s.started && (lineup || !!spook?.here && bodySeen(w, me));
+    if (sheet.root.visible && spook) {
+      if (lineup) { sheet.root.position.set((s.ghost - (w.players.length - 1) / 2) * 1.35, 0, 0); sheet.root.rotation.y = 0; }
+      else { sheet.root.position.set(spook.x, spook.y, spook.z); 
+        // A boo is for whoever looks: it shows everybody its face.
+        const face = since >= 0 && since < 1.3 ? min(1, since / 0.08) * min(1, (1.3 - since) / 0.2) : 0, turn = Math.atan2(EYE.x - spook.x, EYE.z - spook.z) - spook.yaw;
+        sheet.root.rotation.y = spook.yaw + Math.atan2(sin(turn), cos(turn)) * face;
+      }
+      sheet.pose(dt, seconds, { boo: lineup ? 9 : since, speed: lineup ? 0 : hypot(spook.vx, spook.vz), sad: lineup && s.winner === 'friends', glad: lineup && s.winner === 'ghost' });
+    }
+    let said = playing && since >= 0 && since < 1.1 && sheet.root.visible && !!camera;
+    if (said) {
+      AT.set(spook.x, spook.y + 2.2, spook.z).project(camera!);
+      said = AT.z < 1 && abs(AT.x) < 1.2;
+      const k = min(1, since / 0.1) * (1 + 0.4 * exp(-since * 9)), x = max(90, min(innerWidth - 90, (AT.x + 1) / 2 * innerWidth + min(innerWidth * 0.24, innerHeight * 0.2))), y = max(innerHeight < 450 ? 128 : 172, (1 - AT.y) / 2 * innerHeight);
+      boo.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${k}) rotate(${-5 + sin(since * 30) * 6 * exp(-since * 4)}deg)`;
+    }
+    if (boo.hidden === said) boo.hidden = !said;
+    for (const [i, guest] of mirrors.entries()) {
+      guest.root.visible = playing && inMirror(w, me, i);
+      if (!guest.root.visible) continue;
+      guest.root.position.x = max(-0.3, min(0.3, (spook.z - MIRRORS[i].z) * (MIRRORS[i].x < 0 ? -0.14 : 0.14)));
+      guest.pose(dt, seconds + 1, { boo: since, speed: hypot(spook.vx, spook.vz) });
+    }
+
     for (const q of w.players) {
-      if (!carried[q.id]) { carried[q.id] = lantern(); carried[q.id].scale.setScalar(.85); dropped[q.id] = lantern(); scene.add(dropped[q.id]); }
-      if (people[q.id]) people[q.id].hand.add(carried[q.id]);
-      const l = s.lanterns[q.id];
-      carried[q.id].visible = !!l?.held && q.id !== s.ghost && q.here;
-      dropped[q.id].visible = !!l && !l.held && q.id !== s.ghost;
-      if (l && dropped[q.id].visible) { dropped[q.id].position.set(l.x, ground(l.z) + .06, l.z); dropped[q.id].rotation.z = .4; }
+      if (!held[q.id]) { held[q.id] = handLantern(halo); loose[q.id] = handLantern(halo); root.add(loose[q.id]); }
+      if (people[q.id] && held[q.id].parent !== people[q.id].hand) people[q.id].hand.add(held[q.id]);
+      const l = s.lanterns[q.id], t = dropped(w, q.id);
+      held[q.id].visible = !!l?.held && q.id !== s.ghost && q.here;
+      loose[q.id].visible = playing && t < 90;
+      if (!loose[q.id].visible) continue;
+      // Up, over and down with a hop.
+      const up = t < 0.75 ? 1.1 * (1 - t / 0.75) + sin(t / 0.75 * PI) * 1.5 : t < 1.05 ? sin((t - 0.75) / 0.3 * PI) * 0.25 : 0;
+      loose[q.id].position.set(l.x, ground(l.z) + 0.06 + up, l.z);
+      loose[q.id].rotation.set(max(0, 0.75 - t) * 11, l.x * 5, 0.5);
     }
-    const lights = LAMPS.filter((_, i) => s.lit[i]).map((l) => ({ x: l.x, y: l.floor * 3.6 + 1.65, z: l.z, power: 14 }));
-    for (const q of w.players) if (q.here && q.id !== s.ghost && s.lanterns[q.id]?.held) lights.push({ x: q.x, y: q.y + .7, z: q.z, power: 5 });
-    lights.sort((a, b) => Math.hypot(a.x - (self?.x ?? 0), a.z - (self?.z ?? 0)) - Math.hypot(b.x - (self?.x ?? 0), b.z - (self?.z ?? 0)));
-    scene.lights.forEach((l, i) => { const at = lights[i]; l.intensity = at ? at.power * (1 + .025 * Math.sin(seconds * 7 + i)) : 0; if (at) l.position.set(at.x, at.y, at.z); });
-    const boo = s.lanterns.reduce((n, l) => Math.max(n, l.until), 0);
-    if (boo > oldBoo) oldBoo = boo;
-    waves.position.x = Math.sin(seconds * .25) * .3;
-    // A dropped lantern is a pratfall, never a frightening face or a jump cut.
-    sheet.scale.y = 1 + (oldBoo - w.clock > 7.5 ? Math.sin(seconds * 20) * .08 : 0);
+
+    const lights = LAMPS.flatMap((l, i) => posts[i].on > 0.02 ? [{ x: l.x, y: l.floor * UP + 1.95, z: l.z, power: 17 * posts[i].on }] : []);
+    if (s.winner !== 'ghost') for (const q of w.players) if (q.here && q.id !== s.ghost && s.lanterns[q.id]?.held) {
+      lights.push(lineup || !s.started ? { x: (q.id - (w.players.length - 1) / 2) * 1.35, y: 1, z: 1, power: 5 } : { x: q.x + sin(q.yaw) * 0.4, y: q.y + 1, z: q.z + cos(q.yaw) * 0.4, power: 7 });
+    }
+    const [mx, mz] = lineup || !self ? [0, 0] : [self.x, self.z];
+    lights.sort((a, b) => hypot(a.x - mx, a.z - mz) - hypot(b.x - mx, b.z - mz));
+    scene.lights.forEach((l, i) => {
+      const at = lights[i];
+      l.intensity = at ? at.power * (1 + 0.03 * sin(seconds * 7 + i)) : 0;
+      if (at) { l.position.set(at.x, at.y, at.z); l.color.set('#ffab60'); }
+    });
+    // A ghost sees in the dark. Everybody else has to do without.
+    scene.ambient.intensity += ((haunts && playing ? 1.5 : 0.68) - scene.ambient.intensity) * ease(3, dt);
+    moths.forEach((m, i) => {
+      const at = LAMPS.map((_, n) => n).filter((n) => posts[n].on > 0.5)[i];
+      m.visible = at !== undefined && hypot(EYE.x - LAMPS[at].x, EYE.z - LAMPS[at].z) > 2.2;
+      if (!m.visible) return;
+      const a = seconds * (2.1 + i * 0.3) + i * 2, r = 0.5 + sin(seconds * 1.3 + i) * 0.15;
+      m.position.set(LAMPS[at].x + sin(a) * r, LAMPS[at].floor * UP + 1.9 + sin(a * 1.7) * 0.25, LAMPS[at].z + cos(a) * r);
+      m.rotation.set(0, a, sin(seconds * 40 + i) * 0.6);
+    });
+
+    hud.hidden = !playing;
+    if (hud.hidden) return;
+    const left = max(0, ceil(LENGTH - w.clock)), full = s.lit.filter(Boolean).length;
+    flames.forEach((e, i) => e.classList.toggle('lit', s.lit[i]));
+    rows.forEach((e, f) => e.classList.toggle('here', f === here));
+    hud.classList.toggle('all', full === 12);
+    hud.style.setProperty('--hold', `${min(1, s.hold / 5) * 100}%`);
+    if (full !== count) hud.setAttribute('aria-label', `${count = full} of 12 lamps lit`);
+    if (left !== shown) { clock.textContent = `${Math.floor((shown = left) / 60)}:${String(left % 60).padStart(2, '0')}`; clock.classList.toggle('late', left <= 20); }
   };
 }

@@ -1,0 +1,20 @@
+/* The inn from the front, one flame for each lamp. Your own floor is brighter. */
+.inn-hud { position: fixed; z-index: 3; top: 68px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 12px; padding: 7px 14px; border-radius: 16px; background: #1b2747e6; color: #f3e3bd; font: 800 19px/1 Nunito, sans-serif; overflow: hidden; }
+.inn-hud[hidden] { display: none; }
+.inn-house { display: grid; gap: 2px; }
+.inn-house p { margin: 0; padding: 1px 7px; display: flex; justify-content: space-between; gap: 5px; border-radius: 6px; }
+.inn-house p.here { background: #5a75b44d; }
+.inn-house i { display: block; line-height: 0; }
+.inn-house i:nth-child(3) { margin-left: 9px; }
+.inn-house svg { width: 11px; height: 14px; fill: #0b1226; stroke: #7189c4; stroke-width: 1.4; overflow: visible; }
+.inn-house i.lit svg { fill: #ffb23e; stroke: #ffe3a0; filter: drop-shadow(0 0 3px #ff9a2e); animation: inn-lit 0.35s ease-out; }
+@keyframes inn-lit { from { scale: 1.9; } }
+.inn-hud time { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.inn-hud time.late { color: #ff9f6b; }
+.inn-hud.all { box-shadow: 0 0 22px #ffb03c; }
+.inn-hud.all::after { content: ''; position: absolute; left: 0; bottom: 0; height: 5px; width: var(--hold); background: #ffc451; }
+.inn-boo { position: fixed; z-index: 2; left: 0; top: 0; color: #fff6dc; font: 900 clamp(46px, 11vmin, 84px)/1 Nunito, sans-serif; -webkit-text-stroke: 14px #22315e; paint-order: stroke fill; pointer-events: none; }
+.inn-boo[hidden] { display: none; }
+@media (max-width: 500px) { .inn-hud { top: 82px; } }
+@media (max-height: 450px) { .inn-hud { top: 54px; scale: 0.85; transform-origin: top; } }
+@media (prefers-reduced-motion: reduce) { .inn-house i.lit svg { animation: none; } }

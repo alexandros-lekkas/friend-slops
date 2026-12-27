@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { haunt, inn, ground, inMirror, LAMPS, movePlayer, seen, type World } from '../src/games/last-light-inn/rules';
+import { bodySeen, haunt, inn, ground, inMirror, LAMPS, movePlayer, seen, type World } from '../src/games/last-light-inn/rules';
 import { HostSession, type Snap } from '../src/games/party/session';
 import { idleInput } from '../src/games/party/types';
 
@@ -42,6 +42,18 @@ describe('Last Light Inn', () => {
     at(w, 0, -.6, 0); for (let i = 0; i < 30; i++) movePlayer(w.players[0], { ...idleInput(), mx: 1 }, w); expect(w.players[0].x).toBeLessThan(-.48);
     at(w, 1, -.6, 0); for (let i = 0; i < 30; i++) movePlayer(w.players[1], { ...idleInput(), mx: 1 }, w); expect(w.players[1].x).toBeGreaterThan(0);
     w.clock = 4; for (let i = 0; i < 30; i++) movePlayer(w.players[0], { ...idleInput(), mx: 1 }, w); expect(w.players[0].x).toBeGreaterThan(0);
+  });
+  it('a falling door throws whoever stands under it aside, but never the ghost', () => {
+    const g = start(), w = g.world; at(w, 1, 1, 0); at(w, 0, -.6, 0); g.act(1, { k: 'door' });
+    for (let i = 0; i < 20; i++) { w.clock += 1 / 60; movePlayer(w.players[0], idleInput(), w); movePlayer(w.players[1], idleInput(), w); }
+    expect(w.players[0].x).toBeLessThan(-.95); expect(w.players[1].x).toBeCloseTo(1);
+  });
+  it('a boo shows the ghost to everybody close by for a moment, and its event does not say where it is', () => {
+    const g = start(), w = g.world; w.players.forEach((p) => { p.bot = false; }); w.state.lit.fill(false); w.clock = 20;
+    at(w, 1, 0, 0); at(w, 0, 2.9, 0); at(w, 2, -6, 0); at(w, 3, 0, -12); w.state.lanterns.forEach((l, i) => { if (i) l.held = false; });
+    g.act(1, { k: 'boo' }); expect(g.events).toEqual([{ k: 'boo', id: 0 }]);
+    expect([0, 2, 3].map((i) => bodySeen(w, i))).toEqual([true, true, false]);
+    w.clock += 1.4; expect(bodySeen(w, 0)).toBe(false);
   });
   it('uses identical predicted movement up stairs and prevents crossing their open middle', () => {
     const g = start(), w = g.world; at(w, 0, 8.6, -3); const predicted = structuredClone(w.players[0]);
