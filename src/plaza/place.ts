@@ -95,7 +95,8 @@ export async function build(prepare: (group: THREE.Group) => void) {
       door.root.visible = false;
       trail.push({ x, z, plant, door, retry: 0 });
     } else {
-      await plant();
+      // One file that did not come must not keep everybody off the plaza: it is asked for again, like the ones down the lane.
+      await plant().catch(() => trail.push({ x, z, plant, door, retry: performance.now() + 1500 }));
       await breathe();
     }
   }
