@@ -164,9 +164,9 @@ export class Tables {
   }
 
   /** A card turns over where it lies, `s` from 0 (its back up) to 1 (its face up): it curls, leaves the cloth and slaps down. */
-  flip(c: number, x: number, y: number, z: number, turn: number, s: number, scale = 1): void {
+  flip(c: number, x: number, y: number, z: number, turn: number, s: number, scale = 1, slope = 0): void {
     const u = s * s * (3 - 2 * s), lift = Math.sin(u * Math.PI);
-    this.card(u < 0.5 ? 52 : c, x, y + lift * 0.15, z, turn, (u < 0.5 ? u : u - 1) * Math.PI, (u < 0.5 ? 1 : -1) * lift * 0.05, scale);
+    this.card(u < 0.5 ? 52 : c, x, y + lift * 0.15, z, turn, slope + (u < 0.5 ? u : u - 1) * Math.PI, (u < 0.5 ? 1 : -1) * lift * 0.05, scale);
   }
 
   /** Cards stay where they were dealt when somebody gets up. */

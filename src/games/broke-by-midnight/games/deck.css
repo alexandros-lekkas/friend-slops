@@ -227,3 +227,17 @@
     &:has(.status) header { right: 0; bottom: calc(100dvh - 124px); }
   }
 }
+#panel[data-kind=poker]:has(.table-deck) {
+  & .left:has(.stakes[hidden]) { display: none; }
+  & .stakes[hidden] { display: none; }
+  & .left:has(.stakes) { bottom: 94px; left: calc(50% + min(33vw, 46vh)); }
+  & .moves .big[aria-expanded=true] { flex-direction: column; gap: 0; }
+}
+.sign.wager { padding: 2px 6px; font-size: 15px; color: #ffda84; }
+.sign.friend { font-size: 16px; }
+@media (max-aspect-ratio: 1/1), (max-width: 720px) {
+  #panel[data-kind=poker]:has(.table-deck) .left:has(.stakes) { left: auto; right: 0; transform: none; bottom: 100px; }
+  #panel[data-kind=poker]:has(.table-deck) .stakes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+  .sign.wager { font-size: 13px; }
+  .sign.friend { font-size: 14px; }
+}

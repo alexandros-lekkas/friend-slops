@@ -6,7 +6,7 @@ import { button, cards, el } from '../../ui/dom';
 import { nameOf } from '../friends';
 import { keys } from '../../screen';
 import { Tags } from '../tags';
-import { cardBoxes, mine, signs, turned } from './cards';
+import { cardBoxes, mine, signs, turned, wagers } from './cards';
 import { REVEAL, TURN, bigBlind, canRaise, live, pot, smallBlind, toCall } from './rules';
 
 const SAID = { check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise', 'all in': 'All in', fold: 'Fold' };
@@ -79,11 +79,19 @@ export function panel(): Panel {
         if (now) ui.main = () => call.click();
         const room = p.cash - cost;
         let extra = Math.min(room, k.minimum);
-        const bet = slot(k.price ? 'Raise' : 'Bet', '', 'gold', 'R', raise, () => ui.act({ k: 'raise', amt: extra }));
-        const amount = el('small', '', room > 0 ? money(cost + extra) : '');
+        const chips = el('div', 'stakes');
+        chips.hidden = true;
+        const bet = slot(k.price ? 'Raise' : 'Bet', '', 'gold', 'R', raise, () => {
+          if (!chips.hidden) return ui.act({ k: 'raise', amt: extra });
+          chips.hidden = false;
+          bet.setAttribute('aria-expanded', 'true');
+          bet.firstElementChild!.textContent = 'Confirm';
+          amount.textContent = money(cost + extra);
+        });
+        bet.setAttribute('aria-expanded', 'false');
+        const amount = el('small');
         bet.append(amount);
         if (raise) {
-          const chips = el('div', 'stakes');
           for (const n of new Set([k.minimum, k.minimum * 2, k.minimum * 4, room].filter((n) => n <= room))) {
             const b = button(n === room ? 'All in' : `+${money(n)}`, n === room ? 'chip all' : 'chip', () => {
               extra = n;
@@ -135,8 +143,10 @@ export function panel(): Panel {
             const amount = q.won || q.bet;
             tags.set(String(q.p), place, `friend${now ? ' now' : ''}${q.won ? ' winner' : ''}`, `${label}|${amount}|${q.seat}|${t.button}`, () => [
               ...(q.seat === t.button ? [el('b', 'dealer-button', 'D')] : []),
-              nameOf(world, q.p), label || '', ...(amount ? [el('em', q.won ? 'win' : '', money(amount))] : []),
+              nameOf(world, q.p), ...(label ? [el('em', q.won ? 'win' : '', label)] : []),
             ]);
+            const spot = wagers.get(q.p);
+            if (spot && amount && !q.out) tags.set('bet' + q.p, spot, 'wager', String(amount), () => [money(amount)]);
           }
         }
         tags.place(cardBoxes());

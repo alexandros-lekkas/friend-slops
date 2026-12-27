@@ -6,7 +6,7 @@ import { BRASS, TOP } from '../../render/furniture';
 import { roundCamera, roundTable } from '../roundtable';
 import { Holding } from './holding';
 import { chipColor, ease, pile, slide, type Spot } from '../chips';
-import { LARGE, lying, me, signs, turned } from './cards';
+import { LARGE, lying, me, signs, turned, wagers } from './cards';
 import { REVEAL, TURN, purse } from './rules';
 
 const rad = Math.PI / 180;
@@ -32,8 +32,9 @@ export function scene(tables: Tables, ids: number[]): Scene {
   light.frustumCulled = false;
   const matrix = new THREE.Matrix4(), size = new THREE.Vector3();
   tables.add(light);
-  const gold = (cx: number, y: number, cz: number, turn: number, scale: number) => {
-    light.setMatrixAt(light.count++, matrix.makeRotationY(turn).scale(size.setScalar(scale)).setPosition(cx, y, cz));
+  const tilt = new THREE.Matrix4();
+  const gold = (cx: number, y: number, cz: number, turn: number, scale: number, slope = 0) => {
+    light.setMatrixAt(light.count++, matrix.makeRotationY(turn).multiply(tilt.makeRotationX(slope)).scale(size.setScalar(scale)).setPosition(cx, y, cz));
   };
 
   return {
@@ -43,6 +44,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       light.count = 0;
       const t = w.tables[ids[0]], k = t.poker, now = w.clock, my = me();
       signs.clear();
+      wagers.clear();
       turned.clear();
       lying.length = 0;
       button.visible = t.button !== undefined && Boolean(k?.hands.length);
@@ -52,21 +54,23 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const since = now - k.since, left = k.hands.filter((h) => !h.out), won = k.hands.filter((h) => h.won);
       // Turn the common row to read left to right from each seat, even opposite the button.
       const seat = my === undefined ? 0 : w.players[my]?.seat ?? 0, angle = POKER_ANGLES[seat] * rad;
-      const POT = before(seat, -0.37), MUCK = before(seat, -0.47, -0.43), DECK = before(t.button ?? 0, 0.88, -0.3);
+      const POT = before(seat, -0.44), DECK = before(t.button ?? 0, 0.88, -0.3);
       signs.set('pot', [POT[0], TOP + 0.18, POT[1]]);
       const lit = new Set(won.flatMap((h) => h.best ?? []));
       k.board.forEach((card, j) => {
-        const [cx, cz] = before(seat, 0.105, (j - 2) * 0.27);
+        const [cx, cz] = before(seat, 0.052, (j - 2) * 0.27);
         const age = k.showing || k.round === 5 || (k.round > 2 && j < k.board.length - 1) ? 1 : since - (k.round === 2 ? j * REVEAL : 0);
-        const y = 0.91 + (lit.has(card) ? 0.036 * ease(0, 0.32, since) : 0);
-        if (lit.has(card)) gold(cx, y - 0.002, cz, angle, LARGE);
-        lying.push([cx, y, cz, LARGE]);
-        tables.flip(card, cx, y, cz, angle, Math.min(1, Math.max(0, age / 0.38)), LARGE);
+        const slope = my === undefined ? 0 : innerWidth < innerHeight ? 0.49 : 0.34;
+        const y = 0.90 + Math.sin(slope) * LARGE * 0.14 + (lit.has(card) ? 0.036 * ease(0, 0.32, since) : 0);
+        if (lit.has(card)) gold(cx, y - 0.002, cz, angle, LARGE, slope);
+        lying.push([cx, y, cz, LARGE, angle]);
+        tables.flip(card, cx, y, cz, angle, Math.min(1, Math.max(0, age / 0.38)), LARGE, slope);
       });
       k.hands.forEach((h, i) => {
         const a = POKER_ANGLES[h.seat] * rad, color = chipColor(w, h.p), home = before(h.seat, 1.29);
         // --- Chips: thrown in front of the seat, swept into the pot when the round is over, and off to the winner.
         const lies = before(h.seat, 0.78, 0.17), n = (i / k.hands.length) * Math.PI * 2, heap: Spot = [POT[0] + Math.sin(n) * 0.13, POT[1] + Math.cos(n) * 0.1];
+        wagers.set(h.p, [lies[0], TOP + 0.09, lies[1]]);
         const fresh = h.was && k.round < 5 && since < 0.55 ? h.was : 0, kept = h.all - h.bet - fresh;
         const cash = (purse(w, h.p)?.cash ?? 0) - (since < 1.36 ? h.won ?? 0 : 0);
         if (cash > 0) {
@@ -83,9 +87,10 @@ export function scene(tables: Tables, ids: number[]): Scene {
           let s = stakes.get(h.p);
           if (!s) stakes.set(h.p, (s = { amt: h.bet, old: 0, at: now }));
           if (s.amt !== h.bet) stakes.set(h.p, (s = { amt: h.bet, old: s.amt, at: now }));
-          if (now - s.at < 0.45) {
+          const push = now - s.at - (h.allIn ? 0.36 : 0.24);
+          if (push < 0.45) {
             if (s.old) pile(tables, lies, TOP, s.old, color);
-            slide(tables, before(h.seat, 1.13, 0.32), lies, TOP, h.bet - s.old, color, now - s.at, 0.45);
+            slide(tables, before(h.seat, 1.13, 0.32), lies, TOP, h.bet - s.old, color, push, 0.45);
           } else pile(tables, lies, TOP, h.bet, color);
         }
         const [px, pz] = before(h.seat, 1.91);
@@ -98,7 +103,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
           const age = k.round === 1 ? since - (j * k.hands.length + i) * 0.045 : 2;
           const up = h.won && lit.has(c) ? ease(0, 0.32, since) : 0, y = 0.91 + j * 0.004 + up * 0.04;
           if (h.out) {
-            fly(52, at, MUCK, (now - h.at - 0.4) / 0.38 - j * 0.08, a, 0.89 + (i * 2 + j) * 0.002);
+            fly(52, home, before(h.seat, 0.93, side * 0.038), (now - h.at - 0.4) / 0.32 - j * 0.08, a + side * 0.18, 0.898 + j * 0.005, 0.86);
           } else if (k.showing && show >= 0) {
             const scale = 0.96;
             if (up) gold(at[0], y - 0.002, at[1], angle, scale);
