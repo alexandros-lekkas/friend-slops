@@ -676,13 +676,13 @@ function picture(now: number): void {
   last = now;
   if (!loading) run(now);
   drawnAt = now;
+  emotes.dress();
   if (casino && showCasino(dt)) return;
   controls.fingers?.among(!!lobby);
   const time = now / 1000;
   view.tuning = settingsBoard.isOpen;
   // A chapter of How to play is a lesson, played alone.
   view.hunted = !!session && !session.world.lesson;
-  emotes.dress();
   away.update(lobby, playing && !finished && !loading ? session : undefined, time);
   if (!session || loading) {
     tutorial.update(undefined, time);
@@ -1230,14 +1230,14 @@ async function renew(room: Lobby, build?: string): Promise<void> {
   renewing = room;
   if (!room.hosting && build) {
     const back = await roomPage(room.code, build);
-    if (back && room === lobby && !room.hosting && !session) return location.replace(back);
+    if (back && room === lobby && !room.hosting && !session && !gatePlaying()) return location.replace(back);
   }
   const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
   // Right after a release the server may hand out the old page for a little longer.
   for (let n = 0; n < 12 && room === lobby; n++) {
     const script = await otherPage();
     while (script && room === lobby && room.hosting && (session || busy.soon())) await pause(500);
-    if (room !== lobby || (!room.hosting && (session || room.who.length))) break;
+    if (room !== lobby || (!room.hosting && (session || gatePlaying() || room.who.length))) break;
     if (script && room === lobby) return goTo(script);
     await pause(5000);
   }
