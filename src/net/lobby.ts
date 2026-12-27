@@ -395,7 +395,7 @@ export class Lobby {
     link = this.link = this.join(this.code, this.hosting, {
       joined: (peer) => {
         if (!open()) return;
-        if (!this.near.size) this.met = performance.now();
+        this.met = performance.now();
         this.near.add(peer);
         this.unstuck();
       },
@@ -520,9 +520,10 @@ export class Lobby {
     const up = this.found ? undefined : this.link.up?.();
     if (up !== undefined && up < SEEK_AGAIN - 500) return void (this.seeker = setTimeout(() => this.seekAgain(), up ? SEEK_AGAIN - up : 1000) as unknown as number);
     // Reaching the other guests is no use while the host was missed. Once found, stay: friends talk while they wait for a host to return.
-    // Give a busy host the full search interval to answer a line already coming up.
+    // Give a busy host the full search interval to answer a line already coming up, and whoever has just come the time to prove what they are and let me in.
+    const lately = performance.now() - this.met < SEEK_AGAIN;
     const nearly = !this.hostPeer && this.waited * SEEK_AGAIN < FIND_TIME &&
-      (this.found ? !this.near.size && this.link.making?.() : this.reaching);
+      (this.found ? !!this.proved || lately || (!this.near.size && this.link.making?.()) : this.reaching);
     if (nearly) this.waited++;
     // Going on alone, I look for them for as long as it takes, whoever else is here.
     if (!nearly && (!this.near.size || !this.found || this.alone)) this.call();
@@ -572,7 +573,7 @@ export class Lobby {
     };
     this.successor = setTimeout(claim, ALONE_AFTER) as unknown as number;
   }
-  /** Since when somebody is on the line. */
+  /** When somebody last came on the line. */
   private met = 0;
 
   private giveUpAfter(ms: number, why?: string): void {

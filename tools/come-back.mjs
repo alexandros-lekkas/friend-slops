@@ -4,7 +4,7 @@
  * One line for each time, and where it went: a message from somebody, a line, the host known, let in.
  *   node tools/come-back.mjs [quit-room|quit-match|host|guest|room ...] [--times 10] [--good] [--public] [--trace] [--root dir]
  * quit-*: the host presses Leave and opens the same link in the same tab. host, guest: a reload in a match. room: the host reloads before one.
- * A bad network unless --good: 300 ms there and back, one packet in ten lost, and relays that take up to a second.
+ * A bad network unless --good: 300 ms there and back, one packet in ten lost each way, and relays that take up to a second.
  * --public goes through the real relays. --trace also prints every step of those that took longer than ten seconds. --root: another checkout's src/.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -20,7 +20,7 @@ const [good, open, trace] = ['--good', '--public', '--trace'].map((a) => args.in
 const kinds = args.filter((a, i) => !a.startsWith('--') && !['--times', '--root'].includes(args[i - 1]));
 const times = Number(opt('times', 10));
 /** Nobody waits longer than this. */
-const PATIENCE = 45000;
+const PATIENCE = 40000;
 const nap = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** The page, with what the game's own build changes in Trystero. */
@@ -100,7 +100,8 @@ async function person(on, name, log) {
   const page = await context.newPage();
   Object.assign(page, { person: name, say });
   page.on('pageerror', (e) => say(`ERROR ${String(e.stack ?? e).slice(0, 300)}`));
-  if (!good) await (await context.newCDPSession(page)).send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: -1, uploadThroughput: -1, packetLoss: 10, packetQueueLength: 0, packetReordering: false });
+  // Both ends do this to what comes and to what goes.
+  if (!good) await (await context.newCDPSession(page)).send('Network.emulateNetworkConditions', { offline: false, latency: 75, downloadThroughput: -1, uploadThroughput: -1, packetLoss: 5, packetQueueLength: 0, packetReordering: false });
   return page;
 }
 const all = (pages, fn) => Promise.all(pages.map(fn));

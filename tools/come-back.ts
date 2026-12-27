@@ -10,14 +10,17 @@ import { engine } from '../src/sim/physics';
 let lobby: Lobby | undefined;
 let session: Session | undefined;
 let leaving = '';
+let entering = 0;
 let gone: Promise<void> = Promise.resolve();
 const me = () => ({ name: localStorage.getItem('name') ?? 'Somebody', look: 1 });
 const back = new Comeback(document.getElementById('rejoin')!, document.getElementById('host')!, me, (code) => void open(code, false));
 
 /** As openRoom in main.ts. */
 async function open(code: string, made: boolean): Promise<void> {
+  const turn = ++entering;
   back.stop();
   if (code === leaving) await gone;
+  if (turn !== entering) return;
   const key = await claimKey(code);
   const mine = made || isHost(code, key);
   const saved = mine ? keptMatch(code, key) : undefined;
@@ -36,13 +39,14 @@ async function open(code: string, made: boolean): Promise<void> {
 }
 /** As quitRoom in main.ts. */
 function quit(): void {
+  const turn = ++entering;
   const left = lobby!;
   const on = !!session;
   leaving = left.code;
   gone = left.handOver().then(async (taken) => {
     if (!taken) left.close('', on);
     await new Promise((done) => setTimeout(done, 400));
-    if (!lobby) void back.listen();
+    if (turn === entering && !lobby) void back.listen();
   });
   if (!on) remember(undefined);
   lobby = session = undefined;
