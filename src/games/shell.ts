@@ -88,7 +88,7 @@ export class Shell {
         delete document.body.dataset.plaza;
         document.body.dataset.inside = gate.game;
         document.getElementById('menu')!.hidden = true;
-        sound.mute(true);
+        if (game.ownSound) sound.mute(true);
       }
       if (!game.match) plaza?.idle();
       game.frame(dt, seconds);

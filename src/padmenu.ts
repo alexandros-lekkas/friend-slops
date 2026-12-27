@@ -13,7 +13,7 @@ let pressed = new Set<number>();
 
 /** The screen on top, and what can be pressed on it. */
 function things(): HTMLElement[] {
-  const top = ['emotes', 'guide', 'manual', 'settings', 'house', 'tidings', 'pause', 'end', 'menu'].map((id) => document.getElementById(id)).find((s) => s && !s.hidden);
+  const top = ['emotes', 'guide', 'manual', 'settings', 'house', 'tidings', 'gate-menu', 'pause', 'end', 'menu'].map((id) => document.getElementById(id)).find((s) => s && !s.hidden);
   return [...(top?.querySelectorAll<HTMLElement>('button, input') ?? [])].filter((b) => !(b as HTMLButtonElement).disabled && b.checkVisibility?.({ visibilityProperty: true }) !== false && b.offsetWidth > 0);
 }
 const middle = (b: Element) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };

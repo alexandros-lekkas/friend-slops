@@ -8,7 +8,7 @@ import { pictureHeight } from '../glass';
 import { wearing } from '../render/cast';
 import { ease, Follow } from '../render/follow';
 import { Fires } from '../render/effects';
-import { LitScene, WARM, type Mood } from '../render/light';
+import { LitScene, WARM, day } from '../render/light';
 import { cleanLook } from '../safe';
 import type { Glow } from '../render/post';
 import { shadeUnder } from '../render/shade';
@@ -27,10 +27,6 @@ import { build, type Built } from './place';
 export interface Friend { look: number; name: string; peer?: string }
 const { sin, cos, min, max, hypot, atan2 } = Math;
 const DEEP = new THREE.Color('#ff7a2c');
-const day: Mood = {
-  direction: [-40, 45, 8], sun: ['#ffe5bb', 2.6], sky: ['#d8efff', '#b69974', 1.1],
-  fog: ['#bbd6dd', 0.0045], zenith: '#488fc2', lamps: [26, 1.5, 1], exposure: 1.12, air: 0.025, glow: 0.95,
-};
 /** Far outside every island, and away from the camp. */
 const [X, Z] = [3000, 1500];
 /** Times a second that others hear where I am, and when I stand still. */

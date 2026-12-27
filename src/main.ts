@@ -1113,6 +1113,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     gate: (peer, data) => gates.receive(peer, data),
     place: (peer, bytes) => stage.plaza?.heard(peer, bytes),
     emote(who, seat, emote) {
+      if (gates.active?.emote) return gates.active.emote(who, emote);
       const key = stage.emote(stage.showing === 'end' ? seat : who, emote);
       const at = session?.world.players[seat];
       const look = key ?? (at && lookKey(at, session!.world.killerLook));

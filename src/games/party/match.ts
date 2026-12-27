@@ -5,7 +5,7 @@ import type { PartyWorld, Rules } from './types';
 type Room = Pick<Lobby, 'playerKey' | 'gate' | 'hosting' | 'who' | 'me'>;
 type Message<A> = { game: string; round: number } & (
   | { t: 'come'; seat: number }
-  | { t: 'here' | 'end' }
+  | { t: 'here' | 'end'; again?: boolean }
   | { t: 'act'; a: A }
   | { t: 'keys'; keys: unknown }
   | (Snap & { seats?: [string, number][] })
@@ -33,7 +33,7 @@ export class Match<W extends PartyWorld, A, E> {
   private started = false;
 
   constructor(readonly room: Room, private rules: Rules<W, A, E>, private play: (s: Session<W, A, E>) => void,
-    private back: () => void, readonly game: string) {}
+    private back: (again: boolean) => void, readonly game: string) {}
 
   private send(peer: string, packet: object): void {
     this.room.gate(peer, { ...packet, game: this.game, round: this.round });
@@ -103,7 +103,7 @@ export class Match<W extends PartyWorld, A, E> {
       if (m.t === 'act') this.host.actFrom(peer, m.a);
     } else if (!this.room.hosting) {
       if (m.t === 'come' && !this.guest) this.join(m);
-      if (m.t === 'end') return this.end();
+      if (m.t === 'end') return this.end(m.again === true);
       if (m.t !== 'snap' || !Array.isArray(m.f) || !Number.isFinite(m.c)) return;
       try {
         if (m.seats) this.seats = new Map(m.seats);
@@ -115,6 +115,8 @@ export class Match<W extends PartyWorld, A, E> {
       } catch { this.end(); }
     }
   }
+
+  get waitingForFriends(): boolean { return this.host ? !this.started : !this.guest; }
 
   /** A slow browser gets a head start. It can still take its place after the others have begun. */
   ready(): boolean {
@@ -138,10 +140,10 @@ export class Match<W extends PartyWorld, A, E> {
     return true;
   }
 
-  end(): void {
+  end(again = false): void {
     if (this.closed) return;
     this.closed = true;
-    if (this.host) for (const peer of this.seats.keys()) this.send(peer, { t: 'end' });
-    this.back();
+    if (this.host) for (const peer of this.seats.keys()) this.send(peer, { t: 'end', again });
+    this.back(again);
   }
 }

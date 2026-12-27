@@ -39,6 +39,8 @@ export interface Library {
 /** The page only needs to know which visit owns the screen, voices and packets. */
 export interface Visit {
   readonly visible: boolean;
+  readonly ownSound?: boolean;
+  emote?(row: number, emote: number): void;
   readonly match?: Pick<Match<PartyWorld, never, never>, 'members' | 'seatOf'>;
   readonly current?: unknown;
   receive(room: Lobby, peer: string, message: unknown): void;
@@ -63,10 +65,10 @@ export abstract class Round<W extends PartyWorld, A, E> {
     return this.match = new Match(room, this.rules, (s) => {
       this.current = s;
       this.session(s);
-    }, () => {
+    }, (again) => {
       this.current = this.match = undefined;
       this.stopped();
-      this.app.finish();
+      if (!again) this.app.finish();
     }, this.app.id);
   }
 
@@ -77,6 +79,13 @@ export abstract class Round<W extends PartyWorld, A, E> {
   receive(room: Lobby, peer: string, message: unknown): void {
     if (invited(message) && !room.hosting && !this.match) this.make(room).join(message);
     else this.match?.receive(peer, message);
+  }
+
+  protected again(): void {
+    const room = this.app.room();
+    if (!room?.hosting || !this.current?.finished) return;
+    this.match?.end(true);
+    this.start(room);
   }
 
   end(): void { this.match?.end(); }

@@ -23,6 +23,7 @@ import play from './ui/play.html?raw';
 export default (app: Library) => new Casino(app);
 
 class Casino extends Round<World, Act, Event> {
+  readonly ownSound = true;
   readonly view: View;
   readonly controls: Controls;
   private hud: Hud;

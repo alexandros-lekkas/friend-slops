@@ -1,0 +1,261 @@
+/** The ordinary gate. The host owns the rules, each visitor owns its scenery and the room owns the friends. */
+import { PerspectiveCamera } from 'three';
+import { pictureHeight } from '../glass';
+import { wearing, type Wear } from '../render/cast';
+import { Follow } from '../render/follow';
+import { day, LitScene, type Mood } from '../render/light';
+import { nameAt, oneName, type NameBox } from '../render/onename';
+import { shadeUnder } from '../render/shade';
+import { Actor, Place } from '../render/stage';
+import { PRONE, WIND } from '../render/surface';
+import { walker } from '../sim/stride';
+import { icon } from '../ui';
+import { Round, type Library, type Visit } from './gate';
+import type { Open } from './list';
+import type { Session } from './party/session';
+import { idleInput, type Rules } from './party/types';
+import type { Runner } from './party/walking';
+import './game.css';
+
+type World = { players: Runner[]; clock: number };
+export interface Game<W extends World, A, E> {
+  title: string;
+  players: [min: number, max: number];
+  rules: Rules<W, A, E>;
+  /** Seat of the winner or words for a tie, cooperative result, etc. */
+  winner(w: W): number | string;
+  mood?: Mood;
+  outfit?: Wear;
+  /** Build once per visit. Attach listeners with signal. The drawing owns everything in the scene. */
+  scene(scene: LitScene, signal: AbortSignal): void | ((w: W, dt: number, seconds: number, me: number) => void);
+  clear?: Parameters<Follow['update']>[4];
+  event?(e: E, me: number, sound: Library['sound']): void;
+  prompt?(w: W, me: number): string;
+  buttons?: { label: string; key: string; action: A }[];
+}
+
+export function game<W extends World, A, E>(spec: Game<W, A, E>): Open {
+  return (app) => new Play(app, spec);
+}
+
+const element = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => Object.assign(document.createElement(tag), { textContent: text });
+function button(label: string, press: () => void, kind = '') {
+  return Object.assign(element('button', label), { type: 'button', className: kind, onclick: press });
+}
+
+class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
+  private visit = new AbortController();
+  private scene: LitScene;
+  private draw: ReturnType<Game<W, A, E>['scene']>;
+  private place = new Place(0, 0, 0);
+  private camera = new PerspectiveCamera(55, 1, 0.1, 200);
+  private follow = new Follow();
+  private actors: Actor[] = [];
+  private labels: HTMLElement[] = [];
+  private gone = new Set<number>();
+  private root = element('section');
+  private menu = element('div');
+  private mic = button('Microphone', this.app.mic, 'mic');
+  private prompt = element('strong');
+  private thumbs = document.getElementById('thumbs');
+  private page = '';
+  private paused = false;
+  private locked = false;
+  private walked = 0;
+  private grounded = true;
+  visible = false;
+
+  constructor(app: Library, private spec: Game<W, A, E>) {
+    super(app, spec.rules);
+    const { signal } = this.visit;
+    this.scene = new LitScene(spec.mood ?? day, signal);
+    this.draw = spec.scene(this.scene, signal);
+    this.root.className = 'gate-play';
+    this.menu.id = 'gate-menu';
+    this.mic.innerHTML = icon('mic');
+    this.mic.ariaLabel = 'Microphone';
+    this.root.append(this.menu, this.prompt, this.mic);
+    if (this.thumbs) this.root.append(this.thumbs);
+    for (const [i, { label, action }] of (spec.buttons ?? []).entries()) {
+      const b = button(label, () => this.current?.act(action), 'move');
+      b.style.setProperty('--n', String(i));
+      this.root.append(b);
+    }
+    addEventListener('keydown', (e) => {
+      if (e.repeat || app.tuning() || !this.visible) return;
+      if (e.code === 'Escape') {
+        if (!this.match) app.outside();
+        else if (this.paused) this.resume();
+        else if (this.current && !this.current.finished) this.pause();
+      } else if (this.current && !this.paused && !this.current.finished) {
+        for (const b of spec.buttons ?? []) if (b.key === e.code) this.current.act(b.action);
+      }
+    }, { signal });
+    document.body.append(this.root);
+  }
+
+  private pause(): void {
+    this.paused = true;
+    this.app.controls.unlock();
+  }
+  private resume(): void {
+    this.paused = this.locked = false;
+    void this.app.controls.lock();
+  }
+  session(next: Session<W, A, E>): void {
+    const { controls } = this.app;
+    controls.yaw = next.world.players[next.me].yaw;
+    controls.pitch = 0.08;
+    this.grounded = true;
+    this.walked = 0;
+    this.follow = new Follow();
+    this.resume();
+  }
+  protected stopped(): void { this.app.controls.unlock(); }
+  sound(): void { /* The page already owns this mixer. */ }
+  emote(row: number, emote: number): void {
+    const actor = this.actors[this.match?.seatOf(row) ?? row];
+    if (actor) {
+      actor.act(emote, performance.now() / 1000);
+      this.app.sound.call(row, actor.key, emote, 0);
+    }
+  }
+
+  tick(): void {
+    const s = this.current;
+    if (!s || !this.match?.ready()) return;
+    const input = this.paused || this.app.tuning() ? undefined : this.app.controls.read();
+    if (input?.emote) this.app.room()?.emote(input.emote);
+    s.tick(input ?? idleInput(this.app.controls.yaw));
+    if (document.hidden) s.take();
+  }
+
+  private screen(room: NonNullable<ReturnType<Library['room']>>, state: string): void {
+    const { app, spec, menu, current } = this;
+    const [min, max] = spec.players, n = room.who.length;
+    const key = JSON.stringify([state, room.hosting, n, room.who[0]?.name]);
+    if (this.page === key) return;
+    this.page = key;
+    this.root.dataset.screen = state;
+    menu.replaceChildren();
+    menu.hidden = state === 'play';
+    if (this.thumbs) this.thumbs.hidden = !menu.hidden;
+    if (menu.hidden) return;
+    const actions = element('div'), title = element('h1', spec.title);
+    menu.append(title, actions);
+    const back = (text: string, run: () => void) => {
+      const b = button(text, run);
+      b.dataset.back = '';
+      actions.append(b);
+    };
+    if (state === 'pause') {
+      title.textContent = 'Paused';
+      back('Resume', () => this.resume());
+      actions.firstElementChild!.className = 'main';
+      actions.append(button('Settings', app.settings), room.hosting ? button('End game', () => this.end()) : button('Leave room', app.leave));
+      return;
+    }
+    if (state === 'wait') {
+      actions.append(element('b', 'Waiting for friends…'));
+      if (room.hosting) back('Cancel', () => this.end());
+      return;
+    }
+    const result = state === 'results';
+    if (result && current) {
+      const win = spec.winner(current.world);
+      title.textContent = typeof win === 'number' ? current.world.players[win].name + ' wins!' : win;
+      this.stopped();
+    }
+    if (!result || room.hosting) back('Plaza', result ? () => this.end() : app.outside);
+    if (!result) actions.append(button('Invite · ' + room.code, app.invite));
+    if (!room.hosting) actions.append(element('b', 'Waiting for ' + (room.who[0]?.name ?? 'host')));
+    else if (n < min || n > max) actions.append(element('b', min + '–' + max + ' players'));
+    else actions.append(button(result ? 'Again' : 'Start', () => result ? this.again() : this.start(room), 'main'));
+  }
+
+  frame(dt: number, seconds: number): void {
+    const { app, current: s, scene, camera, actors, spec } = this, room = app.room();
+    if (!room) return;
+    this.visible = true;
+    const waiting = this.match?.waitingForFriends;
+    if (s && !s.finished && !this.paused) {
+      if (app.controls.active) this.locked = true;
+      else if (this.locked) this.pause();
+    }
+    const state = !this.match ? 'lobby' : s?.finished ? 'results' : this.paused ? 'pause' : waiting ? 'wait' : 'play';
+    this.screen(room, state);
+    if (this.mic.ariaPressed !== String(app.speaking())) this.mic.ariaPressed = String(app.speaking());
+    const talking = app.talking(), stage = !s || state === 'wait' || state === 'results';
+    const people = s?.world.players ?? room.who;
+    const labels: NameBox[] = [];
+    app.drawing.fit.update(scene, dt);
+    camera.aspect = innerWidth / pictureHeight();
+    WIND.value = seconds;
+    PRONE.value = 0;
+    s?.frame(1);
+    if (s) {
+      for (const e of s.take()) spec.event?.(e, s.me, app.sound);
+      this.draw?.(s.world, dt, seconds, s.me);
+    }
+    const p = s?.poses[s.me];
+    if (stage || !p) {
+      camera.fov = 46;
+      camera.position.set(0, 1.85, Math.max(5.15, people.length * 1.65 / camera.aspect));
+      camera.lookAt(0, 0.9, 0);
+      camera.updateProjectionMatrix();
+    } else {
+      this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, spec.clear);
+      const grounded = p.y <= 0.001;
+      if (grounded !== this.grounded) app.sound.effect(grounded ? 'land' : 'jump');
+      this.grounded = grounded;
+      if (grounded && (this.walked += Math.hypot(p.vx, p.vz) * dt) >= 1.35) {
+        this.walked %= 1.35;
+        app.sound.effect('step-planks');
+      }
+    }
+    camera.updateMatrixWorld();
+    scene.aim(stage ? 0 : p!.x, stage ? 0 : p!.y, stage ? 0 : p!.z);
+    for (const a of actors.splice(people.length)) a.dispose();
+    for (const label of this.labels.splice(people.length)) label.remove();
+    people.forEach((f, id) => {
+      const key = wearing(spec.outfit ?? 'plaza', f.look);
+      if (actors[id]?.key !== key) {
+        actors[id]?.dispose();
+        actors[id] = new Actor(this.place, key, [0, 0], 0, false, f.look + 0.3).enter(scene);
+      }
+      const actor = actors[id], pose = s?.poses[id];
+      const body = stage || !pose ? walker((id - (people.length - 1) / 2) * 1.35, 0, 0)
+        : { ...pose, grounded: pose.y <= 0.001, speed: Math.hypot(pose.vx, pose.vz) };
+      const away = s && !s.world.players[id].here;
+      actor.walk(body, dt, seconds, away);
+      if (!this.labels[id]) this.root.append(this.labels[id] = element('span'));
+      const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);
+      label.hidden = !!(spot.hidden || away || (!stage && id === s?.me));
+      if (label.hidden) return;
+      if (label.textContent !== f.name) label.textContent = f.name;
+      label.classList.toggle('speaks', talking.has(id));
+      label.style.transform = 'translate(' + spot.x + 'px,' + spot.y + 'px) translate(-50%, -100%)';
+      labels.push({ ...spot, w: label.offsetWidth / 2, h: 14, far: actor.spot.distanceTo(camera.position) });
+    });
+    oneName(labels, this.gone);
+    for (const id of this.gone) this.labels[id].hidden = true;
+    const prompt = state === 'play' && s ? spec.prompt?.(s.world, s.me) ?? '' : '';
+    if (prompt !== this.prompt.textContent) this.prompt.textContent = prompt;
+    shadeUnder(camera, actors);
+    app.drawing.draw(scene, camera, seconds);
+  }
+
+  dispose(): void {
+    this.visit.abort();
+    this.stopped();
+    if (this.thumbs) {
+      this.thumbs.hidden = false;
+      document.getElementById('hud')!.append(this.thumbs);
+    }
+    this.root.remove();
+    for (const a of this.actors) a.dispose();
+    this.app.drawing.release(this.scene);
+    this.current = this.match = undefined;
+    this.visible = false;
+  }
+}
