@@ -23,7 +23,7 @@ npm run dev
 - If it can be seen, look at it on a computer and at the size of a phone, and put a picture in the pull request.
 - If it goes over the network, try it with two windows in one room.
 
-GitHub runs types, the build and six parts of the tests once a change is on `main`. To repeat one part, use `npm test -- --shard=1/6`. The times in `tools/test-times.json` keep the parts even. They are rounded seconds from GitHub for files that take 6.5 seconds or more. Update them when the parts drift apart. Files that are not in the list count as three seconds and always run.
+GitHub runs types, the build and six parts of the tests once a change is on `main`. To repeat one part, use `npm test -- --shard=1/6`. The times in `tools/test-times.json` keep the parts even. They are rounded seconds from GitHub for files that take 6.5 seconds or more. When the parts drift apart, `node tools/test-times.mjs <run> <run>` writes them anew from the logs of green checks. Files that are not in the list count as three seconds and always run.
 
 ## What fits
 
