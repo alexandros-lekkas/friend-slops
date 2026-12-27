@@ -21,10 +21,10 @@ export const purse = (w: World, p: number): { cash: number } | undefined => (p >
 export const live = (k: Poker): Hand[] => k.hands.filter((h) => !h.out);
 export const pot = (k: Poker): number => k.hands.reduce((n, h) => n + h.all, 0);
 /** What it costs h to stay in, never more than they have. */
-export const toCall = (w: World, k: Poker, h: Hand): number => Math.min(k.price - h.bet, purse(w, h.p)?.cash ?? 0);
+export const toCall = (w: World, k: Poker, h: Hand): number => h.allIn ? 0 : Math.min(k.price - h.bet, purse(w, h.p)?.cash ?? 0);
 export const canRaise = (w: World, k: Poker, h: Hand): boolean =>
-  (!h.acted || k.price - h.bet >= k.minimum) && (purse(w, h.p)?.cash ?? 0) > k.price - h.bet
-  && live(k).some((o) => o !== h && (purse(w, o.p)?.cash ?? 0) > 0);
+  !h.allIn && (!h.acted || k.price - h.bet >= k.minimum) && (purse(w, h.p)?.cash ?? 0) > k.price - h.bet
+  && live(k).some((o) => o !== h && !o.allIn && (purse(w, o.p)?.cash ?? 0) > 0);
 export const holding = (t: Table | undefined, p: number): boolean =>
   Boolean(t?.poker && !t.poker.showing && t.poker.round !== 5 && t.poker.hands.some((h) => h.p === p && !h.out));
 
@@ -39,6 +39,7 @@ function put(g: Game, t: Table, h: Hand, amt: number): number {
   const from = purse(g.world, h.p)!;
   amt = Math.min(amt, from.cash);
   from.cash -= amt;
+  if (!from.cash) h.allIn = true;
   h.bet += amt;
   h.all += amt;
   const bet = t.bets.find((b) => b.p === h.p);
@@ -67,7 +68,7 @@ function say(g: Game, t: Table, s: number, h: Hand, what: 'fold' | 'call' | 'rai
     }
     const amt = put(g, t, h, cost + extra);
     k.price = Math.max(k.price, h.bet);
-    h.did = !purse(w, h.p)!.cash ? 'all in' : extra ? (old ? 'raise' : 'bet') : cost ? 'call' : 'check';
+    h.did = h.allIn ? 'all in' : extra ? (old ? 'raise' : 'bet') : cost ? 'call' : 'check';
     h.at = w.clock;
     if (amt) g.events.push({ k: 'bet', p: h.p, s, amt });
   }
@@ -92,12 +93,14 @@ function reveal(g: Game, t: Table): void {
 function next(g: Game, t: Table): void {
   const w = g.world, k = t.poker!, left = live(k), n = k.hands.length;
   if (left.length < 2) return end(g, t);
-  const rich = left.filter((h) => purse(w, h.p)?.cash);
+  const rich = left.filter((h) => !h.allIn && purse(w, h.p)?.cash);
+  // Only a live opponent can match the unposted part of a short big blind.
+  if (rich.length === 1) k.price = Math.max(...left.map((h) => h.bet));
   // Hands start left of the button. Preflop starts after the big blind, heads-up on the button.
   const after = k.turn >= 0 ? k.turn : k.round !== 1 ? n - 1 : n === 2 ? 0 : 1;
   for (let i = 1; i <= n; i++) {
     const index = (after + i) % n, h = k.hands[index];
-    if (h.out || !purse(w, h.p)?.cash || (h.bet >= k.price && (h.acted || rich.length < 2))) continue;
+    if (h.out || h.allIn || !purse(w, h.p)?.cash || (h.bet >= k.price && (h.acted || rich.length < 2))) continue;
     k.turn = index;
     t.until = w.clock + Math.min(w.phase === 'last' ? 3 : THINK, Math.max(0, k.deadline - w.clock));
     if (h.p < 0) h.due = Math.min(t.until, w.clock + (left.some((o) => o.p >= 0) ? 0.55 + g.luck() * 0.7 : 0.16));
@@ -203,7 +206,7 @@ export const rules: TableRules = {
       return;
     }
     // A disconnected player cannot check indefinitely. An all-in hand still plays itself out.
-    for (const h of k.hands) if (!h.out && purse(w, h.p)?.cash && !sits(w, s, h.p)) {
+    for (const h of k.hands) if (!h.out && !h.allIn && purse(w, h.p)?.cash && !sits(w, s, h.p)) {
       fold(t, h, w.clock);
       if (live(k).length < 2) return end(g, t);
       if (k.hands[k.turn] === h) return next(g, t);

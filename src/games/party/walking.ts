@@ -24,16 +24,18 @@ export function walking<S, A = never, E = never>(play: Play<S, A, E>): Rules<Fie
   };
   return {
     over: play.over, valid: play.valid,
+    // Newcomers wait for the next round. Whoever was invited before the start may still arrive.
+    open: (w) => w.clock ? [] : undefined,
     visible: (w, key, seat) => key === 'state' ? play.visible?.(w, seat) : undefined,
     predict: (body, _me, input, _clock, w) => move(body, input, w),
     create(world = { players: [] as Runner[], state: play.create(), clock: 0 }) {
       return {
         world, events: [],
-        join(name, look) {
-          const id = world.players.length;
-          if (world.clock || id >= 8) return -1;
+        join(name, look, seat) {
+          const id = seat ?? world.players.length;
+          if ((seat === undefined && world.clock) || id > world.players.length || world.players[id]?.here) return -1;
           const p = { ...walker((id % 2 ? 1 : -1) * Math.ceil(id / 2) * 1.3), id, name, look, here: true, pitch: 0 };
-          world.players.push(p);
+          world.players[id] = p;
           play.spawn?.(p, world);
           return id;
         },

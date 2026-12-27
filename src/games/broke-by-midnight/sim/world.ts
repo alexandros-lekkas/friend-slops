@@ -115,6 +115,8 @@ export interface Hand {
   was: number;
   all: number;
   out?: boolean;
+  /** Still all in even if a different table pays out during the hand. */
+  allIn?: boolean;
   /** Has had their say in this round. */
   acted?: boolean;
   /** What they did last and when, and when a guest makes the next move. */
@@ -161,6 +163,8 @@ export interface Tonight {
 export interface Stand { p: number; look: number; name: string; cash: number; worth: number }
 
 export interface World {
+  /** The last receipt stays the same until everybody has read it. */
+  final?: Stand[];
   phase: Phase;
   clock: number;
   day: number;
@@ -257,6 +261,7 @@ export const most = (w: World, s: number, p: number): number =>
 const pledged = (w: World, p: number): number => w.tables.reduce((n, t) => n + (t.poker?.hands.find((h) => h.p === p && !h.out && h.won === undefined)?.all ?? 0), 0);
 /** Everybody, the richest first. Money on a table still counts. Alone you play against the guests of the house. */
 export function standings(w: World): Stand[] {
+  if (w.final) return w.final;
   const all: Stand[] = w.players.filter((p) => p.here).map((p) => ({ p: p.id, look: p.look, name: p.name, cash: p.cash, worth: worth(p) + riding(w, p.id) }));
   if (all.length < 2) for (const r of w.regulars ?? []) all.push({ p: -1, look: r.look, name: GUESTS[r.look], cash: r.cash, worth: worth(r) + pledged(w, -1 - r.look) });
   return all.sort((a, b) => b.worth - a.worth);

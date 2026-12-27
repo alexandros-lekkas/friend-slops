@@ -1,7 +1,7 @@
 /** The shrine and its arch. */
 import { Clay } from '../render/clay';
 import { makeTotem } from '../render/models';
-import { STONE } from '../render/patterns';
+import { MOSSY, STONE } from '../render/patterns';
 import { LEVEL, RADIUS } from './layout';
 
 export function temple() {
@@ -23,6 +23,13 @@ export function lintel() {
       const t = (i / 10) * 1.2;
       c.blob([side * 3.71 * cos(t), 4.07 * sin(t), 0.37], [0.36, 0.31, 0.24], { color: '#53632c', fine: 5 });
     }
+  }
+  // The old paving peters out into the path before the fork.
+  for (let row = -2; row < 5; row++) for (let i = -2; i <= 2; i++) {
+    if ((row === 4 && i % 2) || (row === 3 && i === 2)) continue;
+    const x = i * 0.86 + (row % 2 ? 0.16 : -0.07), z = 0.47 + row * 0.71;
+    c.box([x, -0.056, z], [0.83, 0.19, 0.68], { color: row < 0 ? '#584938' : '#81795d', pattern: STONE, rough: 0.035, bevel: 0.083, soft: true });
+    if (Math.abs(i) === 2 || (i + row) % 3 === 0) c.blob([x + 0.16, 0.036, z - 0.23], [0.29, 0.045, 0.11], { color: '#657131', pattern: MOSSY, fine: 6 });
   }
   const mesh = c.mesh();
   mesh.position.set(0, LEVEL, -16.68);

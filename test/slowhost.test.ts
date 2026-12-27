@@ -66,3 +66,28 @@ it('repeats a missed introduction and clears the warning before greeting the hos
   expect(events).toEqual(['found', 'hello', 'joined']);
   lobby.close();
 });
+
+it.each([4100, 9800])('keeps the offer to a reloading host until the answer at %i ms', async (answer) => {
+  let calls = 0;
+  let joined = 0;
+  const join: Connect = (_code, _hosting, on) => {
+    if (++calls > 1) return { tell() {}, toss() {}, close() {} };
+    const greet = (peer: string) => { on.joined(peer); on.host(peer); };
+    const first = setTimeout(() => greet('old'), 50);
+    const left = setTimeout(() => on.left('old'), 100);
+    // The guest sends its offer before the remote description is available.
+    const back = setTimeout(() => greet('new'), answer);
+    return {
+      making: () => performance.now() >= 3000 && performance.now() < answer,
+      tell: peer => on.told(peer, { t: 'lobby', members: [{ name: 'Ann', look: 0 }], playing: false }),
+      toss() {},
+      close() { [first, left, back].forEach(clearTimeout); },
+    };
+  };
+  const lobby = new Lobby('ABCDE', false, { name: 'Bob', look: 1 }, {
+    members: () => joined++, start() {}, closed() {},
+  }, join, 'k');
+  await vi.advanceTimersByTimeAsync(12000);
+  expect([calls, joined]).toEqual([1, 2]);
+  lobby.close();
+});

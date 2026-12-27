@@ -77,23 +77,37 @@ it('two gates or rounds never accept each other’s packets, even with the same 
   expect(back.mock.calls).toEqual([[true], [true]]);
 });
 
-it('a player whose download outlasts the round still sees the final score', () => {
+it('starts without a slow friend, who may still walk in, but never with too few', () => {
   const who = [{ peer: '', name: 'A', look: 0 }, { peer: 'b', name: 'B', look: 1 }];
-  const tell = vi.fn();
-  const room = { hosting: true, who, gate: tell, playerKey: (id: string) => id } as unknown as Lobby;
-  const host = new Match(room, hop, s => { s.world.state.winner = 0; }, vi.fn(), 'hop');
-  host.start();
-  for (let i = 0; i < 1200; i++) expect(host.ready()).toBe(false);
-  const { round } = tell.mock.calls[0][1];
-  host.receive('b', { t: 'here', game: 'hop', round });
-  const result = tell.mock.calls.at(-1)![1];
-  expect(result).toMatchObject({ t: 'snap', final: true, round });
-  expect(JSON.parse(result.w).state.winner).toBe(0);
+  const play = (players: [number, number]) => {
+    const tell = vi.fn(), back = vi.fn();
+    const room = { hosting: true, who, gate: tell, playerKey: (id: string) => id } as unknown as Lobby;
+    let s!: Session<Field<{ winner: number }>, never, never>;
+    const host = new Match(room, hop, (next) => s = next, back, 'hop', players);
+    host.start();
+    for (let i = 1; i < 1200; i++) expect(host.ready()).toBe(false);
+    return { host, tell, back, s, here: { t: 'here', game: 'hop', round: tell.mock.calls[0][1].round } };
+  };
+  const slow = play([1, 8]);
+  expect(slow.host.ready()).toBe(true);
+  slow.s.tick(idleInput());
+  slow.host.receive('b', slow.here);
+  expect(slow.s.world.players.map(p => p.name)).toEqual(['A', 'B']);
+  slow.host.end();
+  // The round can be over before the download is.
+  const late = play([1, 8]);
+  late.s.world.state.winner = 0;
+  late.host.receive('b', late.here);
+  expect(late.tell.mock.lastCall![1]).toMatchObject({ t: 'end', round: late.here.round });
+  const pair = play([2, 2]);
+  for (let i = 0; i < 2000 && !pair.back.mock.calls.length; i++) expect(pair.host.ready()).toBe(false);
+  expect(pair.back).toHaveBeenCalledOnce();
 });
 
 it('rechecks the player limit even when a friend leaves or joins just before Start', () => {
   const who = [{ peer: '', name: 'A', look: 0 }, { peer: 'b', name: 'B', look: 1 }];
-  const room = { hosting: true, who, gate: vi.fn(), playerKey: (id: string) => id } as unknown as Lobby;
+  const tell = vi.fn();
+  const room = { hosting: true, who, gate: tell, playerKey: (id: string) => id } as unknown as Lobby;
   class Pair extends Round<Field<{ winner: number }>, never, never> {
     session = vi.fn();
     stopped = vi.fn();
@@ -113,5 +127,7 @@ it('rechecks the player limit even when a friend leaves or joins just before Sta
   expect(game.session).toHaveBeenCalledOnce();
   who.push({ peer: 'c', name: 'C', look: 2 });
   game.match!.members();
+  const { round } = tell.mock.calls[0][1];
+  for (const peer of ['c', 'b']) game.receive(room, peer, { t: 'here', game: 'hop', round });
   expect(game.current!.world.players).toHaveLength(2);
 });

@@ -7,7 +7,7 @@ import { WORDMARK } from './wordmark';
 import { watch } from '../render/watch';
 import { drape, swag } from '../render/finery';
 import { shape, solid, blade } from '../render/kit';
-import { IRON, LEAF, SMOOTH, WOOD_X, WORN } from '../render/patterns';
+import { GLOW, IRON, LEAF, SMOOTH, WOOD_X, WORN } from '../render/patterns';
 
 const wood = 0x6a3620, deep = 0x391c17, gold = 0xe9a64a, bronze = 0x985326, ruby = 0xab1835, green = 0x115342;
 const lathe = (points: number[][], n = 16) => new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h)), n);
@@ -286,6 +286,18 @@ function quay() {
   }
   for (let i = 0; i < 6; i++) {
     c.box([0, 0.031 - 0.014 * i, 0.09 + i * 0.38], [5.36 + i * 0.11, 0.13, 0.36], { ...oak, rough: 0.012, color: '#88593a' });
+  }
+  // A short velvet runner follows the steps out to the last pair of lamps.
+  c.box([0, 0.055, 2.12], [2.67, 0.052, 4.65], { color: '#af1f32', pattern: WORN, turn: [0.026, 0, 0], bevel: 0.018 });
+  for (const side of [-1, 1]) {
+    c.box([1.23 * side, 0.084, 2.12], [0.049, 0.009, 4.63], { color: '#ebb657', pattern: WORN, turn: [0.026, 0, 0] });
+    const x = side * 1.65;
+    for (const z of [1.32, 3.95]) {
+      c.lathe([x, 0, z], [[0.22, 0], [0.22, 0.09], [0.068, 0.16], [0.048, 0.91], [0.12, 0.98], [0.10, 1.04]], 10, gold);
+      c.blob([x, 1.15, z], [0.133, 0.156, 0.133], { color: '#ffbc52', pattern: GLOW, fine: 8 });
+      c.lathe([x, 1.28, z], [[0.142, 0], [0.1, 0.061], [0, 0.099]], 9, gold);
+    }
+    c.rope([x, 0.94, 1.32], [x, 0.94, 3.95], 0.31, 0.048, '#981938');
   }
   return c.mesh();
 }

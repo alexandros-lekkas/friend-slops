@@ -6,7 +6,7 @@ vi.mock('../src/render/clothes', async () => {
   return { clothesOf: () => [new Texture(), undefined] };
 });
 const { Wardrobe, bodiesReady } = await import('../src/render/bodies');
-const { wearing } = await import('../src/render/cast');
+const { wearing, PEOPLE } = await import('../src/render/cast');
 
 afterEach(() => {
   vi.useRealTimers();
@@ -85,4 +85,22 @@ it('drops baked shader programs even on a finish the plaza will use again', asyn
     expect(finish.customProgramCacheKey()).toBe(key);
     expect(finish.onBeforeCompile).toBe(original);
   }
+});
+
+it('releases all head moulds once each wardrobe has dressed its own cast', () => {
+  const page = new Wardrobe(['plaza', 'island']), hall = new Wardrobe(['casino', 'guest', 'staff']);
+  vi.stubGlobal('fetch', vi.fn((_url: string, { signal }: RequestInit) => new Promise<Response>((_, reject) => {
+    signal!.addEventListener('abort', () => reject(signal!.reason));
+  })));
+  try {
+    for (let i = 0; i < PEOPLE.length; i++) {
+      page.body(wearing('plaza', i));
+      // Island and plaza are aliases of a single everyday outfit.
+      expect(page['pieces'].has('person' + i)).toBe(false);
+      page.body(wearing('island', i));
+      hall.body(wearing('casino', i));
+    }
+    expect([...page['pieces'].keys()]).toEqual([]);
+    expect([...hall['pieces'].keys()].filter(key => key.startsWith('person'))).toEqual([]);
+  } finally { page.dispose(); hall.dispose(); }
 });

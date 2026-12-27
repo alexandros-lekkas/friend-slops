@@ -133,18 +133,22 @@ export class Shell {
     if (!gate?.load || !invited(data) || this.arrival?.round === m.round) return;
     if (this.arrival) this.ended.add(this.arrival.round);
     this.cancel();
+    const decline = () => room.gate('', { t: 'decline', game: gate.game, round: m.round });
     const pending = this.arrival = { round: m.round, timer: window.setTimeout(() => {
       if (this.page.room() !== room || this.arrival !== pending) return;
       this.ended.add(m.round);
       this.cancel();
-      this.active?.end();
+      if (this.active?.match) this.active.end();
+      else decline();
       this.page.stage.plaza?.slop.say('Couldn’t join this round.');
     }, 45000) };
     void this.prepare(gate).then(() => {
       if (this.page.room() === room && !this.page.island() && this.arrival === pending) this.open(gate).receive(room, peer, data);
     }).catch(() => {
-      if (this.arrival !== pending) return;
+      if (this.page.room() !== room || this.arrival !== pending) return;
+      this.ended.add(m.round);
       this.cancel();
+      decline();
       this.page.stage.plaza?.slop.say('Try again in a moment!');
     });
   }

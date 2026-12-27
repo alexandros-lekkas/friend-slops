@@ -23,25 +23,25 @@ vi.mock('../src/render/quality', () => ({ PLAIN: false, ULTRA: false, SOFT: /non
 vi.mock('../src/render/tools', () => ({ tools: {} }));
 vi.mock('../src/render/warm', () => ({ breathe: async () => undefined, rest: async () => undefined, gently: () => undefined, within: (_: number, work: Promise<unknown>) => work, share: () => 1e9 }));
 for (const [file, name] of [['render/hunter', 'Hunter'], ['render/interact', 'Interact'], ['render/weight', 'Bargain'], ['react', 'Reactions'], ['voice', 'Voice'], ['away', 'Away'], ['diary', 'Diary'], ['whole', 'Whole'], ['whatsnew', 'WhatsNew'], ['reel/door', 'Door']])
-  vi.doMock(`../src/${file}`, () => ({ [name]: class { constructor() { return dumb({ on: false }); } } }));
+  vi.doMock(`../src/${file}`, () => ({ [name]: class { constructor() { return dumb({ on: false, isOpen: false }); } } }));
 vi.mock('../src/net/open', () => ({ watchRooms: () => () => undefined, showRoom: () => undefined }));
 vi.mock('../src/kept', () => ({}));
 vi.mock('../src/carry', () => ({ HOME: false }));
 vi.mock('three-speedrun', async (real) => ({ ...(await real<object>()), startTicker: () => undefined }));
 vi.mock('../src/padmenu', () => ({ padMenu: () => undefined }));
-vi.mock('../src/phone', () => ({ codeIn: () => '', mindBack: () => undefined, watchPhone: () => undefined }));
+vi.mock('../src/phone', () => ({ codeIn: () => '', mindBack: (f: () => boolean) => { (now as any).phoneBack = f; }, watchPhone: () => undefined }));
 vi.mock('../src/ui', () => ({ icon: () => '', shake: () => undefined, slots: () => dumb(), deeper: () => undefined, beside: () => undefined }));
 vi.mock('../src/show/show', () => ({ ShowTime: class { constructor() { return dumb(); } } }));
 vi.mock('../src/school', () => ({ fillSchool: (_: unknown, open: (card: object) => void) => void (now.open = open) }));
 vi.mock('../src/tutorial', () => ({ Tutorial: class { static get seen() { return now.taught; } constructor() { return dumb({ takeEvents: () => [], watch: undefined }); } } }));
 vi.mock('../src/screens', async () => ({ LOOKS: (await import('../src/people')).LOOKS, SEATS: 5, callOf: (m?: { name: string }) => (m?.name && m.name !== 'Tourist' ? m.name : 'the host'), fillWhom: (m?: { name: string }) => { document.getElementById('whom')!.textContent = m ? `Waiting for ${m.name === 'Tourist' ? 'the host' : m.name}` : ''; }, ...Object.fromEntries(['fillBots', 'fillKeys', 'fillRoom', 'fitName', 'hangNames', 'hangSigns', 'showResults', 'watchSelf'].map((n) => [n, () => undefined])) }));
 vi.mock('../src/input', () => ({ Controls: class { constructor() { return (now as any).controls = dumb({ armed: false, lay(this: any) { this.armed = false; }, read: () => ({}), touch: true, lock: async () => void (now.locked = true), unlock: () => void (now.locked = false), get active() { return now.locked; } }); } } }));
-vi.mock('../src/settings-board', () => ({ SettingsBoard: class { constructor() { return dumb({ open: () => void (now.board = true), close: (...how: unknown[]) => { now.board = false; (now as any).close?.(...how); } }); } } }));
-vi.mock('../src/emotes', () => ({ Emoting: class { constructor() { return dumb({ close: () => void (now.wheel = false) }); } } }));
+vi.mock('../src/settings-board', () => ({ SettingsBoard: class { constructor() { return dumb({ get isOpen() { return now.board; }, open: () => void (now.board = true), close: (...how: unknown[]) => { now.board = false; (now as any).close?.(...how); } }); } } }));
+vi.mock('../src/emotes', () => ({ Emoting: class { constructor() { return dumb({ get open() { return now.wheel; }, close: () => void (now.wheel = false) }); } } }));
 // The card comes at once and covers whatever is there, as in loading.ts.
 vi.mock('../src/loading', () => ({ Loading: class { constructor() { return dumb({ begin: () => void (document.getElementById('card')!.hidden = false), read: async () => undefined }); } } }));
 vi.mock('../src/net/session', () => ({ GuestSession: class {}, HostSession: class { game = { world: { phase: 'play', time: 0 } }; world = { players: [{ role: 'survivor', aim: 0 }], killerLook: 'clown' }; me = 0; mayCallOff = true; crowd = false; kegs() { return this; } nooses() {} soften() {} takeEvents() { return []; } frame() {} end() {} teach() { now.lessons++; return this; } } }));
-vi.mock('../src/net/lobby', async (real) => ({ ...(await real<object>()), codeReady: Promise.resolve(), newCode: () => 'MAKER', Lobby: class { who = []; me = 0; constructor(readonly code: string, public hosting: boolean, _me: unknown, readonly on: any) { now.rooms.push(this); } close() {} choose() {} prepare() {} change() {} start() {} ahead() { return [1, 1]; } handOver() { return Promise.resolve(false); } } }));
+vi.mock('../src/net/lobby', async (real) => ({ ...(await real<object>()), codeReady: Promise.resolve(), newCode: () => 'MAKER', Lobby: class { gate = vi.fn(); who = []; me = 0; constructor(readonly code: string, public hosting: boolean, _me: unknown, readonly on: any) { now.rooms.push(this); } close() {} choose() {} prepare() {} change() {} start() {} ahead() { return [1, 1]; } handOver() { return Promise.resolve(false); } } }));
 // An island is there when the test says so.
 // The real one as it stands at that moment: buildIsland() replaces its lists.
 vi.mock('../src/sim/island', async (real) => { const island = await real<any>(); const seen = { prepareIsland: () => new Promise<void>((done) => now.built.push(done)) }; for (const k of Object.keys(island)) if (k !== 'prepareIsland') Object.defineProperty(seen, k, { enumerable: true, get: () => island[k] }); return seen; });
@@ -195,6 +195,9 @@ it('the musket of the last match is out of the hands when it ends, is left, and 
 });
 
 vi.mock('../src/games/broke-by-midnight/entrance', () => ({ default: () => new class {
+  back = (now as any).gateBack = vi.fn();
+  ownSound = true;
+  visible = false; frame() { this.visible = true; } tick() {} sound() {}
   match?: object;
   receive() { this.match = {}; }
   end() { this.match = undefined; }
@@ -237,4 +240,37 @@ it('cancels a download on end and gives up waiting for the first snapshot', asyn
   invite(6);
   await soon();
   expect(busy.now()).toBe(false);
+  // The timer can also beat the import, before there is a match to close.
+  invite(7);
+  vi.advanceTimersByTime(46000);
+  await soon();
+  expect(room.gate).toHaveBeenCalledWith('', { t: 'decline', game: 'broke-by-midnight', round: 7 });
+  expect(busy.now()).toBe(false);
+});
+
+it('leaves the island silent on a change of camera inside the casino', async () => {
+  await press('host'); await press('make');
+  const room = now.rooms.at(-1);
+  room.hosting = false;
+  room.on.gate('host', { t: 'come', game: 'broke-by-midnight', round: 8, seat: 1 });
+  await soon();
+  await picture();
+  const { settings, choose } = await import('../src/settings');
+  const levels = (now as any).levels;
+  levels.mockClear();
+  choose('first', !settings.first);
+  expect(levels).not.toHaveBeenCalled();
+  room.on.closed('Done');
+  expect(levels).toHaveBeenLastCalledWith(settings.sounds, settings.music);
+});
+
+it('routes Android Back into the casino while it owns the screen', async () => {
+  await press('host'); await press('make');
+  const room = now.rooms.at(-1);
+  room.hosting = false;
+  room.on.gate('host', { t: 'come', game: 'broke-by-midnight', round: 12, seat: 1 });
+  await soon();
+  await picture();
+  expect((now as any).phoneBack()).toBe(true);
+  expect((now as any).gateBack).toHaveBeenCalledOnce();
 });

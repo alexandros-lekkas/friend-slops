@@ -88,15 +88,16 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     }
     addEventListener('keydown', (e) => {
       if (e.repeat || app.tuning() || !this.visible) return;
-      if (e.code === 'Escape') {
-        if (!this.match) app.outside();
-        else if (this.paused) this.resume();
-        else if (this.current && !this.current.finished) this.pause();
-      }
+      if (e.code === 'Escape') this.back();
     }, { signal });
     document.body.append(this.root);
   }
 
+  back(): void {
+    if (!this.match) this.app.outside();
+    else if (this.paused) this.resume();
+    else if (this.current && !this.current.finished) this.pause();
+  }
   private pause(): void {
     this.paused = true;
     this.app.controls.unlock();

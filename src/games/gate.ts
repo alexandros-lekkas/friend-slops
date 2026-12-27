@@ -39,6 +39,8 @@ export interface Library {
 export interface Visit {
   readonly visible: boolean;
   readonly ownSound?: boolean;
+  /** Escape and Android Back leave the frontmost screen. */
+  back(): void;
   gamepad?(pad: Gamepad | undefined, now: number, dt: number): void;
   emote?(row: number, emote: number): void;
   readonly match?: Pick<Match<PartyWorld, never, never>, 'members' | 'seatOf'>;
@@ -71,7 +73,7 @@ export abstract class Round<W extends PartyWorld, A, E> {
       this.current = this.match = undefined;
       this.stopped();
       if (!again) this.app.finish();
-    }, this.app.id, this.players[1]);
+    }, this.app.id, this.players);
   }
 
   private enough(room: Lobby): boolean {

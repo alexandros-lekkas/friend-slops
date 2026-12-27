@@ -11,7 +11,7 @@ import { rivals } from './rivals';
 import { pickUp, spill, sweep } from './floor';
 import { collect, drag, prowl } from './shark';
 import { DAY, DAYS, DOWN, DRAG, GOLDEN, ITEMS, LEAST, MOST, NIGHT, NO_LIMIT, pileFor, PRACTICE, freshNight, freshStock, freshTable, freshWorld,
-  debt, loan, most, newcomer, riding, safe, worth, type Act, type Bet, type Event, type Player, type Table, type World } from './world';
+  debt, loan, most, newcomer, riding, safe, standings, worth, type Act, type Bet, type Event, type Player, type Table, type World } from './world';
 
 /** On foot, for the host and for a guest's own browser alike: nobody walks through anybody. */
 export function walk(w: World, p: Body, me: Player, input: Input): void {
@@ -36,6 +36,15 @@ export function walk(w: World, p: Body, me: Player, input: Input): void {
 /** How close two people get. */
 const ROOM = 0.62;
 
+/** Slots available to new friends. A seat carrying an unsettled bet belongs to its old owner. */
+export function openSeats(w: World): number[] {
+  const vacant = Array.from({ length: MOST - w.players.length }, (_, i) => w.players.length + i);
+  for (const p of w.players) {
+    if (!p.here && !w.tables.some(t => t.bets.some(b => b.p === p.id && b.pay === undefined) || t.poker?.hands.some(h => h.p === p.id))) vacant.push(p.id);
+  }
+  return vacant;
+}
+
 export class Game {
   events: Event[] = [];
   private cool = new Map<number, number>();
@@ -52,12 +61,11 @@ export class Game {
 
   // --- People ---------------------------------------------------------------------
 
-  join(name: string, look: number): number {
+  join(name: string, look: number, slot?: number): number {
     const { players } = this.world;
-    if (players.filter((p) => p.here).length >= MOST) return -1;
-    const id = players.length < MOST ? players.length : players.findIndex((p) => !p.here && !this.world.tables.some((t) =>
-      t.bets.some((b) => b.p === p.id && b.pay === undefined) || t.poker?.hands.some((h) => h.p === p.id)));
-    if (id < 0) return -1;
+    const vacant = openSeats(this.world);
+    const id = slot ?? vacant[0];
+    if (id === undefined || id > players.length || !vacant.includes(id)) return -1;
     if (players[id]) {
       // A replacement is not the previous occupant. Loose chips may still be picked up.
       for (const c of this.world.chips) if (c.of === id) c.of = -1;
@@ -386,6 +394,7 @@ export class Game {
     w.dragging = false;
     for (const p of w.players) p.today = worth(p) - p.from;
     w.phase = w.day >= DAYS ? 'over' : 'night';
+    if (w.phase === 'over') w.final = standings(w);
     w.until = w.clock + NIGHT;
     this.events.push({ k: w.phase });
   }
@@ -447,6 +456,7 @@ export const RULES: Rules<World, Act, Event> = {
   valid,
   start: (game) => game.act(0, { k: 'start' }),
   over: (world) => world.phase === 'over',
+  open: openSeats,
   returnAfter: 12,
   create: (world) => new Game(world),
   visible(w, key, seat) {

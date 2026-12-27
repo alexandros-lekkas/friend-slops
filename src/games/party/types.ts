@@ -9,7 +9,7 @@ export interface PartyWorld { clock: number; players: Person[] }
 export interface Sim<W extends PartyWorld, A, E> {
   world: W;
   events: E[];
-  join(name: string, look: number): number;
+  join(name: string, look: number, slot?: number): number;
   back(id: number): boolean;
   leave(id: number): void;
   drive(id: number, input: Input): void;
@@ -20,6 +20,8 @@ export interface Rules<W extends PartyWorld, A, E> {
   /** A game can start as soon as the invited players have acknowledged their seats. */
   start?(game: Sim<W, A, E>): void;
   over(world: W): boolean;
+  /** Seats a new friend may take now. Without an answer, every one nobody sits in. */
+  open?(world: W): number[] | undefined;
   /** Seconds to show the results before returning automatically. Omit to wait for the host. */
   returnAfter?: number;
   /** Reject malformed network acts before handing them to the simulation. */

@@ -4,9 +4,13 @@ import { proportion } from '../src/render/dress';
 import './measure';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
-const { Person, bodiesReady, makeBody } = await import('../src/render/person');
+const { Person, bodiesReady } = await import('../src/render/person');
 const { BAKED, PEOPLE, WEARS, filesOf, wearing, wristOf, CAST_WRIST } = await import('../src/render/cast');
 
+// The bake tries all outfits in one place. The game uses separate wardrobes.
+const { Wardrobe } = await import('../src/render/bodies');
+const studio = new Wardrobe(WEARS);
+const makeBody = (key: string) => studio.body(key);
 const FILES = Object.keys(import.meta.glob('../src/people/*.bin'));
 const KEYS = WEARS.flatMap((wear) => PEOPLE.map((_, i) => wearing(wear, i)));
 const loaded: string[] = [];
@@ -61,8 +65,8 @@ describe('the cast', () => {
   it.each(KEYS)('%s uses the shared bones and the right head for its role', (key) => {
     const [a, b] = [makeBody(KEYS[0]).outfit, makeBody(key).outfit];
     expect(b.frame).toEqual(a.frame);
-    expect(b.build).toEqual(a.build);
     if (key === wearing('staff', 5)) {
+      expect(b.build).toEqual({ ...a.build, head: 1.22 });
       // Only the shark has a longer jaw and eyes set forward in tinted spectacles.
       expect(filesOf(key)!.head).toBe('personHouselender');
       const skull = points(key, 1).filter(p => p.head > 0.99);
@@ -70,6 +74,7 @@ describe('the cast', () => {
       expect(b.eyes.z * b.build!.head).toBeGreaterThan(Math.max(...skull.map(p => p.z)));
       return;
     }
+    expect(b.build).toEqual(a.build);
     expect(b.eyes).toEqual(a.eyes);
     const chin = (k: string) => Math.min(...points(k, 1).filter((p) => p.head > 0.99).map((p) => p.y));
     expect(chin(key)).toBeCloseTo(chin(KEYS[0]), 2);
