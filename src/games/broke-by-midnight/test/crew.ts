@@ -1,3 +1,4 @@
+import { least } from '../sim/final';
 import { mayPlay } from '../sim/evening';
 import { Game } from '../sim/game';
 import { PLACES } from '../sim/room';
@@ -64,7 +65,7 @@ export function play(seed: number, plans: Plan[], from = 0): { g: Game; leaders:
     }
     if (n % 30) continue;
     if (was === 'final' && w.final?.result === undefined) for (const p of w.players) {
-      if (!p.out && !w.final?.bets[p.id]) g.act(p.id, { k: 'final', pick: p.id % 3, amt: Math.floor(p.cash * plans[p.id].stake) });
+      if (!p.out && !w.final?.bets[p.id]) g.act(p.id, { k: 'final', pick: p.id % 3, amt: Math.max(least(p.cash), Math.floor(p.cash * plans[p.id].stake)) });
     }
     if (w.phase === 'night') for (const p of w.players) g.act(p.id, { k: 'ready' });
     if (w.phase !== 'day') continue;

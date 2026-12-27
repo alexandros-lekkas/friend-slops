@@ -1,4 +1,4 @@
-// The three addresses from before Friend Slops. Published only by .github/workflows/moved.yml, as a new version of each existing Worker:
+// The addresses from before Friend Slops. Published only by .github/workflows/moved.yml, as a new version of each existing Worker:
 // domains, secrets, clocks and stores stay untouched, and the version before can come back.
 {
   "name": "moved-local",
@@ -22,6 +22,13 @@
       "name": "broke-by-midnight",
       "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "Budget" }] },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget"] }]
+    },
+    // athensracing.com. Its leaderboard database is not bound here and stays as it is.
+    "racing": {
+      "name": "vouliagmeni-play",
+      "vars": { "DOOR": "athens-racing/" },
+      "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomDirectory" }] },
+      "migrations": [{ "tag": "rooms-v1", "new_sqlite_classes": ["RoomDirectory"] }]
     }
   }
 }

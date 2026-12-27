@@ -29,7 +29,7 @@ body:has(#guide:not([hidden])) :is(#menu > :not(#scene), #settings, #pause) { vi
 .key-ios { width: 62px; height: 62px; border-radius: 50%; }
 .key-ios.small { width: 48px; height: 48px; opacity: 0.8; }
 .key-ios svg { width: 58%; height: 58%; }
-.row-ios { gap: 14px; min-height: 50px; padding: 0 14px 0 18px; border-radius: 14px; font: 500 17px / 1.2 -apple-system, system-ui, sans-serif; white-space: nowrap; }
+.row-ios { gap: 14px; min-height: 50px; padding: 0 14px 0 18px; border-radius: 14px; font: 500 calc(17px * var(--text-scale, 1)) / 1.2 -apple-system, system-ui, sans-serif; white-space: nowrap; }
 .row-ios svg { width: 25px; height: 25px; flex: none; }
 #guide .on { width: 13px; height: 13px; margin-left: -3px; border: solid var(--ui-paper); border-width: 4px 4px 0 0; rotate: 45deg; }
 #guide > .btn.round { position: fixed; top: var(--t); right: var(--r); }
@@ -64,7 +64,7 @@ body:has(#guide:not([hidden])) :is(#menu > :not(#scene), #settings, #pause) { vi
   @keyframes here { to { translate: 0 6px; } }
 }
 
-#guide .share-label { font: 400 23px / 1 var(--ui-hand); color: var(--ui-paper); }
+#guide .share-label { font: 400 calc(23px * var(--text-scale, 1)) / 1 var(--ui-hand); color: var(--ui-paper); }
 #guide li { justify-content: center; }
 @media (max-width: 370px) {
   #guide .board { padding-inline: 25px; }

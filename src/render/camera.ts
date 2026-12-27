@@ -422,7 +422,7 @@ export class Eye {
   private tumble(p: Player, yaw: number, fresh: boolean, dt: number): void {
     const { reel } = this;
     const flies = p.limp > 0;
-    const sway = swaying() ? 1 : 0.25;
+    const sway = swaying() ? 1 : 0;
     if (flies && !this.lay) {
       const v = max(1, hypot(p.vx, p.vz));
       const [on, side] = [(p.vx * sin(yaw) + p.vz * cos(yaw)) / v, (p.vx * cos(yaw) - p.vz * sin(yaw)) / v];

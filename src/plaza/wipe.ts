@@ -1,8 +1,9 @@
+import { reducedMotion } from '../settings';
 /** Through a gate and back: a round hole closes over the picture, the place changes behind it, and it opens again. */
 const SHUT = 340;
 /** Opens by itself after this long, whatever has gone wrong behind it. */
 const LONGEST = 9000;
-const shutIn = () => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SHUT);
+const shutIn = () => (reducedMotion() ? 0 : SHUT);
 
 export class Wipe {
   private el = Object.assign(document.createElement('div'), { id: 'wipe', hidden: true });

@@ -262,6 +262,7 @@ it('sends the final wheel only after the last bets are locked', () => {
   g.world.until = g.world.clock + 2;
   g.world.final = { solo: false, bets: {} };
   const { tick, until, world } = wire(g);
+  g.world.players[1].cash = 30;
   g.act(1, { k: 'final', amt: 20, pick: 1 });
   tick();
   expect(world().final?.result).toBeUndefined();

@@ -7,25 +7,25 @@
 .can li > .traitor { background-image: url(./ui/disc-dark.svg); }
 /* On the disc, however long the word under it is. */
 .can li > em { position: absolute; right: calc(50% - var(--c) / 2 - 7px); top: -7px; box-sizing: border-box; width: 32px; height: 32px; padding: 5px; border-radius: 50%; background: #6b4534; box-shadow: 0 0 0 2.5px #24161a; }
-.can li > kbd { position: absolute; left: 50%; top: calc(var(--c) - 17px); translate: -50% 0; box-sizing: border-box; display: grid; place-items: center; min-width: 38px; height: 39px; padding: 0 9px 5px; border: 0 solid transparent; border-image: url(./ui/key.svg) 22 20 25 20 fill / 17px 15px 20px 15px; font: 400 20px / 1 var(--ui-cut); color: #24161a; text-shadow: none; white-space: nowrap; }
+.can li > kbd { position: absolute; left: 50%; top: calc(var(--c) - 17px); translate: -50% 0; box-sizing: border-box; display: grid; place-items: center; min-width: 38px; height: 39px; padding: 0 9px 5px; border: 0 solid transparent; border-image: url(./ui/key.svg) 22 20 25 20 fill / 17px 15px 20px 15px; font: 400 calc(20px * var(--text-scale, 1)) / 1 var(--ui-cut); color: #24161a; text-shadow: none; white-space: nowrap; }
 .can li > kbd svg { width: 24px; height: 26px; }
-.can li > b { margin-top: 26px; font: 400 22px / 1 var(--ui-cut); text-shadow: var(--ui-cutout); white-space: nowrap; }
+.can li > b { margin-top: 26px; font: 400 calc(22px * var(--text-scale, 1)) / 1 var(--ui-cut); text-shadow: var(--ui-cutout); white-space: nowrap; }
 
 /* On the card */
 #card .can { margin-top: 26px; }
 #card .can li { --c: 88px; }
-#card .can li > b { font-size: 25px; }
+#card .can li > b { font-size: calc((25px) * var(--text-scale, 1)); }
 /* After the tutorial: its sign comes off. */
 #off { position: absolute; left: var(--l); top: max(26px, env(safe-area-inset-top)); transform-origin: 6px 6px; opacity: 0; }
 
 /* Shortcuts read across like a sentence. Only the key looks pressable. */
-#mine { display: flex; gap: 28px; margin: 0; padding: 0; list-style: none; font: 400 24px/1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
+#mine { display: flex; gap: 28px; margin: 0; padding: 0; list-style: none; font: 400 calc(24px * var(--text-scale, 1))/1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
 #mine li { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
-#hud #mine kbd { display: grid; place-items: center; min-width: 38px; height: 39px; padding: 0 8px 5px; border: 0 solid transparent; border-image: url(./ui/key.svg) 22 20 25 20 fill / 17px 15px 20px 15px; font: 400 20px/1 var(--ui-cut); color: var(--ui-ink); text-shadow: none; }
+#hud #mine kbd { display: grid; place-items: center; min-width: 38px; height: 39px; padding: 0 8px 5px; border: 0 solid transparent; border-image: url(./ui/key.svg) 22 20 25 20 fill / 17px 15px 20px 15px; font: 400 calc(20px * var(--text-scale, 1))/1 var(--ui-cut); color: var(--ui-ink); text-shadow: none; }
 /* The corner still shows trick progress. The shortcut below already gives the key. */
 #hud.telling #trick kbd { visibility: hidden; }
 #hud #mine kbd svg { width: 24px; height: 26px; }
-@media (max-width: 560px) { #mine { font-size: 17px; gap: 14px; } #mine li { gap: 5px; } }
+@media (max-width: 560px) { #mine { font-size: calc((17px) * var(--text-scale, 1)); gap: 14px; } #mine li { gap: 5px; } }
 #mine { position: absolute; left: 50%; bottom: max(30px, env(safe-area-inset-bottom)); translate: -50% 0; opacity: 0; transition: opacity 0.4s; }
 .telling #mine { opacity: 1; }
 /* What the totem asks of the traitor stands below. */
@@ -35,7 +35,7 @@
 .fingers .can { gap: 16px; }
 .fingers .can li { --c: 58px; }
 .fingers .can li > em { width: 26px; height: 26px; padding: 4px; }
-.fingers .can li > b, .fingers #card .can li > b { margin-top: 7px; font-size: 18px; }
+.fingers .can li > b, .fingers #card .can li > b { margin-top: 7px; font-size: calc((18px) * var(--text-scale, 1)); }
 .fingers #card .can { margin-top: 16px; }
 .fingers #card .can li { --c: 64px; }
 @media (max-aspect-ratio: 8/10) {
@@ -49,23 +49,23 @@
 }
 
 /* The sign over the tutorial. Paper, so nobody takes it for a button. */
-.lesson-sign { display: grid; gap: 4px; justify-items: stretch; box-sizing: border-box; padding: 8px 22px 13px; border: 0 solid transparent; border-image: url(./ui/sign.svg) 19 26 22 26 fill / 19px 26px 22px 26px; font: 400 27px / 1 var(--ui-cut); letter-spacing: 0.04em; color: var(--ui-ink); text-shadow: none; white-space: nowrap; }
+.lesson-sign { display: grid; gap: 4px; justify-items: stretch; box-sizing: border-box; padding: 8px 22px 13px; border: 0 solid transparent; border-image: url(./ui/sign.svg) 19 26 22 26 fill / 19px 26px 22px 26px; font: 400 calc(27px * var(--text-scale, 1)) / 1 var(--ui-cut); letter-spacing: 0.04em; color: var(--ui-ink); text-shadow: none; white-space: nowrap; }
 /* How far along. */
 .lesson-sign > i { display: block; height: 5px; border-radius: 3px; background: #24171238; overflow: hidden; }
 .lesson-sign > i > u { display: block; height: 100%; background: #a8431f; transform-origin: 0 0; transform: scaleX(var(--at, 0)); }
-.fingers .lesson-sign { padding: 6px 17px 11px; font-size: 21px; border-image-width: 15px 20px 18px 20px; }
+.fingers .lesson-sign { padding: 6px 17px 11px; font-size: calc((21px) * var(--text-scale, 1)); border-image-width: 15px 20px 18px 20px; }
 
 /* What you pass for right now, beside your trick, and what ends it. */
-#as { position: absolute; left: calc(var(--edge) + 104px); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 20px); display: flex; align-items: center; gap: 12px; min-height: 66px; font: 400 25px / 1.1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
+#as { position: absolute; left: calc(var(--edge) + 104px); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 20px); display: flex; align-items: center; gap: 12px; min-height: 66px; font: 400 calc(25px * var(--text-scale, 1)) / 1.1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
 #as:empty { display: none; }
 #as > i { display: block; box-sizing: border-box; width: 60px; height: 60px; padding: 11px; border-radius: 50%; background: #3a221ef2; box-shadow: 0 0 0 3px #b7dd8b, 0 0 0 5.500px var(--ui-edge); color: #dcefc0; }
-#as small { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 20px; opacity: 0.9; }
-#hud #as small > kbd { min-width: 32px; height: 33px; padding: 0 6px 4px; font-size: 17px; border-image-width: 14px 13px 16px 13px; }
+#as small { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: calc((20px) * var(--text-scale, 1)); opacity: 0.9; }
+#hud #as small > kbd { min-width: 32px; height: 33px; padding: 0 6px 4px; font-size: calc((17px) * var(--text-scale, 1)); border-image-width: 14px 13px 16px 13px; }
 #hud #as small > kbd svg { width: 20px; height: 22px; }
-.fingers #as { left: 50%; translate: -50% 0; font-size: 20px; gap: 9px; min-height: 0; }
+.fingers #as { left: 50%; translate: -50% 0; font-size: calc((20px) * var(--text-scale, 1)); gap: 9px; min-height: 0; }
 .fingers #as > i, .fingers #as > .person { width: 40px !important; height: 40px !important; padding: 7px; }
 .fingers #as > .person { box-shadow: 0 0 0 3px #b7dd8b, 0 0 0 5.500px var(--ui-edge); }
-.fingers #as small { font-size: 16px; margin-top: 3px; }
+.fingers #as small { font-size: calc((16px) * var(--text-scale, 1)); margin-top: 3px; }
 .fingers #as { white-space: nowrap; }
 @media (orientation: landscape) {
   .fingers #as { max-width: calc(100vw - 420px); }
@@ -74,7 +74,7 @@
 @media (max-aspect-ratio: 8/10) { .fingers #as { bottom: calc(max(34px, env(safe-area-inset-bottom) + 14px) + 196px); } }
 .telling #as { visibility: hidden; }
 /* Voice also has a .hush. The lesson has no button or fixed width. */
-#hud #prowl > .hush { display: block; width: max-content; height: auto; margin: 0; background: none; font-size: clamp(16px, 5vw, 22px); text-shadow: var(--ui-cutout); }
+#hud #prowl > .hush { display: block; width: max-content; height: auto; margin: 0; background: none; font-size: calc((clamp(16px, 5vw, 22px)) * var(--text-scale, 1)); text-shadow: var(--ui-cutout); }
 #hud #prowl > .hush::after { content: none; }
 @media (orientation: landscape) and (max-width: 700px) {
   #hud #prowl > .hush { max-width: 32vw; white-space: normal; text-align: center; text-wrap: balance; }
@@ -113,5 +113,5 @@
   .fingers .can { gap: 10px; }
   .fingers .can li { --c: 48px; }
   .fingers #card .can li { --c: 52px; }
-  .fingers .can li > b, .fingers #card .can li > b { font-size: 16px; }
+  .fingers .can li > b, .fingers #card .can li > b { font-size: calc((16px) * var(--text-scale, 1)); }
 }

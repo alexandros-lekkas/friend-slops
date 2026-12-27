@@ -12,7 +12,7 @@ import { Clay } from './clay';
 import { join } from './kit';
 import { Shape, look, type Particles } from './particles';
 import { IRON, PLANKS, SMOOTH } from './patterns';
-import { CORE, COLUMN, EMBERS, FIRE, FIZZ, FLASH, PALL, SMOKE, SPIT, WHIFF, WICK } from './powder';
+import { CORE, COLUMN, EMBERS, FIRE, FIZZ, PALL, SMOKE, SPIT, WHIFF, WICK } from './powder';
 import { PLAIN } from './surface';
 
 const { sin, cos, exp, max, min, random, atan2, hypot } = Math;
@@ -189,7 +189,7 @@ export class CannonScene {
     }
     for (const p of world.players) {
       if (p.pose !== Pose.fly) { this.trails.delete(p.id); continue; }
-      if (p !== own) dots.pin(SEAT, p.x, p.y + 0.6, p.z, 1 + 0.2 * sin(time * 31), 0.8);
+      if (p !== own) dots.pin(SEAT, p.x, p.y + 0.6, p.z, 1 + 0.1 * sin(time * 3), 0.8);
       this.sparks.push({ x: p.x, y: p.y + 0.4, z: p.z, power: 14, reach: 10 });
       let left = (this.trails.get(p.id) ?? 0) + dt * (PLAIN ? 9 : 22);
       for (; left > 1; left--) {
@@ -224,7 +224,6 @@ export class CannonScene {
     this.kick = 1;
     const [out, up] = [cos(TILT), sin(TILT)];
     const [dx, dz] = [sin(this.aim) * out, cos(this.aim) * out];
-    dots.spawn(FLASH, x, y, z, 0, 0, 0, PLAIN ? 0.45 : 0.9);
     const n = PLAIN ? 7 : 16;
     for (let i = 0; i < n; i++) {
       const v = rnd(5, 15);

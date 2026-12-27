@@ -3,13 +3,13 @@
 .pair { width: 100%; height: 54px; display: grid; grid-template-columns: 1fr 168px; align-items: center; gap: 12px; }
 .pair .left { display: flex; align-items: center; gap: 10px; min-width: 0; }
 #panel .pair .stakes { flex-wrap: nowrap; gap: 5px; } #panel .pair .chip { padding-inline: 10px; min-height: 40px; white-space: nowrap; }
-.pair .money { font: 900 22px/1 var(--head); white-space: nowrap; } .pair .money.win { color: var(--gold); } .pair .money.lose { color: #ff8a80; }
-#panel .pair .main { width: 100%; height: 54px; min-height: 0; padding: 6px; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 22px; }
+.pair .money { font: 900 calc(22px * var(--text-scale, 1))/1 var(--head); white-space: nowrap; } .pair .money.win { color: var(--gold); } .pair .money.lose { color: #ff8a80; }
+#panel .pair .main { width: 100%; height: 54px; min-height: 0; padding: 6px; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: calc((22px) * var(--text-scale, 1)); }
 #panel .pair .main:disabled { opacity: 0.6; }
 .pair .main b, .pair .clock { font-weight: 900; } .pair .main b:empty { display: none; }
-.pair .clock { font: 900 32px/1 var(--head); text-align: center; }
-.pair .pass-to { display: flex; align-items: center; gap: 5px; font-size: 14px; color: var(--dim); white-space: nowrap; } .pair .pass-to button { min-width: 44px; min-height: 44px; display: grid; place-content: center; border-radius: 10px; background: #3a1a22; }
-.said { position: absolute; top: 18px; left: 152px; right: 62px; display: flex; gap: 14px; justify-content: center; align-items: center; font: 800 15px/1.2 Nunito, sans-serif; white-space: nowrap; overflow: hidden; }
+.pair .clock { font: 900 calc(32px * var(--text-scale, 1))/1 var(--head); text-align: center; }
+.pair .pass-to { display: flex; align-items: center; gap: 5px; font-size: calc((14px) * var(--text-scale, 1)); color: var(--dim); white-space: nowrap; } .pair .pass-to button { min-width: 44px; min-height: 44px; display: grid; place-content: center; border-radius: 10px; background: #3a1a22; }
+.said { position: absolute; top: 18px; left: 152px; right: 62px; display: flex; gap: 14px; justify-content: center; align-items: center; font: 800 calc(15px * var(--text-scale, 1))/1.2 Nunito, sans-serif; white-space: nowrap; overflow: hidden; }
 .said .good { color: #6fe08f; } .said .bad { color: #ff8a80; }
 @media (max-width: 640px) {
   .pair { grid-template: 46px 54px / 1fr; height: 106px; gap: 6px; } .pair .left { justify-content: center; }
@@ -21,5 +21,5 @@
   .pair, #panel[data-kind=hilo] .pair { grid-template: 46px 48px / 1fr; height: 100px; gap: 6px; } .pair .left { justify-content: center; }
   #panel .pair .main { height: 48px; } .pair .pass-to span { display: none; }
   #panel .pair .chip { padding-inline: 6px; min-height: 36px; }
-  .said { left: 10px; right: 10px; top: auto; position: static; min-height: 18px; font-size: 13px; }
+  .said { left: 10px; right: 10px; top: auto; position: static; min-height: 18px; font-size: calc((13px) * var(--text-scale, 1)); }
 }

@@ -60,6 +60,7 @@ it('the button on the last picture opens the wheel, and what is chosen reaches t
 it('a gamepad chooses on the wheel, and the right button closes it without a word', async () => {
   const { said, end, box } = await wheel();
   const { padMenu } = await import('../src/padmenu');
+  at('pad-keys').hidden = at('patches').hidden = true;
   const pad = (down = -1) => ({ axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === down })) }) as unknown as Gamepad;
   end.click();
   padMenu(pad(), 0);
