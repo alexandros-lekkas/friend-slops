@@ -123,7 +123,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     camera({ eye, target, portrait }) {
       // From the stool, across the two cards to the dealer. The rows of chips stay clear of the buttons.
       const near = close() * closer(), aside = !portrait && innerHeight <= 520 ? 0.42 : 0; // Beside the buttons.
-      eye.set(HILO.x + aside + (eye.x - HILO.x) * (portrait ? 0 : 0.25), (portrait ? 2.02 : 1.9) + near * 0.1, Z + (portrait ? 2.2 : 1.56) - near * 0.2);
+      eye.set(HILO.x + aside + (eye.x - HILO.x) * (portrait ? 0 : 0.25), (portrait ? 2.5 : 1.9) + near * 0.1, Z + (portrait ? 1.86 : 1.56) - near * 0.2);
       target.set(HILO.x + aside, TOP - (portrait ? 0.08 : 0.03) + near * 0.17, Z);
       return { lens: (portrait ? 92 : 60) - near * 9, glance: 0.16 };
     },
