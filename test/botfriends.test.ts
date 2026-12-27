@@ -21,7 +21,7 @@ function friends() {
   const mind = new SurvivorBrain(bots, bot);
   mind.think();
   world.time += 7;
-  return { game, world, friend, bot, mind };
+  return { game, world, friend, bot, mind, bots };
 }
 
 it('pauses, answers a beckon and falls in beside the caller', () => {
@@ -77,5 +77,27 @@ it.each([false, true])('a traitor earns trust before robbing the boat (rescued s
   world.time += 26;
   mind.think();
   expect(mind.job?.do === 'rob').toBe(rescued);
+  game.physics.free();
+});
+
+it('only escorts a stolen battery as a heavy load after seeing it', () => {
+  const { game, world, bot, friend, mind, bots } = friends();
+  const battery = game.parts.find((i) => i.kind === 'battery')!;
+  const ping = { type: 'ping', why: 'boat', x: 0, z: 0 } as const;
+  friend.bot = true;
+  bot.aim = Math.PI;
+  battery.holder = IN_BOAT;
+  mind.hear(ping);
+  friend.carry = battery.id;
+  battery.holder = friend.id;
+  mind.hear(ping);
+  mind.job = { do: 'follow', who: friend.id, until: world.time + 30, side: 1, still: 0 };
+  mind.think();
+  expect(mind.mood).toBe('follow');
+  expect(bots.claimed(`with${friend.id}`, friend.id)).toBe(false);
+  bot.aim = 0;
+  world.time += 0.2;
+  mind.think();
+  expect(bots.claimed(`with${friend.id}`, friend.id)).toBe(true);
   game.physics.free();
 });

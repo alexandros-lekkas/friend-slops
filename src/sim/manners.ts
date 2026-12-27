@@ -35,7 +35,7 @@ export class Manners {
     let m = this.minds.get(p.id);
     if (!m) this.minds.set(p.id, (m = { act: 0, from: 0, until: 0, answer: 0, idea: now + 15 + this.rng() * 40, looked: 0, seen: new Map(), still: now }));
     // Anything that matters comes first.
-    const busy = panic || input.sprint || input.jump || input.act || input.use || input.tapUse || input.grab || input.feed || input.drop || p.carry >= 0 || p.grip >= 0 || p.hiding >= 0 || p.hold > 0 || p.status !== 'up' || p.limp > 0;
+    const busy = (panic && (input.mx !== 0 || input.mz !== 0)) || input.sprint || input.jump || input.act || input.use || input.tapUse || input.grab || input.feed || input.drop || p.carry >= 0 || p.grip >= 0 || p.hiding >= 0 || p.hold > 0 || p.status !== 'up' || p.limp > 0;
     if (Math.hypot(p.vx, p.vz) > 0.4 || busy) m.still = now;
     if (busy || gesture) m.act = 0;
     if (gesture && !busy) {
