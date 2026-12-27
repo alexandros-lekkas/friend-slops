@@ -8,7 +8,7 @@ At Mines, pick a tile directly or press Dig to stake first. The blue diamond sho
 
 ## One evening
 
-Each of the five nights lasts four minutes plus settlement. Everyone starts the night with the same new loan. At midnight the shark collects the loan plus 10%. Unpaid balances carry over. Nobody gets knocked out. The highest net worth wins, including ties. Solo players compete with the house regulars.
+Each of the five nights lasts four minutes plus settlement. Everyone starts the night with the same new loan. At midnight the shark collects the loan plus 10%. Unpaid balances carry over. Nobody gets knocked out. The highest net worth wins, including ties. Solo players compete with the house regulars. From night 4 a stranger walks in off the street whenever a person would have fewer than two others to play poker with. Strangers only play poker, bring their own money and are not in the ranking.
 
 | Night | Loan | Due at midnight |
 |---|---:|---:|

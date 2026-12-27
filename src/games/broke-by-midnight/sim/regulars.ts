@@ -3,8 +3,8 @@
  * Their money is in rivals.ts. A walk is one line in the world, and where they are on it follows from the clock.
  */
 import { barriers, BOXES, HALF_X, HALF_Z, PLACES, type Box, type Kind } from './room';
-import { DAY, GUESTS, LIMITS, PRACTICE, newcomer, type World } from './world';
-import { mayPlay, type Entry } from './evening';
+import { DAY, GUESTS, HOUSE, LIMITS, MOST, PRACTICE, loan, newcomer, type World } from './world';
+import { isOpen, mayPlay, type Entry } from './evening';
 import type { Game } from './game';
 
 export interface Regular extends Entry {
@@ -27,6 +27,8 @@ export interface Regular extends Entry {
   bets?: number;
   /** In a hurry they walk this fast. */
   pace?: number;
+  /** A high roller off the street: only here for poker, with their own money, no loan and no place in the ranking. */
+  street?: true;
 }
 
 /** With one player there are as many people in the room as with six. */
@@ -37,6 +39,11 @@ const HURRY = 4.1;
 export const TABLE = 4;
 /** House guests kept at poker while the evening runs, so a player who sits is not alone. */
 export const COMPANY = 3;
+/** With fewer guests than this who could play, a stranger comes in. */
+const ENOUGH = 2;
+const STREET = { x: 0, z: 14.2 }, EAGER = 5;
+/** What a stranger has on them. */
+export const roll = (day: number): number => loan(day) * 2;
 const DOOR = { x: 0, z: 10.1 };
 const WAITING = [[-3.1, 6.48], [5.47, 7.3], [11.6, 2.5], [-8.45, 10.1], [6.8, 8.84]];
 /** Spots to stand and look: at the tank, by the sofas, between the tables. */
@@ -178,12 +185,12 @@ const flush = (w: World, r: Regular) => r.cash >= LIMITS[Math.max(1, Math.min(w.
 /** Guests keep the poker table while the evening runs, come for a player who sits, leave a stool for every person, and never take the last one. */
 function poker(w: World): void {
   const ours = w.players.filter((p) => p.here && p.at === POKER).length, bets = w.phase === 'day' || w.phase === 'lobby';
-  const open = bets && w.regulars!.some((r) => mayPlay(w, r, PLACES[POKER]));
+  const open = bets && w.regulars!.some((r) => !r.street && mayPlay(w, r, PLACES[POKER]));
   // One comes even to a full table when my friends only watch.
   const alone = w.tables[POKER].poker?.in.length === 1 ? 1 : 0;
   const room = Math.max(0, PLACES[POKER].seats.length - players(w).length);
   const company = Math.max(2, ours ? Math.max(alone, TABLE - ours) : COMPANY);
-  const there = w.regulars!.filter((r) => r.at === POKER), wish = open ? Math.min(room, company) : 0;
+  const there = w.regulars!.filter((r) => r.at === POKER && !r.street), wish = open ? Math.min(room, company) : 0;
   let more = wish - there.filter((r) => flush(w, r)).length;
   // Whoever is too many or has nothing left finishes the hand and goes for a drink.
   for (const r of there) if (!plays(w, r) && (sits(w, POKER, r.seat) || more < 0 || !flush(w, r) || !open)) {
@@ -192,15 +199,48 @@ function poker(w: World): void {
     if (!drink(w, r)) stand(w, r);
   } else r.until = w.clock + 90;
   const { x, z } = PLACES[POKER], far = (r: Regular) => { const q = whereabouts(r, w.clock); return Math.hypot(q.x - x, q.z - z); };
-  for (const r of w.regulars!.filter((q) => mayPlay(w, q, PLACES[POKER]) && q.at !== POKER && w.clock >= q.down && flush(w, q)).sort((a, b) => far(a) - far(b))) {
+  for (const r of w.regulars!.filter((q) => !q.street && mayPlay(w, q, PLACES[POKER]) && q.at !== POKER && w.clock >= q.down && flush(w, q)).sort((a, b) => far(a) - far(b))) {
     if (more <= 0) break;
-    const seats = PLACES[POKER].seats.map((_, i) => i).filter((i) => !sits(w, POKER, i) && !w.regulars!.some((o) => o.at === POKER && o.seat === i));
-    // Fill the far arc first so even one player looks across at company.
-    const host = w.players.find((p) => p.here && p.at === POKER);
-    const across = (i: number) => Math.abs((i - (host?.seat ?? 0) + 8) % 8 - 4);
-    const seat = seats.sort((a, b) => across(a) - across(b))[0];
-    if (seats.length > 1 && walk(w, r, PLACES[POKER].seats[seat], POKER, seat, 90, HURRY)) { r.turns++; more--; }
+    // The first ones run: somebody may sit down as soon as the doors open.
+    if (join(w, r, there.length < ENOUGH ? EAGER : HURRY)) more--;
   }
+}
+/** To a free stool at the poker table, if one stays free. */
+function join(w: World, r: Regular, pace: number): boolean {
+  const seats = PLACES[POKER].seats.map((_, i) => i).filter((i) => !sits(w, POKER, i) && !w.regulars!.some((o) => o.at === POKER && o.seat === i));
+  // Fill the far arc first so even one player looks across at company.
+  const host = w.players.find((p) => p.here && p.at === POKER);
+  const across = (i: number) => Math.abs((i - (host?.seat ?? 0) + 8) % 8 - 4);
+  const seat = seats.sort((a, b) => across(a) - across(b))[0];
+  if (seats.length < 2 || !walk(w, r, PLACES[POKER].seats[seat], POKER, seat, 90, pace)) return false;
+  r.turns++;
+  return true;
+}
+
+/** From the night poker opens strangers come in off the street: one at a time, only as many as a person lacks to play with, and never into a full room. */
+function strangers(w: World): void {
+  const all = w.regulars!, here = players(w), on = w.phase === 'day' && isOpen(w, 'salon');
+  const able = all.filter((r) => !r.street && !r.out && flush(w, r)).length;
+  // Friends are company too, but once somebody asks for cards only those who play with them are.
+  const asked = here.filter((p) => p.at === POKER && w.tables[POKER].poker?.in.includes(p.id)).length;
+  const friends = Math.max(0, (asked || here.filter((p) => !p.out && p.cash > 0).length) - 1);
+  let need = on ? ENOUGH - able - friends : 0;
+  w.regulars = all.filter((r) => {
+    if (!r.street || plays(w, r)) { if (r.street) need--; return true; }
+    if (flush(w, r) && need > 0 && !(r.at === POKER && sits(w, POKER, r.seat))) {
+      need--;
+      if (r.at === POKER || w.clock < r.down || join(w, r, EAGER)) return true;
+    }
+    if (w.clock < r.down) return true;
+    // Out by the way they came, and gone.
+    if (r.way.at(-2) === STREET.x && r.way.at(-1) === STREET.z) return !whereabouts(r, w.clock).there;
+    return walk(w, r, STREET, -1, 0, 0, HURRY);
+  });
+  if (need <= 0 || here.length + w.regulars.length >= MOST || w.regulars.some((r) => r.street && r.at === POKER && !whereabouts(r, w.clock).there)) return;
+  const free = GUESTS.map((_, look) => look).filter((look) => !all.some((r) => r.look === look) && !here.some((p) => p.look === look)).slice(-4);
+  // Nothing falls out of their pockets, so knocking strangers over earns nobody a living.
+  const r: Regular = { look: free[Math.floor(w.clock) % free.length], street: true, way: [STREET.x, STREET.z], since: w.clock, at: -1, seat: 0, until: 0, down: 0, turns: 0, spilt: 1e9, cash: roll(w.day), owes: 0 };
+  if (join(w, r, EAGER)) w.regulars.push(r);
 }
 
 function drink(w: World, r: Regular): boolean {
@@ -240,21 +280,24 @@ export function regulars(g: Game): void {
   const w = g.world;
   const list = (w.regulars ??= []);
   const worn = new Set(players(w).map((p) => p.look));
-  const most = Math.max(0, Math.min(REGULARS, GUESTS.length - players(w).length));
+  const most = Math.max(0, Math.min(REGULARS, HOUSE - players(w).length));
   // A late arrival can take a guest’s look, but a live hand still needs its owner to act and collect.
   const playing = new Set(w.tables[POKER].poker?.hands.filter((h) => h.p < 0 && !h.out && h.won === undefined).map((h) => -1 - h.p));
-  let free = most - playing.size;
-  w.regulars = list.filter((r) => playing.has(r.look) || (!worn.has(r.look) && free-- > 0));
-  for (let look = GUESTS.length - 1; look >= 0 && w.regulars.length < most; look--) {
+  let free = most - list.filter((r) => !r.street && playing.has(r.look)).length;
+  const house = list.filter((r) => !r.street && (playing.has(r.look) || (!worn.has(r.look) && free-- > 0)));
+  let space = MOST - players(w).length - house.length;
+  w.regulars = [...house, ...list.filter((r) => r.street && (playing.has(r.look) || (!worn.has(r.look) && space-- > 0)))];
+  for (let look = HOUSE - 1, n = house.length; look >= 0 && n < most; look--) {
     if (worn.has(look) || w.regulars.some((r) => r.look === look)) continue;
-    const n = w.regulars.length;
     w.regulars.push({ look, way: [...WAITING[n]], since: w.clock, at: -1, seat: 0, until: w.clock + n * 2.5, down: 0, turns: 0, spilt: 0, ...newcomer(w) });
+    n++;
   }
   if (w.phase === 'lobby') for (const r of w.regulars) if (r.cash < PRACTICE / 4 && !plays(w, r)) r.cash = PRACTICE;
   poker(w);
+  strangers(w);
   if (!w.demo && w.phase === 'day' && w.day === 1 && w.until - w.clock < DAY - 5) demonstrate(g);
   for (const r of w.regulars) {
-    if (r.out) continue;
+    if (r.out || r.street) continue;
     if (r.at >= 0 && !mayPlay(w, r, PLACES[r.at])) stand(w, r);
     if (w.clock < r.down || r.at === POKER) continue;
     if (w.clock >= r.until || wanted(w, r)) decide(w, r);

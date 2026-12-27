@@ -10,7 +10,7 @@ import * as rules from '../games/rules';
 import type { Luck, TableRules } from '../games/types';
 import { payRound, type Due } from './settle';
 import { drop, tonight } from './tonight';
-import { bump, makeRoom, regulars, whereabouts } from './regulars';
+import { bump, makeRoom, regulars, roll, whereabouts } from './regulars';
 import { rivals } from './rivals';
 import { pickUp, spill, sweep } from './floor';
 import { collect, drag, prowl } from './shark';
@@ -396,7 +396,9 @@ export class Game {
     if (day === 1) delete w.demo;
     this.shoes = [];
     w.tables = PLACES.map(freshTable);
+    if (day === 1) w.regulars = w.regulars?.filter((r) => !r.street);
     for (const p of [...w.players, ...(w.regulars ?? [])]) {
+      if ('street' in p) { p.cash = roll(day); continue; }
       if (day === 1) {
         delete p.out;
         delete p.returned;
