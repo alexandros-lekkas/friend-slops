@@ -1,14 +1,10 @@
-import type { Drawing } from '../../render/drawing';
 import { PLAIN } from '../../render/quality';
 import { settings } from '../../settings';
-import type { Lobby } from '../../net/lobby';
-import type { GateGame } from '../gate';
+import { Round, type Library } from '../gate';
 import { Sound } from './audio';
-import { Match, invited } from '../party/match';
 import type { Session } from '../party/session';
 import { RULES } from './sim/game';
 import type { World, Act, Event } from './sim/world';
-type TableSession = Session<World, Act, Event>;
 import { Results } from './ui/results';
 import { Controls } from './party/input';
 import { idleInput } from '../party/types';
@@ -23,23 +19,10 @@ import { WORDMARK } from '../../plaza/wordmark';
 import style from './entrance.css?inline';
 import play from './ui/play.html?raw';
 
-interface Library {
-  drawing: Drawing;
-  room(): Lobby | undefined;
-  outside(): void;
-  finish(): void;
-  leave(): void;
-  invite(): void;
-  settings(): void;
-  tuning(): boolean;
-  mic(): void;
-  speaking(): boolean;
-  talking(): Set<number>;
-  test: boolean;
-}
-
 /** One table at the door. Scenery and controls belong to one visit. */
-export class Casino implements GateGame<TableSession> {
+export default (app: Library) => new Casino(app);
+
+class Casino extends Round<World, Act, Event> {
   readonly view: View;
   readonly controls: Controls;
   private hud: Hud;
@@ -49,10 +32,9 @@ export class Casino implements GateGame<TableSession> {
   private wasBusy = false;
   private board = '';
   private lastVoice?: boolean;
-  match?: Match<World, Act, Event>;
-  current?: TableSession;
 
-  constructor(private app: Library) {
+  constructor(app: Library) {
+    super(app, RULES);
     screen.innerHTML = `<style>${style}</style><div id="view"></div>
       <section id="door"><div id="title">${WORDMARK}</div>
         <button class="btn" id="back">Plaza</button><div id="front"></div>
@@ -149,28 +131,10 @@ export class Casino implements GateGame<TableSession> {
     this.view.dispose();
   }
   private act(a: Act): void { this.audio?.click(); this.current?.act(a); }
-  start(room: Lobby): void {
-    if (this.match || !room.hosting || room.who.length < 1) return;
+  protected stopped(): void { this.controls.unlock(); }
+  session(_next: Session<World, Act, Event>): void {
     this.wake();
-    void this.controls.lock();
-    this.match = this.make(room);
-    this.match.start();
-  }
-  private make(room: Lobby): Match<World, Act, Event> {
-    return new Match(room, RULES, (s) => this.session(s), () => {
-      this.current = this.match = undefined;
-      this.controls.unlock();
-      this.app.finish();
-    }, 'broke-by-midnight');
-  }
-  receive(room: Lobby, peer: string, message: unknown): void {
-    if (invited(message) && !room.hosting && !this.match) {
-      this.match = this.make(room);
-      this.match.join(message);
-    } else this.match?.receive(peer, message);
-  }
-  session(next: TableSession): void {
-    this.current = next;
+    if (this.app.room()?.hosting) void this.controls.lock();
     this.controls.forced = this.app.test && !this.controls.touch;
     this.controls.yaw = Math.PI;
     this.controls.pitch = 0;
@@ -179,7 +143,6 @@ export class Casino implements GateGame<TableSession> {
     this.walked = 0;
     if (this.controls.touch) void this.controls.lock();
   }
-  end(): void { this.match?.end(); }
 
   /** The free seat nearest me, roughly where I look. */
   private reach(): number {
@@ -260,7 +223,7 @@ export class Casino implements GateGame<TableSession> {
   frame(dt: number, now: number): void {
     hall.hidden = false;
     const s = this.current;
-    if (!s || s.world.phase === 'lobby') return this.lobby(dt, now / 1000);
+    if (!s || s.world.phase === 'lobby') return this.lobby(dt, now);
     if (!this.audio) this.wake();
     s.frame(1);
     const { world: w, me, poses } = s, controls = this.controls;
@@ -277,7 +240,7 @@ export class Casino implements GateGame<TableSession> {
       else if (!this.paused) { controls.yaw = poses[me].yaw; controls.pitch = 0; void controls.lock(); }
     }
     $('hud').hidden = this.intermission;
-    if (this.intermission) return this.lobby(dt, now / 1000);
+    if (this.intermission) return this.lobby(dt, now);
     this.results.hide();
     $('door').hidden = true;
     // Chrome can grant the lock a frame after Start or after leaving a table.

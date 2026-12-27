@@ -27,7 +27,9 @@ it('one can walk from the arrival to every gate', () => {
 });
 
 it('walks straight from arrival through either gate', () => {
-  expect(GATES.map((g) => g.game)).toEqual(['hungry-totem', 'broke-by-midnight']);
+  expect(GATES.slice(0, 2).map((g) => g.game)).toEqual(['hungry-totem', 'broke-by-midnight']);
+  expect(new Set(GATES.map((g) => g.game)).size).toBe(GATES.length);
+  for (const gate of GATES.slice(1)) expect(gate.load && gate.model).toBeTypeOf('function');
   for (const g of GATES) {
     const w = somebody(), [x, z] = padOf(g);
     const far = Math.hypot(x, z - ARRIVE);

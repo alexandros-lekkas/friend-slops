@@ -190,7 +190,7 @@ it('the musket of the last match is out of the hands when it ends, is left, and 
   expect(controls.armed).toBe(false);
 });
 
-vi.mock('../src/games/broke-by-midnight/entrance', () => ({ Casino: class {
+vi.mock('../src/games/broke-by-midnight/entrance', () => ({ default: () => new class {
   match?: object;
   receive() { this.match = {}; }
   end() { this.hide(); }
@@ -202,7 +202,7 @@ it('protects another game from automatic reloads until the room closes', async (
   await press('host'); await press('make');
   const room = now.rooms.at(-1);
   room.hosting = false;
-  room.on.gate('host', { t: 'come', round: 7, seat: 1 });
+  room.on.gate('host', { t: 'come', game: 'broke-by-midnight', round: 7, seat: 1 });
   await soon();
   const { busy } = await import('../src/net/newpage');
   expect([busy.now(), busy.soon()]).toEqual([true, true]);
@@ -218,9 +218,9 @@ it('cancels a download on end and gives up waiting for the first snapshot', asyn
   const room = now.rooms.at(-1);
   room.hosting = false;
   const { busy } = await import('../src/net/newpage');
-  const invite = (round: number) => room.on.gate('host', { t: 'come', round, seat: 1 });
+  const invite = (round: number) => room.on.gate('host', { t: 'come', game: 'broke-by-midnight', round, seat: 1 });
   invite(5);
-  room.on.gate('host', { t: 'end', round: 5 });
+  room.on.gate('host', { t: 'end', game: 'broke-by-midnight', round: 5 });
   await soon();
   expect(busy.now()).toBe(false);
   invite(5);

@@ -3,6 +3,8 @@
  * x goes right, z towards you as you arrive. The middle is 0, 0. No three.js, so tests can walk here too.
  */
 import { RUN, slide, stride, TICK, type Walker } from '../sim/stride';
+import { GATES, type Gate } from '../games/list';
+export { GATES, type Gate };
 export { WALK, RUN, type Walker } from '../sim/stride';
 
 export const RADIUS = 19;
@@ -11,13 +13,6 @@ export const FLOOR = 7.4;
 /** Where newcomers arrive, looking at the middle. */
 export const ARRIVE = 12.5;
 
-/** A gate always leads to a playable game. */
-export interface Gate { turn: number; color: string; game: 'hungry-totem' | 'broke-by-midnight' }
-/** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
-export const GATES: Gate[] = [
-  { turn: -0.55, color: '#e0762a', game: 'hungry-totem' },
-  { turn: 0.55, color: '#3f8fd0', game: 'broke-by-midnight' },
-];
 /** The spot this far from the middle on the way to a gate, and so far to the side of it. */
 export const along = (turn: number, far: number, aside = 0): [x: number, z: number] =>
   [Math.sin(turn) * far + Math.cos(turn) * aside, -Math.cos(turn) * far + Math.sin(turn) * aside];

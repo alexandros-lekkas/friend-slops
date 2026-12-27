@@ -7,7 +7,6 @@ import { watch } from '../render/watch';
 import { drape, swag } from '../render/finery';
 import { shape, solid, blade } from '../render/kit';
 import { IRON, LEAF, SMOOTH, WOOD_X, WORN } from '../render/patterns';
-import { RADIUS, along, type Gate } from './layout';
 
 const wood = 0x6a3620, deep = 0x391c17, gold = 0xe9a64a, bronze = 0x985326, ruby = 0xab1835, green = 0x115342;
 const lathe = (points: number[][], n = 16) => new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h)), n);
@@ -75,7 +74,7 @@ function aquarium() {
   return tank;
 }
 
-export function marquee(g: Gate): THREE.Group {
+export default function marquee(): THREE.Group {
   const root = new THREE.Group(), parts: THREE.BufferGeometry[] = [], bulbs: THREE.BufferGeometry[] = [];
   const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, turn = 0, light = 0) => {
     const pattern = color === bronze || color === gold ? IRON : color === ruby || color === 0x92132f ? WORN : color === wood || color === deep ? WOOD_X : color === green ? LEAF : SMOOTH;
@@ -261,8 +260,5 @@ export function marquee(g: Gate): THREE.Group {
   root.add(new THREE.Mesh(mergeGeometries(patches.map(([x, z, w, h]) =>
     new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2).translate(x, z < 0 ? 0.054 : 0.014, z))),
   new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dark), transparent: true, depthWrite: false })));
-  const [x, z] = along(g.turn, RADIUS - 3);
-  root.position.set(x, 0, z);
-  root.rotation.y = -g.turn;
   return root;
 }
