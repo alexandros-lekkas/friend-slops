@@ -3,7 +3,7 @@
 Party games for you and your friends, in the browser. Meet on a plaza, walk to a gate, play together.
 
 <!-- PICTURE 1: docs/media/plaza.webp, 1600x800, takes the place of the one below. -->
-![Friends in bright hoodies on a sunny plaza with flags](public/art/share.jpg)
+![Ten friends and Slop, a stitched star in a party hat, in a forest clearing between two game gates](public/art/share.jpg)
 
 <!-- PLAY LINK, once it is live: **[Play now](https://friend-slops.aflekkas.com)** -->
 **Play:** soon at `friend-slops.aflekkas.com`. Until then, [run it yourself](#run-it).

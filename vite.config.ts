@@ -15,7 +15,7 @@ const rootIcon: Plugin = {
   apply: 'build',
   closeBundle() {
     cpSync('favicon.svg', `${out}/favicon.svg`);
-    cpSync('public/art/share.jpg', `${out}/art/share-v1.jpg`);
+    cpSync('public/art/share.jpg', `${out}/art/share-v2.jpg`);
   },
 };
 

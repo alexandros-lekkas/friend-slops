@@ -113,7 +113,7 @@ async function check() {
   } else if (values.baseline) {
     // Exact pre-cutover main has no transfer page and still links to the original home.
     assert(page.includes('property="og:url" content="https://hungry-totem.aflekkas.com/"'));
-    await file('/art/share-v1.jpg');
+    await file('/art/share-v2.jpg');
   } else {
     const image = /property="og:image" content="https:\/\/friend-slops\.aflekkas\.com(\/art\/share(?:-v\d+)?\.jpg)"/.exec(page);
     assert(image && page.includes('property="og:url" content="https://friend-slops.aflekkas.com/"'), 'Wrong link preview');
