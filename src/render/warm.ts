@@ -4,6 +4,7 @@
  * also those of the shadows, which three.js itself leaves until they are needed. Then shapes and pictures, a few per step.
  */
 import * as THREE from 'three';
+import { visible } from './visible';
 
 type Drawn = THREE.Mesh | THREE.Points | THREE.Line | THREE.Sprite;
 type Program = { isReady(): boolean; getUniforms(): unknown };
@@ -173,7 +174,9 @@ export async function ahead(renderer: THREE.WebGLRenderer, scene: THREE.Scene, c
 
 /** `target`: where the scene is drawn in the end, or nothing for the canvas. `alive`: false once nobody needs this any more. `told` hears how much is done.
  * `brisk`: somebody waits for it while they look at something else. So many milliseconds of work for each picture, instead of one thing. */
-export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target?: THREE.WebGLRenderTarget, alive: () => boolean = () => true, told: (share: number) => void = () => undefined, brisk?: () => number): Promise<void> {
+export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target?: THREE.WebGLRenderTarget, alive: () => boolean = () => true, told: (share: number) => void = () => undefined, brisk?: () => number, signal?: AbortSignal): Promise<void> {
+  if (signal) await visible(signal);
+  if (!alive()) return;
   if (OFF) {
     renderer.setRenderTarget(target ?? null);
     const ready = renderer.compileAsync(scene, camera);
@@ -193,6 +196,7 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const gl = renderer.getContext() as WebGL2RenderingContext;
   let from = performance.now();
   const pause = async () => {
+    if (signal && document.hidden) await visible(signal);
     if (brisk && performance.now() - from < brisk()) return;
     if (onShow() && !document.hidden) {
       if (brisk) {
@@ -234,6 +238,8 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const programs = () => renderer.info.programs as unknown as Program[];
   const readyFrom = performance.now();
   while (!programs().every((p) => p.isReady()) && performance.now() - readyFrom < PATIENCE) {
+    if (signal && document.hidden) await visible(signal);
+    if (!alive()) return;
     await new Promise((done) => setTimeout(done, 10));
     if (!alive()) return;
   }
@@ -241,6 +247,8 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   // What each of them takes: three.js would ask in the picture that first shows it, while the card is still busy with the rest.
   await settled(gl, alive);
   for (const p of [...programs()]) {
+    if (signal && document.hidden) await visible(signal);
+    if (!alive()) return;
     if (p.isReady()) p.getUniforms();
     if (performance.now() - from < SPEND) continue;
     await breathe();
@@ -286,6 +294,8 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   let many = onShow() ? 1 : 2;
   let quarter = 0;
   for (let at = 0; at < line.length && alive(); ) {
+    if (signal && document.hidden) await visible(signal);
+    if (!alive()) break;
     const began = performance.now();
     // A new shader costs the card most at its first use: one for each picture, while somebody looks.
     if (onShow() && at < first.length) many = 1;

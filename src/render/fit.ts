@@ -84,7 +84,7 @@ export class Fit {
   }
 
   release(scene: LitScene): void {
-    if (scene !== this.active) return;
+    if (scene !== this.active) return scene.unload();
     scene.leave();
     this.active = undefined;
   }

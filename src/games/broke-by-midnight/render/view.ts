@@ -13,6 +13,7 @@ import { ground, PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
 import { lastTurn, turn, warm } from '../../../render/warm';
+import { visible } from '../../../render/visible';
 import { fadeTo, inWay } from '../../../render/makeway';
 import { clearAisle, freeAisle } from './aisle';
 import { HIDEABLE } from './part';
@@ -147,6 +148,8 @@ export class View {
     // Where a picture takes long, as long again for this, or it would never be done.
     const brisk = () => Math.max(waited() ? HURRY : BRISK, Math.min(lastTurn, MOST));
     const alive = () => !this.gone && !this.shown, { drawing, scene, camera } = this;
+    await visible(this.visit.signal);
+    if (!alive()) return;
     // A machine that draws so slowly is done sooner in one go.
     if (!document.hidden) {
       const first = await pace(this.visit.signal);
@@ -159,21 +162,27 @@ export class View {
     while (!this.raising.next().done) {
       if (performance.now() - from < brisk()) continue;
       await turn();
+      await visible(this.visit.signal);
       if (!alive()) return;
       from = performance.now();
     }
     this.frame(0.016, undefined, new Set(), 0, 0, cast(), false);
     await turn();
+    await visible(this.visit.signal);
     // Without clothes and faces their shaders would be made in the first picture.
     const late = performance.now() + 3500;
-    while (alive() && !this.wardrobe.ready && performance.now() < late) await turn();
+    while (alive() && !this.wardrobe.ready && performance.now() < late) {
+      await turn();
+      await visible(this.visit.signal);
+    }
     if (!alive()) return;
     this.frame(0.016, undefined, new Set(), 0, 0, cast(), false);
     await turn();
+    await visible(this.visit.signal);
     if (!alive()) return;
     drawing.fit.prepare(scene);
     await turn();
-    if (alive()) await warm(drawing.renderer, scene, camera, drawing.post?.scene, alive, undefined, brisk);
+    if (alive()) await warm(drawing.renderer, scene, camera, drawing.post?.scene, alive, undefined, brisk, this.visit.signal);
   }
 
   dispose(): void {
