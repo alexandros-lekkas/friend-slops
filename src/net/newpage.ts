@@ -2,9 +2,8 @@
 
 /** Friends on different versions would build different islands. The name of the built file changes with every version. */
 // The bundler may put this module in a shared chunk. Only the entry script identifies the whole game.
-export const BUILD = import.meta.env.PROD
-  ? document.querySelector<HTMLScriptElement>('script[type="module"][src^="/assets/index-"]')!.src.split('/').pop()!
-  : 'dev';
+const entry = /\/assets\/(index-[\w-]+\.js)/;
+export const BUILD = import.meta.env.PROD ? Array.from(document.scripts, (s) => entry.exec(s.src)?.[1]).find(Boolean)! : 'dev';
 
 const TRIED = 'renewed';
 const tried = (): string[] => {
@@ -15,7 +14,7 @@ const tried = (): string[] => {
 export async function otherPage(mine = BUILD): Promise<string | undefined> {
   try {
     const page = await (await fetch('/', { cache: 'no-store' })).text();
-    const script = /\/assets\/(index-[\w-]+\.js)/.exec(page)?.[1];
+    const script = entry.exec(page)?.[1];
     if (!script || script === mine || tried().includes(script)) return undefined;
     // Right after a release the page can be there before its script.
     return (await fetch(`/assets/${script}`, { cache: 'reload' })).ok ? script : undefined;
