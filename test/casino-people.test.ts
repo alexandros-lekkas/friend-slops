@@ -9,6 +9,7 @@ const { PEOPLE, filesOf, wearing } = await import('../src/render/cast');
 const { FINGERS, HAIR, HAND, SKIRT } = await import('../src/games/broke-by-midnight/people/bones');
 const { Human, LOOKS, GUESTS, DEALER, DEALER2, BARMAN, PAWN, BOSS } = await import('../src/games/broke-by-midnight/render/people');
 const { at, started, goTo } = await import('../src/games/broke-by-midnight/test/helpers');
+const { TURN } = await import('../src/games/broke-by-midnight/games/poker/rules');
 const { stance, deeds, pokerPose } = await import('../src/games/broke-by-midnight/render/stances');
 
 const staff = [DEALER, DEALER2, BARMAN, PAWN, BOSS];
@@ -124,7 +125,13 @@ describe('the casino cast', () => {
     expect(pokerPose(w, s, guest.p)?.move?.act).toBe('fold');
     guest.out = false;
     k.showing = true;
-    expect(pokerPose(w, s, guest.p)?.move?.act).toBe('show');
+    k.since = w.clock;
+    k.hands = [hero, { ...guest, p: -7, out: true }, guest];
+    expect(pokerPose(w, s, hero.p)?.move).toEqual({ act: 'show', at: k.since });
+    expect(pokerPose(w, s, guest.p)?.hold).toBe('cards');
+    expect(pokerPose(w, s, guest.p)?.move).toBeUndefined();
+    w.clock += TURN;
+    expect(pokerPose(w, s, guest.p)?.move).toEqual({ act: 'show', at: w.clock });
     k.round = 5;
     guest.won = guest.all + 1;
     expect(pokerPose(w, s, guest.p)?.move?.act).toBe('rake');
