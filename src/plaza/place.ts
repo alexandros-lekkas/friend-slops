@@ -8,6 +8,7 @@ import { breathe } from '../render/warm';
 import { daylight } from './day';
 import { woods } from './oak';
 import { grove, island } from './garden';
+import { gateLife } from './life';
 import { lintel, temple } from './gates';
 import { horizon } from './horizon';
 import { camp, crossings, falls, lagoon, spray } from './lagoon';
@@ -72,19 +73,26 @@ export async function build(prepare: (group: THREE.Group) => void) {
     root.add(await make());
     await breathe();
   }
-  const trail: { x: number; z: number; plant(): Promise<THREE.Object3D>; model?: THREE.Object3D; retry: number }[] = [];
-  for (const gate of GATES) if (gate.model) {
+  const trail: { x: number; z: number; plant(): Promise<THREE.Object3D>; door: ReturnType<typeof gateLife>; model?: THREE.Object3D; retry: number }[] = [];
+  const doors: ReturnType<typeof gateLife>[] = [];
+  for (const gate of GATES) {
     const [x, z] = gatePoint(gate, RADIUS - 1.94);
+    const door = gateLife(gate);
+    door.root.position.set(x, ground(x, z), z);
+    door.root.rotation.y = -gate.turn;
+    doors.push(door);
+    root.add(door.root);
     const load = gate.model;
+    if (!load) continue;
     async function plant() {
-      const model = (await load()).default();
-      model.position.set(x, ground(x, z), z);
-      model.rotation.y = -gate.turn;
-      root.add(model);
+      const model = (await load!()).default();
+      door.swing = model.openGate?.bind(model);
+      door.root.add(model);
       return model;
     }
     if (gate.clearing) {
-      trail.push({ x, z, plant, retry: 0 });
+      door.root.visible = false;
+      trail.push({ x, z, plant, door, retry: 0 });
     } else {
       await plant();
       await breathe();
@@ -121,7 +129,7 @@ export async function build(prepare: (group: THREE.Group) => void) {
   const scenery: THREE.Object3D[] = [];
   root.traverse(o => { if (o.castShadow) scenery.push(o); });
   const eye = new THREE.Vector3();
-  return { root, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number, title: boolean) {
+  return { root, doors, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number, title: boolean) {
     for (const o of scenery) o.castShadow = party < 4;
     root.worldToLocal(eye.copy(camera.position));
     if (laneEnd) {
@@ -132,12 +140,11 @@ export async function build(prepare: (group: THREE.Group) => void) {
     }
     for (const gate of trail) {
       const near = !title && (gate.x - eye.x) ** 2 + (gate.z - eye.z) ** 2 < 34 ** 2;
-      if (gate.model) gate.model.visible = near;
-      else if (near && performance.now() >= gate.retry) {
+      gate.door.root.visible = near && !!gate.model;
+      if (!gate.model && near && performance.now() >= gate.retry) {
         gate.retry = Infinity;
         void gate.plant().then(model => {
           gate.model = model;
-          model.visible = false;
           model.traverse(o => { if (o.castShadow) scenery.push(o); });
         }).catch(() => { gate.retry = performance.now() + 5000; });
       }

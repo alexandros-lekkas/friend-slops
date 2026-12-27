@@ -74,7 +74,9 @@ For reactions, save the event's simulation time in your game state and use `reac
 
 ### gate.ts: what stands on the plaza
 
-Feet at the origin, front towards +z, about 7 wide, with the middle free for a door. Whatever belongs around it, such as walls, plants or lamps, goes in here too. Keep it small, as everybody on the plaza downloads it. The parts are `box`, `tube` and the others in `src/render/kit.ts`, the surfaces are in `src/render/patterns.ts`.
+Feet at the origin, front towards +z, about 7 wide, with the middle free for a door. Whatever belongs around it, such as walls, plants or lamps, goes in here too. The plaza hangs a pair of curtains in the gate's colour and adds light, drifting sparks and voices. A model with moving doors can return `Object.assign(root, { openGate(amount: number) { … } })` to move those instead of the curtains. Zero is resting, one is open, and a friend inside keeps it partway open. In the gate registration, optional `life: 'cards'` gives it the casino's lamps, cards and band, or `life: 'embers'` the shrine's fire and breathing.
+
+Keep it small, as everybody on the plaza downloads it. The parts are `box`, `tube` and the others in `src/render/kit.ts`, the surfaces are in `src/render/patterns.ts`.
 
 ```ts
 import { box, shape, surface, solid, tube } from '../../render/kit';

@@ -157,6 +157,11 @@ export const FAIR: Record<string, Recipe> = {
   'plaza-temple': { lufs: -32, loop: true, dull: true, narrow: true, make: temple },
   'plaza-midnight': { lufs: -30, loop: true, dull: true, narrow: true, make: midnight },
   'plaza-chips': { lufs: -33, loop: true, dull: true, make: chips },
+  'plaza-guests': { lufs: -34, loop: true, dull: true, make: (rng) => {
+    const x = blank(6);
+    for (const at of [0.12, 1.73, 3.65]) mix(x, laughter(rng), at, between(rng, 0.35, 0.9));
+    return room(x, 0.38, 0.42);
+  } },
   'plaza-laugh': { lufs: -35, takes: 2, make: laughter },
   'plaza-hammer': { lufs: -32, loop: true, dull: true, make: (rng) => {
     const x = blank(5);

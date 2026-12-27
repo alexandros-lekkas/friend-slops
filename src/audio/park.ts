@@ -9,7 +9,7 @@ interface Walker {
 }
 interface Feet { steps: number; grounded: boolean; last: number; seen: number }
 const layers = {
-  falls: ['falls'], treehouse: [], totem: ['fire', 'plaza-temple'], midnight: ['plaza-midnight', 'plaza-chips'], hammer: ['plaza-hammer'],
+  falls: ['falls'], treehouse: [], guests: ['plaza-guests'], totem: ['fire', 'plaza-temple'], midnight: ['plaza-midnight', 'plaza-chips'], hammer: ['plaza-hammer'],
 };
 const side = (dx: number, dz: number, yaw: number) =>
   0.68 * (dz * Math.sin(yaw) - dx * Math.cos(yaw)) / Math.max(3, Math.hypot(dx, dz));

@@ -489,7 +489,7 @@ export class Plaza {
     SEEN.value.set(X + me.x, Z + me.z);
   }
 
-  private light(time: number): void {
+  private light(time: number, dt = 0): void {
     const { place, built } = this;
     if (!built) return;
     const me = this.bodies[this.me] ?? { x: 0, z: 9 };
@@ -510,11 +510,13 @@ export class Plaza {
     // The stone looks at whoever is nearest. In the first moment of the title it already does, as in its picture.
     const first = this.title && !time;
     const near = this.bodies.filter((b) => !b.room).reduce<Body | undefined>((a, b) => (!a || hypot(b.x - px, b.z - pz) < hypot(a.x - px, a.z - pz) ? b : a), undefined);
-    const gap = near ? hypot(near.x - px, near.z - pz) : 99;
+    const motion = swaying();
+    for (const [i, door] of built.doors.entries()) door.update(this.bodies, i + 1, time, dt, motion);
+    const open = built.doors[0].open;
     const [gx, gz] = along(hungry.turn, RADIUS + 2.6);
     const yaw = near ? atan2(sin(atan2(near.x - gx, near.z - gz) + hungry.turn), cos(atan2(near.x - gx, near.z - gz) + hungry.turn)) : 0;
     this.gaze += (max(-0.9, min(0.9, yaw * 1.6)) - this.gaze) * (first ? 1 : 0.04);
-    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.24, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, first ? 20 : 1 / 60, time);
+    built.totem.update({ belly: 30 - 16 * open, talk: 0, keen: 0.24, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: 1.08 + 0.76 * open }, first ? 20 : dt, time);
   }
   private gaze = 0;
   private posed?: Actor;
@@ -547,7 +549,7 @@ export class Plaza {
     this.slop.place(camera, innerWidth, pictureHeight());
     this.menu();
     this.hover(step, time);
-    this.light(time);
+    this.light(time, step);
     this.shadeUnder();
     this.view.draw(scene, camera, time, { glows: this.glare });
   }
