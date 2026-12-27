@@ -18,7 +18,7 @@
 #emotes button:focus-visible > span { filter: brightness(1.15); box-shadow: 0 0 0 3px #ffcf7a; }
 /* The way to it while everybody waits. */
 .btn.wave { position: relative; }
-.btn.wave > b { position: absolute; left: 50%; bottom: calc(100% + 4px); font: 400 24px / 1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); opacity: 0; translate: -50% 6px; transition: opacity 0.15s, translate 0.15s; pointer-events: none; }
+.btn.wave > b { position: absolute; left: 50%; bottom: calc(100% + 4px); font: 400 calc(24px * var(--text-scale, 1)) / 1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); opacity: 0; translate: -50% 6px; transition: opacity 0.15s, translate 0.15s; pointer-events: none; }
 .btn.wave.hold > b { opacity: 1; translate: -50%; }
 .btn.wave > span { position: absolute; inset: 14% 15% 18%; border-radius: 50%; background: var(--sheet) 0 0 / calc(var(--of, 8) * 100%) 100% no-repeat; }
 #end .wave > span { position: static; width: 1.3em; height: 1.3em; flex: none; }

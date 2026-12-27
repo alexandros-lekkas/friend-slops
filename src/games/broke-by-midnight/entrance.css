@@ -2,7 +2,7 @@
 @import "./ui/panels.css";
 @import './ui/parts.css';
 
-:host { position: fixed; inset: 0; z-index: 4; --head: Nunito, sans-serif; --brass: #f1bc57; font: 800 17px Nunito, sans-serif; color: #fff3d4; user-select: none; touch-action: none; }
+:host { position: fixed; inset: 0; z-index: 4; --head: Nunito, sans-serif; --brass: #f1bc57; font: 800 calc(17px * var(--text-scale, 1)) Nunito, sans-serif; color: #fff3d4; user-select: none; touch-action: none; }
 [hidden] { display: none !important; }
 button { border: none; cursor: pointer; }
 #view, #door { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -15,8 +15,8 @@ button { border: none; cursor: pointer; }
 #pause { position: absolute; inset: 0; display: grid; place-items: center; background: #15080cc4; }
 #actions { display: grid; justify-items: center; gap: 18px; }
 #actions .btn { --h: clamp(44px, 10vh, 70px); }
-#front strong { font-size: clamp(18px, 3.1vh, 28px); text-shadow: 0 2px 4px #000; }
-@media(max-height: 520px) { #front { bottom: 4%; gap: 5px; } #front .btn { --h: 44px; } #front strong { font-size: 15px; } }
+#front strong { font-size: calc((clamp(18px, 3.1vh, 28px)) * var(--text-scale, 1)); text-shadow: 0 2px 4px #000; }
+@media(max-height: 520px) { #front { bottom: 4%; gap: 5px; } #front .btn { --h: 44px; } #front strong { font-size: calc((15px) * var(--text-scale, 1)); } }
 
 #stick:not(.on) { display: none; }
 #stick { width: 120px; height: 120px; margin: -60px; --x: 0px; --y: 0px; }

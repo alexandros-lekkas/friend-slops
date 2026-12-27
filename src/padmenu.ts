@@ -1,6 +1,7 @@
 import { PadRepeat, padPulse } from './gamepad';
 import { closePadKeys, openPadKeys, padTyping } from './padkeys';
 import './pad.css';
+import { reducedMotion } from './settings';
 /** A gamepad on the menus: the cross or the stick goes from one thing to the next, the bottom button presses it, the right one goes back. */
 /** One step along a slider, for keys and gamepads. */
 export function nudge(input: HTMLInputElement, way: number): void {
@@ -63,7 +64,7 @@ export function padMenu(pad: Gamepad | undefined, now: number, walking?: Set<str
   const [x, y] = WAYS[way] ?? [0, 0];
   // A long sheet is turned, not walked over.
   const roll = document.querySelector('#tidings:not([hidden]) .roll');
-  if (roll && y) return roll.scrollBy({ top: y * 90, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  if (roll && y) return roll.scrollBy({ top: y * 90, behavior: reducedMotion() ? 'instant' : 'smooth' });
   if (!at) return (all.find((b) => b.matches('.main')) ?? all[0])?.focus({ focusVisible: true } as FocusOptions);
   if (x && at.matches('input[type=range], .range')) {
     nudge(at as HTMLInputElement, x);

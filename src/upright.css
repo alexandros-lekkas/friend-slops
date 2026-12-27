@@ -23,13 +23,13 @@
 
   /* Words: between the left edge and that column. */
   .fingers #hud #top { left: var(--edge); right: calc(var(--right) + 58px); top: calc(var(--top) + var(--words)); width: auto; max-width: none; transform: none; }
-  .fingers #hud #tip p { font-size: 15px; }
+  .fingers #hud #tip p { font-size: calc((15px) * var(--text-scale, 1)); }
   .fingers #hud[data-state=down] #top { top: calc(var(--top) + 100px); }
   .fingers #hud[data-night] #top { top: calc(var(--top) + 102px); }
   .fingers #hud:has(#bargain .offer:not([hidden])) #top { top: var(--top); }
   /* What the traitor owes: its own row under the hearts, flat, for the totem speaks below it and may not reach the dot. */
   .fingers #hud { --debt: 144px; }
-  .fingers #hud #bargain .owes { left: var(--edge); right: auto; top: calc(var(--top) + var(--debt)); padding: 2px 13px 3px; font-size: 17px; }
+  .fingers #hud #bargain .owes { left: var(--edge); right: auto; top: calc(var(--top) + var(--debt)); padding: 2px 13px 3px; font-size: calc((17px) * var(--text-scale, 1)); }
   .fingers #hud #bargain .owes i { width: 27px; height: 27px; }
   .fingers #hud #bargain .owes i.out { width: 42px; }
   .fingers #hud #bargain .owes i.out > :first-child { width: 22px; height: 22px; bottom: 0; }
@@ -53,7 +53,7 @@
   .fingers #hud #thumbs:has(.lamp[hidden]) .say { top: calc(var(--top) + 142px); }
   .fingers #hud { --debt: 119px; }
   .fingers #tip > i { width: 44px; height: 44px; }
-  .fingers #hud #tip p { font-size: 14px; padding: 7px 16px 10px 20px; }
+  .fingers #hud #tip p { font-size: calc((14px) * var(--text-scale, 1)); padding: 7px 16px 10px 20px; }
 }
 /* The finger that shows the map (manual.css): its word beside it, for pause is below. */
 @media (orientation: portrait) and (max-width: 500px) { .fingers #hud #thumbs .how.map > b { left: auto; right: calc(100% + 36px); top: 18px; translate: none; } }

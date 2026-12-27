@@ -19,7 +19,7 @@
 #mic .tape b { width: 7px; height: 7px; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; }
 #askclips { position: fixed; z-index: 5; top: calc(max(18px, env(safe-area-inset-top)) + clamp(124px, 19vmin, 168px) + 8px); right: calc(max(20px, env(safe-area-inset-right)) + 62px); width: min(330px, calc(100vw - 110px)); box-sizing: border-box; padding: 14px 16px; border-radius: 16px; background: var(--ui-paper); color: var(--ui-ink, #3f2016); box-shadow: 0 4px 0 var(--ui-edge); display: flex; flex-wrap: wrap; gap: 12px; }
 #askclips[hidden] { display: none; }
-#askclips p { flex: 1 0 100%; margin: 0; font: 600 18px/1.3 Cabin, sans-serif; text-align: center; }
+#askclips p { flex: 1 0 100%; margin: 0; font: 600 calc(18px * var(--text-scale, 1))/1.3 Cabin, sans-serif; text-align: center; }
 #askclips .btn { flex: 1 1 0; width: auto; min-width: 0; }
 .fingers #askclips { top: calc(max(8px, env(safe-area-inset-top)) + 108px); }
 @media (orientation: portrait) { .fingers #askclips { top: max(8px, env(safe-area-inset-top)); right: auto; left: 12px; width: calc(100vw - 100px); padding: 10px 12px; gap: 8px; } .fingers #askclips .btn { zoom: 0.8; } }
@@ -37,7 +37,7 @@ body:is(.reeling, .showing) #mic:is(.off, .deaf, .waits, .asks):not([data-there=
 .voice.calls .ui-icon { animation: mic-asks 0.7s ease-in-out infinite alternate; }
 @keyframes mic-asks { from { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { #mic.asks, .voice .ui-icon.ui-icon { animation: none; } }
-#mic kbd { position: absolute; right: -6px; bottom: -6px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; background: var(--ui-paper); color: var(--ui-ink, #3f2016); font: 700 14px/22px Cabin, sans-serif; text-align: center; }
+#mic kbd { position: absolute; right: -6px; bottom: -6px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; background: var(--ui-paper); color: var(--ui-ink, #3f2016); font: 700 calc(14px * var(--text-scale, 1))/22px Cabin, sans-serif; text-align: center; }
 .fingers #mic kbd { display: none; }
 
 /* On a name: this friend can be heard. Pressing it silences them for you alone. The screens have the last word on looks. */
@@ -46,10 +46,10 @@ body:is(.reeling, .showing) #mic:is(.off, .deaf, .waits, .asks):not([data-there=
 :where(.hush.off) { background: var(--ui-blood, #dc5444); --cross: #fff; }
 #voices { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; max-width: 354px; }
 @media (orientation: landscape) { #voices { position: absolute; left: calc(100% + 24px); top: 50%; translate: 0 -50%; justify-content: flex-start; width: min(354px, 100vw - var(--w) - 130px); } }
-@media (orientation: portrait) { .fingers #voices { align-self: center; max-width: none; width: min(354px, 100vw - 28px); } .fingers #voices li { width: 78px; font-size: 13px; } }
+@media (orientation: portrait) { .fingers #voices { align-self: center; max-width: none; width: min(354px, 100vw - 28px); } .fingers #voices li { width: 78px; font-size: calc((13px) * var(--text-scale, 1)); } }
 #voices button { position: relative; width: 52px; height: 52px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: #0c1822; box-shadow: 0 0 0 3px var(--ui-edge); cursor: pointer; }
 #voices img { width: 100%; height: 100%; border-radius: 50%; display: block; }
-#voices li { position: relative; align-content: start; width: 84px; font-size: 14px; display: grid; justify-items: center; }
+#voices li { position: relative; align-content: start; width: 84px; font-size: calc((14px) * var(--text-scale, 1)); display: grid; justify-items: center; }
 #voices b { font: 600 1em/1.3 Cabin, sans-serif; margin-top: 4px; max-width: 100%; text-align: center; line-height: 1.1; overflow-wrap: anywhere; }
 #voices .hush { position: absolute; right: 12px; top: 30px; width: 26px; height: 26px; margin: 0; --icon: 18px; pointer-events: none; }
 #voices .off img { opacity: 0.35; }
@@ -67,3 +67,5 @@ body:is(.reeling, .showing) #mic:is(.off, .deaf, .waits, .asks):not([data-there=
 #mic > u { display: none; position: absolute; left: -10px; top: -10px; width: 28px; height: 28px; filter: drop-shadow(0 1px 2px #000a); }
 #mic.heard > u { display: block; }
 #mic > u > * { display: block; width: 100%; height: 100%; }
+
+#speaking > i > span { position: absolute; top: 100%; left: 50%; translate: -50% 3px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; padding: 3px 6px; border-radius: 4px; background: #17110f; color: #fff4dc; font: 600 calc(16px * var(--text-scale, 1))/1.2 Cabin, sans-serif; font-style: normal; white-space: nowrap; }

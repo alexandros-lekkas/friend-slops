@@ -1,3 +1,4 @@
+import { reducedMotion } from './settings';
 /** Everything drawn on top of the 3D view. Pictures first, words only where a picture cannot say it. */
 import { offFace, offWords, up } from './render/place';
 import './hud.css';
@@ -126,7 +127,7 @@ export class Hud {
   private spat?: Vec2 & { y: number; since: number; until: number };
   private cache = new Map<string, string>();
   private touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
-  private calm = matchMedia('(prefers-reduced-motion: reduce)');
+
   private learned = new Set<string>();
   private open = false;
   private tipUntil = 0;
@@ -529,7 +530,7 @@ export class Hud {
     if (this.island && !painting && this.frame % 2) {
       const pins = [...this.parts.fell.keys()];
       if (big && this.sought && !this.parts.fell.has(this.sought.id)) pins.push(this.sought.id);
-      drawMap($(big ? 'atlas' : 'map'), this.island, world, p, time, big, this.pings, this.told, this.calm.matches, pins, this.taken.secret, this.found.signs(), this.mapYaw);
+      drawMap($(big ? 'atlas' : 'map'), this.island, world, p, time, big, this.pings, this.told, reducedMotion(), pins, this.taken.secret, this.found.signs(), this.mapYaw);
     }
   }
 
@@ -585,7 +586,7 @@ export class Hud {
     this.beat += dt * (1 + this.near * 1.2);
     // Two thumps and a rest, like a heart.
     const t = this.beat % 1;
-    const thump = this.calm.matches ? 0.5 : Math.max(Math.exp(-(((t - 0.1) / 0.07) ** 2)), 0.7 * Math.exp(-(((t - 0.36) / 0.08) ** 2)));
+    const thump = reducedMotion() ? 0.5 : Math.max(Math.exp(-(((t - 0.1) / 0.07) ** 2)), 0.7 * Math.exp(-(((t - 0.36) / 0.08) ** 2)));
     fade($('hunted'), this.near < 0.02 ? 0 : this.near * (0.55 + 0.45 * thump));
   }
 

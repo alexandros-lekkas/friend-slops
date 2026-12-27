@@ -25,3 +25,11 @@ npm run game -- check ribbon-race
 The check builds and tests the game, reports file and frame costs, plays a round on desktop and phone, and saves one sheet showing the gate, lobby, play and results outside the public repo. Review the sheet yourself. Add assertions for any private fields in your game: the generated test cannot know which values are secret. For a full network test, join a second browser, close the host during a round and check that the guest continues. The shared room has host transfer; `rules.mend` must be right for your state.
 
 [The game kit](game-kit.md) has the rest: bots, scenery, sounds and music, carry and throw, cameras, secrets, and what happens when the host leaves. [Hop the Line](../test/hop.test.ts) is a fuller example of rules and network.
+
+## Comfort
+
+The shared camera uses the player's field of view and `swaying()` from `src/settings.ts`. Custom cameras must do the same. Read `reducedMotion()` each frame for decorative movement; it follows the system live unless the player overrides it. Keep essential game movement, but skip camera shake, roll, zoom punches and decorative travel when reduced. Never strobe: use steady markers or a slow pulse under three flashes a second.
+
+Menu fonts use `--text-scale` (1 or 1.3). Let rows wrap and panels scroll at the larger size, including on a small phone and in landscape. Give every menu control an accessible name and expose selected states. Use names, shapes, numbers or patterns alongside colour for teams and choices. Check those cues in protanopia, deuteranopia and tritanopia simulations. Text needs 4.5:1 contrast, or 3:1 for large text, against its actual background.
+
+Important sounds need an equivalent visible cue. `caption()` in `src/captions.ts` provides short, bounded signs; call it only when the local player could hear the event, using the same distance, walls and visibility rules as the sound. Sound signs remain available while muted. Never reveal hidden roles or speakers. Shared voice already shows the name of an audible, visible nearby speaker.
