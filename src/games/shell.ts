@@ -36,7 +36,7 @@ export class Shell {
     if (pending) return pending;
     // Sounds only this game has. They are made while somebody walks up to it.
     this.page.sound.need(gate.game);
-    const load = gate.load().then(({ default: open }) => { this.ready.set(gate, open); keepGame(gate.game as GameName); })
+    const load = gate.load().then(({ default: open }) => { this.ready.set(gate, open); })
       .finally(() => this.loading.delete(gate));
     this.loading.set(gate, load);
     return load;
@@ -63,6 +63,7 @@ export class Shell {
     if (this.active && this.gate === gate) return this.active;
     this.close();
     this.gate = gate;
+    keepGame(gate.game as GameName);
     if (this.next?.gate !== gate) this.drop();
     const visit = this.next?.visit ?? this.make(gate);
     this.next = undefined;
