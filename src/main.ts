@@ -677,10 +677,10 @@ function picture(now: number): void {
   view.tuning = settingsBoard.isOpen;
   // A chapter of How to play is a lesson, played alone.
   view.hunted = !!session && !session.world.lesson;
+  emotes.dress();
   if (entrance && showCasino(dt)) return;
   controls.fingers?.among(!!lobby);
   const time = now / 1000;
-  emotes.dress();
   away.update(lobby, playing && !finished && !loading ? session : undefined, time);
   if (!session || loading) {
     tutorial.update(undefined, time);
