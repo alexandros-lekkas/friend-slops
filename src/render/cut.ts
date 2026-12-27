@@ -128,15 +128,18 @@ export class Cutter {
       const { shadowMap } = renderer;
       const shadows = shadowMap.render.bind(shadowMap);
       shadowMap.render = (...a: Parameters<typeof shadows>) => { this.set(false); shadows(...a); this.set(true); };
-      // Somebody in a doorway reaches through the place where the wall is taken away.
-      const one = renderer.renderBufferDirect.bind(renderer);
-      renderer.renderBufferDirect = (...a: Parameters<typeof one>) => {
-        const spare = this.cutting && this.whole.has(a[4]);
-        if (spare) this.clip(false);
-        one(...a);
-        if (spare) this.clip(true);
-      };
     }
+    const one = renderer.renderBufferDirect;
+    renderer.renderBufferDirect = (...a: Parameters<typeof one>) => {
+      // Three sets up the program and uploads uniforms even for empty instance batches.
+      const mesh = a[4] as THREE.InstancedMesh;
+      if (mesh.count === 0 && mesh.isInstancedMesh) return;
+      // Somebody in a doorway reaches through the place where the wall is taken away.
+      const spare = this.cutting && this.whole.has(mesh);
+      if (spare) this.clip(false);
+      one.call(renderer, ...a);
+      if (spare) this.clip(true);
+    };
     const map = boards();
     for (let i = 0; i < 3; i++) {
       const g = new THREE.BufferGeometry();

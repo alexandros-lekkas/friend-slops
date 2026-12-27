@@ -131,10 +131,14 @@ describe('from one visit to the next', () => {
     store.quality2 = JSON.stringify({ choice: 'auto', way: 2, level: 'high', speed: 1 });
     const q = await visit();
     q.between();
-    for (let i = 0; i < 20; i++) {
+    const transitions = [];
+    for (let i = 1; i <= 120; i++) {
+      const version = q.version;
       q.card(0.005);
       q.frame(0.075, 0.05);
+      if (q.version !== version) transitions.push(i);
     }
+    expect(transitions).toEqual([8]);
     expect(q.about).toMatchObject({ even: true, reach: 0.5 });
     expect(q.choice).toBe('auto');
   });
@@ -152,6 +156,14 @@ describe('from one visit to the next', () => {
       for (let i = 0; i < 40; i++) q.turn(now += 1000 / hz);
       expect(q.about).toMatchObject({ step: 0, rate: 60 });
     }
+    expect(q.version).toBe(version);
+  });
+  it('accepts a steady faster screen without rebuilding an identical picture', async () => {
+    store.quality2 = JSON.stringify({ choice: 'auto', way: 2, level: 'high', speed: 1 });
+    const q = await visit();
+    const version = q.version;
+    for (let i = 1; i <= 90; i++) q.turn(i * 1000 / 120);
+    expect(q.about.rate).toBe(120);
     expect(q.version).toBe(version);
   });
   it('keeps the first guess through a few stalls or slow pictures with an idle processor', async () => {

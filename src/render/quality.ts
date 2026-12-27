@@ -261,13 +261,13 @@ class Quality {
     return this.rungs.reduce((best, r, i) => (off(r) < off(this.rungs[best]) ? i : best), 0);
   }
   private place(step: number): Place { return [this.rungs[step].less, Math.round(this.hz / this.rungs[step].turns)]; }
-  /** Begins anew, as nothing has been measured yet, or `now` the rules are others. */
-  private restart(step = this.start(), now = false): void {
-    if (step === this.step && !now) return;
+  /** A different screen or a manual choice needs a fresh governor even at the same step. */
+  private restart(step = this.start(), reason?: 'screen' | 'choice'): void {
+    if (step === this.step && !reason) return;
     const { unseen } = this.governor;
     this.governor = this.fresh(step);
     this.governor.unseen = unseen;
-    this.apply(now);
+    this.apply(reason === 'choice');
   }
   private fresh(step: number): Governor {
     const { rungs } = this;
@@ -367,7 +367,7 @@ class Quality {
       this.hz = hz;
       this.other = 0;
       this.rungs = this.steps();
-      this.restart(this.played ? this.nearest(was) : this.start(), true);
+      this.restart(this.played ? this.nearest(was) : this.start(), 'screen');
     }
   }
   /** Whether this turn of the screen goes by without a picture, so that the others come evenly. Whoever draws reads mouse and match only then. */
@@ -459,7 +459,7 @@ class Quality {
     this.level = to;
     this.tired = 0;
     this.rungs = this.steps();
-    this.restart(this.start(), true);
+    this.restart(this.start(), 'choice');
   }
   /** An even rate where the full one is out of reach. Undefined where that never came up: nobody needs a switch for it. */
   get calm(): boolean | undefined { return kept.calmed ? !kept.rough : undefined; }
@@ -467,7 +467,7 @@ class Quality {
     Object.assign(kept, { rough: !on, step: undefined, loose: undefined });
     keep();
     this.rungs = this.steps();
-    this.restart(this.start(), true);
+    this.restart(this.start(), 'choice');
   }
   /** The choice also needs other shaders than this page has. Load it again when nobody is playing. */
   get pending(): boolean { return !PHONE && (PLAIN !== (this.level === 'low') || this.swap); }

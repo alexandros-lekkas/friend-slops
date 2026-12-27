@@ -333,13 +333,11 @@ export class Post {
   }
   private bed: THREE.Texture | null = null;
 
-  protected run(material: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null, wipe = true): void {
-    this.quad.material = material;
+  /** After the air pass the same triangle, camera and WebGL state serve the entire chain. */
+  protected run(material: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null): void {
     this.renderer.setRenderTarget(to);
-    // Intermediate passes cover every pixel or add to what is already there.
-    this.renderer.autoClear = wipe && !to;
-    this.renderer.render(this.stage, this.camera);
-    this.renderer.autoClear = true;
+    if (!to) this.renderer.clear();
+    this.renderer.renderBufferDirect(this.camera, this.stage, QUAD, material, this.quad, null!);
   }
 
   protected get all(): THREE.ShaderMaterial[] { return [this.airPass, this.down, this.up, this.last]; }
@@ -402,8 +400,22 @@ export class Post {
 
   draw(camera: THREE.PerspectiveCamera, light: THREE.DirectionalLight, glows: Glow[], o: Air): void {
     if (!this.look(camera, light, glows, o)) return;
+    this.quad.material = this.airPass;
+    this.quad.onAfterRender = () => this.finish(o);
+    const { renderer } = this;
+    renderer.setRenderTarget(this.air);
+    const { autoClear } = renderer;
+    renderer.autoClear = false;
+    try {
+      renderer.render(this.stage, this.camera);
+    } finally {
+      renderer.autoClear = autoClear;
+      this.quad.onAfterRender = THREE.Object3D.prototype.onAfterRender;
+    }
+  }
+
+  protected finish(o: Air): void {
     const u = this.airPass.uniforms;
-    this.run(this.airPass, this.air);
 
     const d = this.down.uniforms;
     let from: THREE.WebGLRenderTarget = this.scene;
@@ -418,7 +430,7 @@ export class Post {
       const small = this.blooms[i + 1];
       this.up.uniforms.from.value = small.texture;
       this.up.uniforms.px.value.set(1 / small.width, 1 / small.height);
-      this.run(this.up, this.blooms[i], false);
+      this.run(this.up, this.blooms[i]);
     }
     const l = this.last.uniforms;
     l.px.value.set(1 / this.air.width, 1 / this.air.height);
