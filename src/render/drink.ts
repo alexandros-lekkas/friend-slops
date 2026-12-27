@@ -44,7 +44,9 @@ function geometry(): THREE.BufferGeometry {
     g.computeVertexNormals();
     parts.push(shape(g.rotateY(face), HOT, SMOOTH, { at: [0, HIGH / 2, 0] }));
   }
-  return (whole = join(parts).translate(0, -0.007, 0));
+  whole = join(parts).translate(0, -0.007, 0);
+  whole.userData.keep = true;
+  return whole;
 }
 const make = (): THREE.Object3D => {
   const mesh = new THREE.Mesh(geometry(), smooth);
