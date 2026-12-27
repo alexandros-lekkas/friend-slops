@@ -40,3 +40,17 @@ it('whatever somebody in the camp does, every bone stays somewhere', () => {
   }
   expect(wrong).toEqual([]);
 });
+
+it('keeps the last ready outfit through two changes and frees it and its lantern on departure', async () => {
+  const { Scene } = await import('three');
+  const scene = new Scene();
+  const next = () => new Actor(PLACE as never, bodyOf(ALL[0]), [0, 0], 0, true, 3).enter(scene);
+  const old = next(), loading = next(), last = next();
+  loading.replace(old);
+  last.replace(loading);
+  expect(last.before).toBe(old);
+  expect(loading.person.root.parent).toBeNull();
+  expect(old.person.root.parent).toBe(scene);
+  last.dispose();
+  expect(scene.children).toEqual([]);
+});

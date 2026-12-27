@@ -3,7 +3,7 @@ import './phone.css';
 import { measureHeight, setPictureHeight } from './glass';
 import { HOME } from './carry';
 import { cleanCode } from './net/lobby';
-import { FRAME } from './render/camera';
+import { FRAME } from './render/follow';
 
 /** A room code out of whatever was pasted: the code itself, or the whole link a friend sent. */
 export function codeIn(text: string): string {
