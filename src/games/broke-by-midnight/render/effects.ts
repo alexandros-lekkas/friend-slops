@@ -10,7 +10,7 @@ export class Effects {
   private floats: { sprite: THREE.Sprite; life: number }[] = [];
   private shoes: Shoe[] = [];
   /** Every throw is a copy of this one, so nothing new is built or left behind. */
-  private shoe?: THREE.Object3D;
+  shoe?: THREE.Object3D;
 
   constructor(private scene: THREE.Scene) {}
 

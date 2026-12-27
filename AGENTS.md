@@ -2,11 +2,12 @@
 
 Party games for friends in the browser, in one place. Friends meet on a plaza, walk to the gate of a game, play it together and come back. Three.js, TypeScript, Vite, WebRTC through Trystero.
 
-It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its first game. The live Hungry Totem moves over once a round plays as well here as there. Broke by Midnight is meant to be the second gate. Keep it simple: no prizes, coins or shops on the plaza.
+It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its first game. The live Hungry Totem moves over once a round plays as well here as there. Broke by Midnight is the second gate. Keep it simple: no prizes, coins or shops on the plaza.
 
 ## Layout
 
-- `src/sim/` is the match itself. Pure logic with no rendering, network or clock, so tests can run whole matches. `island.ts` is the map, `game.ts` the rules, `bots.ts` the computer players.
+- [A second game](docs/second-game.md) describes what each game supplies. [Broke by Midnight](docs/broke-by-midnight.md) lives in `src/games/broke-by-midnight/`. Keep the casino behind the dynamic import so the first visit stays light.
+- `src/sim/` is the Hungry Totem match itself. Pure logic with no rendering, network or clock, so tests can run whole matches. `island.ts` is the map, `game.ts` the rules, `bots.ts` the computer players.
 - The map in `src/sim/`: `terrain.ts` is coast, hills and ravine, `roads.ts` the roads, `landmarks.ts` the big places and `nooks.ts` the small ones, all built with the pieces in `site.ts`. `island.ts` puts them together. Use `exact.ts` for sin, cos and the like: `Math.sin` differs between browsers.
 - `src/sim/school/` is How to play: one file for each chapter, all of the shape in `chapter.ts`. A step ends only when it is done, never by a clock, and only the door ends a chapter. `src/tutorial.ts` draws them, `src/school.ts` is the screen to choose one. No match and no room starts one by itself.
 - `src/net/` connects browsers. `lobby.ts` finds friends, `session.ts` runs a match as host or guest, `wire.ts` is the message format.

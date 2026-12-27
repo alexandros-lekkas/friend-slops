@@ -4,7 +4,7 @@ import { limit, type Bet, type World } from '../../sim/world';
 import { button, el } from '../../ui/dom';
 import { choosingLine } from '../choosing';
 import { who } from '../friends';
-import { keys } from '../keys';
+import { keys } from '../../screen';
 import { Tags } from '../tags';
 import { places } from './places';
 import { BUST, bustPay, canDouble, canSplit, count, natural, turn } from './rules';

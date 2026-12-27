@@ -56,7 +56,11 @@ const soon = async () => {
   }
 };
 afterEach(() => void vi.useRealTimers());
-const press = async (id: string) => { $(id).onclick(); await soon(); };
+const press = async (id: string) => {
+  $(id).onclick();
+  if (id === 'make') (now as any).drawn();
+  await soon();
+};
 let heard: Record<string, ((e?: unknown) => void)[]>;
 let roles: any[];
 /** Which of the things that cover the screen are up. */
@@ -69,7 +73,7 @@ beforeEach(async () => {
   heard = {};
   const all = new Map<string, any>();
   const thing = (id = '') => dumb({
-    id, hidden: new RegExp(`id="${id}"[^>]* hidden`).test(page), value: '', textContent: '', innerHTML: '', dataset: {}, children: [], style: dumb(),
+    id, getAnimations: () => [], hidden: new RegExp(`id="${id}"[^>]* hidden`).test(page), value: '', textContent: '', innerHTML: '', dataset: {}, children: [], style: dumb(),
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, querySelectorAll: () => [], querySelector: () => dumb(), matches: () => false,
   });
   roles = ['survivor', 'killer'].map((role) => Object.assign(thing(), { dataset: { role } }));
@@ -193,8 +197,8 @@ it('the musket of the last match is out of the hands when it ends, is left, and 
 vi.mock('../src/games/broke-by-midnight/entrance', () => ({ Casino: class {
   match?: object;
   receive() { this.match = {}; }
-  end() { this.hide(); }
-  hide() { this.match = undefined; }
+  end() { this.match = undefined; }
+  dispose() { this.match = undefined; }
 } }));
 
 it('protects another game from automatic reloads until the room closes', async () => {

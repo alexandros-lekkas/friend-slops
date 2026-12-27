@@ -12,7 +12,7 @@ function part(g: THREE.BufferGeometry, color: number, brass = 0): THREE.BufferGe
   const p = g.attributes.position, n = p.count, c = new THREE.Color(color), colors = new Float32Array(n * 3), uv = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) {
     c.toArray(colors, i * 3);
-    if (!brass) { uv[i * 2] = p.getX(i) / GRAIN_SIZE.leather; uv[i * 2 + 1] = (p.getZ(i) + p.getY(i)) / GRAIN_SIZE.leather; }
+    uv[i * 2] = p.getX(i) / GRAIN_SIZE.leather; uv[i * 2 + 1] = (p.getZ(i) + p.getY(i)) / GRAIN_SIZE.leather;
   }
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -46,7 +46,7 @@ function material(): THREE.Material {
   m.onBeforeCompile = (s) => {
     s.vertexShader = 'attribute float brass;\nvarying float vBrass;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBrass = brass;');
     s.fragmentShader = 'varying float vBrass;\n' + s.fragmentShader
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.36, vBrass);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n float wear = texture2D(bumpMap, vBumpMapUv).x; roughnessFactor = mix(.56 + .23 * wear, .29 + .31 * wear, vBrass); diffuseColor.rgb *= .82 + .42 * wear;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.9 * vBrass;');
   };
   return m;
@@ -66,33 +66,49 @@ export class Stools {
     const skin = material();
     const pool = (sides: number, close: boolean, most: number) => {
       const g = shape(sides, close), mesh = new THREE.InstancedMesh(g, skin, most);
-      // One, out of sight, until the first picture says where the camera is.
-      mesh.count = 1;
-      mesh.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0));
+      mesh.count = 0;
+      mesh.setColorAt(0, new THREE.Color());
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       this.root.add(mesh);
       return mesh;
     };
-    this.near = pool(fine(36, 24), true, fine(8, 4));
-    this.far = pool(fine(16, 11), false, MOST);
-    // Both pools change together, one picture after the camera moved.
-    this.far.onBeforeRender = (_r, _s, camera) => this.sort(camera);
+    this.near = pool(fine(26, 20), true, fine(5, 3));
+    this.far = pool(fine(12, 10), false, MOST);
   }
   private m = new THREE.Matrix4();
   private eye = new THREE.Vector3();
-  private ahead = new THREE.Vector3();
-  private sort(camera: THREE.Camera) {
-    const { eye, ahead } = this, round = this.near.instanceMatrix.count;
-    camera.getWorldPosition(eye); camera.getWorldDirection(ahead);
-    const far = ({ x, z }: Spot) => { const a = x - eye.x, b = z - eye.z; return Math.hypot(a, b) + (a * ahead.x + b * ahead.z < -0.4 ? 50 : 0); };
-    const all = [...spots.values()].map((s) => ({ s, d: far(s) })).sort((a, b) => a.d - b.d);
-    const key = all.slice(0, round).map(({ s }) => s.x + ' ' + s.z).sort().join() + all.length;
+  private frustum = new THREE.Frustum();
+  private seat = new THREE.Sphere(new THREE.Vector3(), 0.49);
+
+  /** In the game the pools hold only stools in view. The bake sees the entire room. */
+  sort(camera?: THREE.Camera) {
+    const { eye, frustum, seat, m } = this, round = this.near.instanceMatrix.count;
+    if (camera) {
+      eye.copy(camera.position);
+      frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    } else eye.set(0, 1.6, 9);
+    const all: { s: Spot; d: number; id: number }[] = [];
+    let id = 0;
+    for (const s of spots.values()) {
+      id++;
+      seat.center.set(s.x, 0.3, s.z);
+      if (!camera || frustum.intersectsSphere(seat)) all.push({ s, d: eye.distanceToSquared(seat.center), id });
+    }
+    all.sort((a, b) => a.d - b.d);
+    const key = all.map(({ id }) => id).join(',');
     if (key === this.last) return;
     this.last = key;
-    all.forEach(({ s }, i) => (i < round ? this.near : this.far).setMatrixAt(i < round ? i : i - round, this.m.makeRotationY(s.yaw).setPosition(s.x, 0, s.z)));
+    all.forEach(({ s, id }, i) => {
+      const pool = i < round ? this.near : this.far, index = i < round ? i : i - round;
+      pool.setMatrixAt(index, m.makeRotationY(s.yaw).setPosition(s.x, 0, s.z));
+      pool.setColorAt(index, new THREE.Color(1, 0.84 + (id * 17 % 7) * 0.04, 0.84 + (id * 11 % 9) * 0.04));
+    });
     this.near.count = Math.min(round, all.length);
     this.far.count = Math.max(0, all.length - round);
-    this.near.instanceMatrix.needsUpdate = this.far.instanceMatrix.needsUpdate = true;
+    for (const pool of [this.near, this.far]) {
+      pool.instanceMatrix.needsUpdate = true;
+      if (pool.instanceColor) pool.instanceColor.needsUpdate = true;
+    }
   }
 }

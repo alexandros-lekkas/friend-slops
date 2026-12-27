@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit } from '../party/kit';
+import { Kit, detail } from '../party/kit';
 import type { Body } from '../party/types';
 import type { Bet, Event, World } from '../sim/world';
 import { PLACES, SEAT_ANGLES, type Kind } from '../sim/room';
@@ -17,6 +17,8 @@ import { fine } from './fittings';
 
 export interface Scene {
   camera: CameraSetup;
+  /** A counter display at arm's length, visible only from this seat. */
+  counter?(w: World, camera: THREE.PerspectiveCamera): THREE.Group | undefined;
   still?(floor: Floor): void;
   rug?(flat: Floor['flat']): void;
   frame?(w: World): void;
@@ -30,8 +32,8 @@ const CHIPS = 460, CARDS = 120, MARKS = 12;
 
 export class Tables {
   readonly root = new THREE.Group();
-  readonly sideRoot = new THREE.Group();
   readonly side = new Kit();
+  readonly chairs = new Stools();
   readonly list: Scene[] = [];
   readonly byKind = new Map<Kind, Scene>();
   private chips: THREE.InstancedMesh;
@@ -43,7 +45,7 @@ export class Tables {
   private cell: THREE.InstancedBufferAttribute;
 
   constructor() {
-    this.chips = new THREE.InstancedMesh(prints.chip(0.052, 0.018, fine(24, 12)), prints.chipMaterial(), CHIPS);
+    this.chips = new THREE.InstancedMesh(prints.chip(0.052, 0.018, fine(16, 12)), prints.chipMaterial(), CHIPS);
     this.chips.setColorAt(0, new THREE.Color());
     const card = prints.card();
     this.cell = new THREE.InstancedBufferAttribute(new Float32Array(CARDS * 3), 3);
@@ -52,20 +54,24 @@ export class Tables {
     this.marks = new THREE.InstancedMesh(new THREE.TorusGeometry(0.088, 0.009, 5, 28).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe08a).multiplyScalar(1.8) }), MARKS);
     for (const mesh of [this.chips, this.deck, this.marks]) { mesh.frustumCulled = false; mesh.receiveShadow = true; this.root.add(mesh); }
 
-    this.root.add(new Stools().root);
+    this.root.add(this.chairs.root);
     // Build once per kind, even when several machines share the same art.
     const kinds = new Map<Kind, number[]>();
     PLACES.forEach((p, i) => kinds.set(p.kind, [...(kinds.get(p.kind) ?? []), i]));
     for (const [kind, ids] of kinds) {
+      // The runners in the horse race, the fish and the small machines are miniature even from a seat.
+      const low = detail.low;
+      if (['horses', 'shark', 'slots', 'mines', 'wheel'].includes(kind)) detail.low = true;
       const scene = scenes[kind](this, ids);
+      detail.low = low;
       this.list.push(scene);
       this.byKind.set(kind, scene);
     }
-    // Furniture throws its shadow in the baked light.
-    const furniture = this.side.build(false);
+    // The light bake includes the machines and the stools. Only people need moving shadows here.
+    this.root.traverse((part) => { part.castShadow = false; });
     const rugs = new THREE.Mesh(mergeGeometries(this.woven), new THREE.MeshLambertMaterial({ vertexColors: true, map: GRAIN.felt }));
     rugs.receiveShadow = true;
-    this.sideRoot.add(furniture, rugs);
+    this.root.add(rugs);
   }
 
   add(mesh: THREE.Object3D, x = 0, y = 0, z = 0) {

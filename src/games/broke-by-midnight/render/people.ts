@@ -1,7 +1,7 @@
 /** The plaza cast at night. Keep the table poses, deals and reactions local to this game. */
 import * as THREE from 'three';
 import { LOOK_IDS } from '../../../people';
-import { makeBody, type Body } from '../../../render/bodies';
+import { makeBody, type Body, type Wardrobe } from '../../../render/bodies';
 import { filesOf, wearing } from '../../../render/cast';
 import { Face } from '../../../render/faces';
 import { EYE } from '../../../render/person';
@@ -57,7 +57,11 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
         #endif
         float fill = 0.18 + 0.35 * smoothstep(4.0, 15.0, vViewPosition.z);
         outgoingLight = max(outgoingLight, paint * sqrt(paint) * fill * vec3(1.0, 0.91, 0.81));
-        outgoingLight += base * vec3(0.09, 0.29, 0.46) * (0.32 + windowLight);
+        #ifdef WARM_LAMP
+          outgoingLight += base * vec3(0.14, 0.28, 0.19) * (0.38 + windowLight);
+        #else
+          outgoingLight += base * vec3(0.09, 0.29, 0.46) * (0.32 + windowLight);
+        #endif
       }
       if (hair) {
         outgoingLight -= min(outgoingLight * 0.32, min(glint, vec3(0.34)) * 0.54);
@@ -78,7 +82,7 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
         }
       #endif
       if (cloth || hair || hide) {
-        outgoingLight += base * vec3(0.09, 0.15, 0.21) * windowLight;
+        outgoingLight += base * vec3(0.19, 0.18, 0.14) * windowLight;
         outgoingLight += base * 0.3 * smoothstep(6.0, 16.0, vViewPosition.z) * open;
         outgoingLight += vec3(0.065, 0.094, 0.135) * edge * edge * windowLight;
       }
@@ -115,10 +119,10 @@ export class Human {
   readonly gaze = new THREE.Vector3();
   gazes = false;
 
-  constructor(readonly s: Style, private weak = false) {
+  constructor(readonly s: Style, private weak = false, wardrobe?: Wardrobe) {
     this.root.rotation.order = 'YXZ';
     // The proprietor alone towers over the players, even behind the loan desk.
-    this.body = makeBody(s.key);
+    this.body = wardrobe ? wardrobe.body(s.key) : makeBody(s.key);
     this.rig = new Rig(this.root, finished(this.body.outfit));
     if (s === BOSS) {
       this.root.scale.set(2.94, 2, 2.12);

@@ -68,7 +68,11 @@ export function lowLamp(k: Kit, at: Point, y = 0.5) {
   for (const x of [-0.7, 0.7]) k.tube('metal', BRASS, 0.012, 0.012, 2.3, { x, y: 4.45 });
   k.box('satin', 0x0d4a35, 2.3, 0.26, 0.6, { y: 3.25 }, 0.12);
   k.box('metal', BRASS, 2.36, 0.04, 0.66, { y: 3.12 }, 0.02);
-  k.box('glow', 0xffdf9e, 2.1, 0.02, 0.44, { y: 3.1, bright: 2.2 }, 0);
+  k.box('glow', 0xffb551, 2.1, 0.032, 0.44, { y: 3.095, bright: 2.1 }, 0);
+  // Brass ribs around the amber glass.
+  for (const z of [-0.24, 0.24]) for (let i = -7; i <= 7; i++) {
+    k.box('metal', BRASS, 0.019, 0.079, 0.025, { x: i * 0.142, y: 3.106, z }, 0);
+  }
 }
 
 export const gold = 0xc89445;

@@ -1,7 +1,7 @@
 import { measureHeight, pictureHeight } from '../glass';
 /** Draws the island and everyone on it. */
 import { shining, wear } from './belt';
-import { oneName, type NameBox } from './onename';
+import { oneName, project, type NameBox } from './onename';
 import { Gulp } from './gulp';
 import * as THREE from 'three';
 import { TILE_UNIFORMS, tilesReady } from './tiles';
@@ -11,19 +11,20 @@ import { GONE, IN_BOAT, ON_GROUND, REACH, isPart, type PartKind, type Player, ty
 import { knotFor, marksOf, turnsOf } from '../sim/knots';
 import { showKnot } from './knots';
 import { BOAT, CAMP, LAMPS, LAVA, MAP, SIZE, clearLine, dist, landHeight, walled, CANNONS, ROPES, TABLES, type LooseKind } from '../sim/island';
-import { MOON_WAY } from './mist';
+import { FILL, LitScene, MOON, NIGHT, WARM, night } from './light';
 import { WAKES } from '../sim/musket';
 import { gunSparks } from './musket';
 import { preyLamps } from './hunter';
-import { Post, type Glow } from './post';
-import { FOLK, folk } from './shade';
+import { NearLamps } from './near-lamps';
+import type { Glow } from './post';
+import { shadeUnder } from './shade';
 import { Effects } from './effects';
 import { Eye, FRAME, type CameraPose, type Regard as Sight } from './camera';
 import { Cutter, type Plane } from './cut';
 import { Clues, GLOWING } from './clues';
 import { Land, shapeOf } from './land';
 import { makeBoat, makeItem, makeLantern, makeProp, makeTotem, showStuck, stuff, thingsReady, type Totem } from './models';
-import { GLOW_MAP, makeSky, uncut } from './sky';
+import { GLOW_MAP, uncut } from './sky';
 import { Stands } from './stands';
 import { Gleam, left, lights } from './gleam';
 import { Sea, paintFoam, swell } from './sea';
@@ -44,11 +45,9 @@ import { berthOf } from './berth';
 import { Rocking, nearby } from './rocking';
 import { Stare } from './stare';
 import { Regard, Tempter } from './tempter';
-import { Fit } from './fit';
+import { Drawing } from './drawing';
 import { LIFT } from './lift';
-import { PHONE, ULTRA, quality } from './quality';
-import { SMOOTHED, onScreen } from './smooth';
-import { settings } from '../settings';
+import { PHONE, quality } from './quality';
 import { HOLE, VEIL } from './skin';
 import { FACED, PLAIN, PRONE, SEEN } from './surface';
 import { mistHides, thrifty } from './thrift';
@@ -72,8 +71,6 @@ import { leaving } from './firstperson';
 import { Covered } from './covered';
 import { Worn } from './worn';
 
-/** Everything is lit for this. Colours of light below are as they look at exposure 1. */
-const EXPOSURE = 1.6;
 /** Milliseconds a match waits at most until everything is on the card. */
 const SMOOTH = 20000;
 const AWAY = new THREE.Vector3();
@@ -81,15 +78,11 @@ const UP = new THREE.Vector3(0, 1, 0);
 /** Seconds somebody may keep their pose unseen or far off. */
 const RESTED = 0.101;
 const BACK = new THREE.Quaternion();
-const NIGHT = new THREE.Color('#324660').multiplyScalar(0.68 / EXPOSURE);
-const BLOOD = new THREE.Color('#33212f').multiplyScalar(0.6 / EXPOSURE);
+const BLOOD = new THREE.Color('#33212f').multiplyScalar(0.6 / night.exposure);
 const MOONLIT = new THREE.Color('#3d6690');
-const MOON = new THREE.Color('#a4bbea');
 const MOON_RED = new THREE.Color('#ea3420');
 const HEAD = new THREE.Vector3();
-const FILL = new THREE.Color('#566fa0');
 const FILL_RED = new THREE.Color('#645a80');
-const WARM = new THREE.Color('#ffb670');
 const FIRE = new THREE.Color('#ff8a2c');
 const SPIRIT = new THREE.Color('#9fb2d0');
 const COLD = new THREE.Color('#9dbbe6');
@@ -138,17 +131,16 @@ const chainedAt = (world: World, p: Player): Sight | undefined => {
 const NOTHING: Plane[] = [];
 const NEST_WAY = new THREE.Vector3();
 
-export class View {
-  private renderer: THREE.WebGLRenderer;
-  scene = new THREE.Scene();
+export class View extends Drawing {
+  readonly scene = new LitScene(night);
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.06, 150);
-  moon = new THREE.DirectionalLight(MOON, 0.55);
-  ambient = new THREE.HemisphereLight(FILL, '#262430', 0.55);
-  fog = new THREE.FogExp2(NIGHT, 0.02);
-  lights: THREE.PointLight[] = [];
+  readonly moon = this.scene.moon;
+  readonly ambient = this.scene.ambient;
+  readonly fog = this.scene.fog;
+  readonly lights = this.scene.lights;
   readonly land = new Land();
   readonly creatures = new Creatures();
-  private sky = makeSky();
+  private sky = this.scene.sky!;
   people: Person[] = [];
   /** Only a match needs these three. They are made with the island, or the buttons of the menu would wait for them. */
   private made: { sea?: Sea; boat?: THREE.Group; guises?: Guises } = {};
@@ -204,17 +196,9 @@ export class View {
   }
   /** Where you look from: camera.ts. */
   readonly eye = new Eye(this.camera);
-  private post?: Post;
-  /** The same, also while the picture goes straight to the screen. */
-  private passes?: Post;
-  /** The settings board is open. */
-  tuning = false;
-  /** A real match, no chapter of How to play. Low has no drifting mist, and nobody clears the air by a click while hunted: that comes with the next match (begin). */
-  hunted = false;
-  /** Slow computers get less to draw instead of fewer frames. */
-  private fit: Fit;
   private busy = 0;
   private glare: Glow[] = [];
+  private nearLamps = new NearLamps();
   /** How often the boat has called. */
   private turn = 0;
   private dread = 0;
@@ -231,7 +215,6 @@ export class View {
   /** How much a lamp or fire lights him, 0 to 1. */
   private lit = 0;
   readonly effects = new Effects();
-  private drawn = false;
   /** Walls between you and the camera are not drawn. */
   private cutter: Cutter;
   private clues = new Clues();
@@ -269,35 +252,14 @@ export class View {
   /** For pictures: look from one place at another instead of following the player. */
   still?: { from: [number, number, number]; to: [number, number, number]; fov?: number; /** For the reel, which writes names itself: how much brighter than in play. */ film?: number; /** The film before a match: how thick the mist is, 1 as in play. With it nobody is seen, nor anything that lies about. */ air?: number; /** Seen from far over the sea. */ far?: boolean; /** The totem, and it alone, set down somewhere. */ idol?: { at: [number, number, number]; yaw: number }; /** Somebody's, in the dark. Open from 0 to 1. */ eyes?: { at: [number, number, number]; open: number }; /** How far the boat is out. */ out?: number };
 
-  constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: SMOOTHED, powerPreference: 'high-performance' });
-    // Asked now, while the card has nothing to do. three.js asks at the first picture, and then waits for every shader before it.
-    this.renderer.capabilities.getMaxAnisotropy();
+  constructor(canvas: HTMLCanvasElement) {
+    super(canvas);
+    this.dots = this.effects.dots;
     // Before the first shader is made.
     this.cutter = new Cutter(this.renderer);
     this.scene.add(this.cutter.frames);
-    // For public/playlog.js, which would ask while the card is busy.
-    const gl = this.renderer.getContext();
-    canvas.dataset.card = String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.toneMapping = THREE.CustomToneMapping;
-    this.renderer.toneMappingExposure = EXPOSURE;
-    this.renderer.info.autoReset = false;
-    if (!PLAIN) this.post = this.passes = new (LIFT.post ?? Post)(this.renderer);
-    this.scene.fog = this.fog;
-    this.moon.castShadow = true;
-    this.moon.shadow.mapSize.setScalar(PLAIN ? 1024 : 2048);
-    this.moon.shadow.bias = -0.0005;
-    this.moon.shadow.normalBias = 0.05;
-    Object.assign(this.moon.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120 });
     thriftyScene(this.scene);
-    this.scene.add(this.stare.mesh, this.sky, this.ambient, this.moon, this.moon.target, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
-    // The number of lights never changes, because that would rebuild every shader.
-    for (let i = 0; i < (PLAIN ? 3 : 6); i++) {
-      const light = new THREE.PointLight(WARM, 0, 7.5, 1.7);
-      this.lights.push(light);
-      this.scene.add(light);
-    }
+    this.scene.add(this.stare.mesh, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
     LIFT.lamps?.(this);
     // Whoever I am, and then everybody else.
     setTimeout(() => sculptAhead([lookKey({ role: 'survivor', look: Number(localStorage.getItem('look')) || 0 }, 'clown')]));
@@ -307,7 +269,6 @@ export class View {
       const tiles = TILE_UNIFORMS.tiles.value;
       if (tiles.image.data && !this.renderer.getContext().isContextLost()) this.renderer.initTexture(tiles);
     });
-    this.fit = new Fit(this.renderer, this.moon, this.post, canvas);
     this.resize();
     canvas.addEventListener('webglcontextlost', () => this.land.forget());
     canvas.addEventListener('webglcontextrestored', () => {
@@ -318,14 +279,16 @@ export class View {
         if (this.built) void this.land.paint(this.renderer);
       });
     });
-    addEventListener('resize', () => this.resize());
   }
 
   /** The best moments play while the ending waits where it was. */
   reeling(on: boolean): void {
     if (on === !!this.ended) return;
     if (on) [this.ended, this.finale] = [this.finale, new Finale()];
-    else [this.finale, this.ended] = [this.ended!, undefined];
+    else {
+      this.finale.dispose();
+      [this.finale, this.ended] = [this.ended!, undefined];
+    }
     // The ending seats people inside the boat. In the film they stand where they stood in the match.
     if (on) this.match.add(...this.people.map((p) => p.root));
     this.camera.clearViewOffset();
@@ -338,60 +301,11 @@ export class View {
     this.resize();
   }
 
-  /** The sets behind the menus may draw fewer pixels than a match. */
-  share(part: number): void {
-    if (part === this.fit.share) return;
-    this.fit.share = part;
-    this.resize();
-  }
-
-  private resize(): void {
+  protected override resize(): void {
     this.fit.resize();
     const [w, h] = this.fit.size ?? [innerWidth, measureHeight()];
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-  }
-
-  /**
-   * Low goes straight to the screen, everything else through post.ts. Somebody chose the other way: its shaders are made off to the
-   * side, and the picture goes on as it was until they are there. `ahead`: make them already, somebody may choose it soon. A page with
-   * Ultra never changes over, it is loaded again.
-   * Call it right before drawing: a new size wipes the screen.
-   */
-  redress(scene: THREE.Scene = this.scene, camera: THREE.PerspectiveCamera = this.camera, ahead = false): void {
-    if (this.hunted) return;
-    const right = quality.bare === !this.post;
-    if (right && (!ahead || PHONE || ULTRA)) return;
-    const bare = right !== quality.bare;
-    if (this.other?.bare !== bare || this.other.scene !== scene) this.make(bare, scene, camera);
-    if (right || !this.other!.ready) return;
-    this.dress(this.dressFor(bare));
-    // What it was until now is there as well.
-    this.other = { bare: !bare, scene, ready: true };
-  }
-  /** The way of drawing that is not in use, and whether its shaders are there for this scene. */
-  private other?: { bare: boolean; scene: THREE.Scene; ready: boolean };
-  private make(bare: boolean, scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
-    const mine = { bare, scene, ready: false };
-    this.other = mine;
-    const post = this.dressFor(bare);
-    void Promise.all([warm(this.renderer, scene, camera, post?.scene, () => mine === this.other), post?.compile(), post && this.effects.dots.warm(this.renderer, camera)])
-      .catch(() => undefined).then(() => (mine.ready = true));
-  }
-  private dressFor(bare: boolean): Post | undefined {
-    if (bare) return undefined;
-    if (!this.passes) {
-      this.passes = new (LIFT.post ?? Post)(this.renderer);
-      if (this.built) this.passes.build();
-    }
-    return this.passes;
-  }
-  private dress(post?: Post): void {
-    if (post === this.post) return;
-    this.post = this.fit.post = post;
-    this.drawn = false;
-    this.effects.dots.fades(null, null, this.camera);
-    this.resize();
   }
 
   private raising?: Promise<boolean>;
@@ -426,7 +340,8 @@ export class View {
     yield;
     yield* this.creatures.raise(this.land.root, shapeOf);
     yield;
-    this.passes?.build();
+    this.bed = true;
+    if (this.passes) yield* this.passes.buildSteps();
   }
 
   /** Builds the island a few milliseconds at a time, so the page never freezes. False when another island took its place meanwhile. */
@@ -501,6 +416,7 @@ export class View {
     });
     this.names = world.players.map((p) => nameTag(p.id === me ? '' : p.name, p.look));
     this.called = world.players.map((p) => p.name);
+    for (const cover of this.covers) cover.dispose();
     this.covers = world.players.map(() => new Covered(this.camera));
     this.match.add(...this.people.map((p) => p.root), ...this.lanterns, ...this.items, ...this.props, ...this.glows, ...this.names, ...this.covers.map((c) => c.plate));
     this.guises.begin();
@@ -577,13 +493,7 @@ export class View {
     this.night?.update(world, camera, 3, 0);
   }
 
-  /** Where a point in the world is on screen, in CSS pixels. */
-  spot(x: number, y: number, z: number): { x: number; y: number; behind: boolean } {
-    const v = new THREE.Vector3(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
-    const behind = v.z > -0.1;
-    v.applyMatrix4(this.camera.projectionMatrix);
-    return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * pictureHeight(), behind };
-  }
+  readonly spot = project.bind(null, this.camera);
 
   /** Where the totem has just begun to turn in somebody's arms, once. */
   ground(): { x: number; y: number; z: number } | undefined {
@@ -671,7 +581,7 @@ export class View {
     const hunting = real.players[me]?.role === 'killer';
     const mine = world.players[me];
     const began = performance.now();
-    this.fit.update(dt, this.busy);
+    this.fit.update(this.scene, dt, this.busy);
     // The red night lets go when it is over.
     this.red += ((world.bloodMoon && !finale.on ? 1 : 0) - this.red) * (this.still?.film ? 1 : Math.min(1, dt * (!finale.on ? 0.7 : finale.waits ? 0 : 1.3)));
     this.relief += ((finale.on && finale.won && !finale.waits ? 1 : 0) - this.relief) * (finale.on ? Math.min(1, dt * 1.1) : 1);
@@ -774,6 +684,7 @@ export class View {
       const lamp = this.lanterns[i];
       lamp.visible = person.root.visible && person.lampOut && p.pose < Pose.barrel;
       inFront(lamp, person.first);
+      lamp.scale.setScalar(person.lampScale);
       lamp.position.copy(person.handAt);
       lamp.quaternion.copy(person.lampTurn);
       // Your flame cowers and leans away when the killer is close, also from behind.
@@ -839,10 +750,7 @@ export class View {
     // Down there every leaf would be in your face.
     PRONE.value = this.still || finale.on ? 0 : this.eye.prone;
     this.sea.update(time, cam.x, cam.z, this.fog.color, this.moon.color, this.lights, world);
-    const { haze, red, time: clock } = this.sky.material.uniforms;
-    haze.value.copy(this.fog.color);
-    red.value = this.red;
-    clock.value = time;
+    this.sky.material.uniforms.red.value = this.red;
 
     this.effects.update(finale.on && real.bloodMoon ? { ...real, bloodMoon: false } : real, me, dt, time, this.talk);
     this.clues.update(world, time, this.trails);
@@ -938,8 +846,7 @@ export class View {
 
   /** Draws the picture, and what light does to the air in it. */
   private finish(world: World, me: number, dt: number, time: number): void {
-    if (!this.still && !this.fit.size) this.redress(this.scene, this.camera, this.tuning);
-    const { renderer, scene, camera, post } = this;
+    const { renderer, scene, camera } = this;
     camera.updateMatrixWorld();
     const mine = world.players[me];
     const hunter = world.players.find((p) => p.role === 'killer');
@@ -950,7 +857,6 @@ export class View {
     // Down or hidden your eyes get used to the dark, so there is still something to watch.
     const strain = mine?.status === 'down' ? 2.8 : mine && mine.hiding >= 0 ? 1.4 : 1;
     this.strain += (strain - this.strain) * (1 - Math.exp(-1.5 * dt));
-    renderer.toneMappingExposure = EXPOSURE * (this.still?.film ?? this.strain * this.finale.bright) * 1.3 ** settings.light;
     this.lurk();
     // Under water the Fisherman has two lights of his own: guise.ts.
     const eyes = seen && hunter !== mine && hunter!.status === 'up' && hunter!.guise !== SUNK && !posing(hunter!) ? this.people[hunter!.id].root.getObjectByName('eyes') : undefined;
@@ -958,15 +864,9 @@ export class View {
     if (eyes?.visible) this.stare.update(eyes, camera, renderer.domElement.height, mine && !this.still && this.eye.cuts.length ? HEAD.set(mine.x, mine.y + 1.4, mine.z) : camera.position, world.killerLook, hunter!.stun > WAKES ? 0 : 1, mine?.status === 'ghost', hunter!.speed, this.fog.density, this.red, dt, time);
     else this.stare.hide();
     // Whoever is nearest casts soft shadows from lamps.
-    const at = new THREE.Vector3();
     const close = world.players.map((p, i) => ({ p, i, far: Math.hypot(p.x - camera.position.x, p.z - camera.position.z) }))
       .filter(({ p, i }) => this.people[i]?.root.visible && p.status !== 'ghost' && p.limp <= 0 && p.status === 'up').sort((a, b) => a.far - b.far);
-    for (let k = 0; k < FOLK; k++) {
-      const who = close[k]?.p;
-      if (who) at.set(who.x, who.y, who.z).applyMatrix4(camera.matrixWorldInverse).toArray(folk, k * 4);
-      folk[k * 4 + 3] = who ? (who.role === 'killer' ? 2.5 : 1.65) : 0;
-    }
-    renderer.info.reset();
+    shadeUnder(camera, close, ({ p }) => p.role === 'killer');
     const walls = this.still || this.finale.on ? NOTHING : this.eye.cuts;
     const [whole, out] = this.across(world, me, walls);
     // Far off in the dark his body goes and two lights are left, for whoever is alive.
@@ -982,20 +882,11 @@ export class View {
       // The same skin is worn in the menu.
       body?.sink(1);
     };
-    if (!post) {
-      onScreen(renderer, draw);
-      return this.overlay();
-    }
-    // The picture before this one, one frame old: soft enough for smoke. Some headsets draw straight into it, and then it cannot be read.
-    // With smoothed edges off (slow computers) that depth is part of the very picture being drawn: the browser then drops every spark, splash and puff.
-    const read = this.drawn && post.scene.samples > 0 && !renderer.extensions.has('WEBGL_multisampled_render_to_texture');
-    this.effects.dots.fades(read ? post.scene.depthTexture : null, read ? post.air.texture : null, camera);
-    this.drawn = true;
-    LIFT.mirror?.(renderer, scene, camera, this.sea.mesh, post.scene);
-    renderer.setRenderTarget(post.scene);
-    draw();
-    post.draw(camera, this.moon, this.glare, { mist: this.fog.color, time, red: this.red, dread: this.dread, ghost: this.finale.on ? this.loss : mine?.status === 'ghost' ? 1 : 0, hunter: this.hunter, fine: quality.now.fine, walls });
-    if (read) this.effects.dots.smoke(renderer, camera, this.dread, this.finale.on ? this.loss : mine?.status === 'ghost' ? 1 : 0);
+    this.draw(scene, camera, time, {
+      fixed: !!this.still, paint: draw, water: this.sea.mesh, dots: this.effects.dots, glows: this.glare, camp: false,
+      bright: this.still?.film ?? this.strain * this.finale.bright, red: this.red, dread: this.dread,
+      ghost: this.finale.on ? this.loss : mine?.status === 'ghost' ? 1 : 0, hunter: this.hunter, walls,
+    });
     this.overlay();
   }
 
@@ -1066,6 +957,7 @@ export class View {
       obj.visible = there;
       // Out of your hands it grows back to its own size as it flies.
       obj.scale.setScalar(obj.scale.x + (1 - obj.scale.x) * (1 - Math.exp(-5 * dt)));
+      if (item.holder === ON_GROUND && obj.userData.inFront && this.people[item.thrower]?.first) this.people[item.thrower].release(item.hot > 0.5);
       const goes = item.holder === ON_GROUND && leaving(obj, item, !!this.people[item.thrower]?.first, dt, item.kind === 'snare');
       if (item.holder < 0) inFront(obj, false);
       if (isPart(item)) {
@@ -1081,6 +973,7 @@ export class View {
         // Hugged to the chest, where everyone can see who has what.
         this.people[item.holder].hold(obj, holder.yaw, item.kind);
         obj.visible = holder.hiding < 0;
+        if (holder.id === me && self?.first) self.support(obj);
       } else if (item.holder === IN_BOAT) {
         AHEAD.copy(obj.position);
         turn.copy(obj.quaternion);
@@ -1089,6 +982,7 @@ export class View {
         this.rocking.fly(i, obj, AHEAD, turn, dt);
       } else {
         if (!goes) glide(obj, item, lieAt(item.x, item.z, item.y));
+        else if (item.thrower === me && self?.first) self.support(obj);
         const special = item.kind === 'totem' || (isPart(item) && (!hunting || world.bloodMoon));
         glow.visible = special && obj.visible && !goes;
         if (glow.visible && isPart(item)) glow.material.color.copy(GLOWING[item.kind as PartKind]);
@@ -1220,8 +1114,7 @@ export class View {
     // Move in whole steps so shadow edges do not crawl.
     const x = Math.round(centre.x * 2) / 2;
     const z = Math.round(centre.z * 2) / 2;
-    this.moon.position.set(x + MOON_WAY.x * 60, y + MOON_WAY.y * 60, z + MOON_WAY.z * 60);
-    this.moon.target.position.set(x, y, z);
+    this.scene.aim(x, y, z);
 
     this.totem.root.getWorldDirection(this.gaze).multiplyScalar(0.6);
     const sparks: Spark[] = [];
@@ -1303,19 +1196,23 @@ export class View {
     if (!this.post) return;
     // Mist glows round lamps much further off than they light the ground.
     const cam = this.camera.position;
-    const away = (s: Spark) => Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z);
     // First what shows people the way: the boat, and signs over parts nearby.
     // For the killer: the people.
     const hunts = world.players[me]?.role === 'killer';
     // The boat needs a place of its own among the glows. There is room for ten.
     const goes = world.sailing > 0 && world.phase === 'play' && !finale.on;
     const room = goes ? 8 : 9;
-    const signs = [...this.clues.glows(cam, time).slice(0, hunts ? 1 : room), ...(this.vaults?.glows ?? []), ...(this.table?.glows ?? []), ...preyLamps(world, me, (i) => this.people[i]?.handAt, cam, time)];
-    const far2 = [...LAMPS.map((l) => ({ ...l, power: 1.4 * (l.power ?? 10) })), ...sparks.filter((s) => s.power < 8 && !s.color && !hunts)].map((s) => ({ ...s, d: away(s) })).filter((s) => s.d < 75).sort((a, b) => a.d - b.d);
+    const signs: Glow[] = [...this.clues.glows(cam, time).slice(0, hunts ? 1 : room), ...(this.vaults?.glows ?? []), ...(this.table?.glows ?? []), ...preyLamps(world, me, (i) => this.people[i]?.handAt, cam, time)];
+    this.nearLamps.pick(cam, LAMPS, sparks, hunts);
+    const lamps = this.nearLamps.list;
     // Always the same number, or a sign that comes or goes would switch a lamp. Whatever is next to be left out has faded by then.
     const most = Math.max(0, Math.min(6, room - signs.length));
-    const edge = Math.min(75, far2[most]?.d ?? 75);
-    this.glare = [...signs, ...far2.slice(0, most).map((s) => ({ x: s.x, y: s.y, z: s.z, color: WARM, tight: 0.6, power: s.power * 0.0008 * Math.min(1, (75 - s.d) / 20) * Math.min(1, (edge - s.d) / Math.min(8, edge * 0.25)) * Math.min(1, 0.15 + s.d / 5) }))];
+    const edge = lamps[most].d;
+    this.glare = signs;
+    for (let i = 0; i < most && lamps[i].d < 75; i++) {
+      const s = lamps[i];
+      this.glare.push({ x: s.x, y: s.y, z: s.z, color: WARM, tight: 0.6, power: s.power * 0.0008 * Math.min(1, (75 - s.d) / 20) * Math.min(1, (edge - s.d) / Math.min(8, edge * 0.25)) * Math.min(1, 0.15 + s.d / 5) });
+    }
     // The engine runs: seen in the mist from far off. Faster as time runs out, never twice a second, and faint when you stand beside it.
     if (goes) {
       const hurry = 1 - Math.min(1, world.sailing / 25);
