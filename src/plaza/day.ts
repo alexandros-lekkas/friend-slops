@@ -20,26 +20,23 @@ function lit(land: boolean) {
       #ifdef USE_FOG
         vec3 garden = cameraPosition + vFogWay - vec3(${X}.0,0.,${Z}.0);
         vec2 under = garden.xz - garden.y*vec2(-1.18,.79) + .09*sin(wind*1.6 + garden.zx*.89);
-        float dap = noise3(vec3(under*vec2(.51,.91),2.4)) + .66*noise3(vec3(under*vec2(1.47,2.52),3.8))
-                  + .57*noise3(vec3(under*vec2(3.2,5.9),8.35));
+        float dap = noise3(vec3(under*vec2(.51,.91),2.4)) + .66*noise3(vec3(under*vec2(1.91,3.3),3.8))
+                  + .71*noise3(vec3(under*vec2(3.2,5.9),8.35));
         float openSky = 1.-smoothstep(4.,12.,length(garden.xz));
-        float pool = mix(smoothstep(1.01,1.29,dap),1.,.31*openSky);
-        pool = max(pool, .87 * (1.-smoothstep(.72,2.38,length(garden.xz-vec2(.36,11.44)))));
-        float shade = mix(.62+1.13*pool,1.,smoothstep(5.,12.,garden.y));
-        vec3 sun = mix(vec3(.89,.95,1.06),vec3(1.18,1.08,.94),pool);
+        float pool = mix(smoothstep(1.13,1.36,dap),1.,.31*openSky);
+        pool = max(pool, .66 * (1.-smoothstep(.49,1.87,length(garden.xz-vec2(.36,11.44)))));
+        float shade = mix(.53+1.24*pool,1.,smoothstep(2.1,6.1,garden.y));
+        vec3 sun = mix(vec3(.84,.94,1.09),vec3(1.18,1.08,.94),pool);
         outgoingLight *= mix(sun * shade,vec3(1.),shine);
         #ifdef LAND
-          outgoingLight *= mix(vec3(.94,1.,.98),vec3(1.53,1.15,.99),vSoil.x);
+          float grit = noise3(vRest * 23.) + .55 * noise3(vRest * 43.);
+          outgoingLight *= .84 + .21 * grit;
+          outgoingLight *= mix(vec3(.94,1.,.98),vec3(1.49,1.13,.97),vSoil.x);
           outgoingLight += vec3(.034,.026,.008)*pool*openSky;
         #else
-          if (vColor.a > 12.95 && vColor.a < 13.45) {
-            float fleck = noise3(vRest * vec3(3.1,14.2,3.1));
-            outgoingLight *= .69 - .57*smoothstep(.71,.81,fleck);
-          }
-          if (vColor.a > 15.95 && vColor.a < 16.8) {
-            vec3 bark = vRest * vec3(21.,2.9,21.);
-            float split = noise3(bark) + .36*noise3(bark*2.7);
-            outgoingLight *= .48 + split*.86;
+          if (vColor.a > 5.95 && vColor.a < 6.5) {
+            float lichen = noise3(vRest*4.8) + .58*noise3(vRest*18.);
+            outgoingLight *= (.63 + .48*lichen) * (.58+.42*smoothstep(.03,.52,garden.y));
           }
         #endif
         float air = 1.-exp(-.00021 * pow(max(0.,length(vFogWay)-35.),2.));

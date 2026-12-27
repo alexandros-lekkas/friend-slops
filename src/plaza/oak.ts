@@ -1,12 +1,11 @@
 /** The woods. One shared mesh for the bark, one for the windblown sprays on the boughs. */
 import * as THREE from 'three';
-import { Clay } from '../render/clay';
+import { Clay, clayed } from '../render/clay';
 import { bundle, mixed, roll, stem } from '../render/leaf';
 import { GLOW, LIVING, SHINGLES, TRUNK, WOOD_X } from '../render/patterns';
 import { PLAIN, WIND } from '../render/surface';
 import { slim, thrifty } from '../render/thrift';
 import { breathe } from '../render/warm';
-import { daylight } from './day';
 import { headlands } from './garden';
 import { LADDER, TREES, land } from './layout';
 
@@ -34,7 +33,7 @@ function spray() {
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.38, vertexColors: true });
+  const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.42, vertexColors: true });
   mat.onBeforeCompile = (s) => {
     s.uniforms.wind = WIND;
     s.vertexShader = 'attribute float radius; uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `
@@ -42,7 +41,10 @@ function spray() {
       // Each tuft has its own centre in space. Keep its silhouette round even
       // when looking straight up into an oak or down from the bridge.
       vec2 offset = (uv * 2. - 1.) * radius;
-      offset += (.035 + uv.y*.06)*sin(wind*1.1 + position.zx*.91 + position.y);
+      float tilt = sin(position.x*1.7 + position.z*.91);
+      offset.y *= .84 + .14 * tilt;
+      offset.y += offset.x * tilt * .26;
+      offset += (.043 + uv.y*.096)*sin(wind*1.1 + position.zx*.91 + position.y);
       transformed += vec3(offset,0.) * mat3(modelViewMatrix);
     `);
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
@@ -72,53 +74,69 @@ export async function woods() {
   }
   function tree(x: number, y: number, z: number, size: number, kind: 'oak' | 'birch' | 'far' | 'great') {
     const birch = kind === 'birch', far = kind === 'far', great = kind === 'great';
+    const gateOak = birch && z < -12 && Math.abs(x) > 6.4;
     const seed = x * 7 + z, first = x < 0 && z > 9 && kind === 'oak';
     const limb = (path: Point[], width: number, end: number, sides: number) => {
       const points = path.map(([u, h, v]): Point => [x + u * size, y + h * size, z + v * size]);
-      bark.push(stem(points,
+      // Unroll the grain along the limb so it follows the bends of a fork.
+      const grain: number[] = [];
+      const length = Math.hypot(...path[path.length - 1].map((v, i) => v - path[0][i])) * size;
+      const branch = stem(points,
         (t, a) => size * (width + (end - width) * t) * (1 + 0.11 * cos(5 * a + 2 * t + x) + 0.05 * sin(8 * a + t)),
-        (t, a) => birch
-          ? mixed('#483732', '#e4dac3', sin(32 * t + 0.56 * cos(3 * a)) > 0.87 && sin(a + 14 * t) > -0.36 ? 0.04 : 0.78)
-          : mixed('#35211d', '#a06c45', 0.48 + 0.15 * cos(5 * a + t * 3 + x) + 0.065 * sin(11 * a - t * 6)),
-        { sides, rows: far ? 3 : birch && width > 0.14 ? 16 : great || width > 0.52 ? 10 : 5, kind: birch ? TRUNK : LIVING, more: () => birch ? 0 : 0.015 }));
+        (t, a, r) => {
+          grain.push(r * sin(a), t * length, r * cos(a));
+          return birch && !gateOak
+            ? mixed('#483732', '#e4dac3', sin(32 * t + 0.56 * cos(3 * a)) > 0.87 && sin(a + 14 * t) > -0.36 ? 0.04 : 0.78)
+            : mixed('#35211d', '#a06c45', 0.48 + 0.15 * cos(5 * a + t * 3 + x) + 0.065 * sin(11 * a - t * 6));
+        },
+        { sides, rows: far ? 3 : birch && width > 0.14 ? 16 : great || width > 0.52 ? 10 : 5, kind: birch && !gateOak ? TRUNK : LIVING, more: () => birch ? 0 : 0.015 });
+      branch.setAttribute('rest', new THREE.Float32BufferAttribute(grain, 3));
+      bark.push(branch);
     };
-    const angle = roll(seed) * 6.28, bend = birch ? 0.26 : 0.52, width = birch ? 0.165 : great ? 1.13 : 0.87;
+    const angle = roll(seed) * 6.28, bend = birch ? 0.26 : 0.52, width = gateOak ? 0.54 : birch ? 0.22 : great ? 1.13 : 0.87;
     const dx = cos(angle) * bend, dz = sin(angle) * bend;
-    limb([[0, -0.44, 0], [dx, 1.62, dz], [dx * 0.34, 3.2, dz * 0.62], [-dx, 4.9, -dz], [dx, 6.94, -dz]], width, width * 0.32, far ? 6 : great ? 16 : 10);
+    limb([[0, -0.44, 0], [dx, 1.62, dz], [dx * 0.34, 3.2, dz * 0.62], [-dx, 4.9, -dz], [dx, 6.94, -dz]], width, width * 0.18, far ? 6 : great ? 16 : 10);
     if (!far && !birch) for (let i = 0; i < 5; i++) {
       const a = i * 1.26 + angle;
       limb([[dx, 1.94, dz], [0.71 * cos(a), 0.48, 0.71 * sin(a)], [1.73 * cos(a), 0.06, 1.73 * sin(a)], [2.41 * cos(a + 0.17), -0.18, 2.41 * sin(a + 0.17)]], 0.39, 0.08, 6);
     }
     if (first) {
+      // Small, backlit fans follow the outside of the arch, with gaps for the sky.
+      for (let i = 0; i < 28; i++) {
+        const a = i * 2.4, u = roll(i + 45) * 4.52;
+        tuft(x + u + 0.36 * cos(a), y + 4.51 + 0.37 * u + 0.4 * sin(a), z + 0.78 * cos(i * 3.1),
+          0.41 + 0.49 * roll(i + 19), mixed('#8da858', '#ffe880', roll(i + 2)).multiplyScalar(2.12));
+      }
       // This low limb reaches across the strand, below the crown.
-      limb([[0, 2.45, 0], [1.01, 3.38, -0.64], [2.41, 3.86, -1.27], [3.18, 3.81, -1.6], [4.1, 4.65, -2.2]], 0.54, 0.105, 10);
-      limb([[2.39, 3.83, -1.26], [2.87, 4.5, -0.93], [3.73, 4.8, -0.41]], 0.27, 0.064, 7);
+      limb([[0, 2.45, 0], [1.01, 3.98, -0.64], [2.41, 4.65, -1.27], [3.18, 4.88, -1.6], [4.64, 5.28, -2.2]], 0.51, 0.065, 12);
+      limb([[2.39, 4.65, -1.26], [2.87, 5.04, -0.93], [3.73, 5.6, -0.41]], 0.23, 0.045, 8);
       for (let i = 0; i < 13; i++) {
         const a = i * 2.4, r = 0.42 + roll(i) * 0.55;
-        tuft(x + 4.13 + cos(a) * r, y + 5.08 + 0.47 * sin(i), z - (i % 2 ? 2.24 : 0.53) + r * sin(a),
-          0.45 + 0.45 * roll(i + 6), mixed('#a7ba61', '#fffbaa', roll(i)).multiplyScalar(2.35));
+        tuft(x + 4.13 + cos(a) * r, y + 6.03 + 0.47 * sin(i), z - (i % 2 ? 2.24 : 0.53) + r * sin(a),
+          0.37 + 0.41 * roll(i + 6), mixed('#a7ba61', '#fffbaa', roll(i)).multiplyScalar(2.35));
       }
     }
-    const tone = mixed('#cdda92', '#fffacf', roll(seed + 12)).multiplyScalar(birch ? 1.84 : 1.67);
+    const tone = mixed('#cdda92', '#fffacf', roll(seed + 12)).multiplyScalar(gateOak ? 1.43 : birch ? 1.73 : 1.52);
     const count = far ? 4 : birch ? 6 : 8;
     for (let i = 0; i < count; i++) {
-      const a = angle + i * 2.4, reach = (birch ? 1.67 : 2.97) * (0.7 + 0.52 * roll(seed + i));
+      const a = angle + i * 2.4, reach = (gateOak ? 2.23 : birch ? 1.76 : 3.32) * (0.7 + 0.52 * roll(seed + i));
       // The clearing is pruned back over the arch, the shelter and both paths.
       const temple = z < -12 && Math.abs(x) < 15;
       const inward = temple && x * cos(a) < 0;
       const u = cos(a) * (inward ? Math.min(reach, (Math.abs(x) - 5.85) / size) : reach);
       const v = sin(a) * reach * (great && sin(a) > 0 ? 0.29 : 1);
-      const h = (first ? 3.74 : 3.05) + i * 0.43 + 0.63 * roll(seed + i * 17) + (inward ? 0.77 : 0) + (birch ? 1.1 + 0.76 * sin(seed) : 0);
-      limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, h + 2.34, v]], width * 0.51, birch ? 0.032 : 0.11, far || birch ? 4 : 7);
+      const h = (first ? 3.31 : 3.05) + i * 0.43 + 0.63 * roll(seed + i * 17) + (inward ? 0.77 : 0) + (birch ? 1.1 + 0.76 * sin(seed) : 0);
+      limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, h + 2.34, v]], width * 0.51, gateOak ? 0.042 : birch ? 0.018 : 0.043, far || birch ? 4 : 7);
       const n = far ? 6 : birch ? 8 : PLAIN ? 10 : 14;
-      const radius = first ? 0.91 : birch ? 0.88 : far ? 1.74 : inward ? 1.11 : 1.44;
+      const scale = 0.76 + 0.51 * roll(seed + 13 * i);
+      const radius = scale * (first ? 0.91 : gateOak ? 1.14 : birch ? 0.88 : far ? 1.74 : inward ? 1.11 : 1.44);
       for (let j = 0; j < n; j++) {
         const b = j * 2.4 + a, lift = 2 * roll(seed + j * 43 + i) - 1;
-        const spread = j ? radius * Math.sqrt(1 - lift * lift) * (0.64 + 0.77 * roll(j + seed)) : 0;
-        const side = spread * cos(b), rise = j ? radius * lift * 0.91 : 0;
+        const spread = j ? radius * Math.sqrt(1 - lift * lift) * (0.74 + 0.83 * roll(j + seed)) : 0;
+        const side = spread * cos(b), rise = j ? radius * lift * 0.81 : 0;
         const light = 0.74 + 0.064 * i + (rise - side * 0.51) * 0.31 / radius;
-        const r = radius * (j ? 0.32 + 0.49 * roll(seed + j * 11 + i) : 1.03);
-        tuft(x + (u + side) * size, y + (h + 2.38 + rise) * size,
+        const r = radius * (j ? 0.27 + 0.51 * roll(seed + j * 11 + i) : 0.86);
+        tuft(x + (u + side) * size, y + (h + 2.29 + rise) * size,
           z + (v + spread * sin(b)) * size, r * size, tone.clone().multiplyScalar(light));
       }
     }
@@ -142,7 +160,7 @@ export async function woods() {
   g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
   g.setAttribute('radius', new THREE.Float32BufferAttribute(radii, 1));
   g.setIndex(index);
-  const wood = new THREE.Mesh(bundle(bark), daylight);
+  const wood = new THREE.Mesh(bundle(bark), clayed);
   wood.receiveShadow = true;
   slim(wood.geometry);
   thrifty(wood, 0.15);
@@ -176,6 +194,6 @@ function platform() {
   c.box([x, top + 1.37, back - 1.57], [1.03, 1.02, 0.12], { color: '#ffcb75', pattern: GLOW });
   for (const turn of [0, PI / 2]) c.box([x, top + 1.37, back - 1.49], [1.17, 0.076, 0.09], { ...planks, turn: [0, 0, turn] });
   const deck = c.mesh();
-  deck.castShadow = !PLAIN;
+  deck.castShadow = false;
   return deck;
 }

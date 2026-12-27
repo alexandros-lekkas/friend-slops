@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { pictureHeight } from '../glass';
-import { Emote } from '../sim/emotes';
+import { swaying } from '../settings';
 import { wearing } from '../render/cast';
 import { ease, Follow } from '../render/follow';
 import { Fires } from '../render/effects';
@@ -19,6 +19,8 @@ import type { Drawing } from '../render/drawing';
 import { nameAt, type Spot } from '../render/onename';
 import { shades, whole } from '../render/thrift';
 import { warm } from '../render/warm';
+import { Emote } from '../sim/emotes';
+import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
 import { Hands } from './hands';
@@ -29,10 +31,9 @@ import { build, type Built } from './place';
 
 export interface Friend { look: number; name: string; peer?: string }
 const { sin, cos, min, max, hypot, atan2 } = Math;
-const DEEP = new THREE.Color('#ff7a2c');
 const day: Mood = {
-  direction: [-46, 39, 31], sun: ['#ffdfad', 5.2], sky: ['#d3eaff', '#d2ab89', 1.52],
-  fog: ['#859db2', 0.0028], zenith: '#488fc2', lamps: [26, 1.5, 1], exposure: 1.34, air: 0, glow: 0.66,
+  direction: [-46, 39, 34], sun: ['#ffdfa5', 5.65], sky: ['#fff2d6', '#e3b891', 2.13],
+  fog: ['#859db2', 0.0028], zenith: '#488fc2', exposure: 1.34, air: 0, glow: 0.66,
 };
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
@@ -46,13 +47,14 @@ export class Plaza {
   private glare: Glow[] = [];
   private fires?: Fires;
   private built?: Built;
+  private toys?: Toys;
   private bodies: Body[] = [];
   private me = 0;
   private told = 0;
   private lastTold = '';
   private follow = new Follow();
   private eye = new THREE.Vector3();
-  private titleMove?: { at: THREE.Vector3; turn: THREE.Quaternion; fov: number; t: number };
+  private titleStart?: { at: THREE.Vector3; turn: THREE.Quaternion; fov: number; t: number };
   /** The first screen: nobody walks, and you stand there to be chosen. */
   title = false;
   readonly hands = new Hands();
@@ -73,7 +75,8 @@ export class Plaza {
 
   async build(): Promise<void> {
     const built = (this.built = await build());
-    this.place.root.add(built.root);
+    this.toys = new Toys(built.toys);
+    this.place.root.add(built.root, this.toys.mesh);
     this.fires = new Fires(built.fires.map((f) => { const p = this.place.out(f.x, f.y, f.z); return { x: p.x, y: p.y, z: p.z, size: f.size }; }));
     this.scene.add(this.fires.mesh);
     this.move(0.016, 0);
@@ -86,10 +89,11 @@ export class Plaza {
   /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
   enter(title = false, back = false): void {
     const { camera } = this;
-    this.titleMove = this.title && !title && !back
+    this.titleStart = this.title && !title && !back
       ? { at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, t: 0 }
       : undefined;
     this.title = title;
+    this.toys?.reset();
     this.greet(back);
     if (title || !back) this.bodies.forEach((b, i) => {
       Object.assign(b, walker(), arrival(i), { room: 0, heard: undefined, at: -99 });
@@ -125,7 +129,7 @@ export class Plaza {
       if (this.played) slop.say('Again?', true);
       this.played = false;
     }
-    else once('gate', 'Pick a gate!');
+    else once('gate', GATES.length > 1 ? 'Pick a gate!' : 'Walk to the totem!');
   }
   /** A match has been played since one was last here. */
   played = false;
@@ -205,9 +209,7 @@ export class Plaza {
     if (b === this.bodies[this.me]) room ? this.slop.hush() : this.slop.say('Welcome back!', true);
     const nth = this.bodies.indexOf(b), from = GATES[b.room - 1], place = room || !from ? arrival(nth) : outside(from, nth);
     Object.assign(b, walker(), place, { room, heard: undefined });
-    if (b === this.bodies[this.me]) {
-      this.face(place.yaw);
-    }
+    if (b === this.bodies[this.me]) this.face(place.yaw);
   }
   /** While I am in a game's lobby the others still have to hear that I am. */
   idle(): void { this.share(performance.now() / 1000); }
@@ -220,6 +222,7 @@ export class Plaza {
   private move(dt: number, time: number): void {
     const now = performance.now() / 1000;
     const push = this.hands.read(dt, now);
+    this.toys?.ride.step(this.title ? [] : this.bodies, dt, swaying());
     this.bodies.forEach((b, i) => {
       // In a game's own lobby: nobody sees them here.
       if (b.room) return b.actor.walk(b, dt, time, true);
@@ -244,17 +247,18 @@ export class Plaza {
         const still = now - b.at > 1;
         [b.vx, b.vz, b.speed, b.grounded] = still ? [0, 0, 0, true] : [h.vx, h.vz, b.speed + (h.speed - b.speed) * k, h.grounded];
       }
-      const seat = b.grounded && b.speed < 0.12 && seatAt(b.x, b.z);
+      const ride = this.toys?.ride.seat(b);
+      const seat = ride ?? (b.grounded && b.speed < 0.12 && seatAt(b.x, b.z));
       if (seat && !b.actor.p.emote) b.actor.act(Emote.sit, time);
       b.actor.mood.look = this.title ? { x: this.camera.position.x, y: this.camera.position.y - 1.3, z: this.camera.position.z } : undefined;
-      b.actor.walk({ ...b, y: ground(b.x, b.z) + b.y, yaw: seat ? seat.yaw : b.yaw }, dt, time);
-      const ready = b.actor.ready;
+      b.actor.walk({ ...b, x: ride?.x ?? b.x, z: ride?.z ?? b.z, y: ride?.y ?? ground(b.x, b.z) + b.y, yaw: seat ? seat.yaw : b.yaw }, dt, time);
+      const crowd = this.bodies.length >= 4;
       // Until the worker returns a friend's cheaper shadow, keep the contact shade
       // under their feet without a second full-detail draw of hair and clothes.
-      if (ready && i !== this.me) for (const mesh of b.actor.person.root.children) {
+      if (b.actor.ready && (i !== this.me || crowd)) for (const mesh of b.actor.person.root.children) {
         if (!(mesh instanceof THREE.SkinnedMesh)) continue;
         shades(mesh.geometry);
-        mesh.castShadow = mesh.geometry.drawRange.count < 54000;
+        mesh.castShadow = mesh.geometry.drawRange.count < (crowd ? (i === this.me ? 12000 : 0) : 54000);
         whole(mesh.geometry);
       }
     });
@@ -282,7 +286,7 @@ export class Plaza {
       const wide = w > h, off = wide ? -0.37 : -1.32, back = wide ? 4.82 : 5.92, sway = sin(performance.now() / 4000) * 0.12;
       camera.fov = wide ? 56 : 68;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
-      camera.lookAt(this.place.out(me.x + (wide ? -2.46 : 0.12), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
+      camera.lookAt(this.place.out(me.x + (wide ? -2.25 : 0.44), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
       if (camera.view?.enabled) camera.clearViewOffset();
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
@@ -292,7 +296,7 @@ export class Plaza {
     this.follow.update(camera, { ...me, y: ground(me.x, me.z) + me.y }, hands, dt, clearBehind, cut);
     camera.position.add(this.place.root.position);
     // Ease from the live title into the moving follow camera. Input stays live.
-    const start = this.titleMove;
+    const start = this.titleStart;
     if (start) {
       start.t = min(1, start.t + dt / 0.55);
       const left = 1 - start.t * start.t * (3 - 2 * start.t);
@@ -300,7 +304,7 @@ export class Plaza {
       camera.quaternion.slerp(start.turn, left);
       camera.fov += (start.fov - camera.fov) * left;
       camera.updateProjectionMatrix();
-      if (start.t === 1) this.titleMove = undefined;
+      if (start.t === 1) this.titleStart = undefined;
     }
     camera.updateMatrixWorld();
     SEEN.value.set(X + me.x, Z + me.z);
@@ -313,11 +317,6 @@ export class Plaza {
     const centre = place.out(me.x * 0.75, 0, me.z * 0.75);
     this.scene.aim(centre.x, centre.y, centre.z);
     const hungry = GATES[0], [px, pz] = padOf(hungry);
-    const [mx, mz] = along(hungry.turn, RADIUS - 1.6);
-    const lamp = this.scene.lights[0];
-    lamp.intensity = 14 * (1 + sin(time * 11) * 0.06 + sin(time * 23) * 0.04);
-    lamp.color.copy(DEEP);
-    place.out(mx, 2.3, mz, lamp.position);
     this.glare = built.fires.map((f) => { const p = place.out(f.x, f.y + 0.4, f.z); return { x: p.x, y: p.y, z: p.z, color: WARM, tight: 1.16, power: 0.051 }; });
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
     let party = 0, hop = 0;
@@ -333,7 +332,7 @@ export class Plaza {
     const [gx, gz] = along(hungry.turn, RADIUS + 2.6);
     const yaw = near ? atan2(sin(atan2(near.x - gx, near.z - gz) + hungry.turn), cos(atan2(near.x - gx, near.z - gz) + hungry.turn)) : 0;
     this.gaze += (max(-0.9, min(0.9, yaw * 1.6)) - this.gaze) * 0.04;
-    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.48, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
+    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.24, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
   }
   private gaze = 0;
 
@@ -351,6 +350,7 @@ export class Plaza {
     const step = min(0.1, dt);
     this.move(step, time);
     this.listen?.(this.bodies, this.me, this.hands.yaw, this.title);
+    this.toys?.update(this.title ? [] : this.bodies, time, step, this.hands.yaw, swaying(), this.bodies[this.me]);
     this.look(step);
     this.watch(step);
     // It keeps to whoever hosts, first in the list, on everybody's screen. While they are in a game's lobby it comes to you.

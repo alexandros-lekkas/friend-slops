@@ -47,7 +47,7 @@ export const BLOCKS: Block[] = [
   at([-11.1, -17.12], 1.74, true),
   at([0, -21.6], 4.25, true),
   ...TORCHES.map(([x, z]) => at([x, z], 0.24)),
-  ...TREES.map(([x, z, r]) => at([x, z], r < 0.87 ? 0.29 : r * 0.88, true)),
+  ...TREES.map(([x, z, r]) => at([x, z], r < 0.87 ? (z < -12 ? 0.43 : 0.29) : r * 0.88, true)),
   ...[-1, 0, 1].map((s) => at([HULL[0] + s, HULL[1] - s * 0.37], 0.78)),
   ...[-1, 1].flatMap((s) => [
     at([4.75 * s, -17.6], 1.63, true),
@@ -64,15 +64,6 @@ const fade = (value: number) => {
   const t = max(0, min(1, value));
   return t * t * (3 - 2 * t);
 };
-
-/** Foot traffic peters out across the field. Two well worn ways lead out of it. */
-export function traffic(x: number, z: number) {
-  const turn = GATES[1]?.turn;
-  const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
-  const casino = turn === undefined ? Infinity : abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
-  const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
-  return fade((2.28 - min(casino, trail, shore + 0.67) + 0.21 * sin(x * 3 + z)) / 1.45);
-}
 
 /** A sandy tongue runs out from the clearing. Negative beyond the waterline. */
 export function inland(x: number, z: number) {
@@ -142,6 +133,21 @@ export function ground(x: number, z: number): number {
   if (x > 7) return terraceAt(x, z)?.top ?? max(-0.2, land(x, z));
   const seat = z > -2 && z < 9 && seatAt(x, z);
   return seat ? land(seat.x, seat.z) + 0.45 : max(-0.2, land(x, z));
+}
+
+/** Foot traffic peters out across the field. Two well worn ways lead out of it. */
+export function traffic(x: number, z: number) {
+  const turn = GATES[1]?.turn;
+  const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
+  const casino = turn === undefined ? Infinity : abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
+  const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
+  return fade((2.29 - min(casino, trail, shore + 0.67) + 0.085 * sin(x * 3 + z)) / 1.27);
+}
+
+/** Dust on the worn ways, trampled leaves in grass. Bare feet keep the seats, shallows and climbs clean. */
+export function soil(x: number, z: number) {
+  if (inland(x, z) < 0.6 || ground(x, z) !== land(x, z)) return;
+  return inland(x, z) > 2.6 && traffic(x, z) < 0.35 ? 'grass' : 'path';
 }
 
 /** Where to, at most 1 long, on the place's own axes. */
