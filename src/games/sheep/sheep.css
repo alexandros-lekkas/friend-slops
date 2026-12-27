@@ -30,3 +30,4 @@ body:not([data-inside=sheep]) > :is(.sheep-score, .sheep-home, .sheep-key), :is(
 @keyframes sheep-beat { 50% { scale: 1.13; } }
 @keyframes sheep-press { 50% { translate: 0 5px; } }
 @keyframes sheep-glow { 50% { background: #d9b45c; color: #2c4038; box-shadow: 0 0 0 7px #ffe9a8b0, var(--shade); } }
+@media (max-height: 500px) { .sheep-score { gap: 0; padding: 4px 6px 4px 11px; font-size: 15px; } .sheep-score > b { font-size: 20px; } .sheep-score span { padding: 4px 5px; gap: 3px; } .sheep-score svg { width: 20px; height: 16px; } .sheep-score .first::before { left: 6px; } }
