@@ -12,7 +12,7 @@ import { ground, PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
 import { clearAisle, freeCamera } from './aisle';
-import { fadeTo, HIDEABLE, inWay } from './part';
+import { fadeTo, HIDEABLE, inWay, SITTING, WALKING } from './part';
 import { frameTable } from './framing';
 import * as art from './art';
 import { watch } from '../../../render/watch';
@@ -37,6 +37,7 @@ import { Tables } from './tables';
 import { money } from '../money';
 import { options } from '../options';
 
+const AT = new THREE.Vector3(), AWAY = new THREE.Vector3();
 interface Coin { p: THREE.Vector3; v: THREE.Vector3; r: number; life: number; color: number; size: number }
 const COINS = 420;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -47,7 +48,7 @@ export class View {
   private counter?: THREE.Group;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
   readonly tables: Tables;
-  private people = new Map<number, { human: Human; look: number; name: string; tag: THREE.Sprite; wave: THREE.Mesh }>();
+  private people = new Map<number, { human: Human; look: number; name: string; wide: number; tag: THREE.Sprite; wave: THREE.Mesh }>();
   private staff: { human: Human; yaw: number; x: number; y: number; z: number; place: number }[] = [];
   private coins: Coin[] = [];
   /** Coins that fly in a moment. */
@@ -134,12 +135,13 @@ export class View {
     if (one && one.look === look && one.name === name) return one;
     if (one) this.forget(id);
     const human = new Human(LOOKS[look % LOOKS.length], this.weak, this.wardrobe);
-    const map = paint(512, 96, (g, w, h) => { g.font = `54px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#180a0e'; g.strokeText(name, w / 2, h / 2); g.fillStyle = '#fff4dc'; g.fillText(name, w / 2, h / 2); });
+    let wide = 1;
+    const map = paint(512, 96, (g, w, h) => { g.font = `54px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#180a0e'; g.strokeText(name, w / 2, h / 2); g.fillStyle = '#fff4dc'; g.fillText(name, w / 2, h / 2); wide = (g.measureText(name).width + 12) / w; });
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
     tag.scale.set(1.28, 0.24, 1);
     const wave = new THREE.Mesh(this.ring.shape, this.ring.paint);
     this.scene.add(human.root, tag, wave);
-    one = { human, look, name, tag, wave };
+    one = { human, look, name, wide, tag, wave };
     this.people.set(id, one);
     return one;
   }
@@ -224,13 +226,21 @@ export class View {
         one.human.root.visible = (!mine || this.following) && !inShot && !inside;
         if (one.human.root.visible && session) {
           const minePose = session.poses[session.me];
-          fadeTo(one.human.root, minePose && inWay(one.human.root.position, this.camera.position, new THREE.Vector3(minePose.x, minePose.y + 1.2, minePose.z), 0.35) ? 0 : 1, dt);
+          fadeTo(one.human.root, minePose && inWay(one.human.root.position, this.camera.position, new THREE.Vector3(minePose.x, minePose.y + 1.2, minePose.z), 0.35, undefined, !mine && mySeat < 0 ? WALKING : SITTING) ? 0 : 1, dt);
         }
         one.tag.position.set(pose.x, y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
         one.tag.visible = !mine && !inShot && away > 1.2 && !(p.at === mySeat && PLACES[mySeat]?.kind === 'poker' && w.tables[mySeat].poker?.hands.length);
         // No larger on the screen than from five metres.
         one.tag.scale.set(1.28, 0.24, 1).multiplyScalar(Math.min(1, away / 5));
+        // At a table a narrow picture would cut a name off: it stays eight pixels inside the edge.
+        if (seated && mySeat === p.at && one.tag.visible) {
+          const at = AT.copy(one.tag.position).project(camera), half = one.wide * one.tag.scale.x / 2 / Math.max(0.1, AWAY.copy(one.tag.position).applyMatrix4(camera.matrixWorldInverse).z * -1) * camera.projectionMatrix.elements[0];
+          const most = 1 - half - 16 / innerWidth;
+          // Whoever sits beside me needs no name: it would float above the picture.
+          if (Math.abs(at.y) > 0.86) one.tag.visible = false;
+          else if (Math.abs(at.x) > most && Math.abs(at.x) < 1.5) { at.x = Math.sign(at.x) * most; one.tag.position.copy(at.unproject(camera)); }
+        }
         one.wave.visible = !mine && talking.has(i);
         one.wave.position.set(pose.x, y + 2.35, pose.z);
         one.wave.lookAt(this.camera.position);
@@ -337,10 +347,10 @@ export class View {
   private following = false;
   private hideables: THREE.Object3D[] = [];
 
-  /** Plants, lamps, ornaments and people nearer than 60 cm, or between camera and player, fade out and come back softly. */
+  /** Plants, lamps and ornaments nearer than 60 cm, people within arm's reach while walking, and whatever stands between camera and player, fade out and come back softly. */
   private makeWay(dt: number, me?: { x: number; y: number; z: number }): void {
     if (!this.hideables.length) this.scene.traverse((obj) => { if (obj.name === HIDEABLE) this.hideables.push(obj); });
-    const cam = this.camera.position;
+    const cam = this.camera.position, near = this.following ? WALKING : SITTING;
     const player = me ? new THREE.Vector3(me.x, me.y + 1.2, me.z) : cam;
     for (const obj of this.hideables) {
       const at = obj.getWorldPosition(new THREE.Vector3());
@@ -348,11 +358,11 @@ export class View {
       fadeTo(obj, me && inWay(at, cam, player, 0.4, box) ? 0 : 1, dt);
     }
     for (const s of this.staff) {
-      fadeTo(s.human.root, me && inWay(s.human.root.position, cam, player, 0.35) ? 0 : 1, dt);
+      fadeTo(s.human.root, me && inWay(s.human.root.position, cam, player, 0.35, undefined, near) ? 0 : 1, dt);
     }
     for (const guest of this.regulars.root.children) {
       if (!guest.visible) continue;
-      fadeTo(guest, me && inWay(guest.position, cam, player, 0.35) ? 0 : 1, dt);
+      fadeTo(guest, me && inWay(guest.position, cam, player, 0.35, undefined, near) ? 0 : 1, dt);
     }
   }
 

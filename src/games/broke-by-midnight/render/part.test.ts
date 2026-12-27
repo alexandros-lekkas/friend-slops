@@ -7,6 +7,7 @@ vi.mock('../party/kit', () => ({ Kit: class {} }));
 
 it('keeps the shader of whoever fades, and gives back the shared material afterwards', () => {
   const skin = new THREE.MeshStandardMaterial(), hook = () => undefined;
+  skin.defines = { ...skin.defines, WORN: '0.0' };
   skin.onBeforeCompile = hook;
   skin.customProgramCacheKey = () => 'skin';
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), skin), group = new THREE.Group().add(mesh);
@@ -14,7 +15,7 @@ it('keeps the shader of whoever fades, and gives back the shared material afterw
   expect(mesh.material).toBe(skin);
   fadeTo(group, 0, 0.1);
   expect(mesh.material).not.toBe(skin);
-  expect(mesh.material).toMatchObject({ onBeforeCompile: hook, transparent: true });
+  expect(mesh.material).toMatchObject({ onBeforeCompile: hook, transparent: true, defines: { WORN: '0.0' } });
   expect(mesh.material.customProgramCacheKey()).toBe('skin');
   expect(skin.opacity).toBe(1);
   for (let i = 0; i < 40; i++) fadeTo(group, 1, 0.1);

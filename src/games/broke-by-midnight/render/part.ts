@@ -22,7 +22,8 @@ const mats = (mesh: THREE.Mesh) => Array.isArray(mesh.material) ? mesh.material 
 const pairs = new WeakMap<THREE.Mesh, { solid: THREE.Material | THREE.Material[]; glassy: THREE.Material | THREE.Material[] }>();
 const glassy = (m: THREE.Material): THREE.Material => {
   const copy = m.clone();
-  // clone() leaves the shader hooks behind, and with them the look of skin, hair and cloth.
+  // clone() leaves the shader hooks and switches behind, and with them the look of skin, hair and cloth.
+  copy.defines = m.defines && { ...m.defines };
   copy.onBeforeCompile = m.onBeforeCompile;
   copy.customProgramCacheKey = m.customProgramCacheKey;
   copy.transparent = true;
@@ -51,12 +52,13 @@ export function fadeTo(group: THREE.Object3D, want: number, dt: number): void {
   });
 }
 
-export function inWay(at: THREE.Vector3, cam: THREE.Vector3, player: THREE.Vector3, radius: number, box?: THREE.Box3): boolean {
+/** `near`: how close to the camera anything fades. Whoever walks sees nobody's hat fill the picture. */
+export const WALKING = 1.2, SITTING = 0.6;
+export function inWay(at: THREE.Vector3, cam: THREE.Vector3, player: THREE.Vector3, radius: number, box?: THREE.Box3, near = 0.6): boolean {
   if (box) {
-    const near = box.clampPoint(cam, new THREE.Vector3());
-    if (near.distanceTo(cam) < 0.6) return true;
+    if (box.distanceToPoint(cam) < near) return true;
     at = box.getCenter(new THREE.Vector3());
-  } else if (at.distanceTo(cam) < 0.6 + radius) return true;
+  } else if (new THREE.Vector3(at.x, THREE.MathUtils.clamp(cam.y, at.y, at.y + 1.7), at.z).distanceTo(cam) < near + radius) return true;
   const span = player.clone().sub(cam);
   const long = span.lengthSq() || 1;
   const t = THREE.MathUtils.clamp(at.clone().sub(cam).dot(span) / long, 0, 1);

@@ -1,4 +1,5 @@
 /** Every picture in the casino, drawn in code. */
+import { PLAIN } from '../../../render/quality';
 import * as THREE from 'three';
 import { SEAT_ANGLES } from '../sim/room';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -268,13 +269,15 @@ export function neon(signs: Sign[]): THREE.Mesh {
       const x = width / 2, y = height * (i + 0.5) + 6;
       g.shadowColor = g.strokeStyle = css(color);
       // A bent tube round each letter. Its middle stays dark, so the word reads through the glow.
+      // Weak machines have no glow pass, so there the glow is painted.
+      if (PLAIN) { g.shadowBlur = 46; g.lineWidth = 12; g.strokeText(text, x, y); }
       g.shadowBlur = 16;
       g.lineWidth = 9;
       g.strokeText(text, x, y);
       g.shadowBlur = 0;
       g.fillStyle = '#000';
-      g.strokeStyle = '#ffffff99';
-      g.lineWidth = 3;
+      g.strokeStyle = PLAIN ? '#fffffff0' : '#ffffff99';
+      g.lineWidth = PLAIN ? 4.5 : 3;
       g.strokeText(text, x, y);
     });
   });

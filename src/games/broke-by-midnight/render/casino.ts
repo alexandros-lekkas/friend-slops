@@ -1,4 +1,5 @@
 /** The building and everything in it that never moves. */
+import { PLAIN } from '../../../render/quality';
 import * as THREE from 'three';
 import { detail, FINISHES, GRAIN, type Kit } from '../party/kit';
 import { BAR, CRAPS, ground, LIARS, POKER, SALON, PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS, TRACK } from '../sim/room';
@@ -212,8 +213,8 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   root.add(nightWindows(k));
   alley(k, root, wash);
   // Lamplight on the green runner leads from the pit up to the round tables.
-  wash(0, 0.02, -6.35, 5.2, 3.4, 0xff9a3c, 0.13);
-  wash(0, SALON.y + 0.02, -10, 3.2, 4.4, 0xff9a3c, 0.12);
+  wash(0, 0.02, -6.35, 5.2, 3.4, 0xff9a3c, PLAIN ? 0.04 : 0.13);
+  wash(0, SALON.y + 0.02, -10, 3.2, 4.4, 0xff9a3c, PLAIN ? 0.04 : 0.12);
   part(root, PENDANT.x, 0, PENDANT.z, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }));
   part(root, LIARS.x, 0, LIARS.z, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }));
   part(root, CRAPS.x, 0, CRAPS.z - 0.4, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }, 3.35));
@@ -259,7 +260,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   hung.push(framed(k.from(12.5, 0, -12.5, -Math.PI / 2), 2, 0.35, 2.85, 1.5).applyMatrix4(new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(12.5, 0, -12.5)));
   root.add(new THREE.Mesh(mergeGeometries(hung), new THREE.MeshStandardMaterial({ map: art.posters(), roughness: 0.8 })));
   curtain(calm.from(-HALF_X, 0, 9, Math.PI / 2), 2.9, 3.7);
-  sign('BROKE BY MIDNIGHT', 0xff3d5a, 0.95, 0, 3.85, HALF_Z - 0.35, Math.PI);
+  sign('BROKE BY MIDNIGHT', 0xff3d5a, PLAIN ? 0.78 : 0.95, 0, 3.85, HALF_Z - 0.35, Math.PI);
 
   // The brass horseshoe and the row of bulbs over the photo finish.
   k.from(TRACK.x, 0, TRACK.z - 5);
