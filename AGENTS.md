@@ -2,7 +2,7 @@
 
 Party games for friends in the browser, in one place. Friends meet on a plaza, walk to the gate of a game, play it together and come back. Three.js, TypeScript, Vite, WebRTC through Trystero.
 
-It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its first game. The live Hungry Totem moves over once a round plays as well here as there. Broke by Midnight is the second gate. Keep it simple: no prizes, coins or shops on the plaza.
+It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its first game. The live Hungry Totem moved over on 27 December 2026. Broke by Midnight is the second gate. Keep it simple: no prizes, coins or shops on the plaza.
 
 ## Layout
 
@@ -50,6 +50,7 @@ It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its firs
 
 ## Going live
 
-- At friend-slops.aflekkas.com, once released. A push only checks. `gh workflow run deploy.yml --ref main -f target=live` checks and releases main, `-f target=back` gives everybody the version before, and the same again comes back. The first release and the later move of Hungry Totem are in `docs/cutover.md`.
-- The live game is https://github.com/alexandros-lekkas/hungry-totem and is released from there. Never deploy to its addresses from here: the remote `hungry-totem` is for fetching only.
-- Take over its fixes with `git fetch hungry-totem` and `git cherry-pick` or `git merge hungry-totem/main`, and leave its deploy files out.
+- At friend-slops.aflekkas.com. A push only checks. `gh workflow run deploy.yml --ref main -f target=live` checks and releases main, `-f target=back` gives everybody the version before, and the same again comes back. The first release and the later move of Hungry Totem are in `docs/cutover.md`.
+- hungry-totem.aflekkas.com serves this same game since 27 December 2026. Never release from the old `hungry-totem` repository: its Deploy would overwrite the move. Undo: `-f target=cutover-back -f version=9d4e87a5-5e64-4597-9e26-a0c919d17287`.
+- `live` updates friend-slops.aflekkas.com only. The old address stays at the build of the move (`eec868bb`) until the workflow gets a target for it: `cutover` checks that the original game is still there, so it cannot run twice.
+- If the old repository still gets fixes, take them over with `git fetch hungry-totem` and `git cherry-pick` or `git merge hungry-totem/main`, and leave its deploy files out.
