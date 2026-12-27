@@ -4,7 +4,12 @@ import { HORSES, horseAt, RACE } from './rules';
 
 it('covers the whole field at the listed payouts', () => {
   expect(HORSES.reduce((s, c) => s + c.chance, 0)).toBeCloseTo(1);
-  for (const c of HORSES) expect(c.chance * c.pay).toBeGreaterThan(0.99);
+  for (const c of HORSES) {
+    expect(c.chance * c.pay).toBeGreaterThan(0.99);
+    expect(c.chance * c.pay).toBeLessThanOrEqual(1);
+  }
+  // The stake needed to guarantee a dollar back must be at least a dollar.
+  expect(HORSES.reduce((sum, h) => sum + 1 / h.pay, 0)).toBeGreaterThanOrEqual(1);
 });
 
 it('the winning horse is really in front at the end, and only then', () => {

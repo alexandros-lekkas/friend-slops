@@ -1,3 +1,4 @@
+import { accrue } from '../../../net/credit';
 /** A running game as one browser sees it. The host runs the rules, guests follow. */
 import { idleInput, type Body, type Input, type PartyWorld, type Rules, type Sim } from './types';
 
@@ -46,7 +47,7 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
   poses: Body[] = [];
   readonly game: Sim<W, A, E>;
   private before: Body[] = [];
-  private remotes = new Map<string, { id: number; queue: { seq: number; input: Input }[]; last: number; fresh: boolean }>();
+  private remotes = new Map<string, { id: number; queue: { seq: number; input: Input }[]; last: number; credit: number; paid: number; fresh: boolean }>();
   private mine: E[] = [];
   private out: E[] = [];
   private ticks = 0;
@@ -58,7 +59,7 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
   get world(): W { return this.game.world; }
 
   add(peer: string, id: number): void {
-    this.remotes.set(peer, { id, queue: [], last: 0, fresh: true });
+    this.remotes.set(peer, { id, queue: [], last: 0, credit: 0, paid: performance.now(), fresh: true });
   }
   refresh(peer: string): void {
     const remote = this.remotes.get(peer);
@@ -91,14 +92,19 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
     game.drive(this.me, input);
     for (const remote of this.remotes.values()) {
       // One a tick. Two when a slow connection delivers a clump. None: friction still works on a body that was thrown.
+      accrue(remote, 1000 / 60, 6);
       const n = remote.queue.length > 5 ? 2 : 1;
       if (!remote.queue.length) {
         const p = game.world.players[remote.id];
-        if (game.world.clock < p.down) game.drive(remote.id, idleInput(p.yaw));
+        if (game.world.clock < p.down) {
+          game.drive(remote.id, idleInput(p.yaw));
+          remote.credit = Math.max(0, remote.credit - 1);
+        }
       }
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < n && remote.credit >= 1; i++) {
         const next = remote.queue.shift();
         if (!next) break;
+        remote.credit--;
         remote.last = next.seq;
         game.drive(remote.id, next.input);
       }

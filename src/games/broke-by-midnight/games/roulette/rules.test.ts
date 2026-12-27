@@ -142,3 +142,11 @@ it('remembers the last numbers, and goes on when everybody has seen the result',
     expect(t.last).toHaveLength(i);
   }
 });
+
+it('rejects a partial refund without a pick before touching any stack', () => {
+  const { g, t, w } = table();
+  g.act(0, { k: 'bets', bets: [[RED, 20], [BLACK, 5]] });
+  g.act(0, { k: 'back', amt: 20 });
+  expect(t.bets.map((b) => b.amt)).toEqual([20, 5]);
+  expect(w.players[0].cash).toBe(loan(1) - 25);
+});

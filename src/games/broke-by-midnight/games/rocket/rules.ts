@@ -37,6 +37,11 @@ export const rules: TableRules = {
       const p = g.world.players[b.p];
       if (b.pay === undefined && (!p?.here || p.at !== s)) cash(g, s, b, hundredths(rocketAt(now - TICK)));
     }
+    // Midnight waits for live stakes, not an empty flight.
+    if (g.world.phase === 'last' && t.bets.every((b) => b.pay !== undefined)) {
+      t.result = [hundredths(m)];
+      return g.go(t, 'done', 0);
+    }
     if (m >= ROCKET_MOST || bursts(rocketAt(now - TICK), m, g.luck)) {
       t.result = [hundredths(m)];
       for (const b of t.bets) if (b.pay === undefined) g.settle(s, b, 0);
