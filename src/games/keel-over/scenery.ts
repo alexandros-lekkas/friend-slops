@@ -149,7 +149,10 @@ function sea() {
 export function fjord(scene: LitScene) {
   const platform = raft(), water = sea(), cargo = [cask(), cask(), cask()];
   const cliffs = mountains(); cliffs.castShadow = false;
-  scene.add(water, cliffs, landing(), platform, ...cargo);
+  // Water and deck form the playing surface. Only loose cargo should fade in front of the camera.
+  const playingSurface = new Group();
+  playingSurface.add(water, platform);
+  scene.add(playingSurface, cliffs, landing(), ...cargo);
   platform.matrixAutoUpdate = false;
   const foam = Array.from({ length: 11 }, () => {
     const ring = new Mesh(new RingGeometry(0.85, 1, 32), new MeshBasicMaterial({ color: '#c4dfd8', transparent: true, depthWrite: false }));
