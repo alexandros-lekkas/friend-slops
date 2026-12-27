@@ -21,6 +21,13 @@ const { sheetOf } = await import('../src/sheets');
 const { lookKey } = await import('../src/render/bodies');
 
 describe('the number of a look', () => {
+  it('keeps a newer Friend Slops choice when the old Totem choice is still present', () => {
+    const kept = new Map([['look', '5'], [PERSON, '9']]);
+    const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+    expect(savedPerson(store, true)).toBe(9);
+    expect(savedPerson(store, false)).toBe(9);
+    expect(kept.get('look')).toBe('5');
+  });
   it('moves each old choice once and preserves a later Friend Slops choice', () => {
     for (const [before, after] of [0, 1, 2, 3, 4, 7, 6, 5].entries()) {
       const kept = new Map([['look', String(before)]]);
