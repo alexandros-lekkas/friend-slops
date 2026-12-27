@@ -80,8 +80,16 @@ export class Plaza {
       const previous = renderer.getRenderTarget();
       renderer.setRenderTarget(post?.scene ?? null);
       try {
-        renderer.compile(group, this.camera, this.scene);
-        renderer.compile(this.scene, this.camera);
+        // The cast and the idol arrive asynchronously. A shader linked before
+        // their colours arrive would take RGB and lose the fourth pattern channel.
+        for (const part of [...group.children, ...this.scene.children]) {
+          if (part instanceof THREE.Light) continue;
+          let ready = true;
+          part.traverse(o => {
+            if (o instanceof THREE.Mesh && !o.geometry.attributes.position) ready = false;
+          });
+          if (ready) renderer.compile(part, this.camera, this.scene);
+        }
         renderer.getContext().flush();
       } finally {
         renderer.setRenderTarget(previous);
