@@ -378,13 +378,18 @@ export function reweigh(m: Mould, o: Outfit, killer: boolean, key: string, again
     return best;
   };
   const where = mirrored.map(onArm);
+  // What was made without arms in mind never follows one.
+  const armless = new Uint8Array(g.parts).fill(1);
+  g.of.forEach((j, i) => { for (let k = 0; k < 4; k++) if (m.skinIndex![i * 4 + k] >= ARM && m.skinIndex![i * 4 + k] < THIGH && m.skinWeight![i * 4 + k] > 0.02) armless[g.part[j]] = 0; });
+  // A separate mantle can be much broader than the bare arms under it.
+  const bare = o.parts.some(p => p.separate && p.stuff === 'skin' && p.on === 'arms');
   // How thick the arm is with its sleeve, seen from outside where nothing else is in the way.
   const thick: number[][] = Array.from({ length: 14 }, () => []);
   const [ux, uy] = unit(sub(f.elbow, f.shoulder));
   for (let i = 0; i < n; i++) {
     const { d, t, off } = where[i];
     const out = g.normal[i][0] * Math.sign(g.at[i][0]) * -uy + g.normal[i][1] * ux;
-    if (!headed[i] && t > 0.1 && t < 2.3 && off > 0.02 && out > 0.6 && d < 0.2) thick[Math.floor(t * 6)].push(d);
+    if ((!bare || !armless[g.part[i]]) && !headed[i] && t > 0.1 && t < 2.3 && off > 0.02 && out > 0.6 && d < 0.2) thick[Math.floor(t * 6)].push(d);
   }
   const girth = thick.map((l) => (l.length ? l.sort((a, b) => a - b)[Math.floor(l.length * 0.9)] : 0));
   for (let i = 0; i < 14; i++) if (!girth[i]) girth[i] = girth.slice(0, i).reverse().find((v) => v) ?? girth.find((v) => v) ?? 0.08;
@@ -398,9 +403,6 @@ export function reweigh(m: Mould, o: Outfit, killer: boolean, key: string, again
     if (d < r * 1.25 + 0.012 && off > r * 0.45) holds[g.part[i]]++;
     if (d < r * 1.25 + 0.012) own[g.part[i]]++;
   }
-  // What was made without arms in mind never follows one.
-  const armless = new Uint8Array(g.parts).fill(1);
-  g.of.forEach((j, i) => { for (let k = 0; k < 4; k++) if (m.skinIndex![i * 4 + k] >= ARM && m.skinIndex![i * 4 + k] < THIGH && m.skinWeight![i * 4 + k] > 0.02) armless[g.part[j]] = 0; });
   // First what is sure, 1 for arm and 0 for trunk. The rest goes with whatever is nearer along the surface.
   const arm = new Float64Array(n).fill(-1);
   for (let i = 0; i < n; i++) {
