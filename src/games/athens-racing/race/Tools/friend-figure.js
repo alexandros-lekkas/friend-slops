@@ -4,7 +4,7 @@
 //   const f=friendFigure(data);  rig.add(f.group)      in the shell's space: x ahead, y up, z right
 //   f.follow(hands,sit)          the player: fists where the solved hands are, trunk and head with `sit` (Tools/driver.js)
 //   f.steer(angle)               a friend: both fists on the rim, turned by this much
-//   f.inside(true)               from the driver's own eyes: only the arms, and those slimmer
+//   f.inside(true)               from the driver's own eyes: nothing. A mitten that close hides the dials
 //   friendFigure(data,{back:1})  in a car that is only a shell: a dark wall behind the seat, or the lamps show their shirt
 import * as T from 'three';
 
@@ -21,18 +21,6 @@ export function friendFigure(data,{back=0}={}){
  // Lists come from another window: copies of this one's own types.
  put('position',new Float32Array(data.position),3);put('normal',new Float32Array(data.normal),3);put('color',new Float32Array(data.color),3);
  put('uv',new Float32Array(data.uv),2);put('skinIndex',new Uint16Array(data.skinIndex),4);put('skinWeight',new Float32Array(data.skinWeight),4);
- // The arms alone, for the view from inside.
- const arm=new Uint8Array(count);
- for(let i=0;i<count;i++){
-  let pull=0;
-  for(let k=0;k<4;k++){const b=data.skinIndex[i*4+k];if(b>=ARM&&b<THIGH||b===HALF+2||b===HALF+3)pull+=data.skinWeight[i*4+k];}
-  arm[i]=pull>.6?1:0;
- }
- const arms=[];
- for(let i=0;i<data.index.length;i+=3){
-  const [a,b,c]=[data.index[i],data.index[i+1],data.index[i+2]];
-  if(arm[a]&&arm[b]&&arm[c])arms.push(a,b,c);
- }
  geometry.setIndex(new T.BufferAttribute(new Uint32Array(data.index),1));
  // The race's light is warmer than the plaza's, and skin turns orange in it.
  {const c=geometry.attributes.color.array;
@@ -66,27 +54,6 @@ export function friendFigure(data,{back=0}={}){
  const limb=(from,to)=>{const way=to.clone().sub(from),long=way.length();return {way:way.normalize(),long};};
  const upper=[0,1].map(s=>limb(rest[ARM+s],rest[FORE+s])),fore=[0,1].map(s=>limb(rest[FORE+s],fist[s]));
  const thigh=[0,1].map(s=>limb(rest[THIGH+s],rest[SHIN+s])),shin=[0,1].map(s=>limb(rest[SHIN+s],rest[FOOT+s]));
-
- // A cartoon arm is as thick as a head is wide. In front of one's own eyes it would hide the dials:
- // there it keeps its fist and thins out behind the wrist.
- const own=new T.BufferGeometry();
- for(const name of Object.keys(geometry.attributes))own.setAttribute(name,geometry.attributes[name]);
- own.setIndex(new T.BufferAttribute(new Uint32Array(arms),1));
- {
-  const slim=new Float32Array(data.position),at=new V(),mid=new V();
-  for(const i of new Set(arms)){
-   at.fromArray(slim,i*3);
-   const s=at.x>0?0:1,elbow=rest[FORE+s],before=upper[s].way.dot(mid.subVectors(at,elbow))<0;
-   const {way}=before?upper[s]:fore[s],u=way.dot(mid.subVectors(at,elbow)),behind=fore[s].long-u;
-   mid.copy(elbow).addScaledVector(way,u);
-   const thin=.82-.54*T.MathUtils.smoothstep(before?1:behind,.03,.13);
-   at.sub(mid).multiplyScalar(thin).add(mid).toArray(slim,i*3);
-  }
-  own.setAttribute('position',new T.BufferAttribute(slim,3));
- }
- const near=new T.SkinnedMesh(own,material);
- near.name='Own arms';near.frustumCulled=near.visible=false;near.receiveShadow=true;
- group.add(near);near.bind(mesh.skeleton,new M());
 
  const trunkQ=new Q(),chestQ=new Q(),headQ=new Q(),a=new Q(),b=new Q(),e=new T.Euler(),half=new Q();
  const chestAt=new V(),neckAt=new V(),shoulder=new V(),elbow=new V(),hand=new V(),along=new V(),pole=new V(),knee=new V(),foot=new V(),p=new V(),stretch=new M(),turn=new M();
@@ -147,6 +114,6 @@ export function friendFigure(data,{back=0}={}){
  }
  steer();
  return {group,mesh,steer,follow,
-  inside(on){near.visible=on;mesh.visible=!on;},
-  dispose(){geometry.dispose();own.dispose();wall?.geometry.dispose();wall?.material.dispose();map?.dispose();material.dispose();mesh.skeleton.dispose();group.removeFromParent();}};
+  inside(on){mesh.visible=!on;},
+  dispose(){geometry.dispose();wall?.geometry.dispose();wall?.material.dispose();map?.dispose();material.dispose();mesh.skeleton.dispose();group.removeFromParent();}};
 }
