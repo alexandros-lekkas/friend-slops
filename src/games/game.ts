@@ -13,7 +13,7 @@ import { shadeUnder } from '../render/shade';
 import { Shore } from '../render/shore';
 import { Actor, Place } from '../render/stage';
 import { PRONE, SEEN, WIND } from '../render/surface';
-import { keyOf, type Deed } from '../settings';
+import { keyOf, swaying, type Deed } from '../settings';
 import { walker } from '../sim/stride';
 import { icon } from '../ui';
 import { Round, type Library, type Visit } from './gate';
@@ -21,6 +21,7 @@ import type { Open } from './load';
 import type { Session } from './party/session';
 import { idleInput, type Body, type Rules } from './party/types';
 import type { Runner } from './party/walking';
+import { Juice } from './juice';
 import './game.css';
 
 type World = { players: Runner[]; clock: number };
@@ -57,7 +58,7 @@ export interface Game<W extends World, A, E> {
   visible?(w: W, id: number, viewer: number): boolean;
   /** Build once per visit. Attach listeners with signal. The drawing owns everything in the scene.
    *  What it returns runs in every picture, in the lobby too, with a world that has not begun. */
-  scene(scene: LitScene, signal: AbortSignal): void | ((w: W, dt: number, seconds: number, me: number, people: Anchors[]) => void);
+  scene(scene: LitScene, signal: AbortSignal, juice: Juice): void | ((w: W, dt: number, seconds: number, me: number, people: Anchors[]) => void);
   /** Sand and sea: how high the ground is. People walk at 0, and the sea lies 0.6 lower. */
   shore?(x: number, z: number): number;
   /** A fixed view with screen-relative controls. Returns true when it set the camera. */
@@ -70,7 +71,7 @@ export interface Game<W extends World, A, E> {
   stopped?(): void;
   /** Walls the camera must stay out of: whether one is nearer than pad to this spot. Loose things and people fade by themselves. */
   inside?: Inside;
-  event?(e: E, me: number, sound: Library['sound']): void;
+  event?(e: E, me: number, sound: Library['sound'], juice: Juice): void;
   prompt?(w: W, me: number): string;
   firstPerson?: boolean;
   props?(scene: LitScene, camera: PerspectiveCamera, signal: AbortSignal): Props<W>;
@@ -94,6 +95,8 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private visit = new AbortController();
   private scene: LitScene;
   private draw: ReturnType<Game<W, A, E>['scene']>;
+  private juice: Juice;
+  private feet: { grounded: boolean; distance: number; side: number; squash: number; size: number }[] = [];
   private place = new Place(0, 0, 0);
   private camera = new PerspectiveCamera(55, 1, 0.1, 200);
   private props?: Props<W>;
@@ -112,6 +115,11 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private mic = button('Microphone', 'mic', this.app.mic);
   private prompt = el('strong');
   private hint = el('aside');
+  private count = el('div');
+  private counted = false;
+  private ending = 0;
+  private ended = false;
+  private visualTime?: number;
   private taught = false;
   private winner?: number;
   private thumbs = document.getElementById('thumbs');
@@ -124,11 +132,12 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   visible = false;
 
   constructor(app: Library, private spec: Game<W, A, E>) {
-    super(app, spec.rules, spec.players);
+    super(app, spec.rules, spec.players, true);
     const { signal } = this.visit;
     this.scene = new LitScene(spec.mood ?? day, signal);
+    this.juice = new Juice(this.scene);
     const bare = new Set(this.scene.children);
-    this.draw = spec.scene(this.scene, signal);
+    this.draw = spec.scene(this.scene, signal, this.juice);
     this.things = this.scene.children.filter((o) => !bare.has(o) && loose(o));
     this.props = spec.props?.(this.scene, this.camera, signal);
     if (spec.shore) this.scene.add(this.shore = new Shore(spec.shore, this.scene));
@@ -143,7 +152,9 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.mic.innerHTML = icon('mic');
     this.mic.ariaLabel = 'Microphone';
     this.hint.hidden = true;
-    this.root.append(this.menu, this.prompt, this.mic, this.hint);
+    this.count.className = 'count';
+    this.count.hidden = true;
+    this.root.append(this.menu, this.prompt, this.mic, this.hint, this.count);
     if (this.thumbs) {
       this.root.append(this.thumbs);
       if (spec.floor) this.root.dataset.floor = '';
@@ -185,6 +196,9 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     controls.yaw = next.world.players[next.me].yaw;
     controls.pitch = 0.08;
     this.winner = undefined;
+    this.counted = this.ended = false;
+    this.ending = 0;
+    this.visualTime = undefined;
     if (!controls.touch && !this.taught) {
       const pad = document.body.dataset.pad !== undefined;
       const key = (k: Deed) => keyOf(k).replace(/^Key/, '');
@@ -196,6 +210,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     }
     this.grounded = true;
     this.walked = 0;
+    this.feet = [];
     this.follow = new Follow();
     this.resume();
   }
@@ -312,24 +327,47 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     if (!room) return;
     this.visible = true;
     const waiting = this.match?.waitingForFriends;
+    const justEnded = !!s?.finished && !this.ended;
+    if (justEnded && s) {
+      this.ended = true;
+      this.ending = swaying() ? 0.65 : 0;
+      const win = spec.winner(s.world);
+      if (typeof win === 'number') {
+        this.winner = win;
+        const p = s.world.players[win];
+        if (p) this.juice.burst('confetti', p.x, p.y + 1, p.z);
+      }
+    }
+    const ending = this.ending > 0;
+    this.ending = Math.max(0, this.ending - dt);
+    const visualDt = ending ? dt * 0.22 : dt;
+    this.visualTime = (this.visualTime ?? seconds - visualDt) + visualDt;
+    const visualTime = this.visualTime;
     if (s && !s.finished && !this.paused) {
       if (app.controls.active) this.locked = true;
       else if (this.locked) this.pause();
     }
-    const state = !this.match ? 'lobby' : s?.finished ? 'results' : this.paused ? 'pause' : waiting ? 'wait' : 'play';
+    const state = !this.match ? 'lobby' : s?.finished && !ending ? 'results' : this.paused && !ending ? 'pause' : waiting ? 'wait' : 'play';
+    // Everybody lines up for the results, so the winner gets theirs there as well.
+    if (state === 'results' && this.root.dataset.screen !== 'results' && this.winner !== undefined && s) this.juice.burst('confetti', (this.winner - (s.world.players.length - 1) / 2) * 1.35, 1.9, 0);
     this.screen(room, state);
+    if (s?.countdown) this.counted = true;
+    const count = state === 'play' && s && !s.finished && this.counted ? (s.countdown ? String(Math.ceil(s.countdown / 60)) : s.world.clock < 0.6 ? 'Go!' : '') : '';
+    this.count.hidden = !count;
+    if (this.count.textContent !== count) this.count.textContent = count;
     this.hint.hidden = state !== 'play' || app.controls.touch || this.taught;
     if (this.mic.ariaPressed !== String(app.speaking())) this.mic.ariaPressed = String(app.speaking());
     const talking = app.talking(), stage = !s || state === 'wait' || state === 'results';
     const people = s?.world.players ?? room.who;
     const labels: NameBox[] = [];
+    this.juice.begin(visualDt);
     app.drawing.fit.update(scene, dt);
     camera.aspect = innerWidth / pictureHeight();
-    WIND.value = seconds;
+    WIND.value = visualTime;
     PRONE.value = 0;
     s?.frame(1);
     app.sound.tension = s && !stage ? spec.tension?.(s.world, s.me) ?? 0 : 0;
-    if (s) for (const e of s.take()) spec.event?.(e, s.me, app.sound);
+    if (s) for (const e of s.take()) spec.event?.(e, s.me, app.sound, this.juice);
     const poses = this.props?.frame(stage ? undefined : s, dt) ?? s?.poses;
     const pose = s && poses?.[s.me];
     const focus = s && spec.follow?.(s.world, s.me);
@@ -359,7 +397,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
         app.sound.effect('step-planks');
       }
     }
-    camera.updateMatrixWorld();
+    this.juice.camera(dt, camera);
     scene.aim(stage ? 0 : p!.x, stage ? 0 : p!.y, stage ? 0 : p!.z);
     for (const a of actors.splice(people.length)) a.dispose();
     for (const label of this.labels.splice(people.length)) label.remove();
@@ -372,6 +410,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (actors[id]?.key !== key) {
         actors[id]?.dispose();
         actors[id] = new Actor(this.place, key, [0, 0], 0, false, f.look + 0.3).enter(scene);
+        this.feet[id] = { grounded: true, distance: 0, side: 1, squash: 0, size: actors[id].person.root.scale.x };
         const hold = this.anchors[id] ??= { head: new Group(), chest: new Group(), hand: new Group() };
         actors[id].person.anchor(hold);
       }
@@ -385,7 +424,25 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       actor.mood.start = !!actor.mood.look;
       actor.mood.act = this.winner === id ? 'win' : undefined;
       this.props?.pose(actor, id);
-      actor.walk(body, dt, seconds, away);
+      actor.walk(body, visualDt, visualTime, away);
+      const foot = this.feet[id] ??= { grounded: body.grounded, distance: 0, side: 1, squash: 0, size: actor.person.root.scale.x };
+      if (!stage && !away) {
+        if (body.grounded && !foot.grounded) {
+          if (swaying()) foot.squash = 0.2;
+          this.juice.burst('dust', body.x, body.y, body.z, 0.5);
+        }
+        if (body.grounded && (foot.distance += body.speed * dt) >= 0.8) {
+          foot.distance %= 0.8;
+          this.juice.foot(body.x, body.y, body.z, body.yaw, foot.side);
+          foot.side *= -1;
+        }
+      }
+      foot.grounded = body.grounded;
+      if (foot.squash > 0) {
+        foot.squash = Math.max(0, foot.squash - visualDt);
+        const squash = foot.squash / 0.2, { size } = foot;
+        actor.person.root.scale.set(size * (1 + squash * 0.1), size * (1 - squash * 0.16), size * (1 + squash * 0.1));
+      }
       if (!this.labels[id]) this.root.append(this.labels[id] = el('span'));
       const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);
       label.hidden = !!(spot.hidden || away || (state === 'results' && (people.length === 1 || id === this.winner)) || (!stage && id === s?.me));
@@ -398,14 +455,16 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     });
     SEEN.value.set(p?.x ?? 0, p?.z ?? 0);
     this.makeWay(dt, stage || framed ? undefined : p as Runner | undefined);
-    this.draw?.(s?.world ?? this.lobby(room.who), dt, seconds, s?.me ?? room.me, this.anchors);
-    this.shore?.update(seconds, camera.position);
+    this.draw?.(s?.world ?? this.lobby(room.who), visualDt, visualTime, s?.me ?? room.me, this.anchors);
+    this.juice.end();
+    this.shore?.update(visualTime, camera.position);
     oneName(labels, this.gone);
     for (const id of this.gone) this.labels[id].hidden = true;
     const prompt = state === 'play' && s ? spec.prompt?.(s.world, s.me) ?? '' : '';
     if (prompt !== this.prompt.textContent) this.prompt.textContent = prompt;
     shadeUnder(camera, actors);
-    app.drawing.draw(scene, camera, seconds);
+    app.drawing.draw(scene, camera, visualTime);
+    this.juice.settle(camera);
   }
 
   dispose(): void {

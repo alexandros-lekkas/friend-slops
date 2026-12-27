@@ -150,6 +150,44 @@ it('two gates or rounds never accept each other’s packets, even with the same 
   expect(back.mock.calls).toEqual([[true], [true]]);
 });
 
+it('counts down together without moving or advancing the clock, including after a host change', () => {
+  const who = [{ peer: '', name: 'A', look: 0 }, { peer: 'b', name: 'B', look: 1 }];
+  const tell = vi.fn(), reply = vi.fn();
+  const room = { hosting: true, who, gate: tell, playerKey: (id: string) => id || 'a' } as unknown as Lobby;
+  const other = { hosting: false, who, gate: reply, playerKey: (id: string) => id || 'b' } as unknown as Lobby;
+  let a!: Session<Field<{ winner: number }>, never, never>, b!: typeof a;
+  const host = new Match(room, hop, s => a = s, vi.fn(), 'hop', [1, 8], true);
+  const guest = new Match(other, hop, s => b = s, vi.fn(), 'hop', [1, 8], true);
+  host.start();
+  guest.join(tell.mock.calls[0][1]);
+  host.receive('b', reply.mock.calls[0][1]);
+  expect(host.ready()).toBe(true);
+  const move = { ...idleInput(), mz: -1 };
+  const start = structuredClone(a.world.players);
+  for (let i = 0; i < 3; i++) a.tick(move);
+  guest.receive('', tell.mock.calls.at(-1)![1]);
+  for (let i = 3; i < 60; i++) a.tick(move);
+  guest.receive('', tell.mock.calls.at(-1)![1]);
+  expect(a.countdown).toBe(120);
+  expect(b.countdown).toBe(120);
+  expect(a.world.clock).toBe(0);
+  expect(a.world.players).toEqual(start);
+  b.tick(move);
+  b.frame(1);
+  expect(b.world.clock).toBe(0);
+  expect(reply.mock.calls).toHaveLength(1);
+
+  const kept = host.save(true)!;
+  Object.assign(other, { hosting: true });
+  guest.takeOver(kept, true);
+  expect(b.countdown).toBe(120);
+  for (let i = 0; i < 120; i++) b.tick(move);
+  expect(b.countdown).toBe(0);
+  expect(b.world.clock).toBe(0);
+  b.tick(move);
+  expect(b.world.clock).toBeGreaterThan(0);
+});
+
 it('starts without a slow friend, who may still walk in, but never with too few', () => {
   const who = [{ peer: '', name: 'A', look: 0 }, { peer: 'b', name: 'B', look: 1 }];
   const play = (players: [number, number]) => {
