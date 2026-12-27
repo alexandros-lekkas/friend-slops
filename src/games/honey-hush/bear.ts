@@ -4,7 +4,7 @@ import { HAIR, SMOOTH } from '../../render/patterns';
 import { cut, egg, grow, limb, melt, mirror, sculpt, type Shape, type V } from '../../render/sculpt';
 import { LICK, type HoneyWorld } from './rules';
 
-const FUR = '#66503f', DARK = '#2b1f1b', PALE = '#cdb18b';
+const FUR = '#75594a', DARK = '#2b1f1b', PALE = '#cdb18b';
 const { sin, cos, max, min, PI } = Math;
 const step = (a: number, b: number, x: number) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Fur falls in clumps: long furrows that part and meet again. */
@@ -44,7 +44,7 @@ export function bear() {
   const snout = melt(0.18, egg([0, -0.2, 0.92], [0.58, 0.4, 0.56]), mirror(egg([0.27, -0.33, 1.18], [0.35, 0.27, 0.3])));
   head.add(solid([sculpt([
     { shape: furry(skull, 0.022), color: FUR, worn: HAIR, shade: shade(-0.9, 0.7) },
-    { shape: cut(snout, limb([0, -0.5, 1.7], [0, -0.15, 1.5], 0.035)), color: PALE, shade: shade(-1.2, 0.1) },
+    { shape: cut(snout, limb([0, -0.5, 1.7], [0, -0.15, 1.5], 0.035)), color: PALE, worn: 0.12, shade: shade(-1.2, 0.1) },
   ], [-1.6, -1.2, -1.2], [1.6, 1.5, 1.7], 0.075)], surface));
   const nose = solid([shape(ball(1, 18), '#1d1514', SMOOTH, { size: [0.3, 0.2, 0.17] }), shape(ball(1, 10), '#6d6262', SMOOTH, { at: [-0.09, 0.12, 0.1], size: [0.09, 0.035, 0.04] })], smooth);
   nose.position.set(0, 0.03, 1.46);
@@ -150,7 +150,7 @@ export function bear() {
       white.scale.y = max(0.05, open * blink);
       pupil.position.set(alert > 0.5 ? sin(since * 5) * 0.03 : sin(since * 7) * 0.075, 0, 0);
       pupil.scale.setScalar(1 - roar * 0.3);
-      lid.position.y = 0.06 + open * 0.13 - (1 - open) * 0.02;
+      lid.position.y = open * 0.13 - 0.12;
       lid.rotation.z = (i ? 1 : -1) * alert * 0.28;
       brows[i].position.y = 0.6 + open * 0.13 + (i ? half * 0.12 : 0) - roar * 0.06;
       brows[i].rotation.z = (i ? 1 : -1) * (alert * 0.34 - (1 - alert) * 0.12);
@@ -164,8 +164,8 @@ export function bear() {
     const licking = held && held.t > 0.65 ? held.t - 0.65 : -1, lap = licking >= 0 ? Math.abs(sin(licking * 8.5)) : 0;
     jaw.rotation.x = max(roar * 0.75, licking >= 0 ? 0.42 : 0, calm * (1 - breath) * step(0.5, 0.6, beat) * 0.2);
     tongue.visible = roar > 0.2 || licking >= 0;
-    tongue.scale.z = 0.7 + lap * 1.35;
-    tongue.rotation.x = licking >= 0 ? -0.2 - sin(licking * 17) * 0.45 : roar * sin(seconds * 40) * 0.12;
+    tongue.scale.z = 0.7 + lap * 1.1;
+    tongue.rotation.x = licking >= 0 ? -0.75 - sin(licking * 17) * 0.4 : roar * sin(seconds * 40) * 0.12;
     const size = asleep ? 0.05 + 0.33 * step(0.45, 0.98, beat) * (running ? 0.4 : 1) : 0;
     bubble.visible = size > 0.06;
     bubble.scale.set(size, size * (1 + sin(seconds * 9) * 0.03), size);
@@ -176,7 +176,7 @@ export function bear() {
       const s2 = i % 2 ? 1 : -1;
       puff.position.set(face[0] + s2 * (0.14 + t * 0.35) + sin(gaze) * 1.5, face[1] - 0.05 + t * 0.35, face[2] + 1.55 + t * (0.7 + i * 0.07));
       puff.scale.setScalar(0.07 + t * 0.2);
-      (puff.material as MeshBasicMaterial).opacity = 0.24 * (1 - t) * min(1, t * 6);
+      (puff.material as MeshBasicMaterial).opacity = 0.15 * (1 - t) * min(1, t * 3);
     });
     arms.forEach(({ upper, paw }, i) => {
       const side = i ? 1 : -1, bag = s.pockets.find((b) => b.paw === i && w.clock - b.flight < LICK.fly + 0.45), t = bag ? w.clock - bag.flight : 0;
@@ -186,7 +186,7 @@ export function bear() {
       if (scratch) { at = mix(at, [-1.35, 1.5 + sin(seconds * 23) * 0.12, 2.2], scratch); tip = -1.2 * scratch; }
       if (bag) {
         const away = step(LICK.fly - 0.18, LICK.fly + 0.12, t), hold = step(0, LICK.up, t);
-        const here: Vec3 = mix([bag.fromX, 0.9, bag.fromZ - z - 0.35], [side * 1.25, 2.55, -3.5 - z - 0.35], hold);
+        const here: Vec3 = mix([bag.fromX, 0.9, bag.fromZ - z - 0.35], [side * 1.25, 2.2, -3.5 - z - 0.3], hold);
         at = mix(at, mix(here, [side * 2.4, 3.4, 4.6], away), reach[i]);
         turn = side * -0.3 * hold; tip = -0.5 - away * 0.9;
       }

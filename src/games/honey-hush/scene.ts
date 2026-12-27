@@ -1,7 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
 import type { Anchors } from '../game';
 import { ball, shape, smooth, solid, tube } from '../../render/kit';
-import { SMOOTH } from '../../render/patterns';
+import { GLOW, SMOOTH } from '../../render/patterns';
 import { day, type LitScene, type Mood } from '../../render/light';
 import { bear } from './bear';
 import { cave, ground, jar, lantern } from './cave';
@@ -91,10 +91,10 @@ export function scene(scene: LitScene, signal: AbortSignal) {
   const held = [...hud.querySelectorAll('.honey-bag svg')], bank = hud.querySelector('b')!, time = hud.querySelector('time')!;
 
   scene.add(ground());
-  // In parts, so that no wall counts as a loose thing.
-  scene.add(cave());
+  // The bear belongs to the cave, or it would fade like any loose thing before the camera.
+  const den = cave(); scene.add(den);
   const post = lantern(); post.position.set(-5.6, 0, 5); scene.add(post);
-  const sleeper = bear(); sleeper.root.position.z = BEAR; scene.add(sleeper.root);
+  const sleeper = bear(); sleeper.root.position.z = BEAR; den.add(sleeper.root);
   const prize = jar(true); scene.add(prize);
   const stores = Array.from({ length: 24 }, (_, i) => {
     const p = jar(), layer = i < 12 ? 0 : i < 20 ? 1 : 2, at = i - [0, 12, 20][layer], wide = [4, 4, 2][layer];
@@ -108,13 +108,18 @@ export function scene(scene: LitScene, signal: AbortSignal) {
   const flakes = new Float32Array(260 * 3);
   for (let i = 0; i < 260; i++) flakes.set([sin(i * 9.7) * 14, (i * 1.37) % 8, 3.6 + (i * 1.93) % 18], i * 3);
   const fall = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(flakes, 3));
-  const snowfall = [0, 8].map(() => { const p = new Points(fall, new PointsMaterial({ size: 0.04, color: '#eef5fb', transparent: true, opacity: 0.75, depthWrite: false })); scene.add(p); return p; });
-  const LAMPS: [number, number, number, string, number][] = [[-3.6, 2.5, -4.6, '#ff9d3a', 26], [3.6, 2.5, -4.6, '#ff9d3a', 26], [0, 4.1, -3.2, '#ffb765', 30], [-5, 1.9, 5, '#ffb95e', 9]];
+  const snowfall = [0, 8].map(() => { const p = new Points(fall, new PointsMaterial({ size: 0.03, color: '#eef5fb', transparent: true, opacity: 0.75, depthWrite: false })); scene.add(p); return p; });
+  const LAMPS: [number, number, number, string, number][] = [[-3.6, 2.5, -4.6, '#ff9d3a', 26], [3.6, 2.5, -4.6, '#ff9d3a', 26], [0.4, 4.2, -2.6, '#ffc583', 34], [0, 2.6, -11.4, '#ff9a2e', 46]];
   scene.lights.forEach((light, i) => { const [x, y, z, color] = LAMPS[i]; light.position.set(x, y, z); light.color.set(color); });
 
   /** Three in the arms, one on top of the other, and the big one alone. */
   const loads: { small: Group[]; big: Group; root: Group; count: number }[] = [];
-  const crown = new Group(), hat = jar(); hat.rotation.set(PI + 0.14, 0, 0.1); hat.position.y = 0.5; hat.scale.set(1.15, 0.9, 1.15); crown.add(hat);
+  const crown = new Group();
+  crown.add(solid([shape(tube(0.27, 0.25, 0.13, 20), '#f2a52c', SMOOTH), ...Array.from({ length: 7 }, (_, i) => {
+    const a = i / 7 * PI * 2, up = i % 2 ? 0.12 : 0.19;
+    return [shape(tube(0.09, 0.09, 0.05, 6), '#e8a02a', GLOW, { at: [sin(a) * 0.265, up, cos(a) * 0.265], turn: [PI / 2, 0, -a] }), shape(ball(1, 8), '#e08a1c', SMOOTH, { at: [sin(a + 0.4) * 0.262, -0.1, cos(a + 0.4) * 0.262], size: [0.035, 0.07 + i % 3 * 0.03, 0.03] })];
+  }).flat()], smooth));
+  crown.position.y = 0.14; crown.rotation.z = -0.12;
   const were: { stage: string; big: boolean }[] = [];
   let alert = 0;
   return (w: HoneyWorld, dt: number, seconds: number, me: number, people: Anchors[]) => {
