@@ -29,9 +29,9 @@ export function* headlands() {
 
 /** Foot traffic peters out across the field. Two well worn ways lead out of it. */
 function traffic(x: number, z: number) {
-  const turn = GATES[1].turn;
+  const turn = GATES[1]?.turn;
   const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
-  const casino = abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
+  const casino = turn === undefined ? Infinity : abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
   const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
   return fade((2.28 - min(casino, trail, shore + 0.67) + 0.21 * sin(x * 3 + z)) / 1.45);
 }
@@ -135,6 +135,7 @@ export async function grove(root: THREE.Group) {
   for (const rock of ROCKS) add('fern', rock.x - 0.75 * rock.r, rock.z + 0.13, rock.r * 0.66, rock.top - 0.2);
 
   for (const side of [-1, 1]) {
+    if (!GATES[1]) break;
     const a = GATES[1].turn;
     for (let i = 0; i < 3; i++) {
       const x = (18.2 - i) * sin(a) + side * (6.6 - i * 0.43) * cos(a);

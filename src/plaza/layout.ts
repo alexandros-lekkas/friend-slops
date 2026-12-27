@@ -16,8 +16,10 @@ export interface Gate { turn: number; color: string; game: 'hungry-totem' | 'bro
 /** A turn of zero faces the arrival point. Room numbers follow this order, starting at one. */
 export const GATES: Gate[] = [
   { turn: 0, color: '#e0762a', game: 'hungry-totem' },
-  { turn: 0.84, color: '#8f2d32', game: 'broke-by-midnight' },
 ];
+if (Object.keys(import.meta.glob('../games/broke-by-midnight/entrance.ts')).length) {
+  GATES.push({ turn: 0.84, color: '#8f2d32', game: 'broke-by-midnight' });
+}
 /** The spot this far from the middle on the way to a gate, and so far to the side of it. */
 export const along = (turn: number, far: number, aside = 0): [x: number, z: number] =>
   [Math.sin(turn) * far + Math.cos(turn) * aside, -Math.cos(turn) * far + Math.sin(turn) * aside];
@@ -48,9 +50,11 @@ export const BLOCKS: Block[] = [
   ...[-1, 0, 1].map((s) => at([HULL[0] + s, HULL[1] - s * 0.37], 0.78)),
   ...[-1, 1].flatMap((s) => [
     at([4.75 * s, -17.6], 1.63, true),
-    at(along(GATES[1].turn, 15.77, s * 3.12), 0.65, true),
-    at(along(GATES[1].turn, 16.8, s * 3.63), 1.26, true),
-    at(along(GATES[1].turn, 18.5, s * 4.72), 1.26, true),
+    ...GATES.slice(1).flatMap(({ turn }) => [
+      at(along(turn, 15.77, s * 3.12), 0.65, true),
+      at(along(turn, 16.8, s * 3.63), 1.26, true),
+      at(along(turn, 18.5, s * 4.72), 1.26, true),
+    ]),
   ]),
 ];
 
@@ -68,7 +72,7 @@ export const LEVEL = 1.39;
 export function land(x: number, z: number): number {
   const r = hypot(x, z);
   const shore = inland(x, z);
-  const hills = fade((r - FLOOR) / 8) * fade((abs(x) - 3.1) / 3) * fade((abs(x * cos(GATES[1].turn) + z * sin(GATES[1].turn)) - 2) / 3);
+  const hills = fade((r - FLOOR) / 8) * fade((abs(x) - 3.1) / 3) * (!GATES[1] ? 1 : fade((abs(x * cos(GATES[1].turn) + z * sin(GATES[1].turn)) - 2) / 3));
   const height = LEVEL + hills * (0.86 + 0.46 * sin(x * 0.59 + z * 0.4) + 0.34 * cos(z * 0.96));
   const rise = fade(max(abs(x - 10.1) - 2.3, abs(z - 3.4) - 3.36) / 2.6);
   return (LEVEL + (height - LEVEL) * rise) * fade(shore / 3.8) + min(0, shore * 0.28);
@@ -147,6 +151,11 @@ export function walk(w: Walker, push: Push, dt: number): void {
   const input = { mx: push.x, mz: push.z, sprint: push.run, jump: push.jump };
   for (let i = 0; i < steps; i++) {
     const { x, z } = w, last = ground(x, z);
+    // A push off the wet stepping stones gives a standing leap enough reach.
+    if (w.grounded && input.jump && !w.jumpHeld && input.sprint && x < -5 && z < 6 && z > -8 && Math.hypot(w.vx, w.vz) < 3.65) {
+      w.vx = 3.65 * push.x;
+      w.vz = 3.65 * push.z;
+    }
     stride(w, input, dt / steps, fence);
     const above = last + w.y;
     let floor = ground(w.x, w.z);
@@ -189,7 +198,7 @@ export function clearBehind(x: number, z: number, yaw: number, most: number): nu
   for (let far = 0.6; far <= most; far += 0.2) {
     const u = x + bx * far, v = z + bz * far;
     const shelter = level >= LADDER.start && v < -15 && u < -8.65;
-    if (shelter || ground(u, v) > level + 1.45) return Math.max(0.6, far - 0.2);
+    if (shelter || ground(u, v) > level + 1.45) { most = Math.max(0.6, far - 0.2); break; }
   }
   for (const b of BLOCKS) {
     if (!b.tall) continue;

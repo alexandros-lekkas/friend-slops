@@ -381,7 +381,7 @@ class Quality {
   private seen: number[] = [];
   private gap = 1;
   /** The same for the set behind the menu, with the millions of pixels it had. What it says is known before the first match. */
-  get asks(): boolean { return this.free && !this.asked; }
+  get asks(): boolean { return this.free && !this.asked && !this.played && !(kept.choice === 'auto' && (this.loose ? kept.loose : kept.step)); }
   private asked = false;
   menu(seconds: number, pixels: number): void {
     if (!this.free || this.played || (kept.choice === 'auto' && (this.loose ? kept.loose : kept.step)) || seconds <= 0) return;
