@@ -452,6 +452,7 @@ export class Game {
     if (!collect(this)) return this.evening();
     w.dragging = true;
     w.until = w.clock + DRAG;
+    drag(this, TICK);
   }
 
   private evening(): void {
