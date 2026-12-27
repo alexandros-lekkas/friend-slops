@@ -2,6 +2,8 @@
 
 Walk through the casino gate. The host can start alone or bring the entire room, up to eight players. Approach a stool, look at its table and press E. Press E again to stand. Space jumps on the floor and plays the main action at a table. Click to shove, F to throw a shoe and V to switch views. The phone has a stick, a look area and action buttons.
 
+At roulette, move across the cloth with the D-pad and press A to place a chip. Use the shoulder buttons to reach the stakes or Undo, and Y to spin.
+
 At Mines, pick a tile directly or press Dig to stake first. The blue diamond shows what the next safe tile would pay. Take banks the current prize. On a controller, choose a stake and press Dig with A, move between tiles with the D-pad, open one with A and take with Y. On a keyboard use the arrow keys and Enter, then Tab to return to the buttons.
 
 ## One evening
