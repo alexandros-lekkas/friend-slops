@@ -1,6 +1,6 @@
 import { BufferAttribute, LatheGeometry, TorusGeometry, Vector2 } from 'three';
 import { ball, box, rand, shape, solid, surface, tube } from '../../render/kit';
-import { SMOOTH, SNOW, WOOD_X } from '../../render/patterns';
+import { CANVAS, SMOOTH, SNOW, WOOD_X } from '../../render/patterns';
 
 export const COAT = ['#e86b49', '#36baaa'];
 export const NAMES = ['Red', 'Green'];
@@ -32,22 +32,22 @@ export function bucket() {
 
 export function topHat(color: string) {
   return solid([
-    shape(tube(0.41, 0.43, 0.07, 22), '#1d2c3d', 1, { at: [0, 0.035, 0] }),
-    shape(tube(0.33, 0.27, 0.42, 22), '#26394c', 1, { at: [0, 0.27, 0] }),
-    shape(tube(0.292, 0.281, 0.12, 22), color, 1, { at: [0, 0.14, 0] }),
+    shape(tube(0.41, 0.43, 0.07, 22), '#1d2c3d', CANVAS, { at: [0, 0.035, 0] }),
+    shape(tube(0.33, 0.27, 0.42, 22), '#26394c', CANVAS, { at: [0, 0.27, 0] }),
+    shape(tube(0.292, 0.281, 0.12, 22), color, CANVAS, { at: [0, 0.14, 0] }),
     shape(box(0.12, 0.11, 0.03), '#f0cf7c', SMOOTH, { at: [0, 0.145, 0.29] }),
   ], surface);
 }
 
-const carrot = (y: number, z: number, long = 0.3) => shape(tube(0.012, 0.062, long, 9), '#ff8a35', 1, { at: [0, y, z], turn: [Math.PI / 2, 0, 0] });
+const carrot = (y: number, z: number, long = 0.3) => shape(tube(0.012, 0.062, long, 9), '#ff8a35', SMOOTH, { at: [0, y, z], turn: [Math.PI / 2, 0, 0] });
 const arms = (y: number, out = 0.5) => [-1, 1].flatMap(side => [
   shape(tube(0.02, 0.038, 0.62, 6), '#694a41', WOOD_X, { at: [side * (out + 0.1), y + 0.1, 0], turn: [0, 0, side * -1.13] }),
   shape(tube(0.012, 0.022, 0.24, 6), '#694a41', WOOD_X, { at: [side * (out + 0.27), y + 0.3, 0], turn: [0, 0, side * -0.3] }),
   shape(tube(0.012, 0.022, 0.2, 6), '#694a41', WOOD_X, { at: [side * (out + 0.36), y + 0.17, 0], turn: [0, 0, side * -1.6] }),
 ]);
 const scarfParts = (color: string, y: number, r: number, thick: number) => [
-  shape(new TorusGeometry(r, thick, 8, 20).rotateX(Math.PI / 2).scale(1, 1.25, 1), color, 1, { at: [0, y, 0] }),
-  shape(box(thick * 2.3, thick * 5.4, thick * 0.9), color, 1, { at: [r * 0.55, y - thick * 3, r * 0.98], turn: [-0.16, 0, 0.13] }),
+  shape(new TorusGeometry(r, thick, 8, 20).rotateX(Math.PI / 2).scale(1, 1.25, 1), color, CANVAS, { at: [0, y, 0] }),
+  shape(box(thick * 2.3, thick * 5.4, thick * 0.9), color, CANVAS, { at: [r * 0.55, y - thick * 3, r * 0.98], turn: [-0.16, 0, 0.13] }),
   shape(box(thick * 2.4, thick * 0.9, thick), '#f6ead3', 1, { at: [r * 0.62, y - thick * 5.4, r * 1.06], turn: [-0.16, 0, 0.13] }),
 ];
 

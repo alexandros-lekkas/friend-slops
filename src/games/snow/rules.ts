@@ -143,8 +143,8 @@ function advance(w: Rink, s: Shot, events: News[]) {
     if (!b.hp || distance(at, b) > r + (s.roll ? 0.4 : 0.55) || high - r > 0.5 * b.hp) continue;
     b.hp = Math.max(0, b.hp - (s.roll ? 3 : 1));
     tell(events, 'pack', b, s.owner);
-    // A big one goes on through.
-    if (!s.roll || r < 0.55) return end();
+    // A rolling one goes on through.
+    if (!s.roll) return end();
   }
   for (const q of w.players) {
     const c = coats[q.id], ours = team(q.id) === team(s.owner);
