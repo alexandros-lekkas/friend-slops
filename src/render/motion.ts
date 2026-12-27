@@ -426,7 +426,7 @@ export function balance(want: Row, dt: number, spin: number, run: number, speed:
   const bank = clamp(spin * 0.035, -0.21, 0.21) * run;
   want[C.hr] -= bank;
   want[C.hx] += bank * 0.34;
-  want[C.cp] += 0.08 * run;
+  want[C.cp] += 0.08 * run * clamp(pushA, 0, 1);
   // On a sudden stop, catch the weight on the next foot and recover.
   elapsed += dt;
   if (pushA < -3.4 && speed < 1.5 && elapsed > 1.1) elapsed = 0;

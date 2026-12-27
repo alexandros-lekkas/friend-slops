@@ -59,7 +59,7 @@ export class Emoting {
       this.ring.push(b);
     }
     box.append(this.dot, ...this.ring);
-    document.body.append(box);
+    document.body.append(box, this.gateButton);
     // Beside the wheel: never mind.
     box.addEventListener('pointerdown', (e) => { if (e.target === box) this.close(0); });
     box.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -74,7 +74,6 @@ export class Emoting {
       this.steer(e.movementX, e.movementY);
     }, true);
     this.gateButton.onclick = () => this.show(innerWidth / 2, innerHeight / 2, this.say);
-    document.body.append(this.gateButton);
     canvas.addEventListener('click', (e) => this.touchSelf(e));
     if (controls.touch) this.addButton();
     // Nobody would guess that one can press oneself.
