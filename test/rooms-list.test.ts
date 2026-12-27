@@ -109,11 +109,15 @@ it('the ninth friend hears that the room is full', () => {
   expect(host.members).toHaveLength(8);
 });
 
-it('when the host leaves the plaza, friends hear that the room closed', () => {
+it('when the host leaves the plaza, a friend goes on hosting', async () => {
   const { host, guests } = room(['Host', 'Ann', 'Bob']);
-  host.lobby.close();
-  wait(0.6);
-  for (const g of guests) expect(g.reason).toMatch(/host left/);
+  const taken = host.lobby.handOver();
+  wait(1);
+  expect(await taken).toBe(true);
+  wait(1);
+  expect(guests.every((g) => !g.reason)).toBe(true);
+  expect(guests.some((g) => g.lobby.hosting)).toBe(true);
+  for (const g of guests) expect(g.members.map((m) => m.name).sort()).toEqual(['Ann', 'Bob']);
 });
 
 it('nonsense, huge and too many place messages do not move anybody', () => {
