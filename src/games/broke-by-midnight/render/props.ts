@@ -29,7 +29,7 @@ function chips(): THREE.Group {
 
 const made: Partial<Record<Hold, THREE.Group>> = {};
 /** A drink, cards or a stack may be in nobody's hand when the hall closes. */
-export const props = () => [signet, stack, ...Object.values(made)];
+export const props = () => [stack, ...Object.values(made)];
 const PROPS: Partial<Record<Hold, () => THREE.Group>> = {
   drink: () => new Kit()
     .turned('gloss', 0xe9d9b0, [[0, -0.065], [0.042, -0.065], [0.052, 0.085], [0.046, 0.085], [0.043, 0.045], [0, 0.045]], {}, 16)
