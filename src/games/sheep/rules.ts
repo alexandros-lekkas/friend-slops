@@ -65,8 +65,8 @@ function flock(w: World, events: Cue[]) {
       const x = t.x - s.x, z = t.z - s.z, d2 = x*x + z*z;
       if (d2 > 14) continue;
       const d = Math.sqrt(d2) || 0.01;
-      if (d < 1.13) {
-        const push = (1.13 - d) * 9 / d;
+      if (d < 1.4) {
+        const push = (1.4 - d) * 9 / d;
         dx -= x * push; dz -= z * push;
       }
       if (t.owner < 0) {
@@ -140,7 +140,7 @@ export const sheep = walking<Pasture, { k: 'whistle' }, Cue>({
   create: () => ({
     calls: Array(8).fill(-10), charge: 0, rest: 0,
     flock: Array.from({ length: 19 }, (_, i) => ({
-      x: sin(i * 2.4) * Math.sqrt(i) * 0.82, z: cos(i * 2.4) * Math.sqrt(i) * 0.82,
+      x: sin(i * 2.4) * Math.sqrt(i) * 1.02, z: cos(i * 2.4) * Math.sqrt(i) * 1.02,
       vx: 0, vz: 0, owner: -1, lead: -1, until: 0,
     })),
   }),

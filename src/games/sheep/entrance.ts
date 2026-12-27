@@ -1,4 +1,4 @@
-import { CanvasTexture, Group, Mesh, MeshBasicMaterial, RingGeometry, Sprite, SpriteMaterial, TorusGeometry } from 'three';
+import { CanvasTexture, Group, Mesh, MeshBasicMaterial, RingGeometry, Sprite, SpriteMaterial, TorusGeometry, Vector3 } from 'three';
 import { game } from '../game';
 import { ball, shape, solid, surface } from '../../render/kit';
 import { WORN } from '../../render/patterns';
@@ -20,8 +20,25 @@ export default game({
   },
   buttons:[{label:'Whistle',key:'KeyE',action:{k:'whistle'}}],
   event(e,me,sound){if(e.k==='call')sound.effect('chime');else if(e.k==='butt')sound.effect('land');else if(e.id===me)sound.effect(e.k==='bell'?'chime':'jump');},
-  scene(scene){
+  scene(scene,signal){
     const coast=landscape();scene.add(coast.root);
+    const guide=document.createElement('div');
+    guide.style.cssText='position:fixed;z-index:4;pointer-events:none;transform:translate(-50%,-50%);padding:7px 12px;border:2px solid #ceb16c;border-radius:24px;background:#344d43;color:#fff1cf;font:bold 15px Lexend;white-space:nowrap';
+    guide.textContent='↓ Your pen';document.body.append(guide);
+    signal.addEventListener('abort',()=>guide.remove(),{once:true});
+    const target=new Vector3();let begun=false;
+    scene.onBeforeRender=(_renderer,_scene,camera)=>{
+      if(!begun){guide.hidden=true;return;}
+      const local=target.clone().applyMatrix4(camera.matrixWorldInverse),screen=target.clone().project(camera);
+      const outside=local.z>0||Math.abs(screen.x)>.83||Math.abs(screen.y)>.7;
+      guide.hidden=!outside;if(!outside)return;
+      const dx=local.z>0?Math.max(-.6,Math.min(.6,local.x/Math.max(4,Math.abs(local.z))*.4)):screen.x,dy=local.z>0?1:-screen.y;
+      const scale=1/Math.max(1,Math.abs(dx),Math.abs(dy));
+      const x=innerWidth/2+dx*scale*(innerWidth/2-85),y=innerHeight/2+dy*scale*(innerHeight/2-165);
+      guide.style.left=`${Math.max(85,Math.min(innerWidth-85,x))}px`;
+      guide.style.top=`${Math.max(140,Math.min(innerHeight-155,y))}px`;
+      guide.textContent=`${Math.abs(dx)>Math.abs(dy)?dx>0?'→':'←':dy>0?'↓':'↑'} Your pen`;
+    };
     const flock=Array.from({length:19},(_,i)=>animal(!i));flock.forEach((s,i)=>{s.root.scale.setScalar(i?.94+(i%5)*.025:1.08);scene.add(s.root);});
     const pens=Array.from({length:8},(_,i)=>enclosure(COLORS[i]));pens.forEach(p=>scene.add(p));
     const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;
@@ -42,7 +59,7 @@ export default game({
     });flock.forEach((s,i)=>s.root.add(collars[i]));
     return(w,dt,seconds,me,people)=>{
       coast.update(seconds);
-      const home=pen(me,w.players.length);destination.visible=w.clock>0;destination.position.set(home.x,2.8,home.z);
+      const home=pen(me,w.players.length);begun=w.clock>0&&w.clock<ROUND;target.set(home.x,2.8,home.z);destination.visible=begun;destination.position.copy(target);
       pens.forEach((p,i)=>{p.visible=i<w.players.length;const home=pen(i,w.players.length);p.position.set(home.x,0,home.z);p.rotation.y=home.angle+Math.PI;});
       people.forEach((hold,i)=>{if(!markers[i].parent)hold.head.add(markers[i]);markers[i].position.y=.22;});
       flock.forEach((s,i)=>{

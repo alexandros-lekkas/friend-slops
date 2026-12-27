@@ -2,6 +2,7 @@ import { BufferGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry } from
 import { ball, blade, box, shape, solid, surface, tube } from '../../render/kit';
 import { FOLIAGE, GROUND, STONE, WOOD_X, WOOD_Z } from '../../render/patterns';
 import { tone } from '../../render/sculpt';
+import { rock } from '../../render/plants';
 
 const noise=(i:number)=>{const n=Math.sin(i*127.13+31.1)*43758.5453;return n-Math.floor(n);};
 export default function landscape() {
@@ -27,14 +28,14 @@ export default function landscape() {
   for(let i=0;i<80;i++) {
     const a=i*Math.PI*2/80,r=14.2+noise(i)*.6,x=Math.sin(a)*r,z=Math.cos(a)*r;
     stone.push(shape(ball(1,7),['#6a6251','#81705b','#5b594e','#9c876a'][i%4],STONE,{at:[x,-2.3-noise(i+3)*.8,z],size:[1.2+noise(i+2),2.6+noise(i+1)*1.4,1.1]}));
-    if(i%3===0) stone.push(shape(ball(1,9),'#77745a',STONE,{at:[x*.99,-.7,z*.99],size:[1.1+noise(i)*.7,.25+noise(i+1)*.3,1.1]}));
+    if(i%7===0) stone.push(shape(ball(1,9),'#77745a',STONE,{at:[x*.99,-.8,z*.99],size:[1.5+noise(i)*.8,.18+noise(i+1)*.2,1.3]}));
   }
   // Horizontal strata and sea stacks make the drop visible from walking height.
-  for(let i=0;i<17;i++) {
+  const seaRock=rock();
+  for(let i=0;i<9;i++) {
     const a=i*2.399,r=24+noise(i+500)*19,x=Math.sin(a)*r,z=Math.cos(a)*r;
-    const h=1.5+noise(i+501)*4;
-    stone.push(shape(tube(1.1+noise(i+502),2.2,h,7),'#716c5b',STONE,{at:[x,-5+h/2,z],turn:[0,i,.1]}));
-    earth.push(shape(ball(1,8),'#686b40',GROUND,{at:[x,-5+h,z],size:[1.4,.26,1.6]}));
+    const h=5+noise(i+501)*7;
+    stone.push(seaRock.clone().scale(2.8,h/1.45,2.5).rotateY(i).translate(x,-5+.35*h/1.45,z));
   }
   for(let i=0;i<1450;i++) {
     const a=noise(i+33)*Math.PI*2,r=Math.sqrt(noise(i+40))*13.9,x=Math.sin(a)*r,z=Math.cos(a)*r;
