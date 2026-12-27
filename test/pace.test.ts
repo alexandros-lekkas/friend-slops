@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Pace } from '../src/pace';
+import { Pace, Sleep } from '../src/pace';
 import { TICK } from '../src/sim/game';
 
 /** Looks in every `every` ms, stands still for `stop` seconds after the first and tells how much of the match was played by when. */
@@ -49,4 +49,14 @@ it('forgets it all in a pause', () => {
   pace.forget();
   pace.pass(TICK / 2, true);
   expect(pace.step()).toBe(false);
+});
+
+it('keeps friends through a drawing stall, and reconnects after a locked phone or sleeping laptop', () => {
+  const sleep = new Sleep();
+  expect(sleep.check(100, 100000, false)).toBe(false);
+  expect(sleep.check(15100, 115000, false)).toBe(false);
+  expect(sleep.check(15200, 115100, true)).toBe(false);
+  expect(sleep.check(30300, 130200, false)).toBe(true);
+  expect(sleep.check(30400, 150300, false)).toBe(true);
+  expect(sleep.check(30500, 150400, false)).toBe(false);
 });

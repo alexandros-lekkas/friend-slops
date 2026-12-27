@@ -5,7 +5,7 @@ import { BOXES, PLACES, SHARK } from '../sim/room';
 import { DROPS, SPOTS } from '../sim/tonight';
 import { DAY, DAYS, DOWN, GUESTS, LIMITS, NO_LIMIT, PARCEL, PARCEL_GAP, PILE, RECOVER, SPILL, SPILT, SPOT, debt, leader, limit, loan, most, plateWorth, share, standings, worth, type World } from '../sim/world';
 import { BLACK, RED } from '../games/roulette/rules';
-import { idleInput } from '../party/types';
+import { idleInput } from '../../party/types';
 import { at, dice, goTo, run, started } from './helpers';
 
 /** A game at the start of a given night. */

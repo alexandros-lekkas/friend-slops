@@ -2,7 +2,7 @@
 import type { Event, World } from './sim/world';
 import * as effects from './games/sounds';
 import { PLACES } from './sim/room';
-import type { Body } from './party/types';
+import type { Body } from '../party/types';
 import { flight } from './flight';
 import { tableSounds } from './tablesound';
 

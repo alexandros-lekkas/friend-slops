@@ -1,4 +1,4 @@
-import { accrue } from '../../../net/credit';
+import { accrue } from '../../net/credit';
 /** A running game as one browser sees it. The host runs the rules, guests follow. */
 import { idleInput, type Body, type Input, type PartyWorld, type Rules, type Sim } from './types';
 
@@ -7,7 +7,7 @@ type Fast = [id: number, x: number, y: number, z: number, vx: number, vy: number
 /** Everything that rarely changes goes along only when it did. */
 export interface Snap { t: 'snap'; c: number; f: Fast[]; a: number; w?: string;
   /** Only the parts of the world that changed, null for what is gone. */
-  d?: string; e?: unknown[] }
+  d?: string; e?: unknown[]; final?: boolean }
 
 /** All but the clock and where people are, which every snapshot has anyway. Only of the people: other things in the world have an x too. */
 const still = ({ x: _x, y: _y, z: _z, vx: _vx, vy: _vy, vz: _vz, yaw: _yaw, pitch: _pitch, ...rest }: PartyWorld['players'][number]) => rest;
@@ -15,11 +15,12 @@ const slow = (w: PartyWorld): Map<string, string> => new Map(Object.entries({ ..
   .flatMap(([k, v]) => (v === undefined ? [] : [[k, JSON.stringify(v)]])));
 const join = (parts: Iterable<[string, string]>) => `{${[...parts].map(([k, v]) => `${JSON.stringify(k)}:${v}`).join()}}`;
 const r = (n: number) => Math.round(n * 1000) / 1000;
-const num = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? n : 0);
 const pack = (seq: number, i: Input): Keys => [seq, r(i.mx), r(i.mz), r(i.yaw), r(i.pitch), Number(i.jump) + Number(i.sprint) * 2];
 function unpack(k: unknown): { seq: number; input: Input } | undefined {
   if (!Array.isArray(k) || k.length !== 6) return;
-  const [seq, mx, mz, yaw, pitch, bits] = k.map(num);
+  if (!k.every(Number.isFinite)) return;
+  const [seq, mx, mz, yaw, pitch, bits] = k;
+  if (!Number.isInteger(bits) || bits < 0 || bits > 3) return;
   if (!Number.isSafeInteger(seq) || Math.abs(yaw) > 1e6 || Math.abs(pitch) > 1.6) return;
   const over = Math.max(1, Math.hypot(mx, mz));
   return { seq, input: { mx: mx / over, mz: mz / over, yaw, pitch, jump: !!(bits & 1), sprint: !!(bits & 2) } };
@@ -33,6 +34,7 @@ function blend(a: Body, b: Body, t: number): Body {
 }
 
 export interface Session<W extends PartyWorld, A, E> {
+  readonly finished: boolean;
   me: number;
   world: W;
   /** Where everybody is drawn, after frame(). */
@@ -51,6 +53,7 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
   private mine: E[] = [];
   private out: E[] = [];
   private ticks = 0;
+  finished = false;
   private told = new Map<string, string>();
 
   constructor(private rules: Rules<W, A, E>, public me: number, private send: (peer: string, snap: Snap) => void, world?: W) {
@@ -60,6 +63,8 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
 
   add(peer: string, id: number): void {
     this.remotes.set(peer, { id, queue: [], last: 0, credit: 0, paid: performance.now(), fresh: true });
+    // The guest may have finished downloading after a short round ended.
+    if (this.finished) this.broadcast();
   }
   refresh(peer: string): void {
     const remote = this.remotes.get(peer);
@@ -82,11 +87,12 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
   }
   actFrom(peer: string, a: A): void {
     const remote = this.remotes.get(peer);
-    if (remote && a && typeof a === 'object' && !Array.isArray(a) && this.rules.valid?.(a) !== false) this.game.act(remote.id, a);
+    if (remote && a && typeof a === 'object' && !Array.isArray(a) && !this.finished && this.rules.valid?.(a)) this.game.act(remote.id, a);
   }
-  act(a: A): void { this.game.act(this.me, a); }
+  act(a: A): void { if (!this.finished) this.game.act(this.me, a); }
 
   tick(input: Input): void {
+    if (this.finished) return;
     const { game } = this;
     this.before = game.world.players.map(bodyOf);
     game.drive(this.me, input);
@@ -96,7 +102,7 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
       const n = remote.queue.length > 5 ? 2 : 1;
       if (!remote.queue.length) {
         const p = game.world.players[remote.id];
-        if (game.world.clock < p.down) {
+        if (game.world.clock < (p.down ?? 0)) {
           game.drive(remote.id, idleInput(p.yaw));
           remote.credit = Math.max(0, remote.credit - 1);
         }
@@ -113,7 +119,15 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
     this.mine.push(...game.events);
     this.out.push(...game.events);
     game.events = [];
-    if (++this.ticks % 3 === 0) this.broadcast();
+    if (this.rules.over(this.world)) this.finish();
+    else if (++this.ticks % 3 === 0) this.broadcast();
+  }
+
+  /** An action or a departure can end a round between ticks. Freeze everyone on that exact snapshot. */
+  finish(): void {
+    if (this.finished) return;
+    this.finished = true;
+    this.broadcast();
   }
 
   private broadcast(): void {
@@ -124,12 +138,12 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
       const news = [...now].filter(([k, v]) => this.told.get(k) !== v);
       for (const k of this.told.keys()) if (!now.has(k)) news.push([k, 'null']);
       for (const [peer, remote] of this.remotes) {
-        const fields = remote.fresh ? [...now] : news;
+        const fields = remote.fresh || this.finished ? [...now] : news;
         const data = fields.length ? join(fields.map(([key, raw]) => {
           const value = this.rules.visible?.(w, key, remote.id);
           return [key, value === undefined ? raw : JSON.stringify(value)];
         })) : undefined;
-        this.send(peer, { t: 'snap', c: r(w.clock), f, a: remote.last, ...(remote.fresh ? { w: data } : data && { d: data }), ...(this.out.length && { e: this.out }) });
+        this.send(peer, { t: 'snap', c: r(w.clock), f, a: remote.last, ...(this.finished && { final: true }), ...(remote.fresh || this.finished ? { w: data } : data && { d: data }), ...(this.out.length && { e: this.out }) });
         remote.fresh = false;
       }
       this.told = now;
@@ -138,7 +152,7 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
   }
 
   frame(alpha: number): void {
-    this.poses = this.world.players.map((p, i) => (this.before[i] ? blend(this.before[i], p, alpha) : bodyOf(p)));
+    this.poses = this.world.players.map((p, i) => (!this.finished && this.before[i] ? blend(this.before[i], p, alpha) : bodyOf(p)));
   }
   take(): E[] { return this.mine.splice(0); }
 }
@@ -158,6 +172,7 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
   private events: E[] = [];
   private offset = 0;
   private sat = -1;
+  finished = false;
 
   constructor(private rules: Rules<W, A, E>, public me: number, first: Snap, private send: (m: { t: 'keys'; keys: Keys[] } | { t: 'act'; a: A }) => void) {
     this.receive(first);
@@ -165,6 +180,8 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
 
   receive(s: Snap): void {
     const now = performance.now();
+    if (this.finished) return;
+    this.finished = !!s.final;
     const clock = s.c;
     if (s.w || (s.d && this.world)) {
       const old = this.world?.players;
@@ -185,7 +202,7 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
     if (!p) return;
     // The host's word for where I was, then the keys it had not seen yet.
     const was = this.self;
-    this.self = bodyOf(p);
+    this.self = { ...p };
     this.pending = this.pending.filter((k) => k.seq > s.a);
     for (const k of this.pending) this.walk(p, k.input);
     if (was) {
@@ -196,15 +213,15 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
   }
 
   private walk(p: W['players'][number], input: Input): void {
-    if (p.at < 0) this.rules.predict(this.self, p, input, this.world.clock, this.world);
+    if ((p.at ?? -1) < 0) this.rules.predict(this.self, p, input, this.world.clock, this.world);
   }
 
   tick(input: Input): void {
     const p = this.world.players[this.me];
     if (!p) return;
     this.before = bodyOf(this.self);
-    if (this.sat !== p.at) {
-      this.sat = p.at;
+    if (this.sat !== (p.at ?? -1)) {
+      this.sat = p.at ?? -1;
       this.pending = [];
     }
     this.walk(p, input);
@@ -216,6 +233,7 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
   act(a: A): void { this.send({ t: 'act', a }); }
 
   frame(alpha: number): void {
+    if (this.finished) { this.poses = this.world.players.map(bodyOf); return; }
     const now = performance.now();
     // A lost host cannot advance the night while its replacement is being elected.
     this.world.clock = Math.min(now, this.snaps.at(-1)!.at + 250) / 1000 + this.offset;
@@ -226,7 +244,7 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
     const t = b.at > a.at ? Math.max(0, Math.min(1, (when - a.at) / (b.at - a.at))) : 1;
     const body = ([, x, y, z, vx, vy, vz, yaw, pitch]: Fast): Body => ({ x, y, z, vx, vy, vz, yaw, pitch });
     this.poses = this.world.players.map((p, i) => {
-      if (i === this.me) return p.at >= 0 ? bodyOf(p) : blend(this.before, this.self, alpha);
+      if (i === this.me) return (p.at ?? -1) >= 0 ? bodyOf(p) : blend(this.before, this.self, alpha);
       return b.f[i] ? blend(body(a.f[i] ?? b.f[i]), body(b.f[i]), t) : bodyOf(p);
     });
   }

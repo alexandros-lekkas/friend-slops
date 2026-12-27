@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { buyIn, canLight, chips, inAlley, isOpen, lightCap, mayPlay, perkCap, WELCOME } from '../sim/evening';
 import { shares } from '../sim/final';
-import { Game } from '../sim/game';
+import { Game, RULES } from '../sim/game';
 import { PLACES } from '../sim/room';
 import { payRound } from '../sim/settle';
 import { DAYS, debt, leader, loan, standings } from '../sim/world';
@@ -329,4 +329,13 @@ it('leaves a four-player final on the old shared spin', () => {
 it('never doubles a recirculated coin or a transfer between friends', () => {
   for (const kind of ['pusher', 'liars', 'poker', 'cups']) expect(canLight(kind)).toBe(false);
   for (const kind of ['slots', 'wheel', 'hilo', 'plinko']) expect(canLight(kind)).toBe(true);
+});
+
+it('lets a guest send the perk, support and final choices, and no broken ones', () => {
+  expect(RULES.valid!({ k: 'perk', perk: 'refund' })).toBe(true);
+  expect(RULES.valid!({ k: 'support', p: 1 })).toBe(true);
+  expect(RULES.valid!({ k: 'final', amt: 50, pick: 0 })).toBe(true);
+  expect(RULES.valid!({ k: 'perk', perk: 'toString' as 'refund' })).toBe(false);
+  expect(RULES.valid!({ k: 'support', p: 0.5 })).toBe(false);
+  expect(RULES.valid!({ k: 'final', amt: NaN, pick: 0 })).toBe(false);
 });

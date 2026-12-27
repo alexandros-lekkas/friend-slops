@@ -3,8 +3,12 @@ import { sealed } from '../../../../test/sealing';
 import { physicsReady } from '../../../sim/physics';
 import { FakeNet } from '../../../../test/fakenet';
 import { Lobby } from '../../../net/lobby';
-import { Match, invited, type TableSession } from '../match';
-import { idleInput } from '../party/types';
+import { Match, invited } from '../../party/match';
+import type { Session } from '../../party/session';
+import { RULES } from '../sim/game';
+import type { World, Act, Event } from '../sim/world';
+type TableSession = Session<World, Act, Event>;
+import { idleInput } from '../../party/types';
 import { DAYS, standings } from '../sim/world';
 import { PLACES } from '../sim/room';
 import type { Game } from '../sim/game';
@@ -17,7 +21,7 @@ afterEach(() => void vi.useRealTimers());
 /** The usual plaza room, with only WebRTC replaced by a wire we can advance by hand. */
 class Friend {
   room: Lobby;
-  match?: Match;
+  match?: Match<World, Act, Event>;
   session?: TableSession;
   back = 0;
   constructor(net: FakeNet, i: number, key = 'key-' + i) {
@@ -34,11 +38,11 @@ class Friend {
       },
     }, net.join(name), key);
   }
-  open(): Match {
-    return this.match = new Match(this.room, (s) => this.session = s, () => {
+  open(): Match<World, Act, Event> {
+    return this.match = new Match(this.room, RULES, (s) => this.session = s, () => {
       this.back++;
       this.match = this.session = undefined;
-    });
+    }, 'broke-by-midnight');
   }
   tick(): void {
     if (!this.match?.ready() || !this.session) return;

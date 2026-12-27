@@ -177,8 +177,13 @@ export class Controls extends Steering {
     return this.forced || this.touching || this.padded || this.loose || document.pointerLockElement === this.canvas;
   }
 
-  async lock(): Promise<void> {
+  async lock(gamepad = false): Promise<void> {
     this.playing = true;
+    if (gamepad && !this.touch) {
+      this.padded = true;
+      this.onLock(true);
+      return;
+    }
     if (this.touch) {
       this.touching = true;
       this.fingers?.start();
@@ -246,6 +251,8 @@ export class Controls extends Steering {
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
+  /** A button press from any device, including a tap between ticks. Consumed by read(). */
+  tapped(code: string): boolean { return this.active && this.taps.has(code); }
   held(code: string): boolean { return this.active && this.down.has(code); }
 
   /** What a gamepad does while nobody plays: padmenu.ts. */

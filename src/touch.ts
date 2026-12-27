@@ -284,7 +284,7 @@ export class Touch {
   // --- What the buttons are right now ------------------------------------------------------------
 
   private set(b: HTMLButtonElement, deed: Deed | undefined): void {
-    if (b !== this.trick) this.word(b, deed);
+    if (b !== this.trick && b !== this.pocket) this.word(b, deed);
     const old = this.deeds.get(b);
     if (old?.key === deed?.key && old?.picture === deed?.picture && old?.name === deed?.name && old?.tone === deed?.tone && old?.hold === deed?.hold) return;
     this.deeds.set(b, deed);

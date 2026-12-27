@@ -1,50 +1,25 @@
 import type { Lobby } from '../../net/lobby';
-import { GuestSession, HostSession, type Session, type Snap } from './party/session';
-import { openSeats, RULES } from './sim/game';
-import { MOST, type Act, type Event, type World } from './sim/world';
-import { PLACES } from './sim/room';
+import { GuestSession, HostSession, type Session, type Snap } from './session';
+import type { PartyWorld, Rules } from './types';
 
-export type TableSession = Session<World, Act, Event>;
-type Host = HostSession<World, Act, Event>;
-type Guest = GuestSession<World, Act, Event>;
 type Room = Pick<Lobby, 'playerKey' | 'gate' | 'hosting' | 'who' | 'me'>;
-
-type Message = { round: number } & (
+type Message<A> = { game: string; round: number } & (
   | { t: 'come'; seat: number }
-  | { t: 'here' | 'end' | 'decline' }
-  | { t: 'act'; a: Act }
+  | { t: 'here' | 'end' | 'decline'; again?: boolean }
+  | { t: 'act'; a: A }
   | { t: 'keys'; keys: unknown }
   | (Snap & { seats?: [string, number][] })
 );
 
-export function invited(data: unknown): data is Extract<Message, { t: 'come' }> {
-  const m = data as Partial<Message>;
-  return m?.t === 'come' && Number.isSafeInteger(m.round) && Number.isInteger(m.seat) && m.seat! > 0 && m.seat! < MOST;
-}
-
-/** Check indices before handing a stranger's choices to a table. Its rules check prices, turn and ownership. */
-function valid(a: Act): boolean {
-  if (!a || typeof a !== 'object') return false;
-  switch (a.k) {
-    case 'sit': return Number.isInteger(a.s) && !!PLACES[a.s];
-    case 'start': return false;
-    case 'buy': return typeof a.item === 'string';
-    case 'bet': return Number.isSafeInteger(a.pick) && Number.isSafeInteger(a.amt);
-    case 'back': return (a.pick === undefined || Number.isSafeInteger(a.pick)) && (a.amt === undefined || Number.isSafeInteger(a.amt));
-    case 'move': return Number.isSafeInteger(a.pick);
-    case 'hint': return Number.isSafeInteger(a.p) && typeof a.hit === 'boolean';
-    case 'pass': return Number.isSafeInteger(a.p);
-    case 'raise': return a.amt === undefined || (Number.isSafeInteger(a.amt) && a.amt > 0);
-    case 'open': return Number.isSafeInteger(a.tile);
-    case 'bets': return Array.isArray(a.bets);
-    default: return typeof a.k === 'string';
-  }
+export function invited(data: unknown): data is Extract<Message<unknown>, { t: 'come' }> {
+  const m = data as Partial<Message<unknown>>;
+  return m?.t === 'come' && Number.isSafeInteger(m.round) && Number.isInteger(m.seat) && m.seat! > 0 && m.seat! < 8;
 }
 
 /** Stable seats for this evening, independent of positions on the plaza's changing list. */
-export class Match {
-  private host?: Host;
-  private guest?: Guest;
+export class Match<W extends PartyWorld, A, E> {
+  private host?: HostSession<W, A, E>;
+  private guest?: GuestSession<W, A, E>;
   private round = 0;
   private seat = 0;
   private seats = new Map<string, number>();
@@ -56,15 +31,21 @@ export class Match {
   private waiting = 0;
   private results = 0;
   private closed = false;
+  private started = false;
 
-  constructor(readonly room: Room, private play: (s: TableSession) => void, private back: () => void) {}
+  constructor(readonly room: Room, private rules: Rules<W, A, E>, private play: (s: Session<W, A, E>) => void,
+    private back: (again: boolean) => void, readonly game: string, private players: [min: number, max: number] = [1, 8]) {}
+
+  private send(peer: string, packet: object): void {
+    this.room.gate(peer, { ...packet, game: this.game, round: this.round });
+  }
 
   start(): void {
-    if (!this.room.hosting || this.host || this.room.who.length < 1 || this.room.who.length > MOST) return;
+    if (this.closed || !this.room.hosting || this.host || this.room.who.length < this.players[0] || this.room.who.length > this.players[1]) return;
     this.round = crypto.getRandomValues(new Uint32Array(1))[0];
-    const host = this.host = new HostSession({ ...RULES, valid }, 0, (peer, s) => {
+    const host = this.host = new HostSession(this.rules, 0, (peer, s) => {
       const seats = this.changed.delete(peer) || s.w ? [...this.seats] : undefined;
-      this.room.gate(peer, { ...s, round: this.round, seats });
+      this.send(peer, { ...s, seats });
     });
     const [first] = this.room.who;
     host.game.join(first.name, first.look);
@@ -77,7 +58,7 @@ export class Match {
     if (this.room.hosting || this.closed) return;
     this.round = m.round;
     this.seat = m.seat;
-    this.room.gate('', { t: 'here', round: this.round });
+    this.send('', { t: 'here' });
   }
 
   /** Lobby rows move when somebody leaves. Voices follow peers to their seats. */
@@ -97,24 +78,31 @@ export class Match {
   private expire(peer: string): void {
     this.drop(peer);
     this.declined.add(peer);
-    this.room.gate(peer, { t: 'end', round: this.round });
+    this.send(peer, { t: 'end' });
+  }
+
+  /** An invitation reserves space, without putting anyone in the game. */
+  private vacant(world: W): number[] {
+    const { players } = world, seats = Array.from({ length: this.players[1] }, (_, i) => i);
+    // Empty seats first. Somebody who left might still come back for theirs.
+    return (this.rules.open?.(world) ?? [...seats.slice(players.length), ...seats.filter((i) => players[i] && !players[i].here)])
+      .filter((i) => i < this.players[1]);
   }
 
   members(): void {
     const host = this.host;
-    if (!host || this.closed) return;
+    if (!host || this.closed || host.finished) return;
     const present = new Set(this.room.who.map(p => p.peer));
     for (const peer of [...this.seats.keys(), ...this.loading.keys()]) if (!present.has(peer)) this.drop(peer);
     for (const peer of this.declined) if (!present.has(peer)) this.declined.delete(peer);
-    if (host.world.phase === 'over') return;
-    // An invitation reserves space, without putting anyone in the simulation or changing a purse.
-    const vacant = openSeats(host.world);
+    if (this.rules.over(host.world)) return;
+    const vacant = this.vacant(host.world);
     const reserved = new Set([...this.loading.values()].map(entry => entry.seat));
     const guests = this.room.who.slice(1).filter(({ peer }) => !this.seats.has(peer) && !this.loading.has(peer) && !this.declined.has(peer));
     const invite = (peer: string, seat: number) => {
       reserved.add(seat);
       this.loading.set(peer, { seat, expires: this.retry + 45 * 60 });
-      this.room.gate(peer, { t: 'come', round: this.round, seat });
+      this.send(peer, { t: 'come', seat });
     };
     // A reservation is not a seat. The owner who comes back takes it, and the loader waits or moves.
     for (const { peer } of guests) {
@@ -128,7 +116,7 @@ export class Match {
         this.loading.delete(other);
         reserved.delete(old);
         const next = vacant.find(id => !reserved.has(id) && id !== old);
-        if (next === undefined) this.room.gate(other, { t: 'end', round: this.round });
+        if (next === undefined) this.send(other, { t: 'end' });
         else invite(other, next);
       }
       invite(peer, old);
@@ -143,11 +131,11 @@ export class Match {
     }
   }
 
-  private admit(peer: string, host: Host): void {
+  private admit(peer: string, host: HostSession<W, A, E>): void {
     const pending = this.loading.get(peer);
     if (!pending) return;
     const friend = this.room.who.find(p => p.peer === peer), key = this.room.playerKey(peer);
-    if (!friend || !key || host.world.phase === 'over') return this.expire(peer);
+    if (!friend || !key || this.rules.over(host.world)) return this.expire(peer);
     this.loading.delete(peer);
     // Players are a dense array. If a later invitation arrives first, swap only unoccupied slots.
     const seat = Math.min(pending.seat, host.world.players.length);
@@ -166,8 +154,8 @@ export class Match {
   }
 
   receive(peer: string, data: unknown): void {
-    const m = data as Message;
-    if (this.closed || !m || m.round !== this.round) return;
+    const m = data as Message<A>;
+    if (this.closed || !m || m.game !== this.game || m.round !== this.round) return;
     if (this.host) {
       if (m.t === 'here') return this.admit(peer, this.host);
       if (m.t === 'decline' && (this.loading.has(peer) || this.seats.has(peer))) return this.expire(peer);
@@ -175,8 +163,8 @@ export class Match {
       if (m.t === 'keys') this.host.receive(peer, m.keys);
       if (m.t === 'act') this.host.actFrom(peer, m.a);
     } else if (!this.room.hosting) {
-      if (m.t === 'come' && !this.guest) this.join(m);
-      if (m.t === 'end') return this.end(false);
+      if (invited(m) && !this.guest) this.join(m);
+      if (m.t === 'end') return this.close(m.again === true);
       if (m.t !== 'snap' || !Array.isArray(m.f) || !Number.isFinite(m.c)) return;
       try {
         if (m.seats) this.seats = new Map(m.seats);
@@ -184,38 +172,51 @@ export class Match {
         else if (m.w) {
           // The first snapshot confirms the seat after any out-of-order arrivals.
           this.seat = this.seatOf(this.room.me) ?? this.seat;
-          this.guest = new GuestSession(RULES, this.seat, m, (packet) => this.room.gate('', { ...packet, round: this.round }));
+          this.guest = new GuestSession(this.rules, this.seat, m, (packet) => this.send('', packet));
           this.play(this.guest);
         }
       } catch { this.end(); }
     }
   }
 
+  get waitingForFriends(): boolean { return this.host ? !this.started : !this.guest; }
+
   /** A slow browser gets a head start. It can still take its place after the others have begun. */
   ready(): boolean {
     if (this.closed) return false;
     const host = this.host;
-    if (!host) return !!this.guest;
+    if (!host) return !!this.guest && !this.guest.finished;
     if (++this.retry % 60 === 0) {
       for (const [peer, { seat, expires }] of this.loading) {
-        if (this.retry >= expires || host.world.phase === 'over') this.expire(peer);
-        else this.room.gate(peer, { t: 'come', round: this.round, seat });
+        if (this.retry >= expires || this.rules.over(host.world)) this.expire(peer);
+        else this.send(peer, { t: 'come', seat });
       }
       if (this.seats.size < this.room.who.length - 1) this.members();
     }
-    if (host.world.phase === 'lobby') {
-      if (this.loading.size && ++this.waiting < 60 * 20) return false;
-      host.act({ k: 'start' });
+    if (!this.started) {
+      const few = host.world.players.length < this.players[0];
+      if (this.loading.size && (++this.waiting < 60 * 20 || few)) return false;
+      if (few) { this.end(); return false; }
+      this.started = true;
+      this.rules.start?.(host.game);
     }
-    if (host.world.phase === 'over' && ++this.results >= 60 * 12) { this.end(); return false; }
+    if (this.rules.over(host.world)) {
+      host.finish();
+      if (this.rules.returnAfter && ++this.results >= 60 * this.rules.returnAfter) this.end();
+      return false;
+    }
     return true;
   }
 
-  end(notify = true): void {
+  end(again = false): void {
     if (this.closed) return;
+    if (this.host) for (const peer of [...this.seats.keys(), ...this.loading.keys()]) this.send(peer, { t: 'end', again });
+    else if (!this.guest && !this.room.hosting) this.send('', { t: 'decline' });
+    this.close(again);
+  }
+
+  private close(again: boolean): void {
     this.closed = true;
-    if (this.host) for (const peer of [...this.seats.keys(), ...this.loading.keys()]) this.room.gate(peer, { t: 'end', round: this.round });
-    else if (notify && !this.guest && !this.room.hosting) this.room.gate('', { t: 'decline', round: this.round });
-    this.back();
+    this.back(again);
   }
 }
