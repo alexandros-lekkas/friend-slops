@@ -4,7 +4,7 @@ import { Clay } from '../render/clay';
 import { rand } from '../render/kit';
 import { shapeOf } from '../render/land';
 import { GROUND, STONE, LIVING, WOOD_X } from '../render/patterns';
-import { hasFar, tuft, type Plant } from '../render/plants';
+import { tuft } from '../render/plants';
 import { PLAIN } from '../render/surface';
 import { draws, shades, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
@@ -40,11 +40,11 @@ export function island() {
   const steps = PLAIN ? 60 : 104;
   const g = new THREE.PlaneGeometry(58, 58, steps, steps).rotateX(-Math.PI / 2);
   const p = g.getAttribute('position'), color = new Float32Array(p.count * 4), soil = new Float32Array(p.count * 4);
-  const grass = new THREE.Color('#939b47'), deep = new THREE.Color('#4b6027'), sand = new THREE.Color('#a5855b'), wet = new THREE.Color('#534438');
+  const grass = new THREE.Color('#717e37'), deep = new THREE.Color('#39522c'), sand = new THREE.Color('#a5855b'), wet = new THREE.Color('#534438');
   const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), h = land(x, z);
-    const patch = 0.27 + 0.21 * sin(x * 0.58 - z) + 0.24 * sin(x + z * 0.43) + 0.18 * rand(i);
+    const patch = 0.27 + 0.21 * sin(x * 0.58 - z) + 0.24 * sin(x + z * 0.43) + 0.08 * rand(i);
     const edge = fade((2.02 - inland(x, z) + patch * 1.01) / 1.27);
     const path = traffic(x, z) * (1 - edge) * (0.82 + 0.21 * patch);
     p.setY(i, h);
@@ -60,9 +60,18 @@ export function island() {
   return mesh;
 }
 
+function outcrop(large: boolean) {
+  const c = new Clay(37);
+  if (large) {
+    c.blob([0, 0, 0], [2.4, 2.29, 2.15], { color: '#887f70', pattern: STONE, lump: 0.085, fine: 12 });
+    c.blob([1.54, -0.51, 0.58], [1.71, 1.72, 1.84], { color: '#776e61', pattern: STONE, lump: 0.084, fine: 10 });
+  } else c.blob([0, 0.24, 0], [0.98, 0.82, 0.88], { color: '#91826b', pattern: STONE, lump: 0.071, fine: 10 });
+  return c.geometry();
+}
+
 /** One draw per species. The leaves share the island's wind and detail levels. */
 export async function grove(root: THREE.Group) {
-  type Kind = Plant | 'grass' | 'blossom' | 'bracken';
+  type Kind = 'rock' | 'boulder' | 'shroom' | 'fern' | 'grass' | 'blossom' | 'bracken';
   const list = new Map<Kind, THREE.Matrix4[]>(), m = new THREE.Object3D();
   function add(kind: Kind, x: number, z: number, size: number, y = land(x, z), tall = 1) {
     if (!list.has(kind)) list.set(kind, []);
@@ -99,14 +108,14 @@ export async function grove(root: THREE.Group) {
     // Tall leaves enclose the view from the sand but keep clear of the landing party.
     for (let i = 0; i < 4; i++) {
       const z = 10.1 + i * 0.96, x = side * (3.15 + 0.18 * cos(i * 2.4));
-      if (i !== 2) add('bracken', x, z, 0.96 + 0.13 * i, land(x, z) - 0.07);
+      if (i !== 2 && (side > 0 || i === 0)) add('bracken', x, z, 0.68 + 0.06 * i, land(x, z) - 0.07);
       if (i === 0 || i === 3) for (let j = 0; j < 3; j++) {
-        add('blossom', x - side * (0.32 + 0.47 * j), z - 0.35 * sin(j * 3.9), 0.81 + 0.48 * rand(z + j));
+        add('blossom', x - side * (0.32 + 0.47 * j), z - 0.35 * sin(j * 3.9), 0.61 + 0.36 * rand(z + j));
       }
       if (i > 1) add('shroom', x - side * 1.19, z + side * 0.23, 0.14 + 0.11 * rand(i), land(x - side * 1.19, z + side * 0.23), 1.53);
     }
   }
-  for (const [x, z] of [[-3.15, 8.52], [3.14, 10.1], [2.76, 12.54], [-4.6, 11.4]]) {
+  for (const [x, z] of [[-3.15, 8.52], [3.14, 10.1], [2.76, 12.54], [-4.72, 11.4], [-3.6, 12.62]]) {
     add('rock', x, z, 0.98, land(x, z) - 0.25, 0.66);
   }
   for (const [x, z] of [[-2.76, 8.19], [-3.23, 10.1], [3.26, 10.4], [2.4, 9.7], [2.77, 12.22]]) {
@@ -196,10 +205,11 @@ export async function grove(root: THREE.Group) {
   const visible: Array<(frustum: THREE.Frustum, party: number) => void> = [], eye = new THREE.Vector3();
   await breathe();
   for (const [kind, matrices] of list) {
-    const g = kind === 'grass' ? tuft(5, 2) : kind === 'bracken' ? bracken() : kind === 'blossom' ? blossom() : shapeOf(kind, hasFar(kind));
+    const g = kind === 'grass' ? tuft(5, 2) : kind === 'bracken' || kind === 'fern' ? bracken(kind === 'fern')
+      : kind === 'blossom' ? blossom() : kind === 'shroom' ? shapeOf(kind, false) : outcrop(kind === 'boulder');
     if (kind === 'grass') {
       const tint = g.getAttribute('color');
-      for (let i = 0; i < tint.count; i++) tint.setXYZ(i, tint.getX(i) * 1.86, tint.getY(i) * 1.43, tint.getZ(i) * 0.69);
+      for (let i = 0; i < tint.count; i++) tint.setXYZ(i, tint.getX(i) * 1.28, tint.getY(i) * 1.27, tint.getZ(i) * 0.69);
     }
     slim(g);
     const mesh = new THREE.InstancedMesh(g, daylight, matrices.length);

@@ -12,7 +12,7 @@ export async function horizon() {
   canvas.height = canvas.width / 4;
   c.scale(canvas.width / 4096, canvas.width / 4096);
   const sky = c.createLinearGradient(0, 0, 0, 1024);
-  for (const [at, color] of [[0, '#509fe6'], [0.43, '#6fbaf6'], [0.58, '#c5e1f8'], [0.68, '#b9c9b9'], [1, '#b1c9d1']] as const) sky.addColorStop(at, color);
+  for (const [at, color] of [[0, '#3e9cf4'], [0.43, '#78c4ff'], [0.58, '#c5e1f8'], [0.68, '#b9c9b9'], [1, '#b1c9d1']] as const) sky.addColorStop(at, color);
   c.fillStyle = sky;
   c.fillRect(0, 0, 4096, 1024);
 
@@ -22,17 +22,17 @@ export async function horizon() {
     c.fill();
   };
   for (let i = 0; i < 13; i++) {
-    const x = 132 + i * 300, y = 120 + 220 * luck(i);
+    const x = 132 + i * 300, y = 212 + 148 * luck(i);
     for (let k = 0; k < 17; k++) {
-      const px = x + (luck(i * 30 + k) - 0.5) * 274, py = y + 38 * luck(128 + k), r = 28 + 58 * luck(i - k);
+      const px = x + (luck(i * 30 + k) - 0.5) * 274, py = y + 38 * luck(128 + k), r = 12 + 29 * luck(i - k);
       const haze = c.createRadialGradient(px, py, 1, px, py, r);
-      haze.addColorStop(0, '#fff5db52');
+      haze.addColorStop(0, '#fff9e898');
       haze.addColorStop(1, '#fff3de00');
       c.fillStyle = haze;
       arc(px, py, r);
     }
   }
-  for (const [i, tone] of ['#80b6d9', '#678fae', '#607f86', '#496c45'].entries()) {
+  for (const [i, tone] of ['#97c9ee', '#709fc5', '#648eaa', '#53776a'].entries()) {
     await breathe();
     const hill = (x: number) => {
       const a = x * TAU / 4096;

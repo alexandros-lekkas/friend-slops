@@ -146,7 +146,7 @@ export function lagoon() {
       uniform float time;
       void main() {
         vec3 p = position;
-        p.y = 0.058 + 0.055 * sin(p.x * 2.1 + p.z - time * 1.8) + 0.036 * sin(p.z * 2.1 + time);
+        p.y = 0.058 + 0.023 * sin(p.x * 2.1 + p.z - time * 1.8) + 0.015 * sin(p.z * 2.1 + time);
         shore = vec3(p.x, p.z, deep + p.y * 3.);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.);
       }`,
@@ -160,9 +160,9 @@ export function lagoon() {
         float n = texture(grains, vec3(p * vec2(3.8,9.3) + vec2(time,rip), -0.32*time) / 32.).r;
         float edge = shore.z + 0.25 * sin(p.x * 2. + time) + 0.31 * (n - 0.4);
         vec3 water = mix(vec3(0.086,0.36,0.285), vec3(0.012,0.12,0.16), smoothstep(0.,9.,edge));
-        water += vec3(.98,.87,.61) * (smoothstep(1.27,1.66,n + rip) + 0.24 * smoothstep(0.55,0.94,rip));
-        water = mix(water, vec3(.72,.79,.64), (1. - smoothstep(.05,.23,abs(edge))) * n);
-        water += vec3(.67,.78,.81) * smoothstep(2.9,0.2,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4))) * (0.32+n);
+        water += vec3(.59,.79,.74) * (smoothstep(1.44,1.81,n + rip) + 0.085 * smoothstep(0.55,0.94,rip));
+        water = mix(water, vec3(.41,.44,.28), (1. - smoothstep(-.45,1.05,edge)) * .78);
+        water += vec3(.67,.78,.81) * (1.-smoothstep(0.2,2.9,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.32+n);
         water = mix(water,vec3(0.56,0.66,0.64),smoothstep(18.,46.,length(p)));
         gl_FragColor = vec4(water,1.);
         #include <tonemapping_fragment>

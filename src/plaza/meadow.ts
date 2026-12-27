@@ -8,12 +8,12 @@ import { PLAIN } from '../render/surface';
 
 const { sin, cos } = Math;
 
-export function bracken() {
+export function bracken(small: boolean) {
   const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < (PLAIN ? 5 : 8); i++) {
+  for (let i = 0; i < (small ? 5 : 8); i++) {
     const a = i * 2.4, h = 0.63 + i * 0.074;
-    parts.push(leaf(bow(a, 1.3 - i * 0.085, h, h * 0.48), oval(0.18), i % 2 ? '#49682b' : '#385424',
-      { splits: PLAIN ? 6 : 11, deep: 0.89, sweep: 0.96, fold: 0.36, root: 0.48, tip: '#a4be46' }));
+    parts.push(leaf(bow(a, 1.04 - i * 0.075, h * 0.72, h * 0.34), oval(0.136), i % 2 ? '#49682b' : '#385424',
+      { splits: small ? (PLAIN ? 4 : 6) : 12, deep: 0.95, sweep: 0.52, fold: 0.36, root: 0.48, tip: '#a4be46' }));
   }
   return bundle(parts);
 }
@@ -36,8 +36,8 @@ export function blossom() {
 
 /** One storm-felled oak above the skiff. Its hollow, split end faces up the beach. */
 export function deadfall(c: Clay) {
-  c.at([-3.47, 0.89, 11.49], [0, -0.41, -0.11], () => {
-    const end = (a: number) => 1.03 + 0.079 * sin(a * 7) + 0.044 * cos(a * 13);
+  c.at([-3.56, 1.01, 11.45], [0, -0.29, 0.13], () => {
+    const end = (a: number) => 1.03 + 0.035 * sin(a * 7) + 0.021 * cos(a * 13);
     const shell = (u: number, x: number, radius: number): P3 => {
       const a = u * Math.PI * 2;
       const r = radius * (1 + 0.07 * cos(8 * a + x) + 0.045 * sin(13 * a));
@@ -53,7 +53,7 @@ export function deadfall(c: Clay) {
     c.moss([-1, 0.42, 0.015], [0.87, 0.37, 0.012], 0.14, 0.09);
     c.moss([-0.5, 0.3, 0.28], [0.51, 0.29, 0.27], 0.14);
   });
-  for (const [x, z] of [[1.99, 11.77], [-2.57, 8.53], [3.71, 2.61]]) {
+  for (const [x, z] of [[1.99, 11.77], [-2.57, 8.53], [-2.27, 11.8], [3.71, 2.61]]) {
     c.at([x, land(x, z), z], x, () => {
       for (let j = 0; j < 3; j++) {
         const a = 2.41 * j, u = 0.18 * cos(a), v = 0.21 * sin(a), h = 0.11 + 0.05 * j;

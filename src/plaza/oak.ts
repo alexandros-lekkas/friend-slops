@@ -13,36 +13,42 @@ import { LADDER, TREES, land } from './layout';
 type Point = [number, number, number];
 const { sin, cos, PI } = Math;
 
-/** Leaf by leaf, from dark twigs to the gold tips that catch the sun. Each branch
- * carries several intersecting sprays, so it has depth even when seen from above. */
+/** Paint little fans in the order they catch the sun. Gaps between fans show
+ * sky at the rim and the shaded sprays deeper in the same bough. */
 function spray() {
   const canvas = document.createElement('canvas'), c = canvas.getContext('2d')!;
   canvas.width = canvas.height = 256;
-  for (let i = 0; i < 86; i++) {
-    const a = i * 2.4, r = 99 * Math.sqrt(roll(i)), x = 128 + r * cos(a), y = 131 + r * sin(a);
-    const light = 0.19 + 0.64 * (1 - y / 256) + 0.17 * roll(i + 86);
-    for (let j = 0; j < 31; j++) {
-      const t = j * 2.4, d = Math.sqrt(roll(i * 83 + j)) * 24;
-      const k = light * (0.53 + 0.34 * roll(i + j) - 0.24 * sin(t));
-      c.fillStyle = '#' + mixed('#1c321e', '#e4e85b', k * k).getHexString();
+  const colors = Array.from({ length: 64 }, (_, i) => '#' + mixed('#172e22', '#ffe568', (i / 63) ** 2.45).getHexString());
+  for (let i = 0; i < 114; i++) {
+    const a = i * 2.4, r = 104 * Math.sqrt(roll(i));
+    const x = 128 + r * cos(a), y = 128 + r * sin(a);
+    const light = 0.39 + 0.28 * roll(i + 86) - 0.0025 * (y - 128) - 0.0016 * (x - 128);
+    for (let j = 0; j < 19; j++) {
+      const t = j * 2.4 + a, d = Math.sqrt(roll(i * 83 + j)) * 20;
+      const k = light + 0.24 * roll(i + j) - 0.19 * sin(t) - 0.12;
+      c.fillStyle = colors[Math.max(0, Math.min(63, Math.floor(k * 64)))];
       c.beginPath();
-      c.ellipse(x + d * cos(t), y + d * sin(t), 4.5 + 5.3 * roll(i * 79 + j), 4.3, t, 0, PI * 2);
+      c.ellipse(x + d * cos(t), y + d * sin(t), 5 + 6 * roll(i * 79 + j), 4.1, t, 0, PI * 2);
       c.fill();
     }
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.38, side: THREE.DoubleSide, vertexColors: true });
+  const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.29, vertexColors: true });
   mat.onBeforeCompile = (s) => {
     s.uniforms.wind = WIND;
-    s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `
+    s.vertexShader = 'attribute float radius; uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
-      transformed.xz += (.06 + uv.y*.12)*sin(wind*1.1 + position.zx*.91 + position.y);
+      // Each tuft has its own centre in space. Keep its silhouette round even
+      // when looking straight up into an oak or down from the bridge.
+      vec2 offset = (uv * 2. - 1.) * radius;
+      offset += (.035 + uv.y*.06)*sin(wind*1.1 + position.zx*.91 + position.y);
+      transformed += vec3(offset,0.) * mat3(modelViewMatrix);
     `);
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
       #ifdef USE_FOG
-      float air = smoothstep(26.,69.,length(vFogWay));
-      outgoingLight = mix(outgoingLight,vec3(.32,.51,.68),air*.52);
+      float air = smoothstep(19.,55.,length(vFogWay));
+      outgoingLight = mix(outgoingLight,vec3(.32,.51,.68),air*.49);
       #endif
       #include <opaque_fragment>
     `);
@@ -53,20 +59,16 @@ function spray() {
 export async function woods() {
   const root = new THREE.Group(), bark: THREE.BufferGeometry[] = [];
   const xyz: number[] = [], uv: number[] = [], rgb: number[] = [], index: number[] = [];
+  const radii: number[] = [];
   function tuft(x: number, y: number, z: number, r: number, tint: THREE.Color) {
-    const a = roll(x + z) * PI;
-    for (let j = 0; j < 3; j++) {
-      const t = a + j * 1.047, tilt = (roll(y + j) - 0.5) * 1.65;
-      const n = xyz.length / 3;
-      for (const v of [-1, 1]) for (const u of [-1, 1]) {
-        const side = u * r, front = v * r * sin(tilt) + 0.19 * r * sin(x + t), up = v * r * cos(tilt) * 0.91;
-        xyz.push(x + side * cos(t) - front * sin(t), y + up, z + side * sin(t) + front * cos(t));
-        const l = 1.03 + 0.22 * v + 0.19 * cos(t);
-        rgb.push(tint.r * l, tint.g * l, tint.b * l);
-        uv.push(0.5 + 0.5 * u, 0.5 + 0.5 * v);
-      }
-      index.push(n, n + 2, n + 3, n, n + 3, n + 1);
+    const n = radii.length;
+    for (const v of [0, 1]) for (const u of [0, 1]) {
+      xyz.push(x, y, z);
+      radii.push(r);
+      rgb.push(tint.r, tint.g, tint.b);
+      uv.push(u, v);
     }
+    index.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
   }
   function tree(x: number, y: number, z: number, size: number, kind: 'oak' | 'birch' | 'far' | 'great') {
     const birch = kind === 'birch', far = kind === 'far', great = kind === 'great';
@@ -77,8 +79,8 @@ export async function woods() {
         (t, a) => size * (width + (end - width) * t) * (1 + 0.11 * cos(5 * a + 2 * t + x) + 0.05 * sin(8 * a + t)),
         (t, a) => birch
           ? mixed('#483732', '#e4dac3', sin(32 * t + 0.56 * cos(3 * a)) > 0.87 && sin(a + 14 * t) > -0.36 ? 0.04 : 0.78)
-          : mixed('#35211d', '#a06c45', 0.48 + 0.26 * cos(5 * a + t * 3 + x) + 0.11 * sin(11 * a - t * 6)),
-        { sides, rows: far ? 3 : birch && width > 0.14 ? 16 : great || width > 0.52 ? 10 : 5, kind: birch ? TRUNK : LIVING, more: (t, a) => birch ? 0 : 0.13 + 0.11 * cos(4 * t + a) }));
+          : mixed('#35211d', '#a06c45', 0.48 + 0.15 * cos(5 * a + t * 3 + x) + 0.065 * sin(11 * a - t * 6)),
+        { sides, rows: far ? 3 : birch && width > 0.14 ? 16 : great || width > 0.52 ? 10 : 5, kind: birch ? TRUNK : LIVING, more: () => birch ? 0 : 0.015 }));
     };
     const angle = roll(seed) * 6.28, bend = birch ? 0.26 : 0.52, width = birch ? 0.165 : great ? 1.13 : 0.87;
     const dx = cos(angle) * bend, dz = sin(angle) * bend;
@@ -87,7 +89,7 @@ export async function woods() {
       const a = i * 1.26 + angle;
       limb([[dx, 1.94, dz], [0.71 * cos(a), 0.48, 0.71 * sin(a)], [1.73 * cos(a), 0.06, 1.73 * sin(a)], [2.41 * cos(a + 0.17), -0.18, 2.41 * sin(a + 0.17)]], 0.39, 0.08, 6);
     }
-    const tone = mixed('#adba7a', '#fffccc', roll(seed + 12)).multiplyScalar(birch ? 1.62 : 1.36);
+    const tone = mixed('#cdda92', '#fffacf', roll(seed + 12)).multiplyScalar(birch ? 1.98 : 1.55);
     const count = far ? 4 : birch ? 6 : 8;
     for (let i = 0; i < count; i++) {
       const a = angle + i * 2.4, reach = (birch ? 1.67 : 2.97) * (0.7 + 0.52 * roll(seed + i));
@@ -96,17 +98,21 @@ export async function woods() {
       const inward = temple && x * cos(a) < 0;
       const u = cos(a) * (inward ? Math.min(reach, (Math.abs(x) - 5.85) / size) : reach);
       const v = sin(a) * reach * (great && sin(a) > 0 ? 0.29 : 1);
-      const h = 3.18 + i * 0.45 + (inward ? 0.77 : 0) + (birch ? 1.62 + 1.25 * sin(seed) : 0);
+      const h = 3.05 + i * 0.43 + 0.63 * roll(seed + i * 17) + (inward ? 0.77 : 0) + (birch ? 1.1 + 0.76 * sin(seed) : 0);
       limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, h + 2.34, v]], width * 0.51, birch ? 0.032 : 0.11, far || birch ? 4 : 7);
-      const n = far ? 3 : PLAIN ? 4 : birch ? 5 : 9;
+      const n = far ? 6 : birch ? 8 : PLAIN ? 10 : 14;
+      const radius = birch ? 0.91 : far ? 1.87 : inward ? 1.11 : 1.61;
       for (let j = 0; j < n; j++) {
-        const b = j * 2.4 + a, distance = 0.48 + 0.97 * roll(i * 42 + j + seed);
-        const radius = (birch ? 0.72 : far ? 1.68 : inward ? 0.85 : 1.36) * (0.79 + 0.45 * roll(seed + j * 11 + i));
-        tuft(x + (u + distance * radius * cos(b)) * size, y + (h + 2.01 + j * (1.66 / n)) * size,
-          z + (v + distance * radius * sin(b)) * size, radius * size, tone.clone().multiplyScalar(0.63 + 0.081 * i + 0.45 * j / n));
+        const b = j * 2.4 + a, lift = 2 * roll(seed + j * 43 + i) - 1;
+        const spread = j ? radius * Math.sqrt(1 - lift * lift) * (0.53 + 0.68 * roll(j + seed)) : 0;
+        const side = spread * cos(b), rise = j ? radius * lift * 0.91 : 0;
+        const light = 0.74 + 0.064 * i + (rise - side * 0.51) * 0.31 / radius;
+        const r = radius * (j ? 0.44 + 0.42 * roll(seed + j * 11 + i) : 1.03);
+        tuft(x + (u + side) * size, y + (h + 2.38 + rise) * size,
+          z + (v + spread * sin(b)) * size, r * size, tone.clone().multiplyScalar(light));
       }
     }
-    if (!birch) tuft(x, y + 8.53 * size, z, 2.13 * size, tone);
+    tuft(x + dx * size, y + 7.12 * size, z - dz * size, (birch ? 1.12 : 2.05) * size, tone);
   }
   for (const [x, z, r] of TREES) tree(x, land(x, z) - 0.15, z, r, r < 0.87 ? 'birch' : 'oak');
   tree(-12.2, 1.45, -17.9, 1.98, 'great');
@@ -124,6 +130,7 @@ export async function woods() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
+  g.setAttribute('radius', new THREE.Float32BufferAttribute(radii, 1));
   g.setIndex(index);
   const wood = new THREE.Mesh(bundle(bark), daylight);
   wood.receiveShadow = true;
