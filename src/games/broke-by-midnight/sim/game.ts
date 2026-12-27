@@ -460,6 +460,7 @@ export class Game {
     // Nobody can earn a return or back a contender. Don't play empty nights.
     if (standings(w).every((q) => q.out === 'house')) {
       w.phase = 'over';
+      w.receipt = standings(w);
       this.events.push({ k: 'over' });
       return;
     }

@@ -4,8 +4,8 @@ export const NIGHTS = [
   { opens: 'Hall', stake: 250, line: 275, limit: 100 },
   { opens: 'Pit', stake: 500, line: 600, limit: 200 },
   { opens: 'Race room', stake: 1000, line: 1250, limit: 400 },
-  { opens: 'High rollers', stake: 2500, line: 3200, limit: 1200 },
-  { opens: 'Final spin', stake: 5000, line: 6250, limit: 2400 },
+  { opens: 'High rollers', stake: 2500, line: 3100, limit: 1200 },
+  { opens: 'Final spin', stake: 5000, line: 6000, limit: 2400 },
 ] as const;
 export const DAY = 144, NIGHT = 10, FINAL = 14, REVEAL = 5;
 export const DAYS = NIGHTS.length;
@@ -48,7 +48,7 @@ export function mayPlay(w: When, p: Entry, place: string | { kind: string; area?
   return area !== 'alley' && isOpen(w, area);
 }
 
-export const platePay = (day: number) => Math.ceil(buyIn(day) / 38);
+export const platePay = (day: number) => Math.ceil(buyIn(day) / 36);
 // The pusher recycles its own coins. Doubling a spill on every cycle creates a guaranteed profit.
 // Player-funded pots also stay out of the spotlight.
 export const canLight = (kind: string) => !['pusher', 'poker', 'liars', 'cups', 'sink', 'bar', 'shark', 'shop'].includes(kind);
