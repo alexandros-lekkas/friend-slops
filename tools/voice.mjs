@@ -3,7 +3,7 @@
  *   node tools/voice.mjs [main,sides,trouble,firefox] [--people 3] [--dist dir] [--shots dir] [--phone]
  * main measures what arrives at each ear, near, far, beside, behind and out of earshot, and what is still sent.
  * sides puts the killer and a survivor next to each other: hiding, down, held, shot. trouble refuses the microphone, takes it away, reloads and cuts the line. firefox puts Firefox in the room.
- * --shots draws for real and saves pictures. Who hears whom is tested without a browser in test/voice.test.ts.
+ * --shots draws for real and saves pictures: needed for the plaza's buttons, so on a machine with a graphics card always give it. Who hears whom is tested without a browser in test/voice.test.ts.
  * It waits for its turn on the graphics card by itself, and never runs twice at once.
  * It exits with 1 when something is wrong. The relays are public and free, so it makes one room for each part.
  */
@@ -306,7 +306,7 @@ async function trouble() {
   const { host, come, code } = await makeRoom();
   await turnOn(host);
   const near = await come('Near', 210, { refuse: true });
-  const label = (b) => b.p.textContent('#lobby .voice');
+  const label = (b) => b.p.getAttribute('#lobby .voice', 'aria-label');
   await turnOn(near);
   await until(near.p, () => window.game().voice.problem, null, 10000).catch(() => undefined);
   say(/blocked/.test(await label(near)), 'a refused microphone is said on the button', await label(near));
@@ -330,11 +330,11 @@ async function trouble() {
   say(await gone.p.evaluate(() => { const { voice } = window.game(); return !voice.on && !voice.insides.mic; }) && both(await ears(host, gone)) < -80, 'five quick presses end in off, with the microphone free');
   await turnOn(gone); await hearsHim(host, gone, 'on again and heard'); await hearsHim(gone, host, 'both ways');
 
-  // A reload: the browser allows no sound before the first touch, but others hear at once.
+  // A reload: the browser allows no sound before the first touch, and the button says so.
   await gone.p.goto(`${url}/?test&again=1#${code}`); await until(gone.p, () => window.game?.().lobby); await blind(gone.p);
-  await hearsHim(host, gone, 'after a reload voice is still on, without asking');
   const state = await gone.p.evaluate(() => window.game().voice.insides.ctx?.state);
   await gone.p.keyboard.press('Shift');
+  await hearsHim(host, gone, 'after a reload voice is on again with the first touch, without asking');
   await hearsHim(gone, host, `and he hears again after touching a key (sound was ${state})`);
 
   await host.p.evaluate(() => { const r = window.game().voice.room; for (const x of Object.values(r.getPeers())) x.connection.close(); });
