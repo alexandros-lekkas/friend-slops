@@ -43,7 +43,7 @@ export default game({
     const edge = Math.abs(p.x) > beam(w) - 0.75 || Math.abs(p.z) > LENGTH - 0.75;
     const swims = wet && !climbs && Math.hypot(p.vx, p.vz) > 1;
     if (flying) tip(root, p.vz, -p.vx, (0.75 - (s.thrown[id] - w.clock)) * 8.2);
-    else if (swims) tip(root, Math.cos(p.yaw), -Math.sin(p.yaw), 0.95, 1.25);
+    else if (swims) tip(root, Math.cos(p.yaw), -Math.sin(p.yaw), 0.6, 1.3);
     else if (wet) root.position.y += 0.07 * Math.sin(t * 2.6 + id);
     else if (p.grounded) {
       // Lean against the slope.

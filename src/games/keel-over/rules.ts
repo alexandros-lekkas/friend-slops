@@ -95,8 +95,8 @@ function strike(w: Voyage, p: Runner, sounds: Noise[]) {
     } else {
       // Whoever jumps at the right moment goes over the hands.
       if (Math.abs(p.y - q.y) > 0.85 + Math.abs(deck(w, p.x, p.z) - deck(w, q.x, q.z))) continue;
-      const force = 5.6 + run * 0.65;
-      fling(w, q, dx * force, dz * force, 4.4 + run * 0.3, p.id);
+      const force = 7.4 + run * 0.7;
+      fling(w, q, dx * force, dz * force, 4.8 + run * 0.3, p.id);
       if (run > 5) sounds.push('fall-whistle');
     }
     hit = true;
@@ -119,23 +119,25 @@ function bot(p: Runner, w: Voyage): Partial<Input> {
   }
   const roam = goTo(p, { x: 1.9 * sin(p.id * 2.1 + Math.floor(w.clock / 2.5)), z: 1.9 * cos(p.id * 1.3 + Math.floor(w.clock / 2.5)) }, 0.4);
   if (age(w) < (s.round === 1 ? 7 : GO)) return roam;
-  if (Math.abs(p.x) > beam(w) - 1.1 || Math.abs(p.z) > LENGTH - 1.1 || deck(w, p.x, p.z) < -0.75) return goTo(p, { x: -s.heelX * 3, z: -s.heelZ * 3 });
+  const shy = age(w) >= LAST ? 0.2 : 0.6;
+  if (Math.abs(p.x) > beam(w) - shy || Math.abs(p.z) > LENGTH - shy || deck(w, p.x, p.z) < -0.75) return goTo(p, { x: -s.heelX * 3, z: -s.heelZ * 3 });
   // Whoever has been in the least is next.
   const least = Math.min(...dry(w).filter(q => q !== p).map(q => s.dunks[q.id]));
   const others = dry(w).filter(q => q !== p && !dripping(w, q.id) && s.dunks[q.id] <= least + 1), turn = Math.floor(w.clock / 3.7 + p.id * 0.4);
-  if (!others.length || (turn + p.id) % 4 === 0) return roam;
+  if (!others.length || (turn + p.id) % 6 === 0) return roam;
   const q = others[(turn * 3 + p.id + (w.players[0]?.look ?? 0)) % others.length];
   // Come at them from the middle, so the shove goes outwards.
   const far = hypot(q.x - p.x, q.z - p.z) > 2.3;
   return imperfect(chase(p, { x: q.x * (far ? 0.8 : 1), z: q.z * (far ? 0.8 : 1) }), w.clock, who);
 }
+/** Slower hands in the last stand: a beginner then wins one match in four against three of them. */
 function botPress(p: Runner, w: Voyage, sounds: Noise[]) {
-  const s = w.state;
+  const s = w.state, last = age(w) >= LAST;
   if (s.wet[p.id]) {
-    if (w.clock > s.ready[p.id] + 0.6 + p.id % 3 * 0.5 && (age(w) >= LAST || w.clock - s.fell[p.id] < 1.2)) press(w, p.id, sounds);
+    if (w.clock > s.ready[p.id] + (last ? 1.8 : 0.6) + p.id % 3 * 0.5 && (last || w.clock - s.fell[p.id] < 1.2)) press(w, p.id, sounds);
     return;
   }
-  if (age(w) < (s.round === 1 ? 7 : GO + 0.6) || w.clock < s.ready[p.id] + 0.5 + p.id * 0.17) return;
+  if (age(w) < (s.round === 1 ? 7 : GO + 0.6) || w.clock < s.ready[p.id] + (last ? 1.05 : 0.25) + p.id * 0.13) return;
   const q = closest(w, p, 1.9);
   if (q && s.dunks[q.id] <= Math.min(...dry(w).map(o => s.dunks[o.id])) + 2 && (q.x - p.x) * sin(p.yaw) + (q.z - p.z) * cos(p.yaw) > 0.5) press(w, p.id, sounds);
 }
@@ -242,16 +244,16 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
     // Shoulders make room before weighing the deck. Whoever comes flying bowls the next one over.
     for (let i = 0; i < w.players.length; i++) {
       const a = w.players[i];
-      if (!a.here || s.wet[a.id]) continue;
+      if (!a.here) continue;
       for (const b of w.players.slice(i + 1)) {
-        if (!b.here || s.wet[b.id] || Math.abs(a.y - b.y) > 1) continue;
+        if (!b.here || s.wet[a.id] !== s.wet[b.id] || Math.abs(a.y - b.y) > 1) continue;
         const dx = b.x - a.x, dz = b.z - a.z, distance = hypot(dx, dz);
         if (distance >= 0.92) continue;
         const nx = distance ? dx / distance : 1, nz = distance ? dz / distance : 0, overlap = (0.92 - distance) * 0.5;
         a.x -= nx * overlap; a.z -= nz * overlap; b.x += nx * overlap; b.z += nz * overlap;
         for (const [from, to, way] of [[a, b, 1], [b, a, -1]] as const) {
           const speed = (from.vx * nx + from.vz * nz) * way;
-          if (s.thrown[from.id] < w.clock || s.thrown[to.id] > w.clock || speed < 3 || dripping(w, to.id)) continue;
+          if (s.thrown[from.id] < w.clock || s.thrown[to.id] > w.clock || speed < 3 || s.wet[to.id] || dripping(w, to.id)) continue;
           fling(w, to, nx * way * speed * 0.8, nz * way * speed * 0.8, 3.6, s.by[from.id] === to.id ? from.id : s.by[from.id]);
           from.vx *= 0.5; from.vz *= 0.5;
           sounds.push('knock');

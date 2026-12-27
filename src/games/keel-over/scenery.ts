@@ -105,8 +105,8 @@ function paperBoat() {
   hat.position.y = 0.1; hat.scale.setScalar(1.3);
   return hat;
 }
-const drop = look(Shape.drop, '#d9f2ee', { life: [0.5, 1], size: [0.05, 0.12], gravity: 13, stretch: 0.035, lit: 0.4, bright: 1.3 });
-const spume = look(Shape.puff, '#e4f3ee', { life: [0.35, 0.75], size: [0.3, 0.65], grow: 1.9, gravity: 2.5, drag: 2, alpha: 0.75 });
+const drop = look(Shape.drop, '#d9f2ee', { life: [0.5, 1], size: [0.025, 0.065], gravity: 13, stretch: 0.05, lit: 0.3, bright: 1.7 });
+const spume = look(Shape.puff, '#e4f3ee', { life: [0.35, 0.75], size: [0.3, 0.65], grow: 1.7, gravity: 3, drag: 2, alpha: 0.6, bright: 1.5 });
 const dust = look(Shape.puff, '#e9d8b4', { life: [0.25, 0.45], size: [0.16, 0.34], grow: 2, drag: 4, alpha: 0.6 });
 const chip = look(Shape.chip, '#b98d5e', { life: [0.6, 1.2], size: [0.09, 0.2], gravity: 11, spin: 9 });
 const mist = look(Shape.puff, '#eef5f2', { life: [1.4, 2.4], size: [0.8, 1.6], grow: 2, drag: 0.6, alpha: 0.3 });
@@ -129,7 +129,7 @@ export function fjord(scene: LitScene) {
   const arrow = solid([shape(tube(0.16, 0.01, 0.26, 4), '#ffc044', GLOW)], surface);
   arrow.castShadow = false;
   scene.add(playing, place.root, bits.mesh, arrow, ...cargo);
-  bits.ambient.set(0.62, 0.66, 0.66);
+  bits.ambient.set(1.05, 1.08, 1.06);
   water.position.y = SEA;
   deckwork.matrixAutoUpdate = false;
   const rings = water.material.uniforms.rings.value as { set(x: number, z: number, age: number, power: number): void }[];
@@ -139,7 +139,7 @@ export function fjord(scene: LitScene) {
   const wet = Array<boolean>(11).fill(false), struck = Array<number>(8).fill(-1);
   const splash = (x: number, z: number, size: number, now: number) => {
     waves[wave++ % waves.length] = { x, z, at: now, power: size };
-    for (let i = 0; i < 44 * size; i++) {
+    for (let i = 0; i < 70 * size; i++) {
       const a = random(i + wave) * 6.283, out = 0.8 + 2.6 * random(i * 3 + wave);
       bits.spawn(drop, x + 0.25 * Math.sin(a), SEA + 0.05, z + 0.25 * Math.cos(a), out * Math.sin(a), (3 + 5 * random(i + 9)) * size ** 0.5, out * Math.cos(a), size, SEA);
     }
