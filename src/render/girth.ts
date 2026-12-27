@@ -47,29 +47,36 @@ export class Girth {
     const skull: number[] = [];
     const [at, bone, much] = [g.getAttribute('position'), g.getAttribute('skinIndex'), g.getAttribute('skinWeight')];
     const seen: number[][][] = Array.from({ length: ROWS }, () => [[], [], []]);
+    const bag = new THREE.Box3(), crown = new THREE.Box3(), roll = new THREE.Box3();
+    const point = new THREE.Vector3();
+    const heads: number[] = [], arms: number[][] = [[], []];
+    // Classify once. Only the points on the head and forearms need a second
+    // look after the skull and the reach of each arm are known.
     for (let i = 0; i < at.count; i++) {
-      // Trunk, thighs and what hangs from them.
-      let trunk = 0;
-      for (let k = 0; k < 4; k++) { const b = bone.getComponent(i, k); if (b < 2 || b === 7 || b === 8 || b === 13 || b === 20 || b === 21) trunk += much.getComponent(i, k); }
-      let head = 0;
-      for (let k = 0; k < 4; k++) if (bone.getComponent(i, k) === 2) head += much.getComponent(i, k);
-      if (head > 0.7 && at.getY(i) > f.neck + 0.05 && at.getY(i) < f.neck + 0.4) skull.push(Math.hypot(at.getX(i), at.getY(i) - f.neck - 0.18, at.getZ(i)));
+      let trunk = 0, head = 0, pack = 0, left = 0, right = 0;
+      for (let k = 0; k < 4; k++) {
+        const b = bone.getComponent(i, k);
+        if (b < 2 || b === 7 || b === 8 || b === 13 || b === 20 || b === 21) trunk += much.getComponent(i, k);
+        else if (b === 2) head += much.getComponent(i, k);
+        else if (b === 5) left += much.getComponent(i, k);
+        else if (b === 6) right += much.getComponent(i, k);
+        else if (b === 15) pack += much.getComponent(i, k);
+      }
+      if (left >= 0.9) arms[0].push(i);
+      if (right >= 0.9) arms[1].push(i);
+      if (pack > 0.5) {
+        bag.expandByPoint(point.fromBufferAttribute(at, i));
+        if (point.y > f.neck + 0.08) roll.expandByPoint(point);
+      }
+      if (head > 0.5) crown.expandByPoint(point.fromBufferAttribute(at, i));
+      if (head > 0.7 && point.y > f.neck - 0.1) {
+        heads.push(i);
+        if (point.y > f.neck + 0.05 && point.y < f.neck + 0.4) skull.push(Math.hypot(point.x, point.y - f.neck - 0.18, point.z));
+      }
       const row = Math.floor(((at.getY(i) - this.from) / (this.to - this.from)) * ROWS);
       if (trunk < 0.7 || row < 0 || row >= ROWS) continue;
       seen[row][0].push(Math.abs(at.getX(i)));
       seen[row][at.getZ(i) > 0 ? 1 : 2].push(Math.abs(at.getZ(i)));
-    }
-    const [bag, crown] = [new THREE.Box3(), new THREE.Box3()];
-    const roll = new THREE.Box3();
-    const V = new THREE.Vector3();
-    // Most people carry none.
-    if (bone.array.includes(15)) for (let i = 0; i < at.count; i++) {
-      const has = (b: number) => [0, 1, 2, 3].reduce((sum, k) => sum + (bone.getComponent(i, k) === b ? much.getComponent(i, k) : 0), 0) > 0.5;
-      V.fromBufferAttribute(at, i);
-      if (has(2)) crown.expandByPoint(V);
-      if (!has(15)) continue;
-      bag.expandByPoint(V);
-      if (V.y > f.neck + 0.08) roll.expandByPoint(V);
     }
     if (!bag.isEmpty()) this.bag = { back: -bag.min.z, low: bag.min.y };
     if (!roll.isEmpty()) {
@@ -81,11 +88,7 @@ export class Girth {
     this.skull = Math.max(face * 1.05, skull.sort((a, b) => a - b)[Math.floor(skull.length * 0.7)] ?? 0);
     // Only what is wide at the sides counts, not the peak of a cap.
     const rim: number[][] = [];
-    for (let i = 0; i < at.count; i++) {
-      let head = 0;
-      for (let k = 0; k < 4; k++) if (bone.getComponent(i, k) === 2) head += much.getComponent(i, k);
-      if (head > 0.7 && Math.hypot(at.getX(i), at.getZ(i)) > this.skull * 1.35 && at.getY(i) > f.neck - 0.1) rim.push([Math.abs(at.getX(i)), at.getY(i), at.getZ(i)]);
-    }
+    for (const i of heads) if (Math.hypot(at.getX(i), at.getZ(i)) > this.skull * 1.35) rim.push([Math.abs(at.getX(i)), at.getY(i), at.getZ(i)]);
     const sides = rim.filter((q) => q[0] > this.skull * 1.35);
     if (sides.length > 30) {
       const mean = (k: number) => rim.reduce((sum, q) => sum + q[k], 0) / rim.length;
@@ -101,11 +104,9 @@ export class Girth {
       const [dx, dy, dz] = [k * f.hand[0] - ex, f.hand[1] - ey, f.hand[2] - ez];
       const long = Math.hypot(dx, dy, dz);
       const [low, high] = [[9, 9, 9], [-9, -9, -9]];
-      for (let i = 0; i < at.count; i++) {
-        let fore = 0;
-        for (let j = 0; j < 4; j++) if (bone.getComponent(i, j) === 5 + s) fore += much.getComponent(i, j);
+      for (const i of arms[s]) {
         const v = [at.getX(i) - ex, at.getY(i) - ey, at.getZ(i) - ez];
-        if (fore < 0.9 || (v[0] * dx + v[1] * dy + v[2] * dz) / long < long) continue;
+        if ((v[0] * dx + v[1] * dy + v[2] * dz) / long < long) continue;
         for (let j = 0; j < 3; j++) { low[j] = Math.min(low[j], v[j]); high[j] = Math.max(high[j], v[j]); }
       }
       if (low[0] > 8) return [dx, dy, dz];
