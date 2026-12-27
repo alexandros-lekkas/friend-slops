@@ -28,12 +28,9 @@ export function goTo(g: Game, id: number, s: number) {
   const p = g.world.players[id];
   g.act(id, { k: 'leave' });
   Object.assign(p, { x: PLACES[s].seats[0].x, z: PLACES[s].seats[0].z });
-  // Unit tests use the same purse and limits at every table. Open its door just for seating.
-  const day = g.world.day;
-  g.world.day = Math.max(day, OPENS[areaOf(PLACES[s].kind)]);
+  // Leave the door open while guests walk to the table and the whole round plays out.
+  g.world.day = Math.max(g.world.day, OPENS[areaOf(PLACES[s].kind)]);
   g.act(id, { k: 'sit', s });
-  // Hold'em is a full-table fixture. Guests have to cross the same open door on later ticks.
-  if (PLACES[s].kind !== 'poker') g.world.day = day;
   expect(p.at).toBe(s);
 }
 export const run = (g: Game, seconds: number) => { for (let t = 0; t < seconds; t += TICK) g.step(); };

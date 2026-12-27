@@ -38,9 +38,9 @@ it('replays the same crowded floor, settling every departed stake exactly once',
       const mine = results.filter((e) => e.p === p.id);
       const cash = loan(1) + mine.reduce((n, e) => n + e.pay - e.stake, 0);
       const taken = g.events.find((e) => (e.k === 'paid' || e.k === 'dragged') && e.p === p.id);
-      expect(taken).toMatchObject({ amt: Math.min(cash, debt(1)) });
+      expect(taken).toMatchObject({ amt: Math.min(cash, debt(w.day)) });
       expect(riding(w, p.id)).toBe(0);
-      expect(p.cash).toBe(Math.max(0, cash - debt(1)));
+      expect(p.cash).toBe(Math.max(0, cash - debt(w.day)));
     }
     return { events: g.events, w };
   };
