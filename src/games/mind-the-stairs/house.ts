@@ -1,4 +1,4 @@
-import { Color, Group, InstancedMesh, MeshStandardMaterial, BoxGeometry, Object3D, CylinderGeometry, Mesh, Matrix4 } from 'three';
+import { BufferGeometry, Color, Group, InstancedMesh, MeshStandardMaterial, BoxGeometry, Object3D, CylinderGeometry, Mesh, Matrix4 } from 'three';
 import { DOORS, height, JAMBS, OPENING, PROPS, VAN, WALLS } from './course';
 import type { Cut } from './woodwork';
 
@@ -62,16 +62,22 @@ function floors(root: Group, cut: Cut) {
 function walls(root: Group, cut: Cut) {
   WALLS.forEach(({ x, z, w, d }, id) => {
     const along = w > d, span = along ? w : d;
-    const sections = Math.ceil(span / 0.73);
-    for (let i = 0; i < sections; i++) {
-      const offset = ((i + 0.5) / sections - 0.5) * span;
-      const px = x + (along ? offset : 0), pz = z + (along ? 0 : offset);
-      const y = height(px, pz);
-      const tall = id === 0 || id === 2 || id === 3 || id === 8;
-      const h = tall ? 1.95 : 0.52;
-      cut(root, tall ? plaster : teal, px, y + h / 2 - 0.12, pz, along ? span / sections + 0.01 : w, h, along ? d : span / sections + 0.01);
-      cut(root, teal, px, y + 0.25, pz, along ? span / sections : w + 0.025, 0.51, along ? d + 0.025 : span / sections);
-      cut(root, trim, px, y + h - 0.10, pz, along ? span / sections : w + 0.10, 0.07, along ? d + 0.10 : span / sections);
+    const sections = Math.ceil(span / 0.18);
+    const tall = id === 0 || id === 2 || id === 3 || id === 8, h = tall ? 1.95 : 0.52;
+    // A continuous profile follows the stairs; the coping never becomes a row of teeth.
+    for (const [color, rise, thick, extra] of [[tall ? plaster : teal, h / 2 - 0.12, h, 0], [teal, 0.25, 0.51, 0.025], [trim, h - 0.10, 0.07, 0.10]] as const) {
+      const box = new BoxGeometry(w + (along ? 0 : extra), thick, d + (along ? extra : 0), along ? sections : 1, 1, along ? 1 : sections);
+      const geometry = new BufferGeometry().copy(box), positions = geometry.attributes.position;
+      for (let v = 0; v < positions.count; v++) {
+        const dx = positions.getX(v), dz = positions.getZ(v);
+        positions.setY(v, positions.getY(v) + height(x + (along ? dx : 0), z + (along ? 0 : dz)));
+      }
+      geometry.computeVertexNormals();
+      box.dispose();
+      const wall = new Mesh(geometry, new MeshStandardMaterial({ color, roughness: 0.88 }));
+      wall.position.set(x, rise, z);
+      wall.castShadow = wall.receiveShadow = true;
+      root.add(wall);
     }
   });
 
@@ -125,9 +131,9 @@ function town(root: Group, cut: Cut) {
   }
   const faces = ['#ad8469', '#9da29a', '#b39b79', '#8b9485'];
   for (let i = 0; i < 10; i++) {
-    const side = i < 6, x = side ? (i - 1.55) * 5.1 : -5.7 - (i % 2) * 0.35;
+    const side = i < 6, x = side ? (i - 1.55) * 5.1 : -7.2 - (i % 2) * 0.35;
     const z = side ? -21.0 - (i % 2) * 0.55 : 1.8 - (i - 6) * 4.5;
-    const h = 7.8 + (i % 3) * 1.1, y = -5.65 + h / 2;
+    const h = (side ? 5.4 : 3.5) + (i % 3) * 0.5, y = -5.65 + h / 2;
     const b = new Group();
     b.position.set(x, y, z);
     if (!side) b.rotation.y = Math.PI / 2;
@@ -155,8 +161,8 @@ function town(root: Group, cut: Cut) {
   }
 }
 
-function van(root: Group, cut: Cut) {
-  const group = new Group(), green = '#42736e', cream = '#d9c79e', rubber = '#343733';
+export function van(root: Group, cut: Cut) {
+  const group = new Group(), green = '#dcac48', cream = '#fff0bd', rubber = '#343733';
   group.position.set(VAN.x, -5.59, VAN.z - 0.65);
   root.add(group);
   cut(group, green, 0, 0.26, 0, 2.8, 0.34, 4.8, 0.13);
@@ -174,15 +180,79 @@ function van(root: Group, cut: Cut) {
       group.add(tyre);
     }
   }
+  for (const side of [-1, 1]) {
+    const door = new Group();
+    door.position.set(side * 1.32, 0, 1.5);
+    door.rotation.y = -side * 2.05;
+    group.add(door);
+    cut(door, green, -side * 0.62, 1.12, 0, 1.24, 1.63, 0.12, 0.045);
+    cut(door, cream, -side * 0.62, 1.12, 0.07, 1.06, 1.38, 0.035);
+  }
+  cut(group, '#fff5ce', 0, 1.82, -1.14, 1.7, 0.08, 0.07);
   for (let i = 0; i < 7; i++) {
     const x = (i - 3) * 0.36;
     cut(group, i % 2 ? '#b29b72' : '#a38b65', x, 0.38, 2.18, 0.31, 0.13, 1.47).rotation.x = 0.24;
+  }
+  return group;
+}
+
+function packing(root: Group, cut: Cut) {
+  for (const [i, [x, z]] of [[1.45, 1.4], [-1.42, -8.65], [4.5, -8.9], [7.5, -7.1], [4.7, 1.9], [12.9, 1.8], [13.3, -6.5]].entries()) {
+    const y = height(x, z), stack = new Group();
+    stack.position.set(x, y, z);
+    stack.rotation.y = (i % 3 - 1) * 0.16;
+    root.add(stack);
+    for (let j = 0; j < 2 + i % 2; j++) {
+      const w = 0.72 - j * 0.13, h = 0.36, dx = j % 2 * 0.13;
+      cut(stack, j % 2 ? '#c39a61' : '#ac7e4f', dx, h * (j + 0.5), 0, w, h - 0.018, 0.63 - j * 0.08);
+      cut(stack, '#e1c899', dx, h * (j + 1), 0, 0.10, 0.014, 0.63 - j * 0.08);
+      cut(stack, '#e1c899', dx, h * (j + 0.65), 0.322 - j * 0.04, 0.10, h * 0.7, 0.014);
+      cut(stack, '#f0dcb3', dx - 0.15, h * (j + 0.5), 0.326 - j * 0.04, 0.16, 0.10, 0.014);
+    }
+  }
+  for (const [x, z] of [[-1.5, 0.2], [5, 2.48], [13.5, -4.7]]) {
+    const y = height(x, z), roll = new Group();
+    roll.position.set(x, y + 0.23, z);
+    root.add(roll);
+    const rug = new Mesh(new CylinderGeometry(0.22, 0.22, 1.3, 16), new MeshStandardMaterial({ color: '#aa6154', roughness: 1 }));
+    rug.rotation.x = Math.PI / 2;
+    rug.castShadow = true;
+    roll.add(rug);
+    for (const dz of [-0.42, 0.42]) {
+      const tie = new Mesh(new CylinderGeometry(0.227, 0.227, 0.065, 16), new MeshStandardMaterial({ color: '#d2b787' }));
+      tie.rotation.x = Math.PI / 2;
+      tie.position.z = dz;
+      roll.add(tie);
+    }
+  }
+  for (const [x, z] of [[-1.67, -7.6], [7.64, -2.1], [10.35, -6.7]]) {
+    const frame = new Group();
+    frame.position.set(x, height(x, z) + 0.52, z);
+    frame.rotation.set(-0.16, Math.PI / 2, 0);
+    root.add(frame);
+    cut(frame, trim, 0, 0, 0, 0.82, 1.01, 0.09);
+    cut(frame, '#e6cd9b', 0, 0, 0.055, 0.7, 0.88, 0.02);
+    cut(frame, '#7d9c86', 0, -0.16, 0.07, 0.58, 0.35, 0.015);
+    cut(frame, '#c7955e', 0.13, 0.16, 0.08, 0.17, 0.17, 0.02, 0.06);
+  }
+  const x = 1.35, z = -9.3, y = height(x, z);
+  cut(root, trim, x, y + 0.06, z, 0.44, 0.1, 0.44, 0.04);
+  cut(root, '#b9a06e', x, y + 0.76, z, 0.045, 1.4, 0.045);
+  const shade = new Mesh(new CylinderGeometry(0.22, 0.43, 0.5, 16, 1, true), new MeshStandardMaterial({ color: '#edcda0', side: 2 }));
+  shade.position.set(x, y + 1.52, z);
+  shade.castShadow = true;
+  root.add(shade);
+  // Faded wallpaper dots on the long back wall, between the windows.
+  for (let n = 0; n < 33; n++) for (let row = 0; row < 3; row++) {
+    const px = -1.8 + n * 0.29;
+    if ([0.4, 1.8, 4.4, 6.1].some((window) => Math.abs(px - window) < 0.55)) continue;
+    cut(root, '#a49273', px, -1.73 + row * 0.29, -9.90, 0.045, 0.07, 0.012).rotation.z = Math.PI / 4;
   }
 }
 
 export function house(cut: Cut) {
   const root = new Group();
-  for (const build of [town, floors, walls]) {
+  for (const build of [town, floors, walls, packing]) {
     const section = new Group();
     build(section, cut);
     batchBoxes(section);
@@ -200,6 +270,10 @@ export function house(cut: Cut) {
     intact.add(pot);
     cut(intact, clay, x, y + 0.805, z, 0.27, 0.063, 0.24, 0.027);
     cut(intact, trim, x, y + 0.841, z, 0.15, 0.009, 0.13, 0.004);
+    if (i % 3 !== 1) for (let leaf = 0; leaf < 6; leaf++) {
+      const a = leaf * 2.4;
+      cut(intact, leaf % 2 ? '#648552' : '#426e4d', x + Math.cos(a) * 0.16, y + 0.98 + leaf % 2 * 0.12, z + Math.sin(a) * 0.16, 0.14, 0.42, 0.07, 0.03).rotation.set(Math.cos(a) * 0.7, a, Math.sin(a) * 0.7);
+    }
     for (let j = 0; j < 9; j++) {
       const a = j * 2.4, r = 0.15 + j * 0.046;
       cut(shards, j % 3 ? clay : wood, x + Math.cos(a) * r, y + 0.037, z + Math.sin(a) * r, 0.12, 0.065, 0.075).rotation.set(a, a / 2, 0.3);

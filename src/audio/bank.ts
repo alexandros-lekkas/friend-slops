@@ -17,6 +17,7 @@ import {
 import { TUNE } from './tune';
 import { CASINO } from './casino';
 import { FAIR } from './fair';
+import { MOVING } from '../games/mind-the-stairs/audio';
 import { CHIRPS } from '../plaza/chirps';
 
 export interface Recipe {
@@ -83,6 +84,7 @@ export const BANK: Record<string, Recipe> = {
   ...THROATS,
   ...CHIRPS,
   ...FAIR,
+  ...MOVING,
   ...CASINO,
 
   // --- The body ---
@@ -854,7 +856,7 @@ export function render(name: string, take: number, rng: Rng): Wave {
 }
 
 /** What a sound waits for before it is made: tonight's killer (his voice, his things), or something few nights have. */
-export const only = (name: string): string | undefined => /-(fisherman|clown|hermit|junkman)$/.exec(name)?.[1] ?? (name.startsWith('iron-') ? 'junkman' : name.startsWith('casino-') ? 'broke-by-midnight' : undefined) ?? (NIGHTS[name] ? name.split('-')[0] : throatOf(name) && `throat${throatOf(name)}`);
+export const only = (name: string): string | undefined => /-(fisherman|clown|hermit|junkman)$/.exec(name)?.[1] ?? (name.startsWith('iron-') ? 'junkman' : name.startsWith('moving-') ? 'mind-the-stairs' : name.startsWith('casino-') ? 'broke-by-midnight' : undefined) ?? (NIGHTS[name] ? name.split('-')[0] : throatOf(name) && `throat${throatOf(name)}`);
 
 /** What the first minute of a match cannot do without. */
 const FIRST = [/^(click|hover|plaza-click|plaza-hover|chirp-.)$/, /^air-night/, /^(reed|clap|skin|log|tine|wood|bass|fog|flute|shell|slap|seeds|scrape)/, /^(heart|swing|swish|punch|loosed|hurt)$/, /^(boot|step)-/, /^(plaza-|falls$|fire$)/, /^role-/, /^(shriek|crickets|leaves|night|surf|chorus|yell|eat|pickup|found)$/, /^(choir|stone|squeeze|organ|bone)-/];
