@@ -50,6 +50,9 @@ vi.mock('../src/net/lobby', async (real) => ({ ...(await real<object>()), codeRe
 vi.mock('../src/sim/physics', async (real) => ({ ...(await real<object>()), prepareLand: function* () {} }));
 vi.mock('../src/sim/island', async (real) => ({ ...(await real<object>()), prepareIsland: () => new Promise<void>((done) => now.built.push(done)) }));
 
+// The fake island has no heightfield for Rapier. Real colliders are covered in prepared-land.test.ts.
+vi.mock('../src/sim/physics', async (real) => ({ ...(await real<object>()), prepareLand: function* () {} }));
+
 const box = () => { const kept = new Map<string, string>(); return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }; };
 /** The page gets its turns and 60 pretend milliseconds, however busy the machine is. */
 const soon = async () => {
@@ -100,6 +103,24 @@ beforeEach(async () => {
 const practise = async () => { void roles[0].onclick(); await soon(); expect(now.built.length).toBe(1); };
 /** A match waits for the physics engine too, and compiling it takes as long as a busy machine likes. */
 const built = async () => { now.built.forEach((f) => f()); await (await import('../src/sim/physics')).physicsReady; await soon(); await soon(); };
+
+it('hosting waits for the first plaza picture and the opening fade', async () => {
+  await press('host');
+  let finish!: () => void;
+  const finished = new Promise<void>((resolve) => { finish = resolve; });
+  const animations = $('scene').getAnimations = vi.fn(() => [{ finished }]);
+  const opening = $('make').onclick();
+  await soon();
+  expect(animations).not.toHaveBeenCalled();
+  expect(now.rooms).toHaveLength(0);
+  (now as any).drawn();
+  await soon();
+  expect(animations).toHaveBeenCalledOnce();
+  expect(now.rooms).toHaveLength(0);
+  finish();
+  await opening;
+  expect(now.rooms).toHaveLength(1);
+});
 
 it('practice begins when its island is there', async () => {
   await practise();

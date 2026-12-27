@@ -47,7 +47,7 @@ it('a chosen quality gets its pixels and its grass at once, and only then', () =
   let sized = 0;
   const tufts = { count: 0, userData: { all: 800 } };
   const scene = new LitScene(night);
-  const fit = new Fit({ domElement: {}, setPixelRatio() {}, setSize() { sized++; } } as never);
+  const fit = new Fit({ domElement: {}, setDrawingBufferSize() { sized++; } } as never);
   fit.size = [1280, 720];
   fit.update(scene, 0);
   sized = 0;
@@ -69,7 +69,7 @@ it('drops the previous shadow on a switch and restores the canvas even if a draw
   const a = new LitScene({ ...night, skin: [1, 1.5, 1.7], zenith: false }), b = new LitScene(night);
   const target = new THREE.WebGLRenderTarget(), dispose = vi.spyOn(target, 'dispose');
   let bound = target;
-  const r = { info: { reset() {} }, setPixelRatio() {}, setSize() {}, domElement: {}, toneMappingExposure: 2,
+  const r = { info: { reset() {} }, setDrawingBufferSize() {}, domElement: {}, toneMappingExposure: 2,
     shadowMap: { autoUpdate: false }, getRenderTarget: () => bound, setRenderTarget(to: typeof target) { bound = to; },
     render() { throw new Error('lost'); } };
   const fit = new Fit(r as never);
