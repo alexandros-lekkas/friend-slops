@@ -65,7 +65,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     tables.card(c, cx, y + hop * 0.12, cz, turn + (1 - Math.min(1, s)) * 2, 0, hop * 0.03, scale);
   };
   // Seven cards in front of me, and at most two per opponent around the rail.
-  const light = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.221, 0.306).rotateX(-Math.PI / 2),
+  const light = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.225, 0.31).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xffce44 }), 22);
   light.frustumCulled = false;
   const matrix = new THREE.Matrix4(), size = new THREE.Vector3();
@@ -81,7 +81,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       eye.set(x, 3.25, z + 2.26);
       target.set(x, TOP, z + 0.96);
       box(x, TOP, z + 0.98, portrait ? 1.53 : 2.85, 0.1, 1.69);
-      return innerHeight < 521 && !portrait ? 106 : 0;
+      return 0;
     },
     hide(pose) { return pose.z > z + 0.5 && Math.abs(pose.x - x) < 1.8; },
     frame(w) {
@@ -125,14 +125,15 @@ export function scene(tables: Tables, ids: number[]): Scene {
           } else pile(tables, lies, TOP, h.bet, color);
         }
         // Hole cards stay large and facing me. Only live opponents turn theirs at showdown.
-        const [px, pz] = mineNow ? [x, z + 1.69] : before(h.seat, 1.68);
+        const around = Math.sign(a) * (19 + 19 * Math.floor(Math.abs(h.seat - 3.5))) * rad;
+        const [px, pz] = mineNow ? [x, z + 1.69] : [x + 1.73 * Math.sin(around), z + 1.73 * Math.cos(around)];
         signs.set(h.p, [px, 0.91, pz]);
         const show = k.round === 5 ? 2 : (since - left.indexOf(h) * TURN - 0.2) / 0.36;
         if (k.showing && show > 1.15) turned.add(h.p);
         h.cards.forEach((c, j) => {
           const side = j ? 1 : -1, scale = mineNow ? LARGE : 0.9;
           // Leave a full pair's width clear in front of the viewer, even at an eight-way showdown.
-          const turn = mineNow ? side * -0.07 : (Math.sign(a) * 19 + (h.seat - (a < 0 ? 3 : 4)) * 19) * rad;
+          const turn = mineNow ? side * -0.07 : around;
           const at: Spot = mineNow ? [x + side * 0.138, z + 1.34] :
             [x + 1.44 * Math.sin(turn) + side * 0.094 * Math.cos(turn), z + 1.44 * Math.cos(turn) - side * 0.094 * Math.sin(turn)];
           const age = k.round === 1 ? since - (j * k.hands.length + i) * 0.045 : 2;
@@ -144,6 +145,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
             if (up) gold(at[0], y - 0.002, at[1], turn, scale);
             fly(c, DECK, at, age / 0.31, turn, y, scale);
           } else if (k.showing) {
+            // On portrait, these pairs turn in the tray. Don't crop a second pair at either edge.
+            if (my !== undefined && innerWidth < innerHeight) return;
             lying.push([at[0], y, at[1], scale]);
             if (up) gold(at[0], y - 0.002, at[1], turn, scale);
             tables.flip(c, at[0], y, at[1], turn, Math.min(1, Math.max(0, show - j * 0.15)), scale);

@@ -45,18 +45,30 @@ export class Tags {
       if (resized) [tag.w, tag.h] = [tag.e.offsetWidth, tag.e.offsetHeight];
       const at = onPage(...tag.at), { w, h } = tag;
       if (!at) continue;
-      const x = Math.max(left, Math.min(right - w, at[0] - w / 2));
+      const clamp = (x: number) => Math.max(left, Math.min(right - w, x));
+      const x = clamp(at[0] - w / 2);
       const wish = Math.max(high, Math.min(low - h, at[1] - h / 2));
-      // The nearest height at which nothing is in the way.
-      const near = [...keep, ...taken].filter(([a, , c]) => x < a + c + 3 && a < x + w + 3);
-      const free = (y: number) => y >= high && y <= low - h && near.every(([, b, , d]) => y >= b + d + 3 || b >= y + h + 3);
-      const y = [wish, ...near.flatMap(([, b, , d]) => [b - h - 4, b + d + 4])].filter(free).sort((a, b) => Math.abs(a - wish) - Math.abs(b - wish))[0];
+      // Try the neighbouring rail on either side of the cards before drifting to another seat.
+      const blocked = [...keep, ...taken];
+      const spots = [x];
+      if (keep.length && priority(tag) > 0) spots.push(clamp(x - w * 0.6), clamp(x + w * 0.6));
+      let best = Infinity, px = x, py = wish;
+      for (const u of spots) {
+        const near = blocked.filter(([a, , c]) => u < a + c + 3 && a < u + w + 3);
+        for (const v of [wish, ...near.flatMap(([, b, , d]) => [b - h - 4, b + d + 4])]) {
+          const cost = (v - wish) ** 2 + (u - x) ** 2;
+          if (cost < best && v >= high && v <= low - h && near.every(([, b, , d]) => v >= b + d + 3 || b >= v + h + 3)) {
+            best = cost; px = u; py = v;
+          }
+        }
+        if (!best) break;
+      }
       // On a very small screen the panel already names the active player and winner.
-      tag.e.style.visibility = y === undefined && keep.length && priority(tag) > 0 ? 'hidden' : '';
-      if (tag.e.style.visibility) continue;
-      const top = y ?? wish;
-      taken.push([x, top, w, h]);
-      tag.e.style.translate = `${x}px ${top}px`;
+      const hide = best === Infinity && keep.length > 0 && priority(tag) > 0;
+      tag.e.style.visibility = hide ? 'hidden' : '';
+      if (hide) continue;
+      taken.push([px, py, w, h]);
+      tag.e.style.translate = `${px}px ${py}px`;
     }
   }
 
