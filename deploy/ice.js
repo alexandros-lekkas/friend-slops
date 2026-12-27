@@ -12,6 +12,19 @@ export const ICE = {
   /** An access lasts so many seconds: longer than an evening. */
   ttl: 14_400,
 };
+// One Worker secret, TURN_CONFIG, containing these five strings as JSON. Existing separate bindings still work.
+// Use a dedicated TURN key, an account analytics read token and a separate Realtime admin token for emergency deletion.
+const fields = ['CF_ACCOUNT_ID', 'TURN_KEY_ID', 'TURN_KEY_SECRET', 'TURN_WATCH_TOKEN', 'TURN_DELETE_TOKEN'];
+function settings(env) {
+  try {
+    const raw = env?.TURN_CONFIG;
+    // A packed secret is a JSON string. Only the five values go on, trimmed.
+    const config = raw === undefined ? env : typeof raw === 'string' ? JSON.parse(raw) : undefined;
+    if (!fields.every((key) => typeof config?.[key] === 'string' && config[key].trim())) return undefined;
+    return Object.fromEntries(fields.map((key) => [key, config[key].trim()]));
+  } catch { return undefined; }
+}
+
 const API = 'https://api.cloudflare.com/client/v4';
 /** Days, as in Cloudflare's own examples. The last 31, so it does not matter on which day their month begins. */
 const USED = `query($account: String!, $from: Date!, $today: Date!) { viewer { accounts(filter: { accountTag: $account }) {
@@ -30,7 +43,10 @@ export async function used(env, get = fetch, now = Date.now()) {
   const { data, errors } = await res.json();
   const account = data?.viewer?.accounts?.[0];
   if (!res.ok || errors?.length || !Array.isArray(account?.month) || !Array.isArray(account.day)) throw new Error('the relay has no count');
-  const [month, day] = [account.month, account.day].map((rows) => rows.reduce((sum, r) => sum + r.sum.egressBytes, 0));
+  const [month, day] = [account.month, account.day].map((rows) => rows.reduce((sum, r) => {
+    const bytes = r?.sum?.egressBytes;
+    return Number.isFinite(bytes) && bytes >= 0 ? sum + bytes : NaN;
+  }, 0));
   if (!Number.isFinite(month) || !Number.isFinite(day)) throw new Error('the relay has no count');
   return { month, day };
 }
@@ -48,7 +64,8 @@ export async function deleteKey(env, get = fetch) {
 }
 /** Every 15 minutes (`triggers` in wrangler.jsonc). An error shows in the Worker's own list, and after two hours of them nobody gets access. */
 export async function watch(env, store, get = fetch, now = Date.now()) {
-  if (!env.TURN_KEY_ID) return;
+  env = settings(env);
+  if (!env) return;
   const bytes = await used(env, get, now);
   await store.iceCounted(bytes, now);
   if (bytes.month >= ICE.end || bytes.day >= ICE.endDay) await deleteKey(env, get);
@@ -64,7 +81,8 @@ let asked = -Infinity;
 /** The servers for one page, or none: then it plays as it would without a relay. */
 export async function hand(env, store, group, get = fetch, now = Date.now()) {
   // Without the token that ends it, it does not begin.
-  if (!env.TURN_KEY_ID || !env.TURN_KEY_SECRET || !env.TURN_DELETE_TOKEN) return [];
+  env = settings(env);
+  if (!env) return [];
   try {
     let may = await store.iceGive(group, now);
     // Just put up, or the clock of Cloudflare missed its times: count now, though not for everybody who asks.

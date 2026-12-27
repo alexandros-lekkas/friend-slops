@@ -481,9 +481,7 @@ export class Labour {
     if (this.lifts && fetch < 0.05 && (busy === 'carry' || busy === 'gun-ready' || busy === 'gun-run')) {
       const [x, y, z] = this.local(m, p, root, part.at);
       // Not what lies behind them: they would reach through themselves.
-      // Once a runner has swung it round, both hands follow the carrying pose.
-      const back = part.run ? this.lifted : step(LIFT[1], LIFT[2], this.gone);
-      const k = (part.run ? step(0, 0.08, part.t) : step(part.late * 0.5, LIFT[0] + part.late, part.t)) * (1 - back) * step(-0.25, 0.1, z);
+      const k = (part.run ? step(0, 0.08, part.t) : step(part.late * 0.5, LIFT[0] + part.late, part.t)) * (1 - step(LIFT[1], LIFT[2], this.gone)) * step(-0.25, 0.1, z);
       const [tx, ty, tz] = [clamp(x, -0.3, 0.3), max(0.12, y), clamp(z, 0.28, 1.1)];
       // Into it with the hips where it is far.
       const far = step(0.45, 0.85, tz);
