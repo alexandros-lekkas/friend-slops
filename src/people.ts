@@ -42,7 +42,7 @@ export const PEOPLE: readonly Someone[] = [
     voice: { pitch: 226, size: 1.17, rough: 0.05, breath: 0.05, slow: 1, lively: 1.05 },
   },
   {
-    skin: '#f0b9a2', hair: 'wool', gear: 'camera', color: '#efe5d6', extra: 'glasses',
+    skin: '#e1b382', hair: 'wool', gear: 'camera', color: '#efe5d6', extra: 'glasses',
     cut: 'holiday', tint: { main: '#329d99', deep: '#20655a', trousers: '#be9158' }, print: 'hibiscus',
     manner: { rest: 'back', big: 0.55, high: 0.7, quick: 0.7, rounds: 2, stoop: 0.26, free: 'back', counts: 2 },
     voice: { pitch: 104, size: 0.9, rough: 0.8, breath: 0.12, slow: 1.12, lively: 0.85 },
@@ -72,7 +72,7 @@ export const PEOPLE: readonly Someone[] = [
     voice: { pitch: 137, size: 1, rough: 0.14, breath: 0.08, slow: 1.03, lively: 1.07 },
   },
   {
-    skin: '#ffdbbd', hair: 'waves', gear: 'satchel', color: '#b98048',
+    skin: '#f8cb9f', hair: 'waves', gear: 'satchel', color: '#b98048',
     cut: 'blouse', tint: { main: '#e27c63', deep: '#b1543c', trousers: '#526488' }, print: 'blossom',
     manner: { rest: 'bag', big: 1.06, quick: 1.32, high: 1.08, free: 'hip', legs: 'roll' },
     voice: { pitch: 207, size: 1.11, rough: 0.08, breath: 0.11, slow: 0.92, lively: 1.18 },

@@ -14,7 +14,12 @@ if [ "$site" = --home ]; then
   home_stills "$@"
   exit
 fi
-npm run people -- --cast
+# Refresh just the cast artwork from existing bakes while the home scene is being worked on.
+if [ "$site" = --pictures ]; then
+  site=${2:-http://localhost:5173}
+else
+  npm run people -- --cast
+fi
 node tools/who.mjs "$site"
 node tools/who.mjs "$site" --wear island --name face
 python3 tools/heads.py
@@ -24,4 +29,4 @@ node tools/emotes-sheet.mjs "$work/plates"
 node tools/runners.mjs "$work/run"
 node tools/runners.mjs "$work/run" --built --loop
 sh tools/runloop.sh "$work/run"
-home_stills
+if [ "${1:-}" != --pictures ]; then home_stills; fi

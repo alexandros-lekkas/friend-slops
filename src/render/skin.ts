@@ -179,6 +179,8 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
           // At night: never quite black in the shade, and a cool edge from the mist all round.
           float up = 0.5 + 0.5 * dot(normal, viewMatrix[1].xyz);
           vec3 low = base * (mix(vec3(0.075, 0.06, 0.07), vec3(0.10, 0.15, 0.24), up) + pow(fogColor, vec3(2.2)) * (2.2 - 1.8 * up));
+          // Firelight still reaches the skin below the shorts in the cool night fog.
+          if (flesh && WORN == 0.0) low = low * vec3(1.38, 0.95, 0.75) + base * vec3(0.037, 0.012, 0.003);
           outgoingLight += low * (0.78 + 1.32 * WORN) * shut + vec3(0.1, 0.15, 0.25) * (1.95 + 1.05 * WORN) * edge * edge * edge * (0.25 + 0.75 * base) * up * open;
         #endif
         // Skylight picks out the separate locks, especially on dark hair seen against the ground.
@@ -206,7 +208,7 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         #include <opaque_fragment>
         ${holed ? 'gl_FragColor = vec4(gl_FragColor.rgb, sunk);' : ''}`);
   };
-  material.customProgramCacheKey = () => `person24v${worn}${holed}`;
+  material.customProgramCacheKey = () => `person25v${worn}${holed}`;
   return material;
 }
 

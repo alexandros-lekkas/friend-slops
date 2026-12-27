@@ -99,24 +99,27 @@ const HAIR = {
       tube([[0.012, 1.455, 0.035, 0.08], [-0.103, 1.472, 0.028, 0.083], [-0.189, 1.438, 0.051, 0.06], [-0.233, 1.481, 0.054, 0.031]]),
     ];
     const sides = mirror(tube([[0.128, 1.415, 0.028, 0.079], [0.206, 1.379, 0.043, 0.072], [0.257, 1.322, 0.017, 0.049], [0.296, 1.309, -0.023, 0.019]]));
-    const back = mirror(melt(0.033, egg([0.081, 1.268, -0.144], [0.149, 0.166, 0.12]), egg([0.177, 1.208, -0.115], [0.07, 0.102, 0.063])));
-    return [{ color, stuff: 'hair', on: 'head', fine: 0.74, shape: melt(0.009, shell(SKULL, 0.022, 1.402, 1.245, 1.122), sides, back, ...fringe) }];
+    const back = melt(0.034,
+      put(egg([0, 0, 0], [0.226, 0.172, 0.129]), [0, 1.271, -0.126], [0, 0.04, -0.16]),
+      tube([[0.101, 1.459, -0.009, 0.062], [0.014, 1.431, -0.103, 0.094], [-0.137, 1.353, -0.156, 0.092], [-0.228, 1.335, -0.122, 0.041]]),
+      egg([0.164, 1.229, -0.118], [0.088, 0.112, 0.083]));
+    return [{ color, stuff: 'hair', on: 'head', fine: 0.74, shape: melt(0.021, shell(SKULL, 0.022, 1.402, 1.245, 1.122), sides, back, ...fringe) }];
   },
   // The part sits off centre. Both sides roll out over the ear, then turn under on the shoulder.
   waves: (color: string): Part[] => {
     const crown = shell(SKULL, 0.027, 1.404, 1.247, 1.126);
     const side = mirror(tube([[0.108, 1.431, 0.038, 0.087], [0.208, 1.334, 0.04, 0.076], [0.237, 1.203, 0.038, 0.063],
       [0.259, 1.092, 0.008, 0.082], [0.231, 1.023, 0.025, 0.078], [0.179, 0.99, 0.034, 0.049]]));
-    // Follow the part over the crown. Each lock turns back out before curling under.
-    const back = [-2, -1, 0, 1, 2].map((i) => {
-      const turn = i * 0.535;
-      const at = (out: number, y: number, r: number, sweep: number) => [Math.sin(turn) * out + sweep, y, -cos(turn) * out, r];
-      return tube([[0.046, 1.453, -0.02, 0.056], at(0.141, 1.39, 0.08, 0.015), at(0.204, 1.28, 0.082, -0.016),
-        at(0.186, 1.177, 0.073, 0.004), at(0.216, 1.074, 0.092, 0.028), at(0.179, 0.995 + 0.022 * cos(i * 3), 0.074, 0.006)]);
-    });
+    // One long diagonal sweep falls over the smaller wave on the other shoulder.
+    const back = melt(0.021,
+      put(egg([0, 0, 0], [0.247, 0.241, 0.114]), [0, 1.194, -0.128], [0.1, 0, 0.13]),
+      tube([[0.034, 1.437, -0.05, 0.07], [0.129, 1.299, -0.134, 0.134], [0.072, 1.166, -0.19, 0.122],
+        [0.001, 1.051, -0.19, 0.111], [-0.067, 0.982, -0.163, 0.073]]),
+      tube([[0.025, 1.426, -0.046, 0.069], [-0.101, 1.332, -0.138, 0.125], [-0.156, 1.196, -0.163, 0.114],
+        [-0.194, 1.079, -0.119, 0.108], [-0.173, 1.004, -0.089, 0.066]]));
     const left = tube([[0.054, 1.458, 0.097, 0.055], [-0.038, 1.433, 0.143, 0.078], [-0.129, 1.355, 0.166, 0.065], [-0.231, 1.287, 0.121, 0.054], [-0.288, 1.274, 0.074, 0.027]]);
     const right = tube([[0.055, 1.458, 0.089, 0.057], [0.141, 1.403, 0.132, 0.063], [0.202, 1.313, 0.117, 0.054], [0.264, 1.243, 0.096, 0.038]]);
-    return [{ color, stuff: 'hair', on: 'head', shape: melt(0.011, crown, ...back, side, left, right) }];
+    return [{ color, stuff: 'hair', on: 'head', shape: melt(0.02, crown, back, side, left, right) }];
   },
 };
 export type Haircut = keyof typeof HAIR;
@@ -259,7 +262,7 @@ const everyday = (tint: Tint, print: Print, look: number): Clothes => {
   const skin = bareArms(arm, trunk, broad);
   const hem = open ? 0.532 : tropical ? 0.541 : tee || sport ? 0.628 : 0.591;
   const body = loft([[hem, width, depth + 0.013], [hem + 0.042, width + 0.016, depth + 0.026], [0.746, width + 0.008, depth + 0.022], [0.847, width + 0.014, depth + 0.018], [0.932, width + 0.006, depth + 0.007], [0.995, width - 0.028, depth - 0.014], [1.053, 0.081, 0.085]], 2.14, 0.024);
-  const s = sleeve(BASE, arm, hoodie ? 1.86 : tee ? 0.59 : tropical ? 0.716 : 0.91, hoodie ? [0.033, 0.031, 0.038, 0.043, 0.04, 0.024] : [0.025, 0.027, 0.023, 0.022, 0.026, 0.027]);
+  const s = sleeve(BASE, arm, hoodie ? 1.86 : tee ? 0.59 : tropical ? 0.716 : 0.688, hoodie ? [0.033, 0.031, 0.038, 0.043, 0.04, 0.024] : [0.025, 0.027, open || cutName === 'blouse' ? 0.032 : 0.023, 0.022, 0.026, 0.027]);
   const shoulder = mirror(egg([0.115, 0.952, 0], [broad ? 0.13 : 0.099, 0.089, broad ? 0.123 : 0.102]));
   // Keep the turned edge and sleeve in the same surface so the elbow cannot tear the seam open.
   const rolled: Shape = (x, y, z) => {
