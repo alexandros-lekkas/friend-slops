@@ -18,7 +18,8 @@ it('comes to rest in time, flat, with the rolled numbers on top', () => {
   }
 });
 
-it('never jumps, sinks into the cloth or goes through the wall or the other die', () => {
+it.each([[1.4, 0.6], [-1.4, 0.6], [0, -0.65], [-1, -0.65], [1, -0.65]])('never jumps, sinks or crosses the wall or the other die from (%s, %s)', (x, z) => {
+  const hand = new THREE.Vector2(x, z);
   for (const roll of pairs) {
     const both = [0, 1].map((i) => new Throw(i, roll, hand));
     let last = both.map((d) => d.at(0, both[0].rest));

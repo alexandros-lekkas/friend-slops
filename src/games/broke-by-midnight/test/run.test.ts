@@ -20,6 +20,7 @@ function night(day: number, people = 1, luck = dice(1)) {
   return h;
 }
 function sitAt(g: Game, id: number, kind: string, seat: number) {
+  g.world.day = 3;
   const s = at(kind), { x, z } = PLACES[s].seats[seat];
   g.act(id, { k: 'leave' });
   Object.assign(g.world.players[id], { x, z });
@@ -43,6 +44,7 @@ describe('settling a round', () => {
 
   it('pays everybody from their own bets only, and the light doubles what was won', () => {
     const g = started(1, 3), w = g.world, s = at('roulette');
+    w.day = 2;
     for (const p of w.players) p.cash = 0;
     const spin = (n: number) => {
       w.tables[s] = { phase: 'run', since: 0, until: 0, result: [n], bets: [{ p: 0, amt: 100, pick: RED }, { p: 1, amt: 40, pick: BLACK }] };
@@ -92,8 +94,8 @@ describe('waiting for friends', () => {
 
 describe('golden hour', () => {
   const count = (g: Game) => g.events.filter((e) => e.k === 'golden').length;
-  it.each([[30, 1], [100, 1], [130, 0], [200, 0]])('comes once when the host changes after %i seconds', (when, after) => {
-    // This host has it at 120 seconds.
+  it.each([[30, 1], [60, 1], [90, 0], [130, 0]])('comes once when the host changes after %i seconds', (when, after) => {
+    // This host has it at 72 seconds.
     const g = night(2, 1, () => 0.5);
     run(g, when);
     expect(count(g)).toBe(1 - after);
@@ -148,8 +150,9 @@ describe('knocked over', () => {
   it('a glove throws people much farther than a hand', () => {
     const far = [0, 1].map((glove) => {
       const { g, a, b } = pair();
-      Object.assign(a, { x: 0, z: 9.3 });
-      Object.assign(b, { x: 1, z: 9.3, glove });
+      // Measure on the open aisle behind the pit, clear of the slot cabinets.
+      Object.assign(a, { x: 0, z: -6.5 });
+      Object.assign(b, { x: 1, z: -6.5, glove });
       g.act(1, { k: 'shove' });
       for (let i = 0; i < 90; i++) { g.step(); move(a, idleInput(), true, 1); }
       return Math.abs(a.x);
@@ -177,15 +180,15 @@ describe('a stake', () => {
     const g = started(1, 2), w = g.world, s = at('roulette'), [p] = w.players;
     p.cash = 1000;
     goTo(g, 0, s);
-    expect(limit(w)).toBe(LIMITS[0]);
-    g.act(0, { k: 'bet', amt: LIMITS[0] + 1, pick: RED });
+    expect(limit(w)).toBe(LIMITS[w.day - 1]);
+    g.act(0, { k: 'bet', amt: LIMITS[w.day - 1] + 1, pick: RED });
     expect([p.cash, w.tables[s].bets.length]).toEqual([1000, 0]);
-    g.act(0, { k: 'bet', amt: LIMITS[0] - 10, pick: RED });
+    g.act(0, { k: 'bet', amt: LIMITS[w.day - 1] - 10, pick: RED });
     expect(most(w, s, 0)).toBe(10);
     g.act(0, { k: 'bet', amt: 20, pick: BLACK });
-    expect(p.cash).toBe(1000 - LIMITS[0] + 10);
+    expect(p.cash).toBe(1000 - LIMITS[w.day - 1] + 10);
     // What a friend has on the table is no concern of mine.
-    expect(most(w, s, 1)).toBe(LIMITS[0]);
+    expect(most(w, s, 1)).toBe(LIMITS[w.day - 1]);
   });
   it('has no limit in the last minute, and everybody hears it once', () => {
     const g = started(1, 1), w = g.world, s = at('roulette');
@@ -245,7 +248,8 @@ describe('money on the floor', () => {
     run(g, DAY + 1);
     expect(w.chips).toEqual([]);
     expect(all).toBe(300 + loan(1));
-    expect(g.events.reduce((n, e) => n + (e.k === 'paid' || e.k === 'dragged' ? e.amt : 0), 0)).toBe(all);
+    expect(g.events.reduce((n, e) => n + (e.k === 'paid' || e.k === 'dragged' ? e.amt : 0), 0)
+      + w.players.reduce((n, p) => n + (p.saved ? p.cash : 0), 0)).toBe(all);
   });
 });
 
@@ -301,10 +305,12 @@ describe('the ranking', () => {
   it('ends after the last night, and a new game starts even', () => {
     const g = night(DAYS, 2), w = g.world;
     w.players[1].cash = 90000;
-    run(g, DAY + 6);
+    run(g, DAY + 26);
     expect(w.phase).toBe('over');
     expect(leader(w)).toBe(1);
+    w.players[0].down = w.clock + DOWN; // The host can still be down from the collection.
     g.act(0, { k: 'start' });
+    expect(w.players[0].down).toBe(0);
     expect(w).toMatchObject({ phase: 'day', day: 1 });
     expect(new Set(w.players.map(worth))).toEqual(new Set([loan(1) - debt(1)]));
   });
@@ -319,7 +325,7 @@ describe('a new host', () => {
     const h = new Game(JSON.parse(JSON.stringify(g.world)));
     run(h, DAY - when + 6);
     expect(h.world).toMatchObject({ phase: 'night', dragging: false });
-    expect(h.world.players.map((p) => [p.short, p.owes > 0])).toEqual([[true, true], [true, true], [true, true]]);
+    expect(h.world.players.map((p) => [p.short, p.owes > 0, !!p.saved])).toEqual([[false, false, true], [true, false, false], [true, false, false]]);
   });
 });
 

@@ -36,6 +36,8 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
   if (lit.has(material)) return material;
   lit.add(material);
   if (['casinogold', 'casinojade', 'guestplume'].includes(cut)) material.defines = { ...material.defines, SEQUINS: 1 };
+  if (cut === 'casinowrap') material.defines = { ...material.defines, VELVET: 1 };
+  if (cut !== 'staffshark') material.defines = { ...material.defines, WARM_LAMP: 1 };
   const before = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key + '-mirrors';
   material.onBeforeCompile = (shader, renderer) => {
@@ -46,9 +48,20 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
       float windowLight = smoothstep(-0.65, 0.9, dot(normal, vec3(-0.74, 0.4, 0.54))) * open;
       if (flesh) {
         // The soft lamp must reach the forearms even on the inside of a bent elbow.
-        float fill = 0.31 + 0.27 * smoothstep(4.0, 15.0, vViewPosition.z);
+        #ifdef WARM_LAMP
+          // Compress the brightest skin under the lamps so a white eye still reads.
+          float pale = smoothstep(0.52, 0.79, paint.g);
+          outgoingLight *= mix(vec3(0.99, 0.99, 0.87), vec3(0.81, 0.53, 0.38), pale);
+        #else
+          outgoingLight *= vec3(0.79, 0.99, 1.09);
+        #endif
+        float fill = 0.18 + 0.35 * smoothstep(4.0, 15.0, vViewPosition.z);
         outgoingLight = max(outgoingLight, paint * sqrt(paint) * fill * vec3(1.0, 0.91, 0.81));
-        outgoingLight += base * vec3(0.25, 0.42, 0.18) * (0.38 + windowLight);
+        #ifdef WARM_LAMP
+          outgoingLight += base * vec3(0.14, 0.28, 0.19) * (0.38 + windowLight);
+        #else
+          outgoingLight += base * vec3(0.09, 0.29, 0.46) * (0.32 + windowLight);
+        #endif
       }
       if (hair) {
         outgoingLight -= min(outgoingLight * 0.32, min(glint, vec3(0.34)) * 0.54);
@@ -57,14 +70,15 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
       #ifdef SEQUINS
         // Light rolls across overlapping discs as the shoulders turn. Fade before
         // their pitch is smaller than a pixel, leaving the colour of the woven backing.
-        if (cloth && vRest.y < 1.0 && vRest.y > 0.38 && max(base.r, base.g) > 0.18) {
-          vec2 row = vec2((vRest.x + 0.5 * abs(vRest.z)) / 0.0248, vRest.y / 0.0214);
+        if (cloth && vRest.y < 1.0 && vRest.y > 0.32 && max(base.r, base.g) > 0.09 && base.b < max(base.r, base.g)) {
+          vec2 row = vec2((vRest.x + 0.5 * abs(vRest.z)) / 0.048, vRest.y / 0.037);
           float seen = 1.0 - smoothstep(0.6, 1.25, length(fwidth(row)));
           row.x += 0.5 * mod(floor(row.y), 2.0);
           float tile = fract(dot(floor(row), vec2(0.38197, 0.719)));
           float lamp = dot(normal, normalize(vec3(0.38 - tile, 0.54, 1.0)));
-          float fleck = 1.0 - smoothstep(0.12, 0.49, length(fract(row) - 0.5));
-          outgoingLight += (0.17 + base) * smoothstep(0.91, 0.995, lamp) * seen * fleck * open * 1.65;
+          float fleck = 1.0 - smoothstep(0.3, 0.53, length(fract(row) - 0.5));
+          outgoingLight *= 1.0 + seen * (fleck * (0.33 + tile) - 0.43);
+          outgoingLight += (0.35 + base) * smoothstep(0.88, 0.995, lamp) * seen * fleck * open * 2.4;
         }
       #endif
       if (cloth || hair || hide) {
@@ -72,6 +86,17 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
         outgoingLight += base * 0.3 * smoothstep(6.0, 16.0, vViewPosition.z) * open;
         outgoingLight += vec3(0.065, 0.094, 0.135) * edge * edge * windowLight;
       }
+      #ifdef VELVET
+        if (cloth) {
+          float nap = fract(52.982 * fract(dot(vRest, vec3(9.86, 2.26, 7.59))));
+          if (base.g < 0.15) {
+            outgoingLight = max(vec3(0.0), outgoingLight - 0.76 * glint) * (0.72 + 0.17 * nap);
+            outgoingLight += vec3(0.105, 0.013, 0.033) * edge * edge * open;
+          } else {
+            outgoingLight *= 0.85 + 0.24 * nap;
+          }
+        }
+      #endif
       #include <opaque_fragment>`);
   };
   return material;
@@ -136,8 +161,12 @@ export class Human {
     this.motion.update(dt, this.root, now);
     this.root.rotation.y = this.motion.heading;
     if (!this.face) return;
-    this.prop.frame(this.root, this.rig, now.down > 0 ? undefined : now.hold, now.now, this.s.own, this.motion.chip);
+    this.prop.frame(this.root, this.rig, now.down > 0 ? undefined : now.hold, now.now, this.s.own, this.motion);
     this.puff?.rise(now.now, this.body.outfit.build!.head);
+    if (now.at === 'poker') {
+      this.gazes = !!now.look;
+      if (now.look) this.gaze.copy(now.look);
+    }
     this.look(dt, now.now);
   }
 

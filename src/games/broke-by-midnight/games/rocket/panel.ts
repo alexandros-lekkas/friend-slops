@@ -36,7 +36,7 @@ export const panel = (): Panel => ({
         const info = `${money(bet.amt)} · ${height}×`;
         if (meter && meter.textContent !== info) meter.textContent = info;
         const pay = rocketPay(n.tables[p.at], n.clock, bet.amt);
-        const text = `Take ${money(payout(n, p.at, bet.amt, pay))}`;
+        const text = `Take ${money(payout(n, p.at, bet.amt, pay, p.id))}`;
         if (b.textContent !== text) b.textContent = text;
       });
       body.push(b);

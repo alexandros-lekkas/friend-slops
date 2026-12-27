@@ -2,7 +2,7 @@ import { pick, type TableRules } from '../types';
 import type { Table } from '../../sim/world';
 
 export const SYMBOLS = ['skull', 'cherry', 'lemon', 'bell', 'bar', 'seven'] as const;
-export const TRIPLES = [0, 6, 10, 16, 24, 60];
+export const TRIPLES = [0, 6, 10, 16, 24, 48];
 export const PAIR = 1.2;
 export const STOPS = [0.8, 1.4, 2] as const;
 /** Three skulls pay nothing and knock you off the stool. */

@@ -6,5 +6,5 @@
 @media (max-width: 640px) and (max-height: 690px) {
   #hud:has(#panel[data-kind=mines]:not([hidden])) #ranks { visibility: hidden; }
 }
-#panel[data-kind=mines] .prospect { color: #83e9ff; font: 900 20px var(--head); margin-left: 16px; }
+#panel[data-kind=mines] .prospect { color: #83e9ff; font: 900 clamp(15px, 4.5vw, 20px) var(--head); margin-left: 10px; }
 #panel[data-kind=mines] .big[data-pad]:enabled::before { content: 'Ⓨ '; font-family: sans-serif; }

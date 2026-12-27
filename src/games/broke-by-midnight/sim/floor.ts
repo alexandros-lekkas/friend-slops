@@ -2,7 +2,7 @@
 import type { Game } from './game';
 import { inside } from './regulars';
 import { HALF_X, HALF_Z } from './room';
-import { PILES, SPILL, SPILT, type Pile } from './world';
+import { PILES, SPILL, SPILT, noteEarn, type Pile } from './world';
 
 const NEAR = 0.75;
 
@@ -35,9 +35,11 @@ export function pickUp(g: Game): void {
   const w = g.world;
   if (!w.chips.length) return;
   w.chips = w.chips.filter((c) => {
-    const p = w.players.find((q) => q.here && q.at < 0 && w.clock >= q.down && q.y < 1 && Math.hypot(q.x - c.x, q.z - c.z) < NEAR);
+    const p = w.players.find((q) => !q.out && q.here && q.at < 0 && w.clock >= q.down && q.y < 1 && Math.hypot(q.x - c.x, q.z - c.z) < NEAR);
     if (!p) return true;
+    const before = p.cash;
     p.cash += c.amt;
+    noteEarn(p, before, w.clock);
     g.events.push({ k: 'pick', p: p.id, amt: c.amt, of: c.of });
     return false;
   });

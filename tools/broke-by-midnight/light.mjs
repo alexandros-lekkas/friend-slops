@@ -33,7 +33,7 @@ try {
     const roots = [buildCasino(false, tables), tables.root];
     tables.frame(freshWorld());
     roots.forEach((root) => root.updateMatrixWorld(true));
-    const places = [], colors = [], canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const carpet = [], places = [], colors = [], canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     const seen = new Map();
     const average = (map) => {
@@ -61,6 +61,7 @@ try {
         for (let j = 0; j < n; j++) {
           const v = g.index ? g.index.getX(j) : j;
           V.fromBufferAttribute(p, v).applyMatrix4(I);
+          if (mesh.userData.isCarpet) carpet.push([V.x, V.y + 0.02, V.z]);
           places.push(V.x, V.y, V.z);
           if (j % 3 === 0) colors.push(...[0, 1, 2].map((k) => base[k] * map[k] * tint[k] * (own ? own.getComponent(v, k) : 1)), shines);
         }
@@ -73,7 +74,7 @@ try {
     const bytes = new Uint8Array(all.buffer);
     let text = '';
     for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
-    return { plan: { lamps: LAMPS, grid: GRID, most: MOST }, data: btoa(text) };
+    return { plan: { carpet, lamps: LAMPS, grid: GRID, most: MOST }, data: btoa(text) };
   }, render);
   writeFileSync(join(at, 'room.bin'), Buffer.from(data, 'base64'));
   writeFileSync(join(at, 'plan.json'), JSON.stringify(plan));

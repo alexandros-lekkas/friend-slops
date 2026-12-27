@@ -1,7 +1,7 @@
 /** How a body moves. The host and the guest's own browser both run this, so it must not use luck. */
 import { TICK, falling, slide, stride, type Walker } from '../../../sim/stride';
 import type { Body, Input } from '../../party/types';
-import { BOXES, HALF_X, HALF_Z } from './room';
+import { BOXES, HALF_X, HALF_Z, type Box } from './room';
 
 export { TICK };
 const RADIUS = 0.33;
@@ -15,7 +15,7 @@ const floorAt = (x: number, z: number, y: number): number => {
   return top;
 };
 
-export function move(p: Body, input: Input, limp: boolean, pace: number, dt = TICK): void {
+export function move(p: Body, input: Input, limp: boolean, pace: number, dt = TICK, barriers: readonly Box[] = []): void {
   p.yaw = input.yaw;
   p.pitch = input.pitch;
   if (limp) {
@@ -47,7 +47,8 @@ export function move(p: Body, input: Input, limp: boolean, pace: number, dt = TI
     p.buffer = w.buffer;
   }
 
-  for (const b of BOXES) {
+  for (let i = 0; i < BOXES.length + barriers.length; i++) {
+    const b = BOXES[i] ?? barriers[i - BOXES.length];
     if (p.y >= b.h - 0.12) continue;
     const nx = Math.max(b.x - b.w / 2, Math.min(p.x, b.x + b.w / 2));
     const nz = Math.max(b.z - b.d / 2, Math.min(p.z, b.z + b.d / 2));

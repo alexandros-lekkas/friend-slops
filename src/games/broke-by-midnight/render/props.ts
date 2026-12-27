@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { HAND, handOf } from '../people/bones';
 import { DRINKS, sip, type Hold } from '../people/holds';
 import type { Rig } from '../people/rig';
-import { sizeOf } from '../people/row';
+import { sizeOf, step } from '../people/row';
+import type { Motion } from '../people/motion';
 import { Kit } from '../party/kit';
 
 const AT = new THREE.Vector3(), ONE = new THREE.Vector3();
@@ -48,24 +49,35 @@ const PROPS: Partial<Record<Hold, () => THREE.Group>> = {
 };
 
 export class Prop {
-  private stack?: THREE.Group;
+  private stacks: THREE.Group[] = [];
   private what?: Hold;
   private mesh?: THREE.Object3D;
 
   /** After the bones are where they should be. */
-  frame(root: THREE.Object3D, rig: Rig, hold: Hold | undefined, now: number, own: number, chip?: number): void {
-    if (chip !== undefined) {
-      if (!this.stack) root.add((this.stack = chips()));
-      this.palm(rig, chip, 0.071, 0.067);
-      this.stack.position.copy(AT);
-      this.stack.visible = true;
-    } else if (this.stack) this.stack.visible = false;
+  frame(root: THREE.Object3D, rig: Rig, hold: Hold | undefined, now: number, own: number, { chip, piles, release, gathering }: Motion): void {
+    const count = gathering !== undefined ? 3 : chip === undefined ? 0 : piles;
+    if (gathering !== undefined) AT.set(0, 0.897, 0.85 - 0.32 * gathering);
+    else if (chip !== undefined) {
+      this.palm(rig, chip, 0.082, 0.052);
+      AT.z += 0.082;
+    }
+    while (this.stacks.length < count) {
+      const pile = chips();
+      root.add(pile);
+      this.stacks.push(pile);
+    }
+    for (let i = 0; i < this.stacks.length; i++) {
+      const pile = this.stacks[i];
+      pile.visible = i < count;
+      if (pile.visible) pile.position.set(AT.x + (i - (count - 1) / 2) * 0.091, AT.y, AT.z + (i === 1 ? 0.027 : 0));
+    }
+    if (release) hold = 'cards';
     if (hold !== this.what) {
       this.mesh?.removeFromParent();
       this.mesh = undefined;
       this.what = hold;
       const make = hold && PROPS[hold];
-      if (make) root.add((this.mesh = (made[hold] ??= make()).clone()));
+      if (hold && make) root.add((this.mesh = (made[hold] ??= make()).clone()));
     }
     const { mesh } = this;
     if (!mesh) return;
@@ -80,7 +92,15 @@ export class Prop {
       this.palm(rig, 0, 0.06 * size, 0.034 * size);
       mesh.position.copy(AT);
       mesh.position.y -= 0.04 * size;
-      mesh.quaternion.setFromEuler(E.set(-0.25, 0.2, 0.12));
+      // A folded pair lands face down. At showdown the table takes over with the
+      // public faces. Neither side of the held prop contains a rank or suit.
+      const u = release ? step(release.show ? 0.11 : 0.17, 0.4, release.t) : 0;
+      if (release) {
+        mesh.position.y += (0.902 - mesh.position.y) * u + (release.show ? 0.015 : 0.084) * Math.sin(Math.PI * u);
+        mesh.position.z += ((release.show ? 0.668 : 0.89) - mesh.position.z) * u;
+        mesh.position.x *= 1 - u;
+      }
+      mesh.quaternion.setFromEuler(E.set(-0.25 + (release?.show ? 1.82 : -1.32) * u, 0.2 * (1 - u), 0.12 + (release?.show ? 0.05 : 0.68) * u));
     }
   }
   /** The middle of a hand, in the room of the body: along the hand, and on the inner side of it. */
@@ -91,7 +111,7 @@ export class Prop {
     ONE.x += s ? inside : -inside;
     AT.add(ONE.applyQuaternion(Q));
   }
-  dispose(): void { this.mesh?.removeFromParent(); this.stack?.removeFromParent(); }
+  dispose(): void { this.mesh?.removeFromParent(); this.stacks.forEach(stack => stack.removeFromParent()); }
 }
 
 /** A little smoke curls up from the proprietor's cigar, well clear of his spectacles. */

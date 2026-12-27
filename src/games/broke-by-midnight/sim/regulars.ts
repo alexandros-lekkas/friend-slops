@@ -2,11 +2,12 @@
  * The other guests: whoever the crew did not pick wanders about, plays a little and gets up when a player wants the seat.
  * Their money is in rivals.ts. A walk is one line in the world, and where they are on it follows from the clock.
  */
-import { BOXES, HALF_X, HALF_Z, PLACES, type Kind } from './room';
-import { GUESTS, LIMITS, PRACTICE, newcomer, type World } from './world';
+import { barriers, BOXES, HALF_X, HALF_Z, PLACES, type Box, type Kind } from './room';
+import { DAY, GUESTS, LIMITS, PRACTICE, newcomer, type World } from './world';
+import { mayPlay, type Entry } from './evening';
 import type { Game } from './game';
 
-export interface Regular {
+export interface Regular extends Entry {
   look: number;
   /** The way they walk, or the spot where they stand: x, z, x, z... */
   way: number[];
@@ -31,13 +32,14 @@ export interface Regular {
 /** With one player there are as many people in the room as with six. */
 export const REGULARS = 5;
 export const STROLL = 1.5;
-const HURRY = 2.5;
+const HURRY = 4.1;
 /** So many sit at the poker table as soon as one player does. */
 export const TABLE = 4;
-const DOOR = { x: 0, z: 11.8 };
+const DOOR = { x: 0, z: 10.1 };
+const WAITING = [[-3.1, 6.48], [5.47, 7.3], [11.6, 2.5], [-8.45, 10.1], [6.8, 8.84]];
 /** Spots to stand and look: at the tank, by the sofas, between the tables. */
-const SPOTS = [[-4.6, -9.6], [4.8, -9.4], [-11.6, 9.8], [11.4, 10.6], [-3.4, 9.6], [3.4, 2.4], [-12.2, -8.4], [2.6, 9.8]];
-export const IDLE: Kind[] = ['sink', 'shop', 'shark', 'bar'];
+const SPOTS = [[11.7, -5.42], [6.6, 8.4], [-11.6, 11.7], [12.4, 12.5], [-3.1, 10.3], [9.44, 2.4], [-7.3, 10.5], [2.4, 8.48]];
+export const IDLE: Kind[] = ['sink', 'shop', 'shark', 'bar', 'liars', 'cups'];
 const BAR = PLACES.findIndex((p) => p.kind === 'bar'), POKER = PLACES.findIndex((p) => p.kind === 'poker');
 const SOLO = (s: number) => PLACES[s].seats.length === 1;
 /** A player this close to a machine may want it. */
@@ -62,22 +64,42 @@ const FREE = Array.from({ length: WIDE * DEEP }, (_, c) => {
   const [x, z] = middle(c);
   return Math.abs(x) < HALF_X - 0.4 && Math.abs(z) < HALF_Z - 0.4 && !inside(x, z) && !STOOLS.some((s) => Math.hypot(x - s.x, z - s.z) < 0.5);
 });
-const clear = (ax: number, az: number, bx: number, bz: number) => {
-  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.15);
-  for (let i = 0; i <= n; i++) if (!FREE[cell(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)]) return false;
+// A closed rope always blocks a cell, even next to a stool. The runs are shared by all
+// guests for the entire night. A walk without a world is the shark's way out at midnight.
+const closed = new WeakMap<Box[], boolean[]>();
+function cordons(w: World) {
+  const runs = barriers(w);
+  let blocked = closed.get(runs);
+  if (!blocked) {
+    blocked = FREE.map((_, c) => {
+      const [x, z] = middle(c);
+      return runs.some(b => Math.abs(x - b.x) < b.w / 2 + 0.3 && Math.abs(z - b.z) < b.d / 2 + 0.3);
+    });
+    closed.set(runs, blocked);
+  }
+  return blocked;
+}
+const clear = (blocked: boolean[] | undefined, ax: number, az: number, bx: number, bz: number) => {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.15));
+  for (let i = 0; i <= n; i++) {
+    const c = cell(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n);
+    if (!FREE[c] || blocked?.[c]) return false;
+  }
   return true;
 };
 const near = (c: number, d: number) => Math.max(Math.abs((c % WIDE) - (d % WIDE)), Math.abs(Math.floor(c / WIDE) - Math.floor(d / WIDE))) <= 2;
 
 /** Round the furniture and between the stools, with as few corners as possible. Empty if there is no way. */
-export function route(from: { x: number; z: number }, to: { x: number; z: number }): number[] {
+export function route(from: { x: number; z: number }, to: { x: number; z: number }, w?: World): number[] {
+  const blocked = w && cordons(w);
   const start = cell(from.x, from.z), goal = cell(to.x, to.z);
+  if (blocked?.[goal]) return [];
   const back = new Int16Array(FREE.length).fill(-1), queue = [goal];
   back[goal] = goal;
   for (let i = 0; i < queue.length && back[start] < 0; i++) {
     const c = queue[i];
     for (const n of [c % WIDE ? c - 1 : -1, (c + 1) % WIDE ? c + 1 : -1, c - WIDE, c + WIDE]) {
-      if (n < 0 || n >= FREE.length || back[n] >= 0) continue;
+      if (n < 0 || n >= FREE.length || back[n] >= 0 || (blocked?.[n] && n !== start)) continue;
       // Stools are the only thing in the way at both ends.
       if (!FREE[n] && !((near(n, start) || near(n, goal)) && !inside(...middle(n), 0.05))) continue;
       back[n] = c;
@@ -91,7 +113,7 @@ export function route(from: { x: number; z: number }, to: { x: number; z: number
   const way = [...points[0]];
   for (let i = 0; i < points.length - 1;) {
     let j = points.length - 1;
-    while (j > i + 1 && !clear(...points[i], ...points[j])) j--;
+    while (j > i + 1 && !clear(blocked, ...points[i], ...points[j])) j--;
     way.push(...points[j]);
     i = j;
   }
@@ -142,7 +164,7 @@ function wanted(w: World, r: Regular): boolean {
 }
 
 function walk(w: World, r: Regular, to: { x: number; z: number }, at: number, seat: number, stay: number, pace?: number): boolean {
-  const way = route(whereabouts(r, w.clock), to);
+  const way = route(whereabouts(r, w.clock), to, w);
   if (!way.length) return false;
   Object.assign(r, { way: way.map((v) => Math.round(v * 100) / 100), since: w.clock, at, seat, until: w.clock + lasts(way, pace) + stay, pace });
   return true;
@@ -165,10 +187,13 @@ function poker(w: World): void {
     if (!drink(w, r)) stand(w, r);
   } else if (ours) r.until = w.clock + 90;
   const { x, z } = PLACES[POKER], far = (r: Regular) => { const q = whereabouts(r, w.clock); return Math.hypot(q.x - x, q.z - z); };
-  for (const r of w.regulars!.filter((q) => q.at !== POKER && w.clock >= q.down && flush(w, q)).sort((a, b) => far(a) - far(b))) {
+  for (const r of w.regulars!.filter((q) => mayPlay(w, q, PLACES[POKER]) && q.at !== POKER && w.clock >= q.down && flush(w, q)).sort((a, b) => far(a) - far(b))) {
     if (more <= 0) break;
     const seats = PLACES[POKER].seats.map((_, i) => i).filter((i) => !sits(w, POKER, i) && !w.regulars!.some((o) => o.at === POKER && o.seat === i));
-    const seat = seats[Math.floor(chance(r, 9) * seats.length)];
+    // Fill the far arc first so even one player looks across at company.
+    const host = w.players.find((p) => p.here && p.at === POKER);
+    const across = (i: number) => Math.abs((i - (host?.seat ?? 0) + 8) % 8 - 4);
+    const seat = seats.sort((a, b) => across(a) - across(b))[0];
     if (seats.length > 1 && walk(w, r, PLACES[POKER].seats[seat], POKER, seat, 90, HURRY)) { r.turns++; more--; }
   }
 }
@@ -188,7 +213,7 @@ function decide(w: World, r: Regular): void {
   r.turns++;
   // After a game they stretch their legs now and then.
   if (!rests || chance(r, 1) < 0.65) {
-    const games = PLACES.map((_, s) => s).filter((s) => s !== r.at && !IDLE.includes(PLACES[s].kind) && roomy(w, s, r));
+    const games = PLACES.map((_, s) => s).filter((s) => s !== r.at && mayPlay(w, r, PLACES[s]) && !IDLE.includes(PLACES[s].kind) && roomy(w, s, r));
     const s = games[Math.floor(chance(r, 2) * games.length)];
     if (s !== undefined) {
       const seats = PLACES[s].seats.map((_, i) => i).filter((i) => !sits(w, s, i));
@@ -218,11 +243,14 @@ export function regulars(g: Game): void {
   for (let look = GUESTS.length - 1; look >= 0 && w.regulars.length < most; look--) {
     if (worn.has(look) || w.regulars.some((r) => r.look === look)) continue;
     const n = w.regulars.length;
-    w.regulars.push({ look, way: [DOOR.x + (n - 1) * 1.1, DOOR.z], since: w.clock, at: -1, seat: 0, until: w.clock + n * 2.5, down: 0, turns: 0, spilt: 0, ...newcomer(w) });
+    w.regulars.push({ look, way: [...WAITING[n]], since: w.clock, at: -1, seat: 0, until: w.clock + n * 2.5, down: 0, turns: 0, spilt: 0, ...newcomer(w) });
   }
   if (w.phase === 'lobby') for (const r of w.regulars) if (r.cash < PRACTICE / 4 && !plays(w, r)) r.cash = PRACTICE;
   poker(w);
+  if (!w.demo && w.phase === 'day' && w.day === 1 && w.until - w.clock < DAY - 5) demonstrate(g);
   for (const r of w.regulars) {
+    if (r.out) continue;
+    if (r.at >= 0 && !mayPlay(w, r, PLACES[r.at])) stand(w, r);
     if (w.clock < r.down || (r.at === POKER && (plays(w, r) || players(w).some((p) => p.at === POKER)))) continue;
     if (w.clock >= r.until || wanted(w, r)) decide(w, r);
     else if (PLACES[r.at]?.kind === 'slots' && whereabouts(r, w.clock).there) spin(g, r);
@@ -238,8 +266,9 @@ function spin(g: Game, r: Regular): void {
 }
 
 /** A shove finds a guest if it finds nobody else. */
-export function bump(w: World, p: { x: number; z: number; yaw: number }): Regular | undefined {
+export function bump(w: World, p: { x: number; z: number; yaw: number }, self?: Regular): Regular | undefined {
   for (const r of w.regulars ?? []) {
+    if (r === self || r.out) continue;
     const at = whereabouts(r, w.clock);
     const dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz) || 1;
     if ((r.down && w.clock < r.down + 2) || far > 1.9 || (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / far < 0.6) continue;
@@ -251,4 +280,24 @@ export function bump(w: World, p: { x: number; z: number; yaw: number }): Regula
     return r;
   }
   return undefined;
+}
+
+/** One harmless example before the room gets busy. Never interrupt a player's hand or spill their chips. */
+function demonstrate(g: Game) {
+  const w = g.world, guest = w.regulars?.[0];
+  if (!guest || w.clock < guest.down) return;
+  const from = whereabouts(guest, w.clock);
+  const target = w.players.find((p) => p.here && p.at < 0 && !p.out && w.clock > p.down + 2);
+  const friend = w.regulars?.[1];
+  const to = target ?? (friend && whereabouts(friend, w.clock));
+  if (!to) return;
+  const dx = to.x - from.x, dz = to.z - from.z;
+  if (Math.hypot(dx, dz) > 1.8) {
+    if (guest.at >= 0 || from.there) walk(w, guest, to, -1, 0, 1, HURRY);
+    return;
+  }
+  if (target) g.topple(target, dx, dz, 6);
+  else if (!bump(w, { ...from, yaw: Math.atan2(dx, dz) }, guest)) return;
+  w.demo = true;
+  g.events.push({ k: 'shove', p: -1 - guest.look, hit: target?.id ?? -1, r: target ? undefined : friend?.look });
 }

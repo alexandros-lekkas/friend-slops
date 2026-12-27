@@ -73,9 +73,9 @@ describe('the saved copy', () => {
   it('still has the code of the version before, and nothing older', async () => {
     const shelf = new Map ();
     for (const build of ['one', 'two', 'three']) await run(shelf, build).start();
-    expect([...shelf.keys()]).toEqual(['hungry-totem-two', 'hungry-totem-three']);
-    expect([...shelf.get('hungry-totem-two') .keys()]).toEqual(['/', '/assets/reel-two.js', '/assets/body-two.bin']);
-    expect(await run(shelf, 'three').get('/assets/reel-two.js')).toBe('hungry-totem-two:/assets/reel-two.js');
+    expect([...shelf.keys()]).toEqual(['friend-slops-two', 'friend-slops-three']);
+    expect([...shelf.get('friend-slops-two') .keys()]).toEqual(['/', '/assets/reel-two.js', '/assets/body-two.bin']);
+    expect(await run(shelf, 'three').get('/assets/reel-two.js')).toBe('friend-slops-two:/assets/reel-two.js');
   });
   it('opens the newest page without a connection', async () => {
     const shelf = new Map ();
@@ -83,7 +83,7 @@ describe('the saved copy', () => {
     // The copy of the version before may still be whole.
     const two = run(shelf, 'two');
     await two.start();
-    shelf.get('hungry-totem-one') .set('/', 'old page');
-    expect(await two.get('/')).toBe('hungry-totem-two:/');
+    shelf.get('friend-slops-one') .set('/', 'old page');
+    expect(await two.get('/')).toBe('friend-slops-two:/');
   });
 });

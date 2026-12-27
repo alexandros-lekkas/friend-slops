@@ -75,7 +75,11 @@ describe('the cast', () => {
       return;
     }
     expect(b.build).toEqual(a.build);
-    expect(b.eyes).toEqual(a.eyes);
+    if (['guest', 'staff', 'casino'].includes(filesOf(key)!.wear)) {
+      expect(b.eyes).toEqual(makeBody(wearing('casino', 0)).outfit.eyes);
+      expect(b.eyes.w).toBeCloseTo(a.eyes.w * 2 / 3, 2);
+      expect(b.eyes.x).toBeLessThan(a.eyes.x);
+    } else expect(b.eyes).toEqual(a.eyes);
     const chin = (k: string) => Math.min(...points(k, 1).filter((p) => p.head > 0.99).map((p) => p.y));
     expect(chin(key)).toBeCloseTo(chin(KEYS[0]), 2);
     // Catch stale bakes when head and outfit are both scaled, but about different origins.

@@ -1,14 +1,14 @@
+import { tableHands } from '../reach';
 import * as THREE from 'three';
 import { Kit, Screen } from '../../party/kit';
 import { CRAPS, PLACES } from '../../sim/room';
 import type { World } from '../../sim/world';
 import { CHIP, type Scene, type Tables } from '../../render/tables';
-import { feltCamera } from '../../render/framing';
 import { BODY, BRASS, LEATHER_RED, TOP, betRing, panels, sunburst } from '../../render/furniture';
 import { moved, pad, rounded, stripes, sweep, type Outline } from '../../render/joinery';
 import { INK, cloth, words } from '../../render/prints';
 import { DISPLAY } from '../../render/art';
-import { Stakes, chipColor, closer, ease, nearest, payday, type Spot } from '../chips';
+import { Stakes, chipColor, ease, nearest, payday, type Spot } from '../chips';
 import { SIZE, Throw, faces, type Pose } from './dice';
 import { watch } from '../pins';
 import { PASS, boxes } from './boxes';
@@ -26,11 +26,11 @@ const DOTS = [
 ];
 
 function die(): THREE.Group {
-  const kit = new Kit().box('gloss', 0xf3e6c8, SIZE, SIZE, SIZE, {}, 0.024);
+  const kit = new Kit().box('gloss', 0xf3e6c8, SIZE, SIZE, SIZE, {}, 0.042);
   for (const [i, [x, z]] of faces.entries()) {
     const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, 0, z));
     for (const [u, v] of DOTS[i]) {
-      const pip = new THREE.CircleGeometry(0.0145, 10).rotateX(-Math.PI / 2).translate(u * 0.039, SIZE / 2 + 0.0012, v * 0.039).applyMatrix4(turn);
+      const pip = new THREE.CircleGeometry(SIZE * 0.1, 16).rotateX(-Math.PI / 2).translate(u * SIZE * 0.27, SIZE / 2 + 0.0012, v * SIZE * 0.27).applyMatrix4(turn);
       kit.add('gloss', 0x1c1218, pip);
     }
   }
@@ -80,7 +80,7 @@ function table(tables: Tables) {
   tables.tumbler(CRAPS.x - 0.32, TOP + 0.075, Z + back);
   tables.loose(CRAPS.x - 0.1, TOP + 0.075, Z + back - 0.02, [3, 0, 3]);
 
-  const print = cloth(3.4, 1.9, '#1c4a38', (g) => {
+  const print = (reverse: boolean) => cloth(3.4, 1.9, '#1c4a38', (g) => {
     const box = (x: number, z: number, w: number, d: number, thick: number, r: number) => { g.lineWidth = thick; g.beginPath(); g.roundRect(x - w / 2, z - d / 2, w, d, r); g.stroke(); };
     // The dice land in a fan that opens towards the players. Its rays go on, faintly, over the whole cloth.
     g.save(); g.beginPath(); g.rect(-1.55, -0.83, 3.1, 1.66); g.clip();
@@ -94,7 +94,8 @@ function table(tables: Tables) {
       g.fillStyle = i ? '#1a4434' : '#17402f'; g.beginPath(); g.roundRect(-long / 2, z - deep / 2, long, deep, 0.05); g.fill();
       g.fillStyle = INK;
       box(0, z, long, deep, 0.013, 0.05); box(0, z, long - 0.05, deep - 0.05, 0.005, 0.035);
-      words(g, text, 0, z, i ? 0.085 : 0.13);
+      g.save(); g.translate(0, z); if (reverse) g.rotate(Math.PI);
+      words(g, text, 0, 0, i ? 0.085 : 0.13); g.restore();
       for (let seat = 0; seat < 6; seat++) betRing(g, along(seat, i), z, i ? 0.075 : 0.1);
     }
     for (const s of [-1, 1]) for (const [r, thick] of [[0.15, 0.011], [0.115, 0.005]]) {
@@ -102,14 +103,17 @@ function table(tables: Tables) {
       g.lineWidth = thick; g.beginPath(); g.moveTo(x, z - r * 1.3); g.lineTo(x + r, z); g.lineTo(x, z + r * 1.3); g.lineTo(x - r, z); g.closePath(); g.stroke();
     }
   });
-  watch(tables.cloth(moved(rim(0.1, side - 0.01), CRAPS.x, Z), TOP, print, 3.4, 1.9, CRAPS.x, Z));
+  const front = print(false), felt = tables.cloth(moved(rim(0.1, side - 0.01), CRAPS.x, Z), TOP, front, 3.4, 1.9, CRAPS.x, Z);
+  let backPrint: THREE.Texture | undefined;
+  watch(felt);
   tables.rug(rounded(6, 4.6, [2.2, 1.6, 1.6, 2.2], 16), CRAPS.x, CRAPS.z + 0.35, 0x48102a, 0x073c3a);
+  return (reverse: boolean) => { felt.material.map = reverse ? backPrint ??= print(true) : front; };
 }
 
 export function scene(tables: Tables, ids: number[]): Scene {
   const root = tables.root;
   const dice = [die(), die()];
-  table(tables);
+  const face = table(tables);
   // The point, on a white puck.
   const puck = new Kit().tube('gloss', 0xf3e6c8, 0.1, 0.105, 0.03, {}, 28).ring('metal', BRASS, 0.1, 0.007, { y: 0.012, rx: Math.PI / 2 }).build();
   const said = new Screen(0.12, 0.12, 128, 128, 0.9);
@@ -117,7 +121,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   said.mesh.position.y = 0.0165;
   puck.add(said.mesh);
   puck.scale.set(1.24, 1, 1.24);
-  puck.position.set(CRAPS.x - 0.85, TOP + 0.016, Z - 0.42);
+  puck.position.set(CRAPS.x - 0.75, TOP + 0.016, Z - 0.51);
   root.add(puck, ...dice);
   tables.stools(ids[0]);
   boxes.build(tables);
@@ -132,20 +136,20 @@ export function scene(tables: Tables, ids: number[]): Scene {
     return t && t.result.length && t.phase !== 'open' ? 1 - ease(0.45, 1.2, since) : 0;
   };
   return {
-    hide(pose, eye) { return Math.hypot(pose.x - eye.x, pose.z - eye.z) < 1.55; },
-    camera(shot) {
-      const near = close() * (shot.portrait ? 1 : closer()), { box, eye } = shot;
-      if (shot.portrait) {
-        eye.set(CRAPS.x, 2.62 + near * 0.6, Z + 0.96 - near * 0.4);
-        shot.target.set(CRAPS.x, TOP, Z - near * 0.25);
-        box(CRAPS.x, TOP, Z - near * 0.25, 2.15 - near * 1.1, 0.14, 1.7 - near * 0.76);
-        return;
-      }
-      feltCamera({ ...shot, box: (_x, y, _z, w, h, d) => box(CRAPS.x, y, Z - 0.22 * near, w * (1 - near * 0.53), h, d * (1 - near * 0.53)) });
-      eye.y += near * 0.36; eye.z -= near * 0.84;
+    held: tableHands,
+    camera({ eye, target, portrait }) {
+      const near = close();
+      eye.x = CRAPS.x;
+      eye.y = 1.65 + near * 0.29;
+      target.set(CRAPS.x, TOP + 0.14, Z - near * 0.15);
+      return { lens: (portrait ? 83 : 53) - near * (portrait ? 5 : 17), glance: near ? 0.025 : 0.1 };
     },
-    frame(w) {
+    frame(w, viewer) {
       world = w;
+      const me = viewer === undefined ? undefined : w.players[viewer];
+      const reverse = me?.at === ids[0] && PLACES[ids[0]].seats[me.seat].z < Z;
+      face(reverse);
+      said.mesh.rotation.z = reverse ? Math.PI : 0;
       boxes.frame(w.clock);
       const craps = w.tables[ids[0]], now = w.clock, since = now - craps.since;
       puck.visible = !!craps.point;
@@ -172,8 +176,9 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const roll = craps.result.length > 1 ? craps.result : flight.length ? undefined : [2, 3], running = craps.phase === 'run';
       const key = roll ? roll.join() + (running ? craps.since : '') : thrown;
       if (roll && key !== thrown && (running || !thrown.startsWith(roll.join()))) {
-        const [hx, hz] = nearest(seats[tables.seat(w, ids[0], craps.shooter ?? -1)], CRAPS.x, Z, 2.6, 1.3);
-        flight = dice.map((_, i) => new Throw(i, roll, new THREE.Vector2(hx - CRAPS.x, hz - Z)));
+        // A right-handed throw from the middle of the shooter's rail, seen from either side.
+        const side = Math.sign(seats[tables.seat(w, ids[0], craps.shooter ?? -1)].z - Z);
+        flight = dice.map((_, i) => new Throw(i, roll, new THREE.Vector2(side * 0.29, side * 0.53)));
         if (!lay.length) lay = flight.map((f) => f.rest);
         thrown = key;
       }

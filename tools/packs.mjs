@@ -2,7 +2,7 @@
 export const games = {
   'broke-by-midnight': {
     limit: 2_500_000,
-    files: [/^assets\/entrance-.*\.js$/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse)\w+-.*\.bin$/],
+    files: [/^assets\/entrance-.*\.js$/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse|personBare)\w+-.*\.bin$/],
   },
 };
 
