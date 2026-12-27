@@ -1,6 +1,6 @@
 /** Sit hints stay within five metres and only name a place this player may use now. */
 import { queued } from './games/sink/rules';
-import type { Body } from './party/types';
+import type { Body } from '../party/types';
 import { mayPlay } from './sim/evening';
 import { PLACES } from './sim/room';
 import type { Player, World } from './sim/world';

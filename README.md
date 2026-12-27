@@ -47,9 +47,9 @@ Open the address it prints. To play with yourself, open it in two windows.
 
 Every game is a gate on the plaza. The plaza brings the room, the people, voice, walking and the camera. You bring the rules and the place.
 
-1. Put the rules in `src/games/<name>/`, with a test that plays a round.
-2. Give it an `entrance.ts` with the methods of `GateGame` in [`src/games/gate.ts`](src/games/gate.ts).
-3. Wire it into `src/main.ts` and add its gate in [`src/plaza/layout.ts`](src/plaza/layout.ts).
+1. Make a folder `src/games/<name>/` with the rules in `rules.ts`, and a test that plays a round.
+2. Beside it, put what stands on the plaza in `gate.ts` and how the game looks inside in `entrance.ts`.
+3. Add one line to `GAMES` in [`src/games/load.ts`](src/games/load.ts). The plaza finds a place for the gate.
 
 [Add a game](docs/adding-a-game.md) goes through it with a small example. Only have the idea? [Tell us](https://github.com/alexandros-lekkas/friend-slops/issues/new/choose). For anything else, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

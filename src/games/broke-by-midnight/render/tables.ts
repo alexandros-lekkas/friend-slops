@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Kit, detail } from '../party/kit';
-import type { Body } from '../party/types';
+import type { Body } from '../../party/types';
 import type { Bet, Event, World } from '../sim/world';
 import { ground, PLACES, SEAT_ANGLES, type Kind } from '../sim/room';
 import * as scenes from '../games/scenes';

@@ -1,7 +1,7 @@
 /** What everything that happens sounds like. What moves or changes on a table without an event is in tablesound.ts. */
 import type { Play, Sound } from '../audio';
 import { flight } from '../flight';
-import type { Body } from '../party/types';
+import type { Body } from '../../party/types';
 import { shares } from '../sim/final';
 import { whereabouts } from '../sim/regulars';
 import { BACK_DOOR, PLACES, SHARK, type Kind } from '../sim/room';

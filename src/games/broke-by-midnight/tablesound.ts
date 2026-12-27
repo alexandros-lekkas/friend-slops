@@ -1,6 +1,6 @@
 /** What is heard of a table without an event: a ball, a cup or a card that moves. Everybody near it hears it, seated or not. */
 import type { Play, Sound } from './audio';
-import type { Body } from './party/types';
+import type { Body } from '../party/types';
 import type { Table, World } from './sim/world';
 import { CUPS, PLACES, PUSHER, TRACK, type Kind } from './sim/room';
 import { DROP, ROWS, binOf } from './games/plinko/rules';

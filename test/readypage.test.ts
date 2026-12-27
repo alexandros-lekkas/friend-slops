@@ -57,10 +57,12 @@ class Page {
         if (this.ready.begin(s as HostSession, false)) this.go = opened.at(-1)!;
       },
     };
-    this.lobby = new Lobby('ABCDE', hosting, { name, look: 1 }, on, net.join(name), `key-${name}`, pack);
+    // A reloaded tab has a fresh peer ID while its old connection finishes closing. The player key stays the same.
+    this.lobby = new Lobby('ABCDE', hosting, { name, look: 1 }, on, net.join(), `key-${name}`, pack);
     const me = this;
     const nothing = { hold: (keys: unknown) => keys, read: () => idleInput(), uses() {}, press() {} };
     this.step = build({
+      gates: {}, gatePlaying: () => false,
       get session() { return me.session; }, get lobby() { return me.lobby; }, ready: this.ready, pace: new Pace(), idleInput,
       playing: true, finished: false, loading: false, studio: {}, ending: undefined, $: box, offerEnd() {}, observe() {},
       opening: nothing, controls: { ...nothing, yaw: 0 }, diary: { ...nothing }, interact: nothing, doze: new Doze(),

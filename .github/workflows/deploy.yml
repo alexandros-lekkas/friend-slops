@@ -1,0 +1,184 @@
+# Pushes only run Check. A release starts on main by explicit request, even after secrets exist.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        description: "live for Friend Slops alone, back to an earlier Friend Slops, cutover for Hungry Totem after live, cutover-back to undo that"
+        options: [live, back, cutover, cutover-back]
+        required: true
+        default: live
+      first_launch:
+        type: boolean
+        description: Only for the first live deployment, when Friend Slops has no previous files
+        default: false
+      version:
+        type: string
+        description: The Worker version ID to go back to. cutover-back needs the one the move printed. For back empty means the one before, so the same command twice comes back
+        required: false
+      previous:
+        type: string
+        description: For cutover only, the full current Hungry Totem Worker version ID
+        required: false
+permissions: { contents: read }
+concurrency: { group: release, cancel-in-progress: false }
+env:
+  LOCAL: http://127.0.0.1:8787
+  ORIGINAL: https://hungry-totem.aflekkas.com
+  SITE: https://friend-slops.aflekkas.com
+  WRANGLER_SEND_METRICS: 'false'
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && !endsWith(inputs.target, 'back')
+    uses: ./.github/workflows/check.yml
+  # The built site runs once in the real Worker on this machine. It has no key and no address on the internet.
+  prepare:
+    needs: check
+    if: github.ref == 'refs/heads/main' && !endsWith(inputs.target, 'back')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 24 }
+      - name: Check the release request
+        env:
+          TARGET: ${{ inputs.target }}
+          PREVIOUS: ${{ inputs.previous }}
+          FIRST: ${{ inputs.first_launch }}
+        run: |
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          if [[ "$TARGET" == cutover ]]; then
+            test -s deploy/MOVE.md
+            [[ "$PREVIOUS" =~ ^[a-f0-9-]{36}$ ]]
+          fi
+          [[ "$FIRST" == false || "$TARGET" == live ]]
+      - run: npm ci
+      - run: npm run build
+      - name: Look at the built site in a local Worker
+        run: |
+          npx wrangler dev --local --env live --infer-origin-from-routes=false --ip 127.0.0.1 --port 8787 --show-interactive-dev-session=false --log-level warn &
+          node tools/cutover-check.mjs "$LOCAL" --dist dist --retry
+  release:
+    needs: prepare
+    if: (inputs.target == 'live' || inputs.target == 'cutover') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run build
+      - name: Prepare Friend Slops alone
+        if: inputs.target == 'live'
+        env:
+          FIRST: ${{ inputs.first_launch }}
+        run: |
+          if [[ "$FIRST" == true ]]; then
+            node deploy/keep.mjs dist "$SITE"
+          else
+            node deploy/keep.mjs dist "$SITE" --required
+          fi
+      - name: Publish Friend Slops alone
+        if: inputs.target == 'live'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          # Cloudflare keeps the versions before this one. The commit in the message says which is which.
+          npx wrangler deploy --env live --message "$GITHUB_SHA" --tag "${GITHUB_SHA::12}"
+          npx wrangler deployments status --env live --json | jq -er '"version " + .versions[0].version_id' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Read the exact original release for rollback
+        if: inputs.target == 'cutover'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: alexandros-lekkas/hungry-totem
+          ref: ed05805c39bf1536b11501989df3b4f8b9def987
+          path: .legacy
+          persist-credentials: false
+      - name: Check both games and prepare both generations of files
+        if: inputs.target == 'cutover'
+        run: |
+          (cd .legacy && npm ci && npm run build)
+          node tools/cutover-check.mjs "$ORIGINAL" --old --dist .legacy/dist
+          node tools/cutover-check.mjs "$SITE" --dist dist
+          node deploy/keep.mjs dist "$ORIGINAL" --required
+          node deploy/keep.mjs .legacy/dist "$SITE" --required
+          node deploy/verify-pair.mjs .legacy dist
+      - name: Upload both versions without changing traffic
+        if: inputs.target == 'cutover'
+        id: prepared
+        env:
+          EXPECTED: ${{ inputs.previous }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          current=$(npx wrangler deployments status --env cutover --json |
+            jq -er '.versions | select(length == 1 and .[0].percentage == 100) | .[0].version_id')
+          test "$current" = "$EXPECTED"
+          WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/back.json" npx wrangler versions upload --config .legacy/wrangler.jsonc --env="" --keep-vars --message "0.58.0 with Friend Slops files"
+          WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/next.json" npx wrangler versions upload --env cutover --keep-vars --message "Friend Slops $GITHUB_SHA"
+          for key in back next; do
+            id=$(jq -ers '[.[] | select(.type == "version-upload" and .worker_name == "hungry-totem")] | select(length == 1) | .[0].version_id' "$RUNNER_TEMP/$key.json")
+            [[ "$id" =~ ^[a-f0-9-]{36}$ ]]
+            echo "$key=$id" >> "$GITHUB_OUTPUT"
+            echo "$key=$id" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Move the existing Worker in one traffic change
+        if: inputs.target == 'cutover'
+        env:
+          EXPECTED: ${{ inputs.previous }}
+          NEXT: ${{ steps.prepared.outputs.next }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          npx wrangler deployments status --env cutover --json |
+            jq -e --arg id "$EXPECTED" '.versions | length == 1 and .[0].version_id == $id and .[0].percentage == 100'
+          npx wrangler versions deploy "$NEXT@100%" --env cutover --yes
+      - name: Verify the version and the Worker
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          address=$SITE
+          if [[ "$TARGET" == cutover ]]; then address=$ORIGINAL; fi
+          node tools/cutover-check.mjs "$address" --dist dist --retry
+        timeout-minutes: 3
+  back:
+    if: endsWith(inputs.target, 'back') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target == 'back' && 'live' || 'cutover' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 24 }
+      - run: npm ci
+      - name: Give all visitors an earlier version, without a new build
+        env:
+          VERSION: ${{ inputs.version }}
+          PLACE: ${{ inputs.target == 'back' && 'live' || 'cutover' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          now=$(npx wrangler deployments status --env "$PLACE" --json | jq -er '.versions[0].version_id')
+          if [[ -z "$VERSION" && "$PLACE" == live ]]; then
+            VERSION=$(npx wrangler deployments list --env "$PLACE" --json |
+              jq -er --arg now "$now" 'sort_by(.created_on) | map(.versions[0].version_id | select(. != $now)) | last // empty')
+          fi
+          [[ "$VERSION" =~ ^[a-f0-9-]{36}$ && "$VERSION" != "$now" ]]
+          npx wrangler versions deploy "$VERSION@100%" --env "$PLACE" --yes --message "Back from $now"
+          npx wrangler deployments status --env "$PLACE" --json |
+            jq -e --arg id "$VERSION" '.versions | length == 1 and .[0].version_id == $id and .[0].percentage == 100'
+          echo "from $now to $VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: inputs.target == 'back'
+        run: node tools/cutover-check.mjs "$SITE" --retry
+      - if: inputs.target == 'cutover-back'
+        run: node tools/cutover-check.mjs "$ORIGINAL" --old --retry

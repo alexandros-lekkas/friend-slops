@@ -2,7 +2,7 @@
 import { desk, felt } from '../../audio/desk';
 import { Band } from './band';
 import { hear } from './games/sounds';
-import type { Body } from './party/types';
+import type { Body } from '../party/types';
 import type { Event, World } from './sim/world';
 import { tableSounds } from './tablesound';
 

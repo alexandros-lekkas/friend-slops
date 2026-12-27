@@ -80,7 +80,10 @@ export async function claimKey(code: string): Promise<string> {
   // The page before a reload may hold it a moment longer. A copied tab was not reloaded, so then it is surely mine.
   const again = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
   let key = mine && (await take(mine, 1500, again && !held.has(mine))) ? mine : undefined;
-  for (const old of keysIn(name)) if (!key && old !== mine && (await take(old, 0))) key = old;
+  // After a closed page the lock can still be held for a moment. A copied tab keeps its lock, so waiting still makes a new key.
+  // Without locks a living tab cannot be told from a closed one, so only this tab's own memory counts.
+  const wait = navigator.locks ? 1500 : 0;
+  for (const old of keysIn(name)) if (!key && old !== mine && (await take(old, wait))) key = old;
   return key ? note(code, key) : newKey(code);
 }
 

@@ -1,82 +1,156 @@
 # Add a game
 
-Put one playable rule in `src/games/<name>/` and a round in `test/<name>.test.ts`. Use the shared walk, jump, buttons and shoulder view. At the top of your game’s `entrance.ts`, list only the [defaults](feel.md) that play requires you to change and why.
+A game is one folder, `src/games/<name>/`, and one line in `src/games/load.ts`. For that it gets a gate on the next free place of the plaza, with the path, the ground and the trees cleared for it. Behind the gate it has a lobby with friends, invite and start. Walking, camera, light, voice, pause, touch, gamepad, results and the way back are there too. Its files are fetched when somebody comes near the gate.
 
-## Try a round without a browser
+## Copy the example
 
-Hop the Line gives you a second to cross z = −2. You win if your feet are off the ground **on the crossing tick**.
+Hop the Line is a whole game in three files: first over the stripe in the air wins. The product leaves it out, and the tests play it from [test/hop](../test/hop). From the root of the repository:
+
+```sh
+npm ci
+mkdir -p src/games/hop
+for f in rules gate entrance; do
+  sed "s|'../../src/games/|'../|; s|'../../src/|'../../|" test/hop/$f.ts > src/games/hop/$f.ts
+done
+```
+
+Add the line at the end of `GAMES` in `src/games/load.ts`:
 
 ```ts
-import { expect, it } from 'vitest';
-import { PerspectiveCamera, Vector3 } from 'three';
-import { walker, stride, TICK } from '../src/sim/stride';
-import { Steering } from '../src/steering';
-import { Follow } from '../src/render/follow';
+  { game: 'hop', color: '#20aaa0', model: () => import('./hop/gate'), load: () => import('./hop/entrance') },
+```
 
-it.each([true, false])('crosses in the air with jump = %s', jump => {
-  const p = walker(), keys = new Steering(), follow = new Follow();
-  const camera = new PerspectiveCamera(60, 16 / 9);
-  keys.yaw = p.yaw; // W goes towards negative z
-  keys.down.add('KeyW');
-  for (let tick = 0; tick < 60 && p.z > -2; tick++) {
-    if (jump && tick === 18) keys.down.add('Space');
-    stride(p, keys.direction());
-    follow.update(camera, p, keys, TICK);
-    camera.updateMatrixWorld();
-  }
-  expect(p.z).toBeLessThanOrEqual(-2);
-  expect(!p.grounded).toBe(jump);
-  const head = new Vector3(p.x, p.y + 1.6, p.z).project(camera);
-  expect(head.x).toBeGreaterThan(-1);
-  expect(head.x).toBeLessThan(0); // leave the centre clear
-  expect(Math.abs(head.y)).toBeLessThan(1);
+Run `npm run dev`, open the address with `/?test` behind it, host a room and turn right. Yours is the gate after the casino. Walk through, start, run and jump. Then make it your own, one file at a time.
+
+### rules.ts: what happens
+
+No browser in here, so tests can play it. Everything is in metres and seconds. The host runs `step` 60 times a second, after everybody has moved.
+
+```ts
+import { walking } from '../party/walking';
+
+/** First over the stripe in the air. Crossing on foot costs another run. */
+export const hop = walking({
+  create: () => ({ winner: -1 }),
+  fence(p) {
+    p.x = Math.min(6.6, Math.max(-6.6, p.x));
+    p.z = Math.min(6.2, p.z);
+  },
+  step({ players, state }) {
+    for (const p of players) {
+      if (!p.here || p.z > -2) continue;
+      if (!p.grounded) { state.winner = p.id; break; }
+      p.z = p.vz = 0;
+    }
+  },
+  over: (w) => w.state.winner >= 0 || w.clock >= 15,
 });
 ```
 
-Run `npx vitest run --maxWorkers=2 test/hop.test.ts` for the worked example, then run your test and `npx tsc --noEmit`.
+### gate.ts: what stands on the plaza
 
-## Connect it to the room
-
-Import `GateGame` as a type from `src/games/gate`. Return an object that `satisfies GateGame<YourSession>`. Wire its lazy import and these methods into `src/main.ts` before adding the gate to `GATES` in `src/plaza/layout.ts`. The page owns loading, the wipe, settings and connections.
-
-- `lobby(dt, seconds)` shows waiting players, Start for the host and Plaza for everyone. Call `plaza.comeOut()` to return.
-- `start(room)` gives everyone a fixed seat, including friends still outside. `session(next)` takes the host or guest session. Wait for the first snapshot. Send guests only public state and their own secrets.
-- `tick()` runs at 60 Hz, even for a hidden host. Guests send keys. The host decides results. Use `stride(p, controls.read(), TICK, fence)` with the page’s controls. Optional `fence(p)` corrects position and velocity at walls. For a standalone loop use `Pace` from `src/pace` and call `pace.pass(elapsedSeconds, hostingFriends)`, then `while (pace.step()) game.tick()`.
-- `frame(dt, now)` uses seconds. Set camera aspect. Call `follow.update(camera, p, controls, dt, clear, cut)` then `camera.updateMatrixWorld()`. Optional `clear(x, z, yaw, limit)` returns metres free along `(-sin(yaw), -cos(yaw))`. Set `cut` on arrival.
-- `sound(effects, music)` gets two levels from 0 to 1. Voice and mic indicators stay with the room.
-- `end()` shows results. On exit unlock controls, stop effects and game messages, dispose actors and return to the lobby. Keep the invite code.
-
-## Drawing
-
-Pass the page’s existing `view` to the game as a `Drawing` from `src/render/drawing.ts`. Build a `LitScene` once in `src/games/<name>/entrance.ts`. The scene makes the sky, lights and fog. Use sRGB colours and point the direction towards the light.
+Feet at the origin, front towards +z, about 7 wide, with the middle free for a door. Whatever belongs around it, such as walls, plants or lamps, goes in here too. Keep it small, as everybody on the plaza downloads it. The parts are `box`, `tube` and the others in `src/render/kit.ts`, the surfaces are in `src/render/patterns.ts`.
 
 ```ts
-import { LitScene } from '../../render/light';
-import { pictureHeight } from '../../glass';
+import { box, shape, surface, solid, tube } from '../../render/kit';
+import { WOOD_X } from '../../render/patterns';
 
-const scene = new LitScene({
-  sun: ['#ffe5bb', 2.6], direction: [-40, 45, 8],
-  sky: ['#d8efff', '#b69974', 1.1], zenith: '#488fc2',
-  fog: ['#bbd6dd', 0.0045], air: 0.025, glow: 0.95, exposure: 1.12,
-});
-
-// Inside frame(dt, now), both in seconds
-drawing.fit.update(scene, dt);
-camera.aspect = innerWidth / pictureHeight();
-camera.updateProjectionMatrix();
-// Move the actors and camera here.
-scene.aim(p.x, p.y, p.z);
-drawing.draw(scene, camera, now);
+/** A hurdle. Feet at the origin, front towards +z. */
+export default () => solid([
+  ...[-1, 1].flatMap((side) => [
+    shape(tube(0.17, 0.22, 4), '#f9c448', WOOD_X, { at: [3 * side, 2, 0] }),
+    shape(box(1, 0.3, 1.5), '#134879', WOOD_X, { at: [3 * side, 0.15, 0] }),
+  ]),
+  ...Array.from({ length: 11 }, (_, i) => shape(box(0.6, 0.54, 0.4), i % 2 ? '#ee5145' : '#fffcec', WOOD_X, { at: [(i - 5) * 0.6, 3.8, 0] })),
+], surface);
 ```
 
-For moonlight start with `new LitScene(night)`. Indoors set `zenith: false` and `air: 0`. Higher `glow` means only brighter things bloom. Set `bloom`, `saturation` and `contrast` relative to the night picture, where all three are 1. Set `lamps: [reach, decay, count]` and move `scene.lights` in place. Set unused intensities to zero. See the casino’s `render/light.ts` for floor and air maps and reflections.
+### entrance.ts: how it looks inside
 
-Build scenery with `shape`, `solid` and `surface` from `src/render/kit.ts`. The fourth colour component holds a pattern from `patterns.ts`, such as `WORN`, `WOOD_X`, `IRON` or `STONE`. For polished surfaces and mapped grain use `FINISHES` from `finishes.ts`. People use `skinned` from `skin.ts`.
+```ts
+import { game } from '../game';
+import { box, shape, surface, solid } from '../../render/kit';
+import { WOOD_X } from '../../render/patterns';
+import hurdle from './gate';
+import { hop } from './rules';
 
-The next place’s first `fit.update` releases the previous shadows, baked lighting and reflections. For a room built on entry, call `drawing.release(scene)` when leaving. Pass detached props after the scene so they’re released too. For a temporary cast, create one `Wardrobe` per room, get each outfit with `wardrobe.body(key)` and call `wardrobe.dispose()` to stop downloads and free the models. The canvas, quality settings and passes belong to the page.
+export default game({
+  title: 'Hop the Line', players: [1, 8], rules: hop,
+  winner: (w) => w.state.winner < 0 ? 'Time’s up!' : w.state.winner,
+  prompt: (w) => 'Jump the stripe · ' + Math.max(0, Math.ceil(15 - w.clock)) + 's',
+  scene(scene) {
+    const end = hurdle();
+    end.position.z = -5;
+    end.scale.y = 0.72;
+    scene.add(end, solid([
+      ...Array.from({ length: 22 }, (_, i) => shape(box(14, 0.45, 0.59), i % 2 ? '#b76532' : '#c47c4c', WOOD_X, { at: [0, -0.225, i * 0.6 - 6] })),
+      shape(box(14, 0.015, 0.25), '#fff4af', WOOD_X, { at: [0, 0, -2] }),
+    ], surface));
+  },
+});
+```
 
-## People and prompts
+## Everything you can set
 
-Import `Actor` and `Place` from `src/render/stage`, `wearing` from `src/render/cast`. Create `new Actor(new Place(0, 0, 0), wearing('plaza', look), [0, 0], p.yaw).enter(scene)` once per seat. Call `actor.walk(p, dt, now)` each frame, `actor.act(number, now)` once per emote and `actor.dispose()` on departure.
+**The line in load.ts**
 
-From `src/render/onename`, `nameAt(camera, p, seat)` returns `{ id, x, y, feet, hidden }` and `project(camera, x, y, z)` returns `{ x, y, behind }` in CSS pixels. Skip hidden names and points behind you. In tests set `innerWidth` and `innerHeight` with `vi.stubGlobal`. To keep nearer names call `oneName(boxes, gone)` with `{ id, x, y, w, h, far }` for centre, half sizes and distance. Keep the same `Set<number>` of hidden IDs between frames.
+| | | Without it |
+|---|---|---|
+| `game` | A name of your own, for messages | needed |
+| `color` | The curtain between plaza and game | needed |
+| `model` | The gate, as above | needed |
+| `load` | The entrance, as above. Keep the file name `entrance.ts`: the build finds a game's own files by it | needed |
+
+**`game({ … })` in entrance.ts**
+
+| | | Without it |
+|---|---|---|
+| `title` | Over the lobby | needed |
+| `players` | `[fewest, most]`, up to 8 | needed |
+| `rules` | From rules.ts | needed |
+| `winner(w)` | The seat that won, or words such as `'Draw'` | needed |
+| `scene(scene, signal)` | Build the place once. Return `(w, dt, seconds, me) => { … }` to move things in every picture. Give `signal` to listeners and downloads | needed |
+| `mood` | Light, sky and fog: `day` or `night` from `src/render/light.ts`, or your own `{ ...day, sun: ['#ffd0a0', 3] }` | `day`, the light of the plaza |
+| `color` | Of the main button | `'#ffc044'` |
+| `music` | `'plaza'`, `'menu'` (a night by the fire) or `'silent'` | `'plaza'` |
+| `outfit` | Clothes for everybody, a name from `WEARS` in `src/render/cast.ts` | `'plaza'`, their own |
+| `prompt(w, me)` | One short line at the top | none |
+| `buttons` | `[{ label: 'Push', key: 'KeyE', action: { k: 'push' } }]`. KeyE, KeyF and KeyG are X, Y and B on a gamepad | none |
+| `event(e, me, sound)` | What to do with an event from the rules, such as `sound.effect('knock')`. The names are in `effects` in `src/audio.ts` | nothing |
+| `clear(x, z, yaw, most)` | How far the camera may stand behind somebody, for walls | always `most` |
+
+**`walking({ … })` in rules.ts**
+
+| | | Without it |
+|---|---|---|
+| `create()` | The state at the start of a round. JSON only | needed |
+| `step(w, events)` | What happens. `w` has `players`, `clock` and your `state`. Push events for sounds and sparks | needed |
+| `over(w)` | Whether the round is over | needed |
+| `spawn(p, w)` | Where `p` starts | in a row on z = 0, facing −z |
+| `fence(p, w)` | Keep `p` inside. Host and guest both run it, so no luck in here | no edge |
+| `valid(a)` | Whether an action from a button has the right shape | every action is refused |
+| `act(w, seat, a, events)` | Do it, after checking whose turn it is | nothing |
+| `visible(w, seat)` | The state this seat may see, for secrets | everything |
+
+A player's `id` is their seat and stays theirs. Skip those with `here` false: they left, and get their seat back when they return. Players and events are public, so secrets belong in the state. Whoever comes during a round plays the next one.
+
+## If walking is not enough
+
+Write [Rules](../src/games/party/types.ts) yourself for another way of moving, with the same movement in `drive` and `predict`. For your own screens and cameras extend `Round` from [gate.ts](../src/games/gate.ts), which keeps the lobby, the pause menu and the network. [Broke by Midnight](broke-by-midnight.md) does both and still has only its line. Hungry Totem is older: its line has no `model` and no `load`, as its shrine is part of the plaza and its match lives in `src/main.ts`.
+
+## What needs a second place
+
+- **New clothes**: a builder in `CLOTHES` in `src/render/cast.ts`, then the bake described in [AGENTS.md](../AGENTS.md), and a pattern for the files in `tools/packs.mjs` so only your players download them.
+- **New sounds**: the bank in `src/audio/bank.ts`.
+- **A fifth game**: the plaza has four places, `PLACES` in `src/games/load.ts`. Another one needs more plaza.
+
+## Check
+
+Put your tests in your folder, as in [test/hop.test.ts](../test/hop.test.ts).
+
+```sh
+npm run typecheck
+npx vitest run src/games/hop test/plaza.test.ts test/newgate.test.ts
+```
+
+Then play it in two windows: reload one in the middle of a round, press Again, go back to the plaza. Look at it on a phone too.

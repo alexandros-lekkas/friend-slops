@@ -36,3 +36,18 @@ export class Pace {
     this.owed = this.missed = 0;
   }
 }
+
+/** A slow draw holds up timers too. Wake the room only after a background gap or a suspended performance clock. */
+export class Sleep {
+  private last = 0;
+  private wall = 0;
+  private hidden = false;
+  check(now: number, wall: number, hidden: boolean): boolean {
+    const gap = wall - this.wall;
+    const slept = !!this.wall && gap > 12000 && (hidden || this.hidden || gap - (now - this.last) > 12000);
+    this.last = now;
+    this.wall = wall;
+    this.hidden = hidden;
+    return slept;
+  }
+}

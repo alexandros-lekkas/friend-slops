@@ -64,7 +64,7 @@ export class Plaza {
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
-  approach?: (gate: Gate) => void;
+  nearGate?: (gate: Gate) => void;
   ready: (gate: Gate) => boolean = () => false;
 
   constructor(private view: Drawing) {
@@ -263,7 +263,7 @@ export class Plaza {
         const step = this.target && towards(b, this.target);
         if (!step) this.target = undefined;
         walk(b, step ? { ...step, jump: push.jump } : push, dt);
-        if (!this.title && this.approach) for (const g of GATES) if (onPad(g, b.x, b.z)) this.approach(g);
+        if (!this.title && this.nearGate) for (const g of GATES) if (onPad(g, b.x, b.z)) this.nearGate(g);
         const gate = !this.title && throughGate(b.x, b.z);
         if (gate && this.ready(gate)) this.wipe.close(gate.color, () => { if (!this.title && !b.room) this.into(b, GATES.indexOf(gate) + 1); });
       }
