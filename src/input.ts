@@ -69,7 +69,8 @@ export class Controls extends Steering {
   constructor(private canvas: HTMLCanvasElement, private onLock: (locked: boolean) => void) {
     super();
     addEventListener('keydown', (e) => {
-      if (!this.active || e.metaKey) return;
+      // In a text box the keys are letters. With ?test the game has them all the time, also in the menus.
+      if (!this.active || e.metaKey || (e.target as Element | null)?.matches?.('input:not([type=range]), textarea')) return;
       // Many crouch with Control out of habit. That must not swallow the other keys.
       if (e.ctrlKey || (usable(e.code) && !e.altKey)) e.preventDefault();
       if (e.code === 'Escape' && (this.padded || this.loose)) return this.pause();
