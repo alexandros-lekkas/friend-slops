@@ -8,7 +8,7 @@ import { nameAt, oneName, type NameBox } from '../render/onename';
 import { shadeUnder } from '../render/shade';
 import { Actor, Place } from '../render/stage';
 import { PRONE, WIND } from '../render/surface';
-import { keyOf } from '../settings';
+import { keyOf, type Deed } from '../settings';
 import { walker } from '../sim/stride';
 import { icon } from '../ui';
 import { Round, type Library, type Visit } from './gate';
@@ -92,8 +92,6 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
         if (!this.match) app.outside();
         else if (this.paused) this.resume();
         else if (this.current && !this.current.finished) this.pause();
-      } else if (this.current && !this.paused && !this.current.finished) {
-        for (const b of spec.buttons ?? []) if (b.key === e.code) this.current.act(b.action);
       }
     }, { signal });
     document.body.append(this.root);
@@ -105,7 +103,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   }
   private resume(): void {
     this.paused = this.locked = false;
-    void this.app.controls.lock();
+    void this.app.controls.lock(document.body.dataset.pad !== undefined);
   }
   session(next: Session<W, A, E>): void {
     const { controls } = this.app;
@@ -114,7 +112,10 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.winner = undefined;
     if (!controls.touch && !this.taught) {
       const pad = document.body.dataset.pad !== undefined;
-      this.hint.replaceChildren(element('kbd', pad ? 'A' : keyOf('Space').replace(/^Key/, '')), ' Jump  ·  ', element('kbd', pad ? 'Start' : 'Esc'), ' Pause');
+      const key = (k: Deed) => keyOf(k).replace(/^Key/, '');
+      const move = pad ? 'L' : [key('KeyW'), key('KeyA'), key('KeyS'), key('KeyD')].join('');
+      this.hint.replaceChildren(element('kbd', move), ' Move ', element('kbd', pad ? 'A' : key('Space')), ' Jump ',
+        element('kbd', pad ? 'Start' : 'Esc'), ' Pause');
     }
     this.grounded = true;
     this.walked = 0;
@@ -134,7 +135,11 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     const s = this.current;
     if (!s || !this.match?.ready()) return;
     if (this.paused && s.world.players.length === 1) return;
-    const input = this.paused || this.app.tuning() ? undefined : this.app.controls.read();
+    const controls = this.paused || this.app.tuning() ? undefined : this.app.controls;
+    if (controls && this.spec.buttons) {
+      for (const b of this.spec.buttons) if (controls.tapped(b.key)) s.act(b.action);
+    }
+    const input = controls?.read();
     if (input?.jump || s.world.clock >= 5) this.taught = true;
     if (input?.emote) this.app.room()?.emote(input.emote);
     s.tick(input ?? idleInput(this.app.controls.yaw));
@@ -237,10 +242,11 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       actor.walk(body, dt, seconds, away);
       if (!this.labels[id]) this.root.append(this.labels[id] = element('span'));
       const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);
-      label.hidden = !!(spot.hidden || away || (!stage && id === s?.me));
+      label.hidden = !!(spot.hidden || away || id === this.winner || (!stage && id === s?.me));
       if (label.hidden) return;
       if (label.textContent !== f.name) label.textContent = f.name;
       label.classList.toggle('speaks', talking.has(id));
+      label.classList.toggle('me', stage && people.length > 1 && id === (s?.me ?? room.me));
       label.style.transform = 'translate(' + spot.x + 'px,' + (spot.y - 6) + 'px) translate(-50%, -100%)';
       labels.push({ ...spot, w: label.offsetWidth / 2, h: 14, far: actor.spot.distanceTo(camera.position) });
     });

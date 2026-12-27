@@ -1440,7 +1440,7 @@ addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
 controls.onMenu = (pad, now, dt) => {
   if (gates.active?.visible && gates.active.gamepad && !settingsBoard.isOpen) return gates.active.gamepad(pad, now, dt);
-  const hands = stage.plaza?.hands, wheel = emotes.pad(pad);
+  const hands = stage.plaza?.hands, wheel = !gates.active?.visible && emotes.pad(pad);
   if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;
   if (!wheel) padMenu(pad, now, hands?.on ? hands.down : undefined);
 };
