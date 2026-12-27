@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { floor, pane, FUSE } from '../src/games/floor/rules';
+import { floor, pane, FUSE, LAND, LAST, FLIGHT } from '../src/games/floor/rules';
 import { idleInput } from '../src/games/party/types';
 
 function start() {
@@ -16,7 +16,7 @@ it('lets a jumper clear the broken pane and a stationary friend fall', () => {
     g.step();
   }
   expect(s.fell[1]).toBe(90 + FUSE);
-  expect(players[1].y).toBeLessThan(-2);
+  expect(players[1].y).toBeLessThan(-1);
   expect(s.winner).toBe(0);
 });
 it('stomps the nearest grounded opponent once and carries the countdown through a handoff', () => {
@@ -40,4 +40,31 @@ it('plays a whole roof with bots', () => {
   expect(g.world.clock).toBeGreaterThan(60);
   expect(g.world.clock).toBeLessThan(180);
   expect(g.world.state.winner).toBeGreaterThanOrEqual(0);
+});
+
+it('flings a tomato after landing and preserves its impact and cooldown across a host change', () => {
+  const g = start();
+  g.join('C', 2);
+  const { state: s, players } = g.world;
+  s.tick = 500;
+  s.fell[0] = s.tick - LAND;
+  g.act(0, { k: 'stomp' });
+  const target = s.target[0];
+  expect([pane(players[1]), pane(players[2])]).toContain(target);
+  const next = floor.load!(structuredClone(g.world), undefined);
+  for (let n = 0; n < FLIGHT; n++) next.step();
+  next.act(0, { k: 'stomp' });
+  expect(next.world.state.thrown[0]).toBe(500);
+  expect(next.world.state.breaks[target]).toBe(500 + FLIGHT + 25);
+});
+
+it('collapses the outer ring first and keeps those panes open', () => {
+  const g = start(), s = g.world.state;
+  s.tick = LAST - 1;
+  g.step();
+  expect(s.breaks[0]).toBe(LAST + FUSE);
+  expect(s.breaks[12]).toBe(0);
+  while (s.tick < LAST + 600) g.step();
+  expect(s.breaks[0]).toBe(LAST + FUSE);
+  expect(s.breaks[12]).toBe(s.tick + FUSE);
 });

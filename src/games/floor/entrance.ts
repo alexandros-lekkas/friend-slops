@@ -1,36 +1,49 @@
-import { day } from '../../render/light';
+import { goldenHour } from '../../render/light';
 import { game } from '../game';
 import { garden } from './garden';
 import { glazing } from './glass';
-import { floor } from './rules';
+import { antics, roofCamera } from './fall';
+import { floor, LAND, RELOAD } from './rules';
 
+let seat = 0;
 export default game({
   title: 'Under Glass',
   color: '#dcb674', style: { letters: '#f1e6c8', plate: '#21483f' },
   players: [1, 8], rules: floor,
-  mood: { ...day, sun: ['#ffe0aa', 3.5], direction: [-35, 28, -23], fog: ['#e4d7bc', 0.0075], zenith: '#65aab5', exposure: 1.16 },
+  mood: { ...goldenHour, fog: ['#f4cc9e', 0.009], exposure: 1.06 },
+  follow(w, me) { seat = me; return w.players[me]; },
+  view(cam, w, dt, stage) {
+    if (stage || !w.players[seat]) return false;
+    roofCamera(cam, w, seat, dt);
+    return true;
+  },
   winner: ({ state: s, players }) => {
     if (s.winner >= 0) return s.winner;
     return players.some(p => p.here && !s.fell[p.id]) ? 'Shared the roof!' : 'All in the ferns!';
   },
-  buttons: [{ label: 'Stomp', key: 'KeyE', action: { k: 'stomp' } }],
+  buttons: [{ label: 'Stomp / Toss', key: 'KeyE', action: { k: 'stomp' } }],
   prompt: ({ state: s, players }, me) => {
     if (!s.tick) return '';
     const count = players.filter(p => p.here && !s.fell[p.id]).length;
-    if (s.fell[me]) return 'In the ferns · ' + count + ' still standing';
-    if (s.tick < 260) return 'Keep moving. Stomp a nearby friend!';
+    if (s.fell[me]) {
+      if (s.tick - s.fell[me] < LAND) return '';
+      const wait = s.thrown[me] + RELOAD - s.tick;
+      return s.thrown[me] && wait > 0 ? 'Tomato in ' + Math.ceil(wait / 60) + 's' : 'Throw a tomato!';
+    }
+    if (s.tick < 260) return 'Run. Jump. Stomp.';
     return count + ' still standing';
   },
   event(e, me, sound) {
-    if (e.kind === 'stomp') sound.effect('knock');
-    if (e.id === me) sound.effect(e.kind === 'fall' ? 'rustle' : 'crack');
+    const sounds = { stomp: 'knock', tick: 'spring-tick', snap: 'knock', crack: 'crack', fall: 'crack', leaves: 'rustle', splat: 'plop', toss: 'jump' } as const;
+    if (e.id === me || e.kind === 'stomp' || e.kind === 'splat') sound.effect(sounds[e.kind]);
   },
   scene(scene) {
-    const grid = garden(scene);
-    const draw = glazing(scene);
-    return ({ state, players }, _dt, _seconds, me) => {
+    garden(scene);
+    const draw = glazing(scene), animate = antics(scene);
+    return (w, _dt, _seconds, me, people) => {
+      const { state, players } = w;
+      animate(w, people);
       const below = (players[me]?.y ?? 0) < -1;
-      grid.visible = !below;
       draw(state.tick, state.breaks, state.stomp, state.aim, below);
     };
   },

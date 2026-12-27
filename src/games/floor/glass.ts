@@ -9,7 +9,7 @@ function reflection() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#719caa';
+  ctx.fillStyle = '#92b7c1';
   ctx.fillRect(0, 0, 128, 128);
   const light = ctx.createLinearGradient(0, 0, 128, 80);
   for (const [t, alpha] of [[0,0.02], [0.22,0.1], [0.225,0.7], [0.29,0.6], [0.3,0.09], [0.37,0.08], [0.38,0.35], [0.41,0.3], [0.415,0.01], [1,0.06]]) light.addColorStop(t, 'rgba(255,255,255,' + alpha + ')');
@@ -28,10 +28,20 @@ export function glazing(scene: Scene) {
   const uv = new Float32BufferAttribute(new Float32Array(faces * 6), 2);
   const bounds = new Box3(new Vector3(-EDGE - 2, -12, -EDGE - 2), new Vector3(EDGE + 2, 0.2, EDGE + 2));
   glass.boundingBox = fissures.boundingBox = bounds;
-  const cracks = new Float32BufferAttribute(new Float32Array(faces * 18), 3).setUsage(DynamicDrawUsage);
+  const cracks = new Float32BufferAttribute(new Float32Array(faces * 27), 3).setUsage(DynamicDrawUsage);
   glass.setAttribute('position', position).setAttribute('color', tint).setAttribute('uv', uv);
   fissures.setAttribute('position', cracks);
   const skin = new Mesh(glass, new MeshBasicMaterial({ map: reflection(), vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.63, depthWrite: false }));
+  skin.material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 paneWorld;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\npaneWorld = (modelMatrix * vec4(position, 1.)).xyz;');
+    shader.fragmentShader = 'varying vec3 paneWorld;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 ray = normalize(paneWorld - cameraPosition);
+      float angle = pow(1.0 - abs(ray.y), 2.0);
+      vec3 sky = mix(vec3(0.36, 0.65, 0.78), vec3(1., 0.78, 0.48), smoothstep(0.15, 0.98, ray.x));
+      outgoingLight = mix(outgoingLight, sky, 0.53 * angle);
+      diffuseColor.a += angle * 0.19;
+      #include <opaque_fragment>`);
+  };
   const lines = new Mesh(fissures, new MeshBasicMaterial({ color: '#fff4cb', side: DoubleSide }));
   skin.frustumCulled = lines.frustumCulled = false;
   skin.renderOrder = 1;
@@ -59,8 +69,8 @@ export function glazing(scene: Scene) {
   const settled = new Int8Array(faces).fill(-1);
   let lastTick = -1;
   return (tick: number, breaks: number[], stomp: number[], aim: number[], below: boolean) => {
-    skin.material.opacity = below ? 0.08 : 0.63;
-    lines.visible = !below;
+    skin.material.opacity = below ? 0.21 : 0.61;
+    lines.visible = true;
     if (tick === lastTick) return;
     lastTick = tick;
     pulses.forEach((pulse, id) => {
@@ -89,13 +99,20 @@ export function glazing(scene: Scene) {
         position.setXYZ(j * 3 + v, x + cx + dx * c + (broken ? cx * t : 0), Math.max(-10,y) + dx * s, z + w * half + (broken ? Math.min(1,t) * cz : 0));
         tint.setXYZ(j * 3 + v, color.r, color.g, color.b);
       }
-      if (at && !broken && age > noise * 0.72) {
-        const [p,a] = points, f = Math.min(1, (age - noise * 0.72) * 5);
+      const stage = age < 0.34 ? 1 : age < 0.67 ? 2 : 3;
+      if (at && !broken && noise < stage * 0.34) {
+        const [p,a] = points, f = [0, 0.35, 0.73, 1][stage];
         const u = x + p[0] * half, w = z + p[1] * half;
         const dx = (a[0] - p[0]) * half * f, dz = (a[1] - p[1]) * half * f;
         const bend = (noise - 0.5) * 0.35, midX = u + dx * 0.52 - dz * bend, midZ = w + dz * 0.52 + dx * bend;
-        const wide = 0.012 + age * 0.015;
+        const wide = 0.016 + stage * 0.004;
         for (const [px,pz] of [[u,w], [midX - dz * wide,midZ + dx * wide], [midX + dz * wide,midZ - dx * wide], [midX - dz * wide,midZ + dx * wide], [u+dx,w+dz], [midX + dz * wide,midZ - dx * wide]]) cracks.setXYZ(line++, px, 0.025, pz);
+        if (stage >= 2) {
+          const k = stage === 3 ? 0.42 : 0.22;
+          cracks.setXYZ(line++, midX, 0.026, midZ);
+          cracks.setXYZ(line++, midX + dx * k - dz * k * 0.65, 0.026, midZ + dz * k + dx * k * 0.65);
+          cracks.setXYZ(line++, midX + dx * 0.055, 0.026, midZ + dz * 0.055);
+        }
       }
     }
     position.needsUpdate = tint.needsUpdate = cracks.needsUpdate = true;
