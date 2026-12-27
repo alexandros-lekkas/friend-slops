@@ -18,11 +18,11 @@ export function panel(): Panel {
       const sound = ui.sound();
       if (key !== last && sound && w.clock - t.since < 0.18) shuffle(sound, t);
       last = key;
-      head.push(el('b', '', `${money(p.cash)} / ${money(fee)}`));
+      head.push(el('b', '', `${money(fee - p.cash)} to enter`));
       const open = t.phase === 'open';
       const picking = t.phase === 'deal' && !!bet;
       const text = !eligible(w, p) ? 'Alley guests only'
-        : t.phase === 'done' && bet ? `${bet.pick === t.result[0] ? 'Found it' : 'Miss'} · +${money(bet.pay ?? 0)}`
+        : t.phase === 'done' && bet ? `${bet.pick === t.result[0] ? 'Found it' : 'Consolation'} · +${money(bet.pay ?? 0)}`
         : !ready ? 'Buy-in ready' : open ? `Play free · Win ${money(prize(fee, p.cash, true))}` : picking ? 'Pick a cup' : 'Follow the ball';
       const play = big(text, 'go only', () => ui.act({ k: 'roll' }));
       play.disabled = !open || !ready;

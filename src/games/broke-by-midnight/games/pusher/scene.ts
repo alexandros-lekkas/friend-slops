@@ -107,7 +107,7 @@ export function scene(tables: Tables, [s]: number[]): Scene {
       piles(t).forEach((size, i) => {
         for (let j = 0; j < 4; j++) for (let r = 0; r < 3; r++) {
           const seed = 41 * i + 13 * j + r;
-          const height = 1 + (seed * 7 + r) % (6 - r);
+          const height = 1 + (seed * 7 + r) % (6 - r) + Number(r === 2);
           const cx = lane(i) + (j - 1.5) * 0.227;
           for (let h = 0; h < height; h++) {
             put(cx + 0.012 * Math.sin(seed + h), 1.061 + h * 0.054,

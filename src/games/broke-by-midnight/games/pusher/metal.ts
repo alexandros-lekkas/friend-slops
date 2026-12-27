@@ -38,9 +38,9 @@ export function tokens() {
         float shine = .085 + .31 * max(N.y,0.) + .09 * max(0., R.x) + .13 * lamp;
         float face = smoothstep(.015,.021,local.y);
         float glint = max(gleam*.45, lamp*.17) + .34*smoothstep(.021,.027,local.y);
-        vec3 color = vec3(1.,.303,.005) * shine + vec3(1.,.61,.14) * glint;
+        vec3 color = vec3(1.,.51,.018) * shine + vec3(1.,.78,.19) * glint;
         color *= .1 + .9*smoothstep(-.011,.008,local.y);
-        color += face * vec3(.08,.02,.001);
+        color += face * vec3(.08,.045,.001);
         gl_FragColor = vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
