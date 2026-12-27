@@ -113,7 +113,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     if (!controls.touch && !this.taught) {
       const pad = document.body.dataset.pad !== undefined;
       const key = (k: Deed) => keyOf(k).replace(/^Key/, '');
-      const move = pad ? 'L' : [key('KeyW'), key('KeyA'), key('KeyS'), key('KeyD')].join('');
+      const move = pad ? 'Left stick' : [key('KeyW'), key('KeyA'), key('KeyS'), key('KeyD')].join('');
       this.hint.replaceChildren(element('kbd', move), ' Move ', element('kbd', pad ? 'A' : key('Space')), ' Jump ',
         element('kbd', pad ? 'Start' : 'Esc'), ' Pause');
     }
@@ -181,6 +181,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (back) item.dataset.back = '';
       actions.append(item);
     }
+    if (document.body.dataset.pad !== undefined) actions.querySelector<HTMLElement>('.main')?.focus({ preventScroll: true });
   }
 
   frame(dt: number, seconds: number): void {
@@ -210,6 +211,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     }
     const p = s?.poses[s.me];
     if (stage || !p) {
+      if (camera.view?.enabled) camera.clearViewOffset();
       camera.fov = 46;
       camera.position.set(0, 1.85, Math.max(5.15, people.length * 1.65 / camera.aspect));
       camera.lookAt(0, 0.9, 0);
@@ -242,12 +244,12 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       actor.walk(body, dt, seconds, away);
       if (!this.labels[id]) this.root.append(this.labels[id] = element('span'));
       const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);
-      label.hidden = !!(spot.hidden || away || id === this.winner || (!stage && id === s?.me));
+      label.hidden = !!(spot.hidden || away || (state === 'results' && (people.length === 1 || id === this.winner)) || (!stage && id === s?.me));
       if (label.hidden) return;
       if (label.textContent !== f.name) label.textContent = f.name;
       label.classList.toggle('speaks', talking.has(id));
       label.classList.toggle('me', stage && people.length > 1 && id === (s?.me ?? room.me));
-      label.style.transform = 'translate(' + spot.x + 'px,' + (spot.y - 6) + 'px) translate(-50%, -100%)';
+      label.style.transform = 'translate(' + spot.x + 'px,' + (spot.y + (stage && camera.aspect > 2 ? 5 : -6)) + 'px) translate(-50%, -100%)';
       labels.push({ ...spot, w: label.offsetWidth / 2, h: 14, far: actor.spot.distanceTo(camera.position) });
     });
     oneName(labels, this.gone);

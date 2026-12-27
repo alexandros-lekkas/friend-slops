@@ -11,6 +11,7 @@ export default game({
   scene(scene) {
     const end = hurdle();
     end.position.z = -5;
+    end.scale.y = 0.72;
     scene.add(end, solid([
       ...Array.from({ length: 22 }, (_, i) => shape(box(14, 0.45, 0.59), i % 2 ? '#b76532' : '#c47c4c', WOOD_X, { at: [0, -0.225, i * 0.6 - 6] })),
       shape(box(14, 0.015, 0.25), '#fff4af', WOOD_X, { at: [0, 0, -2] }),
