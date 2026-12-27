@@ -4,50 +4,13 @@
  * No public signalling, no real profile, no calls to either live game.
  */
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
-import { mkdtempSync } from 'node:fs';
-import { createServer, request } from 'node:http';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { blind, browser, close, publish, site } from './cutover-browser.mjs';
 
-const { chromium } = createRequire(process.env.PLAYWRIGHT_AT ?? '/usr/local/lib/node_modules/')('playwright');
-const [old, next] = process.argv.slice(2).map(Number);
-assert(old > 5300 && next > 5300 && old !== next, 'Give two different local ports above 5300, old first');
-let port = old;
-const host = '127.0.0.1';
-const proxy = createServer((req, res) => {
-  const to = request({ host, port, method: req.method, path: req.url, headers: req.headers }, (r) => {
-    res.writeHead(r.statusCode, r.headers);
-    r.pipe(res);
-  });
-  to.on('error', (e) => res.destroy(e));
-  req.pipe(to);
-}).listen(0, host);
-await once(proxy, 'listening');
-const site = 'http://' + host + ':' + proxy.address().port;
 const game = site + '/?test&quality=low&step=10&map=7&seed=13&players=5';
-const browser = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'cutover-')), {
-  channel: 'chrome', headless: true, viewport: { width: 640, height: 400 },
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio',
-    '--disable-background-networking', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
-    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'],
-});
-browser.setDefaultTimeout(360000);
 const state = (p) => p.evaluate(() => ['name', 'look', 'settings', 'school', 'evenings'].map((key) => localStorage.getItem(key)));
 
-// As in tools/diary.mjs, exercise the real game loop without drawing thousands of frames on a software renderer.
 await browser.routeWebSocket(/^wss:/, (ws) => ws.close());
-await browser.addInitScript(() => {
-  let game;
-  Object.defineProperty(window, 'game', { get: () => game, set(f) {
-    game = f;
-    Object.defineProperty(f().view, 'ready', { value: true });
-    Object.assign(f().view, { render() {}, async begin(world) { this.items = world.items.map(() => new this.match.constructor()); } });
-    Object.assign(f().portrait, { async begin() {} });
-    Object.assign(f().stage, { render: () => false, show() {}, spots: () => [] });
-  } });
-});
+await browser.addInitScript(blind);
 
 async function open(p, title, offline = false) {
   const at = Date.now();
@@ -60,7 +23,8 @@ async function open(p, title, offline = false) {
 async function activate(p, previous) {
   const version = await p.evaluate(async (previous) => {
     const text = await (await fetch('/sw.js', { cache: 'no-store' })).text();
-    const name = 'hungry-totem-' + /hungry-totem-\$\{"(\w+)"/.exec(text)[1];
+    const [, prefix, version] = /(hungry-totem|friend-slops)-\$\{"(\w+)"/.exec(text);
+    const name = prefix + '-' + version;
     const files = JSON.parse(/const FILES = (\[.*?\]);/.exec(text)[1]);
     const entry = files.find((path) => /^\/assets\/index-[\w-]+\.js$/.test(path));
     const sw = navigator.serviceWorker;
@@ -112,15 +76,20 @@ try {
   assert.deepEqual(await state(first), saved);
   console.log('Old practice match moved. Leaving the tab open.');
   let current = before;
-  for (const [target, title] of [[next, 'Friend Slops'], [old, 'Hungry Totem']]) {
+  for (const [target, title] of [[true, 'Friend Slops'], [false, 'Hungry Totem']]) {
     const at = Date.now();
-    port = target;
+    publish(target);
     const p = await browser.newPage();
+    const time = await first.evaluate(() => game().session.world.time);
     await open(p, title);
     current = await activate(p, current);
     assert.deepEqual(await state(p), saved);
+    if (target) {
+      await first.waitForFunction((time) => game().session.world.time > time, time);
+      console.log('Old match still running after publishing Friend Slops.');
+    }
     const elapsed = Date.now() - at;
-    if (target === old) assert.deepEqual(current, before);
+    if (!target) assert.deepEqual(current, before);
     await browser.setOffline(true);
     await open(p, title, true);
     assert.deepEqual(await state(p), saved);
@@ -131,7 +100,5 @@ try {
       await Promise.all(browser.pages().map((p) => p.title())));
   }
 } finally {
-  await browser.close();
-  proxy.close();
-  proxy.closeAllConnections();
+  await close();
 }
