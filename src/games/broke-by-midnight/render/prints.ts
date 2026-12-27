@@ -40,6 +40,34 @@ export function words(g: CanvasRenderingContext2D, text: string, x: number, z: n
   g.font = `100px ${DISPLAY}`; g.fillText(text, 0, 6); g.restore();
 }
 
+/** A little court in the same two inks as the pips, with the suit colour on the sash. */
+function court(g: CanvasRenderingContext2D, face: string, red: boolean) {
+  const ink = '#17172a', gold = '#de9833', silk = red ? '#a31a2a' : '#204275';
+  const shape = (colour: string, path: string) => {
+    g.fillStyle = colour; g.fill(new Path2D(path));
+  };
+  const oval = (colour: string, x: number, y: number, w: number, h: number) => {
+    g.fillStyle = colour; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, 2 * Math.PI); g.fill();
+  };
+  g.save();
+  g.translate(79, 93);
+  shape(ink, 'M-30 59V33Q-28 19 -12 16Q-34 7 -26 -20L-18 -32H18L26 -20Q34 7 12 16Q28 19 30 33V59Z');
+  shape(silk, 'M-26 55V34L-19 24L0 19L19 24L26 34V55Z');
+  shape(gold, 'M-24 55L16 23L24 30L-8 55Z');
+  oval('#e3a165', 0, -2, 20, 22);
+  for (const x of [-7, 7]) oval(ink, x, -4, 2.8, 5);
+  if (face === 'K') shape(ink, 'M-20 1L0 11L20 1L14 18L0 28L-14 18Z');
+  if (face === 'Q') for (const x of [-22, 22]) oval(gold, x, 12, 4, 6);
+  if (face === 'J') {
+    oval(silk, 0, -25, 28, 12);
+    shape(gold, 'M4 -24Q10 -49 26 -49Q26 -35 4 -24');
+  } else {
+    shape(gold, 'M-20 -17L-26 -45L-11 -33L0 -49L11 -33L26 -45L20 -17Z');
+    shape(silk, 'M-5 -27L0 -34L5 -27L0 -21Z');
+  }
+  g.restore();
+}
+
 export const cards = () => paint(13 * 120, 5 * 168, (g) => {
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (let c = 0; c < 53; c++) {
@@ -57,7 +85,11 @@ export const cards = () => paint(13 * 120, 5 * 168, (g) => {
       // Rank and suit stand at the left edge, where the next card of a hand does not cover them.
       const face = FACES[c % 13], art = new Path2D(ART[SUIT_ART[suit]][0]);
       g.save(); g.translate(38, 42); if (face === '10') g.scale(0.78, 1); g.font = `70px ${DISPLAY}`; g.fillText(face, 0, 3); g.restore();
-      for (const [x, y, size] of [[17, 78, 1.8], [52, 98, 2.45]]) { g.save(); g.translate(x, y); g.scale(size, size); g.fill(art); g.restore(); }
+      const royal = c % 13 >= 10;
+      for (const [x, y, size] of royal ? [[5, 76, 1.72]] : [[15, 77, 1.8], [51, 96, 2.62]]) {
+        g.save(); g.translate(x, y); g.scale(size, size); g.fill(art); g.restore();
+      }
+      if (royal) court(g, face, suit % 2 === 1);
     }
     g.restore();
   }
@@ -122,8 +154,10 @@ export function card(w = 0.2, d = 0.28, thick = 0.012, r = 0.018): THREE.BufferG
   return g;
 }
 export function cardMaterial(d = 0.28): THREE.Material {
-  const m = new THREE.MeshStandardMaterial({ map: cards(), color: 0xb9b5b2, roughness: 0.93 }), k = (4 / (d * d)).toFixed(2);
+  const m = new THREE.MeshStandardMaterial({ map: cards(), color: 0xb4bdc8, roughness: 0.93 }), k = (4 / (d * d)).toFixed(2);
   m.onBeforeCompile = (s) => {
+    // Keep ivory paper below the lamp bloom, even under the closest hanging shade.
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight /= 1.0 + 0.31 * max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));\n#include <opaque_fragment>');
     s.vertexShader = 'attribute vec3 cell;\n' + s.vertexShader
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = (uv.x < 0.0 ? vec2(-1.0 - uv.x, uv.y) : uv + cell.xy) / vec2(13.0, 5.0);')
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n objectNormal = normalize(objectNormal - vec3(0.0, 0.0, 2.0 * ${k} * cell.z * position.z * objectNormal.y));`)

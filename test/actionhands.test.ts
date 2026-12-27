@@ -169,3 +169,34 @@ it('fans private cards above the controls, lifts them together and lets the othe
   }
   seat.dispose();
 });
+
+it('keeps the edges of moving cards and the poker wrist behind the near plane at a shifted seat', () => {
+  const seat = new PokerHands(hoodie);
+  const v = new THREE.Vector3();
+  for (const [fov, aspect] of [[48, 21 / 9], [62, 16 / 9], [85, 390 / 844], [98, 1]]) {
+    const view = new THREE.PerspectiveCamera(fov, aspect, 0.1, 200);
+    view.setViewOffset(900 * aspect, 900, -22, 100, 900 * aspect, 900);
+    for (const action of ['fold', 'open'] as const) {
+      seat.cancel();
+      let nearest = Infinity;
+      for (let frame = 0; frame < 60; frame++) {
+        if (frame === 32) seat.play(action);
+        seat.update(view, 1 / 30, frame < 32, frame >= 16);
+        seat.updateMatrixWorld(true);
+        if (!seat.left.visible) continue;
+        for (const card of seat.cards) {
+          for (const x of [-0.1, 0.1]) for (const y of [-0.14, 0.14]) {
+            nearest = Math.min(nearest, -v.set(x, y, 0).applyMatrix4(card.matrixWorld).z);
+          }
+        }
+        for (const mesh of [seat.left.palm, seat.left.arm]) {
+          for (let i = 0; i < mesh.geometry.attributes.position.count; i += 29) {
+            nearest = Math.min(nearest, -mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).z);
+          }
+        }
+      }
+      expect(nearest, action + ' at ' + fov).toBeGreaterThan(view.near);
+    }
+  }
+  seat.dispose();
+});

@@ -1,8 +1,6 @@
 /** The scene lays cards on the felt. The panel places names and totals around them. */
 import { onPage } from '../pins';
 
-export const mine = { p: 0, seen: -1e9 };
-export const me = (): number | undefined => performance.now() - mine.seen < 500 ? mine.p : undefined;
 type Point = [x: number, y: number, z: number];
 export const signs = new Map<number | 'pot', Point>();
 export const wagers = new Map<number, Point>();

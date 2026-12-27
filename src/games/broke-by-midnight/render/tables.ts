@@ -22,7 +22,7 @@ export interface Scene {
   counter?(w: World, camera: THREE.PerspectiveCamera): THREE.Group | undefined;
   still?(floor: Floor): void;
   rug?(flat: Floor['flat']): void;
-  frame?(w: World): void;
+  frame?(w: World, viewer?: number): void;
   event?(view: View, e: Event, w: World, me: number, at?: Body): void;
   hide?(pose: Body, eye: THREE.Vector3): boolean;
   staff?: [style: Style, x: number, z: number, yaw: number, y: number];
@@ -206,11 +206,11 @@ export class Tables {
     });
   }
 
-  frame(w: World) {
+  frame(w: World, viewer?: number) {
     this.chipN = this.deckN = this.markN = 0;
     for (const [x, y, z, color] of this.rack) this.chip(x, y, z, color);
     for (const card of this.fixed) this.card(...card);
-    for (const scene of this.list) scene.frame?.(w);
+    for (const scene of this.list) scene.frame?.(w, viewer);
     this.marks.count = this.markN;
     this.marks.instanceMatrix.needsUpdate = true;
     this.deck.count = this.deckN;

@@ -79,7 +79,10 @@ const sites: Site[] = [
     kind: 'roulette', name: 'Roulette', ...ROULETTE, look: [ROULETTE.x, 0.8, ROULETTE.z],
     seats: [[-1.5, 1.62], [0, 1.62], [1.5, 1.62], [-1.5, -1.62], [0, -1.62], [1.5, -1.62]].map(([x, z]) => facing(ROULETTE.x + x, ROULETTE.z + z, ROULETTE.x, ROULETTE.z)),
   },
-  { kind: 'blackjack', name: 'Blackjack', ...JACK, look: [JACK.x, 0.9, JACK.z - 0.6], seats: arc(JACK.x, JACK.z) },
+  { kind: 'blackjack', name: 'Blackjack', ...JACK, look: [JACK.x, 0.9, JACK.z - 0.6], seats: SEAT_ANGLES.map((deg) => {
+    const a = deg * Math.PI / 180;
+    return facing(JACK.x + 2.4 * Math.sin(a), JACK.z - 1.2 + 2.4 * Math.cos(a), JACK.x, JACK.z - 1.2);
+  }) },
   { kind: 'poker', name: 'Poker', ...POKER, look: [POKER.x, 0.9, POKER.z], seats: roundSeats(POKER) },
   { kind: 'rocket', name: 'Rocket', ...ROCKET, look: [ROCKET.x, 2.1, ROCKET.z], seats: row(ROCKET.x - 2.9, 1.16, 6, (x) => facing(x, ROCKET.z + 3.4, ROCKET.x, ROCKET.z)) },
   { kind: 'plinko', name: 'Plinko', ...PLINKO, look: [PLINKO.x, 2.05, PLINKO.z], seats: row(PLINKO.x - 2.9, 1.16, 6, (x) => facing(x, PLINKO.z + 3.6, PLINKO.x, PLINKO.z)) },

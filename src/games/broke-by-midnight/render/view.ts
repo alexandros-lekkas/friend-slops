@@ -26,7 +26,7 @@ import { Tonight } from './tonight';
 import { flight } from '../flight';
 import type { Held } from '../games/roundtable';
 import { GOLD, casino, SOFT } from './light';
-import { screen } from "../screen";
+import { screen } from '../screen';
 import { babble } from '../people/feelings';
 import { deeds, duty, stance } from './stances';
 import { gaze, mood, stirs, weight, windfall as isWindfall } from './moods';
@@ -42,7 +42,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
   private wardrobe = new Wardrobe();
-  readonly scene = new LitScene(casino, this.wardrobe.signal);
+  readonly scene = new LitScene({ ...casino }, this.wardrobe.signal);
   private counter?: THREE.Group;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
   readonly tables: Tables;
@@ -71,7 +71,7 @@ export class View {
   private held = new Map<number, Held>();
   private showing?: Held;
   private glance = { x: 0, y: 0 };
-  private floor = screen.getElementById("view")!;
+  private floor = screen.getElementById('view')!;
   readonly mouse = { x: 0, y: 0 };
 
   constructor(private drawing: Drawing, readonly weak: boolean) {
@@ -91,8 +91,7 @@ export class View {
     for (const [kind, scene] of this.tables.byKind) {
       if (!scene.staff) continue;
       const [style, centre, z, yaw, y] = scene.staff;
-      // Stand at the shoe, leaving a clear sightline to the desk from the entrance.
-      const x = kind === 'blackjack' ? centre + 0.78 : centre;
+      const x = centre;
       const place = PLACES.findIndex((p) => p.kind === kind);
       const human = new Human(style, weak, this.wardrobe);
       human.root.position.set(x, y + ground(x, z), z);
@@ -232,7 +231,7 @@ export class View {
         one.wave.scale.setScalar(1 + Math.sin(performance.now() / 80) * 0.18);
       });
       for (const id of [...this.people.keys()]) if (!w.players[id]) this.forget(id);
-      this.tables.frame(w);
+      this.tables.frame(w, session.me);
       this.tonight.frame(w, session.poses, session.me);
       const gold = w.clock < w.golden;
       scene.ambient.color.lerp(new THREE.Color(gold ? 0xffb020 : 0xfff0de), 0.05);
@@ -249,7 +248,7 @@ export class View {
     const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
     this.gates.frame(dt, cast ? undefined : w);
     this.clock.tick(left * 60, time);
-    this.staffFrame(dt, w, session?.poses);
+    this.staffFrame(dt, w, session?.poses, session?.me);
     this.crown.wear(w && !cast ? this.richest(w) : undefined);
     const seat = w?.players[session!.me]?.at ?? -1;
     this.regulars.frame(dt, cast ? undefined : w, this.camera.position, (at, pose) =>
@@ -282,6 +281,10 @@ export class View {
         if (!display.parent) this.camera.add(display);
       }
     }
+    // Specular highlights should glow on brass, never on a card or a face at arm’s length.
+    const felt = !cast && seat >= 0 && ['blackjack', 'poker', 'roulette', 'craps'].includes(PLACES[seat].kind);
+    scene.mood.glow = felt ? 1.15 : casino.glow;
+    scene.mood.bloom = felt ? 0.48 : casino.bloom;
     drawing.draw(scene, camera, performance.now() / 1000, { every: this.weak ? 6 : 1 });
   }
 
@@ -301,7 +304,7 @@ export class View {
     return true;
   }
 
-  private staffFrame(dt: number, w?: World, poses?: Body[]): void {
+  private staffFrame(dt: number, w?: World, poses?: Body[], viewer?: number): void {
     for (const s of this.staff) {
       if (s.human.s === BOSS && this.stroll(dt, s, w)) continue;
       // They look at whoever is closest.
@@ -312,6 +315,7 @@ export class View {
         near = far;
         guest = p;
       });
+      if (viewer !== undefined && w?.players[viewer]?.at === s.place && PLACES[s.place].kind === 'blackjack') guest = poses?.[viewer];
       s.human.gazes = !!guest;
       if (guest) s.human.gaze.set(guest.x, guest.y + 1.5, guest.z);
       // The shark enjoys a visit.
