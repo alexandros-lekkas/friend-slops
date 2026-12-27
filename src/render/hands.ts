@@ -2,7 +2,7 @@
  * list of beats) on the event and call update(camera, dt). No idle pose, timers or match state. */
 import * as THREE from 'three';
 import type { Body } from './bodies';
-import { filesOf, wristOf } from './cast';
+import { wristOf, filesOf } from './cast';
 import { inFront } from './foreground';
 import { fingers, POSES, sleeve, type HandPose } from './palms';
 
@@ -129,13 +129,14 @@ export class ActionHands extends THREE.Group {
     const { palm, arm } = this, dir = side ? 1 : -1;
     const e = eye.projectionMatrix.elements;
     const fit = Math.min(1, eye.aspect * 1.34);
+    // Fit the cuff to the hand without shortening the sleeve or moving the elbow on screen.
     const scale = worldScale ?? fit / (0.73 * e[5]);
-    // The longest stroke must clear the near plane even at the broadest wrist.
-    const k = this.width * scale / 0.043;
-    const depth = Math.max(z, eye.near + 0.24 * Math.max(scale, k));
+    const across = scale * Math.min(1, 0.039 / this.width);
+    const depth = Math.max(z, eye.near + 0.24 * scale);
     this.visible = true;
     palm.position.set((x * dir + e[8]) * depth / e[0], (y * fit + fit - 1 + e[9]) * depth / e[5], -depth);
     palm.quaternion.setFromEuler(turn.set(-pitch * rad, twist * dir * rad, roll * dir * rad, 'ZXY'));
+    const k = this.width * across / 0.043;
     palm.scale.set(dir * k, k, k);
     const weights = palm.morphTargetInfluences!;
     weights.fill(0);
@@ -144,7 +145,7 @@ export class ActionHands extends THREE.Group {
     arm.geometry = this.parts.sleeves[side];
     arm.visible = !!arm.geometry.index?.count;
     arm.position.copy(palm.position);
-    arm.scale.setScalar(scale);
+    arm.scale.set(across, scale, across);
     // Drop the elbow past the bottom edge. The sleeve has a fixed length, whatever the reach.
     axis.set(-dir * (0.31 + roll * 0.003), 1, -Math.min(0.63, 0.26 + pitch * 0.005)).normalize();
     arm.quaternion.setFromUnitVectors(up, axis);

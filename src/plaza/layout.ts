@@ -131,3 +131,31 @@ export function readPlace(bytes: Uint8Array): (Walker & { room: number }) | unde
   const [vx, vz] = [m.getInt8(8) / 12, m.getInt8(9) / 12];
   return { x, z, y: Math.min(1.5, m.getUint8(5) / 100), vy: 0, yaw: m.getInt16(6) / 10000, vx, vz, speed: Math.min(RUN, Math.hypot(vx, vz)), grounded: m.getUint8(10) === 1, room };
 }
+
+type Point = { x: number; z: number };
+type Point3 = Point & { y: number };
+
+/** A ray from the camera, in plaza coordinates. The stone face above the floor counts as its door. */
+export function destination(from: Point3, ray: Point3): Point | undefined {
+  const floor = ray.y < 0 ? -from.y / ray.y : Infinity;
+  for (const gate of GATES) {
+    const [nx, nz] = along(gate.turn, 1);
+    const forward = nx * ray.x + nz * ray.z;
+    if (forward <= 0) continue;
+    const t = (RADIUS - nx * from.x - nz * from.z) / forward;
+    if (t <= 0 || t > floor || from.y + t * ray.y > 8) continue;
+    const side = nz * (from.x + t * ray.x) - nx * (from.z + t * ray.z);
+    if (Math.abs(side) <= 3.6) return { x: nx * (RADIUS - 1.5), z: nz * (RADIUS - 1.5) };
+  }
+  if (!Number.isFinite(floor)) return;
+  const x = from.x + ray.x * floor, z = from.z + ray.z * floor;
+  if (Math.hypot(x, z) <= RADIUS - BODY) return { x, z };
+}
+
+/** Slow down over the last metre so the ordinary walking physics can stop on the spot. */
+export function towards(from: Point, to: Point): Push | undefined {
+  const x = to.x - from.x, z = to.z - from.z, distance = Math.hypot(x, z);
+  if (distance < 0.1) return;
+  const scale = 1 / Math.max(1, distance);
+  return { x: x * scale, z: z * scale, run: distance > 1, jump: false };
+}

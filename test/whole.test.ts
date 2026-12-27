@@ -1,6 +1,7 @@
 /** The whole screen on phones: which browser can do what, when the sign hangs, and what an iPhone's app brings along. */
 import { describe, expect, it } from 'vitest';
 import { pack, unpack } from '../src/carry';
+import { PERSON, savedPerson } from '../src/safe';
 import { codeIn } from '../src/phone';
 import { offers, versionOf, wayOf, type Moment } from '../src/whole';
 
@@ -66,6 +67,21 @@ describe('what the app on the home screen brings along', () => {
     const [old, app] = [store({ name: 'Ζωή; =%', look: '5', settings: '{"music":0.2}', voice: 'on', told: '[]' }), store()];
     expect(unpack(`a=1; carried=${pack(old)}; b=2`, app)).toBe(true);
     expect(Object.fromEntries(app.kept)).toEqual({ name: 'Ζωή; =%', look: '5', settings: '{"music":0.2}', voice: 'on' });
+  });
+  it('carries the translated person once, even alongside the old look', () => {
+    const browser = store({ name: 'Player', look: '5' });
+    expect(savedPerson(browser, true)).toBe(7);
+    const check = (choice: number) => {
+      const app = store();
+      expect(unpack(`carried=${pack(browser)}`, app)).toBe(true);
+      expect(app.getItem('look')).toBe('5');
+      expect(app.getItem(PERSON)).toBe(String(choice));
+      expect(savedPerson(app, true)).toBe(choice);
+      expect(savedPerson(store(Object.fromEntries(app.kept)), true)).toBe(choice);
+    };
+    check(7);
+    browser.setItem(PERSON, '5');
+    check(5);
   });
   it('fits into a cookie, the name first', () => {
     const note = pack(store({ name: 'Maria', look: '2', signs: 'x'.repeat(9000) }));

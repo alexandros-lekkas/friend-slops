@@ -1,8 +1,8 @@
 /** Two versions of the game in one room, as right after a release. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APP, type LinkEvents } from '../src/net/link';
+import { appFor, APP, type LinkEvents } from '../src/net/link';
 import { Lobby, type LobbyEvents } from '../src/net/lobby';
-import { busy, goTo, lost, otherPage, roomPage } from '../src/net/newpage';
+import { hostPage, checkRelease, busy, goTo, lost, otherPage, roomPage } from '../src/net/newpage';
 import { FakeNet } from './fakenet';
 import { sameLuck } from './play';
 
@@ -28,6 +28,8 @@ describe('a friend with another version', () => {
   };
 
   it('can be met at all: a new number here would leave every open page alone in a room of its own, without a word', () => {
+    expect(appFor('hungry-totem.aflekkas.com')).toBe('hungry-totem.aflekkas.com/15');
+    for (const host of ['friend-slops.aflekkas.com', 'localhost', 'hungry-totem.aflekkas.com.test']) expect(appFor(host)).toBe('friend-slop-collection/1');
     expect(APP).toBe('friend-slop-collection/1');
   });
   it('stays in the room, and is in as soon as the host has the new page', () => {
@@ -120,6 +122,30 @@ describe('the new page', () => {
     vi.stubGlobal('fetch', async (what: string) => (what === '/' ? { text: async () => page } : { ok: there }));
   });
   afterEach(() => void vi.unstubAllGlobals());
+  it('checks once when idle and rechecks the screen before reloading', async () => {
+    const check = checkRelease();
+    let looking = true;
+    const pending = check(() => looking);
+    looking = false;
+    await pending;
+    await check(() => true);
+    expect(reloads).toBe(0);
+    await checkRelease()(() => true);
+    expect(reloads).toBe(1);
+  });
+  it('resumes the saved host build once before opening a room', async () => {
+    const build = 'index-before.js', pack = JSON.stringify({ code: CODE, build, match: {} });
+    const cache = { put: vi.fn(), match: async (path: string) => path === '/' ? new Response(`<script src="/assets/${build}"></script>`) : path === '/assets/' + build };
+    vi.stubGlobal('caches', { keys: async () => ['hungry-totem-1'], open: async () => cache });
+    vi.stubGlobal('navigator', { serviceWorker: { controller: {} } });
+    vi.stubGlobal('location', { href: 'https://example.test/' });
+    expect(await hostPage('OTHER', pack)).toEqual({});
+    expect(await hostPage(CODE, pack)).toEqual({ url: expect.stringMatching(/resume=.*#ABCDE$/) });
+    expect(await hostPage(CODE, pack)).toEqual({});
+    const mine = JSON.stringify({ code: CODE, build: 'dev' });
+    expect(await hostPage(CODE, mine)).toEqual({ resume: mine });
+    expect(await hostPage(CODE, 'oops')).toEqual({});
+  });
   it('is found, and only when it is another one', async () => {
     expect(await otherPage('index-Aa1.js')).toBe('index-Bb_2-x.js');
     expect(await otherPage('index-Bb_2-x.js')).toBeUndefined();
