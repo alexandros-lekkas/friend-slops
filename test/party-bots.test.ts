@@ -73,11 +73,15 @@ const tag = walking({
 });
 
 const hill = walking({
-  create: () => ({ score: Array<number>(8).fill(0) }),
-  spawn: (p) => { p.x = p.id - 3.5; p.z = p.id % 2 ? 6 : -6; },
+  create: () => ({ score: [0, 0], contested: 0 }),
+  spawn: (p) => { p.x = (Math.floor(p.id / 2) - 1.5) * 1.5; p.z = p.id % 2 ? 6 : -3; },
   bots: 8,
   bot: (p, { clock }) => imperfect(goTo(p, { x: 0, z: 0 }, 1), clock, personality(p.id, 'medium')),
-  step({ players, state }) { for (const p of players) if (distance(p, { x: 0, z: 0 }) < 2) state.score[p.id] += TICK; },
+  step({ players, state }) {
+    const teams = new Set(players.filter((p) => distance(p, { x: 0, z: 0 }) < 2).map((p) => p.id % 2));
+    if (teams.size === 1) state.score[[...teams][0]] += TICK;
+    if (teams.size === 2) state.contested++;
+  },
   over: ({ clock }) => clock >= 12,
 });
 
@@ -99,8 +103,15 @@ it('plays tag with eight bots and resumes exactly from a saved world', () => {
   expect(first.world.players.every((p) => Math.abs(p.x) < 8.5 && Math.abs(p.z) < 8.5)).toBe(true);
 });
 
-it('plays king of the hill: all eight reach and score on the hill', () => {
+it('plays king of the hill: one team scores until the other contests it', () => {
   const game = allBots(hill);
-  for (let i = 0; i < 720; i++) game.step();
-  expect(game.world.state.score.every((score) => score > 3)).toBe(true);
+  for (let i = 0; i < 720; i++) {
+    const before = [...game.world.state.score], contested = game.world.state.contested;
+    game.step();
+    if (game.world.state.contested > contested) expect(game.world.state.score).toEqual(before);
+    expect(game.world.state.score.filter((score, team) => score > before[team]).length).toBeLessThanOrEqual(1);
+  }
+  expect(game.world.state.score[0]).toBeGreaterThan(0);
+  expect(game.world.state.contested).toBeGreaterThan(60);
+  expect(game.world.players.every((p) => distance(p, { x: 0, z: 0 }) < 2)).toBe(true);
 });
