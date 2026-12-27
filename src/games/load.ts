@@ -31,6 +31,7 @@ export function gatePlace(index: number): Pick<Gate, 'turn' | 'clearing'> {
 const GAMES = [
   { game: 'hungry-totem', name: 'Totem', life: 'embers', color: '#e0762a', code: () => import('./hungry-totem') },
   { game: 'broke-by-midnight', name: 'Casino', life: 'cards', color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
+  { game: 'athens-racing', name: 'Racing', color: '#1f6fb0', model: () => import('./athens-racing/gate'), load: () => import('./athens-racing/entrance') },
   // Append yours here. Room numbers follow this order, so never reorder.
 ] as const satisfies readonly Omit<Gate, 'turn' | 'clearing'>[];
 

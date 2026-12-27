@@ -64,7 +64,7 @@ async function check() {
     'permissions-policy': /camera=\(\)/, 'strict-transport-security': /max-age=\d+/,
   })) assert.match(home.headers.get(header) ?? '', rule, header);
   const policy = home.headers.get('content-security-policy') ?? '';
-  for (const part of ["default-src 'none'", "frame-ancestors 'none'", "connect-src 'self' data: wss://", "worker-src 'self' blob:"]) assert(policy.includes(part), 'Missing CSP ' + part);
+  for (const part of ["default-src 'none'", "frame-ancestors 'none'", "connect-src 'self' data: blob: wss://", "worker-src 'self' blob:"]) assert(policy.includes(part), 'Missing CSP ' + part);
   for (const [, script] of page.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
     assert(policy.includes("'sha256-" + hash().update(script).digest('base64') + "'"), 'Inline script blocked by CSP');
   }
@@ -97,13 +97,11 @@ async function check() {
       got.set(batch[j], body);
       bytes += body.length;
       if (batch[j] === '/manifest.webmanifest') manifest = JSON.parse(body);
-      if (batch[j] === entry) {
-        const original = values.old || new URL(site).hostname === 'hungry-totem.aflekkas.com';
-        const app = original ? 'hungry-totem.aflekkas.com/15' : 'friend-slop-collection/1';
-        assert(body.includes(app), 'Missing discovery ID for this origin');
-      }
     }
   }
+  // In the page's own script or in one it shares with the straight door of a game.
+  const app = values.old || new URL(site).hostname === 'hungry-totem.aflekkas.com' ? 'hungry-totem.aflekkas.com/15' : 'friend-slop-collection/1';
+  assert(first.some((path) => /\.js$/.test(path) && got.get(path)?.includes(app)), 'Missing discovery ID for this origin');
   if (packs) for (const [id, pack] of Object.entries({ page: { version, files: first }, ...packs })) {
     const digest = hash();
     for (const path of pack.files) digest.update(path === '/' ? 'index.html' : path.slice(1)).update('\0').update(got.get(path));

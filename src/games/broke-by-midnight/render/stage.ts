@@ -1,3 +1,4 @@
+import { reducedMotion } from '../../../settings';
 /** The place behind the menus: a felt table by the entrance, the crew at its rail, the casino behind them. Buttons lie on the felt (ui/menu.css). */
 import * as THREE from 'three';
 import type { Wardrobe } from '../../../render/bodies';
@@ -24,7 +25,7 @@ export interface Cast {
 const HIGH = 0.92, FAR = 2.75, EYE = 1.5, REACH = 0.45, BODY = FAR + REACH;
 /** The steps of the podium by rank: to the side, how high, and how far away they all are. */
 const STEPS: [x: number, y: number][] = [[0, 1.42], [-0.98, 1.24], [0.98, 1.12]], AWAY = 3.8;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
 
 interface One { human: Human; look: number; angle: number; back: number; high: number; top?: number }
 interface Spot { angle: number; back: number; high: number }
@@ -135,11 +136,11 @@ export class Stage {
     const peak = Math.max(...spots.map((s, i) => { const one = this.crew.get(crew[i].id); return (s.high + (one ? this.top(one) : 1.8) + (crew[i].crown ? 0.14 : 0) - eye) / (BODY + s.back); }));
     const words = podium ? 0.085 : choosing ? (tall ? 0.31 : innerHeight < 520 ? 0.17 : 0.3) : tall ? 0.2 : 0.15;
     const lens = Math.max(tall ? 0.545 : choosing ? 0.3 : 0.465, Math.tan(widest + (tall ? 0.13 : 0.15)) / aspect, (peak + (eye - HIGH) / FAR) / 2 / (rail - words));
-    const quick = fresh || calm.matches ? 1 : 1 - Math.exp(-5 * dt);
+    const quick = fresh || reducedMotion() ? 1 : 1 - Math.exp(-5 * dt);
     this.lens += (lens - this.lens) * quick;
     this.eye += (eye - this.eye) * quick;
     this.rail += (rail - this.rail) * quick;
-    this.side += ((calm.matches ? 0 : mouse.x) * 0.09 - this.side) * (1 - Math.exp(-3 * dt));
+    this.side += ((reducedMotion() ? 0 : mouse.x) * 0.09 - this.side) * (1 - Math.exp(-3 * dt));
     camera.position.copy(this.root.localToWorld(new THREE.Vector3(this.side, this.eye, 0)));
     camera.rotation.set(0, this.root.rotation.y, 0);
     camera.fov = (2 * Math.atan(this.lens) * 180) / Math.PI;
@@ -159,8 +160,8 @@ export class Stage {
       let one = this.crew.get(a.id);
       if (one && one.look !== a.look) { this.forget(a.id); one = undefined; }
       // Friends come in from the side.
-      one ??= this.add(a, fresh || calm.matches ? angle : angle < 0 ? angle - 0.45 : angle + 0.45, back, high);
-      const { human } = one, turn = angle - one.angle, pace = calm.matches ? 99 : 1.5;
+      one ??= this.add(a, fresh || reducedMotion() ? angle : angle < 0 ? angle - 0.45 : angle + 0.45, back, high);
+      const { human } = one, turn = angle - one.angle, pace = reducedMotion() ? 99 : 1.5;
       one.angle += Math.sign(turn) * Math.min(Math.abs(turn), pace * dt);
       one.back += (back - one.back) * quick;
       one.high += (high - one.high) * quick;

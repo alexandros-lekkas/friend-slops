@@ -1,4 +1,4 @@
-// What the addresses from before Friend Slops answer (moved.jsonc): everybody goes to the plaza. A room's code stands after the #,
+// What the addresses from before Friend Slops answer (moved.jsonc): everybody goes to the plaza, from athensracing.com straight into the race. A room's code stands after the #,
 // which browsers carry over themselves. The redirect is a temporary one, so no browser remembers it if an address is needed again.
 import { DurableObject } from 'cloudflare:workers';
 const HOME = 'https://friend-slops.aflekkas.com/';
@@ -16,7 +16,7 @@ export default {
     // Hungry Totem only: the page that hands a player's name and album to Friend Slops, and the files of tabs that are still open.
     if (env.ASSETS && /^\/(assets|carry)\//.test(pathname)) return env.ASSETS.fetch(req);
     if (pathname !== '/' && !(req.headers.get('accept') ?? '').includes('text/html')) return new Response(null, { status: 404 });
-    return new Response(null, { status: 302, headers: { location: HOME + search, 'cache-control': 'no-store' } });
+    return new Response(null, { status: 302, headers: { location: HOME + (env.DOOR ?? '') + search, 'cache-control': 'no-store' } });
   },
   // The clocks that watched the relays have nothing left to watch.
   scheduled() {},
@@ -24,3 +24,4 @@ export default {
 // Their stores stay as they are: a Worker that no longer names its class could not be published, and going back needs them.
 export class Logs extends DurableObject {}
 export class Budget extends DurableObject {}
+export class RoomDirectory extends DurableObject {}

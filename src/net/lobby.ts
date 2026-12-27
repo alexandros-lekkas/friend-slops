@@ -14,7 +14,6 @@ import type { Grudge } from '../sim/weight';
 import { Rounds, isKillerLook } from '../sim/rounds';
 import type { KillerLook } from '../sim/game';
 import { BUILD } from './newpage';
-import { wokeUp } from './stale';
 import { connect, type Connect, type Link } from './link';
 import { GuestSession, HostSession, guessGame, loadGame, matchCode, type Session } from '../games/match';
 import { fits, isHonest, isIsland, type Info } from './wire';
@@ -155,6 +154,9 @@ export interface LobbyEvents {
   /** Ordered game messages. Only between the current host and admitted members. */
   gatePlaying?(): boolean;
   gate?(peer: string, data: unknown): void;
+  nextGame?(peer: string, data: unknown): void;
+  /** Small and often, from any of them, as `place`. '' is the host. */
+  gateCast?(peer: string, bytes: Uint8Array): void;
   /** What is played behind the gate, for the next host. `whole`: with every secret. */
   gateSave?(whole: boolean): unknown;
   /** Whether that friend has a place in it. '' is me. */
@@ -195,6 +197,8 @@ const ROOM_TIME = 180000;
 const STAY_TIME = 600000;
 /** Whoever was given the room when the host left takes it within this time, or the next one does. */
 const TAKE_TIME = 5000;
+/** And whoever leaves stays on the line for so long at most until then. On a bad one a whole match takes seconds. */
+const GIVE_TIME = 5000;
 /** With the host gone this long, a guest goes on without them, alone. */
 const ALONE_AFTER = 15000;
 /** How long a new line to the host may take before I go on without them. */
@@ -396,10 +400,12 @@ export class Lobby {
     link = this.link = this.join(this.code, this.hosting, {
       joined: (peer) => {
         if (!open()) return;
+        this.met = performance.now();
         this.near.add(peer);
         this.unstuck();
       },
       host: (peer) => {
+        if (peer === this.heir) this.taken?.();
         if (!open()) return;
         this.hosts.add(peer);
         if (this.hosting) return this.meet(peer);
@@ -444,7 +450,14 @@ export class Lobby {
       told: (peer, message) => {
         // Not even a late word from somebody who has left: they would sit here for ever.
         if (!open() || !this.near.has(peer) || !message || typeof message !== 'object') return;
-        if ((message as { t?: string }).t === 'gate') {
+        const kind = (message as { t?: string }).t;
+        if (kind === 'next-game') {
+          if (this.hosting ? this.guests.has(peer) && this.limit(peer).told.ok() : peer === this.hostPeer && peer === this.proved) {
+            this.on.nextGame?.(peer, (message as { data?: unknown }).data);
+          }
+          return;
+        }
+        if (kind === 'gate') {
           if (this.hosting ? this.guests.has(peer) && this.limit(peer).tossed.ok() : peer === this.hostPeer && peer === this.proved) {
             this.heard = true;
             this.on.gate?.(peer, (message as { data?: unknown }).data);
@@ -465,6 +478,11 @@ export class Lobby {
         // Where a friend stands between two games. It goes straight from each to all, whoever hosts.
         if (isPlace(message)) {
           if (this.near.has(peer) && this.limit(peer).tossed.ok()) this.on.place?.(peer, message);
+          return;
+        }
+        // The same for a game behind a gate in which everybody moves themselves.
+        if (this.on.gateCast && this.who.some((p) => p.peer === peer) && this.on.gatePlaying?.()) {
+          if (this.limit(peer).tossed.ok()) this.on.gateCast(peer === this.hostPeer ? '' : peer, message);
           return;
         }
         if (!this.hosting) return peer === this.hostPeer ? this.snapshot(message) : undefined;
@@ -519,9 +537,10 @@ export class Lobby {
     const up = this.found ? undefined : this.link.up?.();
     if (up !== undefined && up < SEEK_AGAIN - 500) return void (this.seeker = setTimeout(() => this.seekAgain(), up ? SEEK_AGAIN - up : 1000) as unknown as number);
     // Reaching the other guests is no use while the host was missed. Once found, stay: friends talk while they wait for a host to return.
-    // Give a busy host the full search interval to answer a line already coming up.
+    // Give a busy host the full search interval to answer a line already coming up, and whoever has just come the time to prove what they are and let me in.
+    const lately = performance.now() - this.met < SEEK_AGAIN;
     const nearly = !this.hostPeer && this.waited * SEEK_AGAIN < FIND_TIME &&
-      (this.found ? !this.near.size && this.link.making?.() : this.reaching);
+      (this.found ? !!this.proved || lately || (!this.near.size && this.link.making?.()) : this.reaching);
     if (nearly) this.waited++;
     // Going on alone, I look for them for as long as it takes, whoever else is here.
     if (!nearly && (!this.near.size || !this.found || this.alone)) this.call();
@@ -560,11 +579,19 @@ export class Lobby {
     this.giveUpAfter(ms, why);
     if (this.resting || !roomSecret(this.code)) return;
     clearTimeout(this.successor);
-    this.successor = setTimeout(() => {
+    const since = performance.now();
+    const claim = () => {
       if (this.closed || this.hosting || this.hostPeer || this.proved || this.playing || this.first || this.sawEnd || !roomSecret(this.code)) return;
-      this.become(undefined, 0);
-    }, ALONE_AFTER) as unknown as number;
+      // Whoever is only just coming into reach may have the room by now, or know who has. On a bad network that takes longer.
+      const now = performance.now();
+      const nearly = this.near.size ? now - this.met < LOOK_SHORT : this.link.making?.();
+      if (nearly && now - since < 2 * ALONE_AFTER) this.successor = setTimeout(claim, 500) as unknown as number;
+      else this.become(undefined, 0);
+    };
+    this.successor = setTimeout(claim, ALONE_AFTER) as unknown as number;
   }
+  /** When somebody last came on the line. */
+  private met = 0;
 
   private giveUpAfter(ms: number, why?: string): void {
     clearTimeout(this.timer);
@@ -1047,7 +1074,6 @@ export class Lobby {
   wake(): void {
     if (this.closed) return;
     if (this.looking) return;
-    wokeUp();
     // While I was away for so long a friend may have taken over. With computer players only there is nobody who could.
     // And where I took over myself, the one before me may be back and have a match on with the others: I look first, and claim nothing.
     if (this.hosting && this.term > 0) return this.stepAside(true);
@@ -1145,6 +1171,9 @@ export class Lobby {
   /** What the host confided to me. */
   private only?: string;
 
+  /** Whom I gave the room, and what to do once they have it. */
+  private heir = '';
+  private taken?: () => void;
   private leaving = false;
   private saidBye = false;
   /** Somebody leaves on purpose. A guest only says so. When it is whoever hosts, the next one gets everything at once. This closes the lobby, unless there is nobody to take it: then false. */
@@ -1183,8 +1212,11 @@ export class Lobby {
     this.host?.end();
     this.on.keep?.(undefined);
     this.on.moved?.(false);
-    // Closing the line loses what is still on its way.
-    await new Promise((done) => setTimeout(done, 400 + 200 * Math.max(0, parts.length - 1)));
+    // Closing the line loses what is still on its way. Whoever takes the room proves it to everybody, me too, so I know that it is there.
+    const took = new Promise<void>((done) => { this.heir = heir; this.taken = done; });
+    const nap = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    // What the others were told gets no answer.
+    await Promise.all([nap(400), Promise.race([took, nap(GIVE_TIME)])]);
     this.link.close();
     return true;
   }
@@ -1475,9 +1507,25 @@ export class Lobby {
 
   /** Guests can write only to the host. Passing the empty string addresses the host. */
   gate(peer: string, data: object): void {
-    if (this.closed || this.host || this.guest) return;
-    if (this.hosting ? !this.guests.has(peer) : peer || !this.hostPeer) return;
-    this.link.tell(peer || this.hostPeer, { t: 'gate', data });
+    if (!this.host && !this.guest) this.toGame(peer, 'gate', data);
+  }
+
+  nextGame(peer: string, data: object): void {
+    this.toGame(peer, 'next-game', data);
+  }
+
+  private toGame(peer: string, t: 'gate' | 'next-game', data: object): void {
+    if (this.closed || (this.hosting ? !this.guests.has(peer) : peer || !this.hostPeer)) return;
+    this.link.tell(peer || this.hostPeer, { t, data });
+  }
+
+  /** The same to everybody at once, small and often. Some never arrive, and nobody waits for them. */
+  cast(bytes: Uint8Array): void {
+    if (this.closed) return;
+    for (const { peer } of this.who) {
+      const line = peer || this.hostPeer;
+      if (line && this.near.has(line)) this.link.toss(line, bytes);
+    }
   }
 
   /** What is special about each match of this room (deck.ts). */
@@ -2034,6 +2082,8 @@ export class Lobby {
     if (this.closed) return;
     if (this.sawEnd) this.note(this.guest!.match, this.away);
     this.hostPeer = '';
+    // How long this one said nothing is not held against the next line. It was, and a host who had just reloaded was cut off again.
+    this.silent = 0;
     this.promised = false;
     this.missed = performance.now();
     this.opening = undefined;

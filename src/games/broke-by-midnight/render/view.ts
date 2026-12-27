@@ -1,3 +1,4 @@
+import { reducedMotion } from '../../../settings';
 /** The scene, the camera and everybody in it. */
 import * as THREE from 'three';
 import { Wardrobe } from '../../../render/bodies';
@@ -56,7 +57,7 @@ const pace = () => new Promise<number>((done) => {
   const late = setTimeout(() => done(0), 3000);
   requestAnimationFrame((a) => requestAnimationFrame((b) => (clearTimeout(late), done(b - a))));
 });
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
 
 const IN_VIEW = new THREE.Frustum(), SEEN = new THREE.Matrix4(), STANDING = new THREE.Sphere();
 
@@ -148,10 +149,10 @@ export class View {
   private shown = false;
   private raising = this.raise();
   /** Everything until the first picture, a little at a time, while another place is on the screen. */
-  async prepare(cast: () => Cast, waited: () => boolean): Promise<void> {
+  async prepare(stage: () => void, waited: () => boolean, wanted = () => true): Promise<void> {
     // Where a picture takes long, as long again for this, or it would never be done.
     const brisk = () => Math.max(waited() ? HURRY : BRISK, Math.min(lastTurn, MOST));
-    const alive = () => !this.gone && !this.shown, { drawing, scene, camera } = this;
+    const alive = () => !this.gone && !this.shown && wanted(), { drawing, scene, camera } = this;
     // A machine that draws so slowly is done sooner in one go.
     if (!document.hidden && Math.min(await pace(), await pace()) > CRAWL) return;
     if (!alive()) return;
@@ -162,13 +163,13 @@ export class View {
       if (!alive()) return;
       from = performance.now();
     }
-    this.frame(0.016, undefined, new Set(), 0, 0, cast(), false);
+    stage();
     await turn();
     // Without clothes and faces their shaders would be made in the first picture.
     const late = performance.now() + 3500;
     while (alive() && !this.wardrobe.ready && performance.now() < late) await turn();
     if (!alive()) return;
-    this.frame(0.016, undefined, new Set(), 0, 0, cast(), false);
+    stage();
     await turn();
     if (!alive()) return;
     drawing.fit.prepare(scene);
@@ -301,7 +302,7 @@ export class View {
     if (cast) this.following = false;
     if (!cast || cast.last) this.stage?.hide();
     if (!cast?.last) this.finale?.hide();
-    if (w) this.readyLast(w);
+    if (seen && w) this.readyLast(w);
     if (w && session && !cast) {
       if (w.dragging) this.eviction(dt, w, session);
       else { this.filmed = undefined; this.watch(dt, w, session, yaw, pitch); }
@@ -362,7 +363,7 @@ export class View {
       if (cast?.last) this.stageLast().frame(dt, w!, cast.crew, cast.last.free, camera, cast.last.sign);
       else if (cast) (this.stage ??= new Stage(this.scene, this.weak, this.wardrobe)).frame(dt, cast, this.camera, this.mouse);
     }
-    if (!calm.matches) this.mist.time.value += dt;
+    if (!reducedMotion()) this.mist.time.value += dt;
     const time = w?.clock ?? this.mist.time.value;
     // One minute on the wall for each minute on the HUD. In the lobby it is always five to.
     const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
@@ -496,12 +497,12 @@ export class View {
       at.set(him.x, 1.25, him.z);
       half = tall ? 0.44 : 0.26;
     }
-    const quick = cut || calm.matches ? 1 : 1 - Math.exp(-7 * dt);
+    const quick = cut || reducedMotion() ? 1 : 1 - Math.exp(-7 * dt);
     cam.position.lerp(eye, quick);
     this.look.lerp(at.sub(cam.position).normalize(), quick).normalize();
     cam.lookAt(eye.copy(cam.position).add(this.look));
     // The door shuts, and the picture shakes with it.
-    const slam = mine && options.shake && !calm.matches ? Math.max(0, 1 - Math.abs(t - slams(evicted(w).length) - 0.26) / 0.16) : 0;
+    const slam = mine && options.shake && !reducedMotion() ? Math.max(0, 1 - Math.abs(t - slams(evicted(w).length) - 0.26) / 0.16) : 0;
     if (slam) cam.rotateX(Math.sin(t * 90) * 0.012 * slam);
     cam.fov = 2 * Math.atan(half) * 180 / Math.PI;
   }
@@ -551,7 +552,7 @@ export class View {
     }
     this.following = false;
     this.bob += speed * dt * 2.3;
-    this.lean += ((down ? 0.3 : 0) - this.lean) * (1 - Math.exp(-10 * dt));
+    this.lean += ((down && options.shake ? 0.3 : 0) - this.lean) * (1 - Math.exp(-10 * dt));
     const eye = down ? 0.8 : HIGH - this.seatedness * 0.08;
     const want = new THREE.Vector3(pose.x, pose.y + eye + (options.shake ? Math.cos(this.bob) ** 2 * 0.03 * Math.min(1, speed / 4) : 0), pose.z);
     const framing = place && !down ? frameTable(place, want, this.tables.byKind.get(place.kind)!.camera, this.mouse, this.glance) : undefined;

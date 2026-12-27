@@ -1,18 +1,19 @@
 /** The ordinary gate. The host owns the rules, each visitor owns its scenery and the room owns the friends. */
 import { closest } from '../render/company';
 import { el, button } from '../dom';
+import { padSign } from '../gamepad';
 import { Box3, Group, MathUtils, Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { pictureHeight } from '../glass';
 import { wearing, type Wear } from '../render/cast';
 import { Follow } from '../render/follow';
 import { day, LitScene, type Mood } from '../render/light';
 import { clearTo, fadeTo, freeCamera, hides, inWay, type Inside } from '../render/makeway';
-import { nameAt, oneName, type NameBox } from '../render/onename';
+import { apart, below, nameAt, type NameBox } from '../render/onename';
 import { shadeUnder } from '../render/shade';
 import { Shore } from '../render/shore';
 import { Actor, Place } from '../render/stage';
 import { PRONE, SEEN, WIND } from '../render/surface';
-import { keyOf, type Deed } from '../settings';
+import { keyOf, swaying, type Deed } from '../settings';
 import { walker } from '../sim/stride';
 import { icon } from '../ui';
 import { Round, type Library, type Visit } from './gate';
@@ -20,6 +21,8 @@ import type { Open } from './load';
 import type { Session } from './party/session';
 import { idleInput, type Body, type Rules } from './party/types';
 import type { Runner } from './party/walking';
+import { Buttons, type GameButton } from './buttons';
+import { Juice } from './juice';
 import './game.css';
 
 type World = { players: Runner[]; clock: number };
@@ -56,20 +59,21 @@ export interface Game<W extends World, A, E> {
   visible?(w: W, id: number, viewer: number): boolean;
   /** Build once per visit. Attach listeners with signal. The drawing owns everything in the scene.
    *  What it returns runs in every picture, in the lobby too, with a world that has not begun. */
-  scene(scene: LitScene, signal: AbortSignal): void | ((w: W, dt: number, seconds: number, me: number, people: Anchors[]) => void);
+  scene(scene: LitScene, signal: AbortSignal, juice: Juice): void | ((w: W, dt: number, seconds: number, me: number, people: Anchors[]) => void);
   /** Sand and sea: how high the ground is. People walk at 0, and the sea lies 0.6 lower. */
   shore?(x: number, z: number): number;
   /** A fixed view with screen-relative controls. Returns true when it set the camera. */
   view?(camera: PerspectiveCamera, w: W, dt: number, stage: boolean): boolean;
-  /** The floor rises and falls, as on stairs: people always stand on it and nobody jumps. */
-  floor?: boolean;
+  /** True: the floor rises and falls, as on stairs, people always stand on it and nobody jumps. With `floor` in the rules they
+   *  can jump, and nothing is needed here. A function answers for rules that move people in their own way: does this seat touch the ground? */
+  floor?: boolean | ((w: W, seat: number) => boolean);
   /** Where a person is drawn, just before drawing: change `runner`, for a load carried by two. */
   pose?(id: number, count: number, runner: { x: number; y: number; z: number; yaw: number }): void;
   /** The match has ended or been left: put away what only it needed. */
   stopped?(): void;
   /** Walls the camera must stay out of: whether one is nearer than pad to this spot. Loose things and people fade by themselves. */
   inside?: Inside;
-  event?(e: E, me: number, sound: Library['sound']): void;
+  event?(e: E, me: number, sound: Library['sound'], juice: Juice): void;
   prompt?(w: W, me: number): string;
   firstPerson?: boolean;
   props?(scene: LitScene, camera: PerspectiveCamera, signal: AbortSignal): Props<W>;
@@ -77,13 +81,16 @@ export interface Game<W extends World, A, E> {
   follow?(w: W, seat: number): Pick<Body, 'x' | 'y' | 'z'> | undefined;
   /** Keep the mouse available for aiming gestures in an overview game. */
   freeCursor?: boolean;
-  buttons?: { label: string; key: string; action: A }[];
+  /** Label and icon may be functions `(w, me)`, `ready` dims. See buttons.ts. */
+  buttons?: GameButton<W, A>[];
 }
 
 export function game<W extends World, A, E>(spec: Game<W, A, E>): Open {
   return (app) => new Play(app, spec);
 }
 
+/** Half as high as a name with its rim. */
+const HALF = 15.5;
 /** Loose things in the scene, not the ground or the walls around everybody. */
 const LOOSE = 12;
 const [SIZE, CHEST, AT] = [new Vector3(), new Vector3(), new Vector3()];
@@ -93,6 +100,8 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private visit = new AbortController();
   private scene: LitScene;
   private draw: ReturnType<Game<W, A, E>['scene']>;
+  private juice: Juice;
+  private feet: { grounded: boolean; distance: number; side: number; squash: number; size: number }[] = [];
   private place = new Place(0, 0, 0);
   private camera = new PerspectiveCamera(55, 1, 0.1, 200);
   private props?: Props<W>;
@@ -105,33 +114,44 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   /** Who stands in the lobby, in a world of their own that never starts. */
   private idle?: { key: string; world: W };
   private labels: HTMLElement[] = [];
-  private gone = new Set<number>();
+  private rows = new Map<number, number>();
+  private buttons?: Buttons<W, A>;
+  /** The line at the top, in halves, for the names to keep clear of. */
+  private top?: { for: string; box: Omit<NameBox, 'id' | 'far'> };
   private root = el('section');
   private menu = el('div');
   private mic = button('Microphone', 'mic', this.app.mic);
   private prompt = el('strong');
   private hint = el('aside');
+  private count = el('div');
+  private counted = false;
+  private ending = 0;
+  private ended = false;
+  private visualTime?: number;
   private taught = false;
   private winner?: number;
   private thumbs = document.getElementById('thumbs');
   private page = '';
   private paused = false;
+  get walks(): boolean { return !this.paused; }
   private locked = false;
   private walked = 0;
   private grounded = true;
   visible = false;
 
   constructor(app: Library, private spec: Game<W, A, E>) {
-    super(app, spec.rules, spec.players);
+    super(app, spec.rules, spec.players, true);
     const { signal } = this.visit;
     this.scene = new LitScene(spec.mood ?? day, signal);
+    this.juice = new Juice(this.scene);
     const bare = new Set(this.scene.children);
-    this.draw = spec.scene(this.scene, signal);
+    this.draw = spec.scene(this.scene, signal, this.juice);
     this.things = this.scene.children.filter((o) => !bare.has(o) && loose(o));
     this.props = spec.props?.(this.scene, this.camera, signal);
     if (spec.shore) this.scene.add(this.shore = new Shore(spec.shore, this.scene));
     if (spec.inside) this.reach = clearTo(spec.inside);
     this.root.className = 'gate-play';
+    if (app.controls.touch) this.root.dataset.touch = '';
     const { letters, plate, font } = spec.style ?? {};
     for (const [name, value] of Object.entries({ gold: spec.color, letters, plate, font })) if (value) this.root.style.setProperty('--' + name, value);
     if (letters) this.root.dataset.style = '';
@@ -141,15 +161,23 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.mic.innerHTML = icon('mic');
     this.mic.ariaLabel = 'Microphone';
     this.hint.hidden = true;
-    this.root.append(this.menu, this.prompt, this.mic, this.hint);
+    this.count.className = 'count';
+    this.count.hidden = true;
+    this.root.append(this.menu, this.prompt, this.mic, this.hint, this.count);
     if (this.thumbs) {
       this.root.append(this.thumbs);
-      if (spec.floor) this.root.dataset.floor = '';
+      // Its own picture is on a sheet that only the island loads.
+      const jump = this.thumbs.querySelector('.jump > span');
+      if (jump) {
+        const was = jump.innerHTML;
+        jump.innerHTML = icon('jump');
+        signal.addEventListener('abort', () => { jump.innerHTML = was; }, { once: true });
+      }
+      if (spec.floor === true) this.root.dataset.floor = '';
     }
-    for (const [i, { label, action }] of (spec.buttons ?? []).entries()) {
-      const b = button(label, 'move', () => this.act(action));
-      b.style.setProperty('--n', String(i));
-      this.root.append(b);
+    if (spec.buttons) {
+      this.buttons = new Buttons(spec.buttons, app.id, app.controls, spec.floor !== true, (action) => this.act(action));
+      this.root.append(...this.buttons.all.map(({ b }) => b));
     }
     addEventListener('keydown', (e) => {
       if (e.repeat || app.tuning() || !this.visible) return;
@@ -183,16 +211,21 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     controls.yaw = next.world.players[next.me].yaw;
     controls.pitch = 0.08;
     this.winner = undefined;
+    this.counted = this.ended = false;
+    this.ending = 0;
+    this.visualTime = undefined;
     if (!controls.touch && !this.taught) {
       const pad = document.body.dataset.pad !== undefined;
       const key = (k: Deed) => keyOf(k).replace(/^Key/, '');
       const move = pad ? 'Left stick' : [key('KeyW'), key('KeyA'), key('KeyS'), key('KeyD')].join('');
+      const sign = (button: number) => { const it = el('kbd', '', padSign(button)); it.dataset.padSign = String(button); return it; };
       this.hint.replaceChildren(el('kbd', '', move), ' Move ');
-      if (!this.spec.floor) this.hint.append(el('kbd', '', pad ? 'A' : key('Space')), ' Jump ');
-      this.hint.append(el('kbd', '', pad ? 'Start' : 'Esc'), ' Pause');
+      if (this.spec.floor !== true) this.hint.append(pad ? sign(0) : el('kbd', '', key('Space')), ' Jump ');
+      this.hint.append(pad ? sign(9) : el('kbd', '', 'Esc'), ' Pause');
     }
     this.grounded = true;
     this.walked = 0;
+    this.feet = [];
     this.follow = new Follow();
     this.resume();
   }
@@ -217,9 +250,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     // Bots wait too. Only friends would notice.
     if (this.paused && this.app.room()?.who.length === 1) return;
     const controls = this.paused || this.app.tuning() ? undefined : this.app.controls;
-    if (controls && this.spec.buttons) {
-      for (const b of this.spec.buttons) if (controls.tapped(b.key)) this.act(b.action);
-    }
+    if (controls) for (const action of this.buttons?.tapped() ?? []) this.act(action);
     if (controls && this.spec.view) controls.yaw = Math.PI;
     const input = controls?.read();
     if (input?.jump || s.world.clock >= 5) this.taught = true;
@@ -228,10 +259,19 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     if (document.hidden) s.take();
   }
 
+  /** On the ground, not in the air. */
+  private stands(s: Session<W, A, E>, id: number, p: Body): boolean {
+    const { floor, rules } = this.spec;
+    if (typeof floor === 'function') return floor(s.world, id);
+    if (floor || !rules.floor) return floor || p.y <= 0.001;
+    // The others are drawn a little late, and the ground may have moved since.
+    return id === s.me ? p.y <= rules.floor(s.world, p.x, p.z, id) + 0.1 : s.world.players[id].grounded;
+  }
+
   private screen(room: NonNullable<ReturnType<Library['room']>>, state: string): void {
     const { app, spec, menu, current } = this;
     const n = room.who.length;
-    const key = JSON.stringify([state, room.hosting, n, room.who[0]?.name]);
+    const key = JSON.stringify([state, room.hosting, n, room.who[0]?.name, app.nextGame?.holding()]);
     if (this.page === key) return;
     this.page = key;
     this.root.dataset.screen = state;
@@ -269,9 +309,10 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     if (state !== 'pause' && (!result || room.hosting)) {
       choices.unshift({ label: 'Plaza', back: true, press: result ? () => this.end() : app.outside });
     }
-    for (const { label, main, press, back, leave } of choices) {
+    for (const { label, main, press, back, leave, disabled } of choices) {
       const item = press ? button(label, main ? 'main' : leave ? 'leave' : '', press) : el('b', '', label);
       if (back) item.dataset.back = '';
+      if (item instanceof HTMLButtonElement) item.disabled = !!disabled;
       actions.append(item);
     }
     if (document.body.dataset.pad !== undefined) actions.querySelector<HTMLElement>('.main')?.focus({ preventScroll: true });
@@ -286,6 +327,16 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       this.idle = { key, world };
     }
     return this.idle!.world;
+  }
+
+  private front(prompt: string): Omit<NameBox, 'id' | 'far'>[] {
+    if (!prompt) return [];
+    const key = [prompt, innerWidth, innerHeight].join('|');
+    if (this.top?.for !== key) {
+      const { x, y, width, height } = this.prompt.getBoundingClientRect();
+      this.top = { for: key, box: { x: x + width / 2, y: y + height / 2, w: width / 2 + 4, h: height / 2 + 4 } };
+    }
+    return [this.top.box];
   }
 
   /** Between the camera and you, or right before the camera. */
@@ -309,24 +360,47 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     if (!room) return;
     this.visible = true;
     const waiting = this.match?.waitingForFriends;
+    const justEnded = !!s?.finished && !this.ended;
+    if (justEnded && s) {
+      this.ended = true;
+      this.ending = swaying() ? 0.65 : 0;
+      const win = spec.winner(s.world);
+      if (typeof win === 'number') {
+        this.winner = win;
+        const p = s.world.players[win];
+        if (p) this.juice.burst('confetti', p.x, p.y + 1, p.z);
+      }
+    }
+    const ending = this.ending > 0;
+    this.ending = Math.max(0, this.ending - dt);
+    const visualDt = ending ? dt * 0.22 : dt;
+    this.visualTime = (this.visualTime ?? seconds - visualDt) + visualDt;
+    const visualTime = this.visualTime;
     if (s && !s.finished && !this.paused) {
       if (app.controls.active) this.locked = true;
       else if (this.locked) this.pause();
     }
-    const state = !this.match ? 'lobby' : s?.finished ? 'results' : this.paused ? 'pause' : waiting ? 'wait' : 'play';
+    const state = !this.match ? 'lobby' : s?.finished && !ending ? 'results' : this.paused && !ending ? 'pause' : waiting ? 'wait' : 'play';
+    // Everybody lines up for the results, so the winner gets theirs there as well.
+    if (state === 'results' && this.root.dataset.screen !== 'results' && this.winner !== undefined && s) this.juice.burst('confetti', (this.winner - (s.world.players.length - 1) / 2) * 1.35, 1.9, 0);
     this.screen(room, state);
+    if (s?.countdown) this.counted = true;
+    const count = state === 'play' && s && !s.finished && this.counted ? (s.countdown ? String(Math.ceil(s.countdown / 60)) : s.world.clock < 0.6 ? 'Go!' : '') : '';
+    this.count.hidden = !count;
+    if (this.count.textContent !== count) this.count.textContent = count;
     this.hint.hidden = state !== 'play' || app.controls.touch || this.taught;
     if (this.mic.ariaPressed !== String(app.speaking())) this.mic.ariaPressed = String(app.speaking());
     const talking = app.talking(), stage = !s || state === 'wait' || state === 'results';
     const people = s?.world.players ?? room.who;
     const labels: NameBox[] = [];
+    this.juice.begin(visualDt);
     app.drawing.fit.update(scene, dt);
     camera.aspect = innerWidth / pictureHeight();
-    WIND.value = seconds;
+    WIND.value = visualTime;
     PRONE.value = 0;
     s?.frame(1);
     app.sound.tension = s && !stage ? spec.tension?.(s.world, s.me) ?? 0 : 0;
-    if (s) for (const e of s.take()) spec.event?.(e, s.me, app.sound);
+    if (s) for (const e of s.take()) spec.event?.(e, s.me, app.sound, this.juice);
     const poses = this.props?.frame(stage ? undefined : s, dt) ?? s?.poses;
     const pose = s && poses?.[s.me];
     const focus = s && spec.follow?.(s.world, s.me);
@@ -348,7 +422,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
         camera.updateProjectionMatrix();
       } else if (!framed) this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, this.reach);
       if (spec.inside) freeCamera(camera.position, p, spec.inside);
-      const grounded = spec.floor || p.y <= 0.001;
+      const grounded = this.stands(s!, s!.me, pose!);
       if (grounded !== this.grounded) app.sound.effect(grounded ? 'land' : 'jump');
       this.grounded = grounded;
       if (grounded && (this.walked += Math.hypot(p.vx, p.vz) * dt) >= 1.35) {
@@ -356,7 +430,11 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
         app.sound.effect('step-planks');
       }
     }
-    camera.updateMatrixWorld();
+    if (p) {
+      const { elements: m } = camera.matrixWorld;
+      app.sound.ear = { x: p.x, y: p.y, z: p.z, yaw: Math.atan2(-m[8], -m[10]), people: poses };
+    } else app.sound.ear = undefined;
+    this.juice.camera(dt, camera);
     scene.aim(stage ? 0 : p!.x, stage ? 0 : p!.y, stage ? 0 : p!.z);
     for (const a of actors.splice(people.length)) a.dispose();
     for (const label of this.labels.splice(people.length)) label.remove();
@@ -369,12 +447,13 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (actors[id]?.key !== key) {
         actors[id]?.dispose();
         actors[id] = new Actor(this.place, key, [0, 0], 0, false, f.look + 0.3).enter(scene);
+        this.feet[id] = { grounded: true, distance: 0, side: 1, squash: 0, size: actors[id].person.root.scale.x };
         const hold = this.anchors[id] ??= { head: new Group(), chest: new Group(), hand: new Group() };
         actors[id].person.anchor(hold);
       }
       const actor = actors[id], pose = poses?.[id];
       const body = stage || !pose ? walker((id - (people.length - 1) / 2) * 1.35, 0, 0)
-        : { ...pose, grounded: spec.floor || pose.y <= 0.001, speed: Math.hypot(pose.vx, pose.vz) };
+        : { ...pose, grounded: this.stands(s!, id, pose), speed: Math.hypot(pose.vx, pose.vz) };
       if (!stage) spec.pose?.(id, people.length, body);
       const away = s && (!s.world.players[id].here || spec.visible?.(s.world, id, s.me) === false);
       actor.mood.company = company;
@@ -382,7 +461,25 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       actor.mood.start = !!actor.mood.look;
       actor.mood.act = this.winner === id ? 'win' : undefined;
       this.props?.pose(actor, id);
-      actor.walk(body, dt, seconds, away);
+      actor.walk(body, visualDt, visualTime, away);
+      const foot = this.feet[id] ??= { grounded: body.grounded, distance: 0, side: 1, squash: 0, size: actor.person.root.scale.x };
+      if (!stage && !away) {
+        if (body.grounded && !foot.grounded) {
+          if (swaying()) foot.squash = 0.2;
+          this.juice.burst('dust', body.x, body.y, body.z, 0.5);
+        }
+        if (body.grounded && (foot.distance += body.speed * dt) >= 0.8) {
+          foot.distance %= 0.8;
+          this.juice.foot(body.x, body.y, body.z, body.yaw, foot.side);
+          foot.side *= -1;
+        }
+      }
+      foot.grounded = body.grounded;
+      if (foot.squash > 0) {
+        foot.squash = Math.max(0, foot.squash - visualDt);
+        const squash = foot.squash / 0.2, { size } = foot;
+        actor.person.root.scale.set(size * (1 + squash * 0.1), size * (1 - squash * 0.16), size * (1 + squash * 0.1));
+      }
       if (!this.labels[id]) this.root.append(this.labels[id] = el('span'));
       const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);
       label.hidden = !!(spot.hidden || away || (state === 'results' && (people.length === 1 || id === this.winner)) || (!stage && id === s?.me));
@@ -390,25 +487,35 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (label.textContent !== f.name) label.textContent = f.name;
       label.classList.toggle('speaks', talking.has(id));
       label.classList.toggle('me', stage && people.length > 1 && id === (s?.me ?? room.me));
-      label.style.transform = 'translate(' + spot.x + 'px,' + (spot.y + (stage && camera.aspect > 2 ? 5 : -6)) + 'px) translate(-50%, -100%)';
-      labels.push({ ...spot, w: label.offsetWidth / 2, h: 14, far: actor.spot.distanceTo(camera.position) });
+      // From here on the middle of the name.
+      labels.push({ id, x: spot.x, y: spot.y + (stage && camera.aspect > 2 ? 5 : -6) - HALF, w: label.offsetWidth / 2, h: HALF, far: actor.spot.distanceTo(camera.position) });
     });
     SEEN.value.set(p?.x ?? 0, p?.z ?? 0);
     this.makeWay(dt, stage || framed ? undefined : p as Runner | undefined);
-    this.draw?.(s?.world ?? this.lobby(room.who), dt, seconds, s?.me ?? room.me, this.anchors);
-    this.shore?.update(seconds, camera.position);
-    oneName(labels, this.gone);
-    for (const id of this.gone) this.labels[id].hidden = true;
+    // Before the game's own drawing, which may have its say about them.
+    if (s && state === 'play') this.buttons?.show(s.world, s.me);
+    this.draw?.(s?.world ?? this.lobby(room.who), visualDt, visualTime, s?.me ?? room.me, this.anchors);
+    this.juice.end();
+    this.shore?.update(visualTime, camera.position);
     const prompt = state === 'play' && s ? spec.prompt?.(s.world, s.me) ?? '' : '';
     if (prompt !== this.prompt.textContent) this.prompt.textContent = prompt;
+    const front = this.front(prompt);
+    const names = new Map(apart(front, labels.map((a) => below(front, a)), this.rows).map((a) => [a.id, a]));
+    for (const { id } of labels) {
+      const at = names.get(id), label = this.labels[id];
+      label.hidden = !at;
+      if (at) label.style.transform = `translate(${at.x}px,${at.y}px) translate(-50%, -50%)`;
+    }
     shadeUnder(camera, actors);
-    app.drawing.draw(scene, camera, seconds);
+    app.drawing.draw(scene, camera, visualTime);
+    this.juice.settle(camera);
   }
 
   dispose(): void {
     this.visit.abort();
     this.app.sound.tension = 0;
     this.app.sound.tune = undefined;
+    this.app.sound.ear = undefined;
     this.stopped();
     if (this.thumbs) {
       this.thumbs.hidden = false;

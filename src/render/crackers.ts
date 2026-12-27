@@ -85,21 +85,19 @@ const SMOKE = look(Shape.smoke, '#93979d', { alpha: 0.4, life: [0.9, 1.9], size:
 
 export class CrackerPlay {
   private clocks = new Map<number, number>();
-  private flash = 0;
   private due = 0;
   /** What it throws on the trees, for view.ts. */
   readonly glare: { x: number; y: number; z: number; power: number }[] = [];
   constructor(private dots: Particles) {}
 
   update(world: World, { items, camera }: Stage, dt: number): void {
-    this.flash *= Math.exp(-22 * dt);
     this.glare.length = 0;
     const lit = numberOf('crackers');
     for (const p of world.players) {
       if (p.using !== lit) { wicks.delete(p.id); continue; }
       const at = wicks.get(p.id);
       if (at) this.fizz(at, dt);
-      this.glare.push({ x: p.x + sin(p.aim) * 0.6, y: p.y + 1.1, z: p.z + cos(p.aim) * 0.6, power: 3 + random() * 2 });
+      this.glare.push({ x: p.x + sin(p.aim) * 0.6, y: p.y + 1.1, z: p.z + cos(p.aim) * 0.6, power: 4 });
     }
     for (const i of world.items) {
       if (i.kind !== 'crackers') continue;
@@ -117,7 +115,6 @@ export class CrackerPlay {
       if (left > BANGS) { this.fizz(AT.copy(WICK).applyMatrix4(thing.matrixWorld), dt); continue; }
       const far = Math.hypot(camera.position.x - i.x, camera.position.z - i.z);
       if (this.now && far < 130) for (let n = 0; n < Math.min(2, this.now); n++) this.bang(thing.position.x, thing.position.y + 0.12, thing.position.z, far);
-      if (this.flash > 0.02) this.glare.push({ x: thing.position.x, y: thing.position.y + 0.9, z: thing.position.z, power: 62 * this.flash });
     }
   }
 
@@ -154,7 +151,6 @@ export class CrackerPlay {
 
   private bang(x: number, y: number, z: number, far: number): void {
     const { dots } = this;
-    this.flash = 1;
     const [px, py, pz] = [x + rnd(-0.28, 0.28), y + rnd(0, 0.3), z + rnd(-0.28, 0.28)];
     dots.spawn(FLASH, px, py, pz);
     dots.spawn(HEART, px, py, pz);

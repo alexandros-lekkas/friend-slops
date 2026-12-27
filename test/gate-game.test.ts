@@ -46,6 +46,46 @@ it('approaching downloads once, crossing opens once, walking out releases the vi
   expect(view.dispose).toHaveBeenCalledOnce();
 });
 
+it('keeps a late arrival hidden until its current snapshot has been prepared', async () => {
+  let ready!: () => void;
+  const warm = new Promise<void>((done) => { ready = done; });
+  const visit = {
+    visible: false,
+    match: {},
+    current: undefined as Visit['current'],
+    prepareRound: vi.fn(() => warm),
+    frame: vi.fn(() => { visit.visible = true; }),
+    dispose: vi.fn(),
+  };
+  const gate = { game: 'hop', color: '#ffc', turn: 1.55, load: async () => ({ default: () => visit as unknown as Visit }) };
+  const plaza = { ready: () => true, inside: gate, hands: { on: true }, wipe: { open: vi.fn() } } as unknown as Plaza;
+  const menu = { hidden: false };
+  vi.stubGlobal('document', { body: { dataset: {} }, getElementById: () => menu });
+  const shell = new Shell({
+    stage: { plaza, showing: 'lobby' }, room: () => ({}), island: () => false, sound: { levels: vi.fn(), need: vi.fn() },
+  } as unknown as ConstructorParameters<typeof Shell>[0]);
+  shell.connect(plaza);
+  plaza.nearGate!(gate);
+  await new Promise((done) => setTimeout(done));
+
+  expect(shell.frame(0.01, 1)).toBe(false);
+  expect(shell.called).toBe(true);
+  expect(visit.prepareRound).not.toHaveBeenCalled();
+  expect(menu.hidden).toBe(false);
+
+  visit.current = { finished: false };
+  for (let i = 0; i < 3; i++) expect(shell.frame(0.01, 2)).toBe(false);
+  expect(visit.prepareRound).toHaveBeenCalledOnce();
+  expect(visit.frame).not.toHaveBeenCalled();
+  ready();
+  await new Promise((done) => setTimeout(done));
+
+  expect(shell.frame(0.01, 3)).toBe(true);
+  expect(shell.called).toBe(false);
+  expect(menu.hidden).toBe(true);
+  expect(visit.frame).toHaveBeenCalledOnce();
+});
+
 it('the gate opens when the first picture is ready, and whoever leaves the room before that leaves nothing behind', async () => {
   const visits: (Visit & { done(): void })[] = [];
   const open = vi.fn((_app: Library) => {
@@ -148,6 +188,44 @@ it('two gates or rounds never accept each other’s packets, even with the same 
   host.end(true);
   guest.receive('', tell.mock.calls.at(-1)![1]);
   expect(back.mock.calls).toEqual([[true], [true]]);
+});
+
+it('counts down together without moving or advancing the clock, including after a host change', () => {
+  const who = [{ peer: '', name: 'A', look: 0 }, { peer: 'b', name: 'B', look: 1 }];
+  const tell = vi.fn(), reply = vi.fn();
+  const room = { hosting: true, who, gate: tell, playerKey: (id: string) => id || 'a' } as unknown as Lobby;
+  const other = { hosting: false, who, gate: reply, playerKey: (id: string) => id || 'b' } as unknown as Lobby;
+  let a!: Session<Field<{ winner: number }>, never, never>, b!: typeof a;
+  const host = new Match(room, hop, s => a = s, vi.fn(), 'hop', [1, 8], true);
+  const guest = new Match(other, hop, s => b = s, vi.fn(), 'hop', [1, 8], true);
+  host.start();
+  guest.join(tell.mock.calls[0][1]);
+  host.receive('b', reply.mock.calls[0][1]);
+  expect(host.ready()).toBe(true);
+  const move = { ...idleInput(), mz: -1 };
+  const start = structuredClone(a.world.players);
+  for (let i = 0; i < 3; i++) a.tick(move);
+  guest.receive('', tell.mock.calls.at(-1)![1]);
+  for (let i = 3; i < 60; i++) a.tick(move);
+  guest.receive('', tell.mock.calls.at(-1)![1]);
+  expect(a.countdown).toBe(120);
+  expect(b.countdown).toBe(120);
+  expect(a.world.clock).toBe(0);
+  expect(a.world.players).toEqual(start);
+  b.tick(move);
+  b.frame(1);
+  expect(b.world.clock).toBe(0);
+  expect(reply.mock.calls).toHaveLength(1);
+
+  const kept = host.save(true)!;
+  Object.assign(other, { hosting: true });
+  guest.takeOver(kept, true);
+  expect(b.countdown).toBe(120);
+  for (let i = 0; i < 120; i++) b.tick(move);
+  expect(b.countdown).toBe(0);
+  expect(b.world.clock).toBe(0);
+  b.tick(move);
+  expect(b.world.clock).toBeGreaterThan(0);
 });
 
 it('starts without a slow friend, who may still walk in, but never with too few', () => {

@@ -1,5 +1,6 @@
 /** The page maps keys, turns the camera and steers. The casino gives the pointer to a table when seated. */
 import { meant, settings } from '../../../settings';
+import { PadRepeat } from '../../../gamepad';
 import { Steering } from '../../../steering';
 import { Thumb } from '../../../thumbstick';
 import { screen } from '../screen';
@@ -12,6 +13,9 @@ export class Controls extends Steering {
   owns: () => boolean = () => this.active;
   onTableButton?: (button: number) => boolean;
   onKey?: (code: string) => void;
+  navigating: () => boolean = () => !this.owns();
+  private repeat = new PadRepeat();
+  private connected = false;
   walked = false;
   looked = false;
   locking = false;
@@ -79,13 +83,17 @@ export class Controls extends Steering {
 
   /** Use the pad already picked by the page. A, X, Y and the right trigger have the same jobs as on the island. */
   gamepad(pad: Gamepad | undefined, now: number, dt: number): void {
+    if (!pad && this.connected && this.owns()) this.onKey?.('Escape');
+    this.connected = !!pad;
     const pressed = new Set(pad?.buttons.flatMap((b, i) => b.pressed ? [i] : []));
     const before = this.held;
     this.held = pressed;
     this.pad(this.active && this.owns() ? pad : undefined, now, dt);
     if (!pressed.has(0)) this.down.delete('PadA');
+    const direction = this.repeat.read(pad, now, this.navigating());
+    if (direction >= 0 && !this.onTableButton?.(direction)) this.onKey?.(direction === 12 || direction === 14 ? 'Up' : 'Down');
     if (pressed.has(4) && !before.has(4)) this.onTableButton?.(4);
-    for (const [button, key] of [[0, 'PadA'], [1, 'Back'], [2, 'KeyE'], [3, 'KeyF'], [5, 'Click'], [7, 'Click'], [9, 'Escape'], [11, 'KeyV'], [12, 'Up'], [13, 'Down'], [14, 'Up'], [15, 'Down']] as const) {
+    for (const [button, key] of [[0, 'PadA'], [1, 'Back'], [2, 'KeyE'], [3, 'KeyF'], [5, 'Click'], [7, 'Click'], [9, 'Escape'], [11, 'KeyV']] as const) {
       if (!pressed.has(button) || before.has(button) || this.onTableButton?.(button)) continue;
       if (button === 0 && this.active && this.owns()) this.press(key);
       else this.onKey?.(key);
@@ -94,6 +102,7 @@ export class Controls extends Steering {
 
   async lock(): Promise<void> {
     if (this.locking || (this.active && !this.free)) return;
+    if (document.body?.dataset.pad !== undefined) { this.free = true; return; }
     if (this.touch) { this.touching = true; return; }
     this.locking = true;
     try { await this.canvas.requestPointerLock(); }

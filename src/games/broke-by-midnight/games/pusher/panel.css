@@ -17,6 +17,6 @@
   }
 }
 @media (max-width: 640px), (max-height: 520px) {
-  #panel[data-kind=pusher] .chute { font-size: 13px; padding: 0; height: 34px; border-radius: 12px; }
+  #panel[data-kind=pusher] .chute { font-size: calc((13px) * var(--text-scale, 1)); padding: 0; height: 34px; border-radius: 12px; }
   #panel[data-kind=pusher] .chute::before { content: ''; position: absolute; inset: -6px 0; }
 }

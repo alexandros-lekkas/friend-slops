@@ -1,3 +1,4 @@
+import { reducedMotion } from '../settings';
 /** A glimpse through the velvet curtains, before any of the game has loaded. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -65,9 +66,9 @@ function aquarium() {
   fin(0.15, 0.14, 0.34, 0.3); fin(-0.49, 0, 0.46, 0.31); fin(-0.49, 0, 0.46, -0.22); fin(0.16, -0.05, 0.41, -0.29, 0.192);
   for (let i = 0; i < 9; i++) fish(round(0.035).scale(2, 1, 1).translate((i % 5 - 2) * 0.57, Math.cos(i * 3.14) * (0.44 + (i % 3) * 0.12), -0.08), i % 2 ? 0xf49b33 : 0xffd164);
   const shark = new THREE.Mesh(mergeGeometries(shoal), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
   shark.onBeforeRender = () => {
-    const t = calm.matches ? 0 : WIND.value * 0.57;
+    const t = reducedMotion() ? 0 : WIND.value * 0.57;
     shark.position.set(0.77 * Math.sin(t), 0.073 * Math.cos(3 * t), 0.4);
     shark.rotation.y = Math.PI / 2 * (Math.tanh(4 * Math.cos(t)) - 1);
     shark.updateMatrixWorld();

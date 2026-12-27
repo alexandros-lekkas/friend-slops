@@ -47,7 +47,7 @@ it('leaving cancels a download and a retry, releases the costume and lets the ne
 it('table shortcuts and the contents of the hall last exactly one visit', async () => {
   const page = new EventTarget(), clear = vi.fn(), remove = vi.fn(), play = vi.fn(() => true);
   const shadow = { replaceChildren: clear, getElementById: () => ({ dataset: { kind: 'poker' } }), querySelector: () => null };
-  vi.stubGlobal('document', { createElement: () => ({ attachShadow: () => shadow, remove }), body: { append() {} } });
+  vi.stubGlobal('document', { createElement: () => ({ dataset: {}, toggleAttribute() {}, attachShadow: () => shadow, remove }), body: { append() {} } });
   vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
   vi.stubGlobal('HTMLInputElement', class {});
   const { hall, openHall, keys, closeHall } = await import('../src/games/broke-by-midnight/screen');

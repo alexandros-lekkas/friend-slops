@@ -10,6 +10,7 @@ import { HIMSELF, masked } from '../sim/gimmick';
 import { perchOf, seatOf, trunkOf } from '../sim/trees';
 import { Pose } from '../sim/move';
 import { Particles, Shape, look, type Lamps, type Look } from './particles';
+import { DUST, LEAF, DROP, FOAM, SPARK } from './particle-looks';
 import { Firm, type Dial } from './dial';
 import { Rope } from './rope';
 import { swell } from './sea';
@@ -137,14 +138,12 @@ export class Fires {
 
 // --- What each kind of particle looks like -----------------------------------------------------------
 
-const DUST = look(Shape.puff, '#9d8f80', { alpha: 0.46, life: [0.6, 1.15], size: [0.12, 0.21], grow: 3.3, drag: 3.2, gravity: -0.3 });
 const SANDY = { ...DUST, color: new THREE.Color('#b3a58b') };
 const ASHY = { ...DUST, color: new THREE.Color('#5c5552') };
 const GREEN = { ...DUST, color: new THREE.Color('#74796a'), alpha: 0.3 };
 const FAINT = { ...DUST, color: new THREE.Color('#a9a297'), alpha: 0.3 };
 const GRAINS = look(Shape.drop, '#d2b684', { life: [0.35, 0.6], size: [0.016, 0.034], gravity: 13, drag: 0.6, stretch: 0.12 });
 const GRASS = look(Shape.leaf, '#6c8238', { life: [0.6, 1.15], size: [0.05, 0.085], gravity: 7, drag: 2.2, spin: 7 });
-const LEAF = look(Shape.leaf, '#4c6829', { life: [0.9, 1.7], size: [0.08, 0.14], gravity: 3.6, drag: 2.4, spin: 4 });
 const CHIP = look(Shape.chip, '#b07b48', { life: [0.6, 1.1], size: [0.04, 0.085], gravity: 14, drag: 0.8, spin: 11 });
 const SHELL = { ...CHIP, color: new THREE.Color('#7a5236') };
 /** Dust that comes down between the boards when somebody walks upstairs. */
@@ -152,12 +151,9 @@ const SIFT = look(Shape.puff, '#b3a48c', { alpha: 0.42, life: [0.9, 1.5], size: 
 /** Cloth of a broken umbrella, and what held it. */
 const TORN = ['#c8432f', '#efe2c4'].map((c) => look(Shape.chip, c, { life: [1.1, 2], size: [0.09, 0.2], gravity: 4.5, drag: 2.4, spin: 9 }));
 const CRUMB = look(Shape.chip, '#f0dfb8', { life: [0.5, 0.9], size: [0.02, 0.042], gravity: 9, drag: 1, spin: 9 });
-const DROP = look(Shape.drop, '#a9d4e6', { alpha: 0.9, life: [0.45, 0.8], size: [0.01, 0.026], gravity: 14, drag: 0.35, stretch: 0.5, lit: 0.75 });
-const FOAM = look(Shape.puff, '#d3e6ee', { alpha: 0.55, life: [0.35, 0.62], size: [0.09, 0.17], grow: 2, drag: 1.2, gravity: 9, lit: 0.85 });
 const THUMP = look(Shape.ring, '#d8cdb8', { alpha: 0.13, life: [0.32, 0.38], size: [0.45, 0.5], grow: 3.4, lit: 0.8 });
 const POW = look(Shape.burst, '#ffa63c', { bright: 1.05, life: [0.17, 0.2], size: [0.42, 0.46], grow: 1.35, glow: 0.6, lit: 0 });
 const SMACK = { ...POW, life: [0.2, 0.23], size: [0.52, 0.58] } as Look;
-const SPARK = look(Shape.line, '#ffc65c', { bright: 1.3, life: [0.2, 0.36], size: [0.016, 0.028], drag: 4.5, gravity: 4, stretch: 0.75, glow: 1, lit: 0 });
 const AIR = look(Shape.slash, '#cfe2f4', { alpha: 0.4, life: [0.2, 0.2], size: [0.85, 0.85], grow: 1.12, lit: 0.55, glow: 0.3 });
 /** Over the killer (dial.ts): how long he is still out, and how long nothing puts him down. */
 const OUT = look(Shape.dial, '#ffd25e', { bright: 1.5, size: [0.36, 0.36], lit: 0, haze: 0.3 });

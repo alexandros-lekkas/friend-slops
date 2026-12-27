@@ -9,10 +9,10 @@ body[data-inside=broke-by-midnight] #settings {
   .board { border: 4px solid transparent; border-image: none; border-radius: 26px; background: linear-gradient(160deg, #462626, #1d0f15 65%) padding-box, var(--rim) border-box; box-shadow: inset 0 0 0 2px #1a0909, 0 0 0 1.5px #3a180a, 0 12px 40px #000a; }
   .board .btn.btn { filter: none; }
   .set, .key-help { font-family: var(--ui-hand); font-weight: 800; text-shadow: none; }
-  .set { font-size: 18px; }
+  .set { font-size: calc((18px) * var(--text-scale, 1)); }
   .btn.btn, .categories button[aria-pressed=true] {
     border: 3px solid transparent; border-image: none; border-radius: 18px; background: var(--lacquer) padding-box, var(--rim) border-box;
-    color: var(--ui-paper); font: 900 19px / 1 var(--ui-hand); letter-spacing: 0; -webkit-text-stroke: 0; text-shadow: none;
+    color: var(--ui-paper); font: 900 calc(19px * var(--text-scale, 1)) / 1 var(--ui-hand); letter-spacing: 0; -webkit-text-stroke: 0; text-shadow: none;
     box-shadow: inset 0 0 0 1.5px #3a180a99, 0 0 0 1.5px #3a180a, 0 3px 0 1px #4d2a0c;
   }
   .btn.btn { --tilt: 0deg; --turn: 0deg; min-width: 118px; min-height: 50px; padding: 0 20px; margin: 0 6px; }
@@ -20,13 +20,13 @@ body[data-inside=broke-by-midnight] #settings {
   .btn.btn.quiet::after { display: none; }
   .btn.btn.sure { background: linear-gradient(#e0475c, #a81c33) padding-box, var(--rim) border-box; }
   .btn.btn:is(:hover, :focus-visible) { filter: brightness(1.12); }
-  .categories button { min-height: 48px; font: 900 20px / 1 var(--ui-hand); text-shadow: none; }
+  .categories button { min-height: 48px; font: 900 calc(20px * var(--text-scale, 1)) / 1 var(--ui-hand); text-shadow: none; }
   .categories button[aria-pressed=true] { padding: 0; background: var(--cream) padding-box, var(--rim) border-box; color: var(--ui-ink); }
-  .picks span { font: 800 17px / 1 var(--ui-hand); color: #d8bfa2; border-radius: 12px; padding-inline: 12px; }
+  .picks span { font: 800 calc(17px * var(--text-scale, 1)) / 1 var(--ui-hand); color: #d8bfa2; border-radius: 12px; padding-inline: 12px; }
   .picks label:last-child span { padding-right: 12px; }
   .picks input:checked + span { background: #ffda7c; color: var(--ui-ink); }
   .picks input:checked + span::after { display: none; }
-  .key { border: 2px solid #a96d26; border-image: none; border-radius: 9px; background: #210d13; color: var(--ui-paper); font: 800 17px / 1 var(--ui-hand); padding-bottom: 0; }
+  .key { border: 2px solid #a96d26; border-image: none; border-radius: 9px; background: #210d13; color: var(--ui-paper); font: 800 calc(17px * var(--text-scale, 1)) / 1 var(--ui-hand); padding-bottom: 0; }
   .asks .key { background: #ffda7c; color: var(--ui-ink); filter: none; }
   .picks input:checked + span .key { background: #fff1d6; color: var(--ui-ink); }
   .range { background: linear-gradient(#0d0508 0 0) 100% 50% / calc((100% - 30px) * (1 - var(--at)) + 15px) 10px no-repeat, linear-gradient(#e0aa52 0 0) 50% 50% / calc(100% - 8px) 10px no-repeat; }
@@ -36,8 +36,8 @@ body[data-inside=broke-by-midnight] #settings {
   :is(.categories button, .btn, .range):focus-visible, .picks input:focus-visible + span { outline: 3px solid #ffd23c; outline-offset: 2px; filter: none; }
 }
 @media (max-width: 560px) {
-  body[data-inside=broke-by-midnight] #settings { .set, .picks span { font-size: 15px; } .picks span { padding-inline: 8px; } .categories button { font-size: 16px; } }
+  body[data-inside=broke-by-midnight] #settings { .set, .picks span { font-size: calc((15px) * var(--text-scale, 1)); } .picks span { padding-inline: 8px; } .categories button { font-size: calc((16px) * var(--text-scale, 1)); } }
 }
 @media (max-height: 560px) {
-  body[data-inside=broke-by-midnight] #settings { .set, .picks span { font-size: 15px; } .categories button { font-size: 17px; min-height: 44px; } .btn.btn:not(.round) { min-height: 44px; font-size: 16px; } .category::before { display: none; } }
+  body[data-inside=broke-by-midnight] #settings { .set, .picks span { font-size: calc((15px) * var(--text-scale, 1)); } .categories button { font-size: calc((17px) * var(--text-scale, 1)); min-height: 44px; } .btn.btn:not(.round) { min-height: 44px; font-size: calc((16px) * var(--text-scale, 1)); } .category::before { display: none; } }
 }

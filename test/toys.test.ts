@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { GATES, ROCKS, SEATS, TERRACES, soil } from '../src/plaza/layout';
+import { ROCKS, SEATS, TERRACES, soil } from '../src/plaza/layout';
+import { slabs } from '../src/plaza/square';
 import { Play, Ride } from '../src/plaza/toys';
 import { Emote } from '../src/sim/emotes';
 
@@ -88,11 +89,11 @@ it('celebrates a fresh nearby reply once for both people, including another wave
   expect(p.seen.get(a)?.cheer).toBe(2);
 });
 
-it('keeps tracks off both paths, seats, terraces, stepping stones and water', () => {
+it('keeps tracks off the paving, seats, terraces, stepping stones and water', () => {
   for (const { x, z } of [...SEATS, ...TERRACES, ...ROCKS, { x: -9, z: 0 }]) expect(soil(x, z)).toBeUndefined();
-  expect(soil(0, -6)).toBe('path');
-  expect(soil(9, -8)).toBe(GATES[1] ? 'path' : 'grass');
-  expect(soil(4, 2)).toBe('grass');
+  expect(slabs().filter(({ x, z }) => soil(x, z)).map(({ x, z }) => [x, z])).toEqual([]);
+  expect(soil(-6, 0)).toBe('path');
+  expect(soil(12, 8)).toBe('grass');
   const p = new Play({ floor: { x: 0, z: 0, radius: 7 }, flowers: [], soil });
   const a = { ...friend(), ...SEATS[0], grounded: false };
   p.step([a], 1, 0.1);

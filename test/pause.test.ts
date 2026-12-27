@@ -24,7 +24,7 @@ it.each([[1, false], [2, true]])('a pause with %i people and bots goes on: %s', 
     rules: { ...plain, start({ join }) { join('Gary', 5); } } })(app) as ReturnType<ReturnType<typeof game>> & { start(room: Lobby): void; match: { receive(peer: string, m: object): void; round: number }; current: { world: { clock: number } } };
   visit.start(room);
   if (people > 1) visit.match.receive('b', { t: 'here', game: 'hop', round: visit.match.round });
-  visit.tick();
+  for (let i = 0; i < 181; i++) visit.tick(); // Finish the three-second countdown.
   const { world } = visit.current, before = world.clock;
   expect(before).toBeGreaterThan(0);
   visit.back();

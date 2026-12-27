@@ -9,7 +9,8 @@ function waves(role: string, guise = HIMSELF, mine = 'up'): number | undefined {
   const person = (id: number, r: string, g: number, status = 'up') => ({ id, role: r, guise: g, status, hiding: -1, limp: 0, look: 0, x: id * 3, y: 0, z: 0 });
   const session = { me: 0, world: { phase: 'play', players: [person(0, 'survivor', HIMSELF, mine), person(1, role, guise)] } };
   let at: number | undefined;
-  const el = { style: { setProperty() {} }, hidden: true };
+  const words = { textContent: '' };
+  const el = { style: { setProperty() {} }, hidden: true, ariaLabel: '', setAttribute() {}, querySelector: () => words };
   const f = { seat: 1, mouth: { talking: true, level: 1 }, heard: { wall: 0 } };
   const voice = { friends: new Map([['f', f]]), signOf: new Map([[f, el]]), on: true, parts: { see: (_x: number, y: number) => ((at = y), { x: 0, y: 0, behind: false }) } };
   (Voice.prototype as unknown as { sign(this: unknown, s: unknown): void }).sign.call(voice, session);
