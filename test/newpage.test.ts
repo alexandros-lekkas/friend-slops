@@ -212,3 +212,18 @@ describe('the maker waiting for the new host', () => {
     expect(next.who.map((m) => m.name)).toEqual(['Maker', 'Next']);
   });
 });
+
+it('identifies releases by the entry script even when the shared module stays put', async () => {
+  try {
+    vi.stubEnv('PROD', true);
+    for (const entry of ['index-first.js', 'index-second.js']) {
+      vi.resetModules();
+      vi.stubGlobal('document', { scripts: [{ src: '/assets/other.js' }, { src: '/assets/' + entry }] });
+      expect((await import('../src/net/newpage')).BUILD).toBe(entry);
+    }
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+});

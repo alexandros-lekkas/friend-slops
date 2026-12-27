@@ -13,7 +13,7 @@ const { dumb, now } = vi.hoisted(() => {
 const $ = (id: string) => document.getElementById(id) as any;
 
 vi.mock('../src/hud', () => ({ $: (id: string) => document.getElementById(id), Hud: class { constructor() { return dumb(); } } }));
-vi.mock('../src/audio', () => ({ Sound: class { constructor() { return dumb(); } } }));
+vi.mock('../src/audio', () => ({ Sound: class { constructor() { return dumb({ levels: (now as any).levels = vi.fn() }); } } }));
 vi.mock('../src/render/view', () => ({ View: class { constructor() { return dumb({ begin: async (world: unknown) => void now.played.push(world) }); } } }));
 vi.mock('../src/render/stage', () => ({ Stage: class { constructor() { return dumb({ ready: new Promise<void>((done) => ((now as any).drawn = done)) }); } } }));
 vi.mock('../src/render/portrait', () => ({ Portrait: class { constructor() { return dumb({ begin: async () => undefined }); } } }));
@@ -188,4 +188,49 @@ it('the musket of the last match is out of the hands when it ends, is left, and 
   controls.armed = true;
   void roles[0].onclick();
   expect(controls.armed).toBe(false);
+});
+
+vi.mock('../src/games/broke-by-midnight/entrance', () => ({ Casino: class {
+  match?: object;
+  receive() { this.match = {}; }
+  end() { this.hide(); }
+  hide() { this.match = undefined; }
+} }));
+
+it('protects another game from automatic reloads until the room closes', async () => {
+  await press('host'); await press('make');
+  const room = now.rooms.at(-1);
+  room.hosting = false;
+  room.on.gate('host', { t: 'come', round: 7, seat: 1 });
+  await soon();
+  const { busy } = await import('../src/net/newpage');
+  expect([busy.now(), busy.soon()]).toEqual([true, true]);
+  const levels = (now as any).levels;
+  levels.mockClear();
+  room.on.closed('The host left');
+  expect(levels).toHaveBeenCalledOnce();
+  expect([busy.now(), busy.soon()]).toEqual([false, false]);
+});
+
+it('cancels a download on end and gives up waiting for the first snapshot', async () => {
+  await press('host'); await press('make');
+  const room = now.rooms.at(-1);
+  room.hosting = false;
+  const { busy } = await import('../src/net/newpage');
+  const invite = (round: number) => room.on.gate('host', { t: 'come', round, seat: 1 });
+  invite(5);
+  room.on.gate('host', { t: 'end', round: 5 });
+  await soon();
+  expect(busy.now()).toBe(false);
+  invite(5);
+  await soon();
+  expect(busy.now()).toBe(false);
+  invite(6);
+  await soon();
+  expect(busy.now()).toBe(true);
+  await vi.advanceTimersByTimeAsync(46000);
+  expect(busy.now()).toBe(false);
+  invite(6);
+  await soon();
+  expect(busy.now()).toBe(false);
 });

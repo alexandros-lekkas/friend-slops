@@ -55,12 +55,9 @@ export class Game {
   join(name: string, look: number): number {
     const { players } = this.world;
     if (players.filter((p) => p.here).length >= MOST) return -1;
-    let id = players.findIndex((p) => !p.here);
-    if (players.length < MOST || id < 0) id = players.length;
-    else if (this.world.tables.some((t) => t.bets.some((b) => b.p === id && b.pay === undefined))) {
-      const free = players.findIndex((p) => !p.here && !this.world.tables.some((t) => t.bets.some((b) => b.p === p.id && b.pay === undefined)));
-      id = free < 0 ? players.length : free;
-    }
+    const id = players.length < MOST ? players.length : players.findIndex((p) => !p.here && !this.world.tables.some((t) =>
+      t.bets.some((b) => b.p === p.id && b.pay === undefined) || t.poker?.hands.some((h) => h.p === p.id)));
+    if (id < 0) return -1;
     if (players[id]) {
       // A replacement is not the previous occupant. Loose chips may still be picked up.
       for (const c of this.world.chips) if (c.of === id) c.of = -1;

@@ -147,20 +147,33 @@ describe('Texas Hold’em', () => {
     const { idleInput } = await import('../../party/types');
     const g = friends(3);
     const packets = new Map<string, Poker>();
+    const full = new Set<string>();
     const host = new HostSession({ ...RULES, create: () => g }, 0, (peer, s) => {
       const tables = JSON.parse(s.w ?? s.d ?? '{}').tables;
+      if (s.w) full.add(peer);
       if (tables) packets.set(peer, tables[S].poker);
     });
-    host.add('a', 1); host.add('b', 2);
+    host.add('a', 1); host.add('b', 2); host.add('rail', g.join('Rail', 3));
     const send = () => { for (let n = 0; n < 3; n++) host.tick(idleInput(0)); };
     send();
     for (const [peer, seat] of [['a', 1], ['b', 2]] as const) {
       for (const h of packets.get(peer)!.hands) expect(h.cards).toEqual(h.p === seat ? mine(g, seat).cards : [52, 52]);
     }
     const first = turn(g).p;
+    full.clear();
+    packets.clear();
     g.act(first, { k: 'fold' });
+    host.add('late', g.join('Late', 4));
+    send();
+    expect(full).toEqual(new Set(['late']));
+    expect(K(g).showing).toBeFalsy();
+    for (const peer of ['rail', 'late', 'a', 'b']) {
+      const seat = peer === 'a' ? 1 : peer === 'b' ? 2 : -1;
+      for (const h of packets.get(peer)!.hands) expect(h.cards).toEqual(h.p === seat ? mine(g, seat).cards : [52, 52]);
+    }
     until(g, () => { if (turn(g)) g.act(turn(g).p, { k: 'call' }); return K(g).round === 5; });
     send();
+    for (const h of packets.get('late')!.hands) expect(h.cards).toEqual(h.p === first ? [52, 52] : mine(g, h.p).cards);
     for (const h of packets.get('a')!.hands) expect(h.cards).toEqual(h.p === first && first !== 1 ? [52, 52] : mine(g, h.p).cards);
   });
   it('finishes even if a full table stops responding', () => {
