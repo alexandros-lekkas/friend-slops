@@ -6,6 +6,8 @@ import { Bored } from './audio/bored';
 import { Foley } from './audio/foley';
 import { hideKind } from './audio/ground';
 import { Mixer, type Options, type Playing } from './audio/mixer';
+import { isMood, type MusicMood } from './audio/moods';
+import { party } from './audio/party';
 import { BANK } from './audio/bank';
 import { Park } from './audio/park';
 import { Score } from './audio/score';
@@ -83,7 +85,10 @@ export const effects = Object.keys(BANK);
 export class Sound {
   /** A non-spatial cue needs only the shared mixer. It works before any island has been built. */
   effect(name: string, options: Pick<Options, 'gain' | 'rate' | 'pan' | 'wait' | 'take'> = {}): Playing | undefined {
-    if (!this.muted && Object.hasOwn(BANK, name)) return this.mix?.play(name, { ...options, bus: 'ui' });
+    if (!this.muted && Object.hasOwn(BANK, name)) {
+      if (name in party) this.need(name);
+      return this.mix?.play(name, { ...options, bus: 'ui' });
+    }
   }
 
   private ctx?: BaseAudioContext;
@@ -369,7 +374,35 @@ export class Sound {
   }
   private chosen: [number, number] = [1, 1];
   /** What the band plays in the game behind a gate. */
-  tune?: 'plaza' | 'menu' | 'silent';
+  tune?: 'plaza' | 'menu' | 'silent' | MusicMood;
+  tension = 0;
+  private layers?: { name: MusicMood; calm: Playing; tense: Playing };
+
+  private music(mix: Mixer, name?: MusicMood): void {
+    const old = this.layers;
+    if (old && (old.name !== name || old.calm.over || old.tense.over)) {
+      old.calm.stop(0.45);
+      old.tense.stop(0.45);
+      this.layers = undefined;
+    }
+    if (!name) return;
+    const t = Number.isFinite(this.tension) ? Math.min(1, Math.max(0, this.tension)) : 0;
+    // The melody stays. Make room for the answering part without a jump in power.
+    const push = 0.7 * t, bed = Math.sqrt(1 - push * push);
+    if (this.layers) {
+      this.layers.calm.fade(bed, 0.38);
+      this.layers.tense.fade(push, 0.38);
+      return;
+    }
+    const key = `music-${name}`;
+    this.need(key);
+    if (!mix.has(key + '-calm') || !mix.has(key + '-tense')) return;
+    const opts = { bus: 'music', when: mix.now + 0.05, fadeIn: 0.55 } as const;
+    const calm = mix.play(key + '-calm', { ...opts, gain: bed });
+    const tense = mix.play(key + '-tense', { ...opts, gain: push });
+    if (calm && tense) this.layers = { name, calm, tense };
+    else { calm?.stop(); tense?.stop(); }
+  }
 
   mute(on: boolean): void {
     this.muted = on;
@@ -406,9 +439,10 @@ export class Sound {
     const { band } = this.score;
     const plaza = offlineClock(mix.ctx) ? undefined : document.body?.dataset.plaza;
     const place = plaza ? 'plaza' : this.tune ?? 'menu';
+    this.music(mix, isMood(place) ? place : undefined);
     if (!plaza) this.park?.stop();
     if (plaza || ((!playing || over) && !band.busy)) {
-      band.mood = { ...band.mood, place, home: plaza === 'home' };
+      band.mood = { ...band.mood, place: isMood(place) ? 'silent' : place, home: plaza === 'home' };
       band.loud(over && playing ? 0.6 : 0.85 * (this.park?.music ?? 1), plaza ? 0.65 : 2);
     }
     this.night(!playing && place === 'menu');

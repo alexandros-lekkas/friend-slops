@@ -37,6 +37,10 @@ export interface Game<W extends World, A, E> {
   color?: string;
   style?: Style;
   music?: Library['sound']['tune'];
+  /** From calm (0) to full percussion (1). */
+  tension?(w: W, me: number): number;
+  /** Named effects to make before this game's first round. */
+  sounds?: readonly string[];
   outfit?: Wear;
   /** Points or the like by seat, for the results. */
   scores?(w: W): number[];
@@ -124,6 +128,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     const { letters, plate, font } = spec.style ?? {};
     for (const [name, value] of Object.entries({ gold: spec.color, letters, plate, font })) if (value) this.root.style.setProperty('--' + name, value);
     if (letters) this.root.dataset.style = '';
+    if (spec.sounds?.length) app.sound.need(...spec.sounds);
     app.sound.tune = spec.music ?? 'plaza';
     this.menu.id = 'gate-menu';
     this.mic.innerHTML = icon('mic');
@@ -300,6 +305,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     WIND.value = seconds;
     PRONE.value = 0;
     s?.frame(1);
+    app.sound.tension = s && !stage ? spec.tension?.(s.world, s.me) ?? 0 : 0;
     if (s) for (const e of s.take()) spec.event?.(e, s.me, app.sound);
     const pose = s?.poses[s.me];
     const focus = s && spec.follow?.(s.world, s.me);
@@ -367,6 +373,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
 
   dispose(): void {
     this.visit.abort();
+    this.app.sound.tension = 0;
     this.app.sound.tune = undefined;
     this.stopped();
     if (this.thumbs) {

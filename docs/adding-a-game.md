@@ -166,11 +166,44 @@ export default game({
 | `pose(id, count, runner)` | Change where one person is drawn, just before drawing, as for a load carried by two | as walked |
 | `visible(w, id, viewer)` | Whether this viewer sees that person and their name, on the host too. What goes over the line is hidden by `visible` in the rules | everybody |
 | `stopped()` | The match has ended or been left | |
-| `music` | `'plaza'`, `'menu'` (a night by the fire) or `'silent'` | `'plaza'` |
+| `music` | `'plaza'`, `'menu'`, `'silent'`, or one of the six moods below | `'plaza'` |
+| `tension(w, me)` | Number from 0 to 1 blending the mood's calm and tense layers during play | 0 |
+| `sounds` | Names of the few effects this game uses, made when its lobby opens | none |
 | `outfit` | Clothes for everybody, a name from `WEARS` in `src/render/cast.ts` | `'plaza'`, their own |
 | `prompt(w, me)` | One short line at the top | none |
 | `buttons` | `[{ label: 'Push', key: 'KeyE', action: { k: 'push' } }]`. KeyE, KeyF and KeyG are X, Y and B on a gamepad | none |
 | `event(e, me, sound)` | What to do with an event from the rules, such as `sound.effect('knock')`. The names are in `effects` in `src/audio.ts` | nothing |
+
+### Music and effects
+
+The six original moods are `sneaky`, `storm`, `race`, `cosy-snow`, `haunted` and `happy-seaside`. Each has two loops that start together. A game can change their balance through one number:
+
+```ts
+music: 'race',
+tension: (w) => Math.min(1, w.clock / 30),
+sounds: ['ref-whistle', 'rope-snap', 'crowd-cheer'],
+event: (e, _me, sound) => {
+  if (e.type === 'finish') sound.effect('ref-whistle');
+},
+```
+
+Keep `sounds` to those the game uses. An effect requested without preloading is made on demand, so its first play may wait for the sound worker. `sound.effect(name, { gain, rate, pan, wait })` plays a non-spatial cue. The game can instead use `sound.piece(name)` to put a prepared buffer through its own spatial mixer.
+
+The shared effect names are:
+
+| Material or moment | Effects |
+|---|---|
+| Glass and ice | `glass-crack`, `glass-shatter`, `glass-clink`, `ice-split` |
+| Water | `water-plop`, `splash-big`, `bucket-slosh`, `bubble-trail` |
+| Hits and springs | `heavy-thud`, `soft-thud`, `rubber-bounce`, `spring-release` |
+| Rope and squeaks | `rope-pull`, `rope-snap`, `rope-swing`, `rubber-squeak`, `toy-squeak` |
+| Calls | `ref-whistle`, `fall-whistle`, `sheep-bleat`, `sleepy-snore` |
+| Heat and fabric | `pan-sizzle`, `steam-jet`, `cloth-flap`, `cloth-rip` |
+| Wood and metal | `wood-knock`, `wood-tumble`, `wood-creak`, `wood-split`, `metal-clang`, `metal-rattle`, `metal-drop`, `key-turn`, `gate-slam` |
+| Snow and wind | `snow-crunch`, `snowball-hit`, `wind-gust` |
+| Crowd | `crowd-cheer`, `crowd-groan`, `crowd-clap` |
+
+All are synthesized from recipes in `src/audio/party.ts` and balanced against the existing bank. `node tools/sounds.mjs --party --out <directory> --sheet` writes measurement rows, WAVs and spectrograms outside the public repo.
 
 The light is `{ ...day, … }` with any of these. `sun: [colour, strength]` and the `direction: [x, y, z]` it comes from. `sky: [above, below, strength]` is the soft light, `fog: [colour, density]`, `zenith` the top of the sky, or `false` indoors. `lamps: [reach, decay, count]` makes `scene.lights`, which you place and give an `intensity`. `exposure`, `saturation` and `contrast` are of the whole picture, and `glow` (from how bright on) and `bloom` (how much) of what shines. `skin: [r, g, b]` multiplies the light on faces: `[0.82, 1.08, 1.12]` keeps them from turning orange in a sunset.
 
