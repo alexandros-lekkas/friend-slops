@@ -44,8 +44,8 @@ it('lists every gate there is, then the friends and the dance', () => {
   expect(list.filter((c) => c.gate).map((c) => c.gate)).toEqual(more);
   expect(list.slice(more.length).map((c) => c.id)).toEqual(['invite', 'dance']);
   expect(nameOf(more.at(-1)!)).toBe('Hop The Line');
-  for (const c of list.slice(0, 2)) expect(c.picture, `src/games/gates/${c.gate!.game}.webp`).toBeTruthy();
-  for (const c of [...choices(false, GATES.slice(0, 2)), ...choices(true, GATES)]) expect(c.name.length).toBeLessThanOrEqual(7);
+  for (const c of list.slice(0, GATES.length)) expect(c.picture, `Missing patch for ${c.gate!.game}`).toBeTruthy();
+  for (const c of [...choices(false, GATES), ...choices(true, GATES)]) expect(c.name.length).toBeLessThanOrEqual(7);
   expect(choices(true, GATES, 'Join').map((c) => c.name)).toEqual(['Join', 'Code', 'Person']);
 });
 

@@ -20,7 +20,7 @@ Add the line at the end of `GAMES` in `src/games/load.ts`:
   { game: 'hop', color: '#20aaa0', model: () => import('./hop/gate'), load: () => import('./hop/entrance') },
 ```
 
-Slop shows the way to it too. `name: 'Hop'` in that line is the word under its patch, and a square picture of the gate, about 144 pixels, goes to `src/games/gates/hop.webp`. Without them it is called as its folder and shows its first letter.
+Slop shows the way to it too. Add a square picture of the gate, about 144 pixels, as `patch.webp` inside the game's folder. The original picture location, `src/games/gates/<name>.webp`, also works. The word under the picture comes from the folder name, or from `name: 'Hop'` on the registration line. Keep it to seven letters or fewer. While developing, a missing picture shows the game's first letter. The menu test checks that every registered game ships a picture.
 
 Run `npm run dev`, open the address with `/?test` behind it, host a room and turn right. Follow the sandy path east from the middle. New gates stand on either side of it, two per clearing. Press Slop and choose a game to walk there. Back and More turn the pages when the patches fill up. Walk through, start, run and jump. Then make it your own, one file at a time.
 

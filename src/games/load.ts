@@ -5,7 +5,7 @@ export type Open = (app: Library) => Visit;
 export interface Gate {
   /** A name of your own for messages and files. */
   game: string;
-  /** One short word under its picture round Slop, src/games/gates/<game>.webp. Without them its folder's name and first letter do. */
+  /** One short word under its patch.webp round Slop. Defaults to the name of its folder. */
   name?: string;
   /** The curtain between the plaza and the game. */
   color: string;

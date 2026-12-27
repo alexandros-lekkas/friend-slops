@@ -3,7 +3,7 @@ import type { Gate } from '../games/load';
 import { around, type Box, type Spot } from './around';
 
 export interface Choice { id: string; name: string; /** Said to whoever cannot see it. */ says: string; /** A round picture, or a sign cut from one colour. */ picture?: string; skin: string; gate?: Gate; /** It can be pressed again and again. */ stays?: boolean }
-const pictures = import.meta.glob<string>('../games/gates/*.webp', { eager: true, query: '?url&no-inline', import: 'default' });
+const pictures = import.meta.glob<string>(['../games/*/patch.webp', '../games/gates/*.webp'], { eager: true, query: '?url&no-inline', import: 'default' });
 /** Short, for under a small picture. A game that gives none is called as its folder. */
 export const nameOf = (g: Gate): string => g.name ?? g.game.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
 
@@ -14,7 +14,7 @@ export function choices(title: boolean, gates: readonly Gate[], play = 'Play'): 
     { id: 'person', name: 'Person', says: 'Next character', skin: 'blue', stays: true },
   ];
   return [
-    ...gates.map((gate) => ({ id: `gate-${gate.game}`, name: nameOf(gate), says: nameOf(gate), picture: pictures[`../games/gates/${gate.game}.webp`], skin: 'cream', gate })),
+    ...gates.map((gate) => ({ id: `gate-${gate.game}`, name: nameOf(gate), says: nameOf(gate), picture: pictures[`../games/${gate.game}/patch.webp`] ?? pictures[`../games/gates/${gate.game}.webp`], skin: 'cream', gate })),
     { id: 'invite', name: 'Invite', says: 'Invite', skin: 'yellow' },
     { id: 'dance', name: 'Dance', says: 'Dance', skin: 'red' },
   ];
