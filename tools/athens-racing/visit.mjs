@@ -28,7 +28,7 @@ export async function open(browser, url, { name = 'Sam', person = 0, quality, ro
   await page.waitForFunction(() => !!window.game().lobby && !!window.game().stage.plaza?.hands.on);
   return page;
 }
-export const race = (page) => page.frames().find((f) => f.url() === 'about:srcdoc');
+export const race = (page) => page.frames().find((f) => f !== page.mainFrame());
 /** Up to the gate and through it. */
 export async function enter(page) {
   await page.evaluate(([x, z]) => { const { plaza } = window.game().stage; Object.assign(plaza.bodies[plaza.me], { x, z, vx: 0, vz: 0 }); }, sill);

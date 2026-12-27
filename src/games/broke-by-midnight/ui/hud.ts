@@ -78,7 +78,7 @@ export class Hud {
   private hunted = false;
   private purchase?: string;
 
-  constructor(act: (a: Act) => void, sound: () => Sound | undefined, touch: boolean, invite: () => void) {
+  constructor(act: (a: Act) => void, sound: () => Sound | undefined, private touch: boolean, invite: () => void) {
     this.panels = new Panels(act, sound);
     this.ranks = new Ranks(touch, invite);
     $('due').prepend(icon('shark'));
@@ -158,7 +158,8 @@ export class Hud {
       this.flash(ITEMS[e.item].name, '', money(-price(e.item, w.day)), undefined, true);
     }
     if (e.k === 'plate' && my) this.gain(e.amt, 'Clean plate');
-    if (e.k === 'shove' && e.p < 0) this.flash('Click to shove', '');
+    // A phone has a button with a picture for it.
+    if (e.k === 'shove' && e.p < 0) { if (!this.touch) this.flash('Click to shove', ''); }
     else if ((e.k === 'shove' || e.k === 'throw') && e.hit === me) this.say(e.p, w, e.k === 'shove' ? 'shoved you' : 'hit you with a shoe');
     if (e.k === 'bounce') { if (e.hit === me) this.say(e.p, w, 'has a rope: you bounced'); else if (my) this.say(e.hit, w, 'bounced off you'); }
     if (e.k === 'spill' && my) this.gain(-e.amt, 'Dropped');

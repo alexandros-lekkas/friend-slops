@@ -41,3 +41,9 @@ body[data-inside=broke-by-midnight] #settings {
 @media (max-height: 560px) {
   body[data-inside=broke-by-midnight] #settings { .set, .picks span { font-size: calc((15px) * var(--text-scale, 1)); } .categories button { font-size: calc((17px) * var(--text-scale, 1)); min-height: 44px; } .btn.btn:not(.round) { min-height: 44px; font-size: calc((16px) * var(--text-scale, 1)); } .category::before { display: none; } }
 }
+/* The wave of every game stands clear of the casino's own buttons: beside them, or under them where the bank takes the width. */
+body:has(#casino.touch) #gate-wave { right: calc(max(16px, env(safe-area-inset-right)) + 104px); }
+@media (max-width: 640px) {
+  body:has(#casino.touch) #gate-wave { right: 10px; }
+  body:has(#casino.touch.playing) #gate-wave { top: calc(max(14px, env(safe-area-inset-top)) + 50px); }
+}

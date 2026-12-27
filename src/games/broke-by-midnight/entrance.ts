@@ -295,6 +295,7 @@ class Casino extends Round<World, Act, Event> {
     const room = this.app.room();
     if (!room) return;
     hall.hidden = false;
+    hall.classList.remove('playing');
     const s = this.current, w = s?.world;
     const over = w?.phase === 'over', night = w?.phase === 'night' || w?.phase === 'final';
     const ranks = w && (night || over) ? standings(w) : [];
@@ -348,6 +349,7 @@ class Casino extends Round<World, Act, Event> {
     $('hud').hidden = this.intermission;
     hall.classList.toggle('film', w.dragging);
     if (this.intermission) return this.lobby(dt, now);
+    hall.classList.add('playing');
     this.results.hide();
     this.stake.hide();
     $('door').hidden = true;
