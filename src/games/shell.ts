@@ -12,6 +12,8 @@ type Page = Omit<Library, 'id' | 'outside' | 'finish' | 'talking'> & {
 };
 
 const PATIENCE = 4000;
+/** A friend who comes late has the plaza to walk about in meanwhile, and would freeze in the middle of a round. */
+const LATE = 15000;
 
 /** Only the module is cached. All scenery, listeners and match state belong to one visit. */
 export class Shell {
@@ -72,11 +74,10 @@ export class Shell {
 
   /** Whoever stands before it waits a few seconds at most. */
   private there(visit: Visit): boolean {
-    if (this.set.has(visit)) return true;
-    if (visit.prepareRound) return false;
     const now = performance.now();
     if (!this.waited.has(visit)) this.waited.set(visit, now);
-    if (now - this.waited.get(visit)! < PATIENCE) return false;
+    if (this.set.has(visit)) return true;
+    if (now - this.waited.get(visit)! < (visit.match && visit.prepareRound ? LATE : PATIENCE)) return false;
     this.set.add(visit);
     return true;
   }
@@ -85,6 +86,7 @@ export class Shell {
     if (visit.visible || !visit.match || !visit.prepareRound) return true;
     const round = visit.current;
     if (!round) return false;
+    if (performance.now() - (this.waited.get(visit) ?? Infinity) > LATE) return true;
     const previous = this.firstRound.get(visit);
     if (previous?.round === round) return previous.ready;
     const waiting = { round, ready: false };
