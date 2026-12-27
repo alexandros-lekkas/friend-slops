@@ -156,6 +156,8 @@ export interface LobbyEvents {
   gatePlaying?(): boolean;
   gate?(peer: string, data: unknown): void;
   nextGame?(peer: string, data: unknown): void;
+  /** Small and often, from any of them, as `place`. '' is the host. */
+  gateCast?(peer: string, bytes: Uint8Array): void;
   /** What is played behind the gate, for the next host. `whole`: with every secret. */
   gateSave?(whole: boolean): unknown;
   /** Whether that friend has a place in it. '' is me. */
@@ -473,6 +475,11 @@ export class Lobby {
         // Where a friend stands between two games. It goes straight from each to all, whoever hosts.
         if (isPlace(message)) {
           if (this.near.has(peer) && this.limit(peer).tossed.ok()) this.on.place?.(peer, message);
+          return;
+        }
+        // The same for a game behind a gate in which everybody moves themselves.
+        if (this.on.gateCast && this.who.some((p) => p.peer === peer) && this.on.gatePlaying?.()) {
+          if (this.limit(peer).tossed.ok()) this.on.gateCast(peer === this.hostPeer ? '' : peer, message);
           return;
         }
         if (!this.hosting) return peer === this.hostPeer ? this.snapshot(message) : undefined;
@@ -1493,6 +1500,15 @@ export class Lobby {
   private toGame(peer: string, t: 'gate' | 'next-game', data: object): void {
     if (this.closed || (this.hosting ? !this.guests.has(peer) : peer || !this.hostPeer)) return;
     this.link.tell(peer || this.hostPeer, { t, data });
+  }
+
+  /** The same to everybody at once, small and often. Some never arrive, and nobody waits for them. */
+  cast(bytes: Uint8Array): void {
+    if (this.closed) return;
+    for (const { peer } of this.who) {
+      const line = peer || this.hostPeer;
+      if (line && this.near.has(line)) this.link.toss(line, bytes);
+    }
   }
 
   /** What is special about each match of this room (deck.ts). */

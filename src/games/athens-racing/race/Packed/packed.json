@@ -1,0 +1,36 @@
+{
+ "models": [
+  {
+   "id": "model-0",
+   "bytes": 1396992
+  },
+  {
+   "id": "model-1",
+   "bytes": 2408076
+  },
+  {
+   "id": "model-2",
+   "bytes": 983476
+  },
+  {
+   "id": "model-3",
+   "bytes": 108876
+  },
+  {
+   "id": "model-4",
+   "bytes": 579920
+  }
+ ],
+ "bakes": {
+  "id": "bakes",
+  "bytes": 28499132,
+  "world": "c9dafd89571f91dc682ed137"
+ },
+ "late": [
+  {
+   "id": "late-Terrain",
+   "name": "Terrain",
+   "bytes": 2529116
+  }
+ ]
+}

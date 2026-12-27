@@ -738,7 +738,8 @@ function picture(now: number): void {
   const holding = nextGame.holding;
   for (const button of nextGameBlocked) button.disabled = holding;
   const inside = gates.frame(dt, now / 1000);
-  emotes.visit(inside);
+  // A game in which nobody waves needs no button for it.
+  emotes.visit(inside && !!gates.active?.emote);
   if (inside) return;
   controls.fingers?.among(!!lobby);
   const time = now / 1000;
@@ -1230,6 +1231,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     gateOver: () => !!gates.active?.current?.finished,
     gate: (peer, data) => gates.receive(peer, data),
     nextGame: (peer, data) => nextGame.receive(peer, data),
+    gateCast: (peer, bytes) => gates.active?.heard?.(peer, bytes),
     place: (peer, bytes) => stage.plaza?.heard(peer, bytes),
     emote(who, seat, emote) {
       if (gates.active?.emote) return gates.active.emote(who, emote);
@@ -1530,7 +1532,7 @@ const gates = new Shell({
   island: () => !!session,
   back: () => showMenu('lobby'),
   leave: leaveRoom,
-  invite: () => void invite(),
+  invite: () => invite(),
   settings: () => settingsBoard.open(),
   tuning: () => settingsBoard.isOpen,
   mic: () => voice.turn(!voice.on),
@@ -1625,24 +1627,28 @@ async function duel(): Promise<void> {
 $('duel').onclick = () => void duel();
 $('learn').onclick = () => show('school');
 /** Phones have their own way to send a link. Elsewhere it is copied. */
-async function invite(code = lobby?.code): Promise<void> {
+async function invite(code = lobby?.code): Promise<string> {
   const url = `${location.origin}/#${code}`;
   try {
     // What was sent shows in the share sheet itself.
-    if (controls.touch && navigator.share) return await navigator.share({ url });
+    if (controls.touch && navigator.share) {
+      await navigator.share({ url });
+      return '';
+    }
     await navigator.clipboard.writeText(url);
   } catch {
     // They closed the share sheet, or the browser keeps the clipboard to itself. Then the code has to do.
-    if (controls.touch && 'share' in navigator) return;
+    if (controls.touch && 'share' in navigator) return '';
     shake($('code'));
     inviteSays('invite', 'Use code', code);
     clearTimeout(said);
     said = window.setTimeout(inviteSays, 2200);
-    return;
+    return 'Use code ' + code;
   }
   inviteSays('done', 'Copied');
   clearTimeout(said);
   said = window.setTimeout(inviteSays, 2200);
+  return 'Link copied';
 }
 let said = 0;
 /** `letters`: what is left to tell a friend. In a match the code stands nowhere else. */

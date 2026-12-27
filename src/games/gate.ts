@@ -26,7 +26,8 @@ export interface Library {
   outside(): void;
   finish(winnerRow?: number): void;
   leave(): void;
-  invite(): void;
+  /** Says in a word what became of it: a link to send, or the code to tell. */
+  invite(): void | Promise<string>;
   settings(): void;
   tuning(): boolean;
   mic(): void;
@@ -51,6 +52,8 @@ export interface Visit {
   readonly match?: Pick<Match<PartyWorld, never, never>, 'members' | 'seatOf' | 'save' | 'seated' | 'game' | 'number'>;
   readonly current?: { readonly finished: boolean };
   receive(room: Lobby, peer: string, message: unknown): void;
+  /** Something small and often from a friend, straight from their browser (Lobby.cast). */
+  heard?(peer: string, bytes: Uint8Array): void;
   /** The round goes on in this browser. See Match.takeOver. */
   goOn?(room: Lobby, kept: Partial<Kept>, alone?: boolean): void;
   end(): void;
