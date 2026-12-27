@@ -1,12 +1,26 @@
 /** Paying out one round. Everybody plays with their own money. */
-import { BOOST, boosted, type Bet, type Event, type World } from './world';
+import { WELCOME, lightCap, perkCap } from './evening';
+import { BOOST, boosted, type Bet, type Event, type Player, type World } from './world';
 
 /** A bet that just ended. */
 export interface Due { s: number; bet: Bet }
 
-// A lit table doubles the profit, never the stake. Cash-out buttons quote this same amount.
-export function payout(w: World, s: number, stake: number, pay: number): number {
-  return pay > stake && boosted(w, s) ? pay + Math.floor((pay - stake) * BOOST) : pay;
+function light(w: World, s: number, profit: number, player?: Player) {
+  const available = player ? Math.max(0, lightCap(w.day) - (player.lit ?? 0)) : Infinity;
+  return profit > 0 && boosted(w, s) ? Math.min(available, Math.floor(profit * BOOST)) : 0;
+}
+
+function benefit(w: World, p: Player, stake: number, profit: number) {
+  if (w.phase === 'lobby' || !stake || p.out || !profit) return 0;
+  if (w.day === 1 && !p.welcomed) return WELCOME;
+  if (p.perk === (profit > 0 ? 'double' : 'refund')) return Math.min(perkCap(w.day), Math.abs(profit));
+  return 0;
+}
+
+/** Quote the same remaining bonus as settlement, without consuming it. */
+export function payout(w: World, s: number, stake: number, pay: number, id?: number): number {
+  const p = id === undefined ? undefined : w.players[id];
+  return pay + light(w, s, pay - stake, p) + (p ? benefit(w, p, stake, pay - stake) : 0);
 }
 
 export function payRound(w: World, s: number, due: Due[]): Event[] {
@@ -16,7 +30,14 @@ export function payRound(w: World, s: number, due: Due[]): Event[] {
     const stake = mine.reduce((n, b) => n + b.amt, 0);
     let pay = mine.reduce((n, b) => n + b.pay!, 0);
     // Extras go by the whole round, so nobody wins by betting on both sides.
-    const extra = payout(w, s, stake, pay) - pay;
+    const player = w.players[p];
+    const lit = light(w, s, pay - stake, player), perk = benefit(w, player, stake, pay - stake);
+    player.lit = (player.lit ?? 0) + lit;
+    if (perk) {
+      if (w.day === 1) player.welcomed = true;
+      else delete player.perk;
+    }
+    const extra = lit + perk;
     if (extra) {
       const best = mine.reduce((a, b) => (b.pay! - b.amt > a.pay! - a.amt ? b : a));
       best.pay! += extra;

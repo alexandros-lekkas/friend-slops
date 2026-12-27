@@ -163,12 +163,12 @@ export function marquee(g: Gate): THREE.Group {
           const t = i / 24;
           return [1.49 * t - 0.32 * t ** 4, 3.26 * t * (1 - 0.94 * t) + 0.21 * t * Math.sin(a), t * t * 0.38 * Math.cos(a)];
         });
-        const leaf = blade(arch, (t) => (j % 4 ? 0.164 : 0.198) * Math.sin(Math.PI * t ** 1.15) ** 0.69,
-          ['#426024', '#225036', '#3e6c27'][j % 3], { cuts: j % 2 ? 12 : 0, fold: 0.53, tip: '#a6ae3d' });
+        const leaf = blade(arch, (t) => (j % 4 ? 0.143 : 0.165) * Math.sin(Math.PI * t ** 1.08) ** 0.95,
+          ['#426024', '#225036', '#3e6c27'][j % 3], { cuts: j % 2 ? 12 : 0, fold: 0.78, tip: '#a6ae3d' });
         const tint = leaf.attributes.color;
         for (let i = 0; i < tint.count; i++) {
           const shade = (0.95 - layer * 0.22) * (0.54 + 0.35 * leaf.attributes.position.getX(i));
-          tint.setXYZ(i, tint.getX(i) * shade, tint.getY(i) * shade * 0.77, tint.getZ(i) * shade);
+          tint.setXYZW(i, tint.getX(i) * shade, tint.getY(i) * shade * 0.77, tint.getZ(i) * shade, LEAF);
         }
         parts.push(leaf.scale(scale, scale, scale).rotateZ(0.65 - layer * 0.43 + 0.12 * Math.cos(a)).rotateY(a).translate(at * s, size * 0.87, z));
       }

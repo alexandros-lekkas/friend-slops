@@ -17,6 +17,7 @@ it('settles one shared craps result after the shooter leaves at midnight', () =>
   g.join('Shooter', 0);
   g.join('Friend', 1);
   g.act(0, { k: 'start' });
+  g.world.day = 2;
   const s = at('craps');
   goTo(g, 0, s);
   goTo(g, 1, s);

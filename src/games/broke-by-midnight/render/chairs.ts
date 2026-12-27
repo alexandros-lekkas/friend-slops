@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRAIN, GRAIN_SIZE, type Kit } from '../party/kit';
+import { ground } from '../sim/room';
 import { fine } from './fittings';
 
 const LEATHER = 0x611827, BRASS = 0xd9a24a, PIPING = 0x8a4a2c, MOST = 96;
@@ -92,7 +93,7 @@ export class Stools {
     let id = 0;
     for (const s of spots.values()) {
       id++;
-      seat.center.set(s.x, 0.3, s.z);
+      seat.center.set(s.x, ground(s.x, s.z) + 0.3, s.z);
       if (!camera || frustum.intersectsSphere(seat)) all.push({ s, d: eye.distanceToSquared(seat.center), id });
     }
     all.sort((a, b) => a.d - b.d);
@@ -101,7 +102,7 @@ export class Stools {
     this.last = key;
     all.forEach(({ s, id }, i) => {
       const pool = i < round ? this.near : this.far, index = i < round ? i : i - round;
-      pool.setMatrixAt(index, m.makeRotationY(s.yaw).setPosition(s.x, 0, s.z));
+      pool.setMatrixAt(index, m.makeRotationY(s.yaw).setPosition(s.x, ground(s.x, s.z), s.z));
       pool.setColorAt(index, new THREE.Color(1, 0.84 + (id * 17 % 7) * 0.04, 0.84 + (id * 11 % 9) * 0.04));
     });
     this.near.count = Math.min(round, all.length);

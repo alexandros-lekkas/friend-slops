@@ -251,14 +251,14 @@ export function scene(tables: Tables, ids: number[]): Scene {
       for (let i = -7; i <= 7; i++) if (i) k.ball('glow', 0xffdb98, 0.028, { x: i * 0.245, y: 2.085, z: -4.93, bright: 1.6 }, 6);
       k.box('metal', BRASS, 3.1, 0.03, 0.1, { y: 2.1, z: -4.96 }, 0.01);
       flat(lanes(), WIDE, LONG, TRACK.x, 0.43, TRACK.z);
-      sign('HORSES', 0x7dff6a, 1.1, HALF_X - 0.35, 3.4, 0, -Math.PI / 2);
+      sign('HORSES', 0x7dff6a, 1.1, -HALF_X + 0.35, 4.25, TRACK.z, Math.PI / 2);
       stools(ids[0]);
     },
     camera({ x, eye, target, portrait, box }) {
       const raceZ = horses.reduce((sum, horse) => sum + horse.position.z, 0) / horses.length;
       // The whole straight runs past the rail. On a narrow phone follow the pack to the line.
       const centre = portrait ? THREE.MathUtils.clamp(raceZ, TRACK.z - 3.8, TRACK.z + 3.8) : TRACK.z;
-      eye.set(x - (portrait ? 4.1 : 5.3), portrait ? 2.8 : 3.08, centre);
+      eye.set(x + (portrait ? 4.1 : 5.3), portrait ? 2.8 : 3.08, centre);
       target.set(x, 1, centre);
       box(x, 1, centre, 2.46, 1.32, portrait ? 3.65 : 10.85);
       if (!portrait || centre < TRACK.z - 2.5) box(x, 2.36, TRACK.z - 5, 2.8, 0.25, 0);

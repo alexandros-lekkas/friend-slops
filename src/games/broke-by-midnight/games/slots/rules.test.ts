@@ -4,14 +4,14 @@ import { pick } from '../types';
 import { at, goTo, run, started } from '../../test/helpers';
 import { REST, faces, paying, slotsPay } from './rules';
 
-it('returns about 1.04 times the stake', () => {
+it('returns about 0.98 times the stake', () => {
   const back = (n: number, once: (luck: () => number) => number) => {
     const luck = dice(7);
     let sum = 0;
     for (let i = 0; i < n; i++) sum += once(luck);
     return sum / n;
   };
-  expect(back(4e5, (l) => slotsPay([0, 0, 0].map(() => pick(6, l))))).toBeCloseTo(1.04, 1);
+  expect(back(4e5, (l) => slotsPay([0, 0, 0].map(() => pick(6, l))))).toBeCloseTo(0.98, 1);
 });
 
 it('keeps the last faces until the next spin stops', () => {

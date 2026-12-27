@@ -48,7 +48,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   return {
     held: tableHands,
     staff: [DEALER, JACK.x, JACK.z - 1.75, 0, 0],
-    still(floor) { lowLamp(floor.k, { x: JACK.x, z: JACK.z - 0.4 }, 1.04); },
+    still(floor) { lowLamp(floor.k, { x: JACK.x, z: JACK.z - 1.2 }, 1.93); },
     camera: cardTable(x, z, close),
     frame(w, viewer) {
       world = w;

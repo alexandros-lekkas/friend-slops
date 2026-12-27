@@ -35,7 +35,7 @@ export const rules: TableRules = {
     // Whoever left, or was knocked off, takes the height they had. Before the start that is the stake.
     for (const b of t.bets) {
       const p = g.world.players[b.p];
-      if (b.pay === undefined && (!p?.here || p.at !== s)) cash(g, s, b, hundredths(rocketAt(now - TICK)));
+      if (b.pay === undefined && (!p?.here || p.at !== s || (g.world.phase === 'last' && g.world.clock - g.world.until >= 8))) cash(g, s, b, hundredths(rocketAt(now - TICK)));
     }
     // Midnight waits for live stakes, not an empty flight.
     if (g.world.phase === 'last' && t.bets.every((b) => b.pay !== undefined)) {

@@ -1,7 +1,11 @@
+import { visible as diceFor } from '../games/liars/rules';
+import { PERKS, buyIn, inAlley, mayPlay, stake } from './evening';
+import { offer, spin, startSpin } from './final';
 /** The rules. No drawing, no network, no real clock: tests play whole games with it. */
-import { PLACES, START } from './room';
+import { arrival, barriers, PLACES } from './room';
 import type { Body, Input, Rules } from '../party/types';
 import { TICK, move } from './move';
+import { finishPlate, startPlate } from '../games/sink/rules';
 import * as rules from '../games/rules';
 import type { Luck, TableRules } from '../games/types';
 import { payRound, type Due } from './settle';
@@ -11,7 +15,7 @@ import { rivals } from './rivals';
 import { pickUp, spill, sweep } from './floor';
 import { collect, drag, prowl } from './shark';
 import { DAY, DAYS, DOWN, DRAG, GOLDEN, LEAST, MOST, NIGHT, NO_LIMIT, pileFor, PRACTICE, freshNight, freshStock, freshTable, freshWorld,
-  debt, loan, most, newcomer, riding, safe, standings, worth, type Act, type Bet, type Event, type Player, type Table, type World } from './world';
+  standings, most, newcomer, riding, safe, worth, type Act, type Bet, type Event, type Player, type Table, type World } from './world';
 
 /** On foot, for the host and for a guest's own browser alike: nobody walks through anybody. */
 export function walk(w: World, p: Body, me: Player, input: Input): void {
@@ -31,7 +35,7 @@ export function walk(w: World, p: Body, me: Player, input: Input): void {
   }
   // A new prediction starts at the last acknowledged press, including any jump buffered in the air.
   if (p !== me && p.jumpHeld === undefined) { p.jumpHeld = me.jumpHeld; p.buffer = me.buffer; }
-  move(p, input, down, me.coffee ? 1.45 : 1);
+  move(p, input, down, me.coffee ? 1.45 : 1, TICK, barriers(w));
 }
 /** How close two people get. */
 const ROOM = 0.62;
@@ -61,6 +65,8 @@ export class Game {
     if (players[id]) {
       // A replacement is not the previous occupant. Loose chips may still be picked up.
       for (const c of this.world.chips) if (c.of === id) c.of = -1;
+      for (const q of players) if (q.backing === id) delete q.backing;
+      if (this.world.final) delete this.world.final.bets[id];
       this.shoes = this.shoes.filter((s) => s.from !== id && s.hit !== id);
     }
     this.cool.delete(id);
@@ -68,6 +74,7 @@ export class Game {
       id, name, look, here: true, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, pitch: 0,
       at: -1, seat: 0, down: 0, spilt: 0, coffee: false, shoe: 1, glove: 0, rope: 0, today: 0, from: 0, scrub: 0, ...newcomer(this.world),
     };
+    if (this.world.phase !== 'lobby') p.welcomed = true;
     p.from = worth(p);
     players[id] = p;
     this.place(p);
@@ -92,7 +99,7 @@ export class Game {
   }
 
   private place(p: Player): void {
-    Object.assign(p, { x: START.x + ((p.id % 4) - 1.5) * 1.3, z: START.z + Math.floor((p.id % MOST) / 4) * 1.2, y: 0, vx: 0, vy: 0, vz: 0, at: -1, down: 0 });
+    Object.assign(p, { ...arrival(p.id, inAlley(p)), y: 0, vx: 0, vy: 0, vz: 0, at: -1, down: 0 });
   }
 
   drive(id: number, input: Input): void {
@@ -111,6 +118,7 @@ export class Game {
   act(id: number, a: Act): void {
     this.take(id, a);
     this.payOut();
+    if (this.world.players[id]) this.reenter(this.world.players[id]);
   }
 
   private take(id: number, a: Act): void {
@@ -118,6 +126,16 @@ export class Game {
     const p = w.players[id];
     if (!p?.here || !a || typeof a.k !== 'string') return;
     if (a.k === 'leave') return this.stand(p);
+    if (a.k === 'perk') {
+      if (w.phase === 'night' && !p.out && !p.perk && typeof a.perk === 'string' && Object.hasOwn(PERKS, a.perk)) p.perk = a.perk;
+      return;
+    }
+    if (a.k === 'support') {
+      if (p.out === 'house' && !w.dragging && (w.phase === 'night' || w.phase === 'day' || (w.phase === 'final' && w.final?.result === undefined))
+        && Number.isInteger(a.p) && standings(w).some((q) => q.p === a.p && !q.out)) p.backing = a.p;
+      return;
+    }
+    if (a.k === 'final') return offer(w, p, a.amt, a.pick);
     if (a.k === 'ready') {
       if (w.phase !== 'night' || p.ready) return;
       p.ready = true;
@@ -130,11 +148,14 @@ export class Game {
       return;
     }
     if (w.clock < p.down) return;
-    if (w.phase === 'night' || w.phase === 'over' || w.dragging) return;
+    if (w.phase === 'night' || w.phase === 'over' || w.phase === 'final' || w.dragging) return;
     // Finish hands already in play. Nobody changes seats or knocks another player off after the bell.
-    if (w.phase === 'last' && (a.k === 'sit' || a.k === 'throw' || a.k === 'shove')) return;
+    if (w.phase === 'last' && (w.clock - w.until >= 5 || a.k === 'sit' || a.k === 'throw' || a.k === 'shove')) return;
+    if (p.out === 'house' && a.k !== 'throw') return;
+    if (inAlley(p) && (a.k === 'shove' || a.k === 'throw')) return;
     if (a.k === 'shove') return this.shove(p);
     if (a.k === 'throw') return this.throwShoe(p);
+    if (a.k === 'scrub' && p.at < 0) return startPlate(w, p);
     if (a.k === 'sit') return this.sit(p, a.s);
     const kind = PLACES[p.at]?.kind;
     if (!kind) return;
@@ -147,10 +168,11 @@ export class Game {
   private sit(p: Player, s: number): void {
     if (!Number.isInteger(s)) return;
     const place = PLACES[s];
-    if (!place || p.at >= 0) return;
+    if (!place || p.at >= 0 || !mayPlay(this.world, p, place)) return;
     const taken = new Set(this.world.players.filter((q) => q.here && q.at === s).map((q) => q.seat));
     // A house guest playing a live hand keeps their place until it ends.
     for (const h of this.world.tables[s].poker?.hands ?? []) if (h.p < 0 && !h.out && h.won === undefined) taken.add(h.seat);
+    for (const h of this.world.tables[s].liars?.hands ?? []) if (h.p !== p.id) taken.add(h.seat);
     let best = -1, near = 5;
     place.seats.forEach((seat, i) => {
       // A guest's stool is the last choice, but they do give it up.
@@ -160,7 +182,9 @@ export class Game {
     });
     if (best < 0) return;
     makeRoom(this.world, s, best);
+    delete p.plateAt;
     this.seat(p, s, best);
+    if (this.world.phase === 'day') p.sat = true;
   }
 
   private seat(p: Player, s: number, n: number): void {
@@ -189,7 +213,7 @@ export class Game {
   private inFront(p: Player, reach: number, wide: number): Player | undefined {
     let best: Player | undefined, near = reach;
     for (const q of this.world.players) {
-      if (q === p || !q.here || safe(this.world, q) || Math.abs(q.y - p.y) > 1.6) continue;
+      if (q === p || inAlley(q) || !q.here || safe(this.world, q) || Math.abs(q.y - p.y) > 1.6) continue;
       const dx = q.x - p.x, dz = q.z - p.z;
       const far = Math.hypot(dx, dz);
       if (far > near || (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / (far || 1) < wide) continue;
@@ -241,6 +265,7 @@ export class Game {
   private throwShoe(p: Player): void {
     if (p.at >= 0 || p.shoe < 1 || !this.ready(p.id, 0.8)) return;
     p.shoe--;
+    if (p.out) p.shoeAt = this.world.clock + 8;
     const q = this.inFront(p, 14, 0.985);
     if (!q) return void this.events.push({ k: 'throw', p: p.id, hit: -1 });
     const land = this.world.clock + Math.max(0.15, Math.hypot(q.x - p.x, q.z - p.z) / 14);
@@ -321,7 +346,11 @@ export class Game {
     const t = w.tables[s];
     if (t.phase === 'open') return;
     const rule = rules[PLACES[s].kind];
-    if (t.phase === 'run' || t.phase === 'deal') return rule.step?.(this, t, s);
+    if (t.phase === 'run' || t.phase === 'deal') {
+      // Finish the dealer and any unplayed hands briskly after the bell.
+      if (w.phase === 'last' && w.clock - w.until >= 6) t.until = Math.min(t.until, w.clock);
+      return rule.step?.(this, t, s);
+    }
     if (w.clock < t.until) return;
     if (t.phase === 'count') return rule.start?.(this, t, s);
     rule.reset?.(t);
@@ -339,22 +368,49 @@ export class Game {
     if (from < to) this.goldenAt = from + this.luck() * (to - from);
   }
 
-  /** The shark lends everybody the same and wants a tenth more back. What was left over stays, and so does an old debt. */
+  private reenter(p: Player) {
+    const w = this.world;
+    if (w.phase !== 'day' || w.clock >= w.until || !inAlley(p) || p.cash < buyIn(w)) return;
+    this.stand(p);
+    p.cash -= buyIn(w);
+    delete p.out;
+    p.returned = true;
+    stake(p, w.day, true);
+    this.place(p);
+  }
+
   private morning(day: number): void {
     const w = this.world;
     Object.assign(w, { phase: 'day', day, until: w.clock + DAY, golden: 0, stock: freshStock(), plates: 0, pile: pileFor(w.players.filter((p) => p.here).length), chips: [], dragging: false, tonight: freshNight() });
     delete w.shark;
+    delete w.final;
+    delete w.receipt;
+    if (day === 1) delete w.demo;
+    this.shoes = [];
     w.tables = PLACES.map(freshTable);
     for (const p of [...w.players, ...(w.regulars ?? [])]) {
-      if (day === 1) Object.assign(p, { cash: 0, owes: 0 });
+      if (day === 1) {
+        delete p.out;
+        delete p.returned;
+        delete p.perk;
+        p.cash = p.owes = 0;
+      }
       if ('today' in p) p.from = worth(p);
-      p.cash += loan(day);
-      p.owes += debt(day);
+      else {
+        delete p.bets;
+        if (p.out) p.at = -1;
+      }
+      if (!p.out) stake(p, day);
       p.spilt = 0;
     }
     for (const p of w.players) {
       Object.assign(p, { today: 0, scrub: 0, coffee: false, ready: false, paid: false, short: false });
-      if (day === 1) Object.assign(p, { shoe: 1, glove: 0, rope: 0 });
+      if (day === 1) {
+        Object.assign(p, { shoe: 1, glove: 0, rope: 0, sat: false, welcomed: false });
+        delete p.backing;
+      }
+      delete p.plateAt;
+      if (p.out === 'house') p.shoe = 1;
       this.place(p);
     }
     this.planGolden();
@@ -365,7 +421,15 @@ export class Game {
   private bell(): void {
     const w = this.world;
     w.phase = 'last';
-    for (const t of w.tables) if (t.phase === 'count') t.until = w.clock;
+    for (const [s, t] of w.tables.entries()) {
+      // A regular's decorative reels carry no stakes. Never hold up the shark for them.
+      if (PLACES[s].kind === 'slots' && t.phase === 'run' && !t.bets.length) t.phase = 'done';
+      if (t.phase === 'count') t.until = w.clock;
+      if (t.poker) {
+        t.poker.deadline = w.clock + 5;
+        t.until = Math.min(t.until, w.clock + 2);
+      }
+    }
     this.events.push({ k: 'bell' });
   }
 
@@ -385,8 +449,14 @@ export class Game {
     delete w.shark;
     w.dragging = false;
     for (const p of w.players) p.today = worth(p) - p.from;
-    w.phase = w.day >= DAYS ? 'over' : 'night';
-    if (w.phase === 'over') w.final = standings(w);
+    // Nobody can earn a return or back a contender. Don't play empty nights.
+    if (standings(w).every((q) => q.out === 'house')) {
+      w.phase = 'over';
+      this.events.push({ k: 'over' });
+      return;
+    }
+    if (w.day >= DAYS) return startSpin(this);
+    w.phase = 'night';
     w.until = w.clock + NIGHT;
     this.events.push({ k: w.phase });
   }
@@ -395,7 +465,13 @@ export class Game {
     const w = this.world, before = w.clock;
     w.clock += TICK;
     const every = (hertz: number) => Math.floor(w.clock * hertz) !== Math.floor(before * hertz);
-    this.landShoes();
+    if (w.phase === 'final') return spin(this);
+    if (w.phase === 'over') return;
+    if (w.phase === 'night') {
+      if (w.clock >= w.until || w.players.every((p) => p.ready || !p.here)) this.morning(w.day + 1);
+      return;
+    }
+    if (w.phase === 'day' || w.phase === 'lobby') this.landShoes();
     if (every(5)) { regulars(this); rivals(this); }
     for (let s = 0; s < w.tables.length; s++) this.runTable(s);
     this.payOut();
@@ -403,6 +479,13 @@ export class Game {
     if (w.phase === 'lobby') {
       for (const p of w.players) if (p.cash < PRACTICE / 4 && !riding(w, p.id)) p.cash = PRACTICE;
     } else if (w.phase === 'day') {
+      for (const p of w.players) {
+        if (p.out === 'house' && !p.shoe && w.clock >= (p.shoeAt ?? 0)) p.shoe = 1;
+        if (inAlley(p)) {
+          if (p.plateAt && w.clock >= p.plateAt && w.clock < w.until) finishPlate(this, p);
+          this.reenter(p);
+        }
+      }
       if (this.goldenAt && w.clock >= this.goldenAt) {
         this.goldenAt = 0;
         w.golden = w.clock + GOLDEN;
@@ -417,7 +500,7 @@ export class Game {
         drag(this, TICK);
         if (w.clock >= w.until) this.evening();
       } else if (w.tables.every((t) => t.phase === 'open' || t.phase === 'done')) this.midnight();
-    } else if (w.phase === 'night' && (w.clock >= w.until || w.players.every((p) => p.ready || !p.here))) this.morning(w.day + 1);
+    }
   }
 }
 
@@ -426,8 +509,9 @@ export const RULES: Rules<World, Act, Event> = {
   valid: (a) => a.k !== 'start',
   create: (world) => new Game(world),
   visible(w, key, seat) {
-    if (key !== 'tables' || !w.tables.some((t) => t.poker?.hands.length)) return;
+    if (key !== 'tables' || !w.tables.some((t) => t.liars || t.poker?.hands.length)) return;
     return w.tables.map((t) => {
+      if (t.liars) return diceFor(t, seat);
       const k = t.poker;
       if (!k) return t;
       const hands = k.hands.map((h) => h.p === seat || (k.showing && !h.out) ? h : { ...h, cards: [52, 52] });

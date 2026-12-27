@@ -1,3 +1,5 @@
+import { DAYS, NIGHTS, night, type Entry, type Perk } from './evening';
+export { DAY, DAYS, NIGHT } from './evening';
 import type { Body } from '../party/types';
 import { PLACES } from './room';
 import type { Regular } from './regulars';
@@ -5,12 +7,7 @@ import type { Regular } from './regulars';
 export const MOST = 8;
 /** The guests of the house, by look. */
 export const GUESTS = ['Mickey', 'Lola', 'Vince', 'Dot', 'Roxy', 'Earl'];
-export const DAY = 240;
-export const DAYS = 5;
-/** What the shark lends everybody each evening, and what he wants back at midnight: a tenth more. Sitting still loses. */
-export const LOANS = [250, 500, 1000, 2500, 5000];
-export const INTEREST = 0.1;
-export const NIGHT = 14;
+export const LOANS = NIGHTS.map((n) => n.stake);
 export const GOLDEN = 60;
 /** The table in the light pays double: this much more on what somebody wins. In golden hour every table is lit. */
 export const BOOST = 1;
@@ -29,7 +26,7 @@ export const PILE = 30;
 /** Five plates per friend at the opening bell. Joining the room again never restocks the sink. */
 export const pileFor = (friends: number) => Math.min(PILE, friends * 5);
 /** The most one person may have on a table, by night. In the last minute there is no limit. */
-export const LIMITS = [100, 200, 400, 1000, 2000];
+export const LIMITS = NIGHTS.map((n) => n.limit);
 export const NO_LIMIT = 60;
 /** A knock spills this share of what somebody has on them, in this many piles, and not again for some seconds. */
 export const SPILL = 0.1;
@@ -42,7 +39,7 @@ export const DRAG = 3.5;
 export const DOWN = 1.5;
 export const RECOVER = 2;
 
-export type Phase = 'lobby' | 'day' | 'last' | 'night' | 'over';
+export type Phase = 'lobby' | 'day' | 'last' | 'night' | 'final' | 'over';
 /** Everything the shop sells. */
 export type Ware = 'shoe' | 'glove' | 'rope' | 'coffee';
 /** Prices are shares of the night's debt. */
@@ -53,7 +50,11 @@ export const ITEMS: Record<Ware, { name: string; does: string; share: number; st
   coffee: { name: 'Espresso', does: 'Fast all night', share: 0.05, stock: 6 },
 };
 
-export interface Player extends Body {
+export interface Player extends Body, Entry {
+  sat?: boolean;
+  welcomed?: boolean;
+  backing?: number;
+  shoeAt?: number;
   id: number;
   name: string;
   look: number;
@@ -83,6 +84,7 @@ export interface Player extends Body {
   from: number;
   /** Scrubs on the plate in my hands. */
   scrub: number;
+  plateAt?: number;
 }
 
 export interface Bet { p: number; amt: number; pick: number; cards?: number[]; stood?: boolean; out?: number; pay?: number; keep?: number;
@@ -101,6 +103,7 @@ export interface Table {
   shooter?: number;
   /** Poker: the hand being played, and the seat with the dealer button. */
   poker?: Poker;
+  liars?: import('../games/liars/rules').Round;
   button?: number;
   rank?: number;
 }
@@ -161,13 +164,15 @@ export interface Tonight {
   parcel?: { x: number; z: number; by: number };
   parcelAt: number;
 }
-/** One line of the ranking. A house guest has p -1. */
-export interface Stand { p: number; look: number; name: string; cash: number; worth: number }
+/** One line of the ranking. A house guest has p = -1 - look. */
+export interface Stand extends Entry { p: number; look: number; name: string; cash: number; worth: number }
 
 export interface World {
   /** The last receipt stays the same until everybody has read it. */
-  final?: Stand[];
+  receipt?: Stand[];
   phase: Phase;
+  demo?: boolean;
+  final?: { solo: boolean; bets: Record<number, { amt: number; pick: number }>; result?: number };
   clock: number;
   day: number;
   /** When this phase ends. */
@@ -186,7 +191,7 @@ export interface World {
   /** After midnight, while he drags people off. */
   dragging?: boolean;
   tonight: Tonight;
-  /** Guests of the house. Only for looks. */
+  /** Guests of the house. Rivals in a solo game. */
   regulars?: Regular[];
 }
 
@@ -218,6 +223,9 @@ export type Event =
   | { k: 'nolimit' | 'prowl' | 'burst' | 'golden' | 'parcel' | 'bell' | 'morning' | 'night' | 'over' };
 
 export type Act =
+  | { k: 'perk'; perk: Perk }
+  | { k: 'support'; p: number }
+  | { k: 'final'; amt: number; pick: number }
   | { k: 'sit'; s: number }
   | { k: 'leave' | 'shove' | 'throw' | 'grab' | 'hit' | 'stand' | 'double' | 'split' | 'scrub' | 'toast' | 'pay' | 'start' | 'roll' | 'ready' }
   | { k: 'bet'; amt: number; pick: number }
@@ -242,7 +250,7 @@ export type Act =
 
 const of = (list: readonly number[], day: number) => list[Math.max(1, Math.min(day, DAYS)) - 1];
 export const loan = (day: number) => of(LOANS, day);
-export const debt = (day: number) => Math.round(loan(day) * (1 + INTEREST));
+export const debt = (day: number) => night(day).line;
 /** What the shark wants from everybody tonight. */
 export const due = (w: World): number => debt(w.day);
 export const share = (day: number, part: number) => Math.max(1, Math.round(debt(day) * part));
@@ -263,23 +271,25 @@ export const most = (w: World, s: number, p: number): number =>
 const pledged = (w: World, p: number): number => w.tables.reduce((n, t) => n + (t.poker?.hands.find((h) => h.p === p && !h.out && h.won === undefined)?.all ?? 0), 0);
 /** Everybody, the richest first. Money on a table still counts. Alone you play against the guests of the house. */
 export function standings(w: World): Stand[] {
-  if (w.final) return w.final;
-  const all: Stand[] = w.players.filter((p) => p.here).map((p) => ({ p: p.id, look: p.look, name: p.name, cash: p.cash, worth: worth(p) + riding(w, p.id) }));
-  if (all.length < 2) for (const r of w.regulars ?? []) all.push({ p: -1, look: r.look, name: GUESTS[r.look], cash: r.cash, worth: worth(r) + pledged(w, -1 - r.look) });
-  return all.sort((a, b) => b.worth - a.worth);
+  if (w.receipt) return w.receipt;
+  const all: Stand[] = w.players.filter((p) => p.here).map((p) => ({ p: p.id, out: p.out, look: p.look, name: p.name, cash: p.cash, worth: worth(p) + riding(w, p.id) }));
+  if (w.final?.solo ?? (all.length < 2)) for (const r of w.regulars ?? []) all.push({ p: -1 - r.look, out: r.out, look: r.look, name: GUESTS[r.look], cash: r.cash, worth: worth(r) + pledged(w, -1 - r.look) });
+  return all.sort((a, b) => Number(!!a.out) - Number(!!b.out) || b.worth - a.worth);
 }
 /** Who wears the crown: a player, or -1 for a guest, a tie or nobody yet. */
 export function leader(w: World): number {
   const [a, b] = w.phase === 'lobby' ? [] : standings(w);
-  return a && a.worth !== b?.worth ? a.p : -1;
+  return a && !a.out && a.p >= 0 && (b?.out || a.worth !== b?.worth) ? a.p : -1;
 }
 
 /** What somebody starts with who comes in now: as much as the last one in the ranking. */
-export function newcomer(w: World): { cash: number; owes: number; paid?: boolean } {
+export function newcomer(w: World): Entry & { cash: number; owes: number; paid?: boolean } {
   if (w.phase === 'lobby') return { cash: PRACTICE, owes: 0 };
-  const here = w.players.filter((p) => p.here).map((p) => ({ cash: p.cash + riding(w, p.id), owes: p.owes, paid: p.paid }));
+  if (w.phase === 'final' || w.phase === 'over' || (w.phase === 'last' && w.dragging)) return { cash: 0, owes: 0, out: 'house' };
+  const here = w.players.filter((p) => p.here && !p.out).map((p) => ({ cash: p.cash + riding(w, p.id), owes: p.owes, paid: p.paid }));
   const last = here.sort((a, b) => worth(a) - worth(b))[0];
-  if (!last) return { cash: loan(w.day), owes: debt(w.day) };
+  if (!last) return { cash: 0, owes: 0, out: 'alley' };
+  if (w.phase === 'night') return { cash: 0, owes: 0 };
   return { cash: last.cash, owes: last.owes, ...(last.paid && { paid: true }) };
 }
 

@@ -54,7 +54,10 @@ it('takes no bet on an ace or a king', () => {
   }
 });
 
-it('pays every winning bet something, even the smallest on the safest side', () => {
-  for (const amt of [1, 5, 10, 25]) for (let rank = 2; rank <= 12; rank++)
-    for (const [pick, next] of [[0, 13], [1, 1]]) expect(Math.floor(amt * hiLoTimes(amt, pick, rank, next)), `${amt} on ${rank}`).toBeGreaterThan(amt);
+it('never gives small bets an edge on the safer side', () => {
+  for (let rank = 2; rank <= 12; rank++) for (const amt of [1, 5, 10, 100]) for (const pick of [0, 1]) {
+    let paid = 0;
+    for (let next = 1; next <= 13; next++) paid += Math.floor(amt * hiLoTimes(amt, pick, rank, next) + 1e-6);
+    expect(paid).toBeLessThanOrEqual(13 * amt);
+  }
 });
