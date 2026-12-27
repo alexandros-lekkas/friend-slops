@@ -29,12 +29,19 @@ const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|fa
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
 const imports = new Map<string, string[]>();
+const gameOwners = new Map<string, string>();
 const offlineFiles: Plugin = {
   name: 'offline-files',
   generateBundle(_, bundle) {
     imports.clear();
+    gameOwners.clear();
     for (const chunk of Object.values(bundle)) if (chunk.type === 'chunk') {
       imports.set(chunk.fileName, [...chunk.imports, ...(chunk.viteMetadata?.importedCss ?? [])]);
+      const game = /\/src\/games\/(heist)\/entrance\.ts$/.exec(chunk.facadeModuleId ?? '')?.[1];
+      if (game) {
+        gameOwners.set(chunk.fileName, game);
+        for (const css of chunk.viteMetadata?.importedCss ?? []) gameOwners.set(css, game);
+      }
     }
   },
   apply: 'build',
@@ -42,7 +49,7 @@ const offlineFiles: Plugin = {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
     const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'assets.json' && f !== 'index.html' && f !== 'carry/index.html' && !UNUSED.test(f)).sort();
-    const { groups, versions, sizes, first } = packs(['index.html', ...files], imports, (name: string) => readFileSync(`${out}/${name}`));
+    const { groups, versions, sizes, first } = packs(['index.html', ...files], imports, (name: string) => readFileSync(`${out}/${name}`), gameOwners);
     console.log('Offline bytes (Brotli 4)', sizes, 'First page with plaza', first);
     const worker = readFileSync('public/sw.js', 'utf8')
       .replace("'BUILD'", JSON.stringify(versions.page))

@@ -10,6 +10,7 @@ export const games = {
     limit: 2_750_000,
     files: [/^assets\/entrance-.*\.(js|css)$/, /^assets\/nunito-/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse|personBare)\w+-.*\.bin$/],
   },
+  heist: { limit: 1_000_000, files: [] },
   'hungry-totem': {
     limit: 6_800_000,
     files: [/^(art|tex|clips)\//, /^assets\/.*\.(bin|wasm|webp)$/, /^assets\/(hungry-totem|session|save|show|reel|moments|school|tutorial|omens|rapier|rehearse\.worker|tiles\.worker|paper\.worker|crafts\.worker)-/],
@@ -47,7 +48,7 @@ export function sizeCheck(name, size, limit) {
   if (size > limit) throw new Error(`${name} is ${size} bytes (limit ${limit})`);
 }
 
-export function packs(files, imports, read) {
+export function packs(files, imports, read, owners = new Map()) {
   const groups = { page: [], plaza: [], people: [], ...Object.fromEntries(Object.keys(games).map((game) => [game, []])) };
   function include(name, file) {
     if (groups[name].includes(file)) return;
@@ -59,7 +60,7 @@ export function packs(files, imports, read) {
     else if (people.test(file) || outfit.test(file)) include('people', file);
     else if (plaza.test(file)) include('plaza', file);
     else {
-      const own = Object.keys(games).find((name) => games[name].files.some((pattern) => pattern.test(file)));
+      const own = owners.get(file) ?? Object.keys(games).find((name) => games[name].files.some((pattern) => pattern.test(file)));
       include(own ?? 'page', file);
     }
   }
