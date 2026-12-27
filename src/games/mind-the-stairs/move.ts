@@ -52,6 +52,17 @@ function toward(from: Spot, to: Spot): Spot {
   return length ? { x: x / length, z: z / length } : { x: 0, z: 0 };
 }
 
+/** The spot so many metres further along the way, round the corners. */
+export function along(s: State, far: number): Spot {
+  let from: Spot = s;
+  for (let i = s.route; i < ROUTE.length; i++) {
+    const to = ROUTE[i], long = Math.hypot(to.x - from.x, to.z - from.z);
+    if (far < long) return { x: from.x + (to.x - from.x) * far / long, z: from.z + (to.z - from.z) * far / long };
+    far -= long;
+    from = to;
+  }
+  return from;
+}
 export const target = (s: State): Spot => ROUTE[s.route];
 export const done = (w: World) => w.clock >= LIMIT || w.state.delivered === ITEMS.length;
 
@@ -181,7 +192,7 @@ export const rules: Rules<World, Heave, ItemEvent> = {
           this.events.push(s.item === 1 ? 'piano' : 'knock');
         }
         if (s.route < ROUTE.length - 1 && Math.hypot(s.x - to.x, s.z - to.z) < 0.93) s.route++;
-        if (s.route === ROUTE.length - 1 && Math.abs(s.x - VAN.x) < 0.63 && s.z < VAN.z + 0.25) {
+        if (s.route === ROUTE.length - 1 && Math.abs(s.x - VAN.x) < 1.9 && s.z < VAN.z + 0.25) {
           s.delivered++;
           s.next = world.clock + 1.35;
           s.vx = s.vz = s.spin = 0;

@@ -1,19 +1,18 @@
 import { Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry } from 'three';
 import { look, Particles, Shape } from '../../render/particles';
+import { swaying } from '../../settings';
 import { game } from '../game';
 import type { Open } from '../load';
 import { FLOORS, height, ITEMS, PROPS } from './course';
 import { house } from './house';
-import { broken, closePhysics, grip, heading, HEAVE, LIMIT, REST, rules, target, wrap, type Heave, type ItemEvent, type State, type World } from './move';
+import { along, broken, CALL, closePhysics, grip, heading, HEAVE, LIMIT, REST, rules, wrap, type Heave, type ItemEvent, type State, type World } from './move';
 import { warmPhysics } from './physics';
 import { furniture } from './woodwork';
 
 await warmPhysics();
 
-const DUST = look(Shape.puff, '#d8c7a6', { alpha: 0.5, life: [0.5, 1], size: [0.1, 0.2], grow: 3, drag: 3, gravity: -0.3 });
 const CHIP = ['#3f7f8a', '#f4ecd8', '#c4543a', '#8a5637'].map((c) => look(Shape.chip, c, { life: [0.7, 1.3], size: [0.05, 0.11], gravity: 12, drag: 0.6, spin: 10 }));
 const SWEAT = look(Shape.drop, '#bfe6f2', { life: [0.4, 0.7], size: [0.02, 0.035], gravity: 9, drag: 0.4, stretch: 0.4 });
-const PAPER = ['#f0c75e', '#e2674a', '#4f9a90', '#fbf4e2'].map((c) => look(Shape.chip, c, { life: [1.3, 2.4], size: [0.06, 0.11], gravity: 2.6, drag: 1.7, spin: 8 }));
 const NOTE = look(Shape.ring, '#fff2cf', { alpha: 0.5, life: [0.35, 0.45], size: [0.3, 0.4], grow: 3.4 });
 
 /** The ends of the load stand on different steps. */
@@ -27,8 +26,8 @@ function rest(s: State) {
 const open: Open = (app) => {
   let shown: State | undefined, lastClock = 0, age = 0, mine = 0, count = 2, now = 0, pressed = -9;
   const lift = { y: 0, roll: 0, pitch: 0 };
-  /** Where a blow has thrown the load and the picture, on a spring. */
-  const kick = { y: 0, v: 0, roll: 0, w: 0, shake: 0 };
+  /** Where a blow has thrown the load, on a spring. */
+  const kick = { y: 0, v: 0, roll: 0, w: 0 };
   const bits = new Particles();
   const burst = (looks: ReturnType<typeof look>[], n: number, x: number, y: number, z: number, speed: number, up: number, floor = -1e3) => {
     for (let i = 0; i < n; i++) {
@@ -71,24 +70,24 @@ const open: Open = (app) => {
       frame: () => undefined,
       pose() {},
     }),
-    buttons: [{ label: 'Heave', key: 'KeyE', action: { k: 'heave' } }],
-    event(event, _me, sound) {
+    buttons: [{ label: 'Heave', key: 'KeyE', icon: 'up', action: { k: 'heave' }, ready: ({ clock, state }, me) => Math.min(1, (clock - (state.heaves[me] ?? -9)) / REST) }],
+    event(event, _me, sound, juice) {
       const s = shown;
       if (event === 'heave' && now - pressed > 0.8) sound.effect('cloth-flap', { gain: 0.8 });
       if (event === 'together') { sound.effect('wood-creak'); sound.effect('soft-thud', { rate: 1.2 }); kick.v += 1.5; }
-      if (event === 'loaded') { sound.effect('heavy-thud'); sound.effect('crowd-cheer', { gain: 0.6, wait: 0.12 }); kick.shake = 0.5; }
+      if (event === 'loaded') { sound.effect('heavy-thud'); sound.effect('crowd-cheer', { gain: 0.6, wait: 0.12 }); juice.shake(0.012); }
       if (event === 'break') sound.effect('glass-shatter', { rate: 0.95 + Math.random() * 0.15 });
       if (event === 'knock') sound.effect(s?.item === 2 ? 'metal-clang' : 'heavy-thud', { gain: 0.8 });
       if (event === 'piano') { sound.effect('wood-tumble'); sound.effect('metal-rattle', { rate: 0.55, gain: 0.8 }); }
       if (event === 'knock' && s?.item === 2) sound.effect('toy-squeak', { wait: 0.18 });
       if (!s) return;
       const y = lift.y + 0.5;
-      if (event === 'loaded') burst(PAPER, 46, s.x, y + 0.8, s.z, 2.6, 4.2);
+      if (event === 'loaded') juice.burst('confetti', s.x, y + 0.6, s.z, 2);
       if (event === 'knock' || event === 'piano' || event === 'break') {
-        kick.v += 2.2; kick.w += (Math.random() < 0.5 ? -1 : 1) * 2.4; kick.shake = Math.max(kick.shake, 0.8);
+        kick.v += 2.2; kick.w += (Math.random() < 0.5 ? -1 : 1) * 2.4; juice.shake(0.022);
         for (const side of [-1, 1]) {
           const x = Math.cos(s.yaw) * side * ITEMS[s.item].width / 2, z = -Math.sin(s.yaw) * side * ITEMS[s.item].width / 2;
-          burst([DUST], 7, s.x + x, y, s.z + z, 1.1, 0.7);
+          juice.burst('dust', s.x + x, y, s.z + z, 0.8);
         }
         if (s.item === 1) bits.spawn(NOTE, s.x, y + 0.9, s.z);
       }
@@ -115,11 +114,9 @@ const open: Open = (app) => {
       const step = Math.min(dt, 0.04);
       kick.v += (-kick.y * 190 - kick.v * 13) * step; kick.y += kick.v * step;
       kick.w += (-kick.roll * 150 - kick.w * 9) * step; kick.roll += kick.w * step;
-      kick.shake *= Math.exp(-6 * dt);
       const narrow = camera.aspect < 1, wide = camera.aspect > 1.95;
-      const sway = kick.shake * 0.05;
       camera.fov = narrow ? 50 : wide ? 38 : 40;
-      const px = shown.x + Math.sin(now * 61) * sway, py = lift.y + Math.cos(now * 53) * sway;
+      const px = shown.x, py = lift.y;
       camera.position.set(px, py + (narrow ? 8.1 : 6.4), shown.z + (narrow ? 6 : 5.8));
       camera.lookAt(px, py + 0.5, shown.z - (narrow ? 0.45 : 0.5));
       camera.updateProjectionMatrix();
@@ -130,23 +127,24 @@ const open: Open = (app) => {
       // Feet first: whoever heaves goes down and then up with it.
       const t = since(shown, id), effort = t < HEAVE + 0.2 ? Math.sin(t / (HEAVE + 0.2) * Math.PI) : 0;
       const at = grip(shown, id, n, 0.3 + effort * 0.05);
-      Object.assign(runner, { ...at, y: height(at.x, at.z) + Math.max(0, kick.y) * 0.5, yaw: heading(shown.x - at.x, shown.z - at.z) + Math.sin(now * 9 + id * 2) * Math.min(0.12, Math.abs(kick.roll)) });
+      Object.assign(runner, { ...at, y: height(at.x, at.z) + Math.max(0, kick.y) * 1.3, yaw: heading(shown.x - at.x, shown.z - at.z) + Math.sin(now * 9 + id * 2) * Math.min(0.12, Math.abs(kick.roll)) });
     },
     arms(w, id, time, actor) {
       const s = w.state, t = since(s, id), heave = t >= 0 && t < HEAVE ? 0.35 : 0, moving = Math.min(1, Math.hypot(s.vx, s.vz) + (id === mine && app.controls.pushes ? 0.6 : 0));
-      for (const side of [0, 1]) actor.arms(side, -1.02 - heave - moving * 0.08 + Math.sin(time * 7 + id + side * 2) * 0.05 * moving, (side ? 1 : -1) * 0.12, -0.42 - heave);
+      for (const side of [0, 1]) actor.arms(side, -1.02 - heave - moving * 0.08 + Math.sin(time * 7 + id + side * 2) * 0.05 * moving, (side ? 1 : -1) * (0.12 + Math.min(0.5, Math.abs(kick.roll) * 3)), -0.42 - heave);
     },
     scene(scene) {
       const room = house(), pieces = ITEMS.map((_, i) => furniture(i));
       const carried = new Group(), tilt = new Group();
       tilt.add(...pieces);
       carried.add(tilt);
-      const arrow = new Group(), bright = new MeshBasicMaterial({ color: '#fff2be', transparent: true, opacity: 0.95, depthWrite: false });
-      const mark = new PlaneGeometry(0.13, 0.46);
+      const arrow = new Group(), bright = new MeshBasicMaterial({ color: '#fff2be', transparent: true, opacity: 0.95, depthTest: false, depthWrite: false });
+      const mark = new PlaneGeometry(0.17, 0.6);
       for (const row of [0, 1]) for (const side of [-1, 1]) {
         const m = new Mesh(mark, bright);
-        m.position.set(side * 0.145, row * 0.3, 0);
+        m.position.set(side * 0.19, row * 0.4, 0);
         m.rotation.z = side * 0.72;
+        m.renderOrder = 3;
         arrow.add(m);
       }
       const ring = new Mesh(new RingGeometry(0.33, 0.41, 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#ffd76a', transparent: true, opacity: 0.85, depthWrite: false }));
@@ -184,13 +182,16 @@ const open: Open = (app) => {
           return;
         }
         const heft = Math.sin(seconds * 8) * 0.018 * Math.min(1, Math.hypot(s.vx, s.vz));
-        carried.position.set(s.x, lift.y + 0.4 + heft + kick.y * 0.5, s.z);
+        carried.position.set(s.x, lift.y + 0.4 + heft + kick.y * 1.1, s.z);
         carried.rotation.y = s.yaw;
-        tilt.rotation.set(lift.pitch, 0, lift.roll + kick.roll * 0.35 + heft * 0.8);
+        tilt.rotation.set(lift.pitch, 0, lift.roll + kick.roll + heft * 0.8);
         const spot = grip(s, mine, count, 0.3);
         ring.position.set(spot.x, height(spot.x, spot.z) + 0.11, spot.z);
+        // A friend is heaving and you are not yet: now.
+        const called = since(s, me) > REST && w.players.some((p) => p.id !== me && p.here && !p.bot && since(s, p.id) < CALL);
+        ring.scale.setScalar(MathUtils.lerp(ring.scale.x, called ? 1.55 : 1, 1 - Math.exp(-18 * dt)));
         // Whoever throws their weight in sweats for it.
-        if ((sweat -= dt) < 0) {
+        if ((sweat -= dt) < 0 && swaying()) {
           sweat = 0.06;
           for (const p of w.players) if (p.here && since(s, p.id) < HEAVE) {
             const at = grip(s, p.id, count, 0.3);
@@ -198,12 +199,11 @@ const open: Open = (app) => {
           }
         }
         if (!arrow.visible) return;
-        const next = target(s), far = Math.hypot(next.x - s.x, next.z - s.z);
-        const ahead = far ? Math.min(1, (2.35 + Math.sin(seconds * 4) * 0.14) / far) : 0;
-        const ax = MathUtils.lerp(s.x, next.x, ahead), az = MathUtils.lerp(s.z, next.z, ahead);
-        arrow.position.set(ax, height(ax, az) + 0.2, az);
+        // Before the friend in front, over whatever stands there.
+        const reach = 3.9 + Math.sin(seconds * 4) * 0.14, spotAhead = along(s, reach), before = along(s, reach - 0.4);
+        arrow.position.set(spotAhead.x, height(spotAhead.x, spotAhead.z) + 0.2, spotAhead.z);
         arrow.rotation.order = 'YXZ';
-        arrow.rotation.set(-Math.PI / 2, heading(s.x - next.x, s.z - next.z), 0);
+        arrow.rotation.set(-Math.PI / 2, heading(before.x - spotAhead.x, before.z - spotAhead.z), 0);
       };
     },
   })(app);
