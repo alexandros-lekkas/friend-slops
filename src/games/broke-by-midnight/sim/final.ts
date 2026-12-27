@@ -11,10 +11,17 @@ export function offer(w: World, p: Player, amt: number, pick: number) {
   f.bets[p.id] = { amt, pick };
 }
 
+/** A thrown-out friend still sits the two-player duel, with this much to stake. */
+export const DUEL = 800;
+
 export function startSpin(g: Game) {
   const w = g.world;
   w.phase = 'final';
   w.until = w.clock + FINAL;
+  if (w.players.length === 2) for (const p of w.players) if (p.out) {
+    delete p.out;
+    if (p.cash <= 0) p.cash = DUEL;
+  }
   w.final = { solo: w.players.filter((p) => p.here).length < 2, bets: {} };
   for (const q of standings(w)) if (!q.out && q.p < 0) {
     w.final.bets[q.p] = { amt: Math.ceil(q.cash / 2), pick: Math.floor(g.luck() * MONEY_PRIZES.length) };
@@ -31,9 +38,15 @@ export function spin(g: Game) {
     return;
   }
   f.result = Math.floor(g.luck() * MONEY_WHEEL.length);
+  const top = Math.max(0, ...Object.values(f.bets).map((b) => b.amt));
   for (const [id, b] of Object.entries(f.bets)) {
     const p = +id < 0 ? w.regulars?.find((r) => -1 - r.look === +id) : w.players[+id];
-    if (p && !p.out) p.cash += b.amt * (moneyWheelPay(b.pick, f.result) - 1);
+    if (!p || p.out) continue;
+    const pay = moneyWheelPay(b.pick, f.result);
+    p.cash += b.amt * (pay - 1);
+    if (w.players.length === 2 && pay > 0 && b.amt > 0 && top > b.amt) {
+      p.cash += Math.floor(b.amt * pay * (top / b.amt - 1));
+    }
   }
   w.until = w.clock + REVEAL;
 }
