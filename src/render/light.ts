@@ -1,5 +1,6 @@
 /** A place supplies colours in sRGB and strengths in linear light. Its lights belong to its own scene, including during warm-up. */
 import * as THREE from 'three';
+import { thriftyScene } from './still';
 import { bakedLight, type Bake } from './baked';
 import { MOON_WAY } from './mist';
 import { PLAIN, quality } from './quality';
@@ -51,6 +52,7 @@ export class LitScene extends THREE.Scene {
 
   constructor(readonly mood: Mood, signal?: AbortSignal) {
     super();
+    thriftyScene(this);
     this.baked = mood.baked && bakedLight(mood.baked, signal);
     this.direction = mood.direction ? new THREE.Vector3(...mood.direction).normalize() : MOON_WAY;
     this.sunlight = [...this.direction.toArray().map((v) => +v.toFixed(4)), mood.air ?? 1];

@@ -34,7 +34,6 @@ import { Guises } from './guise';
 import { HIMSELF, SUNK, posing } from '../sim/gimmick';
 import { Call, Nook } from '../sim/nook';
 import { Deal } from '../sim/weight';
-import { thriftyScene } from './still';
 import { speaking } from './motion';
 import { PERSON } from '../safe';
 import { Person, inFront, lookKey, makeBody, moodOf, sculptAhead } from './person';
@@ -258,7 +257,6 @@ export class View {
     drawing.dots = this.effects.dots;
     this.cutter = drawing.cutter;
     this.scene.add(this.cutter.frames);
-    thriftyScene(this.scene);
     this.scene.add(this.stare.mesh, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
     LIFT.lamps?.(this);
     // Whoever I am, and then everybody else.
