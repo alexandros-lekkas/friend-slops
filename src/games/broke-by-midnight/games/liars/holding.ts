@@ -18,7 +18,13 @@ class CupHands extends THREE.Group {
     this.add(this.hand, this.cup);
     inFront(this.cup, true);
   }
-  update(eye: THREE.PerspectiveCamera, age: number, close: number) {
+  update(eye: THREE.PerspectiveCamera, age: number, close: number, caller: boolean) {
+    this.cup.visible = close <= 0.4;
+    if (caller && !this.cup.visible) {
+      const jab = ease(0.4, 0.55, close) - ease(0.78, 1, close);
+      this.hand.place(eye, 1, 0.36, -1.25 + 0.99 * jab, 0.53, 62, 16, 29, 'point', 'point', 0, 0.9);
+      return;
+    }
     const shake = (1 - ease(0.16, 0.7, age)) * Math.sin(age * 37);
     const enter = ease(0, 0.33, age) - ease(0.18, 0.55, close);
     const peek = ease(0.56, 1.08, age) * (1 - ease(0, 0.22, close));
@@ -55,10 +61,11 @@ export class Holding implements Held {
     const p = w.players[id], t = w.tables[p.at], r = t.liars;
     const dice = r?.hands.find((h) => h.p === id)?.dice;
     const close = t.phase === 'deal' ? w.clock - t.since : 0;
-    if (!dice?.length || t.phase === 'done' || close > 0.55) return this.cancel();
+    const caller = r?.hands[r.turn].p === id;
+    if (!dice?.length || t.phase === 'done' || close > (caller ? 1 : 0.4)) return this.cancel();
     const hands = this.hands = this.mount(eye, p.look, this.wardrobe);
     if (!hands) return;
     hands.visible = true;
-    hands.update(eye, t.phase === 'run' ? w.clock - t.since : 1.1, close);
+    hands.update(eye, t.phase === 'run' ? w.clock - t.since : 1.1, close, caller);
   }
 }

@@ -54,6 +54,17 @@ export function panel(): Panel {
         const by = el('b', '', name(bidder.p) + ' bid');
         sign.append(by, el('strong', '', claim(r.bid)));
         if (calling || over) sign.append(el('b', 'tally', `${tally} found`));
+        if (calling) {
+          const shout = el('div', 'accusation');
+          shout.append(el('span', '', name(turn.p)), el('strong', '', '“Liar!”'));
+          sign.append(shout);
+          ui.live.push((world) => {
+            const age = world.clock - t.since;
+            shout.hidden = age >= 1;
+            shout.style.scale = String(1 + 0.29 * Math.sin(Math.min(1, age / 0.23) * Math.PI));
+            shout.style.opacity = String(Math.min(1, (1 - age) * 5));
+          });
+        }
         body.push(sign);
         ui.live.push(() => {
           const { x, z } = PLACES[p.at], at = onPage(x, 0.97, z);

@@ -6,6 +6,7 @@ import type { Scene, Tables } from '../../render/tables';
 import { PLACES } from '../../sim/room';
 import { chipColor, ease, pile } from '../chips';
 import { roundTable, roundCamera } from '../roundtable';
+import { accusation } from './call';
 import { Holding } from './holding';
 import { die, leather, places } from './props';
 import { ANTE, face, guests as fill, LIFT, order, SEATS } from './rules';
@@ -58,13 +59,13 @@ export function scene(tables: Tables, [s]: number[]): Scene {
           }
           guest.root.visible = true;
           guest.root.position.set(seat.x, 0, seat.z);
-          guest.live(dt, { now: w.clock, yaw: seat.yaw, pitch: 0.12, at: 'liars', seat: h.seat, tense: i === r?.turn });
+          guest.live(dt, { now: w.clock, yaw: seat.yaw, pitch: 0.12, at: 'liars', seat: h.seat, tense: i === r?.turn, ...accusation(t, h.p) });
         }
         const mine = h.p === viewer && w.players[h.p]?.at === s;
         const seen = r && order(r, i) < r.shown;
         const up = !seen ? 0 : t.phase === 'done' || order(r, i) + 1 < r.shown ? 1 : ease(0, 0.28, w.clock - t.until + LIFT);
         const shaking = t.phase === 'run' ? 1 - ease(0.12, 0.83, age) : 0;
-        const [x, z] = before(h.seat, 1.2, 0.18 * up + 0.052 * shaking * Math.sin(age * 38 + i));
+        const [x, z] = before(h.seat, 1.2, (mine ? 0.53 : 0.18) * up + 0.052 * shaking * Math.sin(age * 38 + i));
         const mesh = cups[i];
         mesh.visible = !mine || t.phase === 'deal' && age > 0.52 || t.phase === 'done';
         mesh.position.set(x, TOP + 0.21 + up * 0.09 + shaking * 0.04, z);
