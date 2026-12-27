@@ -15,15 +15,14 @@ import {
 import { flower, leaf, palm, pineapple, rect, scatter, stitch, thread, type Brush, type Frame, type Outfit, type Part } from './dress';
 import type { Mould } from './mould';
 import { above, below, brick, cut, egg, grow, join, limb, melt, mirror, put, type Shape } from './sculpt';
-import { bareFoot, ear, eyesOn, feet, folds, level, loft, onto, sandals, turned } from './tailor';
+import { bareFoot, ear, eyesOn, feet, folds, level, loft, onto, print as sole, sandals, turned } from './tailor';
 
 const { abs, atan2, cos, hypot, max } = Math;
 
 // --- The body everybody has ------------------------------------------------------------------------------------
 
-/** Sculpted a little smaller than life; `SIZE` makes the top of a bald head come to 1.58 m. */
-const SIZE = 1.08;
-const BUILD = { tall: SIZE, slim: SIZE, head: SIZE };
+/** Compact shoulders and legs, with the crown of the bare head still at 1.58 m. */
+const BUILD = { tall: 1.02, slim: 1.08, head: 1.22 };
 export const BASE: Frame = { hip: [0.086, 0.55, 0], knee: [0.094, 0.335, 0.004], ankle: [0.1, 0.085, 0], shoulder: [0.152, 0.912, 0], elbow: [0.23, 0.738, 0], hand: [0.274, 0.524, 0.03], waist: 0.665, neck: 1.02 };
 const [HEAD_Y, HEAD_R] = [1.24, 0.222];
 export const SKULL = ball(HEAD_Y, HEAD_R);
@@ -62,8 +61,9 @@ const HAIR = {
     return [{ color, fine: 0.62, shape: melt(0.01, shell(skull, 0.03, 1.345, 1.22, 1.08, 0.03), melt(0.03, roll(-0.02, -0.012, 1), roll(0.012, -0.07, 1.02), egg([-0.02, 1.4, 0.03], [0.15, 0.075, 0.12])), combed(mass, (x, y, z) => (y - x * 0.5 - x * x * 1.6 + z * 0.35) / 0.078, 0.009), sides) }];
   }),
   pony: (color: string): Part[] => fitted(1.24, 0.217, (skull) => {
-    const tail = melt(0.012,
-      lock([[0.0, 1.42, -0.15, 0.06], [0.015, 1.49, -0.225, 0.088], [0.03, 1.465, -0.315, 0.1], [0.045, 1.38, -0.35, 0.092], [0.05, 1.29, -0.35, 0.084], [0.07, 1.2, -0.385, 0.102], [0.07, 1.11, -0.39, 0.094], [0.045, 1.04, -0.365, 0.066]], 7, 0.01, 1),
+    const tail = melt(0.014,
+      lock([[0.006, 1.43, -0.164, 0.057], [0.048, 1.51, -0.209, 0.089], [0.117, 1.478, -0.302, 0.105], [0.158, 1.359, -0.328, 0.084], [0.164, 1.245, -0.345, 0.069], [0.133, 1.11, -0.38, 0.058], [0.153, 1.039, -0.396, 0.016]], 5, 0.009, 0.53),
+      lock([[0.0, 1.42, -0.15, 0.06], [0.015, 1.512, -0.225, 0.101], [0.03, 1.481, -0.315, 0.116], [0.045, 1.38, -0.35, 0.092], [0.05, 1.29, -0.35, 0.084], [0.07, 1.2, -0.385, 0.102], [0.07, 1.11, -0.39, 0.094], [0.045, 1.04, -0.365, 0.066]], 7, 0.01, 1),
       lock([[0.0, 1.46, -0.25, 0.078], [-0.015, 1.36, -0.32, 0.088], [-0.015, 1.24, -0.34, 0.09], [0.0, 1.12, -0.36, 0.08], [0.03, 1.03, -0.36, 0.062], [0.06, 0.96, -0.375, 0.036], [0.08, 0.925, -0.395, 0.014]], 6, 0.009, 0.8));
     const hair: Shape = (x, y, z) => {
       const a = abs(atan2(x, z + 0.02));
@@ -130,8 +130,8 @@ const HAIR = {
       sweep([[-0.032, 1.426, 0.114, 0.06], [-0.115, 1.409, 0.169, 0.063], [-0.176, 1.355, 0.149, 0.049], [-0.227, 1.34, 0.128, 0.012]]),
       sweep([[0.068, 1.45, 0.129, 0.051], [0.149, 1.441, 0.1, 0.061], [0.207, 1.418, 0.057, 0.038], [0.25, 1.446, 0.03, 0.008]]),
       sweep([[0.015, 1.47, 0.03, 0.067], [-0.074, 1.499, 0.03, 0.064], [-0.14, 1.501, 0.014, 0.038], [-0.202, 1.491, 0, 0.01]]),
-      sweep([[-0.032, 1.475, 0, 0.058], [0.036, 1.512, 0.013, 0.053], [0.092, 1.555, 0.007, 0.039], [0.165, 1.569, -0.021, 0.009]]),
-      sweep([[0.054, 1.474, -0.03, 0.052], [-0.007, 1.52, -0.047, 0.047], [-0.075, 1.544, -0.067, 0.031], [-0.141, 1.553, -0.073, 0.009]]),
+      sweep([[-0.032, 1.475, 0, 0.058], [0.036, 1.512, 0.013, 0.053], [0.092, 1.555, 0.007, 0.039], [0.139, 1.546, -0.019, 0.019]]),
+      sweep([[0.054, 1.474, -0.03, 0.052], [-0.007, 1.52, -0.047, 0.047], [-0.075, 1.544, -0.067, 0.031], [-0.123, 1.533, -0.073, 0.018]]),
     ];
     const sides = mirror(melt(0.013,
       sweep([[0.11, 1.43, 0.021, 0.067], [0.207, 1.364, 0.06, 0.068], [0.226, 1.282, 0.086, 0.043], [0.208, 1.212, 0.093, 0.009]]),
@@ -142,25 +142,28 @@ const HAIR = {
       const at = (out: number, y: number, turn: number, r: number) => [Math.sin(a + turn) * out, y, -cos(a + turn) * out, r];
       return sweep([at(0.109, 1.439, -0.31, 0.069), at(0.208, 1.346, -0.13, 0.072), at(0.226, 1.218, 0.06, 0.06), at(0.193, 1.139, 0.01, 0.046), at(0.184, 1.088 + 0.013 * cos(i * 3), -0.16, 0.009)]);
     });
-    return [{ color, stuff: 'hair', on: 'head', fine: 0.68, shape: melt(0.015, shell(SKULL, 0.036, 1.395, 1.252, 1.118, 0.045), sides, ...back, ...fringe) }];
+    return [{ color, stuff: 'hair', on: 'head', fine: 0.68, shape: melt(0.009, shell(SKULL, 0.032, 1.395, 1.252, 1.118, 0.045), sides, ...back, ...fringe) }];
   },
   // A soft off-centre part. Two front sections tuck back, the rest falls in waves to the shoulders.
   waves: (color: string): Part[] => {
-    const wave = (rows: number[][]) => lock(rows, 5, 0.0045, 0.28);
+    const wave = (rows: number[][]) => lock(rows, 4, 0.007, 0.43);
     const sides = [-1, 1].map((s) => {
       const side = (rows: number[][]) => wave(rows.map(([x, y, z, r]) => [s * x, y, z, r]));
       return melt(0.016,
-        side([[s * 0.047, 1.464, 0.072, 0.045], [s * 0.05 + 0.064, 1.457 - s * 0.014, 0.122, 0.069], [0.173, 1.388 - s * 0.021, 0.128, 0.068], [0.224, 1.287, 0.086, 0.059], [0.222, 1.181, 0.095, 0.038], [0.235, 1.097, 0.119, 0.029], [0.211, 1.015 + s * 0.029, 0.136, 0.024], [0.168, 0.987 + s * 0.033, 0.144, 0.008]]),
-        side([[0.112, 1.419, 0.025, 0.074], [0.2, 1.349, 0.004, 0.075], [0.229, 1.244, -0.002, 0.066], [0.218, 1.133, -0.016, 0.069], [0.246, 1.041, 0.002, 0.043], [0.31, 1.023 - s * 0.022, 0.04, 0.01]]));
+        side([[s * 0.047, 1.464, 0.072, 0.045], [s * 0.05 + 0.064, 1.457 - s * 0.014, 0.122, 0.069], [0.173, 1.388 - s * 0.021, 0.128, 0.068], [0.224, 1.287, 0.086, 0.059], [0.222, 1.181, 0.095, 0.049], [0.235, 1.097, 0.119, 0.042], [0.211, 1.015 + s * 0.029, 0.136, 0.031], [0.168, 0.987 + s * 0.033, 0.144, 0.015]]),
+        side([[0.112, 1.419, 0.025, 0.074], [0.2, 1.349, 0.004, 0.075], [0.229, 1.244, -0.002, 0.066], [0.218, 1.133, -0.016, 0.069], [0.245, 1.059, 0.002, 0.045], [0.27, 1.031 - s * 0.017, 0.031, 0.026]]));
     });
-    const back = Array.from({ length: 7 }, (_, i) => {
-      const a = (i - 3) * 0.415, bend = 0.075 * cos(i * 2.4);
+    // Three loose waves roll under at the nape, the outer sections falling just behind the ears.
+    const back = [-2, -1, 0, 1, 2].map((i) => {
+      const a = i * 0.56, bend = 0.073 * cos(i * 2.4);
       const at = (out: number, y: number, turn: number, r: number) => [Math.sin(a + turn) * out, y, -cos(a + turn) * out, r];
-      const end = 0.894 + 0.021 * abs(i - 3) + 0.025 * cos(i * 2.1);
-      return wave([at(0.09, 1.437, 0.19, 0.067), at(0.191, 1.347, 0.046, 0.074), at(0.225, 1.227, -bend, 0.061), at(0.218, 1.128, bend * 0.63, 0.071), at(0.247, 1.039, -bend, 0.057), at(0.255, end + 0.047, -0.065, 0.051), at(0.222 + bend * 0.31, end, -0.17, 0.019)]);
+      const end = 0.938 + 0.019 * abs(i) + 0.012 * Math.sin(i * 2.1);
+      return wave([at(0.094, 1.425, 0.19, 0.08), at(0.175, 1.342, 0.06, 0.09), at(0.208, 1.222, -bend, 0.083),
+        at(0.209, 1.125, bend, 0.079), at(0.223, end + 0.095, 0.05, 0.074), at(0.225, end + 0.038, -0.05, 0.062),
+        at(0.198, end + 0.016, -0.14, 0.043 - abs(i) * 0.007)]);
     });
     const cap = combed(shell(SKULL, 0.032, 1.405, 1.242, 1.112), (x, y, z) => (x - 0.055 + 0.24 * z - y * 0.08) / 0.078, 0.004);
-    return [{ color, stuff: 'hair', on: 'head', fine: 0.7, shape: melt(0.025, cap, ...back, ...sides) }];
+    return [{ color, stuff: 'hair', on: 'head', fine: 0.7, shape: melt(0.014, cap, ...back, ...sides) }];
   },
 };
 export type Haircut = keyof typeof HAIR;
@@ -193,7 +196,7 @@ const EXTRAS = {
     // The beard goes up to the ears and leaves the mouth free.
     const chin = melt(0.045, (x, y, z) => SKULL(x, y, z) - 0.026, egg([0, 1.045, 0.125], [0.125, 0.085, 0.095]), egg([0, 0.99, 0.15], [0.07, 0.055, 0.055]));
     const top: Shape = (x, y, z) => (y - (1.111 + 0.119 * ease(0.07, 0.2, abs(x)))) * 0.72 + 0.4 * max(0, -0.005 - z);
-    const beard = combed((x, y, z) => edge(chin(x, y, z), top(x, y, z), 0.022), (x, y, z) => (atan2(x, z + 0.06) * 0.2 + (y - 1.1) * x * 0.5) / 0.036, 0.006);
+    const beard = combed((x, y, z) => edge(chin(x, y, z), top(x, y, z), 0.022), (x, y, z) => (atan2(x, z + 0.06) * 0.2 + (y - 1.1) * x * 0.5) / 0.047, 0.0045);
     const lip = ([[0.004, 1.158, 0.018], [0.034, 1.158, 0.025], [0.07, 1.146, 0.024], [0.102, 1.134, 0.018], [0.128, 1.14, 0.009]]).map(([x, y, r]) => [...on(SKULL, x, y, 0.012), r]);
     return [
       { color, stuff: 'hair', on: 'head', fine: 0.62, shape: beard },
@@ -206,10 +209,10 @@ export type Extra = keyof typeof EXTRAS;
 function features({ color, extra, brow, freckles }: Someone): Part[] {
   const parts = extra ? EXTRAS[extra](color) : [];
   if (brow) {
-    const weight = brow === 'bold' ? 0.011 : brow === 'straight' ? 0.0095 : 0.0075;
+    const weight = brow === 'bold' ? 0.011 : brow === 'straight' ? 0.008 : 0.0075;
     const rise = brow === 'straight' ? 0.004 : brow === 'arched' ? 0.014 : 0.009;
     const y = brow === 'fine' ? 1.307 : 1.314;
-    const line = [[0.048, brow === 'straight' ? y + 0.005 : y, 0.76], [0.074, y + rise, 1], [0.097, y + rise, 0.84], [0.117, y - 0.002, 0.42]];
+    const line = [[0.048, brow === 'straight' ? y + 0.001 : y, 0.76], [0.074, y + rise, 1], [0.097, y + rise, 0.84], [0.117, brow === 'straight' ? y + 0.003 : y - 0.002, 0.42]];
     parts.push({ color, stuff: 'hair', on: 'head', fine: 0.38, shape: mirror(tube(line.map(([x, h, k]) => [...on(SKULL, x, h, 0.002), weight * k]))) });
   }
   if (freckles) {
@@ -232,10 +235,10 @@ const WHITE = '#ffffff';
 /** A hoodie, plain trousers and trainers. */
 const plaza = ({ main, deep, trousers: low }: Tint, print: Print): Clothes => {
   const f = BASE;
-  const body = loft([[0.6, 0.158, 0.132, 0, 0.004], [0.645, 0.17, 0.144, 0, 0.005], [0.72, 0.172, 0.148, 0, 0.006], [0.82, 0.168, 0.142, 0, 0.004], [0.89, 0.156, 0.124], [0.95, 0.122, 0.102], [1.0, 0.086, 0.086], [1.03, 0.076, 0.08]], 2.2, 0.018);
-  const s = sleeve(f, ARM, 1.88, [0.022, 0.022, 0.026, 0.03, 0.032, 0.024]);
+  const body = loft([[0.6, 0.158, 0.132, 0, 0.004], [0.66, 0.178, 0.151, 0, 0.005], [0.72, 0.172, 0.148, 0, 0.006], [0.82, 0.168, 0.142, 0, 0.004], [0.89, 0.156, 0.124], [0.95, 0.122, 0.102], [1.0, 0.086, 0.086], [1.03, 0.076, 0.08]], 2.2, 0.018);
+  const s = sleeve(f, ARM, 1.88, [0.024, 0.024, 0.03, 0.035, 0.041, 0.026]);
   const whole = melt(0.045, body, mirror(s.shape));
-  const cloth = folds(whole, [...tucked(0.61, 0.165, 0.145, 0.012), ...elbows(f, 0.078, 0.011)]);
+  const cloth = folds(whole, [...tucked(0.61, 0.165, 0.145, 0.02), ...elbows(f, 0.085, 0.019)]);
   // Unwrap each arm away from the torso to give it its own pair of bands.
   const jersey = (x: number, y: number, z: number): [number, number] => {
     const [u] = topWrap(x, y, z);
@@ -249,14 +252,14 @@ const plaza = ({ main, deep, trousers: low }: Tint, print: Print): Clothes => {
   const hood = folds(melt(0.022, roll, bag), [{ at: [-0.1, 0.985, -0.14], to: [0, 0.955, -0.185], wide: 0.011, deep: -0.009 }, { at: [0.1, 0.985, -0.14], to: [0, 0.955, -0.185], wide: 0.011, deep: -0.009 }, { at: [0, 0.945, -0.17], to: [0, 0.86, -0.165], wide: 0.005, deep: -0.004 }]);
   // One pocket for both hands, open at its slanted sides.
   const pocketAt: Shape = (x, y) => max(abs(x) - 0.104 + 0.75 * max(0, y - 0.7), y - 0.768, 0.648 - y);
-  const pocket: Shape = (x, y, z) => { const flat = pocketAt(x, y, z); return z < 0 ? 0.15 - z : flat > 0.04 ? flat : edge(abs(cloth(x, y, z) - 0.005) - 0.006, flat, 0.008); };
+  const pocket: Shape = (x, y, z) => { const flat = pocketAt(x, y, z); return z < 0 ? 0.15 - z : flat > 0.04 ? flat : edge(abs(cloth(x, y, z) - 0.008) - 0.009, flat, 0.012); };
   const string = (x: number, long: number) => tube([0, 0.33, 0.66, 1].map((t) => [...on(cloth, x + 0.006 * Math.sin(t * 5), 0.945 - long * t, 0.008), 0.0062]));
   const tip = (x: number, long: number) => { const [a, b] = [on(cloth, x + 0.006 * Math.sin(5), 0.945 - long, 0.008), on(cloth, x + 0.0055, 0.925 - long, 0.009)]; return limb(a, b, 0.0085, 0.0078); };
   // Knitted ribs round the hem and the wrists.
   const rib = (a: Shape, turn: Shape, n: number): Shape => (x, y, z) => { const d = a(x, y, z); return d > 0.03 || d < -0.03 ? d : (d + 0.0026 * (0.5 + 0.5 * cos(turn(x, y, z) * n)) ** 2) * 0.92; };
-  const hem = rib((x, y, z) => { const off = abs(y - 0.612) - 0.024; return off > 0.04 ? off : edge(body(x, y, z) - 0.0075, off, 0.013); }, (x, _y, z) => atan2(x, z), 64);
+  const hem = rib((x, y, z) => { const off = abs(y - 0.611) - 0.03; return off > 0.04 ? off : edge(body(x, y, z) - 0.015, off, 0.017); }, (x, _y, z) => atan2(x, z), 64);
   const [e, w] = [f.elbow, ARM[5]];
-  const wrist = rib(cuff(s, -0.006, 0.044, 0.0065, 0.013), (x, y, z) => atan2(z - e[2] - ((e[1] - y) / (e[1] - w[1])) * (w[2] - e[2]), x - e[0] - ((e[1] - y) / (e[1] - w[1])) * (w[0] - e[0])), 26);
+  const wrist = rib(cuff(s, -0.009, 0.049, 0.013, 0.017), (x, y, z) => atan2(z - e[2] - ((e[1] - y) / (e[1] - w[1])) * (w[2] - e[2]), x - e[0] - ((e[1] - y) / (e[1] - w[1])) * (w[0] - e[0])), 26);
   const legs = worn(trousers([[0.46, 0.125, 0.11], [0.53, 0.162, 0.138], [0.61, 0.156, 0.132], [0.66, 0.146, 0.122]],
     [[0.105, 0.078, 0.086, 0.103, -0.002], [0.25, 0.083, 0.092, 0.099], [0.4, 0.09, 0.104, 0.092], [0.52, 0.094, 0.116, 0.084], [0.6, 0.074, 0.106, 0.075]], 0.025), 0.47, 0.158, 0.125, f.knee, 0.102, 0.088, 0.105);
   return {
@@ -270,7 +273,8 @@ const plaza = ({ main, deep, trousers: low }: Tint, print: Print): Clothes => {
       { color: '#f4efe6', stuff: 'leather', on: 'chest', fine: 0.4, shape: join(string(0.034, 0.12), string(-0.034, 0.105)) },
       { color: '#d9dade', stuff: 'metal', on: 'chest', fine: 0.36, shape: join(tip(0.034, 0.12), tip(-0.034, 0.105)) },
       { color: WHITE, stuff: 'cloth', painted: true, wrap: lowWrap, on: 'legs', fine: 0.78, shape: turned(legs, [level(0.105)], 0.0045) },
-      ...trainers('#ece9e2', '#fbfaf6', main, '#fdfcf8', 0.107, 0.98),
+      ...trainers('#e4ded2', '#f3e9d8', main, '#fffbef', 0.107, 0.98),
+      { color: deep, stuff: 'plain', on: 'legs', fine: 0.62, shape: feet(sole(0.002, 0.018, 0.096, 0.078, 0.1, 0.007), 0.107, 0, 0.22, 0.98) },
     ],
     paint: (c, back) => {
       rect(c, main, -1, 0, 1, RAISED);
@@ -278,7 +282,7 @@ const plaza = ({ main, deep, trousers: low }: Tint, print: Print): Clothes => {
       for (const sign of [-1, 1]) {
         c.save(); c.scale(sign, 1);
         for (const y of [0.792, 0.841]) {
-          rect(c, stripe, 0.38, y, 0.9, y + 0.031);
+          rect(c, print === 'hibiscus' && y < 0.8 ? '#599651' : stripe, 0.38, y, 0.9, y + 0.031);
           stitch(c, y + 0.004, '#d7cabe', 0.38, 0.9);
         }
         if (!back && (print === 'orchids' || print === 'blossom')) {
@@ -348,8 +352,8 @@ const island = ({ main, deep, trousers: low }: Tint, print: Print): Clothes => {
   const s = sleeve(f, ARM, 0.76, [0.016, 0.022, 0.03, 0.034, 0.034, 0.03]);
   const whole = melt(0.04, body, mirror(s.shape));
   const cloth = folds(whole, [
-    { at: [-0.16, 0.69, 0.08], to: [-0.03, 0.62, 0.15], wide: 0.02, deep: 0.007 }, { at: [0.16, 0.74, 0.07], to: [0.05, 0.64, 0.15], wide: 0.02, deep: 0.007 }, { at: [0.15, 0.7, -0.08], to: [-0.03, 0.6, -0.15], wide: 0.024, deep: 0.008 }, { at: [-0.15, 0.78, -0.07], to: [-0.02, 0.7, -0.15], wide: 0.022, deep: 0.006 },
-    { at: [0.13, 0.82, 0.09], to: [0.19, 0.93, 0.06], wide: 0.015, deep: -0.006 }, { at: [-0.13, 0.82, 0.09], to: [-0.19, 0.93, 0.06], wide: 0.015, deep: -0.006 },
+    { at: [-0.16, 0.69, 0.08], to: [-0.03, 0.62, 0.15], wide: 0.02, deep: 0.015 }, { at: [0.16, 0.74, 0.07], to: [0.05, 0.64, 0.15], wide: 0.02, deep: 0.015 }, { at: [0.15, 0.7, -0.08], to: [-0.03, 0.6, -0.15], wide: 0.024, deep: 0.015 }, { at: [-0.15, 0.78, -0.07], to: [-0.02, 0.7, -0.15], wide: 0.022, deep: 0.011 },
+    { at: [0.13, 0.82, 0.09], to: [0.19, 0.93, 0.06], wide: 0.015, deep: -0.011 }, { at: [-0.13, 0.82, 0.09], to: [-0.19, 0.93, 0.06], wide: 0.015, deep: -0.011 },
   ]);
   const open = 0.15;
   const neck = join(vee(0.985 - open, 1.03, 0.1), egg([0, 1.04, 0.0], [0.074, 0.05, 0.08]));
@@ -445,14 +449,18 @@ export function dress(clothes: Mould, head: Mould, who: Someone): Mould {
   const [skin, main, deep] = [who.skin, who.tint.main, who.tint.deep].map(rooted);
   for (let i = 0; i < color.length; i += 4) {
     const [r, g, b] = [color[i], color[i + 1], color[i + 2]];
-    // Nothing else is as pure as the two marks.
-    const to = Math.floor(color[i + 3] / 2 + 0.02) === 1 ? skin : r > 0.98 && g < 0.02 && b > 0.98 ? main : r < 0.02 && g > 0.98 && b > 0.98 ? deep : undefined;
-    if (to) color.set(to, i);
+    // Plain trim bakes its shade into the mark itself. Other fabrics carry it in alpha (stuff.ts).
+    const kind = Math.floor(color[i + 3] / 2 + 0.02);
+    const marked = kind === 0 ? b > 0 : b === 1;
+    const to = kind === 1 ? skin : !marked ? undefined : r === b && g === 0 ? main : g === b && r === 0 ? deep : undefined;
+    if (to && kind === 0) {
+      for (let k = 0; k < 3; k++) color[i + k] = to[k] * to[k] * b;
+    } else if (to) color.set(to, i);
     // Warm the cheekbones in the same pass. Keep the pigment at the lids, neckline and wrists untouched.
     if (to === skin && i >= count * 4) {
       const n = (i / 4 - count) * 3;
-      const x = (abs(head.position[n]) - 0.134) / 0.071;
-      const y = (head.position[n + 1] - 1.256) / 0.044;
+      const x = (abs(head.position[n]) - 0.151) / 0.08;
+      const y = (head.position[n + 1] - 1.217) / 0.05;
       const flush = head.position[n + 2] > 0.07 ? max(0, 1 - x * x - y * y) ** 2 : 0;
       color[i] += (1 - skin[0]) * 0.16 * flush;
       color[i + 1] *= 1 - 0.19 * flush;

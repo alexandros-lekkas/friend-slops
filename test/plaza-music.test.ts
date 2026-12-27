@@ -58,6 +58,8 @@ it('has the whole band ready on a phone and repeats without resetting the clock 
 it('leaves headroom and stays close to the campfire level, including across the seam', () => {
   // A dry mono fold before the limiter. Play through the loop point so the last bass note rings into the first.
   const samples = new Map<string, Wave>();
+  // mix only reads its input. Reuse identical pitches and tails across both tracks.
+  const notes = new Map<string, Wave>();
   function track(place: 'plaza' | 'menu', seconds: number): Wave {
     const smith = new Tunesmith(seeded(5));
     const audio = blank(seconds);
@@ -65,11 +67,16 @@ it('leaves headroom and stays close to the campfire level, including across the 
       const step = smith.next({ ...CALM_MOOD, place });
       for (const n of step.notes) {
         const { name, rate } = voicing(n.play, n.note);
-        if (!samples.has(name)) samples.set(name, render(name, 0, seeded(5)));
-        let x = pitched(samples.get(name)!, rate);
-        if (n.ring && n.ring + 0.25 < x.length / RATE) {
-          x = x.subarray(0, Math.round((n.ring + 0.25) * RATE));
-          for (let i = Math.ceil(n.ring * RATE); i < x.length; i++) x[i] *= Math.exp((n.ring - i / RATE) / 0.05);
+        const key = JSON.stringify([name, rate, n.ring]);
+        let x = notes.get(key);
+        if (!x) {
+          if (!samples.has(name)) samples.set(name, render(name, 0, seeded(5)));
+          x = pitched(samples.get(name)!, rate);
+          if (n.ring && n.ring + 0.25 < x.length / RATE) {
+            x = x.subarray(0, Math.round((n.ring + 0.25) * RATE));
+            for (let i = Math.ceil(n.ring * RATE); i < x.length; i++) x[i] *= Math.exp((n.ring - i / RATE) / 0.05);
+          }
+          notes.set(key, x);
         }
         mix(audio, x, t + n.wait, n.gain * LAYERS[n.layer].gain * MASTER * 0.8);
       }

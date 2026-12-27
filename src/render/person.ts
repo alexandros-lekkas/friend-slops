@@ -60,7 +60,7 @@ type Grip = { at: [number, number, number]; out: [number, number, number] };
 const GRIPS: Partial<Record<ItemKind, Grip & { low: number; ahead?: number; right?: [number, number, number] }>> = {
   // The right hand round its handle.
   'fuel can': { at: [0.24, 0.45, 0], out: [0.95, -0.4, 0], low: 0.14, right: [-0.1, 0.79, 0] },
-  battery: { at: [0.212, 0.014, -0.052], out: [0.17, -0.31, 0], low: 0.16, ahead: 0.042 },
+  battery: { at: [0.212, 0.014, -0.052], out: [0.17, -0.31, 0], low: 0.16, ahead: 0.062 },
   // Behind its two lower blades.
   propeller: { at: [0.25, 0.25, -0.07], out: [0, 0, -0.68], low: 0.14 },
   // Under the plate.
@@ -106,7 +106,7 @@ Motion.ground = (x, z, y, stairs = 0) => {
 /** People's shadows. With everything else's they would change its shader back and forth in every picture. */
 const SHADE = new THREE.MeshDepthMaterial({ side: THREE.BackSide });
 
-export const EYE = new THREE.MeshStandardMaterial({ color: '#e2e0dc', emissive: '#ffffff', emissiveIntensity: 0.18, roughness: 1 });
+export const EYE = new THREE.MeshStandardMaterial({ color: '#e2e0dc', emissive: '#ffffff', emissiveIntensity: 0.36, roughness: 1 });
 // An even white, as drawn: the whole oval takes the light of its middle, or one half goes grey like a bead.
 EYE.onBeforeCompile = (s) => {
   s.vertexShader = 'varying vec2 vOval;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOval = uv;');
@@ -642,8 +642,8 @@ export class Person {
     else if (on) {
       off.yaw = p.yaw;
       off.held = true;
-      off.ahead += clamp(this.toward(p) - off.ahead, -3 * dt, (p.pose === Pose.hang ? 7 : 3) * dt);
-      off.down += clamp(grasp.down - off.down, -3 * dt, (p.pose === Pose.hang ? 7 : 3) * dt);
+      off.ahead += clamp(this.toward(p) - off.ahead, -3 * dt, (p.pose === Pose.hang ? 8 : 3) * dt);
+      off.down += clamp(grasp.down - off.down, -3 * dt, (p.pose === Pose.hang ? 8 : 3) * dt);
     } else if (soon) {
       // On the way there already, or they would be beside the stone when the hands close.
       const { at, in: left } = grasp.then, k = dt / (left + dt);

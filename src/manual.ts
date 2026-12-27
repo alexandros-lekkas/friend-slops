@@ -65,6 +65,18 @@ export function keyboard(killer: boolean): string {
   return `<div class="desk"><div class="keyset">${rows}${rest.length ? `<div class="others">${rest.map((d) => cap(d, does[d])).join('')}</div>` : ''}</div>${mouse}</div>`;
 }
 
+/** Standard layout in input.ts. Keep both diagrams so switching devices works mid-guide. */
+function gamepad(killer: boolean): string {
+  const d = doesOf(killer);
+  const rows = [
+    ['LS', 'Walk'], ['RS', 'Look'], ['L3', 'Run'], ['R3', d.KeyV.word],
+    ['A', d.Space.word], ['B', d.KeyG.word], ['X', d.KeyE.word], ['Y', d.KeyF.word],
+    ['LT', d.Grab.word], ['RT/RB', d.Click.word], ['LB', d.KeyQ.word], ['→', d.KeyR.word],
+    ['↑', d.KeyL.word], ['↓', d.KeyB.word], ['View', 'Map'], ['Start', 'Pause'],
+  ];
+  return `<div class="bindings">${rows.map(([key, word]) => `<div><kbd>${key}</kbd>${word}</div>`).join('')}</div>`;
+}
+
 /** The real buttons, each in its place, with a word beside it. */
 function thumbs(killer: boolean): HTMLElement {
   const box = document.getElementById('thumbs')!.cloneNode(true) as HTMLElement;
@@ -142,6 +154,7 @@ export class Manual {
     this.from = document.activeElement;
     if (this.touch) this.box.replaceChildren(thumbs(killer));
     else this.box.innerHTML = keyboard(killer);
+    if (document.body.dataset.plaza) this.box.insertAdjacentHTML('beforeend', gamepad(killer));
     this.box.insertAdjacentHTML('beforeend', `<p class="six">${killer ? 'Stop the crew. If half escape, you lose.' : 'Half the crew must escape. In a game of six, that’s three.'}</p><button class="btn main" type="button">${go}</button>`);
     this.box.hidden = false;
     this.box.querySelector<HTMLElement>('.btn')!.focus({ preventScroll: true });
