@@ -10,6 +10,9 @@ import type { Session } from '../party/session';
 import type { Body } from '../party/types';
 import { standings, type Act, type Event, type World } from '../sim/world';
 import { PLACES } from '../sim/room';
+import { Follow, HIGH } from '../../../render/follow';
+import { settings } from '../../../settings';
+import { clearAisle } from './aisle';
 import { frameTable } from './framing';
 import * as art from './art';
 import { buildCasino } from './casino';
@@ -199,8 +202,10 @@ export class View {
     this.pace(dt);
     this.renderer.toneMappingExposure = 1.12 * options.bright;
     const w = session?.world;
-    if (!cast) this.stage?.hide();
+    if (cast) this.following = false;
+    else this.stage?.hide();
     if (w && session && !cast) {
+      this.watch(dt, w, session, yaw, pitch);
       const mySeat = w.players[session.me]?.at ?? -1;
       w.players.forEach((p, i) => {
         const pose = session.poses[i];
@@ -216,7 +221,7 @@ export class View {
         const inShot = seated && mySeat === p.at && this.tables.byKind.get(PLACES[p.at].kind)?.hide?.(pose, this.camera.position);
         // Nobody is seen from inside.
         const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < 0.6 && Math.abs(this.camera.position.y - pose.y - 1.2) < 1;
-        one.human.root.visible = !mine && !inShot && !inside;
+        one.human.root.visible = (!mine || this.following) && !inShot && !inside;
         one.tag.position.set(pose.x, pose.y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
         one.tag.visible = !mine && !inShot && away > 1.2;
@@ -230,7 +235,6 @@ export class View {
       for (const id of [...this.people.keys()]) if (!w.players[id]) this.forget(id);
       this.tables.frame(w);
       this.tonight.frame(w, session.poses, session.me);
-      this.watch(dt, w, session, yaw, pitch);
       const gold = w.clock < w.golden;
       this.hemi.color.lerp(new THREE.Color(gold ? 0xffb020 : 0xfff0de), 0.05);
       this.hemi.intensity += ((gold ? GOLD : SOFT) - this.hemi.intensity) * 0.05;
@@ -287,6 +291,9 @@ export class View {
     }
   }
 
+  private follow = new Follow();
+  private following = false;
+
   private watch(dt: number, w: World, session: Session<World, Act, Event>, yaw: number, pitch: number): void {
     const p = w.players[session.me], pose = session.poses[session.me];
     if (!p || !pose) return;
@@ -295,10 +302,19 @@ export class View {
     const down = w.clock < p.down;
     this.seatedness += ((place ? 1 : 0) - this.seatedness) * (1 - Math.exp(-9 * dt));
     const speed = place ? 0 : Math.hypot(pose.vx, pose.vz);
+    if (!place && !down && !settings.first) {
+      this.follow.update(cam, { x: pose.x, y: pose.y, z: pose.z, speed }, { yaw, pitch }, dt, clearAisle, !this.following);
+      this.following = true;
+      this.offset.set(0, 0);
+      this.lean = this.shake = 0;
+      cam.getWorldDirection(this.look);
+      return;
+    }
+    this.following = false;
     this.bob += speed * dt * 2.3;
     this.lean += ((down ? 0.3 : 0) - this.lean) * (1 - Math.exp(-10 * dt));
-    const eye = down ? 0.8 : 1.6 - this.seatedness * 0.02;
-    const want = new THREE.Vector3(pose.x, pose.y + eye + Math.cos(this.bob) ** 2 * 0.03 * Math.min(1, speed / 4), pose.z);
+    const eye = down ? 0.8 : HIGH - this.seatedness * 0.08;
+    const want = new THREE.Vector3(pose.x, pose.y + eye + (options.shake ? Math.cos(this.bob) ** 2 * 0.03 * Math.min(1, speed / 4) : 0), pose.z);
     const framing = place && !down ? frameTable(place, want, this.tables.byKind.get(place.kind)!.camera, this.mouse) : undefined;
     // Following on foot is exact. Sitting down and falling glide.
     const glide = place || down || this.seatedness > 0.05 ? 1 - Math.exp(-13 * dt) : 1;
@@ -312,9 +328,8 @@ export class View {
     if (this.lean > 0.002) cam.rotateZ(this.lean);
     this.shake = Math.max(0, this.shake - dt);
     if (this.shake && options.shake) { cam.rotateX((Math.random() - 0.5) * 0.09 * this.shake); cam.rotateZ((Math.random() - 0.5) * 0.12 * this.shake); }
-    const tall = innerWidth < innerHeight;
     const blend = 1 - Math.exp(-12 * dt);
-    cam.fov += ((framing?.fov ?? (tall ? 88 : 74) * options.wide) + Math.max(0, speed - 5) * 1.6 - cam.fov) * blend;
+    cam.fov += ((framing?.fov ?? this.follow.lens(cam.aspect, speed, dt, 0)) - cam.fov) * blend;
     this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy), blend);
     if (this.offset.lengthSq() > 1) cam.setViewOffset(innerWidth, innerHeight, this.offset.x, this.offset.y, innerWidth, innerHeight);
     else if (cam.view) cam.clearViewOffset();
