@@ -1,3 +1,4 @@
+import { tableHands } from '../reach';
 import * as THREE from 'three';
 import { Kit, paint } from '../../party/kit';
 import { PLACES } from '../../sim/room';
@@ -94,6 +95,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   let before = 0;
 
   return {
+    held: tableHands,
     still({ k, stools, sign }) {
       const body = loft([
         [0.12, 1.33, -0.55, 0.595], [0.2, 1.32, -0.545, 0.59], [0.34, 1.265, -0.525, 0.555], [0.5, 1.205, -0.5, 0.515], [0.66, 1.165, -0.485, 0.49],
@@ -209,6 +211,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         if (mine && t.phase === 'done') lever.hand = false;
         const pull = mine && (lever.held || lever.hand) ? lever.pull : auto;
         m.makeRotationY(Math.PI / 2).setPosition(X - 0.06, PIVOT, PLACES[s].z).multiply(turn.makeRotationX(pull * SWING));
+        if (mine) lever.knob.set(0.84, 0.54, 0).applyMatrix4(m);
         arms.setMatrixAt(n, m);
       });
       let n = 0;

@@ -1,3 +1,4 @@
+import { tableHands } from '../reach';
 import { JACK, SEAT_ANGLES } from '../../sim/room';
 import type { World } from '../../sim/world';
 import { chipColor, ease, payday, pile } from '../chips';
@@ -45,6 +46,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     return t?.phase === 'done' && t.result.length > 1 ? 1 - ease(0.7, 1.5, now - t.since) : 0;
   };
   return {
+    held: tableHands,
     staff: [DEALER, JACK.x, JACK.z - 1.75, 0, 0],
     still(floor) { lowLamp(floor.k, { x: JACK.x, z: JACK.z - 0.4 }, 1.04); },
     camera: cardTable(x, z, close),

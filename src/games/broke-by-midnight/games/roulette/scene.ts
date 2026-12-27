@@ -1,3 +1,4 @@
+import { tableHands } from '../reach';
 import * as THREE from 'three';
 import { Kit } from '../../party/kit';
 import { ROULETTE } from '../../sim/room';
@@ -117,6 +118,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   /** When a pile last grew, so that new chips drop onto it. */
   const grown = new Map<string, { amt: number; at: number }>();
   return {
+    held: tableHands,
     still({ k }) { lowLamp(k, ROULETTE); },
     camera({ z, eye, target, portrait, box }) {
       const near = close(), bets = betting();
