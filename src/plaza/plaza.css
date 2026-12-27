@@ -19,7 +19,7 @@ body.fingers[data-plaza=on]:where(:not(:has(#lobby.seeks, :is(#settings, #guide,
 }
 #hop i { width: 44px; height: 44px; }
 #members > .off { visibility: hidden; }
-body:not([data-inside]) #lobby :is(#roles, #outside), body[data-inside] #lobby #leave, body[data-plaza] #learn, #menu:not(:has(#lobby:not([hidden], .seeks))) #learn { display: none; }
+body:not([data-inside]) #lobby :is(#roles, #outside), body[data-inside] #lobby #leave, body:is([data-plaza], [data-inside]:not([data-inside=''])) #learn, #menu:not(:has(#lobby:not([hidden], .seeks))) #learn { display: none; }
 
 body[data-plaza] {
   #menu #self {
