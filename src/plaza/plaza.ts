@@ -24,7 +24,7 @@ import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
 import { Hands } from './hands';
-import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
+import { GATES, RADIUS, along, arrival, clearBehind, destination, towards, ground, seatAt, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { Wipe } from './wipe';
 import { build, type Built } from './place';
@@ -70,6 +70,11 @@ export class Plaza {
   constructor(private view: Drawing) {
     this.scene.background = new THREE.Color(day.zenith);
     this.scene.add(this.place.root, this.slop.root);
+    this.hands.point = (e) => {
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(2 * e.clientX / innerWidth - 1, 1 - 2 * e.clientY / pictureHeight()), this.camera);
+      this.target = destination(ray.ray.origin.sub(this.place.root.position), ray.ray.direction);
+    };
     addEventListener('pointerup', (e) => this.touched(e));
   }
 
@@ -107,6 +112,7 @@ export class Plaza {
   }
 
   private face(yaw: number): void {
+    this.target = undefined;
     this.hands.let();
     Object.assign(this.hands, { yaw, pitch: 0, turned: -9 });
     this.lastTold = '';
@@ -138,17 +144,23 @@ export class Plaza {
   private watch(dt: number): void {
     const { slop } = this, mine = this.bodies[this.me];
     if (this.title || !mine || mine.room) return;
+    if (!this.said.has('waiting') && this.bodies.some(b => GATES[b.room - 1]?.game === 'hungry-totem')) {
+      this.said.add('waiting');
+      slop.say('A friend’s in the totem!');
+    }
     if (this.bodies.length > 1 || this.said.has('alone')) return;
     if ((this.lonely -= dt) > 0) return;
     this.said.add('alone');
     slop.say('Invite a friend?');
   }
+  private target?: { x: number; z: number };
   private poked = 0;
   /** A finger on the star. */
   private touched(e: PointerEvent): void {
     if (!document.body.dataset.plaza || (e.target as HTMLElement | null)?.closest?.('button, input, a, #settings, #manual')) return;
     const at = this.slop.seen(this.camera), near = max(38, pictureHeight() * 0.07);
     if (at.z > 1 || hypot(at.x * innerWidth - e.clientX, at.y * pictureHeight() - e.clientY) > near) return;
+    this.target = undefined;
     this.slop.cheer();
     this.slop.say(['Hee hee!', 'That tickles!', 'Wheee!', 'Mind the hat!'][this.poked++ % 4], true);
   }
@@ -227,7 +239,10 @@ export class Plaza {
       // In a game's own lobby: nobody sees them here.
       if (b.room) return b.actor.walk(b, dt, time, true);
       if (i === this.me) {
-        walk(b, push, dt);
+        if (!this.hands.on || push.x || push.z) this.target = undefined;
+        const step = this.target && towards(b, this.target);
+        if (!step) this.target = undefined;
+        walk(b, step ? { ...step, jump: push.jump } : push, dt);
         if (!this.title && this.approach) for (const g of GATES) if (onPad(g, b.x, b.z)) this.approach(g);
         const gate = !this.title && throughGate(b.x, b.z);
         if (gate && this.ready(gate)) this.wipe.close(gate.color, () => { if (!this.title && !b.room) this.into(b, GATES.indexOf(gate) + 1); });

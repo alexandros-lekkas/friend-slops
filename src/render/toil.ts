@@ -485,7 +485,7 @@ export class Labour {
       const [tx, ty, tz] = [clamp(x, -0.3, 0.3), max(0.12, y), clamp(z, 0.28, 1.1)];
       // Into it with the hips where it is far.
       const far = step(0.45, 0.85, tz);
-      this.bow(m, tx, ty, tz, part.wide, k * (1 - 0.35 * min(1, p.speed / 5)), 1 - 2.6 * far, 0.95);
+      this.bow(m, tx, ty, tz, part.wide, k * (1 - 0.29 * min(1, p.speed / 5)), 1 - 2.6 * far, 0.95);
       for (const s of [0, 1]) this.grip(s, tx + (s ? -1 : 1) * part.wide, ty, tz, k);
       this.hold(m);
     } else if (pick.t < PICK && (busy === '' || busy.startsWith('lamp') || busy === 'scared')) {

@@ -35,3 +35,22 @@ it('goes on without a file it cannot get, and without a list of kept ones', asyn
 it('writes nowhere but among the built files', () => {
   expect(choose(['/assets/../sw.js', '/index.html', '/assets/x/y.js', '/assets/..', '//evil/assets/a.js'], [['/assets/../../a.js', NOW + HOUR]], new Set(), NOW)).toEqual([]);
 });
+
+it('stages both directions from local builds, including lazy chunks absent from sw.js', async () => {
+  const { carryBoth } = await import('../deploy/keep.mjs');
+  const previous = join(dir, 'previous');
+  mkdirSync(join(previous, 'assets'), { recursive: true });
+  writeFileSync(join(previous, 'assets/ultra-old.js'), 'before');
+  writeFileSync(join(previous, 'sw.js'), worker('/assets/ultra-old.js'));
+  writeFileSync(join(dir, 'assets/plaza-new.js'), 'after');
+  for (const [folder, entry] of [[previous, 'index-before.js'], [dir, 'index-after.js']]) {
+    writeFileSync(join(folder, 'index.html'), `<script src="/assets/${entry}"></script>`);
+    writeFileSync(join(folder, 'assets', entry), 'entry');
+    writeFileSync(join(folder, 'sw.js'), worker('/assets/' + entry));
+  }
+  carryBoth(dir, previous, NOW);
+  expect(readFileSync(join(dir, 'assets/ultra-old.js'), 'utf8')).toBe('before');
+  expect(readFileSync(join(previous, 'assets/plaza-new.js'), 'utf8')).toBe('after');
+  expect(readFileSync(join(previous, 'sw.js'), 'utf8')).toBe(worker('/assets/index-before.js'));
+  expect(JSON.parse(readFileSync(join(dir, 'kept.json'), 'utf8'))).toContainEqual(['/assets/ultra-old.js', NOW + 24 * HOUR]);
+});
