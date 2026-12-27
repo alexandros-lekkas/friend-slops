@@ -41,7 +41,8 @@ describe('game', () => {
     g.act(3, { k: 'bet', amt: 5, pick: RED });
     g.leave(3);
     const newcomer = g.join('New', 0);
-    expect(newcomer).not.toBe(3);
+    expect(newcomer).toBe(-1);
+    expect(g.world.players).toHaveLength(8);
     expect(g.world.tables[s].bets[0].p).toBe(3);
     expect(g.world.players[3].name).toBe('P3');
   });
