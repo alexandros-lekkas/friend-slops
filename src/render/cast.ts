@@ -43,6 +43,24 @@ function fitted(y: number, r: number, make: (skull: Shape) => Part[]): Part[] {
   return make(there).map((p) => ({ stuff: 'hair', on: 'head', ...p, shape: put(put(p.shape, [0, -y, 0]), [0, HEAD_Y, 0], [0, 0, 0], k) }));
 }
 
+/** Carve parting lines into one sweep. They fan out from the crown and fade into the sides. */
+function comb(hair: Shape, long: boolean): Shape {
+  const partings = long ? [-0.19, -0.084, 0.051, 0.178] : [-0.154, -0.027, 0.118];
+  return (x, y, z) => {
+    const d = hair(x, y, z);
+    if (z > -0.08 || d > 0.02) return d;
+    const t = ease(1.48, long ? 0.92 : 1.08, y);
+    const bend = long ? 0.044 * Math.sin(6 * t - 0.85) : 0.05 * cos(4.4 * t + 0.3);
+    const fan = 0.57 + 0.43 * ease(0, 0.64, t);
+    let groove = 0;
+    for (const part of partings) {
+      const along = x - (part * fan + bend);
+      groove = max(groove, ease(long ? 0.035 : 0.027, 0, abs(along)));
+    }
+    return d + groove * (long ? 0.012 : 0.01) * ease(-0.08, -0.17, z) * ease(0.06, 0.34, t);
+  };
+}
+
 const HAIR = {
   curls: (color: string): Part[] => {
     const crown = balls([[0, 1.46, 0.102, 0.096], [-0.119, 1.448, 0.06, 0.092], [0.121, 1.444, 0.061, 0.094],
@@ -101,27 +119,24 @@ const HAIR = {
       tube([[0.012, 1.455, 0.035, 0.08], [-0.103, 1.472, 0.028, 0.083], [-0.189, 1.438, 0.051, 0.06], [-0.233, 1.481, 0.054, 0.031]]),
     ];
     const sides = mirror(tube([[0.128, 1.415, 0.028, 0.079], [0.206, 1.379, 0.043, 0.072], [0.257, 1.322, 0.017, 0.049], [0.296, 1.309, -0.023, 0.019]]));
-    const back = melt(0.034,
-      put(egg([0, 0, 0], [0.226, 0.172, 0.129]), [0, 1.271, -0.126], [0, 0.04, -0.16]),
-      tube([[0.101, 1.459, -0.009, 0.062], [0.014, 1.431, -0.103, 0.094], [-0.137, 1.353, -0.156, 0.092], [-0.228, 1.335, -0.122, 0.041]]),
-      egg([0.164, 1.229, -0.118], [0.088, 0.112, 0.083]));
-    return [{ color, stuff: 'hair', on: 'head', fine: 0.74, shape: melt(0.021, shell(SKULL, 0.022, 1.402, 1.245, 1.122), sides, back, ...fringe) }];
+    const back = put(egg([0, 0, 0], [0.247, 0.206, 0.159]), [0, 1.281, -0.116], [0.15, 0.12, -0.17]);
+    const hair = melt(0.032, shell(SKULL, 0.022, 1.402, 1.245, 1.122), sides, back, ...fringe);
+    return [{ color, stuff: 'hair', on: 'head', fine: 0.74, shape: comb(hair, false) }];
   },
   // The part sits off centre. Both sides roll out over the ear, then turn under on the shoulder.
   waves: (color: string): Part[] => {
     const crown = shell(SKULL, 0.027, 1.404, 1.247, 1.126);
     const side = mirror(tube([[0.108, 1.431, 0.038, 0.087], [0.208, 1.334, 0.04, 0.076], [0.237, 1.203, 0.038, 0.063],
       [0.259, 1.092, 0.008, 0.082], [0.231, 1.023, 0.025, 0.078], [0.179, 0.99, 0.034, 0.049]]));
-    // One long diagonal sweep falls over the smaller wave on the other shoulder.
-    const back = melt(0.021,
-      put(egg([0, 0, 0], [0.247, 0.241, 0.114]), [0, 1.194, -0.128], [0.1, 0, 0.13]),
-      tube([[0.034, 1.437, -0.05, 0.07], [0.129, 1.299, -0.134, 0.134], [0.072, 1.166, -0.19, 0.122],
-        [0.001, 1.051, -0.19, 0.111], [-0.067, 0.982, -0.163, 0.073]]),
-      tube([[0.025, 1.426, -0.046, 0.069], [-0.101, 1.332, -0.138, 0.125], [-0.156, 1.196, -0.163, 0.114],
-        [-0.194, 1.079, -0.119, 0.108], [-0.173, 1.004, -0.089, 0.066]]));
+    // A broad curtain, fuller just above the shoulders, with a loose inward turn at the ends.
+    const fall = egg([0, 1.203, -0.124], [0.254, 0.274, 0.158]);
+    const back: Shape = (x, y, z) => {
+      const wave = cos((y - 1.093) * 15 + x * 4);
+      return fall(x * (0.91 - 0.06 * wave), y + 0.015 * cos(17 * x + 0.8) + 0.32 * x * x, z + 0.017 * wave);
+    };
     const left = tube([[0.054, 1.458, 0.097, 0.055], [-0.038, 1.433, 0.143, 0.078], [-0.129, 1.355, 0.166, 0.065], [-0.231, 1.287, 0.121, 0.054], [-0.288, 1.274, 0.074, 0.027]]);
     const right = tube([[0.055, 1.458, 0.089, 0.057], [0.141, 1.403, 0.132, 0.063], [0.202, 1.313, 0.117, 0.054], [0.264, 1.243, 0.096, 0.038]]);
-    return [{ color, stuff: 'hair', on: 'head', shape: melt(0.02, crown, back, side, left, right) }];
+    return [{ color, stuff: 'hair', on: 'head', fine: 0.76, shape: comb(melt(0.038, crown, back, side, left, right), true) }];
   },
 };
 export type Haircut = keyof typeof HAIR;

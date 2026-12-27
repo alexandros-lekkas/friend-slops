@@ -13,6 +13,6 @@ export interface Gate {
 
 /** Room numbers follow this order, starting at one. Keep old numbers and append new games. */
 export const GATES: Gate[] = [
-  { game: 'hungry-totem', turn: -0.55, color: '#e0762a' },
-  { game: 'broke-by-midnight', turn: 0.55, color: '#3f8fd0', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
+  { game: 'hungry-totem', turn: 0, color: '#e0762a' },
+  { game: 'broke-by-midnight', turn: 0.84, color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
 ];

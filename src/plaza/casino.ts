@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { Clay } from '../render/clay';
 import { WORDMARK } from './wordmark';
 import { watch } from '../render/watch';
 import { drape, swag } from '../render/finery';
@@ -260,5 +261,31 @@ export default function marquee(): THREE.Group {
   root.add(new THREE.Mesh(mergeGeometries(patches.map(([x, z, w, h]) =>
     new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2).translate(x, z < 0 ? 0.054 : 0.014, z))),
   new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dark), transparent: true, depthWrite: false })));
+  root.add(quay());
   return root;
+}
+
+/** The oak doors and the landing under the marquee. */
+function quay() {
+  const c = new Clay(157);
+  const oak = { color: '#663525', pattern: WOOD_X }, gold = { color: '#bd8541', pattern: IRON };
+  for (const s of [-1, 1]) {
+    c.stones([s * 4.13, 1.41, -2.95], [1.71, 4.24, 5.64], { size: 1.64, color: '#635a49', soft: true });
+    c.at([s * 2.67, 0, 0.39], s * 0.55, () => {
+      c.box([0, 1.62, 0.84], [0.18, 3.24, 1.69], oak);
+      for (const y of [0.69, 2.05]) {
+        c.box([-s * 0.09, y, 0.84], [0.11, y < 1 ? 0.77 : 1.63, 1.37], gold);
+        c.box([-s * 0.11, y, 0.84], [0.14, y < 1 ? 0.65 : 1.52, 1.23], oak);
+      }
+      c.blob([-s * 0.19, 1.38, 1.56], [0.13, 0.13, 0.13], { ...gold, fine: 6 });
+    });
+    for (let i = 0; i < 7; i++) {
+      const px = s * (4.38 + c.rand(-0.49, 0.4)), pz = 0.4 - i * 0.82;
+      c.blob([px, 3.78, pz], [1.02, 0.48, 0.84], { color: '#48552d', fine: 6 });
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    c.box([0, 0.031 - 0.014 * i, 0.09 + i * 0.38], [5.36 + i * 0.11, 0.13, 0.36], { ...oak, rough: 0.012, color: '#88593a' });
+  }
+  return c.mesh();
 }

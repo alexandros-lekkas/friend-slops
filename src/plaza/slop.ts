@@ -229,7 +229,7 @@ export class Slop {
     else {
       this.crossing = min(1, this.crossing + dt / 1.05);
       const arc = sin(PI * this.crossing);
-      const ahead = 0.85 + arc * 0.36, aside = -(me.tall ? 0.99 : 1.26) * this.side * cos(PI * this.crossing);
+      const ahead = 0.85 + arc * 0.36, aside = -(me.tall ? 0.99 : me.people.length > 2 ? 2.03 : 1.26) * this.side * cos(PI * this.crossing);
       goal.set(me.x + sin(me.yaw) * ahead - cos(me.yaw) * aside, 2.02 + arc * 0.62, me.z + cos(me.yaw) * ahead + sin(me.yaw) * aside);
     }
     goal.y += sin(time * 2.1) * 0.085;
