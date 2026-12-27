@@ -186,8 +186,8 @@ export const rules: TableRules = {
     if ((w.phase !== 'day' && w.phase !== 'lobby') || !k.in.length) return g.go(t, 'open', 0);
     const guests = (w.regulars ?? []).filter((r) => r.at === s && r.cash >= cost).map((r) => -1 - r.look);
     const all = [...k.in, ...guests.filter((p) => sits(w, s, p))];
-    // Guests on their way are worth a short wait.
-    if (all.length < 2 || (all.length < 4 && all.length < k.in.length + guests.length && w.clock - t.since < 8)) { t.until = w.clock + 0.3; return; }
+    // Guests on their way are worth a short wait, but nobody sits there for three seconds without cards.
+    if (all.length < 2 || (all.length < 4 && all.length < k.in.length + guests.length && w.clock - t.since < 2.6)) { t.until = w.clock + 0.1; return; }
     const seats = all.map((p) => ({ p, seat: seatOf(w, p) })).sort((a, b) => a.seat - b.seat);
     const button = (seats.find((q) => q.seat > (t.button ?? -1)) ?? seats[0]).seat;
     t.button = button;

@@ -83,6 +83,7 @@ export function collect(g: Game): boolean {
     p.cash = 0;
   }
   for (const r of w.regulars ?? []) {
+    if (r.street) continue;
     r.owes = 0;
     if (!r.out && r.cash >= amt) r.cash -= amt;
     else {
