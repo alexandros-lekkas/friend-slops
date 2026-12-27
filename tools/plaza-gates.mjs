@@ -22,7 +22,7 @@ try {
           // The original had only four slots. Keep them, then complete the circle for the comparison.
           const extra = Array.from({ length: Math.max(0, count - 4) }, (_, i) => 2.42 + (i + 1) * (2 * Math.PI - 2.42) / (count - 3));
           return source.replace('0.84, 1.37, 2.42]', [0.84, 1.37, 2.42, ...extra].join(',') + ']')
-            .replace(/(const GAMES[^\n]*\n[^\n]*\n[^\n]*\n)[\s\S]*?\n?\];/, (_, firstTwo) => firstTwo + clones.join('\n') + '\n];');
+            .replace(/(const GAMES[^\n]*\n[^\n]*\n[^\n]*\n)[\s\S]*?\n?\](;| as const)/, (_, firstTwo, end) => firstTwo + clones.join('\n') + '\n]' + end);
         },
       };
       const server = await createServer({ root, configFile: join(root, 'vite.config.ts'), plugins: [fixture],

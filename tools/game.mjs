@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { listed } from './packs.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const [first, second] = process.argv.slice(2);
@@ -15,12 +16,12 @@ if (!name || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name)) {
 } else if (checking) {
   try { await import('./game-check.mjs').then(({ check }) => check(root, name)); } catch (error) { fail(error.message); }
 } else {
-  const folder = join(root, 'src/games', name), loadPath = join(root, 'src/games/load.ts'), mainPath = join(root, 'src/main.ts');
-  const load = readFileSync(loadPath, 'utf8'), main = readFileSync(mainPath, 'utf8');
-  const used = [...load.matchAll(/game: '([^']+)'/g)].map((m) => m[1]);
+  const folder = join(root, 'src/games', name), loadPath = join(root, 'src/games/load.ts');
+  const load = readFileSync(loadPath, 'utf8'), used = listed(load).map((game) => game.name);
   if (existsSync(folder) || used.includes(name)) fail(`${name} already exists. Choose another name; existing work was left alone.`);
-  else if (!load.includes('  // Append yours here.') || !load.includes("  'broke-by-midnight': () => import('./broke-by-midnight/entrance'),") || !main.includes("  'broke-by-midnight': { come: () => bring('broke-by-midnight'), here: () => false },")) {
-    fail('Could not find the gate list in src/games/load.ts. Register this game by hand.');
+  else if (['page', 'plaza', 'people'].includes(name)) fail(`${name} is a part of the plaza. Choose another name.`);
+  else if (!load.includes('  // Append yours here.')) {
+    fail('Could not find the gate list in src/games/load.ts. Add the line by hand.');
   } else {
     const title = name.split('-').map((word) => word[0].toUpperCase() + word.slice(1)).join(' ');
     const short = title.split(' ')[0].slice(0, 7);
@@ -35,11 +36,7 @@ if (!name || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name)) {
       writeFileSync(join(root, 'test', `${name}.test.ts`), readFileSync(join(root, 'tools/game-starter/game.test.txt'), 'utf8').replaceAll('__NAME__', name));
       writeFileSync(picture, bytes);
       const line = `  { game: '${name}', name: '${short}', color: '#20aaa0', model: () => import('./${name}/gate'), load: () => import('./${name}/entrance') },`;
-      const next = load.replace('  // Append yours here.', `${line}\n  // Append yours here.`)
-        .replace("  'broke-by-midnight': () => import('./broke-by-midnight/entrance'),", (s) => `${s}\n  '${name}': () => import('./${name}/entrance'),`);
-      const door = `  '${name}': { come: () => bring('${name}'), here: () => false },`;
-      writeFileSync(mainPath, main.replace("  'broke-by-midnight': { come: () => bring('broke-by-midnight'), here: () => false },", (s) => `${s}\n${door}`));
-      writeFileSync(loadPath, next);
+      writeFileSync(loadPath, load.replace('  // Append yours here.', `${line}\n  // Append yours here.`));
       console.log(`Made ${title}. Open src/games/${name}/rules.ts, gate.ts and entrance.ts; then npm run dev and open /?test. Walk to the new gate and press Start. Run npm run game -- check ${name} before sharing it.`);
     } catch (error) {
       fail(`Could not make ${name}: ${error.message}`);
