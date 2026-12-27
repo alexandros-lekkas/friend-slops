@@ -1313,6 +1313,7 @@ $('outside').onclick = () => stage.plaza?.comeOut();
 const totem: GateGame<Session> = {
   lobby: (dt, time) => stage.render(dt, time),
   async start(room) {
+    if (raising || session || playing || gatePlaying()) return;
     if (await raiseFor(...room.ahead(SEATS)) && room === lobby) room.start(SEATS);
   },
   session: play,
