@@ -124,10 +124,12 @@ ${PLAIN ? '\t\t// No soft roll-off follows on weak machines: a strong lamp may n
     m.needsUpdate = true;
   };
   return {
-    apply(scene: THREE.Scene) {
-      scene.traverseVisible((o) => {
-        if (o instanceof THREE.Mesh) Array.isArray(o.material) ? o.material.forEach(bake) : bake(o.material);
-      });
+    /** `but`: these are on the screen somewhere else. */
+    apply(scene: THREE.Scene, but?: Set<THREE.Material>) {
+      const coat = (m: THREE.Material) => { if (!but?.has(m)) bake(m); };
+      const all = (o: THREE.Object3D) => { if (o instanceof THREE.Mesh) Array.isArray(o.material) ? o.material.forEach(coat) : coat(o.material); };
+      if (but) scene.traverse(all);
+      else scene.traverseVisible(all);
     },
     leave() {
       // A shared finish can outlive the room. Three caches every program it used, including the room's light maps.

@@ -20,6 +20,8 @@ export const along = (turn: number, far: number, aside = 0): [x: number, z: numb
 /** Before a gate: whoever wants to play stands here. */
 export const PAD = 2.3;
 export const padOf = (g: Gate): [x: number, z: number] => along(g.turn, RADIUS - 3.6);
+/** So near that its game may come and get ready. Nobody on the straight way to another gate comes that near. */
+export const near = (g: Gate, x: number, z: number): boolean => { const [px, pz] = padOf(g); return Math.hypot(x - px, z - pz) < 12; };
 export const onPad = (g: Gate, x: number, z: number): boolean => { const [px, pz] = padOf(g); return Math.hypot(x - px, z - pz) < PAD; };
 
 /** What nobody walks through. `tall`: the camera does not go in either. */

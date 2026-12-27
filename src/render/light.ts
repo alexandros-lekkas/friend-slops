@@ -78,7 +78,12 @@ export class LitScene extends THREE.Scene {
 
   enter(renderer: THREE.WebGLRenderer): void {
     if (this.mood.skin) SKIN_LIGHT.value.set(...this.mood.skin);
-    if (!this.mood.reflections) return;
+    this.reflect(renderer);
+  }
+
+  /** What shiny things mirror. It may be made before anybody comes in. */
+  reflect(renderer: THREE.WebGLRenderer): void {
+    if (!this.mood.reflections || this.mirror) return;
     const [room, intensity] = this.mood.reflections, pm = new THREE.PMREMGenerator(renderer);
     try {
       this.mirror = pm.fromScene(room, 0.03);
@@ -89,10 +94,7 @@ export class LitScene extends THREE.Scene {
 
   /** Props and models can stay warm between visits. The large shadow targets are needed only on screen. */
   leave(): void {
-    this.baked?.leave();
-    this.mirror?.dispose();
-    this.mirror = undefined;
-    this.environment = null;
+    this.unload();
     // Shared material uniforms describe only the picture about to be drawn.
     SKIN_LIGHT.value.setScalar(1);
     folk.fill(0);
@@ -102,6 +104,14 @@ export class LitScene extends THREE.Scene {
     NEST.at.value.set(0, 0, 0);
     HEARTH.value.set(0, -999, 0, 0);
     for (const v of TREADS.value) v.w = 0;
+  }
+
+  /** What only this place holds on the card. Another one may be on the screen meanwhile. */
+  unload(): void {
+    this.baked?.leave();
+    this.mirror?.dispose();
+    this.mirror = undefined;
+    this.environment = null;
     for (const { shadow } of [this.moon, ...this.lights]) {
       shadow.dispose();
       shadow.map = shadow.mapPass = null;

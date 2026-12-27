@@ -39,6 +39,8 @@ export interface Library {
 export interface Visit {
   readonly visible: boolean;
   readonly ownSound?: boolean;
+  /** Gets ready for the first picture while the plaza is still on the screen, a little at a time. More at a time once somebody waits for it (`waited`). */
+  prepare?(waited: () => boolean): Promise<void>;
   /** Escape and Android Back leave the frontmost screen. */
   back(): void;
   gamepad?(pad: Gamepad | undefined, now: number, dt: number): void;

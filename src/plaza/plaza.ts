@@ -25,7 +25,7 @@ import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
 import { Hands } from './hands';
-import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, destination, towards, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
+import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, destination, towards, near, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { Wipe } from './wipe';
 import { build, type Built } from './place';
@@ -284,7 +284,7 @@ export class Plaza {
         const step = this.target && towards(b, this.target);
         if (!step) this.target = undefined;
         walk(b, step ? { ...step, jump: push.jump } : push, dt);
-        if (!this.title && this.nearGate) for (const g of GATES) if (onPad(g, b.x, b.z)) this.nearGate(g);
+        if (!this.title && this.nearGate) for (const g of GATES) if (near(g, b.x, b.z)) this.nearGate(g);
         const gate = !this.title && throughGate(b.x, b.z);
         if (gate && this.ready(gate)) this.wipe.close(gate.color, () => { if (!this.title && !b.room) this.into(b, GATES.indexOf(gate) + 1); });
       }

@@ -906,7 +906,8 @@ function signs(): void {
       if (approaching && approaching.game in doors && !doors[approaching.game as GameName].here()) void approach(approaching.game as GameName);
       if (approaching?.game !== 'hungry-totem') {
         const wait = $('wait');
-        if (wait.textContent === gateWait || wait.textContent === gateOffline) wait.textContent = '';
+        if (gates.called) wait.textContent ||= gateWait;
+        else if ((!approaching && wait.textContent === gateWait) || wait.textContent === gateOffline) wait.textContent = '';
       }
     }
     stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !manual.isOpen && !whatsNew.isOpen && !emotes.open && !seeking && !raising;
@@ -1524,7 +1525,10 @@ stage.onFound = (plaza) => {
       if (gate.game === 'hungry-totem' && !$('wait').textContent) $('wait').textContent = gateWait;
       return false;
     }
-    return afterShell(gate);
+    const there = afterShell(gate), wait = $('wait');
+    if (!there && !wait.textContent) wait.textContent = gateWait;
+    else if (there && wait.textContent === gateWait) wait.textContent = '';
+    return there;
   };
   plaza.tell = (bytes) => lobby?.place(bytes);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
