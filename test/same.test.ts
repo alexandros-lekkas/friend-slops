@@ -8,6 +8,8 @@ import { packFrame, packInfo, unpackFrame } from '../src/net/wire';
 import { physicsReady } from '../src/sim/physics';
 import { moveTo, people } from './play';
 
+// Here they are built again each time, that is the point.
+Object.assign(globalThis, { fresh: { islands: true } });
 beforeAll(() => physicsReady);
 afterEach(() => void vi.restoreAllMocks());
 

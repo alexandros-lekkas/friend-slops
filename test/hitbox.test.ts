@@ -37,7 +37,7 @@ beforeAll(async () => {
   await thingsReady();
   near = Object.fromEntries(Object.entries(SCENERY).map(([kind, s]) => [kind, () => s.near()]));
   buildIsland(2, sizeFor(5));
-}, 60000);
+});
 
 describe('what is drawn is what one bumps into', () => {
   test('every kind of thing', () => {
@@ -59,7 +59,7 @@ describe('what is drawn is what one bumps into', () => {
       if (Math.abs(f.top) > top) say('feet beside the top by', f.top);
     }
     expect(wrong).toEqual([]);
-  }, 60000);
+  });
 
   test('every block of the houses', () => {
     const wrong = new Set<string>();
@@ -92,5 +92,5 @@ describe('what is drawn is what one bumps into', () => {
       }
     }
     expect([...wrong]).toEqual([]);
-  }, 60000);
+  });
 });

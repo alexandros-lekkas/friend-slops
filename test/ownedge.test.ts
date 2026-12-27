@@ -20,7 +20,7 @@ beforeAll(() => {
     postMessage({ key }: { key: string }) { queueMicrotask(() => this.onmessage?.({ data: { key, picture: { width: 1, height: 1, data: new Uint8ClampedArray(4) } } })); }
     terminate() {}
   });
-}, 30000);
+});
 
 it.each([['wide', 16 / 9, 0], ['upright', 9 / 19, 0], ['looking aside', 16 / 9, 0.6]])('holds the edge with both hands, %s', async (_, aspect, aside) => {
   let c = { x: 0, z: 0 };

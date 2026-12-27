@@ -52,7 +52,7 @@ beforeAll(async () => {
   }
   creatures = new Creatures();
   creatures.build(land, shapeOf);
-}, 60000);
+});
 
 test('a row of them sleeps on every pier', () => {
   quiet();

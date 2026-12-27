@@ -28,5 +28,5 @@ describe('a friend who comes while the others look at the results', () => {
       return sent && hears(me(ear), seat(ear, mouth.name), ear.session?.world);
     };
     for (const [x, y] of [[late, host], [host, late], [late, a], [a, late], [a, host]]) expect(line(x, y), `${x.name} hears ${y.name}`).toBe('plain');
-  }, 30_000);
+  });
 });

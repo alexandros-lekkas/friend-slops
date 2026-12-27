@@ -256,7 +256,7 @@ it.runIf(runs > 0)('surveys careful, bold and weak play through the last spin', 
     expect(report.seconds).toBeLessThan(900);
     expect(report.longest).toBeLessThan(30);
   }
-}, 240000);
+});
 it('leaves the evening open until the last spin', () => {
   for (const size of [2, 4, 6, 8]) {
     const { held, last } = survey(size, 400);
