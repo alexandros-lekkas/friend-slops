@@ -1,5 +1,6 @@
 import './kept';
 import type { Casino } from './games/broke-by-midnight/entrance';
+import { gamesAt } from './games/load';
 import type { GateGame } from './games/gate';
 import { swallowing } from './sim/meal';
 import './carry';
@@ -1365,7 +1366,7 @@ let casino: Casino | undefined;
 let entrance: typeof Casino | undefined;
 let approaching: Promise<typeof Casino> | undefined;
 function prepareCasino(): Promise<typeof Casino> {
-  return approaching ??= import('./games/broke-by-midnight/entrance')
+  return approaching ??= gamesAt['broke-by-midnight']()
     .then(({ Casino }) => entrance = Casino)
     .catch((err) => { approaching = undefined; throw err; });
 }
