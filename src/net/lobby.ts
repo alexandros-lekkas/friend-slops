@@ -478,7 +478,8 @@ export class Lobby {
     if (up !== undefined && up < SEEK_AGAIN - 500) return void (this.seeker = setTimeout(() => this.seekAgain(), up ? SEEK_AGAIN - up : 1000) as unknown as number);
     // Reaching the other guests is no use while the host was missed. Once found, stay: friends talk while they wait for a host to return.
     // Give a busy host the full search interval to answer a line already coming up.
-    const nearly = !this.found && this.waited * SEEK_AGAIN < FIND_TIME && this.reaching;
+    const nearly = !this.hostPeer && this.waited * SEEK_AGAIN < FIND_TIME &&
+      (this.found ? !this.near.size && this.link.making?.() : this.reaching);
     if (nearly) this.waited++;
     // Going on alone, I look for them for as long as it takes, whoever else is here.
     if (!nearly && (!this.near.size || !this.found || this.alone)) this.call();
@@ -1890,8 +1891,10 @@ export class Lobby {
     // Those who are left can go on talking while they wait.
     for (const w of this.who) w.seat = -1;
     clearTimeout(this.seeker);
-    // With nobody left at all it is my own line that broke.
-    this.seeker = setTimeout(() => this.seekAgain(), this.near.size ? SEEK_AGAIN : 2500) as unknown as number;
+    // A reloading host answers our offer on the existing line. Starting over
+    // mid-offer leaves the host trying to reach the discarded connection.
+    this.waited = 0;
+    this.seeker = setTimeout(() => this.seekAgain(), SEEK_AGAIN) as unknown as number;
     const { first } = this;
     if (first && !this.guest) {
       // They finish the island first.
