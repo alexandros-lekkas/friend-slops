@@ -26,6 +26,8 @@
 .gate-play .mic { position: absolute; left: max(15px, env(safe-area-inset-left)); top: var(--safe); width: 50px; height: 50px; padding: 0; --icon: 26px; }
 .gate-play .mic[aria-pressed=false]::after { content: ''; position: absolute; inset: 8px 20px; rotate: -42deg; background: #bd4436; border-radius: 2px; }
 .gate-play > span { position: absolute; left: 0; top: 0; padding: 4px 12px; font-size: calc((16px) * var(--text-scale, 1)); border-width: 2px; box-shadow: 0 2px 6px #24355755; max-width: 12em; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+/* As large in every game: smaller cannot be read, larger covers the friend. */
+.gate-play > span:not(#gate-menu) { font-size: calc(14px * var(--text-scale, 1)) !important; }
 .gate-play > span.speaks, .gate-play .mic[aria-pressed=true] { background: #95f2b7; color: #233856; border-color: white; }
 .gate-play > strong { position: absolute; left: 50%; translate: -50%; top: var(--safe); text-align: center; width: max-content; max-width: calc(100vw - 150px); box-sizing: border-box; }
 .gate-play > strong:empty, .gate-play:not([data-screen=play]) .move { display: none; }
@@ -37,13 +39,16 @@
 /* A key as it lies on the keyboard, or the round button of a pad. */
 .gate-play .move > kbd { display: grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 6px; font-size: 0.85em; background: color-mix(in srgb, var(--gold), white 45%); color: var(--dark); border-radius: 7px; box-shadow: 0 3px 0 color-mix(in srgb, var(--gold), #33210a 45%); translate: 0 -1px; }
 .gate-play .move > kbd.round { border-radius: 40px; padding: 0 5px; }
-.gate-play .move.wait > * { opacity: 0.45; }
+.gate-play .move.wait > * { opacity: 0.5; }
+.gate-play .move.wait > b { opacity: 0.8; }
 .gate-play .move.wait::after { content: ''; position: absolute; inset: auto 16px 4px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--gold) var(--full), color-mix(in srgb, var(--letters), transparent 75%) 0); }
 /* Round the thumb that jumps. No game moves them: one that was made for other buttons would push them into each other. */
-.gate-play[data-touch] .move { right: calc(max(14px, env(safe-area-inset-right)) + 14px + var(--left)) !important; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 16px + var(--above)) !important; width: 64px; height: 64px; min-width: 0 !important; min-height: 0; padding: 0 !important; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.gate-play[data-touch] .move { right: calc(max(14px, env(safe-area-inset-right)) + 14px + var(--left)) !important; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 16px + var(--above)) !important; width: 64px; height: 64px; min-width: 0 !important; max-width: 70px !important; min-height: 0; max-height: 70px !important; padding: 0 !important; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .gate-play[data-touch] .move > i { display: block; width: 36px; height: 36px; --icon: 36px; }
 .gate-play[data-touch] .move > i > * { display: block; width: 100%; height: 100%; margin: 0; }
-.gate-play[data-touch] .move > b { position: absolute; bottom: -7px; padding: 1px 6px; border-radius: 9px; background: var(--plate); font-size: 12px; line-height: 1.2; white-space: nowrap; }
+.gate-play[data-touch] .move > b { position: absolute; bottom: -7px; color: var(--letters); padding: 1px 6px; border-radius: 9px; background: var(--plate); font-size: 12px; line-height: 1.2; white-space: nowrap; }
+/* The ring goes behind the word. */
+.gate-play[data-touch] .move.wait > b { z-index: 1; opacity: 1; color: color-mix(in srgb, var(--letters), var(--plate) 25%); }
 .gate-play[data-touch] .move.wait::after { inset: 1px; height: auto; border-radius: 50%; background: conic-gradient(var(--gold) var(--full), transparent 0); mask: radial-gradient(closest-side, transparent 86%, #000 88%); }
 #gate-menu { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 12px; padding: max(4vh, var(--safe)) 10px max(6vh, env(safe-area-inset-bottom)); }
 #gate-menu h1 { position: static; transform: none; width: auto; margin: 0; max-width: calc(100vw - 150px); text-align: center; font: 1000 clamp(30px, 7vmin, 72px)/1 var(--font, Nunito), sans-serif; color: white; text-shadow: 0 0.08em 0 var(--edge, #234469), 0 0.12em 0.25em #1d385c88; -webkit-text-stroke: 0.09em var(--edge, #234469); paint-order: stroke fill; }
@@ -54,7 +59,8 @@
 #gate-menu li b { all: unset; color: color-mix(in srgb, var(--letters), var(--gold) 65%); }
 .gate-play[data-screen=pause] #gate-menu { background: #231d31a6; justify-content: center; gap: 5vh; }
 @media (max-width: 550px) {
-  #gate-menu h1 { margin-top: 5vh; max-width: 94vw; font-size: 9vw; }
+  /* As wide as the picture, so below the two round buttons. */
+  #gate-menu h1 { margin-top: max(5vh, calc(max(16px, env(safe-area-inset-top)) + 58px - max(4vh, var(--safe)))); max-width: 94vw; font-size: 9vw; }
   #gate-menu > div { width: min(94vw, 310px); gap: 14px; }
   :is(.gate-play > button, #gate-menu button) { padding: 9px 13px; font-size: calc((18px) * var(--text-scale, 1)); }
   #gate-menu button.main { width: 100%; order: -1; }
@@ -69,8 +75,11 @@
 .gate-play #thumbs .say { display: none; }
 body:has(.gate-play[data-touch]) #gate-wave { top: max(16px, env(safe-area-inset-top)); right: calc(max(14px, env(safe-area-inset-right)) + 60px); }
 @media (max-width: 600px) {
-  body:has(.gate-play[data-touch]) #gate-wave { top: calc(max(14px, env(safe-area-inset-top)) + 60px); right: max(16px, env(safe-area-inset-right)); }
+  /* The row below the pause belongs to the score of the game. */
+  body:has(.gate-play[data-touch]) #gate-wave { top: calc(max(14px, env(safe-area-inset-top)) + 104px); right: max(16px, env(safe-area-inset-right)); }
 }
+/* Beside a menu nobody can pause: the corner is free, and the title needs the rest of the row. */
+body:has(.gate-play:not([data-screen=play])) #gate-wave { top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
 .gate-play #thumbs :is(.jump,.stop) {
   border-radius: 50%; padding: 0; background: var(--plate); border: 3px solid var(--rim); box-shadow: var(--shade); color: var(--letters);
 }
@@ -85,6 +94,8 @@ body:has(.gate-play[data-touch]) #gate-wave { top: max(16px, env(safe-area-inset
   background: var(--plate); border: 2px solid var(--rim); box-shadow: var(--shade);
 }
 .gate-play kbd { font: inherit; color: var(--dark); background: color-mix(in srgb, var(--gold), white 30%); border-radius: 7px; padding: 1px 6px; }
+/* One line. The page makes a grid of every key. */
+.gate-play > aside kbd { display: inline-grid; vertical-align: middle; height: auto; }
 .gate-play kbd + kbd { margin-left: 14px; }
 .gate-play #thumbs .stick:not(.on) { opacity: 0.8; --rim: #fff0ba; }
 .gate-play > span.me::before { content: '▼ '; color: #bc650a; }

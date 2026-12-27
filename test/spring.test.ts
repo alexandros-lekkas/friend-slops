@@ -61,7 +61,7 @@ it('ticks as long as the lamp burns, tires before the end, and says when it is o
   expect(over.length).toBe(1);
   expect(over[0].at - end).toBeLessThan(0.1);
   expect(TIRES).toBeLessThan(WOUND / 2);
-}, 30_000);
+});
 
 it('leaves a wrong place to its own clang, and an open gate in peace', () => {
   const { v, run, heard, world } = house();
@@ -75,4 +75,4 @@ it('leaves a wrong place to its own clang, and an open gate in peace', () => {
   heard.length = 0;
   run(WOUND + 2);
   expect(heard).toEqual([]);
-}, 30_000);
+});

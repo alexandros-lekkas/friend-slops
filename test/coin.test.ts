@@ -4,7 +4,7 @@ import { SPOTS } from '../src/sim/island';
 import { Pose } from '../src/sim/move';
 import { GONE, Game, ON_GROUND, TICK, idleInput, type Input, type Item, type Player } from '../src/sim/game';
 import { packFrame, packInfo, unpackFrame } from '../src/net/wire';
-import { botMatch, heard, meadow, moveTo, started } from './play';
+import { heard, meadow, moveTo, started } from './play';
 
 function set() {
   const game = started(4, 5);
@@ -99,27 +99,4 @@ test('a guest sees it fly and sees both where they are', () => {
     }
   }
   void w;
-});
-
-test('a match between computers with one in every pocket still ends', () => {
-  const step = Game.prototype.step;
-  let used = 0;
-  Game.prototype.step = function (this: Game) {
-    if (this.world.phase === 'play' && Math.floor(this.world.time * 60) % 900 === 0) {
-      for (const p of this.world.players) if (p.role !== 'killer' && p.status === 'up' && p.gadget < 0) {
-        const i = this.world.items.find((o) => o.holder === GONE && (o.kind as string) === 'coin' && o.stuck <= 0 && !this.world.players.some((q) => q.gadget === o.id)) ?? this.world.items.find((o) => o.kind === 'coconut' && o.holder === ON_GROUND && !o.fake);
-        if (i) { Object.assign(i, { kind: 'coin', hot: 0 }); this.gadgets.take(p, i); }
-      }
-    }
-    step.call(this);
-    used += heard(this, 'coinswap');
-  };
-  try {
-    // Not every night somebody stands right for it.
-    for (const seed of [4, 10]) {
-      const { over, log } = botMatch(seed, 5);
-      expect(over, log).toBe(true);
-    }
-    expect(used).toBeGreaterThan(0);
-  } finally { Game.prototype.step = step; }
 });

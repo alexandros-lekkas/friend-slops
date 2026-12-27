@@ -148,5 +148,6 @@ em { font-style: normal; } .felt em, .runner em { position: absolute; right: -4p
 #hint { white-space: pre-line; }
 #panel { max-height: calc(100dvh - 120px); overflow: auto; }
 #panel .stakes { flex-wrap: wrap; }
-.chip.on::before { content: '✓ '; }
+.chip.on { position: relative; overflow: visible; }
+.chip.on::before { content: '✓'; position: absolute; top: -7px; right: -3px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: #1c7766; color: #fff; font-size: 12px; line-height: 1; text-shadow: none; }
 #ranks .talks .face::after { content: ')))'; position: absolute; right: -9px; bottom: -4px; padding: 1px 3px; border-radius: 4px; background: #17110f; color: #fff4dc; font: 900 12px Nunito, sans-serif; }

@@ -1,19 +1,24 @@
 // What a late friend costs, them and the others. SLOW=4 slows the newcomer's processor. Build with npm run bundle first.
-// node tools/late-join.mjs casino|totem DIST OUTPUT [RUNS]
+// node tools/late-join.mjs casino|totem|<name in load.ts> DIST OUTPUT [RUNS]
 // MEASURE_ONLY=1 records without enforcing the budget.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { join } from 'node:path';
 import { serve } from './serve.mjs';
+import { runnerImport } from 'vite';
 
 const [game = 'casino', dist = 'dist', output, count = '5'] = process.argv.slice(2);
-assert(output && ['casino', 'totem'].includes(game), 'Pass a scenario, build directory and output directory.');
+assert(output, 'Pass a scenario, build directory and output directory.');
 await mkdir(output, { recursive: true });
 const url = await serve(dist);
 const launch = () => chromium.launch({ channel: 'chrome', args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--mute-audio'] });
-const selector = game === 'casino' ? 'broke-by-midnight' : 'hungry-totem';
-const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 90_000, polling: 100 });
+const selector = { casino: 'broke-by-midnight', totem: 'hungry-totem' }[game] ?? game;
+const { module: { GATES, RADIUS, gatePoint } } = await runnerImport('./src/plaza/layout.ts', { configFile: false });
+const place = gatePoint(GATES.find((g) => g.game === selector), RADIUS - 1);
+/** The other games take nobody once the clock runs. There a friend stands on the plaza when the host starts, and is called in. */
+const called = !['casino', 'totem'].includes(game);
+const until = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 60_000, polling: 100 });
 const desks = new Map();
 
 // Relay discovery locally. The match still uses real WebRTC and the normal invitation and snapshot.
@@ -59,12 +64,12 @@ async function make(p) {
   });
 }
 
-async function gate(p, turn) {
-  await p.evaluate(({ turn }) => {
+async function gate(p) {
+  await p.evaluate(([x, z]) => {
     const plaza = window.game().stage.plaza, body = plaza.bodies[plaza.me];
-    body.x = Math.sin(turn) * 18;
-    body.z = -Math.cos(turn) * 18;
-  }, { turn });
+    body.x = x;
+    body.z = z;
+  }, place);
   await until(p, (id) => document.body.dataset.inside === id || window.game().stage.plaza?.inside?.game === id, selector).catch(async (error) => {
     console.error(await p.evaluate(() => {
       const { stage, gate } = window.game();
@@ -103,7 +108,7 @@ function observe(scenario) {
     if (moving && !plaza) { plaza = true; performance.mark('late-join: plaza'); }
     if (moving) before = Math.max(before, gap);
     const visible = scenario === 'totem' ? g?.doing === 'match' && document.getElementById('card').hidden
-      : g?.casino?.visible && g.casino.current?.world.phase === 'day';
+      : g?.gate?.visible && g.gate.current && (scenario !== 'casino' || g.gate.current.world.phase === 'day');
     if (visible && reveal === undefined) {
       reveal = now;
       performance.mark('late-join: first visible frame');
@@ -124,11 +129,11 @@ try {
   if (host) {
     const p = await page(host, 'Host', { width: 640, height: 400 });
     await make(p);
-    await gate(p, game === 'casino' ? 0.84 : 0);
+    await gate(p);
     if (game === 'casino') {
       await p.locator('#casino #front .main').click({ timeout: 60_000 });
       await until(p, () => window.game().casino?.current?.world.phase === 'day');
-    } else {
+    } else if (game === 'totem') {
       await p.locator('#start').click({ timeout: 60_000 });
       await until(p, () => window.game().session?.world.phase === 'play');
     }
@@ -143,21 +148,32 @@ try {
     await p.waitForTimeout(5000);
     console.log('friend alone, longest frame', await p.evaluate(() => Math.round(window.longest)));
   }
-  for (let i = 1; i <= Number(count); i++) {
+  for (let i = 1; i <= (called ? 1 : Number(count)); i++) {
     const browser = await launch();
     try {
       const p = await page(browser, 'Guest ' + i, process.env.PHONE ? { width: 390, height: 844 } : undefined);
       const cdp = await p.context().newCDPSession(p);
       if (process.env.SLOW) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
-      await p.addInitScript(observe, game);
+      if (!called) await p.addInitScript(observe, game);
+      else {
+        await p.goto(url + '/?test#' + code);
+        await until(p, () => window.game?.().stage.onPlaza && window.game().stage.plaza?.hands.on);
+        await until(friend, () => window.game().gate?.visible && !window.game().gate.current);
+        await p.waitForTimeout(1500);
+      }
       await friend?.evaluate(() => { window.longest = window.over50 = 0; });
       await browser.startTracing(p, { categories: CATEGORIES });
       await host?.startTracing(friend, { categories: CATEGORIES });
-      await p.goto(url + '/?test#' + code);
+      if (called) {
+        await p.evaluate(observe, game);
+        await friend.locator('#gate-menu .main').click();
+      } else await p.goto(url + '/?test#' + code);
       try {
         await until(p, () => window.measured?.done);
       } catch (error) {
         console.error(await p.evaluate(() => ({ code: window.game?.().lobby?.code, doing: window.game?.().doing, inside: document.body.dataset.inside, note: document.querySelector('#note')?.textContent, round: window.game?.().casino?.current?.world?.phase, visible: window.game?.().casino?.visible })));
+        console.error('host', await friend.evaluate(() => { const { gate, lobby } = window.game(); return { playing: !!gate?.current, over: gate?.current?.finished, clock: gate?.current?.world.clock, seats: gate?.current?.world.players.map((p) => [p.name, p.here, p.bot]), who: lobby?.who.length }; }));
+        await p.screenshot({ path: join(output, 'stopped.png') });
         throw error;
       }
       const mark = 'late-join: first visible frame', plaza = 'late-join: plaza';

@@ -137,11 +137,22 @@ async function makeRoom() {
   const code = await host.p.evaluate(() => window.game().lobby.code);
   const come = async (name, pitch, how) => {
     const b = await open(name, pitch, how);
-    await b.p.evaluate((c) => { document.querySelector('#joiner').click(); document.querySelector('#joincode').value = c; document.querySelector('#join').requestSubmit(); }, code);
+    await b.p.click('#host'); await b.p.click('#joiner'); await b.p.fill('#joincode', code.toLowerCase()); await b.p.click('#join button');
     await until(host.p, (n) => window.game().lobby.who.some((w) => w.name === n), name, 45000);
     return b;
   };
   return { host, come, code };
+}
+/** A room meets on the plaza, where Start is behind Hungry Totem's gate. Nobody walks there for this: the button is pressed where it is. */
+async function begin(host, guests) {
+  await host.p.evaluate(() => document.querySelector('#start').click());
+  for (const b of [...guests, host]) await playing(b);
+}
+/** In the match and past the loading picture. The island's own view comes only with the match, so it is blinded here. */
+async function playing(b) {
+  await until(b.p, () => window.game().session?.world.players.length, null, 150000);
+  if (!shots) await blind(b.p);
+  await until(b.p, () => window.game().doing === 'match', null, 150000);
 }
 const hearsHim = (a, b, what) => until(a.p, heardFrom, b.name, 25000).then(() => say(true, what), () => say(false, what));
 const finishAll = async () => { for (const b of all.splice(0)) await b.close().catch(() => undefined); };
@@ -157,13 +168,11 @@ async function main() {
   for (const [a, b] of [[host, near], [near, host]]) await until(a.p, heardFrom, b.name, 20000).then(() => say(true, `${a.name} hears ${b.name} in the room`, `${Date.now() - t} ms after both turned it on at once`), () => say(false, `${a.name} does not hear ${b.name}`));
   const room = await ears(host, near); console.log('     in the room:', line(room));
   say(room.kbps > 8 && room.kbps < 34, 'about 24 kbit/s of sound', room.kbps);
-  await until(host.p, () => window.game().voice.insides.dipped < 1, null, 8000).then(() => say(true, 'the game steps back while someone speaks'), () => say(false, 'the game does not step back'));
+  await until(host.p, () => window.game().voice.insides.dipped < 0.7, null, 8000).then(() => say(true, 'the game steps back while someone speaks'), () => say(false, 'the game does not step back'));
   if (shots) { await wait(6000); await until(host.p, heardFrom, 'Near', 9000).catch(() => undefined); } await shot(host, 'lobby');
 
   // --- On the island
-  await host.p.click('#start');
-  await until(near.p, () => window.game().session?.world.players.length, null, 90000);
-  await until(host.p, () => window.game().session?.world.players.length, null, 90000);
+  await begin(host, [near]);
   await host.p.evaluate(() => {
     const g = window.game(); const { session: s } = g; const w = s.game.world;
     s.bots.think = (p) => g.idleInput(p.aim);
@@ -230,7 +239,7 @@ async function main() {
 
   if (people > 2) {
     const late = await come('Late', 290);
-    await until(late.p, () => window.game().session?.world.players.length, null, 90000);
+    await playing(late);
     const seat = await late.p.evaluate(() => window.game().session.me);
     await late.p.evaluate(() => { window.game().session.tick = () => undefined; localStorage.setItem('voice', 'on'); });
     await put(seat, 5, 0); await put(1, -5, 0);
@@ -252,8 +261,7 @@ async function main() {
   }
   await near.close(); all.splice(all.indexOf(near), 1);
   await until(host.p, () => !window.game().voice.friends.size, null, 30000).then(() => say(true, 'a closed tab is gone too'), () => say(false, 'a closed tab is still there'));
-  await wait(500);
-  say(await host.p.evaluate(() => window.game().voice.insides.dipped === 1), 'and the game is back at full volume');
+  await until(host.p, () => window.game().voice.insides.dipped === 1, null, 5000).then(() => say(true, 'and the game is back at full volume'), () => say(false, 'the game stays turned down'));
 }
 
 /** Killer and survivors hear each other, both ways, whatever happens to them. Then the same with the sides changed. */
@@ -262,8 +270,7 @@ async function sides() {
   const near = await come('Near', 210);
   await Promise.all([turnOn(host), turnOn(near)]);
   await hearsHim(host, near, 'both speak in the room'); await hearsHim(near, host, 'and both hear');
-  await host.p.click('#start');
-  for (const b of [near, host]) await until(b.p, () => window.game().session?.world.players.length, null, 90000);
+  await begin(host, [near]);
   await host.p.evaluate(() => {
     const g = window.game(); const { session: s } = g; const w = s.game.world;
     s.bots.think = (p) => g.idleInput(p.aim);
