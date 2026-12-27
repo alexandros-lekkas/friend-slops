@@ -36,11 +36,13 @@ export function areaOf(kind: string): Area {
   }
 }
 export const isOpen = (w: When, area: Area) => w.phase === 'lobby' || w.day >= OPENS[area];
+/** The back door, sink and cups all honour the same single ticket. */
+export const inAlley = (p: Entry) => p.out === 'alley' && !p.returned;
 /** Use mayPlay(world, player, place) or pass a kind such as 'cups'. Check the phase before starting a new round. */
 export function mayPlay(w: When, p: Entry, place: string | { kind: string; area?: Area }): boolean {
   const kind = typeof place === 'string' ? place : place.kind;
   const area = typeof place === 'string' ? areaOf(kind) : place.area ?? areaOf(kind);
-  if (kind === 'cups') return p.out === 'alley' && !p.returned;
-  if (p.out) return p.out === 'alley' && kind === 'sink';
+  if (kind === 'cups' || kind === 'sink') return inAlley(p);
+  if (p.out) return false;
   return area !== 'alley' && isOpen(w, area);
 }
