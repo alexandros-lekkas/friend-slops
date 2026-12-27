@@ -102,6 +102,7 @@ export interface Table {
   shooter?: number;
   /** Poker: the hand being played, and the seat with the dealer button. */
   poker?: Poker;
+  liars?: import('../games/liars/rules').Round;
   button?: number;
   rank?: number;
 }
@@ -170,7 +171,7 @@ export interface World {
   receipt?: Stand[];
   phase: Phase;
   demo?: boolean;
-  final?: { bets: Record<number, { amt: number; pick: number }>; result?: number };
+  final?: { solo: boolean; bets: Record<number, { amt: number; pick: number }>; result?: number };
   clock: number;
   day: number;
   /** When this phase ends. */
@@ -271,7 +272,7 @@ const pledged = (w: World, p: number): number => w.tables.reduce((n, t) => n + (
 export function standings(w: World): Stand[] {
   if (w.receipt) return w.receipt;
   const all: Stand[] = w.players.filter((p) => p.here).map((p) => ({ p: p.id, out: p.out, look: p.look, name: p.name, cash: p.cash, worth: worth(p) + riding(w, p.id) }));
-  if (all.length < 2) for (const r of w.regulars ?? []) all.push({ p: -1 - r.look, out: r.out, look: r.look, name: GUESTS[r.look], cash: r.cash, worth: worth(r) + pledged(w, -1 - r.look) });
+  if (w.final?.solo ?? (all.length < 2)) for (const r of w.regulars ?? []) all.push({ p: -1 - r.look, out: r.out, look: r.look, name: GUESTS[r.look], cash: r.cash, worth: worth(r) + pledged(w, -1 - r.look) });
   return all.sort((a, b) => Number(!!a.out) - Number(!!b.out) || b.worth - a.worth);
 }
 /** Who wears the crown: a player, or -1 for a guest, a tie or nobody yet. */

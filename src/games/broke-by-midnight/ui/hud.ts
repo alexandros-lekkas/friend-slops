@@ -148,7 +148,10 @@ export class Hud {
     }
     if (e.k === 'take' && my) this.note('Bring it to the shark');
     if (e.k === 'parcel') this.note('An envelope for the shark');
-    if (e.k === 'spot') this.note(`${PLACES[e.s].name} ${LIT}`);
+    if (e.k === 'spot') {
+      const p = w.players[me], left = lightCap(w.day) - (p?.lit ?? 0);
+      if (p && !p.out && left > 0) this.note(`${PLACES[e.s].name} ${LIT} · +${money(left)} max`);
+    }
     if (e.k === 'prowl' && w.shark?.to !== me) this.note('The shark is up');
     if (e.k === 'nolimit') this.flash('No limit', 'win');
     if (e.k === 'bell' || e.k === 'morning' || e.k === 'night' || e.k === 'over') this.news.clear();

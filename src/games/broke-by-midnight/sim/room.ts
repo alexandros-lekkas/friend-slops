@@ -106,6 +106,7 @@ const sites: Site[] = [
   { kind: 'bar', name: 'Bar', ...BAR, look: [BAR.x + 1.8, 1.6, BAR.z], seats: row(BAR.z - 2.45, 0.98, 6, (z) => ({ x: BAR.x - 1, z, yaw: Math.PI / 2 })) },
   { kind: 'pusher', name: 'Coin Pusher', ...PUSHER, look: [PUSHER.x, 1.5, PUSHER.z], seats: [facing(PUSHER.x, PUSHER.z + 1.6, PUSHER.x, PUSHER.z)] },
   { kind: 'cups', name: 'Cups', ...CUPS, look: [CUPS.x, 1.1, CUPS.z], seats: [facing(CUPS.x, CUPS.z + 1.25, CUPS.x, CUPS.z)] },
+  { kind: 'liars', name: "Liar's Dice", ...LIARS, look: [LIARS.x, 0.9, LIARS.z], seats: roundSeats(LIARS) },
 ];
 export const PLACES: Place[] = sites.map(site => ({ ...site, area: areaOf(site.kind) }));
 

@@ -38,7 +38,7 @@ export const TABLE = 4;
 const DOOR = { x: 0, z: 11.8 };
 /** Spots to stand and look: at the tank, by the sofas, between the tables. */
 const SPOTS = [[-4.6, -9.6], [4.8, -9.4], [-11.6, 9.8], [11.4, 10.6], [-3.4, 9.6], [3.4, 2.4], [-12.2, -8.4], [2.6, 9.8]];
-export const IDLE: Kind[] = ['sink', 'shop', 'shark', 'bar'];
+export const IDLE: Kind[] = ['sink', 'shop', 'shark', 'bar', 'liars', 'cups'];
 const BAR = PLACES.findIndex((p) => p.kind === 'bar'), POKER = PLACES.findIndex((p) => p.kind === 'poker');
 const SOLO = (s: number) => PLACES[s].seats.length === 1;
 /** A player this close to a machine may want it. */
