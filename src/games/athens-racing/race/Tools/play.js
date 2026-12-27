@@ -8,6 +8,7 @@ import {titleScene} from './title.js';
 import {roadDiagnostic} from './finite.js';
 import {effects,warmEffects} from './effects.js';
 import {feelRumble} from './rumble.js';
+import {carShade} from './car-shade.js';
 import {hubHeight} from './car-lean.js';
 import {chaseCamera} from './chase-camera.js';
 import {lookAround} from './look.js';
@@ -20,7 +21,9 @@ import {sideMirrors} from './mirrors.js';
 import {frameTurn} from './frame-turns.js';
 import {createDriver} from './driver.js';
 import {lamps} from './lamps.js';
+import {night} from './night-light.js';
 import * as T from 'three';
+import {bareSky} from './bare-sky.js';
 import {aegean,shoreFieldSteps} from './aegean.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Drive} from './browser-drive.js';
@@ -729,34 +732,8 @@ async function play(){
  const carStyle=carLook(shell,{windscreen});
  carStyle.apply(driverFile.look);
  await yieldToPage();
- // Local contact shadow follows the slope even between shadow-map samples.
- const canvas=document.createElement('canvas');
- const length=5.6,width=2.8;
- canvas.width=256;canvas.height=128;
- const ctx=canvas.getContext('2d');
- ctx.translate(canvas.width/2,canvas.height/2);
- ctx.scale(canvas.width/length,canvas.height/width);
- function contact(x,z,rx,rz,alpha){
-  ctx.save();
-  ctx.translate(x,z);ctx.scale(rx,rz);
-  const fade=ctx.createRadialGradient(0,0,0,0,0,1);
-  fade.addColorStop(0,`rgba(0,0,0,${alpha})`);
-  fade.addColorStop(.48,`rgba(0,0,0,${alpha*.76})`);
-  fade.addColorStop(1,'rgba(0,0,0,0)');
-  ctx.fillStyle=fade;ctx.fillRect(-1,-1,2,2);
-  ctx.restore();
- }
- // Broad chassis occlusion, then narrower patches at the actual hubs.
- contact(0,0,2.8,1.28,.82);
- for(const {position:{x,z}} of wheels){
-  contact(x,z,.58,.43,.55);
-  contact(x,z,.25,.20,.92);
- }
- const shade=new T.Mesh(new T.PlaneGeometry(length,width),new T.MeshBasicMaterial({
-  map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4
- }));
- // Just over the road: any higher and it cuts the tyres off flat.
- shade.rotation.x=-Math.PI/2;shade.position.y=.002;axles.add(shade);
+ // The dark under the car, on the ground whatever the car does (Tools/car-shade.js).
+ const shade=carShade();car.add(shade.mesh);
  const half=s=>{
   const [,,,lanes,div]=course.points[Math.max(0,Math.min(course.points.length-1,Math.round(s/2)))];
   return {lanes,div,width:Math.max(3.5,lanes*3.25+div)};
@@ -847,10 +824,14 @@ async function play(){
  wreck.warm(renderer,camera);
  await yieldToPage();
  warmEffects(renderer,scene,camera);
+ // A fall into the sea (Tools/splash.js): its programs are built here and drawn once in the start's rehearsal.
+ const swim=updateSea.splash;
+ swim.attach(shell,camera);
+ if(!location.hash.includes('norender'))swim.warm(renderer,camera);
  await yieldToPage();
  warmStreet(renderer,scene,camera);
  const patches=wheels.map(()=>new V());
- const spot=new V();
+ const spot=new V(),spin=new V();
  const OFFSETS=[[-6.55,1.82,.19],[-.765,1.095,-.362],[5.8,1.31,-3.6],[-5.7,1.35,-3.15]];
  // One line for the owner to read out, shown over the game and copied to
  // the clipboard (Tools/lap.js).
@@ -871,9 +852,9 @@ async function play(){
  // then the trial's clock starts and the 3 appears. The rest of the route's warm-up is given
  // 2.5 s more to finish first, and is paused through the count and the first three seconds. On /play the loading screen stays up until then
  // (body[data-gate], Tools/player.html); from the title the red strip shows the wait.
- // It waits 12 s at most, on High and Medium 30: their shaders take longer, and those still being built after GO
- // stop the picture for up to seconds at a time. A computer that is ready sooner starts sooner.
- const gateLimit=()=>Number(params.get('gate'))||(software?8000:/^(high|medium)$/.test(quality.tier)?30000:12000),publicEntry=!friends&&(location.pathname==='/play'||location.pathname==='/play/embed');
+ // It waits 30 s at most: shaders still being built after GO stop the picture for up to seconds at a time, on a phone
+ // as on a computer. One that is ready sooner starts sooner, and a second visit has them already. Potato waits 12 s.
+ const gateLimit=()=>Number(params.get('gate'))||(software?8000:quality.tier==='potato'?12000:30000),publicEntry=!friends&&(location.pathname==='/play'||location.pathname==='/play/embed');
  const grid={open:true,phase:'',from:0,good:0,drawn:false,waited:0,covering:false,readyAt:0,settled:0,most:0,share:0,recent:[],
   // The usual frame on this machine: the median of the last frames that were not hitches.
   note(elapsed){if(elapsed>0&&elapsed<250){grid.recent.push(elapsed);if(grid.recent.length>24)grid.recent.shift();}},
@@ -882,7 +863,7 @@ async function play(){
   arm(){grid.open=location.hash.includes('norender');grid.phase=grid.open?'':'warm';grid.from=0;grid.good=0;grid.drawn=false;grid.readyAt=0;grid.settled=0;grid.most=0;grid.share=0;},
   // The share of the start's work that is done, on the loading bar. It never goes back.
   progress(){
-   const left=(warm.left?.(1000)??0)+(rehearsal.done?0:REHEARSE.length+8-rehearsal.step);
+   const left=(warm.left?.(1000)??0)+(rehearsal.done?0:REHEARSE.length+9-rehearsal.step);
    grid.most=Math.max(grid.most,left);
    const share=grid.most?Math.floor(100*(1-left/grid.most))/100:1;
    if(share>grid.share)showGate(grid.share=share);
@@ -894,6 +875,7 @@ async function play(){
    if(grid.phase==='warm'){
     if(grid.waited<gateLimit()){
      if(grid.covering)grid.progress();
+     hills();
      if(!ready)return;
      // The start is ready: let the rest of the route finish warming if that is close.
      if(!grid.readyAt)grid.readyAt=t;
@@ -908,11 +890,22 @@ async function play(){
    grid.drawn=true;
    if(grid.good>=2||grid.settled>=30||grid.waited>gateLimit()+3000){
     grid.open=true;grid.phase='';
-    warm.report.gate={waited:Math.round(grid.waited),at:Math.round(performance.now()),by:grid.readyAt?'ready':'limit'};
+    warm.report.gate={waited:Math.round(grid.waited),at:Math.round(performance.now()),by:grid.readyAt?'ready':'limit',left:Math.round(100*(1-warm.progress))};
     window.report?.('gate',warm.report.gate);
     if(grid.covering){grid.covering=false;show(1,'Ready');delete document.body.dataset.gate;}
    }
   }};
+ // The hills' last parts (Tools/course-relief.js) are built in the time between two frames while a start
+ // waits, and no longer between the pictures of the drive.
+ let hilling=false;
+ async function hills(){
+  const relief=road.userData.relief;
+  if(hilling||software||!relief?.step)return;
+  hilling=true;
+  const rest=()=>globalThis.scheduler?.yield?.()??new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();r();};c.port2.postMessage(0);});
+  while(grid.phase==='warm'&&!relief.step(8))await rest();
+  hilling=false;
+ }
  // The two cameras a run can start in, at the grid: for the rehearsal, and the driver's eye for every cockpit frame.
  function cockpitFovAt(aspect){
   const framing=T.MathUtils.smoothstep(aspect,.75,16/9);
@@ -984,6 +977,7 @@ async function play(){
    }
   }
   else if(k===n+6)updateScreens(t,p,motor);
+  else if(k===n+7)swim.warm(renderer,camera,()=>tiny(()=>renderer.render(scene,camera)));
   else{rehearsal.done=true;warm.report.rehearsal={steps:k,ms:Math.round(rehearsal.ms),worst:Math.round(rehearsal.worst),at:Math.round(performance.now())};}
   const ms=performance.now()-start;
   rehearsal.ms+=ms;rehearsal.worst=Math.max(rehearsal.worst,ms);
@@ -995,6 +989,7 @@ async function play(){
  const startReady=()=>norender||soundReady()&&startWarm()&&rehearsal.done;
  function reset(){
   fx.reset();
+  swim.reset();
   follow.reset();
   look.reset();
   intro.restart();
@@ -1112,7 +1107,7 @@ async function play(){
  trial.onRun(r=>driverFile.record(r));
  const garage=trial.game.garage=garageScreen({trial,look:carStyle,profile:driverFile,touch});
  // Contact lane: the Z4 shows what it hit (after the ghost has its own copy of the body). #damage=full|cosmetic|off.
- let splashed=false,sinceReplay=0;
+ let sinceReplay=0,cutIn=0;
  const dents=carDamage(shell,wheels,drive,{puffs:sparkle,scene});
  const rims=wheelBatches(wheels,quality,wheelLibrary,phantom,tyre);
  carStyle.wheels=rims;
@@ -1144,7 +1139,7 @@ async function play(){
   shell.traverse(o=>{for(const m of [o.material].flat())if(!paint&&m?.name==='Z4_CarbonBlack')paint=m;});
   stage=makeTheatre({T,drive,trial,camera,course,store:safeStorage(),ghosts:ghost,mode:v=>v==null?mode:(mode=v),
    paint:()=>paint?.userData.paint??'',light:()=>scene.userData.daylight,
-   jumped:soft=>{follow.reset();if(!soft){fx.reset();look.reset();probeDue=true;}},
+   jumped:soft=>{follow.reset();if(!soft){fx.reset();swim.reset();look.reset();probeDue=true;}},
    // Photo mode: the renderer, and one frame drawn at another size (the PNG), then the screen's size again.
    studio:{renderer,scene,camera,get film(){return film;},light:name=>trial.game.light(name),lightName:()=>scene.userData.daylight,
     still(width,height,draw){
@@ -1217,15 +1212,18 @@ async function play(){
  function renderSample(){
   const {width,height}=renderer.domElement;
   return {width,height,resolution:quality.resolution,mode:inspecting?-1:mode,
-   station:Math.round(drive.s),light:scene.userData.daylight};
+   station:Math.round(drive.s),kmh:Math.round(Math.abs(drive.speed)*3.6),light:scene.userData.daylight};
  }
+ // What this frame redraws beside the picture, one bit each, for the performance log: Tools/leaderboard/diagnose.mjs WORK.
+ let work=0,recoveries=0;
  function animateFrame(t){
   brightness?.poll();
   // Moving between displays can change DPR without a window resize. Sample
   // before frame writes and debounce it with any simultaneous window event.
   checkScale();
   window.reportFrame?.(t,renderer.info,switchLight.probe,previousCallbackMs,renderSample,
-   inspecting?-1:mode,renderer.domElement.width,renderer.domElement.height,scene.userData.daylight);
+   inspecting?-1:mode,renderer.domElement.width,renderer.domElement.height,scene.userData.daylight,work);
+  work=0;
   stats.frame(t);
   quality.frame(t);
   if(!quality.changing&&!bench)trial.performanceFrame(t,quality,renderer.domElement.height);
@@ -1291,6 +1289,7 @@ async function play(){
     if(race&&!practice.sector)race.tick(dt,state,state==='running'?controls:raw); // rivals lane: race
     else drive.tick(dt,controls);
    }
+   if((drive.recovered??0)!==recoveries){if(drive.recovered>recoveries)window.report?.('recover',{});recoveries=drive.recovered??0;}
    const current=bench||state!=='running'?raw:driver.merge(raw);
    trial.game.controls=current; // feel lane: the lesson reads what the player is doing
    // The engine free-revs on the grid while the car is held.
@@ -1319,20 +1318,27 @@ async function play(){
   }
   replay.frame(p,state==='finished'?dt:0);
   stage.pose(p);
+  if(staged||replay.active)p.air=p.entry=null; // a recording's car, not the one being driven
   p.lift=drive.lift;p.offset=drive.offset;p.brake=brake;
   // The physics advances in 1/120 s steps, so a frame falls between two of them. Draw the car where
   // it is at the frame's own time: drawn at the last step it hopped 28 cm at 120 km/h.
   // Recordings keep the step's own pose.
   p.ahead=staged||replay.active||drive.stuckTime>0?0:race&&!practice.sector?race.ahead:drive.remainder;
-  const nose=p.yaw+p.ahead*p.yawRate,go=Math.cos(p.yaw),turn=Math.sin(p.yaw);
-  a.set(p.x+p.ahead*(p.speed*go-p.lateral*turn),p.z+p.groundLift+p.ahead*p.speed*Math.sin(p.pitch),p.y+p.ahead*(p.speed*turn+p.lateral*go));
+  const nose=p.yaw+(p.air?0:p.ahead*p.yawRate),go=Math.cos(p.yaw),turn=Math.sin(p.yaw);
+  a.set(p.x+p.ahead*(p.speed*go-p.lateral*turn),p.z+p.groundLift+p.ahead*(p.air?p.air.climb:p.speed*Math.sin(p.pitch)),p.y+p.ahead*(p.speed*turn+p.lateral*go));
   car.rotation.set(p.groundRoll,-nose,p.pitch+p.groundPitch,'YXZ');
+  // Off its wheels it turns about any axis (Tools/flight.js).
+  if(p.air&&p.ahead){const [x,y,z]=p.air.spin,w=Math.hypot(x,y,z);if(w>.01)car.rotateOnWorldAxis(spin.set(x/w,y/w,z/w),w*p.ahead);}
   // Contact lane: each wheel on its own ground (a kerb, the verge).
   for(let i=0;i<4;i++)wheels[i].position.y=hubHeight(wheels[i])+(p.wheelLift?.[i]??0);
-  if(p.submerged&&!splashed){
-   for(const side of [-1,1])sparkle.burst('spray',54,p.x-side*Math.sin(p.yaw),.06,p.y+side*Math.cos(p.yaw),0,2,0,4,0);
+  // In the sea: the splash, and the way it goes under. Back on the road it is a cut, out of black in a third of a second.
+  if(p.submerged||swim.age>=0){
+   const wet=swim.age>=0;
+   swim.update(p,staged?stage.motionDt:started&&state!=='paused'?dt:0,{simple:software||/^(low|potato)$/.test(quality.tier),
+    beams:Math.min(1,switchLight.lamps.level.beams/5200),seat:mode===1&&!inspecting&&!replay.active});
+   if(wet&&swim.age<0){cutIn=.34;follow.reset();lastMirror=lastSide=-Infinity;}
   }
-  splashed=!!p.submerged;
+  if(cutIn>0){cutIn=Math.max(0,cutIn-dt);renderer.domElement.style.opacity=cutIn>0?String(1-cutIn/.34):'';}
   wreck.update(staged?stage.motionDt:started&&state!=='paused'?dt:0,reversed?{...p,s:along(p.s)}:p);colliders?.update(along(p.s));
   axles.position.set(p.axleForward,p.axleUp,0);
   axles.rotation.z=p.axlePitch;
@@ -1355,6 +1361,12 @@ async function play(){
    const hub=wheels[i].position;
    patches[i].set(hub.x,0,hub.z).applyMatrix4(axles.matrixWorld);
   }
+  const land=drive.world,road=drive.at(p.s),edge=land.frame(p.s),aside=Math.abs((a.z-edge.y)*edge.tx-(a.x-edge.x)*edge.ty)-edge.w;
+  shade.update(car,axles,p.wheelLift,{loose:aside>.5||a.y>road.z+.15||Math.abs(p.groundRoll)>.3,wet:p.submerged,ground:(x,z)=>{
+   // As the car's own ground (Tools/coast.js): the road's height, then the land's from half a metre past its edge.
+   const h=land.terrain?.(x,z)??-1,k=Math.max(0,Math.min(1,(aside-.5)/2));
+   return h===-1?road.z:Math.max(0,road.z+(h-road.z)*k);
+  }});
   // Effects lane: the contact world's boundary kind (rail, wall, seawall, bank) picks sparks, dust or earth.
   p.edgeKind=drive.edgeKind;
   fx.update(p,patches,motionDt,isDay);
@@ -1400,7 +1412,7 @@ async function play(){
    extra=frameTurn(waits);
   }
   switchLight.probe.hold=sharing&&extra!=='probe';switchLight.cascade.hold=sharing&&extra!=='shadow';
-  if(viewReady&&!norender)switchLight.capture(cube,a,car);
+  if(viewReady&&!norender){if(switchLight.capture(cube,a,car))work|=32;else if(extra==='probe')work|=16;}
   const place=(x,y,z)=>spot.set(x,y,z).applyQuaternion(car.quaternion).add(a);
   const offset=OFFSETS[mode];
   if(active||cycle||restart)inspecting=false;
@@ -1423,14 +1435,15 @@ async function play(){
    const fov=inspecting?2*Math.atan(Math.tan(horizontal*Math.PI/360)/camera.aspect)*180/Math.PI:mode===1?cockpitFov+(follow.cockpitWide??0):56;
    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
    camera.position.copy(mode===1?shell.localToWorld(spot.fromArray(offset).add(head)):place(...offset));
+   if(mode===1)follow.upright(p,car,motionDt);
    camera.lookAt(mode===1?place(12,T.MathUtils.lerp(-1.00,-.38,framing),-.05):place(mode===0?3.5:0,.72,0));
+   camera.up.set(0,1,0);
    if(mode===1&&!inspecting)look.head(camera,car);
   }
-  if(p.submerged&&!inspecting){
+  if(p.submerged&&!inspecting&&!(mode===1&&swim.seated&&camera.position.y>swim.level+.35)){
    // Watch the car disappear from above the waterline, even in cockpit view.
-   camera.position.set(a.x-6*Math.cos(p.yaw),3.2,a.z-6*Math.sin(p.yaw));
-   camera.lookAt(a.x,0,a.z);
-  }
+   follow.outside(p,car,motionDt,mode!==0);
+  }else if(mode===1&&!inspecting&&follow.tumbling(p,car,motionDt))follow.outside(p,car,motionDt,true);
   if(inspecting){
    const bearing=heading*Math.PI/180;
    // Keep the original centreline view available for matching dated panoramas.
@@ -1469,6 +1482,7 @@ async function play(){
   const sent=!norender&&!frozen&&updateScreens(t,p,motor,mode!==1,sharing&&smallTier&&extra!=='screens');
   // The screens' turn, but nothing on them had changed: a mirror may have it.
   if(extra==='screens'&&!sent)extra=waits.rear>=1&&waits.rear>=waits.doors?'rear':waits.doors>=1?'doors':'';
+  if(sent)work|=8;
   if(extra==='rear')rearView(t);
   // Software drawing: both on their own clocks.
   if(cabin&&viewReady&&mirrorsWarm&&!sharing&&t-lastMirror>=(movingPreview?100:500))rearView(t);
@@ -1477,6 +1491,7 @@ async function play(){
    updateMirrors(t,cabin,camera,movingPreview,elapsed);
    if(cabin)lastSide=t;
   }
+  if(cabin)work|=(lastMirror===t?2:0)|(lastSide===t?4:0);
   // HUD: written only when its value changes (no per-frame DOM writes or lookups).
   setText(hud('aside b'),String(Math.round(Math.abs(p.speed)*3.6)));
   setText(hud('#gear'),p.speed<-.01?'R':String(motor.gear+1));
@@ -1518,12 +1533,15 @@ async function play(){
   // first visible draw. The title programs have their own preparation below.
   // Nothing is compiled or uploaded in the background through the count and the first three seconds of a run.
   const quiet=!bench&&(state==='countdown'&&grid.open||state==='running'&&drive.clock<3);
+  const warmed=warm.report.compile;
   if(profile.first&&!quiet)warm.frame(reversed?Math.max(0,along(p.s)-1000):p.s,state==='countdown'?'gate':state==='running'||bench&&!benchHeld?'drive':'title');
   // The start's rehearsal, one view a frame, as soon as its programs are in: on the title too, so Start finds it done.
   if(!rehearsal.done&&!norender&&profile.first&&!document.hidden&&(state==='menu'||state==='countdown'&&!grid.open)&&!bench&&!inspecting&&startWarm())rehearse(t,p);
   bar.set(warm.done?1:warm.progress);
   weatherFx.update(motionDt,camera);
-  if(!norender)switchLight.update(camera,car,brake>0);
+  if(warm.report.compile-warmed>1)work|=64;
+  if(!norender){switchLight.update(camera,car,brake>0);if(switchLight.cascade.frame===0)work|=1;}
+  if(swim.age>=0){night[0].w*=swim.lamps;night[3].w*=swim.lamps;night[1].w*=swim.tails;}
   debugFleet?.update(camera,scene.userData.daylight); // rivals lane: debug fleet
   race?.fleet.update(camera,scene.userData.daylight); // rivals lane: race
   renderer.shadowMap.needsUpdate=true;
@@ -1637,7 +1655,7 @@ async function play(){
    gate:warm.report.gate??null,rehearsal:warm.report.rehearsal??null};};
  const capture=()=>{
   const shadow=renderer.shadowMap.needsUpdate;renderer.shadowMap.needsUpdate=false;
-  car.visible=false;cube.position.copy(car.position).y+=3;cube.update(renderer,scene);car.visible=true;
+  car.visible=false;cube.position.copy(car.position).y+=3;scene.environment=bareSky(renderer,probe.width);cube.update(renderer,scene);car.visible=true;
   renderer.shadowMap.needsUpdate=shadow;
   scene.environment=probe.texture;
   // The rolling refresh in daylight.js starts from here, not at once.
@@ -1681,7 +1699,7 @@ async function play(){
  // merge-perf: the hills build their rock-cut face, cut-bank skin, bank flora
  // and far cover after the load (Tools/course-relief.js defer); the warmer
  // adopts them when they are in and holds the countdown until then.
- if(road.userData.relief?.ready)warm.expect?.(road.userData.relief.ready);
+ if(road.userData.relief?.ready){road.userData.relief.hidden=!norender&&!software;warm.expect?.(road.userData.relief.ready);}
  // Casters built after cullWorld (the hills' deferred meshes, street furniture) join the per-cascade culling.
  quality.world?.adopt?.();
  if(road.userData.relief?.ready)Promise.resolve(road.userData.relief.ready).then(()=>quality.world?.adopt?.(),()=>{});
