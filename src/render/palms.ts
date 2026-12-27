@@ -3,7 +3,7 @@
  * Every grip has the same loops, so a finger can actually close round something. */
 import * as THREE from 'three';
 import type { Body } from './bodies';
-import { CAST_WRIST } from './cast';
+import { wristOf } from './cast';
 import { proportion } from './dress';
 import { ARM, FORE } from './mould';
 import { coat } from './stuff';
@@ -22,9 +22,9 @@ const SHAPES = {
   fist:  [1, 1, 0, [-83, 55, -39], [-38, 101, -68]],
   pinch: [0.97, 0.66, 0.14, [-88, 65, -62], [-62, 120, -114]],
   fan:   [0.18, 0.04, 0.13, [-67, 65, -96], [-71, 116, -104]],
-  crook: [0.37, 0.82, 0.25, [-88, 55, -34], [-79, 83, -64]],
+  crook: [0.83, 0.7, 0.65, [-87, 50, -26], [-76, 80, -64]],
   point: [1, 0.02, 0.1, [-85, 49, -30], [-64, 87, -53]],
-  thumb: [1, 1, 0, [-102, 52, -11], [-168, 53, -15]],
+  thumb: [1, 1, 0, [-96, 59, -10], [-151, 59, -16]],
 } satisfies Record<string, [number, number, number, Point, Point]>;
 export type HandPose = keyof typeof SHAPES;
 export const POSES = Object.keys(SHAPES) as HandPose[];
@@ -61,10 +61,10 @@ function palm(pose: HandPose): Net {
     });
   };
   const last = end.clone().sub(mid).normalize();
-  const knuckle = ring(mid, end.clone().sub(base), pose === 'thumb' ? 41 : 35);
-  const pad = ring(end.clone().addScaledVector(last, -12), last, 33);
+  const knuckle = ring(mid, end.clone().sub(base), pose === 'thumb' ? 46 : 35);
+  const pad = ring(end.clone().addScaledVector(last, -12), last, pose === 'thumb' ? 37 : 33);
   const nail = ring(end.clone().addScaledVector(last, 9), last, 28);
-  const cap = ring(end.clone().addScaledVector(last, 29), last, 6);
+  const cap = ring(end.clone().addScaledVector(last, 25), last, 11);
   join(root, knuckle); join(knuckle, pad); join(pad, nail); join(nail, cap); faces.push(cap);
 
   // The cast wears mittens. Only the index separates, enough to point or pinch.
@@ -88,7 +88,7 @@ function palm(pose: HandPose): Net {
         const a = u * b, side = a * a;
         const w = finger ? 31 * radius : (59 - 4 * close - 5 * tuck) * (0.06 + 0.94 * radius);
         const d = b * radius * (finger ? 30 : 36 - 10 * side);
-        const arc = finger ? 0 : (side * (22 + 4 * close) + a * 5) * (1 - 0.22 * bend);
+        const arc = finger ? 0 : (side * (21 + 5 * close) + a * 5) * (1 - 0.22 * bend) * radius;
         const shade = b < 0 ? 0.94 - 0.23 * bend : 1 - 0.15 * bend * Math.max(0, angle - 2);
         return add(x + a * w, y + d * sin(turn) - arc * cos(turn), z + d * cos(turn) + arc * sin(turn),
           shade - (a * (finger ? 1 : -1) > 0.8 ? 0.095 : 0));
@@ -173,7 +173,8 @@ export function fingers(skin: THREE.Color): THREE.BufferGeometry {
 export function sleeve(body: Body, side: number): THREE.BufferGeometry {
   const { geometry: g, outfit } = body;
   const { elbow } = finished(outfit);
-  const wrist = new THREE.Vector3(...proportion(outfit, [CAST_WRIST[0], CAST_WRIST[1], CAST_WRIST[2]], false));
+  const [x, y, z] = wristOf(body.key);
+  const wrist = new THREE.Vector3(...proportion(outfit, [x, y, z], false));
   const axis = wrist.clone().sub(new THREE.Vector3(...elbow)).normalize();
   const s = side ? -1 : 1;
   axis.x *= s; wrist.x *= s;

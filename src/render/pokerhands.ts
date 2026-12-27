@@ -5,15 +5,17 @@ import type { Body } from './bodies';
 import { ACTIONS, ActionHands, type HandAction } from './hands';
 
 const bets = {
-  knock: ACTIONS.knock,
+  knock: [ACTIONS.knock[0], [0.12,'fist',0.45,-0.38,0.4,24,51,17],
+    [0.2,'fist',0.43,-0.68,0.46,63,46,19], [0.285,'fist',0.44,-0.44,0.42,30,48,18],
+    [0.36,'fist',0.43,-0.68,0.46,63,46,19], [0.43,'fist',0.44,-0.54,0.44,41,46,20], ACTIONS.knock[6]],
   push: [[0,'palm',0.72,-1.62,0.44,34,11,26], [0.16,'grip',0.58,-0.73,0.44,51,53,21],
-    [0.24,'palm',0.52,-0.68,0.46,59,48,21], [0.41,'open',0.32,-0.49,0.62,71,26,27],
-    [0.49,'open',0.29,-0.46,0.66,76,15,32], [0.78,'palm',0.6,-1.65,0.49,36,21,22]],
-  all: [[0,'palm',0.94,-1.62,0.41,38,19,21], [0.22,'open',0.8,-0.55,0.49,53,66,21],
-    [0.36,'palm',0.61,-0.76,0.42,50,73,25], [0.64,'open',0.16,-0.4,0.71,73,23,41],
-    [0.75,'open',0.11,-0.37,0.74,80,13,43], [1.05,'palm',0.64,-1.65,0.45,46,16,24]],
-  rake: [[0,'open',0.61,-1.61,0.47,56,12,26], [0.26,'open',0.18,-0.32,0.73,67,4,36],
-    [0.36,'palm',0.17,-0.39,0.76,85,11,35], [0.51,'grip',0.24,-0.47,0.63,81,12,30],
+    [0.24,'palm',0.52,-0.68,0.46,59,48,21], [0.41,'open',0.4,-0.56,0.5,64,26,24],
+    [0.49,'open',0.36,-0.52,0.52,67,17,26], [0.78,'palm',0.6,-1.65,0.49,36,21,22]],
+  all: [[0,'palm',0.94,-1.62,0.41,38,19,21], [0.22,'open',0.96,-0.59,0.45,48,61,24],
+    [0.36,'palm',0.75,-0.74,0.42,52,68,33], [0.64,'open',0.16,-0.59,0.5,50,9,49],
+    [0.75,'open',0.09,-0.57,0.51,54,4,51], [1.05,'palm',0.64,-1.65,0.45,46,16,24]],
+  rake: [[0,'open',0.61,-1.61,0.47,56,12,26], [0.26,'open',0.1,-0.51,0.5,36,4,25],
+    [0.36,'palm',0.09,-0.53,0.55,64,11,26], [0.51,'grip',0.24,-0.55,0.51,75,12,30],
     [0.72,'grip',0.54,-0.71,0.42,53,45,19], [0.94,'palm',0.68,-1.65,0.4,36,25,24]],
 } as const satisfies Record<string, HandAction>;
 export type PokerAction = keyof typeof bets | 'fold' | 'open';
@@ -86,9 +88,9 @@ export class PokerHands extends THREE.Group {
       const oldX = wrist.x * e[0] / z - e[8];
       const chipSide = portrait ? 0.65 + oldX * 0.47 : 0.27 + oldX * 0.53;
       wrist.x += (chipSide - oldX) * room * z / e[0];
-      wrist.y += (portrait ? 0.16 : 0.045) * room * z / e[5];
+      wrist.y += (portrait ? 0.14 : 0.035) * room * z / e[5];
       this.right.arm.position.copy(wrist);
-      aside = (portrait ? 0.23 : 0.093) * room;
+      aside = (portrait ? 0.26 : 0.126) * room;
     }
     const x = -0.06 * wind + 0.07 * reach - aside;
     const y = (portrait ? -0.498 : short ? -0.551 : -0.665) + 0.24 * peek
@@ -98,6 +100,8 @@ export class PokerHands extends THREE.Group {
     this.left.place(eye, 0, 0, 0, depth, 17 - 8 * peek + 27 * reach, 165 + 8 * peek - 13 * reach,
       80 - 20 * peek + 6 * reach, 'fan', 'open', loose, scale);
     this.left.contact('fan', delta).negate().add(anchor);
+    // Let the thumb cover both lower corners, even as the hand rolls to peek.
+    delta.x += (0.037 + 0.03 * peek) * scale * (1 - loose);
     delta.y -= back * depth / e[5];
     this.left.palm.position.add(delta);
     this.left.arm.position.add(delta);

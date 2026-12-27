@@ -248,3 +248,27 @@ it('keeps the finger behind both ranks and suits from the deal through the lift'
   }
   seat.dispose();
 });
+
+it('keeps the end of the forearm below the picture even at full extension across the pot', () => {
+  const seat = new PokerHands(hoodie);
+  for (const [fov, aspect] of [[62, 16 / 9], [85, 390 / 844], [62, 844 / 390]]) {
+    const view = new THREE.PerspectiveCamera(fov, aspect, 0.06, 80);
+    for (const action of ['knock', 'push', 'all', 'rake'] as const) {
+      seat.cancel();
+      seat.play(action);
+      let high = -Infinity;
+      for (let frame = 0; frame < 64; frame++) {
+        seat.update(view, 1 / 60, action !== 'rake');
+        if (!seat.right.visible) continue;
+        seat.updateMatrixWorld(true);
+        // The elbow end of the sleeve must stay out of sight on both sides.
+        for (const x of [-0.06, 0.06]) {
+          const end = new THREE.Vector3(x, -0.24, 0).applyMatrix4(seat.right.arm.matrixWorld).project(view);
+          high = Math.max(high, end.y);
+        }
+      }
+      expect(high, action + ' at ' + aspect).toBeLessThan(-1);
+    }
+  }
+  seat.dispose();
+});
