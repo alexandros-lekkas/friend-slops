@@ -1,79 +1,58 @@
+import { Mesh, PerspectiveCamera, Scene } from 'three';
 import { expect, it, vi } from 'vitest';
-import './measure';
-import { idleInput, type SoundName, type World } from '../src/sim/game';
-import type { Offer } from '../src/sim/offer';
+import type { Burst, Juice as Pool } from '../src/games/juice';
 
-vi.doMock('../src/render/land', () => ({}));
-const { Interact } = await import('../src/render/interact');
-const { Touch } = await import('../src/touch');
+/** The sky paints its glow while it is loaded. */
+const paint: unknown = new Proxy(() => {}, { get: () => paint, apply: () => paint });
+vi.stubGlobal('document', { createElement: () => ({ getContext: () => paint }), addEventListener() {} });
+let sways = true;
+vi.mock('../src/settings', async (whole) => ({ ...await whole<object>(), swaying: () => sways }));
+const { Juice } = await import('../src/games/juice');
 
-// Exercise the real key and event handlers without drawing the sign.
-function hands(offer?: Partial<Offer>) {
-  const say = vi.fn(), burst = vi.fn();
-  const signs: InstanceType<typeof Interact> = Object.assign(Object.create(Interact.prototype), {
-    say, burst, eye: { speak() {} }, offers: [offer && { key: 'E', ...offer }], time: 1, pressed: -9, held: 0,
-  });
-  const world = { phase: 'play', players: [{ x: 0, z: 0, status: 'up', limp: 0, hiding: -1, grip: -1, carry: 0, food: 1 }], items: [{ kind: 'battery' }] } as unknown as World;
-  const press = (keys: Partial<ReturnType<typeof idleInput>>) => signs.press({ ...idleInput(0), ...keys }, world, 0);
-  const hear = (name: SoundName, x = 0) => signs.event({ type: 'sound', name, x, z: 0 }, world, 0);
-  return { press, hear, say, burst, me: world.players[0] };
-}
+const DT = 1 / 60;
+const born = (juice: Pool) => (juice as unknown as { particles: { born: number } }).particles.born;
+const drawn = (scene: Scene) => scene.children.filter((o) => (o as Mesh).isMesh && o.visible).length;
 
-it('a pickup nearby cannot finish a rescue or consume its answer', () => {
-  const { press, hear, say, burst } = hands({ does: 'heart', hold: true, on: { kind: 'person', id: 1 } });
-  press({ tapUse: true, use: true });
-  hear('pickup', 4);
-  expect(burst).not.toHaveBeenCalled();
-  hear('revive');
-  expect(burst).toHaveBeenCalledOnce();
-  expect(say.mock.calls).toEqual([['press'], ['yes']]);
+it('keeps the camera still and throws less with less motion', () => {
+  const camera = new PerspectiveCamera(), count = (sway: boolean, kind: Burst) => {
+    sways = sway;
+    const juice = new Juice(new Scene());
+    juice.burst(kind, 0, 0, 0);
+    juice.shake();
+    juice.kick();
+    juice.begin(DT);
+    juice.camera(DT, camera);
+    const moved = camera.position.length() + Math.abs(camera.quaternion.x) + Math.abs(camera.quaternion.z) > 0;
+    juice.settle(camera);
+    return { moved, born: born(juice) };
+  };
+  expect(count(true, 'confetti')).toEqual({ moved: true, born: 24 });
+  expect(count(false, 'confetti')).toEqual({ moved: false, born: 8 });
 });
 
-it('a pickup tapped and released between ticks still gets one answer', () => {
-  const { press, hear, say } = hands({ does: 'take', on: { kind: 'item', id: 0 } });
-  press({ tapUse: true });
-  hear('pickup');
-  hear('pickup');
-  expect(say.mock.calls).toEqual([['press'], ['yes']]);
+it('puts the camera back after each picture, for a game that eases its own', () => {
+  sways = true;
+  const juice = new Juice(new Scene()), camera = new PerspectiveCamera();
+  camera.position.set(1, 2, 3);
+  juice.kick(0.6);
+  for (let i = 0; i < 30; i++) {
+    juice.begin(DT);
+    juice.camera(DT, camera);
+    juice.settle(camera);
+  }
+  expect(camera.position.toArray()).toEqual([1, 2, 3]);
+  expect(camera.quaternion.toArray()).toEqual([0, 0, 0, 1]);
 });
 
-it('drop and throw acknowledge the press before the host answers', () => {
-  const { press, say } = hands();
-  press({ drop: true });
-  press({ act: true });
-  expect(say.mock.calls).toEqual([['press'], ['press']]);
-});
-
-it('a bare swing gets one immediate answer, with no extra taps during cooldown', () => {
-  const { press, say, me } = hands();
-  me.carry = -1;
-  me.cooldown = 0;
-  press({ act: true });
-  me.cooldown = 0.4;
-  press({ act: true });
-  expect(say.mock.calls).toEqual([['press']]);
-});
-
-it.each([
-  ['hide', 'hide'], ['door', 'hide'], ['boat', 'install'], ['totem', 'eat'], ['cake', 'unlock'],
-] as const)('only confirms %s when its sound arrives', (does, sound) => {
-  const { press, hear, say } = hands({ does, on: { kind: 'self', id: 0 } });
-  press({ tapUse: true, use: true });
-  hear('pickup');
-  expect(say.mock.calls).toEqual([['press']]);
-  hear(sound);
-  expect(say.mock.calls).toEqual([['press'], ['yes']]);
-});
-
-it('letting go of a long hold is not itself a success pulse', () => {
-  const vibrate = vi.fn();
-  vi.stubGlobal('navigator', { vibrate });
-  try {
-    const phone = Object.create(Touch.prototype);
-    const p = { hp: 3, status: 'up', hold: 4 };
-    phone.feelIt({ engine: 0.4 }, p);
-    p.hold = 0;
-    phone.feelIt({ engine: 0.4 }, p);
-    expect(vibrate).not.toHaveBeenCalled();
-  } finally { vi.unstubAllGlobals(); }
+it('draws nothing until something happens, and nothing again soon after', () => {
+  const scene = new Scene(), juice = new Juice(scene);
+  const pass = (seconds: number) => { for (let t = 0; t < seconds; t += DT) { juice.begin(DT); juice.end(); } };
+  pass(DT);
+  expect(drawn(scene)).toBe(0);
+  juice.burst('splash', 0, 0, 0);
+  juice.foot(0, 0, 0, 0, 1);
+  pass(DT);
+  expect(drawn(scene)).toBe(2);
+  pass(5);
+  expect(drawn(scene)).toBe(0);
 });

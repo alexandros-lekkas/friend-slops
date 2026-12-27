@@ -17,7 +17,7 @@ vi.mock('../src/audio', () => ({ Sound: class { constructor() { return dumb({ le
 vi.mock('../src/render/drawing', () => ({ Drawing: class { constructor() { return dumb(); } } }));
 vi.mock('../src/render/things', () => ({ thingsReady: async () => undefined }));
 vi.mock('../src/render/view', () => ({ View: class { constructor() { return dumb({ begin: async (world: unknown) => void now.played.push(world) }); } } }));
-vi.mock('../src/render/stage', () => ({ Stage: class { constructor() { return dumb({ prepareCamp: async () => undefined, ready: new Promise<void>((done) => ((now as any).drawn = done)) }); } } }));
+vi.mock('../src/render/stage', () => ({ Stage: class { constructor() { return dumb({ prepareCamp: async () => undefined, spots: () => [], ready: new Promise<void>((done) => ((now as any).drawn = done)) }); } } }));
 vi.mock('../src/render/portrait', () => ({ Portrait: class { constructor() { return dumb({ begin: async () => undefined }); } } }));
 vi.mock('../src/render/person', () => ({ lookKey: () => '', makeBody: () => undefined }));
 vi.mock('../src/start/photo', () => ({ pose: () => undefined, seen: async () => undefined, stands: () => false }));
@@ -37,7 +37,7 @@ vi.mock('../src/ui', () => ({ icon: () => '', shake: () => undefined, slots: () 
 vi.mock('../src/show/show', () => ({ ShowTime: class { constructor() { return dumb(); } } }));
 vi.mock('../src/school', () => ({ fillSchool: (_: unknown, open: (card: object) => void) => void (now.open = open) }));
 vi.mock('../src/tutorial', () => ({ Tutorial: class { static get seen() { return now.taught; } constructor() { return dumb({ takeEvents: () => [], watch: undefined }); } } }));
-vi.mock('../src/screens', async () => ({ LOOKS: (await import('../src/people')).LOOKS, SEATS: 5, callOf: (m?: { name: string }) => (m?.name && m.name !== 'Tourist' ? m.name : 'the host'), fillWhom: (m?: { name: string }) => { document.getElementById('whom')!.textContent = m ? `Waiting for ${m.name === 'Tourist' ? 'the host' : m.name}` : ''; }, ...Object.fromEntries(['fillBots', 'fillKeys', 'fillRoom', 'fitName', 'hangNames', 'hangSigns', 'showResults', 'watchSelf'].map((n) => [n, () => undefined])) }));
+vi.mock('../src/screens', async () => ({ LOOKS: (await import('../src/people')).LOOKS, SEATS: 5, callOf: (m?: { name: string }) => (m?.name && m.name !== 'Tourist' ? m.name : 'the host'), fillWhom: (m?: { name: string }) => { document.getElementById('whom')!.textContent = m ? `Waiting for ${m.name === 'Tourist' ? 'the host' : m.name}` : ''; }, ...Object.fromEntries(['fillBots', 'fillKeys', 'fillRoom', 'fitName', 'hangNames', 'hangOnPlaza', 'hangSigns', 'showResults', 'watchSelf'].map((n) => [n, () => undefined])) }));
 vi.mock('../src/input', () => ({ Controls: class { constructor() { return (now as any).controls = dumb({ armed: false, lay(this: any) { this.armed = false; }, read: () => ({}), touch: true, lock: async () => void (now.locked = true), unlock: () => void (now.locked = false), get active() { return now.locked; } }); } } }));
 vi.mock('../src/settings-board', () => ({ SettingsBoard: class { constructor() { return dumb({ get isOpen() { return now.board; }, open: () => void (now.board = true), close: (...how: unknown[]) => { now.board = false; (now as any).close?.(...how); } }); } } }));
 vi.mock('../src/emotes', () => ({ Emoting: class { constructor() { return dumb({ get open() { return now.wheel; }, close: () => void (now.wheel = false) }); } } }));
@@ -80,7 +80,12 @@ beforeEach(async () => {
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, querySelectorAll: () => [], querySelector: () => dumb(), matches: () => false,
   });
   roles = ['survivor', 'killer'].map((role) => Object.assign(thing(), { dataset: { role } }));
-  const doc = { body: thing(), getElementById: (id: string) => all.get(id) ?? all.set(id, thing(id)).get(id), querySelector: () => null, querySelectorAll: (q: string) => (q === '[data-role]' ? roles : []), addEventListener() {}, createElement: () => thing(), hasFocus: () => true };
+  const createElement = (tag: string) => {
+    const element = thing();
+    if (tag === 'dialog') element.open = false;
+    return element;
+  };
+  const doc = { body: thing(), getElementById: (id: string) => all.get(id) ?? all.set(id, thing(id)).get(id), querySelector: () => null, querySelectorAll: (q: string) => (q === '[data-role]' ? roles : []), addEventListener() {}, createElement, hasFocus: () => true };
   const stubs = {
     document: doc, location: { search: '', hash: '', origin: 'http://x', pathname: '/' }, history: { state: null, replaceState() {} },
     localStorage: box(), sessionStorage: box(), matchMedia: () => ({ matches: true, addEventListener() {} }), requestAnimationFrame: (f: () => void) => (f.name === 'draw' ? (((now as any).draw = f), 0) : setTimeout(f, 0)),

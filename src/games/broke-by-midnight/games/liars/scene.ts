@@ -27,9 +27,9 @@ export function scene(tables: Tables, [s]: number[]): Scene {
     tables.add(mesh);
     return mesh;
   });
-  const guests = new Map<number, Human>();
+  const guests = new Map<number, Human>(), late: number[] = [];
   const pose = new THREE.Object3D(), gold = new THREE.Color(2.4, 1.25, 0.16), ivory = new THREE.Color(0.86, 0.84, 0.79);
-  let last = 0;
+  let last = 0, turn = 0;
   const clear = () => {
     for (const guest of guests.values()) guest.dispose();
     guests.clear();
@@ -42,6 +42,9 @@ export function scene(tables: Tables, [s]: number[]): Scene {
       const t = w.tables[s], r = t.liars;
       const dt = Math.max(0, Math.min(0.1, w.clock - last));
       last = w.clock;
+      // From across the house cups and dice are smaller than a pixel or two, and a third of the steps is plenty.
+      const eye = viewer === undefined ? undefined : w.players[viewer], far = !!eye && Math.hypot(eye.x - PLACES[s].x, eye.z - PLACES[s].z) > 12;
+      turn = (turn + 1) % 3;
       for (const mesh of cups) mesh.visible = false;
       for (const pool of dice) pool.count = 0;
       for (const guest of guests.values()) guest.root.visible = false;
@@ -59,8 +62,12 @@ export function scene(tables: Tables, [s]: number[]): Scene {
           }
           guest.root.visible = true;
           guest.root.position.set(seat.x, ground(seat.x, seat.z), seat.z);
-          guest.live(dt, { now: w.clock, yaw: seat.yaw, pitch: 0.12, at: 'liars', seat: h.seat, tense: i === r?.turn, ...accusation(t, h.p) });
+          if (!far) late[i] = 0;
+          else if ((late[i] = (late[i] ?? 0) + dt) && i % 3 !== turn) return;
+          guest.live(far ? late[i] : dt, { now: w.clock, yaw: seat.yaw, pitch: 0.12, at: 'liars', seat: h.seat, tense: i === r?.turn, ...accusation(t, h.p) });
+          late[i] = 0;
         }
+        if (far) return;
         const mine = h.p === viewer && w.players[h.p]?.at === s;
         const seen = r && order(r, i) < r.shown;
         const up = !seen ? 0 : t.phase === 'done' || order(r, i) + 1 < r.shown ? 1 : ease(0, 0.28, w.clock - t.until + LIFT);
@@ -88,7 +95,7 @@ export function scene(tables: Tables, [s]: number[]): Scene {
           pool.setMatrixAt(pool.count++, pose.matrix);
         });
       });
-      for (const pool of dice) if (pool.count) {
+      for (const pool of dice) if ((pool.visible = pool.count > 0)) {
         pool.instanceMatrix.needsUpdate = true;
         pool.instanceColor!.needsUpdate = true;
       }

@@ -155,6 +155,9 @@ export interface LobbyEvents {
   /** Ordered game messages. Only between the current host and admitted members. */
   gatePlaying?(): boolean;
   gate?(peer: string, data: unknown): void;
+  nextGame?(peer: string, data: unknown): void;
+  /** Small and often, from any of them, as `place`. '' is the host. */
+  gateCast?(peer: string, bytes: Uint8Array): void;
   /** What is played behind the gate, for the next host. `whole`: with every secret. */
   gateSave?(whole: boolean): unknown;
   /** Whether that friend has a place in it. '' is me. */
@@ -444,7 +447,14 @@ export class Lobby {
       told: (peer, message) => {
         // Not even a late word from somebody who has left: they would sit here for ever.
         if (!open() || !this.near.has(peer) || !message || typeof message !== 'object') return;
-        if ((message as { t?: string }).t === 'gate') {
+        const kind = (message as { t?: string }).t;
+        if (kind === 'next-game') {
+          if (this.hosting ? this.guests.has(peer) && this.limit(peer).told.ok() : peer === this.hostPeer && peer === this.proved) {
+            this.on.nextGame?.(peer, (message as { data?: unknown }).data);
+          }
+          return;
+        }
+        if (kind === 'gate') {
           if (this.hosting ? this.guests.has(peer) && this.limit(peer).tossed.ok() : peer === this.hostPeer && peer === this.proved) {
             this.heard = true;
             this.on.gate?.(peer, (message as { data?: unknown }).data);
@@ -465,6 +475,11 @@ export class Lobby {
         // Where a friend stands between two games. It goes straight from each to all, whoever hosts.
         if (isPlace(message)) {
           if (this.near.has(peer) && this.limit(peer).tossed.ok()) this.on.place?.(peer, message);
+          return;
+        }
+        // The same for a game behind a gate in which everybody moves themselves.
+        if (this.on.gateCast && this.who.some((p) => p.peer === peer) && this.on.gatePlaying?.()) {
+          if (this.limit(peer).tossed.ok()) this.on.gateCast(peer === this.hostPeer ? '' : peer, message);
           return;
         }
         if (!this.hosting) return peer === this.hostPeer ? this.snapshot(message) : undefined;
@@ -1475,9 +1490,25 @@ export class Lobby {
 
   /** Guests can write only to the host. Passing the empty string addresses the host. */
   gate(peer: string, data: object): void {
-    if (this.closed || this.host || this.guest) return;
-    if (this.hosting ? !this.guests.has(peer) : peer || !this.hostPeer) return;
-    this.link.tell(peer || this.hostPeer, { t: 'gate', data });
+    if (!this.host && !this.guest) this.toGame(peer, 'gate', data);
+  }
+
+  nextGame(peer: string, data: object): void {
+    this.toGame(peer, 'next-game', data);
+  }
+
+  private toGame(peer: string, t: 'gate' | 'next-game', data: object): void {
+    if (this.closed || (this.hosting ? !this.guests.has(peer) : peer || !this.hostPeer)) return;
+    this.link.tell(peer || this.hostPeer, { t, data });
+  }
+
+  /** The same to everybody at once, small and often. Some never arrive, and nobody waits for them. */
+  cast(bytes: Uint8Array): void {
+    if (this.closed) return;
+    for (const { peer } of this.who) {
+      const line = peer || this.hostPeer;
+      if (line && this.near.has(line)) this.link.toss(line, bytes);
+    }
   }
 
   /** What is special about each match of this room (deck.ts). */

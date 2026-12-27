@@ -25,6 +25,11 @@ export const gameLimit = 1_000_000;
 // Only for files the build cannot follow from a game's code: public art, and what src/main.ts loads for the island.
 // File names omit Vite's hash. The casino's go before the island's general rules for models and art.
 const special = {
+  // Its files are named race- by tools/athens-racing/vite.mjs.
+  'athens-racing': {
+    limit: 13_500_000,
+    files: [/^assets\/race-/],
+  },
   'broke-by-midnight': {
     limit: 2_750_000,
     files: [/^assets\/nunito-/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse|personBare)\w+-.*\.bin$/],
@@ -35,7 +40,7 @@ const special = {
   },
 };
 export const games = Object.fromEntries(listed().map(({ name }) => [name, special[name] ?? { limit: gameLimit, files: [] }]));
-export const firstLimit = 2_700_000;
+export const firstLimit = 2_710_000;
 export const castLimit = 1_650_000;
 const people = /^(art\/face-\d+\.webp|assets\/person\d+-)/;
 // The cast wears the same clothes in the plaza and on the island. A first

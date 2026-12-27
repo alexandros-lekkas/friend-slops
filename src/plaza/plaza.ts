@@ -287,6 +287,10 @@ export class Plaza {
     this.leads = gate;
     this.hands.turned = -9;
   }
+  walkToGate(gate: Gate): void {
+    if (this.leads !== gate) this.lead(gate);
+  }
+
   /** The button over Slop, and what is tied to it. */
   private menu(): void {
     const { slop, camera } = this, h = pictureHeight();

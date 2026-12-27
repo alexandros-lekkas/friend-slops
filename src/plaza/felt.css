@@ -68,3 +68,105 @@ body[data-plaza] {
   [data-choice=dance] { --sign: url(./felt/dance.svg); }
   [data-sign=gear] { --sign: url(./felt/gear.svg); }
 }
+
+/* The room brings this felt board with it into every game's results. */
+#next-game {
+  box-sizing: border-box;
+  inset: 0;
+  margin: auto;
+  width: min(640px, calc(100% - 44px));
+  max-height: calc(100% - 48px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1b2940;
+  font-family: Lexend, sans-serif;
+  text-align: center;
+  overflow: visible;
+}
+#next-game::backdrop { background: #121927aa; }
+#next-game > div {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  padding: clamp(17px, 4vw, 32px);
+  border: 0 solid transparent;
+  border-image: url(./felt/felt-sheet.webp?no-inline) 67 fill / 36px / 12px round;
+}
+#next-game h2 {
+  margin: 0 0 16px;
+  font: 750 clamp(23px, 5vw, 32px)/1.2 Lexend, sans-serif;
+}
+#next-game .next-gates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr));
+  gap: clamp(6px, 2vw, 14px);
+}
+#next-game button {
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+#next-game button:focus-visible { outline: 3px solid #376ba0; outline-offset: 2px; }
+#next-game .next-choice {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 5px 6px;
+  border: 2px dashed #a2764e82;
+  border-radius: 15px;
+  background: #fff8e6;
+  box-shadow: 0 2px 3px #51311624;
+  font-size: clamp(11px, 2.4vw, 15px);
+}
+#next-game .next-choice:hover { background: #fffdf4; }
+#next-game .next-choice[aria-pressed=true] {
+  border-color: #895a20;
+  background: #ffd76e;
+}
+#next-game .next-art {
+  display: grid;
+  place-items: center;
+  width: min(100%, 80px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffc83c center / cover;
+  font-size: 2.7em;
+}
+#next-game .next-faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: start;
+  min-height: 24px;
+}
+#next-game .next-faces img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+#next-game progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin: 12px 0 0;
+  accent-color: #a2661f;
+}
+#next-game progress[hidden] { visibility: hidden; }
+#next-game [data-back] {
+  display: inline-grid;
+  place-items: center;
+  min-width: 76px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 24px;
+  border-image: url(./felt/felt-short-cream.webp?no-inline) 0 78 fill / 0 34px / 11px;
+  background: transparent;
+  text-shadow: none;
+  box-shadow: none;
+  font: 650 14px Lexend, sans-serif;
+}

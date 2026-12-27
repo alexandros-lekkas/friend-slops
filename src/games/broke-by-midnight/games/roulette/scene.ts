@@ -124,14 +124,16 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const near = close(), bets = betting();
       const side = Math.sign(eye.z - z) || 1;
       if (bets) {
-        // Lean over the printed bets. On a tall screen read down the long edge.
-        if (portrait) eye.set(BETS + 1.16, 2.24, z);
-        else eye.set(BETS - 0.38, 2.38, z + side * 0.93);
-        target.set(portrait ? BETS : BETS - 0.46, TOP, z);
-        box(BETS, TOP, z, 2.36, 0.02, 1.24);
         if (!portrait) {
-          box(HUB, 1.03, z, 1.24, 0.1, 1.16);
+          // From the stool, with the numbers before you, the wheel beside them and the friends across.
+          eye.set(ROULETTE.x + 0.06, 2.1, z + side * 1.86);
+          target.set(ROULETTE.x + 0.06, TOP - 0.12, z);
+          return { lens: 65, glance: 0.12 };
         }
+        // On a tall screen lean over the printed bets and read down their long edge.
+        eye.set(BETS + 1.16, 2.24, z);
+        target.set(BETS, TOP, z);
+        box(BETS, TOP, z, 2.36, 0.02, 1.24);
         return;
       }
       eye.y = 1.7 + 0.18 * near;

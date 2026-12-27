@@ -12,14 +12,14 @@ let again = 0;
 let pressed = new Set<number>();
 
 /** The screen on top, and what can be pressed on it. */
-function things(): HTMLElement[] {
-  const top = ['emotes', 'guide', 'manual', 'settings', 'house', 'tidings', 'gate-menu', 'pause', 'end', 'menu'].map((id) => document.getElementById(id)).find((s) => s && !s.hidden);
+function things(root?: HTMLElement): HTMLElement[] {
+  const top = root ?? ['emotes', 'guide', 'manual', 'settings', 'house', 'tidings', 'gate-menu', 'pause', 'end', 'menu'].map((id) => document.getElementById(id)).find((s) => s && !s.hidden);
   return [...(top?.querySelectorAll<HTMLElement>('button, input') ?? [])].filter((b) => !(b as HTMLButtonElement).disabled && b.checkVisibility?.({ visibilityProperty: true }) !== false && b.offsetWidth > 0);
 }
 const middle = (b: Element) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 
 /** With every picture while nobody plays. */
-export function padMenu(pad: Gamepad | undefined, now: number, walking?: Set<string>): void {
+export function padMenu(pad: Gamepad | undefined, now: number, walking?: Set<string>, root?: HTMLElement): void {
   const down = new Set([0, 1].filter((n) => pad?.buttons[n]?.pressed));
   // On the plaza the stick walks (src/plaza/hands.ts), unless a board is open in front of it.
   const walks = !!walking;
@@ -38,18 +38,21 @@ export function padMenu(pad: Gamepad | undefined, now: number, walking?: Set<str
   held = way;
   if (!go && !fresh.length) return;
   if (document.body.dataset.plaza || document.getElementById('gate-menu')) document.body.dataset.pad = '';
-  const all = things();
+  const all = things(root);
   // The pages before a match have one thing to press, and it needs no looking for.
   if (!all.length && fresh.includes(0)) return document.querySelector<HTMLElement>('#card:not([hidden]) #next')?.click();
-  const at = all.find((b) => b === document.activeElement);
-  if (fresh.includes(1) && document.querySelector('#emotes:not([hidden]), #patches:not([hidden])')) return void dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  const active = (root?.getRootNode() as ShadowRoot | undefined)?.activeElement ?? document.activeElement;
+  const at = all.find((b) => b === active);
+  if (!root && fresh.includes(1) && document.querySelector('#emotes:not([hidden]), #patches:not([hidden])')) {
+    return void dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  }
   const action = fresh.includes(1)
     ? all.find((b) => b.matches('#guide > .btn, #manual > .btn, #settings > .btn.round, #house .foot .btn.round, #tidings > .btn.round, [data-back], #resume'))
     : fresh.includes(0) ? at : undefined;
   if (action) {
     action.click();
     // Opening another page hides its launcher. Leave the new page ready for the next press.
-    if (document.body.dataset.plaza && (!action.offsetWidth || document.activeElement !== action)) {
+    if (!root && document.body.dataset.plaza && (!action.offsetWidth || document.activeElement !== action)) {
       const next = things();
       if (!next.includes(document.activeElement as HTMLElement)) (next.find((b) => b.matches('.main')) ?? next[0])?.focus();
     }
