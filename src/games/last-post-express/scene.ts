@@ -129,7 +129,7 @@ export function carriage(scene: LitScene, signal: AbortSignal) {
     now = w;
     // Not one of the loose things of this place: it must never fade.
     if (!put) { scene.add(parcel.root, flash); put = true; }
-    const s = w.state, calm = !swaying(), lean = curve(w.clock), age = w.clock - s.burst.at, angry = anger(w);
+    const s = w.state, calm = !swaying(), lean = curve(w.clock, s.turn), age = w.clock - s.burst.at, angry = anger(w);
     const { deep, lamp, every } = way.frame(w.clock, dt, calm);
     if (w.clock < 1 && bang > 0) { bang = -10; mail.clear(); }
 
@@ -139,7 +139,7 @@ export function carriage(scene: LitScene, signal: AbortSignal) {
     jolt *= exp(-dt * 2.4);
     for (const { hung, long, lag } of swings) hung.rotation.z = (sway * (1.1 / (.6 + long)) + (calm ? 0 : sin(seconds * 13 + lag) * jolt * .35 + sin(seconds * 3 + lag * 2) * .03));
     for (const { bag, x, z, free } of slides) { bag.position.z = z + (sway * 1.6 + sin(seconds * 17 + z) * jolt * .1) * free; bag.rotation.y = sway * free * .8; bag.position.x = x + sway * .1; }
-    trolleys(w.clock).forEach((t, i) => { const c = carts[i]; c.rotation.y += (t.x - c.position.x) * 1.4; c.rotation.z = -sway * .35; c.position.set(t.x, 0, t.z);
+    trolleys(w.clock, s.turn).forEach((t, i) => { const c = carts[i]; c.rotation.y += (t.x - c.position.x) * 1.4; c.rotation.z = -sway * .35; c.position.set(t.x, 0, t.z);
       // For the line-up the camera may stand right behind it.
       c.visible = (w.clock > 0 && s.winner === -1) || !eye || eye.position.distanceTo(c.position) > 3;
     });

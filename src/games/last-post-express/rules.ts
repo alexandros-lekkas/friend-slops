@@ -24,16 +24,21 @@ export const FINALE = 2.4;
 /** A tunnel this often, and a whistle before it. */
 export const WHISTLE = 26;
 
-/** Every so often the line bends, first one way and then the other: -1 to 1, and 0 on the straight. */
+/** Every so often the line bends, first one way and then the other. When and which way first is another in every round. */
 const EVERY = 11, BEND = 2.6;
-export function curve(clock: number): number {
-  const t = clock % EVERY - (EVERY - BEND);
-  return t <= 0 ? 0 : sin(t / BEND * Math.PI) * (Math.floor(clock / EVERY) % 2 ? 1 : -1);
+function bend(clock: number, turn: number) {
+  const c = clock + turn % 7 * .6;
+  return { t: Math.max(0, c % EVERY - (EVERY - BEND)) / BEND, side: (Math.floor(c / EVERY) + turn) % 2 ? 1 : -1 };
+}
+/** -1 to 1, and 0 on the straight. */
+export function curve(clock: number, turn: number): number {
+  const { t, side } = bend(clock, turn);
+  return t ? sin(t * Math.PI) * side : 0;
 }
 /** Mail trolleys roll across the aisle with each bend and stay where it left them. */
 export const TROLLEY = .5;
-export const trolleys = (clock: number) => {
-  const t = clock % EVERY - (EVERY - BEND), k = t <= 0 ? 0 : Math.min(1, t / BEND * 1.5), side = Math.floor(clock / EVERY) % 2 ? 1 : -1;
+export const trolleys = (clock: number, turn: number) => {
+  const { t, side } = bend(clock, turn), k = Math.min(1, t * 1.5);
   const x = (k * k * (3 - 2 * k) * 2 - 1) * side * .85;
   return [{ x, z: -7.7 }, { x, z: 7.7 }];
 };
@@ -54,10 +59,10 @@ export function fence(p: Runner, w: Train) {
   if (p.id === w.state.holder && !w.state.out.includes(p.id) && w.state.started) {
     p.x += p.vx * TICK * .18; p.z += p.vz * TICK * .18;
   }
-  if (w.state.started && p.grounded) p.x += curve(w.clock) * TICK * .9;
+  if (w.state.started && p.grounded) p.x += curve(w.clock, w.state.turn) * TICK * .9;
   // Nobody walks through a friend. Each gives way by half.
   for (const q of w.players) if (q.id !== p.id && q.here && Math.abs(q.y - p.y) < 1.2) apart(p, q, .7, .5);
-  for (const t of trolleys(w.clock)) if (p.y < .7) apart(p, t, TROLLEY + R, 1);
+  for (const t of trolleys(w.clock, w.state.turn)) if (p.y < .7) apart(p, t, TROLLEY + R, 1);
   p.x = Math.max(-4 + R, Math.min(4 - R, p.x));
   p.z = Math.max(-END + R, Math.min(END - R, p.z));
   for (const o of obstacles) {
@@ -96,8 +101,9 @@ function bot(p: Runner, w: Train) {
   else {
     let best = -Infinity;
     target = p;
-    for (const n of nodes) {
-      const score = hypot(n.x - holder.x, n.z - holder.z) - .23 * hypot(n.x - p.x, n.z - p.z);
+    // Where they like to hide is another place in every round, or the same seat would always win.
+    for (const [i, n] of nodes.entries()) {
+      const score = hypot(n.x - holder.x, n.z - holder.z) - .23 * hypot(n.x - p.x, n.z - p.z) + sin(i * 7.3 + p.id * 2.1 + w.state.turn * 1.7) * 1.1;
       if (score >= best) { best = score; target = n; }
     }
   }
@@ -118,7 +124,7 @@ export const parcel = walking<ParcelState, never, ParcelEvent>({
   step(w, events) {
     const s = w.state;
     if (Math.floor((w.clock - 3) / WHISTLE) !== Math.floor((w.clock - TICK - 3) / WHISTLE)) events.push({ kind: 'whistle', seat: -1 });
-    if (curve(w.clock) && !curve(w.clock - TICK)) events.push({ kind: 'curve', seat: -1 });
+    if (curve(w.clock, s.turn) && !curve(w.clock - TICK, s.turn)) events.push({ kind: 'curve', seat: -1 });
     if (s.winner !== -1 || w.clock < 3) return;
     const live = w.players.filter((p) => p.here && !s.out.includes(p.id));
     if (live.length < 2) { s.winner = live[0]?.id ?? -2; return; }
