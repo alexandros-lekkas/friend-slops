@@ -80,7 +80,7 @@ it('waving, pointing, beckoning, hushing and thumb up have a hand of their own',
   }
 });
 
-it('food you take comes up from where it lay, without a jump, and stays in the hand', async () => {
+it('food you take comes up from where it lay, without a jump, and stays in view', async () => {
   const { own, p, go, inside } = await eyes();
   const lay = new THREE.Vector3(0.2, 0.15, 1.3);
   inside.pass!('coconut', lay, new THREE.Quaternion());
@@ -200,4 +200,30 @@ it('a heavy load lags a turn, swings with the step and comes to rest', async () 
   expect(Math.abs(at().x - rest.x)).toBeGreaterThan(0.035);
   for (let i = 0; i < 100; i++) go();
   expect(Math.abs(at().x - rest.x)).toBeLessThan(0.01);
+});
+
+it('meets the fuel handle, then lets the can hang by itself', async () => {
+  for (const aspect of [390 / 844, 16 / 9]) {
+    const { cam, p, go, own, inside } = await eyes();
+    cam.aspect = aspect;
+    cam.updateProjectionMatrix();
+    p.carry = 0;
+    own.take('fuel can');
+    const fuel = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.52, 0.22));
+    const hand = inside.hands!.pair[1];
+    const pad = new THREE.Vector3();
+    for (let i = 0; i < 45; i++) {
+      go();
+      fuel.position.copy(own.load);
+      fuel.scale.setScalar(own.loadLong / 0.52);
+      own.support(fuel);
+      if (i < 15 || i > 24) continue;
+      const handle = own.load.clone();
+      handle.y += 0.395 * own.loadLong;
+      hand.contact('grip', pad).applyMatrix4(own.root.matrixWorld);
+      pad.project(cam); handle.project(cam);
+      expect(Math.hypot(pad.x - handle.x, pad.y - handle.y), 'handle from camera').toBeLessThan(0.04);
+    }
+    expect(hand.visible).toBe(false);
+  }
 });

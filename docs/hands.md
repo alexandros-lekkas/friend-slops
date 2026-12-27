@@ -56,10 +56,10 @@ Island actions follow the existing player, item and emote clocks. The shared mov
 | Situation | What appears and when |
 |---|---|
 | Idle, walking, sprinting, floating, down and still | No hands. Running moves the load. |
-| Fuel can, battery, propeller, totem, cake and musket | One supporting palm rises in 200 ms, follows the lower rim through 460, leaves by 680. Keep the load low. Aiming alone brings the sights toward centre. Recoil and reload use the gun clock. |
+| Fuel can, battery, propeller, totem, cake and musket | Reach over the fuel can by its handle, support the others from below. Rise in 200 ms, follow through 460, leave by 680. Keep the load low. Aiming alone brings the sights toward centre. Recoil and reload use the gun clock. |
 | Coconut, fish, bandage and powder | Follow the pickup from the ground to the support at 240 ms. Keep food low. Stow bandage and powder over 500–780. With a lamp, briefly show food across from it. |
 | Throw | Catch the underside by 38 ms, lift at 77, fingers spread at 128, roll through 180 and exit at 410. The local object joins its flight at 260. |
-| Put down | Meet the weight at 63 ms, descend to 126, spread by 250, exit at 440. The object settles by 500. |
+| Put down | Meet the weight at 63 ms, descend to 162, loosen at 335, spread by 385, exit at 510. The object settles by 500. |
 | Feed | Cup at 72 ms, open at 135, follow to 195, exit at 420. The bite reaches the totem at 200. The totem does the eating. |
 | Punch | Draw back to 30 ms, land on the existing 62 ms hit cue, hold through 145, withdraw by 360. Use the actual striking side. |
 | Wave, high five, point, beckon, hush, thumbs up | Enter over 240 ms for a wave or beckon, turn the wave in for a high five. Point at 210, repeat at 1290. Beckon twice at 810 ms intervals. Hush at 280, lift again at 1160. The thumb follows the shared track. End at 2400, 2800, 2500, 2700 and 2200 respectively. |
