@@ -63,12 +63,23 @@ export async function prove(code: string, line: string): Promise<Proof | undefin
   return room && { key: room.key, sign: hex(await crypto.subtle.sign(SIGN, room.secret, said(code, line))) };
 }
 
+/**
+ * The key each room was first proved with here. Whoever hosts later has the same one, so another one belongs to somebody who
+ * searched until they found a key with this code.
+ */
+const first = new Map<string, string>();
+
 export async function proves(proof: unknown, code: string, line: string): Promise<boolean> {
   const { key, sign } = (proof ?? {}) as Partial<Proof>;
   if (!line || typeof key !== 'string' || typeof sign !== 'string' || !/^[0-9a-f]{130}$/.test(key) || !/^[0-9a-f]{128}$/.test(sign)) return false;
   try {
     const open = await crypto.subtle.importKey('raw', unhex(key), PAIR, false, ['verify']);
-    return await crypto.subtle.verify(SIGN, open, unhex(sign), said(code, line)) && (await codeOf(key)) === code;
+    if (!(await crypto.subtle.verify(SIGN, open, unhex(sign), said(code, line)))) return false;
+    const known = first.get(code) ?? (await own(code))?.key;
+    if (!known && (await codeOf(key)) !== code) return false;
+    // Two can be looked at together. The first one counts for both.
+    if (!first.has(code)) first.set(code, known ?? key);
+    return first.get(code) === key;
   } catch {
     return false;
   }
