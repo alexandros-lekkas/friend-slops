@@ -1,3 +1,4 @@
+import { PERSON } from '../safe';
 import { measureHeight, pictureHeight } from '../glass';
 /** Draws the island and everyone on it. */
 import { shining, wear } from './belt';
@@ -300,7 +301,7 @@ export class View {
     }
     LIFT.lamps?.(this);
     // Whoever I am, and then everybody else.
-    setTimeout(() => sculptAhead([lookKey({ role: 'survivor', look: Number(localStorage.getItem('look')) || 0 }, 'clown')]));
+    setTimeout(() => sculptAhead([lookKey({ role: 'survivor', look: Number(localStorage.getItem(PERSON)) || 0 }, 'clown')]));
     // Upload the texture array as soon as its pixels arrive. Otherwise the
     // first lobby draw pays for 10 MB of copies and mipmaps all at once.
     if (PHONE) void tilesReady.then(() => {

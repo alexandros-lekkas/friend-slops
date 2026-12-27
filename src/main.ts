@@ -58,7 +58,8 @@ import { SettingsBoard } from './settings-board';
 import { Bargain } from './render/weight';
 import { otherLook } from './twins';
 import { icon, shake, slots } from './ui';
-import { cleanLook, plain } from './safe';
+import { PERSON, savedPerson, plain } from './safe';
+import { onTotem } from './net/link';
 import { Games, NO_ANSWER } from './games';
 import { showRoom } from './net/open';
 import { Voice } from './voice';
@@ -855,17 +856,17 @@ for (const key of ['deeds', 'things', 'wears']) localStorage.removeItem(key);
 const nameBox = $<HTMLInputElement>('name');
 nameBox.value = localStorage.getItem('name') ?? '';
 /** Whoever you were given the first time, you stay. */
-const savedLook = localStorage.getItem('look');
-let look = cleanLook(savedLook ?? Math.floor(Math.random() * LOOKS));
+const savedLook = savedPerson(localStorage, onTotem);
+let look = savedLook ?? Math.floor(Math.random() * LOOKS);
 if (savedLook === null) localStorage.setItem('dealt', '1');
-localStorage.setItem('look', String(look));
+localStorage.setItem(PERSON, String(look));
 const board = new Board($('whom'), (to) => {
   wish = to;
   lobby?.change(member());
 });
 function wear(next: number): void {
   look = (next + LOOKS) % LOOKS;
-  localStorage.setItem('look', String(look));
+  localStorage.setItem(PERSON, String(look));
   if (!lobby) return onlyMe();
   lobby.change(member());
   gather();
