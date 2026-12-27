@@ -80,7 +80,9 @@ export function haze(weak: boolean) {
   SLOT_Z.forEach((z, i) => {
     for (let j = -2; j <= 2; j++) halo(-16.88, 2.2 + [0.4, 0.27, 0.15][Math.abs(j)], z - j * 0.176, 0.63, 0.56, i * 6 + j + 2);
   });
-  for (const x of [12.4, 14.55, 16.7]) for (const y of [1.13, 1.69, 2.25, 2.81]) halo(x, y, -12.9, 2.2, 0.24);
+  for (const x of [12.4, 14.55, 16.7]) for (const y of [1.13, 1.69, 2.25, 2.81]) halo(x, y, -12.9, 1.85, 0.17);
+  // The bar's neon cocktail fizzes. Three bubbles take turns popping above the rim.
+  for (let i = 0; i < 3; i++) halo(12.45 + 0.13 * (i - 1), 4.33, -12.68, 0.29, 1.6, -10 - i);
   halo(TRACK.x, 3.42, TRACK.z - 4.77, 2.52, 0.25);
   for (const side of [-1, 1]) {
     for (let i = 0; i < 7; i++) halo(TRACK.x + 1.63 * side, 1.04 + i * 0.216, TRACK.z - 4.75, 0.72, 0.66, i);
@@ -101,26 +103,34 @@ export function haze(weak: boolean) {
       uniform float time;
       attribute vec3 at, lamp;
       varying vec2 offset;
-      varying float strength, water;
+      varying float strength, water, bubble;
       void main() {
         vec4 p = modelViewMatrix * vec4(at, 1.);
         p.z += .095;
         p.xy += position.xy * lamp.x;
         offset = position.xy * 2.;
         water = step(lamp.z, -1.5);
-        p.xy += water * vec2(.11 * sin(time + lamp.z), .12 * cos(1.43 * time + lamp.z));
+        bubble = step(lamp.z, -9.);
         strength = lamp.y * smoothstep(.5, 1.9, -p.z);
         if (lamp.z >= 0.) strength *= .12 + .88 * pow(.5 + .5 * cos(time * 3. - lamp.z * 1.11), 4.);
-        strength *= mix(1., .5 + .5 * sin(time * 1.7 + at.x + lamp.z), water);
+        else if (bubble > .5) {
+          float age = fract(time * .57 + lamp.z / 3.);
+          p.y += .55 * age;
+          strength *= sin(age * 3.14159);
+        } else if (water > .5) {
+          p.xy += vec2(.11 * sin(time + lamp.z), .12 * cos(1.43 * time + lamp.z));
+          strength *= .5 + .5 * sin(time * 1.7 + at.x + lamp.z);
+        }
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
       varying vec2 offset;
-      varying float strength, water;
+      varying float strength, water, bubble;
       void main() {
         float a = max(0., 1. - length(offset));
         vec3 light = mix(vec3(1., .42, .105), vec3(.08, .93, .95), water);
-        gl_FragColor = vec4(light, a*a*a * strength);
+        float ring = 1. - smoothstep(.045, .18, abs(length(offset) - .32));
+        gl_FragColor = vec4(light, (a*a*a + bubble * ring) * strength);
         #include <colorspace_fragment>
       }`,
     blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,

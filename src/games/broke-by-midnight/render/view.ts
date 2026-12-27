@@ -318,7 +318,9 @@ export class View {
     if (this.shake && options.shake) { cam.rotateX((Math.random() - 0.5) * 0.09 * this.shake); cam.rotateZ((Math.random() - 0.5) * 0.12 * this.shake); }
     const tall = innerWidth < innerHeight;
     const blend = 1 - Math.exp(-12 * dt);
-    cam.fov += ((framing?.fov ?? (tall ? 96 : 74) * options.wide) + Math.max(0, speed - 5) * 1.6 - cam.fov) * blend;
+    // Keep at least a neighbour on either side in shot, even on a narrow phone.
+    const walking = tall ? THREE.MathUtils.clamp(2 * Math.atan(0.61 / cam.aspect) * 180 / Math.PI, 96, 108) : 74;
+    cam.fov += ((framing?.fov ?? walking * options.wide) + Math.max(0, speed - 5) * 1.6 - cam.fov) * blend;
     this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy ?? (tall && !down ? innerHeight * 0.047 : 0)), blend);
     if (this.offset.lengthSq() > 1) cam.setViewOffset(innerWidth, innerHeight, this.offset.x, this.offset.y, innerWidth, innerHeight);
     else if (cam.view) cam.clearViewOffset();

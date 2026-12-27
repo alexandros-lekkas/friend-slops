@@ -146,15 +146,15 @@ export function marquee(g: Gate): THREE.Group {
         parts.push(sprig.scale(length, length, length).rotateY(a).translate(at * s, size * 0.95, z));
       }
       // Three crowns, each hanging a little farther over the lip of the pot.
-      for (let j = 0; j < 21; j++) {
-        const a = 2.4 * j + s + 0.36 * size, layer = Math.floor(j / 7);
-        const scale = size * (1.31 - layer * 0.105 + 0.16 * Math.sin(j * 3.2 + s));
-        const arch = Array.from({ length: 17 }, (_, i): [number, number, number] => {
-          const t = i / 16;
-          return [1.32 * t, 3.22 * t * (1 - 0.95 * t) + 0.14 * t * Math.sin(a), t * t * 0.28 * Math.cos(a)];
+      for (let j = 0; j < 18; j++) {
+        const a = 2.4 * j + s + 1.61 * size, layer = Math.floor(j / 6);
+        const scale = size * (1.36 - layer * 0.105 + 0.19 * Math.sin(j * 3.2 + s));
+        const arch = Array.from({ length: 25 }, (_, i): [number, number, number] => {
+          const t = i / 24;
+          return [1.49 * t - 0.32 * t ** 4, 3.26 * t * (1 - 0.94 * t) + 0.21 * t * Math.sin(a), t * t * 0.38 * Math.cos(a)];
         });
-        const leaf = blade(arch, (t) => (j % 4 ? 0.188 : 0.265) * Math.sin(Math.PI * t ** 1.15) ** 0.63,
-          ['#426024', '#225036', '#3e6c27'][j % 3], { cuts: j % 3 ? 0 : 8, fold: 0.47, tip: '#a6ae3d' });
+        const leaf = blade(arch, (t) => (j % 4 ? 0.164 : 0.198) * Math.sin(Math.PI * t ** 1.15) ** 0.69,
+          ['#426024', '#225036', '#3e6c27'][j % 3], { cuts: j % 4 ? 12 : 0, fold: 0.53, tip: '#a6ae3d' });
         const tint = leaf.attributes.color;
         for (let i = 0; i < tint.count; i++) {
           const shade = (0.95 - layer * 0.22) * (0.54 + 0.35 * leaf.attributes.position.getX(i));

@@ -100,7 +100,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   k.from();
   const sky = art.coffer();
   sky.repeat.set(HALF_X / 3, HALF_Z / 3.25);
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), new THREE.MeshBasicMaterial({ map: sky, color: 0xd4d4d4 }));
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), new THREE.MeshBasicMaterial({ map: sky, color: 0xbfbfbf }));
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = TALL;
   ceiling.userData.bounce = [0.02, 0.07, 0.055];
@@ -114,7 +114,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
 
   // Recessed strips between ceiling coffers.
   for (const x of [-5.8, -0.2, 0.2, 5.8]) {
-    calm.box('glow', 0xffaa52, 0.048, 0.028, 25.9, { x, y: 5.4, bright: 1.5 }, 0);
+    calm.box('glow', 0xffaa52, 0.048, 0.028, 25.9, { x, y: 5.4, bright: 0.86 }, 0);
   }
   // Chandeliers: three rings on spokes, globes above and glass drops below.
   for (const x of [-4, 4]) {
@@ -157,7 +157,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   for (const { x, z } of SOFAS) sofa(k.from(x, 0, z, Math.PI));
   PLANTS.forEach(([x, z], i) => {
     plant(k.from(x, 0, z), i * 1.3);
-    palm(k, i * 1.3, i < 4 ? 2.35 : 1.76);
+    palm(k, i * 1.3, i < 4 ? 2.35 : x < 0 ? 2.02 : 1.56);
   });
   velvet(k.from(-8.6, 0, -12.43), 7.5, 4.46, 1.38);
   velvet(k.from(7.2, 0, -12.43), 5.3, 4.46, 1.33);
