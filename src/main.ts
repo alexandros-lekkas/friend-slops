@@ -60,7 +60,7 @@ import type { Tutorial } from './tutorial';
 import { Naming } from './naming';
 import { HouseBoard } from './house';
 import { islandFor, keptRules, seatsFor } from './rules';
-import { padMenu } from './padmenu';
+import { padCovered, padMenu } from './padmenu';
 import { follow, hush, settings, silent } from './settings';
 import { SettingsBoard } from './settings-board';
 import type { Bargain } from './render/weight';
@@ -1624,13 +1624,18 @@ $('again').onclick = () => {
   else if (lobby.duel && lobby.mayDuel) void duel();
   else toRoom(lobby);
 };
-const leavePad = () => { delete document.body.dataset.pad; };
+const leavePad = (e: Event) => { if (e.isTrusted) delete document.body.dataset.pad; };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
+controls.onPause = () => {
+  if (!gates.active?.visible || gates.active.gamepad) return false;
+  if (!padCovered()) gates.active.back();
+  return true;
+};
 controls.onMenu = (pad, now, dt = 1 / 60) => {
   if (gates.active?.visible && gates.active.gamepad && !settingsBoard.isOpen) return gates.active.gamepad(pad, now, dt);
-  const hands = stage.plaza?.hands, wheel = !gates.active?.visible && emotes.pad(pad);
-  if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;
+  const hands = stage.plaza?.hands, wheel = !gates.active?.visible && (emotes.open || !padCovered()) && emotes.pad(pad);
+  if (hands?.on && hands.pad(wheel || padCovered() ? undefined : pad, now, dt)) hands.turned = now / 1000;
   if (!wheel) padMenu(pad, now, hands?.on ? hands.down : undefined);
 };
 const settingsBoard = new SettingsBoard(controls.touch, whole);
@@ -1649,6 +1654,7 @@ follow(() => {
 document.querySelector('#lobby .voice')?.classList.add('round');
 watchSelf();
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && finished && !$('end').hidden) return leaveMatch();
   if (e.key === 'Escape' && !$('menu').hidden && $('home').hidden && (seeking || $('lobby').hidden)) back();
 });
 // A host who reloads opens the same room again.

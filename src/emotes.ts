@@ -265,9 +265,9 @@ export class Emoting {
   }
   private padDown = false;
   private padHolds = false;
-  /** Down on the cross is B in the room as in a match. The stick still walks over the buttons. Says whether it took the gamepad. */
+  /** The left face button waves in the room; the cross stays free for the boards. */
   pad(pad: Gamepad | undefined): boolean {
-    const down = !!pad?.buttons[13]?.pressed;
+    const down = !!pad?.buttons[2]?.pressed;
     if (down && !this.padDown && this.stage.covers && this.stage.showing === 'lobby' && !this.open && !document.querySelector('#settings:not([hidden]), #manual:not([hidden]), #tidings:not([hidden])')) {
       this.padHolds = true;
       this.press();

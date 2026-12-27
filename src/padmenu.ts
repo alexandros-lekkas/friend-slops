@@ -1,3 +1,6 @@
+import { PadRepeat, padPulse } from './gamepad';
+import { closePadKeys, openPadKeys, padTyping } from './padkeys';
+import './pad.css';
 /** A gamepad on the menus: the cross or the stick goes from one thing to the next, the bottom button presses it, the right one goes back. */
 /** One step along a slider, for keys and gamepads. */
 export function nudge(input: HTMLInputElement, way: number): void {
@@ -7,14 +10,13 @@ export function nudge(input: HTMLInputElement, way: number): void {
 }
 
 const WAYS = [[0, -1, 12], [0, 1, 13], [-1, 0, 14], [1, 0, 15]] as const;
-let held = -1;
-let again = 0;
+const repeat = new PadRepeat();
 let pressed = new Set<number>();
 
 /** The screen on top, and what can be pressed on it. */
 function things(): HTMLElement[] {
-  const top = ['emotes', 'guide', 'manual', 'settings', 'house', 'tidings', 'gate-menu', 'pause', 'end', 'menu'].map((id) => document.getElementById(id)).find((s) => s && !s.hidden);
-  return [...(top?.querySelectorAll<HTMLElement>('button, input') ?? [])].filter((b) => !(b as HTMLButtonElement).disabled && b.checkVisibility?.({ visibilityProperty: true }) !== false && b.offsetWidth > 0);
+  const top = ['pad-keys', 'patches', 'emotes', 'guide', 'manual', 'settings', 'house', 'tidings', 'gate-menu', 'pause', 'end', 'menu'].map((id) => document.getElementById(id)).find((s) => s && !s.hidden);
+  return [...(top?.querySelectorAll<HTMLElement>('button, input, a[href], summary') ?? [])].filter((b) => !(b as HTMLButtonElement).disabled && !(b as HTMLInputElement).readOnly && (b as HTMLInputElement).type !== 'hidden' && b.checkVisibility?.({ visibilityProperty: true }) !== false && b.offsetWidth > 0);
 }
 const middle = (b: Element) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 
@@ -22,46 +24,52 @@ const middle = (b: Element) => { const r = b.getBoundingClientRect(); return [r.
 export function padMenu(pad: Gamepad | undefined, now: number, walking?: Set<string>): void {
   const down = new Set([0, 1].filter((n) => pad?.buttons[n]?.pressed));
   // On the plaza the stick walks (src/plaza/hands.ts), unless a board is open in front of it.
-  const walks = !!walking;
+  const walks = !!walking && !padCovered();
+  if (!walks) walking?.delete('PadA');
   const way = pad ? WAYS.findIndex(([x, y, n]) => pad.buttons[n]?.pressed || (!walks && pad.axes[0] * x + pad.axes[1] * y > 0.6)) : -1;
   const fresh = [...down].filter((n) => !pressed.has(n));
   pressed = down;
   // A jumps until a direction on the cross gives a button focus.
   if (!down.has(0)) walking?.delete('PadA');
-  if (walking && fresh.includes(0) && document.activeElement === document.body && way < 0) {
-    walking.add('PadA');
+  if (walks && fresh.includes(0) && document.activeElement === document.body && way < 0) {
+    walking?.add('PadA');
     return;
   }
-  if (way !== held) again = now + 380;
-  const go = way >= 0 && (way !== held || now > again);
-  if (go && way === held) again = now + 110;
-  held = way;
+  const step = repeat.read(pad, now, !walks);
+  const go = step >= 0;
   if (!go && !fresh.length) return;
-  if (document.body.dataset.plaza || document.getElementById('gate-menu')) document.body.dataset.pad = '';
+  document.body.dataset.pad = '';
   const all = things();
   // The pages before a match have one thing to press, and it needs no looking for.
   if (!all.length && fresh.includes(0)) return document.querySelector<HTMLElement>('#card:not([hidden]) #next')?.click();
   const at = all.find((b) => b === document.activeElement);
+  if (fresh.includes(1) && padTyping()) return closePadKeys(true);
   if (fresh.includes(1) && document.querySelector('#emotes:not([hidden]), #patches:not([hidden])')) return void dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   const action = fresh.includes(1)
     ? all.find((b) => b.matches('#guide > .btn, #manual > .btn, #settings > .btn.round, #house .foot .btn.round, #tidings > .btn.round, [data-back], #resume'))
-    : fresh.includes(0) ? at : undefined;
+    : fresh.includes(0) ? at ?? all.find(b => b.matches('.main')) ?? all[0] : undefined;
   if (action) {
-    action.click();
+    if (action.matches?.('input:not([type=range]):not([type=checkbox]):not([type=radio])')) openPadKeys(action as HTMLInputElement);
+    else action.click();
+    padPulse();
     // Opening another page hides its launcher. Leave the new page ready for the next press.
-    if (document.body.dataset.plaza && (!action.offsetWidth || document.activeElement !== action)) {
+    if (!action.offsetWidth || document.activeElement !== action) {
       const next = things();
       if (!next.includes(document.activeElement as HTMLElement)) (next.find((b) => b.matches('.main')) ?? next[0])?.focus();
     }
     return;
   }
-  if (fresh.includes(1)) return;
+  if (fresh.includes(1)) return void dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' }));
   const [x, y] = WAYS[way] ?? [0, 0];
   // A long sheet is turned, not walked over.
   const roll = document.querySelector('#tidings:not([hidden]) .roll');
   if (roll && y) return roll.scrollBy({ top: y * 90, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   if (!at) return (all.find((b) => b.matches('.main')) ?? all[0])?.focus({ focusVisible: true } as FocusOptions);
-  if (x && at.matches('.range')) return nudge(at as HTMLInputElement, x);
+  if (x && at.matches('input[type=range], .range')) {
+    nudge(at as HTMLInputElement, x);
+    at.dispatchEvent(new Event('change', { bubbles: true }));
+    return;
+  }
   const [ax, ay] = middle(at);
   // On the settings board, follow the rows: switches sit far to the right of sliders.
   const category = y && at.closest('#settings .category');
@@ -73,6 +81,14 @@ export function padMenu(pad: Gamepad | undefined, now: number, walking?: Set<str
     if (b === at || ahead < 6 || score >= best) continue;
     [best, to] = [score, b];
   }
+  to ??= all[(all.indexOf(at) + (x + y < 0 ? -1 : 1) + all.length) % all.length];
   to?.focus({ focusVisible: true } as FocusOptions);
   to?.scrollIntoView({ block: 'nearest' });
+}
+
+/** Boards capture both sticks; walking resumes only when they close. */
+export function padCovered(): boolean {
+  return ['pad-keys', 'patches', 'emotes', 'guide', 'manual', 'settings', 'house', 'tidings'].some(id => {
+    const e = document.getElementById(id); return !!e && !e.hidden && e.checkVisibility?.({ visibilityProperty: true }) !== false;
+  });
 }

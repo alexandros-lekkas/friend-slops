@@ -27,3 +27,5 @@ button { border: none; cursor: pointer; }
   #stick { width: 156px; height: 156px; margin: -78px; }
   #stick::after { inset: 42px; }
 }
+
+:host-context(body[data-pad]) :is(button, input, summary):focus { outline: 4px solid #fff3a6; outline-offset: 4px; }

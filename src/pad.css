@@ -1,0 +1,21 @@
+/* Controller focus belongs to every game, including menus outside the plaza. */
+body[data-pad] :is(button, input, a, summary):focus { outline: 4px solid #fff3a6; outline-offset: 4px; }
+body[data-pad] input[type=checkbox]:focus + span, body[data-pad] input[type=radio]:focus + span { outline: 4px solid #fff3a6; outline-offset: 3px; }
+#pad-keys { position: fixed; z-index: 10000; inset: auto 50% max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(650px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; padding: clamp(12px, 3vmin, 24px); border-radius: 18px; background: #f5edda; color: #263932; box-shadow: 0 0 0 100vmax #0e201bbb, 0 8px 30px #0008; font: 600 18px Lexend, sans-serif; }
+#pad-keys h2 { font: inherit; margin: 0 0 12px; }
+#pad-keys output { display: block; min-height: 1.5em; padding: 10px; background: #fffaf0; border-radius: 8px; margin-bottom: 16px; overflow-wrap: anywhere; white-space: pre-wrap; }
+#pad-keys button { appearance: none; border: 0; border-radius: 8px; background: #dce1d2; color: inherit; font: inherit; min-height: 42px; cursor: pointer; }
+#pad-keys button:focus { background: #304c41; color: #fffaf0; outline: 3px solid #b38136; outline-offset: 2px; }
+#pad-keys .main { background: #304c41; color: #fffaf0; }
+.pad-letters { display: grid; grid-template-columns: repeat(9, 1fr); gap: 8px; }
+.pad-key-actions { display: flex; gap: 8px; margin-top: 16px; }
+.pad-key-actions button { flex: 1; padding: 4px 8px; }
+@media (max-width: 480px) { #pad-keys { font-size: 15px; } .pad-letters { gap: 6px; } #pad-keys button { min-height: 36px; } .pad-key-actions { gap: 6px; } }
+body[data-pad] #manual :is(#thumbs, .desk) { display: none; }
+#manual .bindings { display: none; }
+body[data-pad] #manual .bindings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 20px; font: 600 clamp(12px, 2vw, 20px) Lexend, sans-serif; }
+#manual .bindings > div { display: flex; gap: 10px; align-items: center; }
+#manual .bindings kbd { min-width: 3em; text-align: center; font: inherit; background: #f5edda; color: #263932; border-radius: 8px; padding: 6px; }
+@media (max-aspect-ratio: 1/1) { body[data-pad] #manual .bindings { grid-template-columns: repeat(2, 1fr); gap: 8px; } }
+body[data-pad] #menu :is(#host, #make):focus::before { content: var(--pad-0, 'Bottom'); width: auto; min-width: 30px; padding-inline: 5px; }
+body[data-pad] :is(#menu [data-back], #manual > .btn.main)::before { content: var(--pad-1, 'Right'); width: auto; min-width: 30px; padding-inline: 5px; }
