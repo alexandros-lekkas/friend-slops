@@ -147,9 +147,9 @@ export function antics(scene: Scene) {
       const t = (age - LAND + 2) / 60;
       if (t > 0 && t < 1.1) for (let j = 0; j < 18; j++) {
         const a = j * 2.4 + id, speed = 1.4 + (j % 5) * 0.33;
-        dummy.position.set(p.x + Math.cos(a) * (0.25 + t * speed), BED + 0.4 + t * (3.5 + j % 4) - 5 * t * t, p.z + Math.sin(a) * (0.25 + t * speed));
+        dummy.position.set(p.x + Math.cos(a) * (0.25 + t * speed), BED + 0.4 + t * (3.5 + j % 4) - 5 * t * t, p.z + Math.min(0.6, Math.sin(a) * (0.25 + t * speed)));
         dummy.rotation.set(j + t * 5, a + t, t * 3);
-        dummy.scale.setScalar(0.8);
+        dummy.scale.setScalar(0.55);
         dummy.updateMatrix();
         dust.setMatrixAt(leaves++, dummy.matrix);
       }
