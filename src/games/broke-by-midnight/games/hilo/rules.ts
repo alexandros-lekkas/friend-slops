@@ -7,10 +7,9 @@ export function hiLoPay(choice: number, up: number, next: number): number {
   return (choice === 0 ? next > up : next < up) ? 12 / winningRanks : 0;
 }
 
-/** A win always makes at least a dollar, even a small bet on the safest side. */
-export function hiLoTimes(amt: number, choice: number, up: number, next: number): number {
-  const times = hiLoPay(choice, up, next);
-  return times > 1 ? Math.max(times, (amt + 1.5) / amt) : times;
+/** Round down as elsewhere. Rounding a tiny bet up on a near-certain pick pays more than fair odds. */
+export function hiLoTimes(_amt: number, choice: number, up: number, next: number): number {
+  return hiLoPay(choice, up, next);
 }
 /** Nothing beats a king or goes under an ace, so nobody bets on them. */
 const end = (rank: number) => rank === 1 || rank === 13;
