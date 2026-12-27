@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { LONG } from './play';
 import { bases, duration, FIRE, onPond, PONDS, radius, snow, spot } from '../src/games/snow/rules';
 import { GuestSession, HostSession, type Snap } from '../src/games/party/session';
 import { idleInput } from '../src/games/party/types';
@@ -198,3 +199,32 @@ it('fills a solo match with bots that steal, roll and thaw, and ends by the cloc
   expect(game.world.state.score.some(n => n > 0)).toBe(true);
   for (const k of ['scoop', 'freeze', 'free', 'steal', 'drop']) expect(game.events.some(e => e.k === k), k).toBe(true);
 });
+
+it('gives both sides the same field: half a turn puts one team where the other stands', () => {
+  const { world, join } = snow.create();
+  for (let id = 0; id < 8; id++) join(String(id), id);
+  const turned = (a: { x: number; z: number }, all: { x: number; z: number }[]) => all.some(b => Math.hypot(a.x + b.x, a.z + b.z) < 1e-9);
+  world.players.forEach((p, id) => expect(turned(p, [world.players[id ^ 1]]), `seat ${id}`).toBe(true));
+  for (const all of [bases, PONDS, world.state.walls]) for (const a of all) expect(turned(a, all)).toBe(true);
+});
+
+it('lets red and green win about as often', () => {
+  let seed = 1;
+  const nudge = () => (seed = Math.imul(seed, 48271) % 2147483647, (Math.abs(seed) % 1000) / 1250 - 0.4);
+  const wins = [0, 0], goals = [0, 0];
+  for (let round = 0; round < (LONG ? 600 : 60); round++) {
+    const game = snow.create();
+    game.join('Kit', 0);
+    game.world.players[0].bot = true;
+    snow.start!(game);
+    for (const p of game.world.players) { p.x += nudge(); p.z += nudge(); }
+    while (!snow.over(game.world)) { game.step(); game.events.length = 0; }
+    const [red, green] = game.world.state.score;
+    goals[0] += red;
+    goals[1] += green;
+    if (red !== green) wins[Number(green > red)]++;
+  }
+  const share = ([red, green]: number[]) => red / (red + green), off = LONG ? 0.05 : 0.1;
+  expect(Math.abs(share(wins) - 0.5), `red won ${wins[0]}, green ${wins[1]}`).toBeLessThan(off);
+  expect(Math.abs(share(goals) - 0.5), `goals ${goals}`).toBeLessThan(0.03);
+}, 120_000);

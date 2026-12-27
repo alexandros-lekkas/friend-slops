@@ -88,7 +88,7 @@ function aim(w: Rink, p: Runner, roll: boolean) {
     if (length) { dx = x / length; dz = z / length; }
   }
   // Bots miss like people do.
-  const off = p.bot ? 0.17 * sin(w.clock * 5.3 + p.id * 9) : 0;
+  const off = p.bot ? 0.17 * sin(w.clock * 5.3 + Math.floor(p.id / 2) * 18) : 0;
   return { dx: dx * cos(off) + dz * sin(off), dz: dz * cos(off) - dx * sin(off) };
 }
 
@@ -188,7 +188,7 @@ export const snow = walking<State, Action, News>({
   spawn(p, w) {
     const t = team(p.id);
     p.z = bases[t].z * 0.75;
-    p.x = [-2, 2, 0, 4][Math.floor(p.id / 2)];
+    p.x = [-2, 2, 0, 4][Math.floor(p.id / 2)] * (t ? -1 : 1);
     p.yaw = t ? 0 : Math.PI;
     w.state.coats[p.id] = { hits: 0, ready: 0, roll: 0, shield: 0, threw: -9, ice: 0, ride: 0 };
   },
