@@ -71,6 +71,23 @@ export function kitchenDoor() {
   return door;
 }
 
+/** The steel door to the alley. It is only seen on the night somebody goes through it. */
+export function backDoor() {
+  const k = new Kit();
+  k.from(-1.08, 0, 0);
+  k.box('satin', 0x2c4a48, 2.16, 2.88, 0.09, { y: 1.45 }, 0.01);
+  for (const z of [-0.055, 0.055]) {
+    for (const y of [0.42, 1.45, 2.5]) k.box('metal', 0x5f6f68, 2.06, 0.1, 0.03, { y, z }, 0.008);
+    for (const x of [-0.98, 0.98]) k.box('metal', 0x5f6f68, 0.09, 2.7, 0.03, { x, y: 1.45, z }, 0.008);
+    for (const y of [0.42, 1.45, 2.5]) for (let i = -3; i <= 3; i++) k.ball('metal', 0x9aa79e, 0.022, { x: i * 0.3, y, z: z * 1.4 }, 6);
+    k.box('metal', BRASS, 0.09, 0.42, 0.09, { x: -0.86, y: 1.12, z: z * 1.6 }, 0.02);
+  }
+  const door = moving(k);
+  door.position.set(15.09, 0, -10.05);
+  door.visible = false;
+  return door;
+}
+
 /** The neon shark: body and tail. */
 const FISH: [number, number, number][][] = [
   [[-0.8, 0, 0], [-0.36, 0.27, 0], [-0.29, 0.55, 0], [0.05, 0.29, 0], [0.76, 0.03, 0], [0.3, -0.07, 0], [-0.2, -0.26, 0], [-0.8, 0, 0]],

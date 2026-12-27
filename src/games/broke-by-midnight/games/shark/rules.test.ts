@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
 import { at, goTo, run, started } from '../../test/helpers';
 import { chips } from '../../sim/evening';
+import { BACK_DOOR } from '../../sim/room';
+import { evicted, hauled, slams, THROWS } from '../../sim/shark';
 import { DAY, debt, loan, worth } from '../../sim/world';
+import { TICK } from '../../sim/move';
 
 it('takes the same from everybody at midnight, and all from whoever cannot pay', () => {
   const g = started(1, 3), w = g.world, [a, b, c] = w.players;
@@ -56,7 +59,18 @@ it('gets up half a minute before midnight and goes to whoever has the least', ()
 it('drops the people he drags off beside each other', () => {
   const g = started(1, 6), w = g.world;
   for (const p of w.players) p.cash = 0;
-  run(g, DAY + 3.4);
+  run(g, DAY + 1);
   expect(w.dragging).toBe(true);
+  // By the collar behind him, faster on the outside of the bend but never in a jump, and out into the alley before the door slams.
+  const out = evicted(w);
+  expect(out.length).toBe(5);
+  while (hauled(w) < slams(out.length)) {
+    const was = out.map(({ x, z }) => ({ x, z }));
+    g.step();
+    if (hauled(w) > 0.1 && hauled(w) < THROWS) out.forEach((p, i) => expect(Math.hypot(p.x - was[i].x, p.z - was[i].z) / TICK).toBeLessThan(6));
+  }
+  run(g, 0.2);
+  expect(w.dragging).toBe(true);
+  for (const p of out) expect(p).toMatchObject({ y: 0, z: expect.toSatisfy((z: number) => z < BACK_DOOR.z - 1) });
   for (const a of w.players) for (const b of w.players) if (a.id < b.id) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(0.6);
 });

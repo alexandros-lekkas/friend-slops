@@ -23,9 +23,11 @@ import { buildCasino, WATCH_AT, WATCH_SIZE } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
 import { props } from './props';
+import { Finale } from './finale';
 import { Stage, type Cast } from './stage';
 import { Tonight } from './tonight';
 import { flight } from '../flight';
+import { evicted, hauled, held, PULLS, slams, THROWS } from '../sim/shark';
 import type { Held } from '../games/roundtable';
 import { GOLD, casino, SOFT } from './light';
 import { screen } from '../screen';
@@ -60,6 +62,7 @@ export class View {
   private effects = new Effects(this.scene);
   private tonight = new Tonight();
   private stage?: Stage;
+  private finale?: Finale;
   private clock = watch();
   private gates = new Gates();
   private mist: ReturnType<typeof haze>;
@@ -116,6 +119,7 @@ export class View {
   dispose(): void {
     // A blink or a held object may already have left the scene.
     this.stage?.hide();
+    this.finale?.hide();
     this.regulars.dispose();
     for (const { human } of this.staff) human.dispose();
     for (const { human } of this.people.values()) human.dispose();
@@ -207,9 +211,11 @@ export class View {
     camera.aspect = innerWidth / pictureHeight();
     const w = session?.world;
     if (cast) this.following = false;
-    else this.stage?.hide();
+    if (!cast || cast.last) this.stage?.hide();
+    if (!cast?.last) this.finale?.hide();
     if (w && session && !cast) {
-      this.watch(dt, w, session, yaw, pitch);
+      if (w.dragging) this.eviction(dt, w, session);
+      else { this.filmed = undefined; this.watch(dt, w, session, yaw, pitch); }
       const mySeat = w.players[session.me]?.at ?? -1;
       w.players.forEach((p, i) => {
         const pose = session.poses[i];
@@ -226,14 +232,15 @@ export class View {
         const inShot = seated && mySeat === p.at && this.tables.byKind.get(PLACES[p.at].kind)?.hide?.(pose, this.camera.position);
         // Nobody is seen from inside.
         const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < (mine ? 0.6 : 1.05) && Math.abs(this.camera.position.y - y - 1.2) < 1;
-        one.human.root.visible = (!mine || this.following) && !inShot && !inside;
-        if (one.human.root.visible && session) {
+        one.human.root.visible = (!mine || this.following || !!w.dragging) && !inShot && !inside;
+        if (w.dragging) fadeTo(one.human.root, 1, 1);
+        else if (one.human.root.visible && session) {
           const minePose = session.poses[session.me];
           fadeTo(one.human.root, minePose && inWay(one.human.root.position, this.camera.position, new THREE.Vector3(minePose.x, minePose.y + 1.2, minePose.z), 0.35, undefined, !mine && mySeat < 0 ? WALKING : SITTING, TALL) ? 0 : 1, dt);
         }
         one.tag.position.set(pose.x, y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
-        one.tag.visible = !mine && !inShot && away > 1.2 && !(p.at === mySeat && PLACES[mySeat]?.kind === 'poker' && w.tables[mySeat].poker?.hands.length);
+        one.tag.visible = !mine && !w.dragging && !inShot && away > 1.2 && !(p.at === mySeat && PLACES[mySeat]?.kind === 'poker' && w.tables[mySeat].poker?.hands.length);
         // No larger on the screen than from five metres.
         one.tag.scale.set(1.28, 0.24, 1).multiplyScalar(Math.min(1, away / 5));
         // At a table a narrow picture would cut a name off: it stays eight pixels inside the edge.
@@ -259,7 +266,8 @@ export class View {
       this.tables.frame(w ?? IDLE(performance.now() / 1000));
       this.tonight.frame();
       for (const { human, tag, wave } of this.people.values()) human.root.visible = tag.visible = wave.visible = false;
-      if (cast) (this.stage ??= new Stage(this.scene, this.weak, this.wardrobe)).frame(dt, cast, this.camera, this.mouse);
+      if (cast?.last) (this.finale ??= new Finale(this.scene, this.weak, this.wardrobe, (...a) => this.burst(...a))).frame(dt, w!, cast.crew, cast.last.free, camera, cast.last.sign);
+      else if (cast) (this.stage ??= new Stage(this.scene, this.weak, this.wardrobe)).frame(dt, cast, this.camera, this.mouse);
     }
     if (!calm.matches) this.mist.time.value += dt;
     const time = w?.clock ?? this.mist.time.value;
@@ -279,7 +287,7 @@ export class View {
       const p = guest.position;
       p.y = ground(p.x, p.z);
     }
-    this.makeWay(dt, session?.poses[session.me]);
+    this.makeWay(dt, w?.dragging ? undefined : session?.poses[session.me]);
     this.bits(dt);
     this.camera.updateProjectionMatrix();
     const at = !cast && w && session ? w.players[session.me]?.at : undefined;
@@ -313,13 +321,21 @@ export class View {
   /** The shark leaves his desk before midnight. */
   private stroll(dt: number, s: View['staff'][number], w?: World): boolean {
     const { root } = s.human, to = w?.shark ?? { x: s.x, z: s.z, yaw: s.yaw };
-    const { x, z } = root.position, blend = 1 - Math.exp(-10 * dt);
+    const { x, z } = root.position, blend = w?.dragging ? 1 : 1 - Math.exp(-10 * dt);
     root.position.x += (to.x - x) * blend;
     root.position.z += (to.z - z) * blend;
     root.position.y += ((w?.shark ? ground(x, z) : s.y) - root.position.y) * blend;
     if (!w?.shark) return false;
     const pace = Math.max(dt, 1e-3);
     // Next to somebody who owes him he holds out his hand.
+    if (w.dragging) {
+      const t = hauled(w), out = evicted(w), steady = t < PULLS + 0.1 ? 0 : 1;
+      if (t > THROWS - 0.1 && !this.flung) { this.flung = true; s.human.does('shove'); }
+      s.human.live(dt, { now: w.clock, vx: (root.position.x - x) / pace * steady, vz: (root.position.z - z) / pace * steady, yaw: to.yaw, stiff: true, hold: out.some((p) => held(w, p.id)) ? out.length > 1 ? 'haul2' : 'haul' : undefined });
+      s.human.mood = 'smug';
+      return true;
+    }
+    this.flung = false;
     const owes = w.players[w.shark.to], waits = owes && Math.hypot(owes.x - w.shark.x, owes.z - w.shark.z) < 1.4;
     s.human.live(dt, { now: w.clock, vx: (root.position.x - x) / pace, vz: (root.position.z - z) / pace, yaw: to.yaw, pitch: waits ? 0.35 : 0, hold: waits ? 'owed' : undefined });
     s.human.mood = 'smug';
@@ -344,6 +360,46 @@ export class View {
       s.human.mood = s.human.s === BOSS && near < 2.6 ? 'smug' : 'calm';
       s.human.live(dt, duty(w, s.place, s.human.s === BOSS ? 'boss' : s.human.s === PAWN || s.human.s === BARMAN ? 'pawn' : 'dealer', s.yaw, guest && s.human.gaze));
     }
+  }
+
+  private flung = false;
+  /** Which of the two pictures of an eviction is on. */
+  private filmed?: string;
+  /** Whoever is thrown out sees it from outside: along with them through the house, then from the alley. The others see it across the pit. */
+  private eviction(dt: number, w: World, { me, poses }: Session<World, Act, Event>): void {
+    const cam = this.camera, t = hauled(w), mine = w.players[me]?.short, him = w.shark ?? poses[me];
+    const shot = !mine ? 'across' : t < (innerWidth < innerHeight ? 1.93 : 2.12) ? 'along' : 'alley', cut = t < 0.12 || this.filmed !== shot, tall = innerWidth < innerHeight;
+    this.filmed = shot;
+    this.following = false;
+    this.lean = this.shake = 0;
+    if (cam.view) cam.clearViewOffset();
+    const eye = AT, at = AWAY;
+    let half = 0.5;
+    if (shot === 'along') {
+      // Before their heels, low, as he pulls them away from us.
+      const p = poses[me], dx = Math.sin(him.yaw), dz = Math.cos(him.yaw), back = tall ? 3.1 : 2.5, side = tall ? 0.3 : 0.7, on = tall ? 0.3 : 0.7;
+      eye.set(p.x - dx * back - dz * side, 1.05, p.z - dz * back + dx * side);
+      at.set(p.x + dx * on, tall ? 1.3 : 1.22, p.z + dz * on);
+      half = tall ? 0.72 : 0.6;
+    } else if (shot === 'alley') {
+      eye.set(tall ? 15.05 : 16.2, 1.15, tall ? -12.85 : -12.9);
+      at.set(14.25, tall ? 1.1 : 1, -10.2);
+      half = tall ? 0.8 : 0.58;
+      // Light falls out of the open door, so a dark face reads as well.
+      this.scene.ambient.intensity = SOFT * 3;
+    } else {
+      eye.set(4.4, 2.2, -1.8);
+      at.set(him.x, 1.25, him.z);
+      half = tall ? 0.44 : 0.26;
+    }
+    const quick = cut || calm.matches ? 1 : 1 - Math.exp(-7 * dt);
+    cam.position.lerp(eye, quick);
+    this.look.lerp(at.sub(cam.position).normalize(), quick).normalize();
+    cam.lookAt(eye.copy(cam.position).add(this.look));
+    // The door shuts, and the picture shakes with it.
+    const slam = mine && options.shake && !calm.matches ? Math.max(0, 1 - Math.abs(t - slams(evicted(w).length) - 0.26) / 0.16) : 0;
+    if (slam) cam.rotateX(Math.sin(t * 90) * 0.012 * slam);
+    cam.fov = 2 * Math.atan(half) * 180 / Math.PI;
   }
 
   private follow = new Follow();

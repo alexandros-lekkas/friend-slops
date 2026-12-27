@@ -7,7 +7,9 @@ export const NIGHTS = [
   { opens: 'High rollers', stake: 2500, line: 3100, limit: 1200 },
   { opens: 'Final spin', stake: 5000, line: 6000, limit: 2400 },
 ] as const;
-export const DAY = 144, NIGHT = 10, FINAL = 14, REVEAL = 5;
+export const DAY = 144, NIGHT = 10, FINAL = 14, REVEAL = 8.5;
+/** How long of REVEAL the last wheel turns. Until it stands, nobody is told who won. */
+export const LAST_SPIN = 5.2;
 export const DAYS = NIGHTS.length;
 export const night = (day: number) => NIGHTS[Math.max(1, Math.min(day, DAYS)) - 1];
 export const OPENS: Record<Area, number> = { hall: 1, pit: 2, races: 3, salon: 4, alley: 1 };

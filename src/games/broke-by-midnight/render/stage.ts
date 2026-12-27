@@ -16,6 +16,8 @@ export interface Cast {
   /** The first three stand on steps, the richest on top, and the others at the rail beside them. */
   podium?: boolean;
   sign?(id: number, x: number, y: number): void;
+  /** The last spin has a stage of its own (finale.ts). */
+  last?: { free: number; sign(id: number, x: number, y: number, far: number): void };
 }
 
 /** The rail: how high, and how far from the eye. Whoever stands at it has both fists on it. */

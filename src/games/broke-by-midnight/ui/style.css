@@ -1,5 +1,6 @@
 @import './bank.css';
 @import './results.css';
+@import './stake.css';
 @import './counters.css';
 :host { --ink: #fff4dc; --dim: #cdb9a0; --gold: #ffd23c; --red: #ff5a5a; --board: #1a0b10f2; --line: #d9a24a55; --brass: #e0a83c; --head: Nunito, sans-serif; }
 * { box-sizing: border-box; margin: 0; }
@@ -133,3 +134,6 @@ em { font-style: normal; } .felt em, .runner em { position: absolute; right: -4p
   :host(.seated) :is(#bag, #ask, #ranks b) { display: none; }
   :host(.seated) #corner { right: auto; left: max(16px, env(safe-area-inset-left)); top: auto; bottom: 8px; }
 }
+
+/* While the shark throws somebody out there is only the picture and one line. */
+:host(.film) #hud > :not(#flash), :host(.film) #stick { display: none; }

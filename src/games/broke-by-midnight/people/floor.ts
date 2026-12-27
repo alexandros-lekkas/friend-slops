@@ -65,16 +65,19 @@ export function falling(b: Posing, t: number, now: number, back: boolean, own: n
     }
     b.grip(s, 0.15 + 0.3 * late, 1); b.elbow(s, lerp(1.2, 0.9, fling));
     if (!pull) continue;
-    // Feet up in somebody's grip, arms left behind on the carpet.
-    b.foot(s, side * 0.085 * size, (0.4 + 0.02 * sin(now * 17)) * size, 0.2 * size, -0.75, pull);
-    b.hand(s, (side * 0.27 + 0.05 * sin(now * 5.2 + own * 6)) * size, f.neck + (0.4 + 0.03 * sin(now * 9 + s * 2)) * size, -0.02 * size, pull);
-    b.lay(s, pull, -1.5, 0, 0); b.elbow(s, 0.6, pull);
+    // One hand at the collar, the other out for anything to hold on to. The heels plough the carpet.
+    b.foot(s, side * (0.15 + 0.03 * sin(now * 6 + s * 2)) * size, f.ankle[1] + (0.03 + 0.07 * max(0, sin(now * 8.5 + s * PI))) * size, (0.62 + 0.05 * sin(now * 8.5 + s * PI)) * size, -0.7, pull);
+    if (s === (own > 0.5 ? 1 : 0)) b.hand(s, side * 0.13 * size, f.neck + 0.02 * size, 0.17 * size, pull);
+    else b.hand(s, side * (0.5 + 0.05 * sin(now * 11)) * size, f.neck + (0.14 + 0.13 * sin(now * 7.4)) * size, (0.16 + 0.12 * sin(now * 5.1)) * size, pull);
+    b.lay(s, pull * 0.6, -0.9, 0, 0); b.elbow(s, 1, pull); b.grip(s, s === (own > 0.5 ? 1 : 0) ? 1.3 : 0.1, pull);
   }
   if (!pull) return;
-  // Every seam in the floor comes through.
-  const seam = sin(now * 19 + own * 5) * sin(now * 7.3) * pull;
-  b.add(C.hy, 0.018 * size * max(0, seam)); b.add(C.hr, 0.09 * sin(now * 5.2 + own * 6) * pull); b.add(C.cr, -0.13 * sin(now * 5.2 + own * 6 - 0.6) * pull);
-  b.add(C.cp, 0.05 * seam); b.add(C.np, 0.14 * seam + 0.2 * pull); b.add(C.nr, 0.12 * sin(now * 5.2 + own * 6 - 1.2) * pull);
+  // He hangs from his collar, half sitting, and every seam in the floor comes through.
+  const seam = sin(now * 19 + own * 5) * sin(now * 7.3), swing = sin(now * 5.2 + own * 6);
+  b.to(C.hy, (0.36 + 0.02 * max(0, seam)) * size, pull); b.to(C.hz, 0.12 * size, pull);
+  b.to(C.hp, -0.62 + 0.04 * seam, pull); b.to(C.cp, 0.22 + 0.05 * seam, pull);
+  b.to(C.hr, 0.07 * swing, pull); b.to(C.cr, -0.1 * swing, pull); b.to(C.cw, 0.16 * swing, pull);
+  b.to(C.np, -0.02 + 0.1 * seam, pull); b.to(C.nw, 0.35 * sin(now * 3.4 + own * 4), pull); b.to(C.nr, 0.1 * swing, pull);
 }
 
 /** `t` from 0, lying, to 1, on their feet. */
