@@ -1,5 +1,5 @@
 // An evening with nothing but a gamepad, through the browser's own Gamepad API. Run against Vite, on a machine with a graphics card:
-// GAME_URL=http://127.0.0.1:5310 node tools/gamepad.mjs [folder for pictures] [home|friends|totem|match|casino|tables-1|tables-2]
+// GAME_URL=http://127.0.0.1:5310 node tools/gamepad.mjs [folder for pictures] [home|friends|together|totem|match|casino|tables-1|tables-2]
 // The parts need nothing of each other: run them side by side. Without a name one follows the other.
 // Every press on a button goes through navigator.getGamepads. The script itself only shortens waiting: it ends a match, and stands
 // you before a table. Two browsers meet through a relay in here. Each step is taken at 1280 x 720 and 390 x 844.
@@ -211,6 +211,15 @@ async function tables(half) {
   }
 }
 
+/** The friend types the code of the room. */
+async function meet(a, b, look = false) {
+    const code = await a.page.evaluate(() => window.game().lobby.code);
+    await b.choose('#star'); await b.choose('[data-choice="code"]'); await b.choose('#joincode'); await spell(b, code.toUpperCase());
+    await b.choose('#pad-keys .main'); if (look) await b.seen('code');
+    if (await b.page.locator('#join').isVisible()) await b.press(0);
+    await Promise.all([a, b].map((p) => p.until(() => window.game().lobby?.who.length === 2)));
+}
+
 const parts = {
   /** Name, person and settings. */
   async home() {
@@ -243,12 +252,7 @@ const parts = {
     await page.evaluate(() => { window.padTest.axes = [0, 0, 0, 0]; window.padTest.buttons = [0]; }); await wait(140);
     const now = await at(); await page.evaluate(() => { window.padTest.buttons = []; });
     assert(Math.hypot(now.x - stood.x, now.z - stood.z) > 0.8, 'Walks'); assert(Math.abs(now.yaw - stood.yaw) > 0.2, 'Turns'); assert(now.y > 0.05, 'Jumps');
-    // The friend types the code.
-    const code = await page.evaluate(() => window.game().lobby.code);
-    await b.choose('#star'); await b.choose('[data-choice="code"]'); await b.choose('#joincode'); await spell(b, code.toUpperCase());
-    await b.choose('#pad-keys .main'); await b.seen('code');
-    if (await b.page.locator('#join').isVisible()) await b.press(0);
-    await Promise.all([a, b].map((p) => p.until(() => window.game().lobby?.who.length === 2)));
+    await meet(a, b, true);
     await b.until(() => window.game().stage.plaza?.walking); await b.record('joined');
     // Hold the left button, point, let go.
     await page.evaluate(() => { document.activeElement.blur(); window.padTest.buttons = [2]; }); await until(() => !document.querySelector('#emotes').hidden);
@@ -257,6 +261,14 @@ const parts = {
     // Together through the gate, a round, the results and out again.
     await Promise.all([a.walkTo('hungry-totem'), b.walkTo('hungry-totem')]);
     await until(() => document.querySelector('#start')?.checkVisibility()); await a.open(); await record('camp-together');
+  },
+  /** A round of two, the results, back to the camp and out. */
+  async together() {
+    const [a, b] = await Promise.all([sit('host', { name: 'Ann', taught: '1' }), sit('guest', { name: 'Bea', taught: '1' })]);
+    const { page, press, choose, record, until } = a;
+    await Promise.all([a.boot().then(a.make), b.boot()]); await meet(a, b); await b.until(() => window.game().stage.plaza?.walking);
+    for (const p of [a, b]) { await p.choose('#star'); await p.choose('[data-choice="gate-hungry-totem"]'); }
+    await until(() => document.querySelector('#start')?.checkVisibility()); await a.open(); await b.open();
     await choose('#start');
     await Promise.all([a, b].map((p) => p.until(() => window.game().session && window.game().doing === 'match', null, 90000)));
     await Promise.all([a.open(), b.open()]); await b.record('match-guest');
@@ -267,7 +279,7 @@ const parts = {
     await b.press(1); assert(await b.page.evaluate(() => !!window.game().lobby && window.game().doing === 'results'), 'B keeps a guest in the room');
     await press(1); await Promise.all([a, b].map((p) => p.until(() => document.querySelector('#outside')?.checkVisibility() && window.game().doing === 'menu')));
     await b.record('camp-again');
-    await b.choose('#leave'); await b.until(() => !window.game().lobby); await b.record('left');
+    await b.choose('#outside'); await b.until(() => document.querySelector('#leave')?.checkVisibility()); await b.open(); await b.choose('#leave'); await b.until(() => !window.game().lobby); await b.record('left');
     // Button pictures only while the pad is used.
     assert(await page.evaluate(() => document.body.hasAttribute('data-pad')));
     await page.mouse.click(640, 5); assert(!await page.evaluate(() => document.body.hasAttribute('data-pad')), 'The mouse hides the signs');
