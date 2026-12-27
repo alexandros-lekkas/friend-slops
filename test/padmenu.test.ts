@@ -22,3 +22,33 @@ it('moves down settings one row at a time even when the switches sit far to the 
   }
   vi.unstubAllGlobals();
 });
+
+it('uses the stick at home, carries focus through Play, and lets the stick walk in the plaza', () => {
+  const page = {
+    body: { dataset: { plaza: 'home' } }, activeElement: null as unknown,
+    getElementById: (id: string) => id === 'menu' ? { querySelectorAll: () => [play, host] } : null,
+    querySelector: () => null,
+  };
+  const button = (offsetWidth: number) => ({
+    offsetWidth, matches: (selector: string) => selector === '.main',
+    focus() { page.activeElement = this; },
+  });
+  const host = button(0);
+  const play = { ...button(100), click() { this.offsetWidth = 0; host.offsetWidth = 100; } };
+  vi.stubGlobal('document', page);
+  const stick = { axes: [0, 1], buttons: [] } as unknown as Gamepad;
+  try {
+    padMenu(undefined, 0);
+    padMenu(stick, 10);
+    expect(page.activeElement).toBe(play);
+    padMenu({ axes: [0, 0], buttons: [{ pressed: true }] } as unknown as Gamepad, 20);
+    expect(page.activeElement).toBe(host);
+    page.body.dataset.plaza = 'on';
+    page.activeElement = null;
+    padMenu(stick, 30);
+    expect(page.activeElement).toBeNull();
+  } finally {
+    padMenu(undefined, 40);
+    vi.unstubAllGlobals();
+  }
+});

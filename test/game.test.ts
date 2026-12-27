@@ -143,12 +143,16 @@ describe('physics', () => {
 });
 
 describe('match', () => {
+  it('sets the killer wake time from the actual end of the opening', () => {
+    const game = new Game(people(3), 4);
+    playUntil(() => game.world.phase === 'play', () => run(game, TICK));
+    expect(game.world.time + game.world.killerWait).toBeCloseTo(25.5, 1);
+  });
+
   it('lets the killer wake slowly at the start, and holds it when it has to wait longer', () => {
     const far = (wait: number, seconds: number) => {
-      const game = new Game(people(3), 4);
+      const game = started(3, 4);
       const killer = game.killer!;
-      // The opening. Whoever starts half inside a bush is eased out of it.
-      playUntil(() => game.world.phase === 'play', () => run(game, TICK));
       game.world.killerWait = wait;
       const from = { x: killer.x, z: killer.z };
       let most = 0;
@@ -212,6 +216,7 @@ describe('match', () => {
     expect(a.hp).toBe(2);
     a.status = 'down';
     a.bleed = BLEED_TIME;
+    moveTo(b, a.x + 10, a.z);
     run(game, BLEED_TIME + 1);
     expect(a.status).toBe('ghost');
   });
@@ -335,7 +340,10 @@ describe('tricks', () => {
       playUntil(() => a.snared <= 0, () => run(game, TICK, (id) => (id === 1 ? { mx: 1, ...keys(game.world.time - from) } : {})));
       return game.world.time - from;
     };
+    expect(killer.trick).toBeCloseTo(6.5, 1);
     step();
+    expect(killer.trick).toBe(0);
+    expect(game.events.some((e) => e.type === 'ping' && e.why === 'reveal')).toBe(true);
     const at = { x: a.x, z: a.z };
     const waiting = out(() => ({}));
     expect(dist(a, at)).toBeLessThan(0.4);
