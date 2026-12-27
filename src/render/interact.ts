@@ -113,6 +113,14 @@ class Rim {
         #include <colorspace_fragment>
       }`,
   });
+  // The outline borrows the shape it surrounds. Between uses keep only
+  // the single vertex and skeleton used to prepare its shaders.
+  private blank = new THREE.BufferGeometry()
+    .setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3))
+    .setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0], 3))
+    .setAttribute('skinIndex', new THREE.Uint8BufferAttribute([0, 0, 0, 0], 4))
+    .setAttribute('skinWeight', new THREE.Uint8BufferAttribute([255, 0, 0, 0], 4, true));
+  private bone = new THREE.Skeleton([new THREE.Bone()]);
   private solid: THREE.Mesh[] = [];
   private skinned: THREE.SkinnedMesh[] = [];
   private was = '';
@@ -123,10 +131,9 @@ class Rim {
   /** Made before the match, so its shader is ready when the first thing is. */
   enter(scene: THREE.Scene): void {
     if (this.solid[0]?.parent === scene) return;
-    const blank = () => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)).setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0], 3));
-    for (let i = 0; i < 5; i++) this.solid.push(new THREE.Mesh(blank(), this.material));
-    const body = new THREE.SkinnedMesh(blank().setAttribute('skinIndex', new THREE.Uint8BufferAttribute([0, 0, 0, 0], 4)).setAttribute('skinWeight', new THREE.Uint8BufferAttribute([255, 0, 0, 0], 4, true)), this.material);
-    body.bind(new THREE.Skeleton([new THREE.Bone()]));
+    for (let i = 0; i < 5; i++) this.solid.push(new THREE.Mesh(this.blank, this.material));
+    const body = new THREE.SkinnedMesh(this.blank, this.material);
+    body.bind(this.bone);
     this.skinned.push(body);
     for (const m of [...this.solid, ...this.skinned]) {
       m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false;
@@ -176,7 +183,14 @@ class Rim {
   }
 
   private hold(host: THREE.Object3D | undefined): void {
-    for (const { to } of this.copies) to.visible = false;
+    for (const { to } of this.copies) {
+      to.visible = false;
+      to.geometry = this.blank;
+      if (to instanceof THREE.SkinnedMesh) {
+        to.skeleton = this.bone;
+        to.boundingSphere = null;
+      }
+    }
     this.copies = [];
     this.host = host;
     let [plain, soft] = [0, 0];

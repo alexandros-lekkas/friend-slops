@@ -13,6 +13,7 @@ export class Rope {
   readonly root = new THREE.Group();
   private line: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private hook: THREE.Mesh;
+  private spare?: THREE.BufferGeometry;
   private age = 9;
   private far = new THREE.Vector3();
   private tip = new THREE.Vector3();
@@ -69,6 +70,7 @@ export class Rope {
       shape(new THREE.TorusGeometry(0.15, 0.036, 8, 18, 3.9), '#8b9298', IRON, { at: [0, -0.15, 0.06], turn: [0, Math.PI / 2, 0] }),
       shape(tube(0.055, 0.055, 0.1, 8), BARK, TRUNK, { at: [0, 0, -0.26], turn: [Math.PI / 2, 0, 0] }),
     ]), surface);
+    this.spare = this.hook.geometry;
     this.hook.castShadow = true;
     this.root.add(this.line, this.hook);
     this.root.visible = false;
@@ -77,6 +79,9 @@ export class Rope {
   /** The very hook he had in his hand, as big as it was there. */
   wear(weapon: THREE.Mesh): void {
     if (this.hook.geometry === weapon.geometry) return;
+    // Only the first hook belongs to the rope. Later ones are borrowed from the cast.
+    this.spare?.dispose();
+    this.spare = undefined;
     this.hook.geometry = weapon.geometry;
     this.hook.material = weapon.material;
     weapon.getWorldScale(this.hook.scale);

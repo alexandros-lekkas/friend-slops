@@ -15,6 +15,7 @@ import { FILL, LitScene, MOON, NIGHT, WARM, night } from './light';
 import { WAKES } from '../sim/musket';
 import { gunSparks } from './musket';
 import { preyLamps } from './hunter';
+import { NearLamps } from './near-lamps';
 import type { Glow } from './post';
 import { shadeUnder } from './shade';
 import { Effects } from './effects';
@@ -197,6 +198,7 @@ export class View extends Drawing {
   readonly eye = new Eye(this.camera);
   private busy = 0;
   private glare: Glow[] = [];
+  private nearLamps = new NearLamps();
   /** How often the boat has called. */
   private turn = 0;
   private dread = 0;
@@ -283,7 +285,10 @@ export class View extends Drawing {
   reeling(on: boolean): void {
     if (on === !!this.ended) return;
     if (on) [this.ended, this.finale] = [this.finale, new Finale()];
-    else [this.finale, this.ended] = [this.ended!, undefined];
+    else {
+      this.finale.dispose();
+      [this.finale, this.ended] = [this.ended!, undefined];
+    }
     // The ending seats people inside the boat. In the film they stand where they stood in the match.
     if (on) this.match.add(...this.people.map((p) => p.root));
     this.camera.clearViewOffset();
@@ -336,7 +341,7 @@ export class View extends Drawing {
     yield* this.creatures.raise(this.land.root, shapeOf);
     yield;
     this.bed = true;
-    this.passes?.build();
+    if (this.passes) yield* this.passes.buildSteps();
   }
 
   /** Builds the island a few milliseconds at a time, so the page never freezes. False when another island took its place meanwhile. */
@@ -411,6 +416,7 @@ export class View extends Drawing {
     });
     this.names = world.players.map((p) => nameTag(p.id === me ? '' : p.name, p.look));
     this.called = world.players.map((p) => p.name);
+    for (const cover of this.covers) cover.dispose();
     this.covers = world.players.map(() => new Covered(this.camera));
     this.match.add(...this.people.map((p) => p.root), ...this.lanterns, ...this.items, ...this.props, ...this.glows, ...this.names, ...this.covers.map((c) => c.plate));
     this.guises.begin();
@@ -1194,19 +1200,23 @@ export class View extends Drawing {
     if (!this.post) return;
     // Mist glows round lamps much further off than they light the ground.
     const cam = this.camera.position;
-    const away = (s: Spark) => Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z);
     // First what shows people the way: the boat, and signs over parts nearby.
     // For the killer: the people.
     const hunts = world.players[me]?.role === 'killer';
     // The boat needs a place of its own among the glows. There is room for ten.
     const goes = world.sailing > 0 && world.phase === 'play' && !finale.on;
     const room = goes ? 8 : 9;
-    const signs = [...this.clues.glows(cam, time).slice(0, hunts ? 1 : room), ...(this.vaults?.glows ?? []), ...(this.table?.glows ?? []), ...preyLamps(world, me, (i) => this.people[i]?.handAt, cam, time)];
-    const far2 = [...LAMPS.map((l) => ({ ...l, power: 1.4 * (l.power ?? 10) })), ...sparks.filter((s) => s.power < 8 && !s.color && !hunts)].map((s) => ({ ...s, d: away(s) })).filter((s) => s.d < 75).sort((a, b) => a.d - b.d);
+    const signs: Glow[] = [...this.clues.glows(cam, time).slice(0, hunts ? 1 : room), ...(this.vaults?.glows ?? []), ...(this.table?.glows ?? []), ...preyLamps(world, me, (i) => this.people[i]?.handAt, cam, time)];
+    this.nearLamps.pick(cam, LAMPS, sparks, hunts);
+    const lamps = this.nearLamps.list;
     // Always the same number, or a sign that comes or goes would switch a lamp. Whatever is next to be left out has faded by then.
     const most = Math.max(0, Math.min(6, room - signs.length));
-    const edge = Math.min(75, far2[most]?.d ?? 75);
-    this.glare = [...signs, ...far2.slice(0, most).map((s) => ({ x: s.x, y: s.y, z: s.z, color: WARM, tight: 0.6, power: s.power * 0.0008 * Math.min(1, (75 - s.d) / 20) * Math.min(1, (edge - s.d) / Math.min(8, edge * 0.25)) * Math.min(1, 0.15 + s.d / 5) }))];
+    const edge = lamps[most].d;
+    this.glare = signs;
+    for (let i = 0; i < most && lamps[i].d < 75; i++) {
+      const s = lamps[i];
+      this.glare.push({ x: s.x, y: s.y, z: s.z, color: WARM, tight: 0.6, power: s.power * 0.0008 * Math.min(1, (75 - s.d) / 20) * Math.min(1, (edge - s.d) / Math.min(8, edge * 0.25)) * Math.min(1, 0.15 + s.d / 5) });
+    }
     // The engine runs: seen in the mist from far off. Faster as time runs out, never twice a second, and faint when you stand beside it.
     if (goes) {
       const hurry = 1 - Math.min(1, world.sailing / 25);
