@@ -92,14 +92,15 @@ export function carpet(half: THREE.Vector2): THREE.MeshStandardMaterial {
       .replace('#include <map_fragment>', `#include <map_fragment>
       {
         const vec3 plum = vec3(.0415, .0084, .0245), ink = vec3(.0085, .0275, .0335), wine = vec3(.066, .0075, .021), brass = vec3(.3, .165, .052);
-        vec2 mid = spot - vec2(0., 4.15);
+        vec2 mid = spot - vec2(0., 5.88);
         float disc = length(mid);
-        // Runners: a loop round the five tables, one from the doors, one on to the shark's desk.
-        float way = abs(slab(spot - vec2(0., 1.45), vec2(11.3, 7.4), 2.6)) - .74;
-        way = min(way, slab(spot - vec2(0., 11.), vec2(.95, 2.4), 0.));
-        way = min(way, slab(spot - vec2(0., 7.2), vec2(.74, 1.6), 0.));
-        way = min(way, slab(spot - vec2(0., -7.6), vec2(1.7, 1.7), 0.));
+        // Runners: a loop round the pit, branching from the doors and leading up to the salon.
+        float way = abs(slab(spot - vec2(0., -.4), vec2(9.27, 6.35), 2.1)) - .81;
+        way = min(way, slab(spot - vec2(0., 10.), vec2(1.6, 5.), 0.));
+        way = min(way, slab(spot - vec2(0., 4.25), vec2(1.6, 3.5), 0.));
+        way = min(way, slab(spot - vec2(0., -9.1), vec2(1.7, 2.7), 0.));
         way = min(way, disc - 2.3);
+        way = min(way, slab(spot - vec2(-7.3, 5.97), vec2(5.1, .8), .75));
         float rim = abs(slab(spot, extent, 0.) + .98) - .3;
         float path = min(way, rim);
         float grey = dot(diffuseColor.rgb, vec3(.3333)) * 2.02;

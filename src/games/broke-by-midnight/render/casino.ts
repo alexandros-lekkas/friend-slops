@@ -1,20 +1,21 @@
 /** The building and everything in it that never moves. */
 import * as THREE from 'three';
 import { detail, FINISHES, GRAIN, type Kit } from '../party/kit';
-import { PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS, TRACK } from '../sim/room';
+import { ground, LIARS, SALON, PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS, TRACK } from '../sim/room';
 import type { Tables } from './tables';
 import { stool } from './chairs';
 import { PENDANT } from './lamps';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BRASS, curtain, DEEP, doors, framed, palm, panel, plant, velvet, sconce, sofa, WALNUT } from './fittings';
+import { floorPlan, rooms } from './rooms';
 import * as art from './art';
 
 const TALL = 5.6;
-export const WATCH_AT = new THREE.Vector3(0, 3.78, 2.55);
+export const WATCH_AT = new THREE.Vector3(0, 3.94, SALON.front + 0.48);
 
 /** A green enamel dome. The lower lip and the opal glass are visible from every stool. */
-function pokerLamp(k: Kit): void {
-  const { x, y, z } = PENDANT;
+function pokerLamp(k: Kit, { x, z }: { x: number; z: number }): void {
+  const y = PENDANT.y;
   k.from(x, y, z);
   k.turned('metal', BRASS, [[0.08, 0.33], [0.1, 0.39], [0.055, 0.43], [0.078, 0.46], [0.034, 0.51], [0.02, 0.54],
     [0.02, TALL - y - 0.14], [0.15, TALL - y - 0.04], [0.16, TALL - y]], {}, 16);
@@ -34,7 +35,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   const flat = (map: THREE.Texture, w: number, d: number, x: number, y: number, z: number, round = false) => {
     const mesh = new THREE.Mesh(round ? new THREE.CircleGeometry(w / 2, 48) : new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map, roughness: 0.92 }));
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, y, z);
+    mesh.position.set(x, y + ground(x, z), z);
     mesh.receiveShadow = true;
     root.add(mesh);
     return mesh;
@@ -57,7 +58,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   const low = detail.low;
   detail.low = true;
   // Floor and walls.
-  const carpet = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), art.carpet(new THREE.Vector2(HALF_X, HALF_Z)));
+  const carpet = new THREE.Mesh(floorPlan(), art.carpet(new THREE.Vector2(HALF_X, HALF_Z)));
   carpet.rotation.x = -Math.PI / 2;
   carpet.receiveShadow = true;
   // The colour it throws back into the room.
@@ -153,11 +154,15 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
 
   const stools = (p: number) => { for (const s of PLACES[p].seats) stool(k, s); };
 
-  for (const scene of scenes) {
-    k.from();
+  for (const [kind, scene] of tables.byKind) {
+    const { x, z } = PLACES.find(p => p.kind === kind)!;
+    k.on(new THREE.Matrix4().makeTranslation(0, ground(x, z), 0));
     scene.still?.({ k, root, stools, sign, flat, calm });
   }
-  pokerLamp(k);
+  k.on();
+  rooms(k);
+  pokerLamp(k, PENDANT);
+  pokerLamp(k, LIARS);
 
   // A pair of scrolls holds the watch by its winding loop.
   k.from(WATCH_AT.x, WATCH_AT.y, WATCH_AT.z);
@@ -175,11 +180,11 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
     plant(k.from(x, 0, z), i * 1.3);
     palm(k, i * 1.3, i < 4 ? 2.35 : x < 0 ? 2.02 : 1.56);
   });
-  velvet(k.from(-8.6, 0, -12.43), 7.5, 4.46, 1.38);
-  velvet(k.from(7.2, 0, -12.43), 5.3, 4.46, 1.33);
+  velvet(k.from(0, 0, SALON.front), 13.95, 4.6, 2.04);
+  velvet(k.from(-12.98, 0, -14.52), 5.1, 4.4, 1.04);
   velvet(k.from(0, 0, HALF_Z - 0.44, Math.PI), 7.6, 4.33, 1.72);
   // The far seats at poker look across the track. Frame the sign behind them in velvet.
-  velvet(k.from(HALF_X - 0.32, 0, 0, -Math.PI / 2), 5.04, 4.35, 1.08);
+  velvet(k.from(-HALF_X + 0.32, 0, TRACK.z, Math.PI / 2), 5.04, 4.35, 1.08);
   doors(calm.from(0, 0, HALF_Z, Math.PI));
   // On the long walls: pictures between the lamps, and a drape in the corner by Mines.
   const hung: THREE.BufferGeometry[] = [];

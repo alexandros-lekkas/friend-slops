@@ -8,7 +8,7 @@ import { detail, paint } from '../party/kit';
 import type { Session } from '../party/session';
 import type { Body } from '../party/types';
 import { DAY, standings, type Act, type Event, type World } from '../sim/world';
-import { PLACES } from '../sim/room';
+import { ground, PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
 import { clearAisle } from './aisle';
@@ -16,6 +16,7 @@ import { frameTable } from './framing';
 import * as art from './art';
 import { watch } from '../../../render/watch';
 import { haze } from './haze';
+import { Gates } from './rooms';
 import { buildCasino, WATCH_AT } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
@@ -55,6 +56,7 @@ export class View {
   private tonight = new Tonight();
   private stage?: Stage;
   private clock = watch();
+  private gates = new Gates();
   private mist: ReturnType<typeof haze>;
   private crown = new Crown();
   private regulars: Regulars;
@@ -83,7 +85,7 @@ export class View {
     this.scene.background = new THREE.Color(0x0a0508);
     this.mist = haze(weak);
     this.clock.root.position.copy(WATCH_AT);
-    this.scene.add(this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
+    this.scene.add(this.gates.root, this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak, this.wardrobe)).root);
 
     for (const [kind, scene] of this.tables.byKind) {
@@ -93,7 +95,7 @@ export class View {
       const x = kind === 'blackjack' ? centre + 0.78 : centre;
       const place = PLACES.findIndex((p) => p.kind === kind);
       const human = new Human(style, weak, this.wardrobe);
-      human.root.position.set(x, y, z);
+      human.root.position.set(x, y + ground(x, z), z);
       human.root.rotation.y = yaw;
       this.scene.add(human.root);
       this.staff.push({ human, yaw, x, y, z, place });
@@ -212,19 +214,20 @@ export class View {
         one.human.mood = mood(w, i);
         one.human.loud = talking.has(i) ? talking.get?.(i) ?? babble(w.clock + i) : 0;
         one.human.gazes = gaze(w, session.poses, i, talking, one.human.gaze);
-        one.human.root.position.set(pose.x, pose.y, pose.z);
+        const y = pose.y + ground(pose.x, pose.z);
+        one.human.root.position.set(pose.x, y, pose.z);
         one.human.live(dt, stance(w, i, pose, talking.has(i), one.human.gazes ? one.human.gaze : undefined));
         const inShot = seated && mySeat === p.at && this.tables.byKind.get(PLACES[p.at].kind)?.hide?.(pose, this.camera.position);
         // Nobody is seen from inside.
-        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < (mine ? 0.6 : 1.05) && Math.abs(this.camera.position.y - pose.y - 1.2) < 1;
+        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < (mine ? 0.6 : 1.05) && Math.abs(this.camera.position.y - y - 1.2) < 1;
         one.human.root.visible = (!mine || this.following) && !inShot && !inside;
-        one.tag.position.set(pose.x, pose.y + (seated ? 1.95 : 2.12), pose.z);
+        one.tag.position.set(pose.x, y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
         one.tag.visible = !mine && !inShot && away > 1.2 && !(p.at === mySeat && PLACES[mySeat]?.kind === 'poker' && w.tables[mySeat].poker?.hands.length);
         // No larger on the screen than from five metres.
         one.tag.scale.set(1.28, 0.24, 1).multiplyScalar(Math.min(1, away / 5));
         one.wave.visible = !mine && talking.has(i);
-        one.wave.position.set(pose.x, pose.y + 2.35, pose.z);
+        one.wave.position.set(pose.x, y + 2.35, pose.z);
         one.wave.lookAt(this.camera.position);
         one.wave.scale.setScalar(1 + Math.sin(performance.now() / 80) * 0.18);
       });
@@ -244,6 +247,7 @@ export class View {
     const time = w?.clock ?? this.mist.time.value;
     // One minute on the wall for each minute on the HUD. In the lobby it is always five to.
     const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
+    this.gates.frame(dt, cast ? undefined : w);
     this.clock.tick(left * 60, time);
     this.staffFrame(dt, w, session?.poses);
     this.crown.wear(w && !cast ? this.richest(w) : undefined);
@@ -251,6 +255,10 @@ export class View {
     this.regulars.frame(dt, cast ? undefined : w, this.camera.position, (at, pose) =>
       Math.hypot(pose.x - this.camera.position.x, pose.z - this.camera.position.z) < 1.05 ||
       (seat >= 0 && at === seat && !!this.tables.byKind.get(PLACES[seat].kind)?.hide?.(pose as Body, this.camera.position)));
+    for (const guest of this.regulars.root.children) {
+      const p = guest.position;
+      p.y = ground(p.x, p.z);
+    }
     this.bits(dt);
     this.camera.updateProjectionMatrix();
     const at = !cast && w && session ? w.players[session.me]?.at : undefined;
@@ -283,7 +291,7 @@ export class View {
     const { x, z } = root.position, blend = 1 - Math.exp(-10 * dt);
     root.position.x += (to.x - x) * blend;
     root.position.z += (to.z - z) * blend;
-    root.position.y += ((w?.shark ? 0 : s.y) - root.position.y) * blend;
+    root.position.y += ((w?.shark ? ground(x, z) : s.y) - root.position.y) * blend;
     if (!w?.shark) return false;
     const pace = Math.max(dt, 1e-3);
     // Next to somebody who owes him he holds out his hand.
@@ -324,7 +332,7 @@ export class View {
     this.seatedness += ((place ? 1 : 0) - this.seatedness) * (1 - Math.exp(-9 * dt));
     const speed = place ? 0 : Math.hypot(pose.vx, pose.vz);
     if (!place && !down && !settings.first) {
-      this.follow.update(cam, { x: pose.x, y: pose.y, z: pose.z, speed }, { yaw, pitch }, dt, clearAisle, !this.following);
+      this.follow.update(cam, { x: pose.x, y: pose.y + ground(pose.x, pose.z), z: pose.z, speed }, { yaw, pitch }, dt, clearAisle, !this.following);
       this.following = true;
       this.offset.set(0, 0);
       this.lean = this.shake = 0;
@@ -339,6 +347,7 @@ export class View {
     const framing = place && !down ? frameTable(place, want, this.tables.byKind.get(place.kind)!.camera, this.mouse, this.glance) : undefined;
     this.glance.x *= Math.exp(-3.2 * dt);
     this.glance.y *= Math.exp(-3.2 * dt);
+    want.y += ground(pose.x, pose.z);
     // Following on foot is exact. Sitting down and falling glide.
     const glide = place || down || this.seatedness > 0.05 ? 1 - Math.exp(-13 * dt) : 1;
     cam.position.lerp(want, cam.position.distanceTo(want) > 4 ? 1 : glide);

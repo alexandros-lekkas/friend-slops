@@ -39,7 +39,7 @@ export class Kit {
   private parts = new Map<Finish, THREE.BufferGeometry[]>();
   private base = new THREE.Matrix4();
 
-  private mount?: THREE.Matrix4();
+  private mount?: THREE.Matrix4;
 
   /** Place a whole fixture, including its local origins, in the room. */
   on(mount?: THREE.Matrix4): this {

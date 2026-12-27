@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Kit, detail } from '../party/kit';
 import type { Body } from '../party/types';
 import type { Bet, Event, World } from '../sim/world';
-import { PLACES, SEAT_ANGLES, type Kind } from '../sim/room';
+import { ground, PLACES, SEAT_ANGLES, type Kind } from '../sim/room';
 import * as scenes from '../games/scenes';
 import type { View } from './view';
 import type { CameraSetup } from './framing';
@@ -63,7 +63,20 @@ export class Tables {
       // The runners in the horse race, the fish and the small machines are miniature even from a seat.
       const low = detail.low;
       if (['horses', 'shark', 'slots', 'mines', 'wheel'].includes(kind)) detail.low = true;
+      const { x, z } = PLACES[ids[0]], height = ground(x, z), first = this.root.children.length;
+      const mount = height ? new THREE.Matrix4().makeTranslation(0, height, 0) : undefined;
+      this.side.on(mount);
       const scene = scenes[kind](this, ids);
+      this.side.on();
+      if (mount) {
+        const parts = this.root.children.slice(first);
+        if (parts.length) {
+          const table = new THREE.Group();
+          table.position.y = height;
+          table.add(...parts);
+          this.root.add(table);
+        }
+      }
       detail.low = low;
       this.list.push(scene);
       this.byKind.set(kind, scene);
@@ -97,7 +110,7 @@ export class Tables {
       for (let i = 0; i < p.count; i++) { c.toArray(colors, i * 3); uv[i * 2] = p.getX(i) / GRAIN_SIZE.felt; uv[i * 2 + 1] = p.getZ(i) / GRAIN_SIZE.felt; }
       g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      this.woven.push(g);
+      this.woven.push(g.translate(0, ground(x, z), 0));
     };
     const ring = (hex: number, from: number, to: number, y: number) => lay(hex, sweep(grown(at, -from), [[0, y], [from - to, y]]));
     lay(gilt, sweep(at, [[0, 0.002], [-0.02, 0.014], [-0.1, 0.014]]));
@@ -141,7 +154,7 @@ export class Tables {
     if (this.chipN >= CHIPS) return;
     if (lean) this.m.makeRotationAxis(this.axis.set(-az, 0, ax).normalize(), lean);
     else this.m.makeRotationY(Math.sin(y * 900) * 0.13);
-    this.chips.setMatrixAt(this.chipN, this.m.setPosition(x, y, z));
+    this.chips.setMatrixAt(this.chipN, this.m.setPosition(x, y + ground(x, z), z));
     this.chips.setColorAt(this.chipN++, this.c.setHex(color));
   }
   stack(x: number, y: number, z: number, amt: number): void {
@@ -151,14 +164,14 @@ export class Tables {
   }
   /** A glowing ring on the cloth: look here. */
   mark(x: number, y: number, z: number): void {
-    if (this.markN < MARKS) this.marks.setMatrixAt(this.markN++, this.m.makeTranslation(x, y, z));
+    if (this.markN < MARKS) this.marks.setMatrixAt(this.markN++, this.m.makeTranslation(x, y + ground(x, z), z));
   }
   private e = new THREE.Euler(0, 0, 0, 'YXZ');
   /** `up` lifts its far edge, and half a turn puts it on its face. `bend` is how far both short ends curl up, in metres. */
   card(c: number, x: number, y: number, z: number, turn: number, up = 0, bend = 0, scale = 1): void {
     if (this.deckN >= CARDS) return;
     this.cell.setXYZ(this.deckN, c % 13, 4 - Math.floor(c / 13), bend);
-    this.m.makeRotationFromEuler(this.e.set(up, turn, 0)).setPosition(x, y, z);
+    this.m.makeRotationFromEuler(this.e.set(up, turn, 0)).setPosition(x, y + ground(x, z), z);
     if (scale !== 1) this.m.scale(this.axis.setScalar(scale));
     this.deck.setMatrixAt(this.deckN++, this.m);
   }
