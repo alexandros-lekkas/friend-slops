@@ -37,6 +37,8 @@ export interface Session<W extends PartyWorld, A, E> {
   readonly finished: boolean;
   me: number;
   world: W;
+  /** Time of the last authoritative snapshot on a guest. */
+  readonly snapshotClock?: number;
   /** Where everybody is drawn, after frame(). */
   poses: Body[];
   tick(input: Input): void;
@@ -187,6 +189,7 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
   private offset = 0;
   private sat = -1;
   private heard = 0;
+  get snapshotClock(): number { return this.heard; }
   finished = false;
 
   constructor(private rules: Rules<W, A, E>, public me: number, first: Snap, private send: (m: { t: 'keys'; keys: Keys[] } | { t: 'act'; a: A }) => void) {

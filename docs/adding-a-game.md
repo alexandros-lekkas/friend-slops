@@ -196,6 +196,46 @@ For bots of your own, call `join(name, look)` in `start` of the [Rules](../src/g
 
 A player's `id` is their seat and stays theirs. Skip those with `here` false: they left, and get their seat back when they return. Players and events are public, so secrets belong in the state. Whoever comes during a round plays the next one.
 
+## Carry, throw, catch and shove
+
+Give your walking state a `things` array and a `moves` record with the helpers from
+`src/games/party/things.ts`. Keep item indices stable for the round.
+
+```ts
+const rules = walking<Things, ThingAction>({
+  create: () => things(thing(0, -0.8), thing(2, -1, 2, 0.38)),
+  valid: validThing, act: actThing, step: stepThings,
+  over: w => held(w.state, 1) === w.state.things[0],
+});
+```
+
+The first object takes one person. The second needs two and has a 0.38 m radius.
+Grab beside a friend to lift it together. Putting it down, walking too far apart or
+leaving releases both grips. With empty hands, grab within reach or press just before
+a throw arrives to catch it. Shove picks the closest loose object or friend in front.
+Motion assumes level ground at y = 0. A game with walls can constrain loose objects
+in its own `step` after `stepThings(w)`.
+
+In `game({ … })`, spread the options returned by `thingView` from
+`src/games/party/thing-view.ts`. Supply a Three.js model centred on its origin for
+each index. Pass `true` as the second argument for a first-person camera with
+the player's own hands during actions.
+
+```ts
+...thingView((t, i) => i === 0 ? makeBall(t.radius) : makeCrate(t.radius)),
+buttons: [
+  { label: 'Grab / drop', key: 'KeyE', action: { k: 'grab' } },
+  { label: 'Throw', key: 'KeyF', action: { k: 'throw' } },
+  { label: 'Shove', key: 'KeyQ', action: { k: 'shove' } },
+],
+```
+
+The host chooses every target. The guest draws its own action immediately, follows
+the drawn carriers and reconciles loose objects with snapshots. The normal walking
+checkpoint includes both grips, velocities and pending catches. See the pass-the-ball
+round in `test/things/rules.ts` and the delayed host-and-guest session test in
+`test/things.test.ts`.
+
 ## When the host leaves
 
 Another friend's browser goes on with the round: same clock, same seats, same state. With `walking` that is there already, as everything is in the world. If you write your own Rules and they know more than the world, fill in two functions:
