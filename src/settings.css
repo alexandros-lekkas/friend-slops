@@ -131,3 +131,5 @@ body:has(#settings:not([hidden])) :is(#pause, #menu > :not(#scene)) { visibility
   #options-Display .picks:has(label:nth-child(4)) span { min-width: 50px; justify-content: center; }
 }
 @media (max-height: 520px) { #gear { right: calc(var(--r) + 64px); } }
+/* The plaza has no other switch for the sound. */
+body:not([data-plaza]) #settings .all { display: none; }

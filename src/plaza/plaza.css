@@ -8,58 +8,64 @@
 /* Show the starting spot until the left thumb puts the stick wherever it likes. */
 body.fingers[data-plaza=on]:not(.typing):not(:has(#lobby.seeks, #settings:not([hidden]), #emotes:not([hidden]), #manual:not([hidden]), #tidings:not([hidden]))) #knob:not(.on) {
   display: block; opacity: .65; left: calc(var(--l) + 82px); bottom: calc(var(--b) + 80px); translate: -50% 0;
-  @media (max-aspect-ratio: 11/10), (max-width: 620px) { bottom: calc(var(--b) + 182px); }
+  @media (max-aspect-ratio: 11/10), (max-width: 620px) { bottom: calc(var(--b) + 110px); }
 }
 #knob i { translate: var(--x, 0) var(--y, 0); position: absolute; left: 34px; top: 34px; width: 50px; height: 50px; border-radius: 50%; background: #fffc; }
 #hop { display: none; }
 body.fingers[data-plaza=on]:where(:not(:has(#lobby.seeks, :is(#settings, #guide, #manual, #tidings, #emotes, #house):not([hidden])))) #hop {
-  display: grid; place-items: center; position: fixed; right: var(--r); bottom: calc(var(--b) + 60px); width: 68px; height: 68px; touch-action: none;
-  background: var(--gloss); border-radius: 50%; box-shadow: var(--lift);
-  &:active { box-shadow: inset 0 3px 8px #18394b45, 0 0 0 3px var(--rim); }
+  --skin: var(--round-yellow); --h: 70px;
+  display: grid; place-items: center; position: fixed; right: var(--r); bottom: calc(var(--b) + 10px); width: var(--h); height: var(--h); touch-action: none;
+  &:active { scale: .95; filter: brightness(.9); }
 }
-@media (max-aspect-ratio: 11/10), (max-width: 620px) {
-  body.fingers[data-plaza=on] #hop { bottom: calc(var(--b) + 124px); }
+@media (max-aspect-ratio: 11/10), (max-width: 540px) {
+  body.fingers[data-plaza=on] #hop { bottom: calc(var(--b) + 84px); }
 }
-#hop i { width: 44px; height: 44px; }
+#hop i { width: 36px; height: 36px; background: var(--ink) !important; mask: url(./felt/jump.svg) center / contain no-repeat; > * { display: none; } }
 #members > .off { visibility: hidden; }
 body:not([data-inside]) #lobby :is(#roles, #outside), body[data-inside] #lobby #leave, body:is([data-plaza], [data-inside]:not([data-inside=''])) #learn, #menu:not(:has(#lobby:not([hidden], .seeks))) #learn { display: none; }
 
 body[data-plaza] {
+  /* You: a name sewn on, with the ten people to its left and right. */
+  --patch-w: 236px;
   #menu #self {
-    left: 50%; top: auto; bottom: var(--b); translate: none !important;
-    transform: translateX(-50%); gap: 9px; margin: 0; z-index: 2;
+    left: 50%; top: auto; bottom: calc(var(--b) - 4px); translate: none !important; width: var(--patch-w);
+    transform: translateX(-50%); gap: 0; margin: 0; z-index: 2; justify-content: space-between;
+    --h: 54px; height: var(--h); border: 0 solid transparent; border-radius: 999px; background: linear-gradient(#fcf3df, #fcf3df) center / calc(100% - var(--h)) calc(100% - 10px) no-repeat;
+    border-image: var(--patch) 0 80 fill / 0 calc(var(--h) * .77) / calc(var(--h) * .27);
   }
-  #menu #self .btn { width: 46px; height: 46px; --icon: 22px; }
-  #self label::before { display: none; }
-  #menu #self label::after { top: 50%; right: 10px; translate: 0 -50%; width: 18px; height: 22px; filter: grayscale(1); }
+  #menu #self .btn.btn { --h: 46px; width: var(--h); margin: 0 4px; flex: none; --icon: 21px; color: var(--red); }
+  #self label { flex: 1; min-width: 0; }
+  #self label::before, #menu #self label::after { display: none; }
   #menu #self #name {
-    height: 46px; padding: 0 34px 0 22px; min-width: 116px; max-width: var(--name-width, min(230px, 100vw - 150px));
-    border: 0; border-radius: 30px; background: var(--gloss); box-shadow: var(--lift); transform: none;
-    color: var(--ui-ink); font: 900 max(16px, 19px * var(--fit, 1))/1 var(--ui-hand); filter: none;
+    width: 100%; min-width: 0; max-width: none; height: 46px; padding: 0; text-align: center;
+    border: 0; background: none; box-shadow: none; transform: none; border-radius: 12px;
+    color: var(--ui-ink); font: 900 max(16px, 22px * var(--fit, 1))/1 var(--ui-hand); filter: none;
   }
   #self .my-face, #self .been { display: none !important; }
-  #menu #self:is(.opens, .asks) #name { box-shadow: var(--lift), 0 0 0 4px var(--rim); }
-  #menu #self #name::selection { color: white; background: #1767a6; }
+  #menu #self:is(.opens, .asks) #name { box-shadow: 0 3px 0 var(--red); border-radius: 0; }
+  #menu #self #name::placeholder { color: #6b5f48; opacity: 1; }
+  #menu #self #name::selection { color: white; background: var(--focus); }
   &.typing #slop { visibility: hidden; }
   &.typing #menu #self:has(#name:focus) { position: fixed; transform: translate(-50%, -50%); bottom: auto; }
-  &.typing #menu #join { top: var(--from, 0px); bottom: auto; height: var(--seen, 50vh); gap: 6px; }
-  &.typing #menu #join #tiles { --size: clamp(32px, var(--seen) * .28, 54px); }
-  &.typing #menu #join .btn.main { --h: 46px; }
+  &.typing #menu #join { top: calc(var(--from, 0px) + 6px); bottom: auto; height: calc(var(--seen, 50vh) - 12px); gap: 6px; padding-block: 8px; }
+  &.typing #menu #join #tiles { --flag: clamp(30px, var(--seen) * .2, 54px); }
+  &.typing #menu #join .btn.btn.main { --h: 46px; }
   /* The keyboard can leave just 120px of a landscape screen. */
   @media (orientation: landscape) {
-    &.typing #menu #join .title { min-height: 36px; font-size: 18px; }
+    &.typing #menu #join { width: min(560px, 100vw - 44px); }
+    &.typing #menu #join .title { font-size: 18px; }
+    &.typing #menu #join:not(:has(#tiles.wrong)) .title { display: none; }
     &.typing #menu #join .post {
-      width: min(460px, 100%); display: grid; grid-template-columns: 2fr 1fr; gap: 18px;
+      width: min(500px, 100%); display: grid; grid-template-columns: 1.6fr 1fr; align-items: center; gap: 8px 22px;
     }
-    &.typing #menu #join #tiles { margin: 0; --size: 32px; }
+    &.typing #menu #join #tiles { margin: 0 auto; grid-row: span 2; }
     &.typing #menu #join .btn.main { font-size: 20px; }
   }
   #menu :is(#wait, #note):not(:empty) {
-    background: var(--frost); border: none; box-shadow: var(--lift); color: var(--ui-ink); border-radius: 20px;
-    padding: 12px 18px; width: fit-content; max-width: 100%; font: 800 17px/1.3 var(--ui-hand); text-align: center;
+    border: 0 solid transparent; border-image: var(--scrap); background: none; box-shadow: none; color: var(--ui-ink);
+    padding: 12px 20px; width: fit-content; max-width: 100%; font: 800 17px/1.3 var(--ui-hand); text-align: center;
     text-shadow: none; text-wrap: balance; overflow-wrap: anywhere;
   }
-  #menu :is(#note, #lobby:not(.seeks) #wait):not(:empty) { box-shadow: var(--lift), 0 0 0 3px var(--rim); }
   #menu #note:not(:empty) { width: 100%; box-sizing: border-box; }
 }
 body[data-plaza=home] #menu #self { left: 69%; }
@@ -74,76 +80,115 @@ body[data-plaza=on] {
   #lobby .post { position: static; display: block; width: auto; }
   #lobby :is(.begin, #tonight, #bots, #whom, #told) { display: none; }
   #lobby .post > * { position: absolute; margin: 0; }
-  #lobby #room { left: var(--l); top: var(--t); align-items: center; flex-direction: row; gap: 16px; }
-  #room .room-key > span { display: none; }
-  /* Its frame starts where the buttons do. */
-  #lobby #room #code { --size: clamp(28px, 5vmin, 40px); border-radius: 14px; padding: 4px 12px; margin-left: 8px; }
-  #lobby #room #invite { background: var(--gloss); --h: 46px; width: auto; padding: 0 16px; font-size: 17px; gap: 6px; --icon: 22px; }
-  #lobby .row { left: var(--l); bottom: var(--b); gap: 10px; flex-direction: row; }
-  #lobby .row .btn.round { width: 48px; height: 48px; --icon: 25px; }
-  #lobby .row #leave { background: var(--gloss); --h: 48px; font-size: 17px; }
-  #lobby .row #listed {
-    position: fixed; right: var(--r); left: auto; bottom: var(--b); margin: 0; translate: none;
-    border: 0; border-radius: 99px; background: var(--gloss); box-shadow: var(--lift); min-height: 46px;
-    color: var(--ui-ink); font: 800 16px var(--ui-hand); gap: 7px; padding: 0 14px;
+  /* The room: its code is the bunting, and what one does with it is pegged to the same rope.
+     The numbers are how far the rope hangs down at each of them, in parts of its length. */
+  --flag: 42px; --invite: 134px;
+  --code: calc(var(--flag) * 5.4);
+  --door: calc(var(--l) + var(--code) + var(--invite) + 34px);
+  --long: calc(var(--door) + var(--tool) + 34px);
+  --hang: -8px;
+  #lobby #room { left: var(--l); top: 0; display: block; width: calc(var(--code) + 20px + var(--invite)); height: calc(var(--hang) + var(--long) * .08 + var(--flag) * 1.4); }
+  #room::before {
+    content: ''; position: absolute; left: calc(var(--l) * -1); top: var(--hang); width: var(--long); aspect-ratio: 880/132;
+    background: var(--rope) center / contain no-repeat; pointer-events: none;
   }
-  #listed i { background: #7b8d9f; box-shadow: inset 0 2px 3px #18394b54; }
+  #room .room-key > span { display: none; }
+  #lobby #room #code { position: absolute; left: 0; top: calc(var(--hang) - 3px); }
+  #code i { top: calc(var(--long) * var(--down)); }
+  #code i:nth-of-type(1) { --down: .052; rotate: 3deg; }
+  #code i:nth-of-type(2) { --down: .063; rotate: 2deg; }
+  #code i:nth-of-type(3) { --down: .072; }
+  #code i:nth-of-type(4) { --down: .078; rotate: 1deg; }
+  #code i:nth-of-type(5) { --down: .0815; rotate: -1deg; }
+  #lobby #room #invite {
+    --skin: var(--short-yellow); --h: 48px; position: absolute; left: calc(var(--code) + 20px); top: calc(var(--hang) + var(--long) * .0805 + 10px);
+    width: var(--invite); padding: 0 6px; font-size: 20px; gap: 8px; --icon: 24px; transform-origin: 50% -10px;
+  }
+  /* Pegs. */
+  #room #invite::before, #room #invite::after, #lobby .row #leave::before {
+    content: ''; position: absolute; top: -21px; left: 18px; width: 26px; height: 41px; background: var(--peg) center / contain no-repeat; pointer-events: none; rotate: -3deg;
+  }
+  #room #invite::after { left: auto; right: 12px; rotate: 3deg; }
+  #lobby .row { display: contents; }
+  #lobby:not(.seeks) .row #leave {
+    --skin: var(--round-red); --end: 0; --cap: 0; --out: .241; --h: 48px; position: absolute; left: var(--door); top: calc(var(--hang) + var(--long) * .068 + 11px);
+    width: var(--h); padding: 0; font-size: 0; color: var(--chalk); transform-origin: 50% -10px;
+    &::before { left: 12px; }
+    &::after { display: block; content: ''; width: 25px; height: 25px; background: currentColor; mask: url(./felt/door.svg) center / contain no-repeat; }
+  }
+  /* Who may come in: only once somebody is being invited. */
+  #lobby .row #listed {
+    --h: 48px; position: absolute; left: calc(var(--l) + var(--code) + 8px); right: auto; top: calc(var(--hang) + var(--long) * .08 + 72px); bottom: auto; margin: 0; translate: none;
+    border: 0 solid transparent; border-image: var(--short-cream) 0 78 fill / 0 calc(var(--h) * .78) / calc(var(--h) * .28); border-radius: 99px; background: none; box-shadow: none;
+    width: max-content; height: var(--h); min-height: 0; color: var(--ui-ink); font: 900 17px var(--ui-hand); gap: 9px; padding: 0 18px 0 14px;
+  }
+  #lobby:not(.invites) .row #listed:not(:focus-visible) { opacity: 0; pointer-events: none; }
+  #listed i { background: #b7a47c; box-shadow: inset 0 2px 3px #2c260f59; }
   #listed[aria-checked=true] i { background: var(--ui-moss); }
-  #listed i::after { background: white; box-shadow: 0 1px 3px #0005; }
-  #lobby .wave > span { filter: none; }
-  .wave b, #emotes::after { background: white; box-shadow: var(--lift); padding: 6px 12px; border-radius: 30px; font: 900 17px/1.2 var(--ui-hand); text-shadow: none; }
-  #menu #lobby .voice:is([data-mic=off], [data-mic=no]) { color: white; }
-  #menu #lobby .voice::before { inset: 5px; }
-  #menu #lobby .voice[data-mic=mic] { color: var(--ui-moss); }
+  #listed i::after { background: var(--chalk); box-shadow: 0 1px 3px #0006; }
+
+  /* You: one hand to wave, one mouth to talk, beside the name. */
+  #lobby .row .btn.btn.round { --h: var(--tool); position: absolute; bottom: calc(var(--b) + 21px - var(--h) / 2); --icon: calc(var(--h) * .54); }
+  #lobby .row .btn.btn.wave { --skin: var(--round-yellow); left: calc(50% - var(--patch-w) / 2 - 10px - var(--h)); }
+  #lobby .row .btn.btn.voice { --skin: var(--round-green); color: var(--chalk); left: calc(50% + var(--patch-w) / 2 + 10px); }
+  #lobby .wave > span { filter: none; inset: 19%; }
+  .wave b, #emotes::after { background: var(--chalk); box-shadow: var(--lift); padding: 6px 12px; border-radius: 30px; font: 900 17px/1.2 var(--ui-hand); text-shadow: none; }
+  #lobby .row .btn.btn.voice:is([data-mic=off], [data-mic=no]) { --skin: var(--round-red); --cross: var(--chalk); --ui-edge: #b8332d; }
+  #menu #lobby .voice::before { display: none; }
   #lobby .voice[data-mic=no]::after {
-    content: attr(aria-label); position: absolute; bottom: calc(100% + 10px); left: -38px; padding: 8px 12px;
-    font: 800 15px var(--ui-hand); color: var(--ui-blood); background: white; box-shadow: var(--lift); border-radius: 16px;
+    content: attr(aria-label); position: absolute; bottom: calc(100% + 14px); left: -38px; padding: 8px 12px;
+    font: 800 15px var(--ui-hand); color: var(--ui-blood); background: var(--chalk); box-shadow: var(--lift); border-radius: 16px;
   }
   #lobby .voice[data-mic=no]:not(:hover, :focus)::after { animation: voice-hint 3s forwards; }
   #members .sign {
-    border: none; border-radius: 16px; background: white; box-shadow: 0 2px 4px #16394e4d;
-    font: 900 18px/1 var(--ui-hand); padding: 0 12px; height: 36px; transform: none; filter: none;
+    --h: 34px; border: 0 solid transparent; border-radius: 99px; background: none; box-shadow: none;
+    border-image: var(--patch) 0 80 fill / 0 calc(var(--h) * .77) / calc(var(--h) * .27);
+    font: 900 18px/1 var(--ui-hand); padding: 0 14px; height: var(--h); transform: none; filter: none;
   }
-  #members .sign::before { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -7px; border: 7px solid transparent; border-top-color: white; }
-  #members .speaks .sign { box-shadow: 0 0 0 4px var(--ui-moss); }
+  #members .sign::before { display: none; }
+  #members .speaks .sign { box-shadow: 0 0 0 5px #7db84c; }
   #members .hush { color: white; margin-right: -6px; }
   #members .hush::after { inset: -14px; }
   #members .been { display: none; }
-  #menu #lobby #wait { width: max-content; top: calc(var(--t) + 76px); left: 50%; translate: -50% 0; max-width: min(85vw, 380px); }
+  #menu #lobby #wait { width: max-content; top: calc(var(--t) + 96px); left: 50%; translate: -50% 0; max-width: min(85vw, 380px); }
   #lobby.seeks { background: var(--shade); }
   #lobby.seeks .post {
     position: absolute; inset: var(--t) var(--r) var(--b) var(--l); margin: auto;
     display: flex; align-items: center; justify-content: center; gap: 18px;
     width: min(390px, 85vw); height: fit-content; padding: 24px 20px; box-sizing: border-box;
-    background: var(--frost); box-shadow: var(--frame); border-radius: 26px;
+    border: 0 solid transparent; border-image: var(--sheet);
   }
-  #menu #lobby.seeks #wait:not(:empty) { font-size: 19px; padding: 0; background: none; box-shadow: none; }
+  #menu #lobby.seeks #wait:not(:empty) { font-size: 20px; padding: 0; border-image: none; }
   #menu #lobby.seeks :is(#wait, #retry, .row) { position: static; translate: none; width: auto; }
-  #menu #lobby.seeks #retry { width: 220px; --h: 56px; font-size: 23px; }
-  #lobby.seeks .row #leave { position: static; }
+  #menu #lobby.seeks #retry { width: 230px; --h: 56px; font-size: 23px; }
+  #lobby.seeks .row #leave { position: static; min-width: 134px; --h: 48px; &::before { display: none; } }
   #lobby.seeks #room, #menu:has(.seeks) #self { display: none; }
 
   /* Beside the button: over it the thumb walks. */
-  &.fingers #lobby .voice[data-mic=no]::after { left: calc(100% + 8px); bottom: auto; top: 50%; translate: 0 -50%; font-size: 14px; padding-inline: 10px; }
-  @media (max-width: 340px), (max-width: 700px) and (orientation: landscape) {
-    &.fingers #lobby .voice[data-mic=no]::after { left: calc(100% + 6px); width: min-content; white-space: normal; padding: 6px 8px; font-size: 13px; line-height: 1.1; }
+  &.fingers #lobby .voice[data-mic=no]::after { left: 50%; translate: -50% 0; font-size: 14px; padding-inline: 10px; }
+  @media (max-height: 500px) { --flag: 38px; --hang: -12px; --patch-w: 212px; }
+  @media (max-aspect-ratio: 11/10), (max-width: 540px) {
+    --patch-w: min(212px, 100vw - 2 * var(--l) - 2 * var(--tool) - 28px);
   }
-  @media (max-width: 940px) {
-    #lobby .row #listed { bottom: auto; top: calc(var(--t) + var(--step) + 10px); left: var(--l); right: auto; }
-    #lobby .row #leave { position: fixed; right: var(--r); bottom: var(--b); }
-    #menu #self { --name-width: min(190px, 100vw - var(--l) - var(--r) - 350px); }
-  }
-  /* Beside Invite: below it the left thumb walks and Slop talks. */
-  @media (max-height: 500px) and (min-width: 621px) {
-    #lobby .row #listed { top: var(--t); left: calc(var(--l) + 288px); }
-  }
-  @media (max-aspect-ratio: 11/10), (max-width: 620px) {
-    #lobby #room { flex-direction: column; align-items: flex-start; gap: 18px; }
-    #lobby .row #listed { top: auto; bottom: calc(var(--b) + 120px); left: var(--l); right: auto; }
-    #lobby .row { bottom: calc(var(--b) + 60px); }
-    #lobby .row #leave { bottom: calc(var(--b) + 60px); margin: 0; }
-    #menu #self { --name-width: min(220px, 100vw - 150px); }
-    #menu #lobby #wait { width: max-content; top: calc(var(--t) + 180px); }
+  /* A narrow page: the bunting above, the rest on a rope of its own. */
+  @media (max-width: 540px) {
+    --flag: min(42px, 10.4vw); --hang: calc(env(safe-area-inset-top) - 4px);
+    --long: calc(var(--l) + var(--code) + 34px); --door: calc(var(--l) + var(--invite) + 22px);
+    --second: calc(var(--hang) + var(--flag) * 1.3 + 62px);
+    #code i:nth-of-type(1) { --down: .0595; }
+    #code i:nth-of-type(2) { --down: .0735; }
+    #code i:nth-of-type(3) { --down: .0815; }
+    #code i:nth-of-type(4) { --down: .082; rotate: -1deg; }
+    #code i:nth-of-type(5) { --down: .075; rotate: -3deg; }
+    #lobby #room { width: var(--code); height: calc(var(--second) + 48px); }
+    #lobby #room #invite { left: 6px; top: var(--second); }
+    #lobby:not(.seeks) .row #leave { left: calc(var(--door) + 4px); top: var(--second); }
+    #room::after {
+      content: ''; position: absolute; left: calc(var(--l) * -1); top: calc(var(--second) - 44px); width: calc(var(--door) + 48px + 40px); aspect-ratio: 880/132;
+      background: var(--rope) center / contain no-repeat; pointer-events: none;
+    }
+    #lobby .row #listed { left: calc(var(--l) + 6px); top: calc(var(--second) + 62px); }
+    #menu #lobby #wait { top: calc(var(--second) + 74px); }
   }
 }
 body[data-plaza] {
@@ -151,9 +196,9 @@ body[data-plaza] {
   @media (max-height: 500px) {
     #emotes { top: calc(-1 * env(safe-area-inset-bottom)); }
   }
-  #emotes button { background: var(--gloss); box-shadow: var(--lift); }
-  #emotes button > span { inset: 7%; background: linear-gradient(#80cbf8, #e1f4ff); box-shadow: inset 0 2px 5px #16394e42; }
-  #emotes button:is(.on, :focus-visible, :hover) > span { box-shadow: 0 0 0 4px var(--rim); filter: brightness(1.18); }
+  #emotes button { --h: var(--s); }
+  #emotes button > span { inset: 13%; background: linear-gradient(#80cbf8, #e1f4ff); box-shadow: inset 0 2px 5px #16394e42; }
+  #emotes button:is(.on, :focus-visible, :hover) > span { box-shadow: 0 0 0 4px var(--red); filter: brightness(1.18); }
   #emotes::after { color: var(--ui-ink); }
   #emotes[data-name=""]::after { display: none; }
   &:has(#emotes:not([hidden])) #menu > :not(#scene) { visibility: hidden; }
@@ -161,12 +206,12 @@ body[data-plaza] {
 }
 #slop {
   position: fixed; z-index: 2; left: 0; top: 0; width: max-content; max-width: min(250px, 65vw);
-  padding: 9px 18px 10px; border-radius: 30px; background: white; box-shadow: 0 0 0 3px var(--rim), 0 6px 14px #14334b42;
+  padding: 9px 20px 10px; border: 0 solid transparent; border-image: var(--scrap);
   color: var(--ui-ink); font: 900 clamp(15px, 2.7vmin, 18px)/1.25 var(--ui-hand); text-align: center; text-wrap: balance; overflow-wrap: anywhere;
   pointer-events: none; transform-origin: var(--tip) bottom; animation: slop 240ms var(--ui-spring);
 }
-#slop::before, #slop::after { content: ''; position: absolute; left: var(--tip, 50%); top: 100%; width: 26px; height: 18px; margin-left: -13px; background: var(--rim); clip-path: polygon(0 0, 100% 0, 50% 100%); }
-#slop::after { background: white; margin-top: -5px; }
+#slop::before, #slop::after { content: ''; position: absolute; left: var(--tip, 50%); top: 100%; width: 26px; height: 18px; margin-left: -13px; background: #64963a; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+#slop::after { background: var(--cream); margin-top: -4px; }
 @media (orientation: portrait) {
   body[data-plaza=home] #slop { padding: 8px 14px; font-size: 15px; }
 }

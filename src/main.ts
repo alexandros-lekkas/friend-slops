@@ -82,6 +82,7 @@ import { Comeback } from './comeback';
 import { Whole } from './whole';
 import { Board } from './plaza/board';
 import type { Wish } from './plaza/roles';
+import './plaza/felt.css';
 import './plaza/plaza.css';
 import './plaza/neutral.css';
 import { WhatsNew } from './whatsnew';
@@ -1517,7 +1518,15 @@ function inviteSays(sign: Parameters<typeof icon>[0] = 'invite', words = 'Invite
   $('invite').classList.toggle('done', sign === 'done');
 }
 inviteSays();
-$('invite').onclick = $('callin').onclick = () => void invite();
+$('callin').onclick = () => void invite();
+/** On the plaza whoever hosts also finds here who else may come in. It hangs there until something else is pressed. */
+$('invite').onclick = () => {
+  $('lobby').classList.add('invites');
+  void invite();
+};
+addEventListener('pointerdown', (e) => {
+  if (!(e.target as Element | null)?.closest?.('#listed, #invite')) $('lobby').classList.remove('invites');
+}, { capture: true });
 /** On the last page. After a match alone there is no room yet: the link goes out first, because browsers allow that only right at the press, and then its room opens. */
 $('more').onclick = async () => {
   if (lobby) return invite();

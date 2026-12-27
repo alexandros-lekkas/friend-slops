@@ -3,7 +3,7 @@ import './settings.css';
 import { nudge } from './padmenu';
 import { busy } from './net/newpage';
 import { LEVEL, PHONE, quality, type Choice } from './render/quality';
-import { DEEDS, RANGE, SECOND, capOf, choose, follow, moveKey, reset, settings, swaying, usable, type Deed } from './settings';
+import { DEEDS, RANGE, SECOND, capOf, choose, follow, hush, moveKey, reset, settings, silent, swaying, usable, type Deed } from './settings';
 import { beside, deeper, icon, range } from './ui';
 import type { Whole } from './whole';
 import raft from './ui/raft.webp';
@@ -67,7 +67,10 @@ export class SettingsBoard {
       ...(PHONE || LEVEL !== 'high' ? [] : [this.toggle('Reactions', () => settings.faces, (on) => choose('faces', on))]),
       this.steady(),
     );
-    hears.append(this.slider('sounds', 'Sounds'), this.slider('music', 'Music'), this.slider('voices', 'Voices'), this.talk(), this.microphone(), this.toggle('Voice and name in clips', () => settings.clips === true, (on) => choose('clips', on)));
+    // In a game this is a button of its own.
+    const all = this.toggle('Sound', () => !silent(), (on) => hush(!on));
+    all.classList.add('all');
+    hears.append(all, this.slider('sounds', 'Sounds'), this.slider('music', 'Music'), this.slider('voices', 'Voices'), this.talk(), this.microphone(), this.toggle('Voice and name in clips', () => settings.clips === true, (on) => choose('clips', on)));
     // An iPhone needs its home screen for that, and gets the guide.
     if (whole.way === 'safari' || whole.way === 'chrome') {
       const row = make('div', 'set', '<span>Full screen</span>');

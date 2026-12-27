@@ -1,0 +1,65 @@
+/* What the plaza's signs are made of: felt sewn like Slop, hung on the treehouse's rope.
+   Rope and pegs hold, felt is what one presses. Another look only needs other pictures here.
+   They come from tools/blender/felt.py and tools/board/felt.py, which also say how large each is. */
+body[data-plaza] {
+  --ink: #26303f;
+  --cream: #fbf0d8;
+  --chalk: #fff8e6;
+  --yellow: #ffc83c;
+  --red: #c93a33;
+  --green: #4c7a2b;
+  --round-cream: url(./felt/round-cream.webp?no-inline);
+  --round-yellow: url(./felt/round-yellow.webp?no-inline);
+  --round-red: url(./felt/round-red.webp?no-inline);
+  --round-green: url(./felt/round-green.webp?no-inline);
+  --round-blue: url(./felt/round-blue.webp?no-inline);
+  --short-cream: url(./felt/short-cream.webp?no-inline);
+  --short-yellow: url(./felt/short-yellow.webp?no-inline);
+  --short-red: url(./felt/short-red.webp?no-inline);
+  --long-cream: url(./felt/long-cream.webp?no-inline);
+  --long-yellow: url(./felt/long-yellow.webp?no-inline);
+  --patch: url(./felt/patch.webp?no-inline);
+  --flags: url(./felt/flags.webp?no-inline);
+  --rope: url(./felt/rope.webp?no-inline);
+  --peg: url(./felt/peg.webp?no-inline);
+  --sprig: url(./felt/sprig.webp?no-inline);
+  --logo: url(./felt/logo.webp?no-inline);
+  /* Its corners end 67 pixels in, and 14 of the 42 on the page are shadow. */
+  --sheet: url(./felt/sheet.webp?no-inline) 67 fill / 42px / 14px round;
+  --scrap: url(./felt/sheet.webp?no-inline) 67 fill / 24px / 8px round;
+
+  /* A cushion of any width. `--h` is its height, the rest says where its round ends are. */
+  .btn.btn, #menu #post #host, #rooms .game, #settings .categories button[aria-pressed=true], #settings .picks input:checked + span, #hop, #emotes button {
+    --skin: var(--short-cream); --under: #fcf3df; --end: 78; --cap: .78; --out: .28;
+    border: 0 solid transparent; box-shadow: none; border-radius: 999px;
+    /* Browsers leave a hair between the parts of a picture. */
+    background: linear-gradient(var(--under), var(--under)) center / calc(100% - var(--h) * .8) calc(100% - 10px) no-repeat;
+    border-image: var(--skin) 0 var(--end) fill / 0 calc(var(--h) * var(--cap)) / calc(var(--h) * var(--out));
+  }
+  .btn.btn.main, #menu #post #host.main { --skin: var(--long-yellow); --under: #fdcc48; --end: 81; --cap: .706; --out: .206; }
+  .btn.btn.wide, #menu #joiner, #rooms .game { --skin: var(--long-cream); --end: 69; --cap: .76; --out: .26; }
+  .btn.btn.round, #hop, #emotes button { background: none; --skin: var(--round-cream); --end: 0; --cap: 0; --out: .241; }
+
+  /* One flag for each letter of a code. */
+  .slots i {
+    position: relative; isolation: isolate; width: var(--flag); height: calc(var(--flag) * 1.3); padding-bottom: calc(var(--flag) * .2); box-sizing: border-box;
+    rotate: none; translate: none; color: var(--chalk); font: 900 calc(var(--flag) * .62)/1 var(--ui-hand); text-shadow: 0 1px 1px #0003;
+  }
+  .slots i::before {
+    content: ''; position: absolute; z-index: -1; inset: calc(var(--flag) * -.2333);
+    background: var(--flags) calc(var(--n, 0) * 25%) 0 / 500% 100% no-repeat;
+  }
+  .slots i:nth-of-type(2) { --n: 1; color: var(--ink); text-shadow: none; }
+  .slots i:nth-of-type(3) { --n: 2; }
+  .slots i:nth-of-type(4) { --n: 3; color: var(--ink); text-shadow: none; }
+  .slots i:nth-of-type(5) { --n: 4; }
+
+  /* Signs cut clean, in the colour of the words beside them. */
+  [data-sign] { -webkit-text-fill-color: transparent; background: currentColor; mask: var(--sign) center / contain no-repeat; > g { display: none; } }
+  [data-sign=left] { --sign: url(./felt/left.svg); }
+  [data-sign=right] { --sign: url(./felt/right.svg); }
+  [data-sign=invite] { --sign: url(./felt/invite.svg); }
+  [data-sign=done] { --sign: url(./felt/done.svg); }
+  [data-sign=mic] { --sign: url(./felt/mic.svg); }
+  [data-sign=gear] { --sign: url(./felt/gear.svg); }
+}
