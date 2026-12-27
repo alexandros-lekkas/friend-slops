@@ -1,0 +1,33 @@
+.sheep-score { position: fixed; z-index: 4; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 16px; border-radius: 32px; background: #fbf4e2; box-shadow: 0 3px 0 #b99a63, 0 6px 14px #24355740; font: 700 20px/1 Lexend; color: #344d43; pointer-events: none; }
+.sheep-score > b { min-width: 1.5em; font-size: 26px; font-variant-numeric: tabular-nums; }
+.sheep-score > b.last { color: #cf3b2c; animation: sheep-beat 1s infinite; }
+.sheep-score span { display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 22px; }
+.sheep-score svg { width: 30px; height: 24px; color: var(--own); }
+.sheep-score .me { background: var(--own); color: white; text-shadow: 0 1px 2px #0006; }
+.sheep-score .me svg { color: white; }
+.sheep-score .first { position: relative; }
+.sheep-score .first::before { content: ''; position: absolute; left: 15px; top: -9px; width: 18px; height: 11px; background: #f1b52e; clip-path: polygon(0 100%, 0 15%, 28% 55%, 50% 0, 72% 55%, 100% 15%, 100% 100%); filter: drop-shadow(0 0 1px #6d4a0c) drop-shadow(0 0 1px #6d4a0c); }
+body:not([data-inside=sheep]) > :is(.sheep-score, .sheep-home, .sheep-key), :is(.sheep-score, .sheep-home, .sheep-key)[hidden], .sheep-score [hidden] { display: none; }
+.sheep-home { position: fixed; left: 0; top: 0; z-index: 4; display: grid; place-items: center; width: 60px; height: 60px; pointer-events: none; color: white; }
+.sheep-home::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: var(--own); border: 3px solid white; box-shadow: 0 3px 8px #24355766; }
+.sheep-home svg { position: absolute; width: 26px; }
+.sheep-home svg:first-child { width: 92px; height: 92px; color: var(--own); clip-path: polygon(82% 0, 100% 0, 100% 100%, 82% 100%); filter: drop-shadow(0 0 1px white); }
+.sheep-home.alarm { animation: sheep-beat .35s infinite; }
+.sheep-key { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; }
+.sheep-key::before { content: 'E'; display: block; padding: 9px 15px 11px; border-radius: 11px; background: #fbf4e2; color: #344d43; font: 800 24px/1 Lexend; box-shadow: inset 0 -4px 0 #dcc69a, 0 4px 10px #24355766; animation: sheep-press .9s infinite; }
+[data-pad] .sheep-key::before { content: 'X'; }
+[data-inside=sheep] .gate-play .move::after { content: 'E'; margin-left: 9px; padding: 1px 7px; border-radius: 7px; background: #e5cf97; color: #344d43; }
+[data-inside=sheep] .gate-play .move ~ .move::after { content: 'F'; }
+[data-pad][data-inside=sheep] .gate-play .move::after { content: 'X'; }
+[data-pad][data-inside=sheep] .gate-play .move ~ .move::after { content: 'Y'; }
+[data-sheep=whistle] .gate-play .move:not(.move ~ .move) { animation: sheep-glow .9s infinite; }
+@media (pointer: coarse) { .sheep-key { display: none; } [data-inside=sheep] .gate-play .move::after, [data-inside=sheep] .gate-play .move ~ .move::after { content: none; } }
+@media (max-width: 600px) {
+  .sheep-score { top: calc(max(14px, env(safe-area-inset-top)) + 62px); left: calc(50% - 30px); flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 86px); gap: 0; padding: 4px 5px 4px 9px; font-size: 16px; }
+  .sheep-score > b { font-size: 21px; } .sheep-score span { padding: 4px 6px; gap: 3px; } .sheep-score svg { width: 21px; height: 17px; } .sheep-score .first::before { left: 7px; }
+}
+@media (prefers-reduced-motion: reduce) { .sheep-score > b, .sheep-home, .sheep-key::before, [data-sheep=whistle] .gate-play .move { animation: none !important; } }
+@keyframes sheep-beat { 50% { scale: 1.13; } }
+@keyframes sheep-press { 50% { translate: 0 5px; } }
+@keyframes sheep-glow { 50% { background: #d9b45c; color: #2c4038; box-shadow: 0 0 0 7px #ffe9a8b0, var(--shade); } }
+@media (max-height: 500px) { .sheep-score { gap: 0; padding: 4px 6px 4px 11px; font-size: 15px; } .sheep-score > b { font-size: 20px; } .sheep-score span { padding: 4px 5px; gap: 3px; } .sheep-score svg { width: 20px; height: 16px; } .sheep-score .first::before { left: 6px; } }
