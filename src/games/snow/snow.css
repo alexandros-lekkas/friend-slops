@@ -16,7 +16,6 @@ body[data-inside=snow] .gate-play > strong {
 }
 body[data-inside=snow] .gate-play > span {
   border-color: #d0e6f390;
-  font-size: 13px;
   padding: 3px 9px;
 }
 /* Clicking throws too, which needs no button of its own. */
