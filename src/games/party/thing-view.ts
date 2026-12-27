@@ -42,8 +42,11 @@ export function thingView(model: (t: Thing, index: number) => Object3D, firstPer
         const move = round && picture.moves[id], age = round && move ? round.world.clock - move.at : Infinity;
         actor.p.carry = item?.need === 1 ? 0 : -1;
         actor.p.grip = item?.need === 2 || (move?.k === 'catch' && age < 0.42) ? 0 : -1;
+        const motion = actor.person.motion;
+        // Reach out at contact, then draw the catch back toward the chest.
+        motion.holds.ahead = item?.need === 1 && move?.k === 'take' && age >= 0
+          ? 0.15 * Math.max(0, 1 - age / 0.2) : 0;
         if (age >= 0 && age < 0.55) {
-          const motion = actor.person.motion;
           if (move?.k === 'throw') { motion.toss = age; motion.overarm = true; }
           if (move?.k === 'shove') motion.punch = age;
         }

@@ -10,11 +10,11 @@ export interface DrawnRound {
 }
 interface Guess {
   move: Move; previous?: Move; index: number; item?: Thing;
-  pushed: number; vx: number; vz: number;
 }
 const same = (a?: Move, b?: Move) => a?.at === b?.at && a?.k === b?.k;
 export class ThingPicture {
   private guess?: Guess;
+  private shove?: { guess: Guess; id: number; x: number; z: number; fromX: number; fromZ: number; vx: number; vz: number };
   private confirmed?: { local: Move; host: Move };
   private round?: DrawnRound;
   points: Point[] = [];
@@ -37,12 +37,15 @@ export class ThingPicture {
       return t.by.length !== old.by.length || t.vx !== old.vx || t.vz !== old.vz;
     });
     const pushed = players.findIndex((p, i) => p.down !== world.players[i].down);
-    this.guess = { move, previous: world.state.moves[me], index, item: state.things[index], pushed,
-      vx: players[pushed]?.vx ?? 0, vz: players[pushed]?.vz ?? 0 };
+    this.guess = { move, previous: world.state.moves[me], index, item: state.things[index] };
+    if (pushed >= 0) {
+      const { x, z, vx, vz } = players[pushed];
+      this.shove = { guess: this.guess, id: pushed, x, z, fromX: x, fromZ: z, vx, vz };
+    }
   }
 
   frame(s: DrawnRound, dt: number) {
-    if (this.round !== s) { this.guess = this.confirmed = undefined; this.points = []; this.round = s; }
+    if (this.round !== s) { this.shove = this.guess = this.confirmed = undefined; this.points = []; this.round = s; }
     const { clock, state } = s.world;
     const guess = this.guess;
     const host = state.moves[s.me];
@@ -58,11 +61,25 @@ export class ThingPicture {
     if (active) {
       this.moves = { ...state.moves, [s.me]: active.move };
       if (active.item) { this.items = [...state.things]; this.items[active.index] = active.item; }
-      if (active.pushed >= 0 && this.poses[active.pushed]) {
-        const n = active.pushed, p = this.poses[n], t = Math.min(0.2, Math.max(0, clock - active.move.at));
-        this.poses = [...this.poses];
-        this.poses[n] = { ...p, x: p.x + active.vx * t * (1 - 2.5 * t), z: p.z + active.vz * t * (1 - 2.5 * t) };
+    }
+    const shove = this.shove;
+    if (shove && this.poses[shove.id]) {
+      const body = this.poses[shove.id];
+      // Remote interpolation still shows an older body just after the host confirms the shove.
+      const age = clock - shove.guess.move.at;
+      if (shove.guess === active || (this.confirmed?.local === shove.guess.move && age < 0.46)) {
+        const t = Math.min(10 / 35, Math.max(0, age));
+        const travel = t * (1 - 35 / 20 * t);
+        shove.x = shove.fromX + shove.vx * travel;
+        shove.z = shove.fromZ + shove.vz * travel;
+      } else {
+        const f = 1 - Math.exp(-8 * dt);
+        shove.x += (body.x - shove.x) * f;
+        shove.z += (body.z - shove.z) * f;
+        if (Math.hypot(shove.x - body.x, shove.z - body.z) < 0.015) this.shove = undefined;
       }
+      this.poses = [...this.poses];
+      this.poses[shove.id] = { ...body, x: shove.x, z: shove.z };
     }
     this.points.length = this.items.length;
     this.items.forEach((t, i) => {

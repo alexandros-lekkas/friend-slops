@@ -233,7 +233,7 @@ buttons: [
 The host chooses every target. The guest draws its own action immediately, follows
 the drawn carriers and reconciles loose objects with snapshots. The normal walking
 checkpoint includes both grips, velocities and pending catches. See the pass-the-ball
-round in `test/things/rules.ts` and the delayed two-browser-session test in
+round in `test/things/rules.ts` and the delayed host-and-guest session test in
 `test/things.test.ts`.
 
 ## When the host leaves

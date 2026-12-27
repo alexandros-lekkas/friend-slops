@@ -91,7 +91,7 @@ it('draws a delayed guest grab and throw locally, and leaves the host checkpoint
     const wait = (frames: number) => { for (let i = 0; i < frames; i++) one(); };
     wait(12);
     const visitor = guest!;
-    const press = (k: 'grab' | 'throw') => { picture.press(visitor, { k }); visitor.act({ k }); one(); };
+    const press = (k: 'grab' | 'throw' | 'shove') => { picture.press(visitor, { k }); visitor.act({ k }); one(); };
     press('grab');
     expect(picture.items[0].by).toEqual([1]);
     expect(visitor.last.state.things[0].by).toEqual([]);
@@ -118,5 +118,12 @@ it('draws a delayed guest grab and throw locally, and leaves the host checkpoint
     wait(30);
     expect(picture.items[0].by).toEqual([0]);
     expect(picture.moves[1].k).toBe('catch');
+    Object.assign(host.world.players[0], { x: 0, z: -1 });
+    wait(24);
+    press('shove');
+    expect(picture.poses[0].z).toBeLessThan(visitor.poses[0].z);
+    const shoved = Array.from({ length: 60 }, () => { one(); return picture.poses[0].z; });
+    expect(shoved.slice(1).every((z, i) => Math.abs(z - shoved[i]) < 0.18)).toBe(true);
+    expect(shoved.at(-1)).toBeCloseTo(host.world.players[0].z, 1);
   } finally { timer.mockRestore(); }
 });
