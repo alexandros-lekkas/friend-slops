@@ -28,10 +28,12 @@ export function skip(): void {
 export function gone(): void {
   const one = photo();
   if (!one) return;
+  const scene = one.parentElement;
   const path = one.currentSrc && new URL(one.currentSrc).pathname;
   if (path && import.meta.env.PROD) void navigator.serviceWorker?.ready.then(({ active }) => active?.postMessage({ photo: path }));
   setTimeout(() => {
-    one.parentElement!.style.transition = '';
+    // Said twice, or the picture never came: then it is out of the page already.
+    if (scene) scene.style.transition = '';
     one.remove();
   }, FADE * 1000 + 100);
 }

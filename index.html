@@ -73,8 +73,14 @@
 
     <main id="menu" class="screen">
       <div id="scene" aria-hidden="true">
-        <img id="photo" alt="" fetchpriority="high" decoding="sync" onerror="this.remove()" />
-        <script>if (window.photoAt) document.getElementById('photo').src = window.photoAt; else document.getElementById('photo').remove();</script>
+        <img id="photo" alt="" fetchpriority="high" decoding="sync" />
+        <script>
+          (function (photo) {
+            if (!window.photoAt) return photo.remove();
+            photo.addEventListener('error', function () { photo.remove(); });
+            photo.src = window.photoAt;
+          })(document.getElementById('photo'));
+        </script>
       </div>
       <div class="panel" id="home">
         <h1><span>Friend</span><span>Slops</span></h1>
