@@ -1,9 +1,9 @@
 /** The grassy opening between the strand and the oaks. Use the island's soil, stones and plants. */
 import * as THREE from 'three';
 import { Clay } from '../render/clay';
-import { rand } from '../render/kit';
+import { rand, shape } from '../render/kit';
 import { shapeOf } from '../render/land';
-import { FOLIAGE, GROUND, STONE, LIVING, WOOD_X } from '../render/patterns';
+import { FOLIAGE, GROUND, SMOOTH, STONE, LIVING, WOOD_X } from '../render/patterns';
 import { PLAIN } from '../render/surface';
 import { draws, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
@@ -11,10 +11,46 @@ import { blossom, bracken, deadfall } from './meadow';
 import { wetFeet } from './lagoon';
 import { daylight, earth } from './day';
 import { GATES, TREES, ROCKS, SEATS, TORCHES, gatePoint, LANE_Z, laneEnd, crowds, inland, land, terraceAt, traffic } from './layout';
+import { paved, SLAB, slabs } from './square';
 import type { Sway } from './toys';
 
 const { sin, cos, abs, max, hypot } = Math;
 const fade = (v: number) => THREE.MathUtils.smoothstep(v, 0, 1);
+
+/** Warm limestone, a clay border round the square, and Slop's own star in the middle of it. */
+export function square(): THREE.Object3D {
+  const all = slabs(), root = new THREE.Group(), m = new THREE.Object3D();
+  const looks = ['#b8a27a', '#a8906a', '#c4b088', '#9c4f36'];
+  looks.forEach((color, k) => {
+    const mine = all.filter((s) => (s.edge ? 3 : s.shade) === k);
+    if (!mine.length) return;
+    const c = new Clay(91 + k);
+    c.box([0, 0, 0], [0.955, 0.16, 0.955], { color, pattern: SMOOTH, bevel: 0.035, rough: 0.004, vary: 0.05 });
+    const g = c.geometry();
+    slim(g);
+    const mesh = new THREE.InstancedMesh(g, daylight, mine.length);
+    mine.forEach((s, i) => {
+      m.position.set(s.x, land(s.x, s.z) + SLAB - 0.08, s.z);
+      m.rotation.set(0, s.turn, 0);
+      m.scale.set(s.wide / 1.0, 1, s.long / 1.0);
+      m.updateMatrix();
+      mesh.setMatrixAt(i, m.matrix);
+    });
+    mesh.name = 'slabs';
+    mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    root.add(mesh);
+  });
+  const star = new THREE.Shape(Array.from({ length: 10 }, (_, i) => {
+    const a = i * Math.PI / 5, r = i % 2 ? 0.86 : 1.62;
+    return new THREE.Vector2(r * sin(a), r * cos(a));
+  }));
+  const inlay = shape(new THREE.ExtrudeGeometry(star, { depth: 0.02, bevelSize: 0.05, bevelThickness: 0.012, bevelSegments: 2 }).rotateX(-Math.PI / 2), '#d9a400', SMOOTH, { at: [0, land(0, 0) + SLAB - 0.022, 0] });
+  const mesh = new THREE.Mesh(inlay, daylight);
+  mesh.receiveShadow = true;
+  root.add(mesh);
+  return root;
+}
 
 /** The trees and the outcrops on the far shore share the same footing. */
 export function* headlands() {
@@ -91,6 +127,8 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
   type Kind = 'rock' | 'boulder' | 'shroom' | 'fern' | 'grass' | 'blossom';
   const list = new Map<Kind, THREE.Matrix4[]>(), m = new THREE.Object3D();
   function add(kind: Kind, x: number, z: number, size: number, y = land(x, z), tall = 1) {
+    // The slabs stay clear, and what leans over them stands back.
+    if (y < 2 && paved(x, z, kind === 'grass' ? 0.1 : kind === 'rock' ? 0.7 * size : 0.45 * size)) return;
     if (!list.has(kind)) list.set(kind, []);
     m.position.set(x, y, z);
     m.rotation.y = 6.28 * rand(x * 3 + z);
@@ -117,7 +155,7 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
     add('shroom', x - side * 0.83, z, 0.27, undefined, 1.43);
     add('shroom', x - side * 0.62, z + 0.38, 0.18, undefined, 1.3);
     add('shroom', x - side * 1.13, z + 0.17, 0.12, undefined, 1.3);
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 2 && !paved(x - side * 0.9, z - 0.4, 0.2); i++) {
       const u = x - side * (0.86 + 0.16 * i), v = z - 0.39 - 0.1 * i;
       verge.at([u, land(u, v) + 0.086, v], [1.32, x + i * 1.7, 0.45], () => {
         verge.lathe([0, 0, 0], [[0, -0.15], [0.07, -0.1], [0.099, -0.02], [0.093, 0.04], [0, 0.06]], 8, { color: '#b46527', pattern: WOOD_X });
@@ -127,14 +165,14 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
   }
   for (let i = 0; i < (PLAIN ? 90 : 160); i++) {
     const x = rand(i + 312) * 24 - 9, z = rand(i + 901) * 28 - 15, edge = inland(x, z);
-    if (traffic(x, z) > 0.74 || edge < 0 || (edge > 3 && traffic(x, z) < 0.15)) continue;
+    if (paved(x, z, 0.35) || traffic(x, z) > 0.74 || edge < 0 || (edge > 3 && traffic(x, z) < 0.15)) continue;
     const r = 0.075 + 0.25 * rand(i);
     verge.blob([x, land(x, z) - r * 0.23, z], [r * 1.14, r * 0.48, r], { pattern: STONE, color: '#887159', fine: 5 });
     verge.blob([x + r, land(x + r, z), z], [r * 0.41, r * 0.18, r * 0.33], { pattern: STONE, color: '#726454', fine: 4 });
   }
   for (const side of [-1, 1]) {
     for (let i = 0; i < 10; i++) {
-      if (side < 0 || i > 5) continue;
+      if (side < 0 || i > 5 || i % 2) continue;
       const z = i * 0.73 + 5.4, x = side * (2.65 + 0.83 * cos(i * 0.64));
       add('fern', x, z, 0.39 + 0.28 * rand(i));
       if (i % 3 === 0) add('blossom', x, z, 0.38 + 0.21 * rand(i));
@@ -155,9 +193,9 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
     add('rock', x, z, 0.98, land(x, z) - 0.25, 0.66);
   }
   for (const [x, z] of [[-2.76, 8.19], [-3.23, 10.1], [3.26, 10.4], [2.4, 9.7], [2.77, 12.22]]) {
-    for (let j = 0; j < 5; j++) add('blossom', x + 0.38 * sin(j * 2.4), z + 0.54 * cos(j * 2.4), 0.63 + j * 0.035);
+    for (let j = 0; j < 2; j++) add('blossom', x + 0.38 * sin(j * 2.4), z + 0.54 * cos(j * 2.4), 0.63 + j * 0.035);
   }
-  for (const [x, z] of [[-2.14, 12.07], [1.71, 11.08], [-3.35, 3.19], [6.8, 1.3]]) {
+  for (const [x, z] of [[-2.14, 12.07], [6.8, 1.3]]) {
     verge.at([x, land(x, z) + 0.09, z], z, () => {
       for (let i = 0; i < 3; i++) verge.at([i * 0.18, 0, i % 2 * 0.22], [0.9, i, 0.32], () => {
         verge.blob([0, 0, 0], [0.078, 0.116, 0.078], { color: '#b57232', pattern: WOOD_X, fine: 6 });
@@ -276,7 +314,7 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
   for (let i = 0; i < (PLAIN ? 320 : 1000); i++) {
     const x = rand(i + 773) * 20 - 7, z = rand(i + 1199) * 28 - 15;
     if (terraceAt(x, z) || inland(x, z) < 0.86 || traffic(x, z) > 0.44) continue;
-    if (i % 9 === 0 && traffic(x, z) > 0.015) add('blossom', x, z, 0.53 + 0.44 * rand(i));
+    if (i % 27 === 0 && traffic(x, z) > 0.015) add('blossom', x, z, 0.53 + 0.44 * rand(i));
     const patch = 0.5 + 0.25 * sin(x * 1.5 + z * 1.93) + 0.25 * cos(z * 0.85 - x * 1.6);
     const scale = 0.36 + 0.67 * patch + 0.12 * rand(i + 4);
     for (let j = 0; j < 5; j++) {

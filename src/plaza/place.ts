@@ -7,7 +7,7 @@ import { slim, thrifty } from '../render/thrift';
 import { breathe } from '../render/warm';
 import { daylight } from './day';
 import { woods } from './oak';
-import { grove, island } from './garden';
+import { grove, island, square } from './garden';
 import { gateLife } from './life';
 import { lintel, temple } from './gates';
 import { horizon } from './horizon';
@@ -63,6 +63,7 @@ export async function build(prepare: (group: THREE.Group) => void) {
   torches.receiveShadow = true;
   root.add(island(), lagoon(), falls(), spray(), torches, totem.root, top.root);
   if (laneEnd) root.add(island(laneEnd + 25 - 29));
+  root.add(square());
   await breathe();
   root.add(lintel());
   prepare(root);
