@@ -107,7 +107,8 @@ class Casino extends Round<World, Act, Event> {
   private wake(): void {
     this.audio ??= new Sound();
     this.sound(settings.sounds, settings.music);
-    if (this.audio.ctx.state === 'suspended') void this.audio.ctx.resume();
+    // Leaving before the first tap closes it while it still waits.
+    if (this.audio.ctx.state === 'suspended') this.audio.ctx.resume().catch(() => undefined);
   }
 
   private pause(): void {
