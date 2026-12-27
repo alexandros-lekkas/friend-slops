@@ -194,7 +194,7 @@ export class Acting {
         if (five > 0) {
           // Palm on palm in the middle, a little past it and back.
           const { way, half, high, t: both } = this.met;
-          const far = min(half - 0.02, L * 1.15);
+          const far = min(half - 0.01, L * 1.28);
           const hit = both > 0.56 ? 0.03 * Math.exp(-(both - 0.56) * 12) * cos((both - 0.56) * 30) : 0;
           const lean = clamp(far - L * 0.62, 0, 0.3) * five;
           w[C.hz] += lean * 0.5 * cos(way);
@@ -263,6 +263,8 @@ export class Acting {
         w[C.nr] += k * 0.05;
         w[C.cp] += 0.5 * mine.stoop;
         this.lips(b, s, w[C.nw]);
+        // A hand starting behind the back goes round the ribs before coming to the lips.
+        if (mine.rest === 'back') w[s ? C.rx : C.lx] += k * 0.18 * within(t, 0, 0.41, 0.16);
         w[EL] = 1.1;
         this.say(s, 'point', [-0.1, 1, killer ? -0.2 : -0.06], [1, 0.1, 0.22], 0, step(0.04, 0.18, t));
         // The free arm pats the air: down, quiet.

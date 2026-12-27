@@ -1291,9 +1291,10 @@ export class Person {
   private clear(point: THREE.Vector3, room: number, k: number, hand = false): void {
     const { girth } = this;
     if (!girth) return;
+    const tuck = hand ? this.motion.contact(k < 0 ? 1 : 0) : 0;
     for (const [bone, q, at] of [[CHEST, CHEST_Q, CHEST_AT], [HIPS, HIP_Q, HIP_AT], [HEAD, HEAD_Q, NECK_AT]] as const) {
       LOCAL.copy(point).sub(at).applyQuaternion(BACK_Q.copy(q).invert()).add(this.rest[bone]);
-      if (!(bone === HEAD ? girth.head(LOCAL, room, hand) : girth.trunk(LOCAL, room, bone === HIPS, k))) continue;
+      if (!(bone === HEAD ? girth.head(LOCAL, room, hand) : girth.trunk(LOCAL, room - tuck, bone === HIPS, k))) continue;
       point.copy(LOCAL.sub(this.rest[bone]).applyQuaternion(q).add(at));
     }
   }
