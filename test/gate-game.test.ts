@@ -47,12 +47,13 @@ it('approaching downloads once, crossing opens once, walking out releases the vi
 });
 
 it('keeps a late arrival hidden until its current snapshot has been prepared', async () => {
-  const warm = Promise.withResolvers<void>();
+  let ready!: () => void;
+  const warm = new Promise<void>((done) => { ready = done; });
   const visit = {
     visible: false,
     match: {},
     current: undefined as Visit['current'],
-    prepareRound: vi.fn(() => warm.promise),
+    prepareRound: vi.fn(() => warm),
     frame: vi.fn(() => { visit.visible = true; }),
     dispose: vi.fn(),
   };
@@ -76,7 +77,7 @@ it('keeps a late arrival hidden until its current snapshot has been prepared', a
   for (let i = 0; i < 3; i++) expect(shell.frame(0.01, 2)).toBe(false);
   expect(visit.prepareRound).toHaveBeenCalledOnce();
   expect(visit.frame).not.toHaveBeenCalled();
-  warm.resolve();
+  ready();
   await new Promise((done) => setTimeout(done));
 
   expect(shell.frame(0.01, 3)).toBe(true);
