@@ -25,7 +25,7 @@ async function get(path, status = 200, headers = {}) {
 }
 const noStore = (r) => assert.match(r.headers.get('cache-control') ?? '', /no-store/);
 const safe = (path) => {
-  assert(/^\/(?!\/)[\w./-]+$/.test(path) && !path.includes('..') && !path.includes('//'), 'Unexpected asset path');
+  assert(/^\/(?!\/)[\w./-]+(?:\?v=\d+)?$/.test(path) && !path.includes('..') && !path.includes('//'), 'Unexpected asset path');
   return path;
 };
 async function file(path) {
@@ -93,6 +93,9 @@ async function check() {
     assert.match(clip.headers.get('content-range') ?? '', /^bytes 0-15\/\d+$/);
     assert.equal((await clip.arrayBuffer()).byteLength, 16);
   } else {
+    const image = /property="og:image" content="https:\/\/friend-slops\.aflekkas\.com(\/art\/share(?:-v\d+)?\.jpg)"/.exec(page);
+    assert(image && page.includes('property="og:url" content="https://friend-slops.aflekkas.com/"'), 'Wrong link preview');
+    await file(image[1]);
     const transfer = await get('/carry/');
     assert(!transfer.headers.has('x-frame-options'), 'Transfer frame blocked');
     const csp = transfer.headers.get('content-security-policy') ?? '';

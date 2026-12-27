@@ -45,7 +45,7 @@ export function leaveNote(): void {
 
 /** Opened from the home screen, on Apple's phones and tablets. */
 export const HOME = typeof navigator !== 'undefined' && (navigator as Navigator & { standalone?: boolean }).standalone === true;
-if (HOME && window === window.top) {
+if (HOME && typeof window !== 'undefined' && window === window.top) {
   try { if (unpack(document.cookie, localStorage)) cookie('', 0); } catch { /* As above. */ }
 }
 
