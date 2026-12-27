@@ -45,3 +45,20 @@ it('quotes the amount actually added to cash, including a lit table and rounding
     expect(takeMines(w, s, b)).toBe(quote);
   }
 });
+
+it('quotes both a partially spent light and a fresh double without spending either', () => {
+  const g = started(), w = g.world, [p] = w.players, s = at('mines');
+  w.day = 3;
+  goTo(g, 0, s);
+  Object.assign(p, { lit: 240, perk: 'double' });
+  w.tonight.spot = s;
+  g.act(0, { k: 'bet', amt: 100, pick: 0 });
+  const b = w.tables[s].bets[0];
+  b.cards = [0, 1, 2, 3];
+  const before = p.cash;
+  expect(takeMines(w, s, b)).toBe(211 + 10 + 111);
+  expect(p).toMatchObject({ lit: 240, perk: 'double' });
+  g.act(0, { k: 'grab' });
+  expect(p.cash - before).toBe(332);
+  expect(p.perk).toBeUndefined();
+});
