@@ -1,7 +1,7 @@
 import type { Plaza } from '../plaza/plaza';
 import type { Stage } from '../render/stage';
 import type { Library, Visit } from './gate';
-import { GATES, type Gate, type Open } from './load';
+import { GATES, keepGame, type GameName, type Gate, type Open } from './load';
 import { invited } from './party/match';
 import { settings } from '../settings';
 
@@ -28,7 +28,7 @@ export class Shell {
     if (pending) return pending;
     // Sounds only this game has. They are made while somebody walks up to it.
     this.page.sound.need(gate.game);
-    const load = gate.load().then(({ default: open }) => { this.ready.set(gate, open); })
+    const load = gate.load().then(({ default: open }) => { this.ready.set(gate, open); keepGame(gate.game as GameName); })
       .finally(() => this.loading.delete(gate));
     this.loading.set(gate, load);
     return load;

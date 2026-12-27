@@ -362,6 +362,6 @@ const sheet = async (house = false, only?: string): Promise<string> => {
   for (const [i, n] of all.entries()) s.getContext('2d')!.drawImage(await make(n), (i % wide) * CELL, Math.floor(i / wide) * CELL);
   return s.toDataURL('image/png');
 };
-await thingsReady;
+await thingsReady();
 Object.assign(window, { sheet });
 document.body.dataset.ready = '1';

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, globSync, readFileSync, writeFileSync } from 'node:fs';
 import { addons } from 'three-speedrun/vite';
 import { defineConfig, type Plugin } from 'vite';
-import { games, gateFiles } from './tools/packs.mjs';
+import { packs, roomVersion } from './tools/packs.mjs';
 import { lean } from './tools/lean.mjs';
 import { lighten } from './tools/lighten.mjs';
 
@@ -28,21 +28,28 @@ const rootIcon: Plugin = {
 const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png|robots\.txt)$|^art\/(share(-v\d+)?\.jpg|icon-(192|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
-const atGate = Object.values(games).flatMap((game) => game.files);
-let behindGates = new Set<string>();
+const imports = new Map<string, string[]>();
 const offlineFiles: Plugin = {
   name: 'offline-files',
-  generateBundle(_, bundle) { behindGates = gateFiles(bundle); },
+  generateBundle(_, bundle) {
+    imports.clear();
+    for (const chunk of Object.values(bundle)) if (chunk.type === 'chunk') {
+      imports.set(chunk.fileName, [...chunk.imports, ...(chunk.viteMetadata?.importedCss ?? [])]);
+    }
+  },
   apply: 'build',
   closeBundle() {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
-    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'assets.json' && f !== 'index.html' && f !== 'carry/index.html' && !behindGates.has(f) && !atGate.some((pattern) => pattern.test(f)) && !UNUSED.test(f)).sort();
-    const hash = createHash('sha256');
-    for (const f of [...files, 'index.html']) hash.update(readFileSync(`${out}/${f}`));
+    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'assets.json' && f !== 'index.html' && f !== 'carry/index.html' && !UNUSED.test(f)).sort();
+    const { groups, versions, sizes, first } = packs(['index.html', ...files], imports, (name: string) => readFileSync(`${out}/${name}`));
+    console.log('Offline bytes (Brotli 4)', sizes, 'First page with plaza', first);
     const worker = readFileSync('public/sw.js', 'utf8')
-      .replace("'BUILD'", JSON.stringify(hash.digest('hex').slice(0, 12)))
-      .replace("['/']", JSON.stringify(['/', ...files.map((f) => `/${f}`)]));
+      .replace("'BUILD'", JSON.stringify(versions.page))
+      .replace("['/']", JSON.stringify(groups.page))
+      .replace('const PACKS = {};', 'const PACKS = ' + JSON.stringify(Object.fromEntries(
+        Object.keys(groups).filter((name) => name !== 'page').map((name) => [name, { version: versions[name], files: groups[name] }])
+      )) + ';');
     writeFileSync(`${out}/sw.js`, worker);
     // Also what only a gate or a setting asks for, so the next release can keep it for open pages (deploy/keep.mjs).
     writeFileSync(`${out}/assets.json`, JSON.stringify(globSync('assets/*.*', { cwd: out }).map((f) => `/${f}`).sort()));
@@ -103,11 +110,16 @@ const earlyFiles: Plugin = {
     order: 'post',
     handler(_html, { bundle, path }) {
       if (path.startsWith('/carry/')) return [];
-      const things = new Set(globSync('src/things/*.bin').map((f) => f.split('/').pop()!));
-      const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => things.has(n) || n === 'plaza.bin')).map((f) => f.fileName).sort();
+      const first = new Set(['totem.bin']);
+      const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => first.has(n))).map((f) => f.fileName).sort();
       // Asked for by the page itself and picked up in shapes.ts. Safari does not find what a preload link has fetched, and fetches it again.
-      const children = `window.fetch&&(window.early={},${JSON.stringify(names.map((name) => `/${name}`))}.forEach(function(f){early[f]=fetch(f,{priority:'low'}).catch(function(){})}))`;
-      return [{ tag: 'script', children, injectTo: 'body' as const }];
+      const children = `!location.hash&&!location.search.includes('resume=')&&window.fetch&&(window.early={},${JSON.stringify(names.map((name) => `/${name}`))}.forEach(function(f){early[f]=fetch(f,{priority:'low'}).catch(function(){})}))`;
+      // The plaza is a file of its own, asked for by the page script: have it here by then.
+      const chunks = Object.values(bundle ?? {}).filter((f) => f.type === 'chunk');
+      const plaza = chunks.find((f) => f.facadeModuleId?.endsWith('/src/plaza/plaza.ts')), page = chunks.find((f) => f.isEntry);
+      if (!plaza) return this.error('The plaza has no file of its own any more. Look at earlyFiles in vite.config.ts.');
+      const ahead = [plaza.fileName, ...plaza.imports.filter((f) => !page?.imports.includes(f))].map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${f}` }, injectTo: 'head' as const }));
+      return [...ahead, { tag: 'script', children, injectTo: 'body' as const }];
     },
   },
 };
@@ -137,7 +149,7 @@ const rightTime: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [place, policy, rootIcon, rightTime, physicsFile, lightFiles, earlyFiles, offlineFiles],
+  plugins: [roomVersion(), place, policy, rootIcon, rightTime, physicsFile, lightFiles, earlyFiles, offlineFiles],
   // It starts workers by an address next to its own files, which moving them in advance would lose. What it takes from three is prepared with ours, or there would be two.
   optimizeDeps: { exclude: ['three-speedrun'], include: ['three', ...addons()] },
   worker: { format: 'es', plugins: () => [physicsFile] },

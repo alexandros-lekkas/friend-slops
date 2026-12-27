@@ -13,12 +13,13 @@ import { LitScene, WARM, type Mood } from '../render/light';
 import { cleanLook } from '../safe';
 import type { Glow } from '../render/post';
 import { shadeUnder } from '../render/shade';
-import { Actor, Place } from '../render/stage';
+import { Actor, Place, settled } from '../render/stage';
 import { PRONE, SEEN, WIND } from '../render/surface';
 import type { Drawing } from '../render/drawing';
 import { nameAt, type Spot } from '../render/onename';
 import { shades, whole } from '../render/thrift';
 import { warm } from '../render/warm';
+import { bodiesReady } from '../render/bodies';
 import { Emote } from '../sim/emotes';
 import { Toys } from './toys';
 import { X, Z } from './day';
@@ -57,6 +58,7 @@ export class Plaza {
   private titleStart?: { at: THREE.Vector3; turn: THREE.Quaternion; fov: number; t: number };
   /** The first screen: nobody walks, and you stand there to be chosen. */
   title = false;
+  private time = 0;
   readonly hands = new Hands();
   readonly slop = new Slop();
   readonly wipe = new Wipe();
@@ -101,6 +103,10 @@ export class Plaza {
         renderer.setRenderTarget(previous);
       }
     }));
+    // warm() skips empty meshes. If the body arrives a frame later, three
+    // links its first skin shader synchronously in front of the first step.
+    const deadline = performance.now() + 3500;
+    while (!bodiesReady() && performance.now() < deadline) await new Promise((done) => setTimeout(done, 8));
     this.toys = new Toys(built.toys);
     this.place.root.add(built.root, this.toys.mesh);
     this.fires = new Fires(built.fires.map((f) => { const p = this.place.out(f.x, f.y, f.z); return { x: p.x, y: p.y, z: p.z, size: f.size }; }));
@@ -108,7 +114,9 @@ export class Plaza {
     this.move(0.016, 0);
     this.look(0.016, true);
     this.light(0);
-    await warm(renderer, this.scene, this.camera, post?.scene);
+    // On a wide screen the first picture goes through passes of its own.
+    await Promise.all([warm(renderer, this.scene, this.camera, post?.scene), post?.compile()]);
+    performance.mark('plaza: warm');
   }
 
   /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
@@ -201,7 +209,9 @@ export class Plaza {
       const n = old.findIndex((b) => b.peer === peer);
       const had = n < 0 ? undefined : old.splice(n, 1)[0];
       if (had?.actor.key === key) return had;
-      const actor = new Actor(this.place, key, [0, 0], 0, false, seed + 0.3).enter(this.scene);
+      const make = () => new Actor(this.place, key, [0, 0], 0, false, seed + 0.3).enter(this.scene);
+      // You stand as in the picture of the title, not somewhere else in your breath each time.
+      const actor = i === me ? settled(1, make) : make();
       actor.replace(had?.actor);
       if (had) return Object.assign(had, { actor });
       return { ...walker(), ...arrival(i), ...(this.title && { yaw: -0.32 }), room: 0, actor, peer, at: -99 };
@@ -230,6 +240,7 @@ export class Plaza {
   }
 
   /** The gate I have gone through, and who else is in there. */
+  get walking(): Walker | undefined { return this.title ? undefined : this.bodies[this.me]; }
   get inside(): Gate | undefined {
     return this.title ? undefined : GATES[(this.bodies[this.me]?.room ?? 0) - 1];
   }
@@ -256,6 +267,11 @@ export class Plaza {
     const push = this.hands.read(dt, now);
     this.toys?.ride.step(this.title ? [] : this.bodies, dt, swaying());
     this.bodies.forEach((b, i) => {
+      // The first moment of the title: one pose, however many frames it lasts.
+      if (this.title && !time) {
+        if (!b.actor.ready || this.posed === b.actor) return;
+        this.posed = b.actor;
+      }
       // In a game's own lobby: nobody sees them here.
       if (b.room) return b.actor.walk(b, dt, time, true);
       if (i === this.me) {
@@ -318,7 +334,7 @@ export class Plaza {
     camera.aspect = w / h;
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
-      const wide = w > h, off = wide ? -0.37 : -1.32, back = wide ? 4.82 : 5.92, sway = sin(performance.now() / 4000) * 0.12;
+      const wide = w > h, off = wide ? -0.37 : -1.32, back = wide ? 4.82 : 5.92, sway = sin(this.time / 4) * 0.12;
       camera.fov = wide ? 56 : 68;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
       camera.lookAt(this.place.out(me.x + (wide ? -2.25 : 0.44), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
@@ -363,15 +379,17 @@ export class Plaza {
     }
     built.move(time, this.camera, party, hop);
 
-    // The stone looks at whoever is nearest.
+    // The stone looks at whoever is nearest. In the first moment of the title it already does, as in its picture.
+    const first = this.title && !time;
     const near = this.bodies.filter((b) => !b.room).reduce<Body | undefined>((a, b) => (!a || hypot(b.x - px, b.z - pz) < hypot(a.x - px, a.z - pz) ? b : a), undefined);
     const gap = near ? hypot(near.x - px, near.z - pz) : 99;
     const [gx, gz] = along(hungry.turn, RADIUS + 2.6);
     const yaw = near ? atan2(sin(atan2(near.x - gx, near.z - gz) + hungry.turn), cos(atan2(near.x - gx, near.z - gz) + hungry.turn)) : 0;
-    this.gaze += (max(-0.9, min(0.9, yaw * 1.6)) - this.gaze) * 0.04;
-    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.24, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
+    this.gaze += (max(-0.9, min(0.9, yaw * 1.6)) - this.gaze) * (first ? 1 : 0.04);
+    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.24, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, first ? 20 : 1 / 60, time);
   }
   private gaze = 0;
+  private posed?: Actor;
 
   private shadeUnder(): void {
     const { camera } = this;
@@ -384,7 +402,9 @@ export class Plaza {
     this.view.fit.update(scene, dt, 0, this.title);
     WIND.value = time;
     PRONE.value = 0;
-    const step = min(0.1, dt);
+    this.time = time;
+    // The first moment of the title, as in its picture.
+    const step = this.title && !time ? 0.0005 : min(0.1, dt);
     this.move(step, time);
     this.listen?.(this.bodies, this.me, this.hands.yaw, this.title);
     this.toys?.update(this.title ? [] : this.bodies, time, step, this.hands.yaw, swaying(), this.bodies[this.me]);
@@ -392,11 +412,10 @@ export class Plaza {
     this.watch(step);
     // It keeps to whoever hosts, first in the list, on everybody's screen. While they are in a game's lobby it comes to you.
     const mine = this.bodies[this.me], host = this.title || !this.bodies[0] || this.bodies[0].room ? mine : this.bodies[0], tall = innerWidth < pictureHeight();
-    this.slop.update(step, time, { x: host?.x ?? 0, z: host?.z ?? 9, yaw: !host || host === mine ? this.hands.yaw : host.yaw, title: this.title, tall, camera, mine, host, people: this.bodies }, (x, y, z, into) => this.place.out(x, y + (host ? ground(host.x, host.z) : 0), z, into));
+    this.slop.update(this.title && !time ? 0 : step, time, { x: host?.x ?? 0, z: host?.z ?? 9, yaw: !host || host === mine ? this.hands.yaw : host.yaw, title: this.title, tall, camera, mine, host, people: this.bodies }, (x, y, z, into) => this.place.out(x, y + (host ? ground(host.x, host.z) : 0), z, into));
     this.slop.place(camera, innerWidth, pictureHeight());
     this.light(time);
     this.shadeUnder();
-    this.view.redress(scene, camera, this.view.tuning);
     this.view.draw(scene, camera, time, { glows: this.glare });
   }
 

@@ -16,14 +16,14 @@ import type { KillerLook } from '../sim/game';
 import { BUILD } from './newpage';
 import { wokeUp } from './stale';
 import { connect, type Connect, type Link } from './link';
-import { GuestSession, HostSession, type Session } from './session';
+import { GuestSession, HostSession, guessGame, loadGame, matchCode, type Session } from '../games/match';
 import { fits, isHonest, isIsland, type Info } from './wire';
 import { isDuel } from './shapes';
 import { DUEL_SIZE, duelOf, hunts, nextRound, type Duel } from '../sim/duel';
 import { engine, physicsHere } from '../sim/physics';
 import type { Shared } from './wire';
 import { stands } from '../sim/island';
-import { guessGame, loadGame, type Saved } from '../sim/save';
+import type { Saved } from '../sim/save';
 import { newKey, roomSecret, setRoomSecret } from './keep';
 import { cleanLook, plain } from '../safe';
 import { Parts, cut, type Part } from './parts';
@@ -135,6 +135,8 @@ export interface LobbyEvents {
   /** `called`: a guest has a place in the match that is on, and is about to be in it. */
   members(list: Member[], playing: boolean, called?: boolean): void;
   start(session: Session): void;
+  /** A validated start has arrived. Load the game while the first snapshots come. */
+  called?(): void;
   /** The next match will be on this island. */
   ahead?(map: number, size: number): void;
   /** The host has begun, and this island is not there yet. Resolves when it is. */
@@ -1147,7 +1149,7 @@ export class Lobby {
       const some = all.filter((_, i) => bits & (1 << i));
       if (some.length !== piece.need || new Set(some.map((s) => s.x)).size < piece.need) continue;
       const pack = await unseal(sealed.data, join(some));
-      await engine();
+      await Promise.all([engine(), matchCode()]);
       if (this.closed || this.hosting || this.hostPeer || this.proved) return;
       if (pack) return this.become(pack, 1);
     }
@@ -1758,7 +1760,7 @@ export class Lobby {
       if (data === undefined) return;
       this.proved = '';
       this.lostHost();
-      void unsqueeze(unbase64(data)).then(async (pack) => { await engine(); if (!this.closed && !this.hosting && !this.hostPeer) this.become(pack, 1); }, () => undefined);
+      void unsqueeze(unbase64(data)).then(async (pack) => { await Promise.all([engine(), matchCode()]); if (!this.closed && !this.hosting && !this.hostPeer) this.become(pack, 1); }, () => undefined);
       return;
     }
     if (message.t === 'heir' && this.hostPeer && Array.isArray(message.heirs) && typeof message.id === 'string' && cleanShare(message.share)) {
@@ -1825,6 +1827,8 @@ export class Lobby {
     if (message.t === 'emote' && this.who[message.who] && cleanEmote(message.emote)) this.on.emote?.(message.who, this.who[message.who].seat, cleanEmote(message.emote));
     if (!this.hostPeer) return;
     if (message.t === 'start' && fits(message.info) && Number.isInteger(message.match) && Number.isInteger(message.seat) && message.seat >= 0) {
+      if (!GuestSession) void matchCode().catch(() => undefined);
+      this.on.called?.();
       this.opening = { match: message.match, seat: message.seat, info: message.info };
       // Not a word to them before the first snapshot has said whether it still goes on.
       if (message.match === this.saw?.match) this.goesOn = { seat: message.seat, info: message.info, at: performance.now() };
@@ -1851,6 +1855,7 @@ export class Lobby {
     if (this.saw?.match !== match) this.saw = { match, seats: new Set(this.who.map((w) => w.seat).filter((seat) => seat >= 0 && !away.includes(seat))) };
   }
   private snapshot(bytes: Uint8Array): void {
+    if (!GuestSession) return;
     if (this.guest) return this.guest.receive(bytes);
     if (this.goesOn && this.saw && !this.opening) {
       const { seat, info, at } = this.goesOn;

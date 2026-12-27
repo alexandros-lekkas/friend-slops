@@ -29,7 +29,10 @@ const PATIENCE = 8000;
 let heard = 0;
 let watch: ReturnType<typeof setInterval> | undefined;
 let over = () => {};
-if (typeof Worker !== 'undefined' && typeof document !== 'undefined') {
+let begun = false;
+function begin(): void {
+  if (begun || typeof Worker === 'undefined' || typeof document === 'undefined') return;
+  begun = true;
   for (const job of jobs) {
     let done = () => {};
     waiting.set(nameOf(job), { here: new Promise<void>((ok) => (done = ok)), done });
@@ -55,6 +58,7 @@ if (typeof Worker !== 'undefined' && typeof document !== 'undefined') {
 
 /** Resolves when this plant is made, near and far, or everything. At once when the worker is gone. */
 export async function crafted(plant?: Plant): Promise<void> {
+  begin();
   if (!waiting.size) return;
   // Its file may never come. Somebody waits now, so from here on it has to say something now and then.
   const since = performance.now();

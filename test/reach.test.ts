@@ -16,7 +16,7 @@ const DT = 1 / 60;
 beforeAll(async () => {
   Motion.ground = () => 0;
   for (const k of ['0', '7']) makeBody(bodyOf(k));
-  await thingsReady;
+  await thingsReady();
   while (!bodiesReady()) await new Promise((r) => setTimeout(r, 5));
 });
 
