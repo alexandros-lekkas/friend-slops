@@ -20,13 +20,13 @@ export function doesOf(killer: boolean): Record<Deed, Does> {
   const go = (turn: number, word: string): Does => ({ picture: `<i style="rotate:${turn}deg">${icon('arrow')}</i>`, word });
   const [hit, grab] = [pic(killer ? 'swipe' : 'fist'), { picture: pic('take'), word: 'Grab' }];
   return {
-    KeyW: go(0, 'Walk'), KeyA: go(-90, 'Left'), KeyS: go(180, 'Back'), KeyD: go(90, 'Right'),
+    KeyW: go(0, 'Forward'), KeyA: go(-90, 'Left'), KeyS: go(180, 'Back'), KeyD: go(90, 'Right'),
     ShiftLeft: { picture: pic('run'), word: 'Run' }, Space: { picture: pic('jump'), word: 'Jump, dive' },
     Click: { picture: hit, word: killer ? 'Hit' : 'Hit, throw' }, Grab: grab,
     KeyR: { picture: hit, word: killer ? 'Hit' : 'Use, hit' }, KeyQ: grab,
     KeyE: TURNS[0], KeyF: killer ? { picture: pic('mask'), word: 'Trick' } : { picture: pic('coconut'), word: 'Throw' },
-    KeyG: { picture: pic('drop'), word: 'Drop' }, KeyL: { picture: pic('lantern'), word: 'Light' }, Tab: { picture: icon('map'), word: 'Map' },
-    KeyV: { picture: icon('view'), word: 'View' }, KeyB: { picture: WAVE, word: 'Wave' }, KeyT: { picture: icon('mic'), word: 'Talk' },
+    KeyG: { picture: pic('drop'), word: 'Drop' }, KeyL: { picture: pic('lantern'), word: 'Lantern' }, Tab: { picture: icon('map'), word: 'Map' },
+    KeyV: { picture: icon('view'), word: 'View' }, KeyB: { picture: WAVE, word: 'Emotes' }, KeyT: { picture: icon('mic'), word: 'Talk' },
   };
 }
 
@@ -110,7 +110,7 @@ function thumbs(killer: boolean): HTMLElement {
   const wave = box.querySelector<HTMLElement>('.say');
   if (wave) {
     wave.hidden = false;
-    wave.insertAdjacentHTML('beforeend', '<strong>Wave</strong>');
+    wave.insertAdjacentHTML('beforeend', '<strong>Emotes</strong>');
   }
   put('stop', { picture: icon('pause'), word: 'Pause' });
   box.insertAdjacentHTML('beforeend', `<div class="swipes">${icon('finger')}<strong>Look</strong></div><div class="chart">${icon('map')}<strong>Map</strong></div>`);
