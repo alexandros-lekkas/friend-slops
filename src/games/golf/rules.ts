@@ -107,8 +107,10 @@ export const golf = walking<State, Shot, Sound>({
     Number.isFinite(a.x) && Number.isFinite(a.z) && Math.abs(a.x) <= 1 && Math.abs(a.z) <= 1,
   act: putt,
   bot(p, { state }) {
-    const own = state.balls[p.id], other = state.balls[0];
-    const target = own.sunk && rolling(other) ? other : own;
+    const own = state.balls[p.id];
+    // Done, they get in the way of whichever ball rolls past, not always the same friend's.
+    const near = (b: Ball) => hypot(b.x - p.x, b.z - p.z);
+    const target = own.sunk ? state.balls.filter(rolling).reduce((a, b) => a === own || near(b) < near(a) ? b : a, own) : own;
     const dx = target.x + target.vx * 0.35 - p.x, dz = target.z + target.vz * 0.35 + (target === own ? 1 : 0) - p.z;
     const d = Math.max(1, hypot(dx, dz));
     return { mx: dx / d, mz: dz / d };

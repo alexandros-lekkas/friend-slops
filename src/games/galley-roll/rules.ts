@@ -5,6 +5,8 @@ import { walking, type Field, type Runner } from '../party/walking';
 export const LENGTH = 180;
 /** Dinners for each cook. More than six get in each other's way. */
 export const EACH = 8;
+/** Bots help, but dinner needs you: two of them alone fall short. */
+const PAUSE = 1.3;
 export const goal = (w: { players: unknown[] }) => EACH * Math.min(6, w.players.length);
 export type Kind = 'tomato' | 'fish';
 export interface Action { type: 'work' | 'throw' }
@@ -109,7 +111,7 @@ export const galley = walking<State, Action, Event>({
       if (p.bot && p.here && near(p, destination(p, w), 1.45)) {
         const f = held(w, p.id);
         // Leave a full stove alone until a space opens; do not drop the ingredient.
-        if (!(f?.stage === 3 && w.state.food.filter((food) => food.cook && food.stage < 4).length >= 2) && w.clock >= (w.state.cooldown[p.id] ?? 0) + 0.6) act(w, p.id, { type: 'work' }, events);
+        if (!(f?.stage === 3 && w.state.food.filter((food) => food.cook && food.stage < 4).length >= 2) && w.clock >= (w.state.cooldown[p.id] ?? 0) + PAUSE) act(w, p.id, { type: 'work' }, events);
       }
       if (!p.here) for (const f of w.state.food.filter((food) => food.holder === p.id)) {
         f.holder = -1; f.stuck = false; f.x = p.x; f.z = p.z; f.y = 0.2;

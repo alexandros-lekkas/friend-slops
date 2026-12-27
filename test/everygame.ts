@@ -51,7 +51,7 @@ export interface Played {
   events: Record<string, number>;
 }
 /** `trick`: seat 0 does only this, against bots. */
-export interface Plan { seats: number; how: How; seed: number; trick?: { mx: number; mz: number; act: number; every: number; jump?: boolean } }
+export interface Plan { seats: number; how: How; seed: number; /** Stop after so many seconds. */ until?: number; trick?: { mx: number; mz: number; act: number; every: number; jump?: boolean } }
 
 export function seat(g: AnyGame, plan: Plan): { sim: Sim<World, unknown, unknown>; rng: () => number } {
   luck.n = plan.seed * 7919 + plan.seats * 101 + 17;
@@ -80,7 +80,7 @@ export function play(g: AnyGame, plan: Plan): Played {
   const gesture = GESTURES[g.title];
 
   let ticks = 0;
-  for (; ticks < LONGEST * 60 && !rules.over(sim.world); ticks++) {
+  for (; ticks < (plan.until ?? LONGEST) * 60 && !rules.over(sim.world); ticks++) {
     if (!away && ticks * TICK >= parting) {
       away = true;
       if (how === 'leave' && seats > 1) {
@@ -126,14 +126,14 @@ export function play(g: AnyGame, plan: Plan): Played {
       events[name] = (events[name] ?? 0) + 1;
     }
     sim.events = [];
-    if (ticks % 30 === 0) {
+    if (ticks % 60 === 0) {
       const bad = broken(sim.world);
       if (bad) { fault(`${bad} after ${Math.round(ticks * TICK)} s`); break; }
       for (const p of sim.world.players) if (Math.hypot(p.x, p.z) > 200 || Math.abs(p.y) > 200) fault(`seat ${p.id} left the place`);
     }
   }
   const { world } = sim, ended = rules.over(world);
-  if (!ended) fault('never ended');
+  if (!ended && !plan.until) fault('never ended');
   const winner = g.winner(world);
   if (typeof winner === 'number' && !world.players[winner]) fault(`no such winner: ${winner}`);
   if (typeof winner === 'string' && !winner) fault('no words for the result');

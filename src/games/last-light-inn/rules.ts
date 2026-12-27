@@ -1,6 +1,7 @@
 /** Last Light Inn. All decisions and hidden positions belong to the host. */
 import { atan2 } from '../../sim/exact';
 import { stride, TICK, walker } from '../../sim/stride';
+import { imperfect, personality } from '../party/bots';
 import { idleInput, type Body, type Input, type Rules, type Sim } from '../party/types';
 import { chance, type Runner } from '../party/walking';
 
@@ -13,7 +14,7 @@ const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => M
 export interface Lantern { held: boolean; x: number; z: number; until: number; safe: number }
 export interface World { players: Runner[]; clock: number; state: {
   ghost: number; lit: boolean[]; /** A wick just put out smokes until then and takes no light. */ smoke: number[]; doors: number[]; lanterns: Lantern[]; ready: number[][]; points: number[];
-  winner: '' | 'friends' | 'ghost' | 'draw'; hold: number; started: boolean;
+  /** Another temper for the bots every round. */ luck: number; winner: '' | 'friends' | 'ghost' | 'draw'; hold: number; started: boolean;
 } }
 export type Act = { k: 'lamp' | 'boo' | 'door' };
 export type Event = { k: 'light' | 'snuff' | 'boo' | 'door' | 'pick' };
@@ -49,8 +50,9 @@ export function movePlayer(body: Body, input: Input, w: World): void {
   });
   p.y += ground(p.z); p.pitch = input.pitch;
 }
-const SNUFF = (n: number) => (globalThis as any).C;
 const SMOKE = 1.5;
+/** The ghost tires towards morning: early on nobody can hold every lamp for five seconds, at the end a good crew can. */
+const breath = (clock: number) => 3.5 + clock / 40;
 function action(w: World, id: number, a: Act, events: Event[]): void {
   const p = w.players[id], s = w.state;
   if (!p?.here || !s.started || s.winner) return;
@@ -64,7 +66,7 @@ function action(w: World, id: number, a: Act, events: Event[]): void {
     }
     const i = LAMPS.findIndex((l, n) => floorAt(p.z) === l.floor && distance(p, l) < 2 && s.lit[n] === ghost && (ghost || s.smoke[n] <= w.clock));
     if (i < 0) return;
-    s.lit[i] = !ghost; s.points[id]++; s.ready[id][0] = w.clock + (ghost ? SNUFF(w.players.length - 1) : .6);
+    s.lit[i] = !ghost; s.points[id]++; s.ready[id][0] = w.clock + (ghost ? breath(w.clock) : .6);
     // Counted here: a friend with a later seat may light it again within the same tick.
     if (ghost) { s.smoke[i] = w.clock + SMOKE; s.hold = 0; }
     events.push({ k: ghost ? 'snuff' : 'light' });
@@ -107,7 +109,7 @@ function botInput(w: World, p: Runner): Input {
   const d = Math.hypot(x - p.x, z - p.z);
   return { ...idleInput(), mx: d > .3 ? (x - p.x) / d : 0, mz: d > .3 ? (z - p.z) / d : 0, yaw: atan2(x - p.x, z - p.z), sprint: false };
 }
-const fresh = (): World => ({ players: [], clock: 0, state: { ghost: -1, lit: LAMPS.map((_, i) => i % 4 === 0), smoke: LAMPS.map(() => 0), doors: [0, 0, 0], lanterns: [], ready: [], points: [], winner: '', hold: 0, started: false } });
+const fresh = (): World => ({ players: [], clock: 0, state: { ghost: -1, lit: LAMPS.map((_, i) => i % 4 === 0), smoke: LAMPS.map(() => 0), doors: [0, 0, 0], lanterns: [], ready: [], points: [], luck: chance(1e6), winner: '', hold: 0, started: false } });
 export const inn: Rules<World, Act, Event> = {
   over: (w) => !!w.state.winner,
   open: (w) => w.state.started ? [] : undefined,
@@ -148,7 +150,11 @@ export const inn: Rules<World, Act, Event> = {
         for (const p of world.players) {
           const l = world.state.lanterns[p.id];
           if (!l.held && world.clock >= l.until) { l.held = true; l.safe = world.clock + 3; }
-          if (p.bot && p.here) { movePlayer(p, botInput(world, p), world); for (const k of ['lamp', 'boo', 'door'] as const) action(world, p.id, { k }, this.events); }
+              if (p.bot && p.here) {
+            movePlayer(p, { ...idleInput(), ...imperfect(botInput(world, p), world.clock, personality(world.state.luck + p.id)) }, world);
+            // A bot needs a moment to press a button, like anybody.
+            if ((Math.round(world.clock * 60) + p.id * 11) % 30 === 0) for (const k of ['lamp', 'boo', 'door'] as const) action(world, p.id, { k }, this.events);
+          }
         }
         world.state.hold = world.state.lit.every(Boolean) ? world.state.hold + TICK : 0;
         if (world.state.hold >= 5) world.state.winner = 'friends';

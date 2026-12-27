@@ -51,9 +51,13 @@ const routes = nodes.map((_, goal) => {
   return next;
 });
 function nearest(p: { x: number; z: number }) {
-  let best = 0, score = Infinity;
-  nodes.forEach((n, i) => { const d = hypot(n.x - p.x, n.z - p.z); if (d < score && sight(p.x, p.z, n.x, n.z, .3)) { score = d; best = i; } });
-  return best;
+  // Nearly always one of the few around you. Looking along a line is slow, so the others are asked only then.
+  for (const reach of [1.5, Infinity]) {
+    let best = -1, score = reach;
+    nodes.forEach((n, i) => { const d = hypot(n.x - p.x, n.z - p.z); if (d < score && sight(p.x, p.z, n.x, n.z, .3)) { score = d; best = i; } });
+    if (best >= 0) return best;
+  }
+  return 0;
 }
 function bot(p: Runner, w: Train) {
   if (!w.state.started || w.state.out.includes(p.id) || w.state.winner !== -1) return {};
@@ -63,10 +67,12 @@ function bot(p: Runner, w: Train) {
   let target: { x: number; z: number };
   if (p.id === holder.id) target = live.reduce((a, b) => hypot(a.x - p.x, a.z - p.z) < hypot(b.x - p.x, b.z - p.z) ? a : b);
   else {
-    target = nodes.reduce((a, b) => {
-      const score = (n: { x: number; z: number }) => hypot(n.x - holder.x, n.z - holder.z) - .23 * hypot(n.x - p.x, n.z - p.z);
-      return score(a) > score(b) ? a : b;
-    });
+    let best = -Infinity;
+    target = p;
+    for (const n of nodes) {
+      const score = hypot(n.x - holder.x, n.z - holder.z) - .23 * hypot(n.x - p.x, n.z - p.z);
+      if (score >= best) { best = score; target = n; }
+    }
   }
   if (!sight(p.x, p.z, target.x, target.z)) {
     const from = nearest(p), to = nearest(target), next = routes[to][from];

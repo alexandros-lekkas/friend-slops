@@ -45,6 +45,7 @@
   "test/emotes.test.ts": 16,
   "test/ends.test.ts": 11,
   "test/even.test.ts": 11,
+  "test/everygame.test.ts": 11,
   "test/explained.test.ts": 21,
   "test/feel.test.ts": 50,
   "test/firstmist.test.ts": 20,
