@@ -5,7 +5,12 @@ set -eu
 site=${1:-http://localhost:5173}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-npm run people -- --cast
+# Refresh just the cast artwork from existing bakes while the home scene is being worked on.
+if [ "$site" = --pictures ]; then
+  site=${2:-http://localhost:5173}
+else
+  npm run people -- --cast
+fi
 node tools/who.mjs "$site"
 node tools/who.mjs "$site" --wear island --name face
 python3 tools/heads.py
@@ -15,5 +20,3 @@ node tools/emotes-sheet.mjs "$work/plates"
 node tools/runners.mjs "$work/run"
 node tools/runners.mjs "$work/run" --built --loop
 sh tools/runloop.sh "$work/run"
-npx vite build --outDir "$work/dist"
-node tools/still.mjs --dist "$work/dist"

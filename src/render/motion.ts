@@ -3383,7 +3383,7 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     };
     switch (rest) {
       case 'hip': place(1, 0.197, 0.661, 0.102, 2.05); break;
-      case 'strap': place(1, 0.121, 0.862, 0.176, 0.8); break;
+      case 'strap': place(1, 0.119, 0.91, 0.199, 0.13); break;
       case 'bag': place(1, 0.128, 0.687, 0.189, 1.85); break;
       case 'hips': for (const s of [0, 1]) place(s, 0.242, 0.655, 0.092, 2.08); break;
       case 'pockets': for (const s of [0, 1]) place(s, 0.141, 0.586, 0.072, 1.42); break;

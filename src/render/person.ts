@@ -106,7 +106,7 @@ Motion.ground = (x, z, y, stairs = 0) => {
 /** People's shadows. With everything else's they would change its shader back and forth in every picture. */
 const SHADE = new THREE.MeshDepthMaterial({ side: THREE.BackSide });
 
-export const EYE = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.91, roughness: 1 });
+export const EYE = new THREE.MeshStandardMaterial({ color: '#e2e0dc', emissive: '#ffffff', emissiveIntensity: 0.18, roughness: 1 });
 // An even white, as drawn: the whole oval takes the light of its middle, or one half goes grey like a bead.
 EYE.onBeforeCompile = (s) => {
   s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(mix(normal, vec3(0.0, 0.3, 0.95), 0.88));');
