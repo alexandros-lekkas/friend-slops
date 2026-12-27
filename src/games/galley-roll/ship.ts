@@ -121,7 +121,7 @@ export function ship() {
 
   // Heaps to grab from.
   const heap = (x: number, z: number, kind: 'tomato' | 'fish') => {
-    const g = new Group(); g.position.set(x, 1, z); root.add(g);
+    const g = new Group(); g.position.set(x, 1, z); g.scale.setScalar(0.84); root.add(g);
     if (kind === 'tomato') {
       const c = solid([crate(1, '#d09a58').scale(1.2, 0.36, 1.4)], surface); g.add(c);
       for (let i = 0; i < 11; i++) { const f = food('tomato'); f.position.set((i % 3 - 1) * 0.33, 0.3 + (i > 8 ? 0.24 : 0) + rand(i) * 0.05, i > 8 ? (i - 9.5) * 0.4 : (Math.floor(i / 3) - 1) * 0.38); f.rotation.set(rand(i) * 0.6, i, rand(i + 4) * 0.6); f.scale.setScalar(1.05); g.add(f); }
@@ -155,7 +155,8 @@ export function ship() {
     rails.push(shape(tube(0.03, 0.03, 7.6, 8), brass, METAL, { at: [side * 4.15, 2.98, -0.6], turn: [PI / 2, 0, 0] }));
     for (const z of [-4.2, -0.6, 3]) rails.push(shape(tube(0.02, 0.02, 0.4, 6), brass, METAL, { at: [side * 4.15, 3.1, z] }));
     [-4.1, -3.3, -2.45, -0.3, 0.65, 1.7, 2.7].forEach((z, i) => {
-      const n = (i * 2 + (side > 0 ? 3 : 0)) % 5, at: Vec3 = [side * 4.15, 2.96, z];
+      // Nothing wide where the camera goes.
+      const n = i > 3 ? [1, 4, 1][i - 4] : (i * 2 + (side > 0 ? 3 : 0)) % 5, at: Vec3 = [side * 4.15, 2.96, z];
       const hook = shape(new TorusGeometry(0.05, 0.014, 6, 12, PI * 1.5), brass, METAL, { at: [0, -0.04, 0] });
       if (n === 0 || n === 3) {
         const p = pan(n ? 0.2 : 0.26); p.rotation.set(-PI / 2, 0, 0); p.position.y = n ? -0.84 : -0.9;

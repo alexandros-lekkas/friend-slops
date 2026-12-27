@@ -7,10 +7,10 @@ const SIDE = 72;
 export function sea() {
   const group = new Group(), geo = new PlaneGeometry(2, 2, SIDE, SIDE).rotateX(-Math.PI / 2), at = geo.attributes.position, up = geo.attributes.normal;
   const far = (u: number) => u * 14 + u ** 5 * 130;
-  const colors = new BufferAttribute(new Float32Array(at.count * 3), 3), deep = new Color('#0c3f4d'), mid = new Color('#2a7f86'), foam = new Color('#e3f1e8'), c = new Color();
+  const colors = new BufferAttribute(new Float32Array(at.count * 3), 3), deep = new Color('#062b38'), mid = new Color('#1d7d78'), foam = new Color('#d9efe6'), c = new Color();
   geo.setAttribute('color', colors);
   for (let i = 0; i < at.count; i++) at.setXYZ(i, far(at.getX(i)), 0, far(at.getZ(i)));
-  const water = new Mesh(geo, new MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }));
+  const water = new Mesh(geo, new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
   water.frustumCulled = false;
   group.add(water);
   const drops = 220, streaks = new Float32Array(drops * 6);
@@ -34,7 +34,7 @@ export function sea() {
         const hull = abs(x) < 6.6 && abs(z) < 6.4;
         at.setY(i, hull ? -7 : y);
         up.setXYZ(i, -dx * 1.6, 1, -dz * 1.6);
-        const crest = max(0, min(1, (y / (rise * wild) - 0.42) * 1.9 + sin(x * 2.7 + z * 1.9 + time) * 0.12));
+        const crest = max(0, min(1, (y / (rise * wild) - 0.78 + sin(x * 1.9 + z * 2.6 + time * 0.8) * 0.2 + sin(x * 4.3 - z * 1.7) * 0.12) * 4));
         c.copy(deep).lerp(mid, max(0, min(1, y * 0.45 + 0.4))).lerp(foam, crest);
         colors.setXYZ(i, c.r, c.g, c.b);
       }

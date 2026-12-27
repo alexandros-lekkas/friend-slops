@@ -25,7 +25,7 @@ export interface State {
 }
 export type World = Field<State>;
 export const STATIONS = {
-  tomato: { x: -4.7, z: 2.4 }, fish: { x: 4.7, z: 2.4 },
+  tomato: { x: -4.7, z: 1.1 }, fish: { x: 4.7, z: 1.1 },
   chop: { x: -4.7, z: -1.3 }, cook: { x: 4.7, z: -1.3 }, serve: { x: 0, z: -4.7 },
 };
 /** Where the three hungry gulls sit on the sill. */
@@ -86,7 +86,7 @@ function fall(w: World, p: Runner, k: 'fall' | 'pan', way: number, events: Event
   w.state.fell[p.id] = w.clock;
   w.state.cooldown[p.id] = w.clock + FALL * 0.8;
   const f = held(w, p.id);
-  if (f) toss(f, p, way * 7, sin(p.yaw) * 2, 4.4);
+  if (f) toss(f, p, way * 7, sin(p.yaw) * 2, 2.4);
   say(events, k, p, { way });
 }
 function toss(f: Food, p: Runner, vx: number, vz: number, vy: number) {

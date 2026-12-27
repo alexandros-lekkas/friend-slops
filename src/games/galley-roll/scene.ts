@@ -247,7 +247,7 @@ export const scene = (scene: LitScene, signal: AbortSignal) => {
       if (time.textContent !== clocked) { time.textContent = clocked; time.classList.toggle('late', left <= 15); }
       if (count.textContent !== plates) {
         count.textContent = plates;
-        if (s.delivered > delivered) count.parentElement!.animate([{ scale: 1.45 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
+        if (s.delivered > delivered) count.parentElement!.animate([{ scale: 1.2 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
         delivered = s.delivered;
       }
       if (wants !== list) { wants = list; orders.innerHTML = s.orders.map(pictogram).join(''); }

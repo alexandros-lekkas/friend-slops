@@ -13,7 +13,7 @@ export default game({
   color: '#f2bf4b', style: { letters: '#fff1cf', plate: '#1d474d' }, music: 'storm',
   tension: (w) => { const big = surge(w.clock); return Math.max(big && big.t < 1.5 ? 1 : 0, (w.clock - 100) / 90); },
   sounds: ['cloth-flap', 'wood-knock', 'pan-sizzle', 'water-plop', 'steam-jet', 'snowball-hit', 'rubber-squeak', 'bubble-trail', 'toy-squeak', 'metal-clang', 'metal-rattle', 'fall-whistle', 'soft-thud', 'wood-creak', 'splash-big', 'wind-gust', 'heavy-thud'],
-  mood: { ...day, sun: ['#cfeaf0', 1.5], sky: ['#c9dfe2', '#8a7a66', 1], fog: ['#5f8a92', 0.01], zenith: '#27404f', direction: [-14, 22, -30], lamps: [13, 1.6, 4], exposure: 1.3, saturation: 1.1, contrast: 1.05, bloom: 0.4, glow: 1, air: 0.004 },
+  mood: { ...day, sun: ['#cfeaf0', 1.5], sky: ['#c9dfe2', '#8a7a66', 1], fog: ['#4b7480', 0.008], zenith: '#1d3342', direction: [-14, 22, -30], lamps: [13, 1.6, 4], exposure: 1.3, saturation: 1.1, contrast: 1.05, bloom: 0.4, glow: 1, air: 0.004 },
   winner: (w) => w.state.delivered >= goal(w) ? 'Dinner survived!' : `${w.state.delivered} dinners of ${goal(w)}`,
   prompt: (w) => { const big = surge(w.clock); return big && big.t < 0.5 ? 'Hold on!' : ''; },
   pose: (id, _count, runner) => legs(id, runner),
