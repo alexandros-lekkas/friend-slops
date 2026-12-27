@@ -13,7 +13,7 @@ const { dumb, now } = vi.hoisted(() => {
 const $ = (id: string) => document.getElementById(id) as any;
 
 vi.mock('../src/hud', () => ({ $: (id: string) => document.getElementById(id), Hud: class { constructor() { return dumb(); } } }));
-vi.mock('../src/audio', () => ({ Sound: class { constructor() { return dumb(); } } }));
+vi.mock('../src/audio', () => ({ Sound: class { constructor() { return dumb({ levels: (now as any).levels = vi.fn() }); } } }));
 vi.mock('../src/render/view', () => ({ View: class { constructor() { return dumb({ begin: async (world: unknown) => void now.played.push(world) }); } } }));
 vi.mock('../src/render/stage', () => ({ Stage: class { constructor() { return dumb({ ready: new Promise<void>((done) => ((now as any).drawn = done)) }); } } }));
 vi.mock('../src/render/portrait', () => ({ Portrait: class { constructor() { return dumb({ begin: async () => undefined }); } } }));
@@ -193,6 +193,7 @@ it('the musket of the last match is out of the hands when it ends, is left, and 
 vi.mock('../src/games/broke-by-midnight/entrance', () => ({ Casino: class {
   match?: object;
   receive() { this.match = {}; }
+  end() { this.hide(); }
   hide() { this.match = undefined; }
 } }));
 
@@ -204,6 +205,9 @@ it('protects another game from automatic reloads until the room closes', async (
   await soon();
   const { busy } = await import('../src/net/newpage');
   expect([busy.now(), busy.soon()]).toEqual([true, true]);
+  const levels = (now as any).levels;
+  levels.mockClear();
   room.on.closed('The host left');
+  expect(levels).toHaveBeenCalledOnce();
   expect([busy.now(), busy.soon()]).toEqual([false, false]);
 });

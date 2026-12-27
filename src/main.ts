@@ -261,7 +261,7 @@ async function swap(): Promise<void> {
 }
 
 function showMenu(screen: Screen = 'home', note = ''): void {
-  if (casino?.visible || casino?.match) casino.hide();
+  hideCasino();
   // Once done, How to play goes back beside Practice (index.html).
   if (Tutorial.seen) {
     $('alone').prepend($('learn'));
@@ -1330,6 +1330,11 @@ function prepareCasino(): Promise<Casino> {
     }))
     .catch((err) => { approaching = undefined; throw err; });
 }
+function hideCasino(): void {
+  if (!casino?.visible && !casino?.match) return;
+  casino.hide();
+  totem.sound(settings.sounds, settings.music);
+}
 function finishCasino(): void {
   const room = lobby, plaza = stage.plaza;
   const back = () => {
@@ -1359,9 +1364,8 @@ function showCasino(dt: number): boolean {
     return true;
   }
   if (casino.visible || casino.match) {
-    casino.hide();
+    hideCasino();
     $('menu').hidden = !!session;
-    totem.sound(settings.sounds, settings.music);
   }
   return false;
 }
