@@ -24,7 +24,7 @@ beforeEach(async () => {
   keys = {}; places = {}; said = [];
   vi.stubGlobal('Image', class {});
   vi.stubGlobal('navigator', {});
-  vi.stubGlobal('document', { addEventListener() {}, createElement: () => new Bit(), getElementById: place, body: { append: (b: Bit) => (box = b) }, querySelector: (s: string) => (s.includes(':not(') ? null : place(s)) });
+  vi.stubGlobal('document', { addEventListener() {}, createElement: () => new Bit(), getElementById: place, body: { dataset: {}, append: (b: Bit) => (box = b) }, querySelector: (s: string) => (s.includes(':not(') ? null : place(s)) });
   vi.stubGlobal('addEventListener', (kind: string, f: Hear) => void (keys[kind] ??= []).push(f));
   vi.stubGlobal('innerWidth', 1280);
   vi.stubGlobal('innerHeight', 720);
@@ -82,6 +82,13 @@ it('at home there is no wheel over Play: B plays one at once, held or not, and s
   stage.showing = 'lobby';
   canvas.heard.click({ clientX: 400, clientY: 350 });
   expect([box.hidden, said.length]).toEqual([false, 2]);
+});
+it('on the plaza a click on yourself is left to the plaza, where it is the next person', () => {
+  for (const at of ['home', 'on']) {
+    document.body.dataset.plaza = at;
+    canvas.heard.click({ clientX: 400, clientY: 350 });
+    expect([box.hidden, said.length]).toEqual([true, 0]);
+  }
 });
 it('in a text field B is a letter', () => {
   const field = { closest: (s: string) => (s.includes('input') ? {} : null) };
