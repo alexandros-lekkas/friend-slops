@@ -19,7 +19,7 @@ The work goes on until midnight, 28 December 00:00 Athens. The account allows a 
 There is no image generation here. Where a brief says paint, use the pictures in `~/.cache/friend-slops-swarm/bar/` and docs/style.md as the target instead. Do not look for another way to a picture generator.
 
 ## Spend with care
-- Paid credits. No subagents, except judges: at most two at a time and three rounds, only for what is looked at (`delegate_task`, provider `codexApi`, model `gpt-6-astra`, shared checkout, read only; they get pictures and rubric, not your view). If that tool is missing, judge yourself with a written score.
+- Paid credits. No subagents, except judges: at most two at a time and three rounds, only for what is looked at. Use Codex's own `spawn_agent` (read only; they get pictures and rubric, not your view), not `delegate_task`: that one stands in a queue of 40 minutes. If it is missing, judge yourself with a written score.
 - Do not read long logs or whole big files into your context. Wait for long commands in one call, not by asking again and again.
 - Commit and push whenever something works. If you are blocked twice by the same thing, push, say so and stop.
 
