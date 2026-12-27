@@ -1,0 +1,61 @@
+import { expect, it } from 'vitest';
+import { idleInput } from '../src/games/party/types';
+import { Match } from '../src/games/party/match';
+import { GuestSession, HostSession, type Session, type Snap } from '../src/games/party/session';
+import { rules } from '../src/games/__NAME__/rules';
+
+it('__NAME__ finishes with bots, sends only public state, and continues after the host leaves', () => {
+  const sent: Snap[] = [];
+  const shown: unknown[] = [];
+  let host!: HostSession<ReturnType<typeof rules.create>['world'], never, never>;
+  host = new HostSession(rules, 0, (_peer, packet) => {
+    sent.push(structuredClone(packet));
+    shown.push(structuredClone(rules.visible?.(host.world, 'state', 1) ?? host.world.state));
+  });
+  host.game.join('One', 0);
+  host.game.join('Two', 1);
+  rules.start?.(host.game);
+  host.add('two', 1);
+  for (let i = 0; i < 30; i++) host.tick(idleInput());
+  expect(sent.length).toBeGreaterThan(0);
+  for (const [i, packet] of sent.entries()) {
+    const state = JSON.parse(packet.w ?? packet.d ?? '{}').state;
+    if (state !== undefined) expect(state).toEqual(shown[i]);
+  }
+  // If you add hidden fields or events, assert their exact values are absent from every sent packet.
+  const guest = new GuestSession(rules, 1, sent[0], () => {});
+  for (const packet of sent.slice(1)) guest.receive(packet);
+  expect(guest.world.state).toEqual(shown.at(-1));
+  const next = rules.load!(guest.last, undefined);
+  expect(next.world.players.map((p) => p.id)).toEqual(host.world.players.map((p) => p.id));
+  for (let i = 0; i < 60 * 70 && !rules.over(next.world); i++) next.step();
+  expect(rules.over(next.world)).toBe(true);
+  expect(next.world.state.winner).toBeGreaterThanOrEqual(0);
+});
+
+it('__NAME__ keeps the round going when the host leaves', () => {
+  const who = [{ peer: '', name: 'One', look: 0 }, { peer: 'two', name: 'Two', look: 1 }];
+  const wire = { toHost: [] as object[], toGuest: [] as object[] };
+  const room = { hosting: true, who, me: 0, gate: (_: string, m: object) => wire.toGuest.push(m), playerKey: (p: string) => p || 'one' };
+  const other = { hosting: false, who, me: 1, gate: (_: string, m: object) => wire.toHost.push(m), playerKey: (p: string) => p || 'two' };
+  let a!: Session<ReturnType<typeof rules.create>['world'], never, never>;
+  let b!: typeof a;
+  const host = new Match(room as never, rules, (s) => (a = s), () => {}, '__NAME__');
+  const guest = new Match(other as never, rules, (s) => (b = s), () => {}, '__NAME__');
+  host.start();
+  guest.join(wire.toGuest.shift() as never);
+  host.receive('two', wire.toHost.shift());
+  for (let i = 0; i < 18; i++) {
+    if (host.ready()) a.tick(idleInput());
+    for (const packet of wire.toGuest.splice(0)) guest.receive('', packet);
+  }
+  const before = b.world.clock;
+  const kept = structuredClone(host.save(false)!); // No host world or saved secrets.
+  other.hosting = true;
+  other.who = [who[1]];
+  guest.takeOver(kept);
+  expect(b.me).toBe(1);
+  expect(b.world.players.map((p) => p.here)).toEqual([false, true, true, true]);
+  for (let i = 0; i < 60; i++) if (guest.ready()) b.tick(idleInput());
+  expect(b.world.clock).toBeGreaterThan(before);
+});

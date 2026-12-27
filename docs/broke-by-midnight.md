@@ -20,7 +20,7 @@ Each of the five nights lasts four minutes plus settlement. Everyone starts the 
 
 The spotlight doubles the profit on a winning round. During happy hour it covers all tables for 60 seconds. The sink starts each night with five plates per player, capped at 30. Scrub twelve times for enough change to work towards another bet. Late arrivals never refill the sink. The night’s receipt shows what was paid and what is still owed. Everyone can ready up early. After the last receipt the host can go straight back to the plaza or wait for the automatic return.
 
-If the host leaves, the evening goes on in a friend's browser within seconds, with every purse, debt, bet, seat and the clock. Whoever left finds their seat and purse again by the same link. Only when the host's browser dies without a word and a single friend is left, hands with cards or dice nobody has seen are called off and their stakes go back. See [When the host leaves](adding-a-game.md#when-the-host-leaves).
+If the host leaves, the evening goes on in a friend's browser within seconds, with every purse, debt, bet, seat and the clock. Whoever left finds their seat and purse again by the same link. Only when the host's browser dies without a word and a single friend is left, hands with cards or dice nobody has seen are called off and their stakes go back. See [When the host leaves](game-kit.md#when-the-host-leaves).
 
 ## Where to change things
 
