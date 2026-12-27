@@ -9,7 +9,7 @@ const { PEOPLE } = await import('../src/people');
 const { wearing } = await import('../src/render/cast');
 
 const body = makeBody(wearing('island', 0));
-const hoodie = makeBody(wearing('plaza', 4));
+const hoodie = makeBody(wearing('plaza', 5));
 beforeAll(async () => {
   while (!bodiesReady()) await new Promise(resolve => setTimeout(resolve, 5));
 });
@@ -40,7 +40,7 @@ it('nothing at rest, an action on either side, and nothing left afterwards', () 
 });
 
 it('uses the person’s skin and the actual sleeve of each outfit', () => {
-  for (const [source, n] of [[body, 0], [hoodie, 4]] as const) {
+  for (const [source, n] of [[body, 0], [hoodie, 5]] as const) {
     const hands = new ActionHands(source);
     const c = hands.palm.geometry.attributes.color;
     const skin = new THREE.Color(PEOPLE[n].skin);
@@ -51,8 +51,8 @@ it('uses the person’s skin and the actual sleeve of each outfit', () => {
     expect(hands.arm.material).toBe(source.material);
     for (const side of [0, 1]) {
       hands.sample(new THREE.PerspectiveCamera(), ACTIONS.wave, 0.2, side);
-      // A bead bracelet on the left only, a hoodie on both.
-      expect(hands.arm.visible).toBe(source === hoodie || !side);
+      // The track outfit has one wristband on the right, the jumper has two cuffs.
+      expect(hands.arm.visible).toBe(source === hoodie || side === 1);
     }
     hands.dispose();
   }
