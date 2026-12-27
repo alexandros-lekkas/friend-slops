@@ -167,6 +167,17 @@ gh workflow run deploy.yml --ref main -f target=back
 
 A page opened on the newer version has its files in its own offline copy, except what only a gate or Ultra asks for. Such a page needs a reload.
 
+## What nobody has tried yet
+
+The rehearsal runs two local Workers and swaps them behind a local proxy. It shows what happens to a player's page, storage and room. It does not run `target=cutover`, `target=cutover-back` or `target=back`, because those need Cloudflare. So these can still go wrong at the real move:
+
+* **The upload is refused.** The token may lack a right, or Cloudflare may reject the settings or two uploads in a row. This happens before any traffic changes. Players notice nothing.
+* **The switch works, but the real Worker behaves differently.** Local Workers have no real domain, stored data, secrets, quotas or places around the world. A bad page would be live until the way back has run. The check afterwards only finds it. It does not go back by itself.
+* **The way back fails or is slow.** This is the worst one: players stay on a bad version. The job installs packages first, so allow a few minutes. The five minutes above are a goal, not a measurement. Keep `before`, `back` and `next` at hand, and somebody signed in to the Cloudflare dashboard, who can pick the earlier version there.
+* **Stored data does not go back.** Versions carry code and files only. Both use the same class and tables today. Check that again if `deploy/worker.js` changes.
+
+Before the move, do `target=back` and return once on friend-slops.aflekkas.com. It uses the same Cloudflare commands on a Worker with few players. That leaves the two uploads and the original's data and secrets as the untried part. Move at a quiet hour with nobody in a match.
+
 ## Roll back the original address within five minutes
 
 At a bad page, missing file, failed smoke check, split room or missing profile, stop further releases. Use the paired **back** ID from the upload step log or summary. It runs 0.58 with the new chunks included. `before` is the original unpaired version and lacks those chunks. Do not rebuild, purge caches, switch DNS or change data.
