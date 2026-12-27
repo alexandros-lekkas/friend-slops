@@ -16,7 +16,7 @@ import { icon } from '../ui';
 import { Round, type Library, type Visit } from './gate';
 import type { Open } from './load';
 import type { Session } from './party/session';
-import { idleInput, type Rules } from './party/types';
+import { idleInput, type Body, type Rules } from './party/types';
 import type { Runner } from './party/walking';
 import './game.css';
 
@@ -49,6 +49,8 @@ export interface Game<W extends World, A, E> {
   inside?: Inside;
   event?(e: E, me: number, sound: Library['sound']): void;
   prompt?(w: W, me: number): string;
+  /** The point a disguised player or spectator follows. Network bodies stay public. */
+  follow?(w: W, seat: number): Pick<Body, 'x' | 'y' | 'z'> | undefined;
   buttons?: { label: string; key: string; action: A }[];
 }
 
@@ -282,7 +284,9 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     PRONE.value = 0;
     s?.frame(1);
     if (s) for (const e of s.take()) spec.event?.(e, s.me, app.sound);
-    const p = s?.poses[s.me];
+    const pose = s?.poses[s.me];
+    const focus = s && spec.follow?.(s.world, s.me);
+    const p = pose && focus ? { ...pose, ...focus } : pose;
     if (stage || !p) {
       if (camera.view?.enabled) camera.clearViewOffset();
       // Before a wall it stays nearer and sees wider.
