@@ -5,7 +5,6 @@
  */
 import * as THREE from 'three';
 import { pictureHeight } from '../glass';
-import { settings } from '../settings';
 import { wearing } from '../render/cast';
 import { ease, Follow } from '../render/follow';
 import { Fires } from '../render/effects';
