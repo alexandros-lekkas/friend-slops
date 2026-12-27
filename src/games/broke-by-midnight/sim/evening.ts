@@ -49,6 +49,9 @@ export function mayPlay(w: When, p: Entry, place: string | { kind: string; area?
 }
 
 export const platePay = (day: number) => Math.ceil(buyIn(day) / 38);
+// The pusher recycles its own coins. Doubling a spill on every cycle creates a guaranteed profit.
+// Player-funded pots also stay out of the spotlight.
+export const canLight = (kind: string) => !['pusher', 'poker', 'liars', 'cups', 'sink', 'bar', 'shark', 'shop'].includes(kind);
 export const lightCap = (day: number) => Math.round(night(day).stake * 0.25);
 /** Give a contender a fresh stake and exactly one line to clear. */
 export function stake(p: Entry & { cash: number; owes: number }, day: number, buying = false) {

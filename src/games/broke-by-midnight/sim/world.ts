@@ -1,4 +1,4 @@
-import { DAYS, NIGHTS, night, type Entry, type Perk } from './evening';
+import { DAYS, NIGHTS, canLight, night, type Entry, type Perk } from './evening';
 export { DAY, DAYS, NIGHT } from './evening';
 import type { Body } from '../party/types';
 import { PLACES } from './room';
@@ -295,7 +295,7 @@ export const freshWorld = (): World => ({
 
 export const twist = (w: World): Twist | undefined => TWISTS[w.day - 1]?.k;
 /** Does this table pay extra now? */
-export const boosted = (w: World, s: number): boolean => w.clock < w.golden || (s >= 0 && w.tonight.spot === s);
+export const boosted = (w: World, s: number): boolean => !!PLACES[s] && canLight(PLACES[s].kind) && (w.clock < w.golden || w.tonight.spot === s);
 /** Just knocked over, or up again but still safe. */
 export const safe = (w: World, p: Player): boolean => p.down > 0 && w.clock < p.down + RECOVER;
 /** What somebody has on the tables that is not decided yet. */

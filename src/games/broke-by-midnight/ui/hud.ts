@@ -59,7 +59,7 @@ export class Hud {
     this.panels = new Panels(act, sound);
     this.ranks = new Ranks(touch, invite);
     $('due').prepend(icon('shark'));
-    $('golden').textContent = `Every table ${LIT}`;
+    $('golden').textContent = `House games · ${LIT}`;
   }
 
   /** A new room starts with an empty board. */
