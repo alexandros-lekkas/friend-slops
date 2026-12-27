@@ -3,7 +3,7 @@ import { money } from '../../money';
 import { bestFive, grouped, title } from '../../sim/hands';
 import type { Hand, Poker, World } from '../../sim/world';
 import { button, cards, el } from '../../ui/dom';
-import { nameOf, who } from '../friends';
+import { nameOf } from '../friends';
 import { keys } from '../keys';
 import { Tags } from '../tags';
 import { cardBoxes, mine, signs, turned } from './cards';
@@ -11,7 +11,6 @@ import { REVEAL, TURN, bigBlind, canRaise, live, pot, smallBlind, toCall } from 
 
 const SAID = { check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise', 'all in': 'All in', fold: 'Fold' };
 const signed = (n: number) => n ? `${n > 0 ? '+' : ''}${money(n)}` : 'Push';
-const streets = ['Preflop', 'Flop', 'Turn', 'River'];
 
 function result(w: World, k: Poker, h?: Hand): string {
   if (h?.won) return signed(h.won - h.all);
@@ -39,7 +38,8 @@ export function panel(): Panel {
       const deck = el('div', 'table-deck'), left = el('div', 'left'), line = el('div', 'money'), moves = el('div', 'moves three');
       left.append(line);
       deck.append(left, moves);
-      body.push(deck);
+      const handName = el('div', 'hand-name');
+      body.push(deck, handName);
       const slot = (text: string, note: string, cls: string, key: string, on: boolean, does: () => void) => {
         const b = button('', `big ${cls}`, does);
         b.append(el('span', '', text));
@@ -97,7 +97,7 @@ export function panel(): Panel {
         }
         const status = el('div', 'status');
         body.push(status);
-        line.textContent = h.allIn ? 'All in' : h.bet ? `Bet ${money(h.bet)}` : streets[k.round - 1];
+        line.textContent = h.allIn ? 'All in' : '';
         ui.live.push((world) => {
           const q = world.tables[p.at], a = q.poker!, hand = a.hands[a.turn];
           const text = hand ? `${now ? 'Your turn' : nameOf(world, hand.p)} · ${Math.max(0, Math.ceil(q.until - world.clock - 1e-6))}` : '';
@@ -125,16 +125,17 @@ export function panel(): Panel {
           const ready = k.showing || k.round === 5 || age >= (k.round === 1 ? 1 : (k.round === 2 ? (k.board.length - 1) * REVEAL : 0) + 0.3);
           for (const q of k.hands) {
             const place = signs.get(q.p), my = q.p === p.id, now = k.hands[k.turn] === q;
-            if (!place || q.out) continue;
-            const compact = innerWidth <= 760 || innerHeight < 521;
-            if (k.showing && innerWidth < innerHeight && !my && !q.won) continue;
-            const label = my ? (ready ? names.get(q.p) : prior)
-              : turned.has(q.p) ? (compact && (k.hands.length > 4 || innerWidth < innerHeight) ? (q.won ? nameOf(world, q.p) : '') : names.get(q.p))
-              : now ? nameOf(world, q.p) : q.did ? SAID[q.did] : '';
-            const amount = compact && k.round === 5 ? 0 : q.won || q.bet;
-            tags.set(String(q.p), place, `${my ? 'me' : ''}${now ? ' now' : ''}${q.won ? ' winner' : ''}`, `${label}|${amount}|${q.seat}|${t.button}`, () => [
-              ...(my ? [] : [who(world, q.p)]), ...(q.seat === t.button ? [el('b', 'dealer-button', 'D')] : []),
-              label || '', ...(!my && amount ? [el('em', q.won ? 'win' : '', money(amount))] : []),
+            if (!place) continue;
+            if (my) {
+              const name = !q.out && !k.showing && k.round < 5 ? (ready ? names.get(q.p) : prior) || '' : '';
+              if (handName.textContent !== name) handName.textContent = name;
+              continue;
+            }
+            const label = turned.has(q.p) ? (q.won ? names.get(q.p) : '') : q.did ? SAID[q.did] : '';
+            const amount = q.won || q.bet;
+            tags.set(String(q.p), place, `friend${now ? ' now' : ''}${q.won ? ' winner' : ''}`, `${label}|${amount}|${q.seat}|${t.button}`, () => [
+              ...(q.seat === t.button ? [el('b', 'dealer-button', 'D')] : []),
+              nameOf(world, q.p), label || '', ...(amount ? [el('em', q.won ? 'win' : '', money(amount))] : []),
             ]);
           }
         }
