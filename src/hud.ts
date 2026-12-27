@@ -60,9 +60,9 @@ const LAYOUT = `
   <canvas class="shade" hidden></canvas><canvas id="atlas" hidden></canvas>`;
 /** The match's own marks. The plaza comes first: the buttons for thumbs and the signs of who speaks stand there already, and stay on top. */
 export function raise(hud: HTMLElement): void {
-  const before = [...hud.childNodes];
+  const before = [...hud.childNodes ?? []];
   hud.innerHTML = LAYOUT;
-  hud.append(...before);
+  if (before.length) hud.append(...before);
 }
 
 interface Mark extends Vec2 {
