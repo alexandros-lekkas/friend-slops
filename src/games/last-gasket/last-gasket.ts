@@ -68,8 +68,8 @@ export default game({
     return `${key('KeyF', 'Y')} ◀   ${key('KeyE', 'X')} ▲   ${key('KeyG', 'B')} ▶`;
   },
   buttons: [
-    { label: '▲', key: 'KeyE', action: { control: 'use' } },
-    { label: '◀', key: 'KeyF', action: { control: 'port' } },
-    { label: '▶', key: 'KeyG', action: { control: 'starboard' } },
+    { label: '▲', icon: 'up', key: 'KeyE', action: { control: 'use' } },
+    { label: '◀', icon: 'left', key: 'KeyF', action: { control: 'port' } },
+    { label: '▶', icon: 'right', key: 'KeyG', action: { control: 'starboard' } },
   ],
 });
