@@ -22,9 +22,10 @@ const rootIcon: Plugin = {
 /**
  * The film and its picture are for link previews, and the flat loading pictures only for the pages in tools/. Icons for a home
  * screen are fetched when it is put there, .woff is for browsers too old for the game, and nobody plays the licences.
+ * robots.txt is for crawlers, and Cloudflare may add its own lines in front of ours.
  * Of the emotes on the wheel only your own are kept: src/sheets.ts tells the worker which.
  */
-const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png)$|^art\/(share(-v\d+)?\.jpg|icon-(192|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
+const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png|robots\.txt)$|^art\/(share(-v\d+)?\.jpg|icon-(192|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
 const atGate = Object.values(games).flatMap((game) => game.files);

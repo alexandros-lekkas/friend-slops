@@ -96,6 +96,13 @@ async function check() {
     }
   }
   assert.equal(digest.update(page).digest('hex').slice(0, 12), version, 'Mixed or modified assets');
+  // Cloudflare may add its own lines to robots.txt. The file is not in the offline copy, and our lines must still be there.
+  if (!values.old) {
+    if (values.dist) assert(!files.includes('/robots.txt'), 'robots.txt is in the offline copy');
+    const robots = await (await get('/robots.txt')).text();
+    const ours = values.dist ? readFileSync(join(values.dist, 'robots.txt'), 'utf8') : 'User-agent: *\nAllow: /\nSitemap: https://friend-slops.aflekkas.com/sitemap.xml\n';
+    for (const line of ours.split(/\n/).map((line) => line.trim()).filter(Boolean)) assert(robots.includes(line), 'robots.txt lost our lines');
+  }
   assert.equal(manifest.name, name);
   for (const key of ['id', 'scope', 'start_url']) assert.equal(manifest[key], '/');
   for (const path of [...manifest.icons.map((i) => i.src), '/art/share.jpg', '/apple-touch-icon.png']) await file(path);
