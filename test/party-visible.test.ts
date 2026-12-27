@@ -64,3 +64,31 @@ it('public games retain their packet shape and pack coordinates only once for th
   expect(other.sent.b[1]).toEqual({ t: 'snap', c: 0.1, f: other.sent.b[0].f, a: 0 });
   tick();
 });
+
+it('ignores incomplete snapshots and keeps the last accepted world until the next update', () => {
+  const { rules, sent, tick, reveal } = setup();
+  tick();
+  const first = sent.b[0];
+  const guest = new GuestSession(rules, 1, { ...first, w: 'null' }, () => {});
+  expect(guest.world).toBeUndefined();
+  expect(guest.receive(first)).toBe(true);
+  const world = guest.world;
+  const before = structuredClone(world);
+  reveal(true);
+  tick();
+  const update = sent.b.at(-1)!;
+  const poses = structuredClone(update.f);
+  poses[0][1] = NaN;
+  for (const packet of [
+    { ...update, f: poses, final: true },
+    { ...update, f: update.f.slice(1) },
+    { ...update, d: JSON.stringify({ players: null }) },
+  ]) {
+    expect(guest.receive(packet)).toBe(false);
+    expect(guest.finished).toBe(false);
+    expect(guest.world).toBe(world);
+    expect(guest.world).toEqual(before);
+  }
+  expect(guest.receive(update)).toBe(true);
+  expect(guest.world.state.secret).toBe(731);
+});

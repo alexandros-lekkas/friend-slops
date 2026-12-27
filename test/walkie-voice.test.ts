@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, expect, it } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { landHeight } from '../src/sim/island';
 import type { Player } from '../src/sim/game';
 import { physicsReady } from '../src/sim/physics';
@@ -8,7 +8,10 @@ import { meadow, started } from './play';
 
 beforeAll(() => physicsReady);
 const before = { ...settings };
-afterEach(() => void Object.assign(settings, before));
+afterEach(() => {
+  Object.assign(settings, before);
+  vi.unstubAllGlobals();
+});
 
 /** Two friends far apart with one of the pair each, and the voice of the first of them. */
 function pair(push: boolean) {
@@ -58,6 +61,29 @@ it('muted stays muted, and shows no sign of being on the air', () => {
   around.calling = true;
   frame();
   expect([friend.sending, voice.calls]).toEqual([false, false]);
+});
+
+it.each([false, true])('negotiates with silence and checks whether the friend can still hear (%s)', async (allowed) => {
+  const { mic, friend, voice, around, using } = pair(false);
+  const track = { enabled: true, stop: vi.fn() };
+  Object.assign(mic, { clone: () => track });
+  vi.stubGlobal('MediaStream', class { constructor(readonly tracks: unknown[]) {} });
+  const sender = { track, replaceTrack: vi.fn(async () => {}), getParameters: () => ({ encodings: [] }) };
+  let finish!: () => void;
+  const added = new Promise<void>((resolve) => { finish = resolve; });
+  const addStream = vi.fn((_stream: unknown, _to: unknown) => added);
+  voice.room = { addStream, getPeers: () => ({ b: { connection: { getSenders: () => [sender] } } }) };
+  friend.sending = true;
+  using(true);
+  around.calling = true;
+  const opening = voice.line(friend);
+  expect(track.enabled).toBe(false);
+  expect(addStream).toHaveBeenCalledWith({ tracks: [track] }, { target: 'b' });
+  around.calling = allowed;
+  finish();
+  await opening;
+  expect(sender.replaceTrack).toHaveBeenCalledExactlyOnceWith(allowed ? mic : null);
+  expect(track.stop).toHaveBeenCalledOnce();
 });
 
 it('whoever talks out of a walkie-talkie beside me counts as near me, so a no to clips holds back the piece', () => {

@@ -50,7 +50,10 @@ else if (what === 'match') {
   if (!device) continue;
   const play = of('speed').filter((l) => l.phase === 'play'), errors = of('error'), stops = of('stop'), ready = of('step').find((l) => l.what === 'smooth');
   const voice = of('voice').at(-1), join = of('join')[0];
-  console.log(plain(`${at.slice(0, 16)}  ${device.card}  ${[].concat(device.window ?? []).join('x')}  ${/(Firefox|Edg|Chrome|Safari)\/[\d.]+/.exec(device.browser)?.[0]}`));
+  const browser = /^(Chrome|Edge|Firefox|Safari|other)$/.test(device.browser)
+    ? [device.browser, device.major].filter((v) => v !== undefined).join('/')
+    : /(Firefox|Edg|Chrome|Safari)\/[\d.]+/.exec(device.browser)?.[0] ?? '';
+  console.log(plain(`${at.slice(0, 16)}  ${device.card}  ${[].concat(device.window ?? []).join('x')}  ${browser}`));
   const say = [
     `in play: ${play.length ? `${middle(play.map((l) => l.fps))} fps, worst ten seconds ${Math.min(...play.map((l) => l.fps))}, sharpness ${play.at(-1).draw?.sharp}, level ${play.at(-1).level ?? '?'}` : 'not reached'}`,
     `load ${loaded?.load} ms${loaded?.paint ? `, first picture ${loaded.paint} ms` : ''}${ready ? `, smooth ${ready.ms} ms` : ''}`, `errors ${errors.length}`,
@@ -61,5 +64,8 @@ else if (what === 'match') {
     ...(voice ? [`voice ${!voice.on ? 'off' : voice.problem || (voice.muted ? 'muted' : 'on')}, heard ${voice.heard} of ${voice.friends}`] : []),
   ];
   console.log(`  ${plain(say.join('; '), 900)}`);
-  for (const text of new Set(errors.map((e) => `${e.text} (${e.where ?? ''})`))) console.log(`  ! ${plain(text)}`);
+  for (const text of new Set(errors.map((e) => {
+    if (e.text) return `${e.text} (${e.where ?? ''})`;
+    return `${e.source ?? 'error'}${e.line !== undefined ? ` at ${e.line}:${e.column ?? 0}` : ''}`;
+  }))) console.log(`  ! ${plain(text)}`);
 }

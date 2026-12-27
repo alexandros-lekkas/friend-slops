@@ -165,31 +165,84 @@ it('counts one home as one sender, and tells the store no address', () => {
   const shares = new Set(Array.from({ length: 2000 }, (_, i) => share(from(`192.0.${i >> 8}.${i & 255}`))));
   expect([shares.size, Math.min(...shares), Math.max(...shares)]).toEqual([64, 0, 63]);
 });
-it('keeps only known fields, cut, without a room code or anything that steers a terminal', () => {
-  expect(clean([{ t: 1.23456, kind: 'error', text: `bad\x1b[2J\u202e at https://game.example/?a=1#ABCDE:3 ${'y'.repeat(900)}`, name: 'someone', where: { x: 1 } }])[0]).toEqual({ t: 1.235, kind: 'error', text: `bad [2J  at https://game.example/:3 ${'y'.repeat(900)}`.slice(0, 400) });
+it('keeps only known fields and valid values', () => {
   expect(clean([{ t: 'x', kind: 'speed', fps: Infinity, draw: { calls: 5, evil: 1 }, phase: 'play' }, { kind: '__proto__' }, { kind: 'constructor' }, ...Array(600).fill(line)])).toHaveLength(398);
   expect(clean([{ kind: 'speed', fps: Infinity, draw: { calls: 5, evil: 1 } }])[0]).toEqual({ t: 0, kind: 'speed', draw: { calls: 5 } });
 });
-it('keeps no address that an error quotes, and leaves the rest of it alone', () => {
-  const said = (v) => clean([{ kind: 'console-warn', text: v, stack: v }]).flatMap((l) => [l.text, l.stack]);
-  for (const ip of ['203.0.113.77', '2001:db8:12:34::9', '2001:DB8::1', '2001:db8:1:2:3:4:5:6']) expect(said(`relay failure from wss://relay.example - rate-limited: ${ip} slow down`)).toEqual(Array(2).fill('relay failure from wss://relay.example - rate-limited: (address) slow down'));
-  expect(said(`${'x'.repeat(390)} 203.0.113.77`)[0]).not.toMatch(/203/);
-  for (const fine of ['at f (https://game.example/assets/index-a1b2.js:12:3456)', 'at 12:30:11 version 1.2.3', 'std::a::b']) expect(said(fine)).toEqual([fine, fine]);
-  expect(clean([{ kind: 'device', browser: 'Chrome/143.0.0.0' }])[0].browser).toBe('Chrome/143.0.0.0');
+it('drops free-form fault fields before writing a report', async () => {
+  const e = env();
+  const oldFields = { text: 'Private example', stack: '203.0.113.77', where: 'https://game.example/#ABCDE' };
+  const lines = [
+    { t: 1.23456, kind: 'error', source: 'window', line: 13, column: 31, ...oldFields },
+    { kind: 'error', source: 'Private example', line: 1e8, column: -1, ...oldFields },
+    { kind: 'console-warn', ...oldFields },
+  ];
+  expect((await site.fetch(post({ id: 'abcdef1', n: 0, lines }), e, ctx)).status).toBe(204);
+  expect(JSON.parse(e.added[0].body).lines).toEqual([
+    { t: 1.235, kind: 'error', source: 'window', line: 13, column: 31 },
+    { t: 0, kind: 'error' },
+    { t: 0, kind: 'console-warn' },
+  ]);
+});
+
+it('accepts only coarse browser and graphics labels for storage', async () => {
+  const e = env();
+  const lines = [
+    { kind: 'device', browser: 'Chrome', major: 140, card: 'nvidia' },
+    { kind: 'device', browser: 'Chrome/140.45.1 Custom text', major: 140.45, card: 'NVIDIA exact device model' },
+  ];
+  expect((await site.fetch(post({ id: 'abcdef1', n: 0, lines }), e, ctx)).status).toBe(204);
+  expect(JSON.parse(e.added[0].body).lines).toEqual([
+    { t: 0, kind: 'device', browser: 'Chrome', major: 140, card: 'nvidia' },
+    { t: 0, kind: 'device' },
+  ]);
 });
 
 /** public/playlog.js in a page that is only pretended. `answer`: what the server does. */
 const page = (answer, more = {}) => {
-  const every = [], sent = [], heard = {};
+  const every = [], sent = [], heard = {}, warnings = [];
   const world = {
     window: {}, document: { addEventListener() {}, querySelector: () => null, createElement: () => ({ getContext: () => null }) }, navigator: { userAgent: 'x', ...more }, location: { search: '' }, screen: {}, innerWidth: 1, innerHeight: 1, devicePixelRatio: 1,
-    localStorage: { kept: {}, getItem(k) { return this.kept[k] ?? null; }, setItem(k, v) { this.kept[k] = v; } }, addEventListener: (what, f) => { heard[what] = f; }, requestAnimationFrame() {}, setTimeout() {}, setInterval: (f, ms) => every.push([f, ms]), console: { error() {}, warn() {} }, performance: { now: () => 1, getEntriesByType: () => [] },
+    localStorage: { kept: {}, getItem(k) { return this.kept[k] ?? null; }, setItem(k, v) { this.kept[k] = v; } }, addEventListener: (what, f) => { heard[what] = f; }, requestAnimationFrame() {}, setTimeout() {}, setInterval: (f, ms) => every.push([f, ms]), console: { error() {}, warn: (...args) => warnings.push(args) }, performance: { now: () => 1, getEntriesByType: () => [] },
     fetch: (_, { body, signal }) => { sent.push(JSON.parse(body)); return answer(sent.length, signal); }, AbortSignal: { timeout: () => AbortSignal.abort() }, // Time is up at once.
   };
   new Function(...Object.keys(world), readFileSync('public/playlog.js', 'utf8'))(...Object.values(world));
   const turn = async () => { world.console.error('again'); for (const [f] of every) f(); await new Promise((r) => { setImmediate(r); }); };
-  return { sent, turn, world, heard };
+  return { sent, turn, world, heard, warnings };
 };
+
+it.each([
+  ['Chrome/130.20.1 Edg/131.40.1', 'Edge', 131],
+  ['FxiOS/132.31 Mobile Safari/999.1', 'Firefox', 132],
+  ['Version/18.1 Mobile Safari/999.1', 'Safari', 18],
+  ['Unknown browser and exact device model', 'other', undefined],
+])('reports only the browser family, major version and graphics category for %s', async (userAgent, browser, major) => {
+  const p = page(async () => ({ ok: true }), { userAgent });
+  p.world.document.querySelector = () => ({ dataset: { card: 'ANGLE (Intel, exact device details)' } });
+  await p.turn();
+  const device = p.sent[0].lines.find((l) => l.kind === 'device');
+  expect(device).toMatchObject({ browser, card: 'intel' });
+  expect(device.major).toBe(major);
+  expect(JSON.stringify(device)).not.toMatch(/exact|ANGLE|Safari\//);
+});
+it('reports bounded fault markers and passes console arguments through untouched', async () => {
+  const p = page(async () => ({ ok: true }));
+  const reason = { message: 'Private example', stack: '203.0.113.77' };
+  p.heard.error({ ...reason, error: reason, filename: 'https://game.example/#ABCDE', lineno: 13, colno: 31 });
+  p.heard.unhandledrejection({ reason });
+  for (let i = 0; i < 110; i++) p.world.console.warn(reason, 'Private example');
+  await p.turn();
+  expect(p.warnings).toHaveLength(110);
+  expect(p.warnings[0][0]).toBe(reason);
+  const faults = p.sent.flatMap((s) => s.lines).filter(({ kind }) => kind === 'error' || kind.startsWith('console-'));
+  expect(faults).toHaveLength(100);
+  expect(faults.slice(0, 3)).toEqual([
+    { t: 0, kind: 'error', source: 'window', line: 13, column: 31 },
+    { t: 0, kind: 'error', source: 'promise' },
+    { t: 0, kind: 'console-warn' },
+  ]);
+  expect(JSON.stringify(p.sent)).not.toMatch(/Private example|203\.0\.113\.77|ABCDE/);
+});
 it('is quiet after one no, and after three times without an answer', async () => {
   const refused = page(async () => ({ ok: false })), blocked = page(async () => { throw new Error('blocked'); }), fine = page(async () => ({ ok: true }), { webdriver: true });
   for (let i = 0; i < 6; i++) { await refused.turn(); await blocked.turn(); await fine.turn(); }
