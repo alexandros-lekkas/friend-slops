@@ -93,7 +93,7 @@ class Casino extends Round<World, Act, Event> {
     // An iPhone counts the lifted finger as the touch that allows sound, not the one put down.
     for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => this.wake(), { capture: true, passive: true, signal });
     hall.addEventListener('click', (e) => { if (e.composedPath().some((n) => n instanceof HTMLButtonElement)) this.audio?.click(); }, { capture: true, signal });
-    document.addEventListener('visibilitychange', () => document.hidden ? this.audio?.rest() : this.wake(), { signal });
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.hidden ? this.audio?.rest() : this.wake(), { signal });
   }
 
   gamepad(pad: Gamepad | undefined, now: number, dt: number): void { this.controls.gamepad(pad, now, dt); }
@@ -107,7 +107,7 @@ class Casino extends Round<World, Act, Event> {
   /** Voice chat, 1 is nobody speaking. */
   dip(to: number): void { this.audio?.dip(to); }
   private wake(): void {
-    if (!this.visible || document.hidden) return;
+    if (!this.visible || (typeof document !== 'undefined' && document.hidden)) return;
     if (!this.audio) {
       this.audio = new Sound((name) => this.app.sound.piece(name), this.controls.touch || PLAIN);
       this.sound(settings.sounds, settings.music);
@@ -217,7 +217,7 @@ class Casino extends Round<World, Act, Event> {
     if (!s || !this.match?.ready()) return;
     const me = s.world.players[s.me];
     s.tick(me.at >= 0 ? idleInput(PLACES[me.at].seats[me.seat].yaw) : this.paused || this.intermission ? idleInput(this.controls.yaw) : this.controls.read());
-    if (document.hidden) s.take();
+    if (typeof document !== 'undefined' && document.hidden) s.take();
   }
 
   /** At the rail before the start, and on the podium after each night. */
