@@ -13,7 +13,7 @@ import { LitScene, WARM, type Mood } from '../render/light';
 import { cleanLook } from '../safe';
 import type { Glow } from '../render/post';
 import { shadeUnder } from '../render/shade';
-import { Actor, Place } from '../render/stage';
+import { Actor, Place, settled } from '../render/stage';
 import { PRONE, SEEN, WIND } from '../render/surface';
 import type { Drawing } from '../render/drawing';
 import { nameAt, type Spot } from '../render/onename';
@@ -207,7 +207,9 @@ export class Plaza {
       const n = old.findIndex((b) => b.peer === peer);
       const had = n < 0 ? undefined : old.splice(n, 1)[0];
       if (had?.actor.key === key) return had;
-      const actor = new Actor(this.place, key, [0, 0], 0, false, seed + 0.3).enter(this.scene);
+      const make = () => new Actor(this.place, key, [0, 0], 0, false, seed + 0.3).enter(this.scene);
+      // You stand as in the picture of the title, not somewhere else in your breath each time.
+      const actor = i === me ? settled(1, make) : make();
       actor.replace(had?.actor);
       if (had) return Object.assign(had, { actor });
       return { ...walker(), ...arrival(i), ...(this.title && { yaw: -0.32 }), room: 0, actor, peer, at: -99 };
@@ -263,6 +265,11 @@ export class Plaza {
     const push = this.hands.read(dt, now);
     this.toys?.ride.step(this.title ? [] : this.bodies, dt, swaying());
     this.bodies.forEach((b, i) => {
+      // The first moment of the title: one pose, however many frames it lasts.
+      if (this.title && !time) {
+        if (!b.actor.ready || this.posed === b.actor) return;
+        this.posed = b.actor;
+      }
       // In a game's own lobby: nobody sees them here.
       if (b.room) return b.actor.walk(b, dt, time, true);
       if (i === this.me) {
@@ -369,15 +376,17 @@ export class Plaza {
     }
     built.move(time, this.camera, party, hop);
 
-    // The stone looks at whoever is nearest.
+    // The stone looks at whoever is nearest. In the first moment of the title it already does, as in its picture.
+    const first = this.title && !time;
     const near = this.bodies.filter((b) => !b.room).reduce<Body | undefined>((a, b) => (!a || hypot(b.x - px, b.z - pz) < hypot(a.x - px, a.z - pz) ? b : a), undefined);
     const gap = near ? hypot(near.x - px, near.z - pz) : 99;
     const [gx, gz] = along(hungry.turn, RADIUS + 2.6);
     const yaw = near ? atan2(sin(atan2(near.x - gx, near.z - gz) + hungry.turn), cos(atan2(near.x - gx, near.z - gz) + hungry.turn)) : 0;
-    this.gaze += (max(-0.9, min(0.9, yaw * 1.6)) - this.gaze) * 0.04;
-    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.24, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
+    this.gaze += (max(-0.9, min(0.9, yaw * 1.6)) - this.gaze) * (first ? 1 : 0.04);
+    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.24, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, first ? 20 : 1 / 60, time);
   }
   private gaze = 0;
+  private posed?: Actor;
 
   private shadeUnder(): void {
     const { camera } = this;
@@ -399,7 +408,7 @@ export class Plaza {
     this.watch(step);
     // It keeps to whoever hosts, first in the list, on everybody's screen. While they are in a game's lobby it comes to you.
     const mine = this.bodies[this.me], host = this.title || !this.bodies[0] || this.bodies[0].room ? mine : this.bodies[0], tall = innerWidth < pictureHeight();
-    this.slop.update(step, time, { x: host?.x ?? 0, z: host?.z ?? 9, yaw: !host || host === mine ? this.hands.yaw : host.yaw, title: this.title, tall, camera, mine, host, people: this.bodies }, (x, y, z, into) => this.place.out(x, y + (host ? ground(host.x, host.z) : 0), z, into));
+    this.slop.update(this.title && !time ? 0 : step, time, { x: host?.x ?? 0, z: host?.z ?? 9, yaw: !host || host === mine ? this.hands.yaw : host.yaw, title: this.title, tall, camera, mine, host, people: this.bodies }, (x, y, z, into) => this.place.out(x, y + (host ? ground(host.x, host.z) : 0), z, into));
     this.slop.place(camera, innerWidth, pictureHeight());
     this.light(time);
     this.shadeUnder();

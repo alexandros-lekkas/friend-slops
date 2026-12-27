@@ -7,6 +7,7 @@ import { watch } from '../render/watch';
 import { drape, swag } from '../render/finery';
 import { shape, solid, blade } from '../render/kit';
 import { IRON, LEAF, SMOOTH, WOOD_X, WORN } from '../render/patterns';
+import { WIND } from '../render/surface';
 import { RADIUS, along, type Gate } from './layout';
 
 const wood = 0x6a3620, deep = 0x391c17, gold = 0xe9a64a, bronze = 0x985326, ruby = 0xab1835, green = 0x115342;
@@ -66,7 +67,7 @@ function aquarium() {
   const shark = new THREE.Mesh(mergeGeometries(shoal), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   shark.onBeforeRender = () => {
-    const t = calm.matches ? 0 : performance.now() * 0.00057;
+    const t = calm.matches ? 0 : WIND.value * 0.57;
     shark.position.set(0.77 * Math.sin(t), 0.073 * Math.cos(3 * t), 0.4);
     shark.rotation.y = Math.PI / 2 * (Math.tanh(4 * Math.cos(t)) - 1);
     shark.updateMatrixWorld();

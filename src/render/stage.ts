@@ -304,7 +304,7 @@ const HABITS: (Habit | undefined)[] = ['cheer', 'warm', 'talk', 'afraid', 'talk'
 /** The others in the menu, whoever of these is not you: who warms their hands, who sits, who has turned round. */
 const CAST = [5, 1, 3, 4].map(keyOf);
 /** Everything about the opening picture is settled, chance included, so that it is the same as its photograph. */
-const settled = <T>(seed: number, make: () => T): T => dice(seed)(make);
+export const settled = <T>(seed: number, make: () => T): T => dice(seed)(make);
 /** The same chance, for work done in several goes. */
 function dice(seed: number): <T>(make: () => T) => T {
   let n = seed;
