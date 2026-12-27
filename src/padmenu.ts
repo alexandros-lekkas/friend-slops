@@ -42,7 +42,7 @@ export function padMenu(pad: Gamepad | undefined, now: number, walking?: Set<str
   // The pages before a match have one thing to press, and it needs no looking for.
   if (!all.length && fresh.includes(0)) return document.querySelector<HTMLElement>('#card:not([hidden]) #next')?.click();
   const at = all.find((b) => b === document.activeElement);
-  if (fresh.includes(1) && document.querySelector('#emotes:not([hidden])')) return void dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  if (fresh.includes(1) && document.querySelector('#emotes:not([hidden]), #patches:not([hidden])')) return void dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   const action = fresh.includes(1)
     ? all.find((b) => b.matches('#guide > .btn, #manual > .btn, #settings > .btn.round, #house .foot .btn.round, #tidings > .btn.round, [data-back], #resume'))
     : fresh.includes(0) ? at : undefined;

@@ -5,6 +5,8 @@ export type Open = (app: Library) => Visit;
 export interface Gate {
   /** A name of your own for messages and files. */
   game: string;
+  /** One short word under its picture round Slop, src/games/gates/<game>.webp. Without them its folder's name and first letter do. */
+  name?: string;
   /** The curtain between the plaza and the game. */
   color: string;
   /** The plaza builds this small model. Only the player who approaches downloads the game. */
@@ -18,8 +20,8 @@ export interface Gate {
 export const PLACES = [0, 0.84, 1.37, 2.42];
 
 const GAMES: Omit<Gate, 'turn'>[] = [
-  { game: 'hungry-totem', color: '#e0762a' },
-  { game: 'broke-by-midnight', color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
+  { game: 'hungry-totem', name: 'Totem', color: '#e0762a' },
+  { game: 'broke-by-midnight', name: 'Casino', color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
   // Append yours here. Room numbers follow this order, so never reorder.
 ];
 

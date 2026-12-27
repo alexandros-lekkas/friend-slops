@@ -889,6 +889,9 @@ function islandFrame(dt: number, now: number): void {
 let named = -1e4;
 /** Names hang over the people on the set, wherever the camera drifts. */
 function signs(): void {
+  const open = [settingsBoard, house, manual, whatsNew].some((b) => b.isOpen) || emotes.open;
+  // Slop's menu, and the view that leans after the mouse, only with nothing in front.
+  if (stage.plaza) stage.plaza.clear = stage.onPlaza && !open && !seeking && !raising && (stage.plaza.title ? !$('home').hidden : !$('lobby').hidden);
   if (!stage.covers && stage.showing !== 'menu' && stage.showing !== 'lobby') return;
   if (finished) {
     if (document.body.dataset.finale === 'roles') named = last;
@@ -1532,6 +1535,7 @@ stage.onFound = (plaza) => {
     return there;
   };
   plaza.tell = (bytes) => lobby?.place(bytes);
+  plaza.act = (emote) => emotes.say(emote);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
 };
 /** Offered to whoever hosts exactly one friend. `false` here takes the button away again. */
