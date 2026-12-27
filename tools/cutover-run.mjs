@@ -17,13 +17,12 @@ const { positionals, values } = parseArgs({ allowPositionals: true, options: { r
 assert(positionals.length <= 1);
 const ref = positionals[0] ?? 'origin/main';
 const original = 'ed05805c39bf1536b11501989df3b4f8b9def987';
-const legacy = join(homedir(), '.cache/friend-slops-swarm/totem-src');
 const cmd = (bin, ...args) => execFileSync(bin, args, { encoding: 'utf8' }).trim();
 const git = (...args) => cmd('git', ...args);
 const gh = (...args) => cmd('gh', ...args);
 if (ref === 'origin/main') git('fetch', 'origin', 'main');
 const sha = git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}');
-assert.equal(git('-C', legacy, 'rev-parse', original + '^{commit}'), original);
+git('fetch', '--no-tags', 'https://github.com/alexandros-lekkas/hungry-totem.git', original);
 const scratch = process.env.TMPDIR || (existsSync(join(homedir(), '.local/bin/box-scratch')) ? cmd('box-scratch') : tmpdir());
 const dir = mkdtempSync(join(scratch, 'rehearsal-'));
 const old = join(dir, 'original'), next = join(dir, 'candidate');
@@ -50,9 +49,9 @@ if (!process.env.PLAYWRIGHT_AT) {
   cmd('npm', 'install', '--prefix', dir, '--no-save', '--no-audit', '--ignore-scripts', 'playwright@1.66.1');
   process.env.PLAYWRIGHT_AT = join(dir, 'node_modules') + '/';
 }
-for (const [cwd, repo, commit, files] of [[old, legacy, original, 'old'], [next, '.', sha, 'next']]) {
+for (const [cwd, commit, files] of [[old, original, 'old'], [next, sha, 'next']]) {
   mkdirSync(cwd);
-  const archive = execFileSync('git', ['-C', repo, 'archive', commit, 'deploy', 'src', 'wrangler.jsonc'], { maxBuffer: 200 * 1024 ** 2 });
+  const archive = execFileSync('git', ['archive', commit, 'deploy', 'src', 'wrangler.jsonc'], { maxBuffer: 200 * 1024 ** 2 });
   execFileSync('tar', ['-x', '-C', cwd], { input: archive });
   symlinkSync(resolve('node_modules'), join(cwd, 'node_modules'), 'dir');
   renameSync(join(dir, files), join(cwd, 'dist'));
