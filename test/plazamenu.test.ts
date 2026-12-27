@@ -44,7 +44,7 @@ it('lists every gate there is, then the friends and the dance', () => {
   expect(list.filter((c) => c.gate).map((c) => c.gate)).toEqual(more);
   expect(list.slice(more.length).map((c) => c.id)).toEqual(['invite', 'dance']);
   expect(nameOf(more.at(-1)!)).toBe('Hop The Line');
-  for (const c of list.slice(0, GATES.length)) expect(c.picture, `src/games/gates/${c.gate!.game}.webp`).toBeTruthy();
+  for (const c of list.slice(0, GATES.length)) expect(c.picture, `Missing patch for ${c.gate!.game}`).toBeTruthy();
   for (const c of [...choices(false, GATES), ...choices(true, GATES)]) expect(c.name.length).toBeLessThanOrEqual(7);
   expect(choices(true, GATES, 'Join').map((c) => c.name)).toEqual(['Join', 'Code', 'Person']);
 });
@@ -74,7 +74,7 @@ it('leads to a gate from wherever one stands, and through no other', () => {
     walk(w, { x: 0, z: 0, run: false, jump: false }, 1 / 60);
     const steps = way(w, gate);
     let to = steps.shift()!;
-    for (let i = 0; i < 1500 && !throughGate(w.x, w.z); i++) {
+    for (let i = 0; i < 1500 + (gate.clearing ?? 0) * 20 && !throughGate(w.x, w.z); i++) {
       if (steps.length && Math.hypot(to.x - w.x, to.z - w.z) < 1.2) to = steps.shift()!;
       const push = towards(w, to);
       if (!push) break;

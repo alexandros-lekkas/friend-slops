@@ -52,8 +52,8 @@ export interface Bolted {
 
 export type Brush = CanvasRenderingContext2D;
 export interface Outfit {
-  /** Hems hang over both thighs, even when the feet part. */
-  skirted?: boolean;
+  /** Room in front of the legs at the lower edge, in metres. */
+  hemDepth?: number;
   frame: Frame;
   parts: Part[];
   /** Draws on a front or back view, in metres, with y pointing up. */

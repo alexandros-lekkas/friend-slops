@@ -4,6 +4,8 @@
  * so nothing snaps. Feet are placed in the world (steps.ts). The rest is in acts.ts, idle.ts and floor.ts.
  */
 import * as THREE from 'three';
+import { balance } from '../../../render/motion';
+import { spreadHem } from '../../../render/hem';
 import type { Kind } from '../sim/room';
 import { ACTS, LASTS, stance as footing, type Act, type Doing } from './acts';
 import { ARM, CHEST, FINGERS, FOOT, FORE, HAND, HEAD, HIPS, SHIN, SKIRT, THIGH, handOf } from './bones';
@@ -71,6 +73,8 @@ const [M, N] = [new THREE.Matrix4(), new THREE.Matrix4()];
 const ROUND = new Set([C.hp, C.hw, C.hr, C.np, C.nw, C.nr, C.toe, C.toe + 1, C.turn, C.turn + 1]);
 
 export class Motion {
+  private stumble = 2;
+  gestures?: import('./gestures').Gestures;
   /** Which way the body faces. The head turns first. */
   heading = NaN;
   readonly steps: Steps;
@@ -114,6 +118,7 @@ export class Motion {
   private lookW = new Spring(0, 9, 0.88);
   private lookP = new Spring(0, 9, 0.9);
   /** Cloth ahead and aside. */
+  private seated = new Spring(0, 14, 1);
   private cloth = [new Spring(0, 11, 0.32), new Spring(0, 11, 0.32)];
   private slow = { x: 0, z: 0 };
   private lastVy = 0;
@@ -124,7 +129,7 @@ export class Motion {
   private readonly girth: { wide: number; deep: number };
 
   /** `own`, 0 to 1, sets apart how people fidget, `manner` how they walk and what they do with luck. */
-  constructor(private rig: Rig, private own: number, private manner: Manner) {
+  constructor(private rig: Rig, private own: number, private manner: Manner, private hemDepth?: number) {
     this.b = new Posing(rig.frame);
     this.steps = new Steps(rig.frame, own, manner);
     const f = rig.frame;
@@ -241,12 +246,17 @@ export class Motion {
       if (!b.phase && mode !== 'fall' && mode !== 'rise') this.gaze(s, root, dt);
       if (!b.phase && mode === 'foot') steps.reachDown(w, dt);
     }
+    const free = mode === 'foot' && !this.act && !s.at && !s.job && (!s.hold || s.hold === 'rail');
+    this.stumble = free && !s.stiff && !this.gestures?.emote ? balance(w, dt, this.spin, step(1, 4, speed), speed, pushA, this.stumble) : 2;
+    this.gestures?.overlay(w, dt, s.now, free);
     if (mode !== was) {
       this.mode = mode;
       if (fresh) { this.pose.set(w); this.gap.fill(0); this.gapV.fill(0); } else this.carry(mode === 'fall' ? 26 : was === 'air' ? 20 : mode === 'seat' ? 10 : 11);
     }
     this.settle(dt, mode === 'foot' && was === 'foot');
     this.loose(pushA, pushS, walk, dt);
+    if (this.hemDepth && fresh) this.seated.x = mode === 'seat' ? 1 : 0;
+    if (this.hemDepth) this.seated.step(mode === 'seat' ? 1 : 0, dt);
     this.bend(mode);
   }
 
@@ -302,7 +312,7 @@ export class Motion {
   private gaze(s: Stance, root: THREE.Object3D, dt: number): void {
     const { b } = this;
     let to = clamp(between(this.heading, s.yaw), -1.15, 1.15), tip = clamp(s.pitch * 0.75, -0.7, 0.7);
-    if (s.look && (s.at || s.job)) {
+    if (s.look) {
       const [dx, dz] = [s.look.x - root.position.x, s.look.z - root.position.z];
       const way = between(this.heading, atan2(dx, dz)), far = max(0.5, hypot(dx, dz));
       if (abs(way) < 2) { to = clamp(way, -1.05, 1.05); tip = clamp(atan2(root.position.y + b.f.neck + 0.2 - s.look.y, far), -0.5, 0.55); }
@@ -512,9 +522,22 @@ export class Motion {
     TRUNK.copy(HIP).multiply(TMP);
     AT.set(0, 0.12, 0).applyQuaternion(HIP).add(bones[HIPS].position);
     bones[HEAD].quaternion.copy(LOW.copy(TRUNK).invert()).multiply(turn(TMP, w[C.np], w[C.nw], w[C.nr]));
-    // Cloth hangs down whatever the hips do, except over knees.
-    const sits = mode === 'seat' ? 1 : 0;
-    bones[SKIRT].quaternion.copy(turn(TMP, lerp(-w[C.hp] * 0.5 + this.cloth[0].x, -0.5, sits), 0, -w[C.hr] * 0.7 + this.cloth[1].x));
+    if (this.hemDepth) {
+      const sits = this.seated.x;
+      // Move the hem out over the knees while gravity keeps it level.
+      const hem = bones[SKIRT];
+      const ax = w[C.ankle] - w[C.hx], bx = w[C.ankle + 3] - w[C.hx];
+      const az = w[C.ankle + 2] - w[C.hz], bz = w[C.ankle + 5] - w[C.hz];
+      const reach = clamp(abs(az - bz) / 0.36, 0, 1) * (1 - sits);
+      hem.position.set(0, f.waist - rig.rest[HIPS].y + sits * 0.05, sits * (f.hip[1] - f.knee[1]) * 0.55);
+      hem.scale.setScalar(1);
+      const free = 1 - sits;
+      // A high heel needs extra room behind the knee while the foot swings through.
+      const lift = max(0, (az < bz ? w[C.ankle + 1] : w[C.ankle + 4]) - f.ankle[1] - 0.04);
+      spreadHem(hem, this.hemDepth, ax * free, bx * free, max(az, bz) * free, (min(az, bz) - lift) * free);
+      const pitch = lerp(-w[C.hp] * 0.5 + this.cloth[0].x, -w[C.hp] - 0.12 * sits, sits + reach);
+      turn(hem.quaternion, pitch, 0, -w[C.hr] * 0.7 + this.cloth[1].x);
+    }
 
     const lying = mode === 'fall' || mode === 'rise';
     for (const s of [0, 1]) {

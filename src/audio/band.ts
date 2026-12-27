@@ -34,7 +34,7 @@ export class Band {
   /** Drums and bass, which share the bottom with his boots. */
   private floor: GainNode;
   private next = -1;
-  private outside = false;
+  private place: Mood['place'] = 'silent';
   /** The bands behind the gates keep time with the one in the square. */
   plazaStart = 0;
   private fogs?: { src: AudioBufferSourceNode; gain: GainNode }[];
@@ -125,14 +125,18 @@ export class Band {
   private step(): void {
     const { mix, next } = this;
     const step = this.smith.next({ ...this.mood, left: Math.max(0, this.mood.left - (next - mix.now)) });
-    const outside = this.mood.place === 'plaza';
-    if (outside !== this.outside) {
+    const from = this.place;
+    this.place = this.mood.place;
+    if ((from === 'plaza') !== (this.place === 'plaza')) {
       // One clock through the gate. Crossfade even long samples already scheduled on the other side.
-      this.outside = outside;
-      if (outside) this.plazaStart = next;
+      if (this.place === 'plaza') this.plazaStart = next;
       for (const layer of Object.keys(this.strips) as Layer[]) this.cut(layer, next, true);
       for (const { src } of this.fogs ?? []) src.stop(next + 0.6);
       this.fogs = undefined;
+      this.sounding = [];
+    } else if (from !== this.place && from !== 'silent' && this.place !== 'silent' && !this.busy) {
+      // Through the camp and onto the boat. Leave the listener's pulse and the island air continuous.
+      for (const layer of ['drum', 'low', 'wood', 'flute', 'choir', 'other'] as const) this.cut(layer, next, true);
       this.sounding = [];
     } else step.cut?.forEach((layer) => this.cut(layer, next));
     this.sounding = this.sounding.filter((t) => t > next);
@@ -171,7 +175,7 @@ export class Band {
     }
     fresh.connect(strip.top ?? strip.pan);
     // The open plaza has no night echo. Everything stays on the music slider.
-    if (strip.echo && !this.outside) fresh.connect(strip.echo);
+    if (strip.echo && this.place !== 'plaza') fresh.connect(strip.echo);
     strip.into = fresh;
     old.gain.setTargetAtTime(0, at, 0.09);
     if (!this.mix.hand) setTimeout(() => old.disconnect(), 2500);

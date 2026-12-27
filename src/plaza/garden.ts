@@ -10,7 +10,7 @@ import { breathe } from '../render/warm';
 import { blossom, bracken, deadfall } from './meadow';
 import { wetFeet } from './lagoon';
 import { daylight, earth } from './day';
-import { GATES, TREES, ROCKS, SEATS, TORCHES, crowds, inland, land, terraceAt, traffic } from './layout';
+import { GATES, TREES, ROCKS, SEATS, TORCHES, gatePoint, LANE_Z, laneEnd, crowds, inland, land, terraceAt, traffic } from './layout';
 import type { Sway } from './toys';
 
 const { sin, cos, abs, max, hypot } = Math;
@@ -23,14 +23,16 @@ export function* headlands() {
     const x = d * sin(a), z = d * cos(a);
     if (z < -16 && abs(x) < 7) continue;
     if (cos(a) > 0.35 && rand(i + 80) < 0.54) continue;
+    if (laneEnd && x > 15 && Math.abs(z - LANE_Z) < 12) continue;
     const high = 0.15 + rand(i + 89) ** 2 * 7.3 + max(0, -cos(a)) * 3.2;
     yield { x, z, high, i };
   }
 }
 
-export function island() {
+export function island(extension = 0) {
   const steps = PLAIN ? 50 : 68;
-  const g = new THREE.PlaneGeometry(58, 58, steps, steps).rotateX(-Math.PI / 2);
+  const g = new THREE.PlaneGeometry(extension || 58, 58, extension ? Math.ceil(extension) : steps, steps).rotateX(-Math.PI / 2);
+  if (extension) g.translate(29 + extension / 2, 0, 0);
   const p = g.getAttribute('position'), color = new Float32Array(p.count * 4), soil = new Float32Array(p.count * 4);
   const grass = new THREE.Color('#717e37'), deep = new THREE.Color('#39522c'), sand = new THREE.Color('#a5855b'), wet = new THREE.Color('#534438');
   const c = new THREE.Color();
@@ -183,13 +185,30 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
   for (const [x, z] of TORCHES) bed(x + Math.sign(x) * 0.7, z, 0.93);
   for (const rock of ROCKS) add('fern', rock.x - 0.75 * rock.r, rock.z + 0.13, rock.r * 0.66, rock.top - 0.2);
 
-  for (const { turn: a } of GATES.slice(1)) for (const side of [-1, 1]) {
+  for (const gate of GATES.slice(1)) for (const side of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
-      const x = (18.2 - i) * sin(a) + side * (6.6 - i * 0.43) * cos(a);
-      const z = -(18.2 - i) * cos(a) + side * (6.6 - i * 0.43) * sin(a);
+      const [x, z] = gatePoint(gate, 18.2 - i, side * (6.6 - i * 0.43));
       add('rock', x, z, 1.48 - i * 0.33, land(x, z) - 0.14);
       add('fern', x - 0.27, z, 1.09, land(x, z) + 0.44);
     }
+  }
+  for (const gate of GATES) if (gate.clearing) {
+    for (const side of [-1, 1]) {
+      const [x, z] = gatePoint(gate, 15.4, side * 3.85);
+      bed(x, z, 0.93 + 0.24 * rand(x + z));
+      for (let i = 0; i < 4; i++) {
+        const [u, v] = gatePoint(gate, 13.5 + rand(i + x), side * (3.1 + i * 0.7));
+        add('blossom', u, v, 0.51 + 0.24 * rand(i + v));
+      }
+    }
+  }
+  for (let x = 30; x < laneEnd; x += 12) for (const side of [-1, 1]) {
+    const z = LANE_Z + side * (3.4 + rand(x));
+    bed(x, z, 1.55);
+    bed(x + 1.7 * side, z + 1.4 * side, 1.04);
+  }
+  if (laneEnd) for (let i = -3; i <= 3; i++) {
+    bed(laneEnd + 10 + 2 * cos(i), LANE_Z + i * 2.1, 1.65);
   }
   // Roots and scree have spread down from the ledges to the water.
   for (const side of [-1, 1]) {
@@ -324,6 +343,6 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
   }
   return { show, press(x: number, z: number, weight: number) {
     const i = cell(x, z);
-    pressed[i] = max(weight, pressed[i]);
+    if (Math.abs(x) < 25.6 && Math.abs(z) < 25.6) pressed[i] = max(weight, pressed[i]);
   } };
 }

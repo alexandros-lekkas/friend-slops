@@ -1,6 +1,6 @@
 /** The rest of a friends' room: Start twice, one gate, names, a full room, the host leaving, bad places, a phone that sleeps. */
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { GATES, along, packPlace, readPlace, throughGate, type Walker } from '../src/plaza/layout';
+import { GATES, gatePoint, packPlace, readPlace, throughGate, type Walker } from '../src/plaza/layout';
 import { Lobby, type LobbyEvents, type Member } from '../src/net/lobby';
 import { GuestSession, HostSession, type Session } from '../src/net/session';
 import { physicsReady } from '../src/sim/physics';
@@ -71,7 +71,7 @@ it('Start pressed twice keeps one match', () => {
 
 it.each(GATES)('two friends can stand together at $game', (g) => {
   const door = GATES.indexOf(g) + 1;
-  const a = somebody(...along(g.turn, 18.2, 0.4)), b = somebody(...along(g.turn, 18.2, -0.4));
+  const a = somebody(...gatePoint(g, 18.2, 0.4)), b = somebody(...gatePoint(g, 18.2, -0.4));
   expect(throughGate(a.x, a.z)).toBe(g);
   expect(throughGate(b.x, b.z)).toBe(g);
   expect(readPlace(packPlace(a, door))!.room).toBe(door);
