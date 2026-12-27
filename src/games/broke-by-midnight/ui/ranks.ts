@@ -39,6 +39,7 @@ export class Ranks {
       row.classList.toggle('me', s.p === me);
       row.classList.toggle('talks', talking.has(s.p));
       this.fill(row, s, w, i === 0 && !s.out && (!!all[1]?.out || s.worth !== all[1]?.worth), all.some((o) => o !== s && o.look === s.look));
+      row.ariaLabel = `${s.name} ${s.out ?? money(s.cash)}${talking.has(s.p) ? ', speaking' : ''}`;
     });
     this.list.style.setProperty('--rows', String(all.length));
   }

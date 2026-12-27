@@ -9,7 +9,7 @@ html.glass, .glass body { height: 100vh; min-height: var(--picture-height); }
 .glass #thumbs { bottom: var(--missing); }
 .fingers { touch-action: none; overscroll-behavior: none; }
 /* Safari zooms into any field with smaller letters. */
-.fingers #name:focus { font-size: max(16px, 20px * var(--fit, 1)); }
+.fingers #name:focus { font-size: calc((max(16px, 20px * var(--fit, 1))) * var(--text-scale, 1)); }
 
 /* The keyboard is up: only the field and its button, above it. */
 .typing #menu > :is(#gear, #hush, #whole, #offer, #learn) { visibility: hidden; }
@@ -22,7 +22,7 @@ html.glass, .glass body { height: 100vh; min-height: var(--picture-height); }
 @media (max-height: 460px) and (min-aspect-ratio: 11/10) {
   .fingers h1 { width: 40vh; }
   .fingers #home:has(#note:not(:empty)) h1 { display: none; }
-  .fingers #note { font-size: 19px; }
+  .fingers #note { font-size: calc((19px) * var(--text-scale, 1)); }
 }
 @media (max-height: 560px) {
   .fingers .set .range { min-height: 44px; }
@@ -47,12 +47,12 @@ html.glass, .glass body { height: 100vh; min-height: var(--picture-height); }
 }
 /* Settings: the word and its choices side by side. */
 @media (max-width: 385px), (max-height: 520px) and (max-width: 740px) {
-  .fingers .picks span { padding: 0 5px; font-size: 14px; }
-  .fingers .set { font-size: 15px; gap: 6px; }
+  .fingers .picks span { padding: 0 5px; font-size: calc((14px) * var(--text-scale, 1)); }
+  .fingers .set { font-size: calc((15px) * var(--text-scale, 1)); gap: 6px; }
   .fingers .sets { padding-inline: 34px 30px; }
 }
 @media (orientation: portrait) and (max-width: 350px) {
-  .fingers #name { max-width: 142px; font-size: calc(18px * var(--fit, 1)); }
+  .fingers #name { max-width: 142px; font-size: calc((calc(18px * var(--fit, 1))) * var(--text-scale, 1)); }
   .fingers #self { margin-left: -10px; }
 }
 /* Up there: the totem's words end before the emote button, which makes way while somebody is after you. */
@@ -79,7 +79,7 @@ html.glass, .glass body { height: 100vh; min-height: var(--picture-height); }
 @media (max-height: 460px) and (max-width: 600px) {
   .fingers #tip { gap: 7px; }
   .fingers #tip > i { width: 34px; height: 34px; }
-  .fingers #tip p { font-size: 14px; padding-inline: 17px 14px; }
+  .fingers #tip p { font-size: calc((14px) * var(--text-scale, 1)); padding-inline: 17px 14px; }
 }
 /* Muting a friend: as easy to hit as the rest. */
 .fingers .signs .hush::after { inset: -8px; }

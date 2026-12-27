@@ -1,3 +1,4 @@
+import { reducedMotion } from '../settings';
 /** Going into water: the crown of a jump, kicks while wading, strokes, drips afterwards, and drops on your own eyes. Watches the match, changes nothing. */
 import * as THREE from 'three';
 import type { Player } from '../sim/game';
@@ -20,7 +21,7 @@ const RIDE = { ...RING } as Look & { gravity: number };
 
 const TAU = Math.PI * 2;
 const MANY = PLAIN ? 0.45 : 1;
-const CALM = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const rnd = (from: number, to: number) => from + Math.random() * (to - from);
 /** Where in a stroke each hand goes in. Swimmers, your own arms and the sound share `person.cycle`. */
 export const HANDS_IN = [0.3, 0.8] as const;
@@ -191,7 +192,7 @@ export class Splash {
           if (own) {
             this.face(p, y, force);
             this.lens.wet(Math.min(1, force * 1.1));
-            if (!CALM && y - landHeight(p.x, p.z) > 1 && force > 0.35) {
+            if (!reducedMotion() && y - landHeight(p.x, p.z) > 1 && force > 0.35) {
               this.plunge = -0.06;
               this.deep = Math.min(0.85, 0.5 + force * 0.35);
             }

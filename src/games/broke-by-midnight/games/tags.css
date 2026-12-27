@@ -1,11 +1,11 @@
-.sign { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px; border-radius: 99px; white-space: nowrap; pointer-events: none; background: #1a0b10e8; box-shadow: 0 2px 8px #0009; font: 400 17px/1.2 var(--head); font-variant-numeric: tabular-nums; }
+.sign { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px; border-radius: 99px; white-space: nowrap; pointer-events: none; background: #1a0b10e8; box-shadow: 0 2px 8px #0009; font: 400 calc(17px * var(--text-scale, 1))/1.2 var(--head); font-variant-numeric: tabular-nums; }
 .sign:not(:has(.who)) { padding-left: 11px; }
-.sign.me { font-size: 27px; padding: 3px 14px; background: #fff4dc; color: #2a1408; text-shadow: none; z-index: 1; }
+.sign.me { font-size: calc((27px) * var(--text-scale, 1)); padding: 3px 14px; background: #fff4dc; color: #2a1408; text-shadow: none; z-index: 1; }
 .sign.now { box-shadow: 0 0 0 3px var(--gold), 0 2px 8px #0009; }
 .sign.later { opacity: 0.6; }
 .sign.over { color: #ff8a80; } .sign.me.over { background: #5a1a22; }
 .sign em { color: var(--dim); } .sign em.win { color: var(--gold); } .sign em.lose { color: #ff8a80; }
 .sign.me em { color: #6a5140; } .sign.me em.win { color: #0c7a3c; } .sign.me em.lose { color: #b81a2c; } .sign.me.over em.lose { color: #ff8a80; }
-@media (max-width: 640px), (max-height: 520px) { .sign { font-size: 15px; } .sign.me { font-size: 23px; padding: 2px 12px; } }
-.sign .dealer-button { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: 900 13px/1 Nunito, sans-serif; background: #ffe198; color: #43160a; }
+@media (max-width: 640px), (max-height: 520px) { .sign { font-size: calc((15px) * var(--text-scale, 1)); } .sign.me { font-size: calc((23px) * var(--text-scale, 1)); padding: 2px 12px; } }
+.sign .dealer-button { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: 900 calc(13px * var(--text-scale, 1))/1 Nunito, sans-serif; background: #ffe198; color: #43160a; }
 .sign.winner { box-shadow: 0 0 0 3px #ffd45d, 0 0 12px #ffd45d; }

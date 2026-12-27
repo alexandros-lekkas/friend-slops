@@ -1,3 +1,4 @@
+import { reducedMotion } from '../settings';
 import { pictureHeight } from '../glass';
 /**
  * The last minute of a match and what comes right after it, on the island itself: nobody is moved to another place and
@@ -21,7 +22,7 @@ import { swell } from './sea';
 import './finale.css';
 
 const { sin, cos, min, max, hypot, atan2, exp } = Math;
-const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
 const smooth = (t: number) => { const k = min(1, max(0, t)); return k * k * k * (k * (k * 6 - 15) + 10); };
 const turnBy = (from: number, to: number) => atan2(sin(to - from), cos(to - from));
@@ -296,7 +297,7 @@ export class Finale {
     this.last = this.sold ? undefined : riders.filter((a) => !a.owes).sort((a, b) => a.seat!.z - b.seat!.z)[0];
     const away = !mine || hypot(camera.position.x - focus.x, camera.position.z - focus.z) > (this.boats ? 30 : 13);
     // Everybody sees it leave, wherever they were.
-    this.far = CALM || away && !this.boats;
+    this.far = reducedMotion() || away && !this.boats;
     this.bright = this.far || away ? 0 : 1;
     this.world = { ...world, players: this.cast.map((a) => a.p) };
   }
@@ -349,7 +350,7 @@ export class Finale {
       a.pace = killer ? 3.1 : 5.4;
       a.path = [goal];
       // Whoever stays behind comes running down the pier a moment too late.
-      if (killer ? !onPier || out < 15 : !CALM || !onPier) this.put(a, pierPoint(killer ? 16 : 12.6 - n * 1.1, aside * 0.5), PIER_SIZE.top);
+      if (killer ? !onPier || out < 15 : !reducedMotion() || !onPier) this.put(a, pierPoint(killer ? 16 : 12.6 - n * 1.1, aside * 0.5), PIER_SIZE.top);
     }
   }
 
@@ -752,7 +753,7 @@ export class Finale {
     if (rocks && !this.on) { dip += rocks.dip; tip += rocks.tip; }
     const [nod, surge] = rocks && !this.on ? [rocks.nod, rocks.surge] : [0, 0];
     // The bow comes up when the ropes tear, sinks back as it gains way, and claps on every wave after that.
-    const g = this.on && this.boats && !CALM ? max(0, this.gone) : 0;
+    const g = this.on && this.boats && !reducedMotion() ? max(0, this.gone) : 0;
     const push = smooth(g / 0.55) * (0.115 * exp(-max(0, g - 0.9) * 0.75) + 0.04);
     const claps = smooth((g - 0.8) / 0.8) * this.rush;
     const taut = this.on && this.gone < 0 ? this.strain : 0;
@@ -843,11 +844,11 @@ export class Finale {
     if (!this.on) return;
     const { t } = this;
     const [at, to] = [new THREE.Vector3(), new THREE.Vector3()];
-    const drift = CALM ? 0 : 1;
+    const drift = reducedMotion() ? 0 : 1;
     const tall = innerWidth < pictureHeight();
     if (this.basket) {
       const { x, y, z, yaw } = this.basket;
-      const back = CALM ? 1 : smooth((t - 0.4) / 4.5);
+      const back = reducedMotion() ? 1 : smooth((t - 0.4) / 4.5);
       const turn = yaw + 0.18 * drift * (1 - 2 * back);
       const d = (tall ? 6 : 4) + 2.4 * back;
       camera.position.set(x + sin(turn) * d, y + 1.6 + back, z + cos(turn) * d);
@@ -876,7 +877,7 @@ export class Finale {
     if (this.boats) {
       const o = BERTH + this.out;
       // Close to their faces first, and then slowly away from them, until there is mostly sea.
-      const back = CALM ? 1 : smooth((this.gone - PASSES) / 5.5 + 0.12);
+      const back = reducedMotion() ? 1 : smooth((this.gone - PASSES) / 5.5 + 0.12);
       const [ahead, side, up] = tall ? [4.2 + 0.9 * back, 7.2 + 1.6 * back, 2.3 + 0.9 * back] : [2.2 + 1.2 * back, 7.4 + 1.9 * back, 1.35 + 0.8 * back];
       const [sway, rise] = [sin(time * 0.13) * 0.35 * drift, sin(time * 0.6) * 0.05 * drift];
       const end = pierPoint(o + ahead + sway, side);

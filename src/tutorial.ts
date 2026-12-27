@@ -203,7 +203,7 @@ export class Tutorial {
       // The keys lie under your feet and go after the first steps: the lantern shows the way.
       this.stood ??= { x: p.x, z: p.z };
       if (!this.touch && dist(this.stood, p) > 2 && since < STUCK) return undefined;
-      if (!seen) return { near, html: this.touch ? `<em class="swipe">${icon('finger')}</em>` : lookSign };
+      if (!seen) return { near, html: this.touch ? `<em class="swipe">${icon('finger')}</em>` : lookSign() };
       return { ...(this.touch ? { at } : { low: true }), near, html: this.touch ? `<em>${icon('totem')}</em>` : walkKeys() };
     }
     if (picture === 'run') return { ...(!this.touch ? { low: true } : seen && { at }), near, html: this.touch ? '<em class="stick run"><i></i></em>' : `<kbd class="hold">${capOf('ShiftLeft', button)}</kbd><em>${pic('run')}</em>` };

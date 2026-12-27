@@ -1,5 +1,5 @@
 /* The very first time: how to walk and how to look round, until each has been done (hud.ts says when, touch.ts shows it). */
-#hint > b, #thumbs .how > b { font: 400 24px / 1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); white-space: nowrap; }
+#hint > b, #thumbs .how > b { font: 400 calc(24px * var(--text-scale, 1)) / 1 var(--ui-cut); color: var(--ui-paper); text-shadow: var(--ui-cutout); white-space: nowrap; }
 /* The arrows stay put. At either end of the stroke there is still daylight beside the mouse. */
 .looks { display: grid; place-items: center; width: 94px; height: 54px; background: url(./ui/look-arrows.svg) center / contain no-repeat; }
 .looks::before { content: ''; width: 34px; height: 46px; background: url(./ui/look-mouse.svg) center / contain no-repeat; }

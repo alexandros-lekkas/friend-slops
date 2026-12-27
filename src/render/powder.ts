@@ -1,4 +1,5 @@
-/** Powder kegs, seen (sim/powder.ts): a spark that eats the fuse, a keg that swells faster and faster, and then round, clean smoke with fire inside it. */
+import { reducedMotion } from '../settings';
+/** Powder kegs, seen (sim/powder.ts): a spark that eats the fuse, a slowly swelling keg, and then round, clean smoke with fire inside it. */
 import * as THREE from 'three';
 import type { GameEvent, World } from '../sim/game';
 import { landHeight } from '../sim/island';
@@ -20,7 +21,6 @@ const GLIMMER = 13;
 const HEAT = look(Shape.glow, '#ff7a2e', { bright: 1.5, alpha: 0.8, life: [0.05, 0.08], size: [0.9, 1], grow: 0.4, glow: 1, lit: 0, haze: 0.3 });
 export const WHIFF = look(Shape.smoke, '#8e9298', { alpha: 0.3, life: [0.6, 1.1], size: [0.06, 0.1], grow: 4, drag: 2, gravity: -0.8, lit: 0.6 });
 
-export const FLASH = look(Shape.glow, '#ffe2a0', { bright: 2.4, life: [0.12, 0.16], size: [4.4, 5], grow: 1.5, glow: 1, lit: 0, haze: 0.2 });
 /** Round balls of fire, bright inside and orange outside, gone before one can look at them. */
 export const CORE = look(Shape.puff, '#ffe3a1', { bright: 1.9, life: [0.18, 0.3], size: [0.7, 1], grow: 2, drag: 5, glow: 1, lit: 0, haze: 0.3 });
 export const FIRE = look(Shape.puff, '#ff8a2c', { bright: 1.5, life: [0.28, 0.5], size: [0.55, 0.95], grow: 2.2, drag: 5, gravity: -2, glow: 1, lit: 0, haze: 0.4 });
@@ -41,12 +41,11 @@ export interface Glare { x: number; y: number; z: number; power: number; reach: 
 export class KegSmoke {
   /** Lamps of this moment, for view.ts: the fuse, and a blink of daylight. */
   readonly glare: Glare[] = [];
-  private flashes: { x: number; y: number; z: number; age: number }[] = [];
   private due = 0;
   constructor(private dots: Particles) {}
 
   begin(): void {
-    this.flashes.length = this.glare.length = 0;
+    this.glare.length = 0;
   }
 
   update(world: World, { props, camera }: Stage, dt: number, time: number): void {
@@ -67,12 +66,12 @@ export class KegSmoke {
       const keg = props[k.prop];
       if (!keg) continue;
       const heat = 1 - min(1, k.left / BURN);
-      // It breathes faster and faster. The square makes the last second a different thing from the first.
-      const swell = (0.02 + 0.06 * heat * heat) * sin(TAU * (2.2 * (BURN - k.left) + 2.4 * (BURN - k.left) ** 2));
+      // A slow warning pulse, held still when motion is reduced.
+      const swell = reducedMotion() ? 0 : (0.02 + 0.06 * heat * heat) * sin(TAU * 0.8 * (BURN - k.left));
       keg.scale.set(1 + swell, 1 - swell * 0.7, 1 + swell);
       keg.updateMatrixWorld();
       const { x, y, z } = AT.set(...TIP).applyMatrix4(keg.matrixWorld);
-      const flicker = 0.8 + 0.2 * sin(time * 47) * sin(time * 31);
+      const flicker = reducedMotion() ? 1 : 0.9 + 0.1 * sin(time * 3);
       this.glare.push({ x, y: y + 0.35, z, power: (9 + 42 * heat * heat) * flicker, reach: 7.5 + 4 * heat });
       if (camera.position.distanceTo(AT) > 90) continue;
       this.dots.pin(WICK, x, y, z, (1 + 1.6 * heat) * flicker);
@@ -88,18 +87,14 @@ export class KegSmoke {
         if (random() < 0.25) this.dots.spawn(WHIFF, x, y + 0.04, z, rnd(-0.2, 0.2), rnd(0.4, 0.9), rnd(-0.2, 0.2));
       }
     }
-    this.flashes = this.flashes.filter((f) => (f.age += dt) < 0.6);
     // A weak machine gets a blast of its own: a ball of fire, a little smoke and a few staves. No lamp, no ring, nothing as wide as the screen.
-    if (!PLAIN) for (const f of this.flashes) this.glare.push({ x: f.x, y: f.y + 1.6, z: f.z, power: 130 * (1 - f.age / 0.6) ** 2.2, reach: 24 });
   }
 
   blast({ x, y, z }: Extract<GameEvent, { type: 'blast' }>): void {
     const { dots } = this;
     const floor = landHeight(x, z);
     const low = y - floor < 1.6;
-    this.flashes.push({ x, y, z, age: 0 });
-    dots.spawn(FLASH, x, y + 0.5, z, 0, 0, 0, PLAIN ? 0.45 : 1);
-    if (low && !PLAIN) dots.spawn(SHOCK, x, floor + 0.12, z);
+    if (low && !PLAIN && !reducedMotion()) dots.spawn(SHOCK, x, floor + 0.12, z);
     /** Evenly over a dome, so that it is round from everywhere. */
     const dome = (n: number, turn: number, each: (dx: number, dy: number, dz: number, i: number) => void) => {
       const count = Math.ceil(n * MANY);
@@ -124,7 +119,7 @@ export class KegSmoke {
       if (i % 2 && !PLAIN) dots.spawn(EMBER, x, y + 0.4, z, sin(a) * v * 0.6, rnd(4, 10), cos(a) * v * 0.6, 1, floor, rnd(0, 0.1));
       if (i % 2) dots.spawn(STAVE, x, y + 0.2, z, cos(a) * v * 0.6, rnd(5, 11), -sin(a) * v * 0.6, 1, floor);
     }
-    if (low && !PLAIN) for (let i = 0; i < 12; i++) {
+    if (low && !PLAIN && !reducedMotion()) for (let i = 0; i < 12; i++) {
       const a = turn + (i / 12) * TAU;
       dots.spawn(DUST, x + sin(a) * 1.2, floor + 0.25, z + cos(a) * 1.2, sin(a) * rnd(7, 10), 0.5, cos(a) * rnd(7, 10), 1, floor);
     }

@@ -47,6 +47,8 @@ export interface Visit {
   prepareRound?(): Promise<void>;
   /** Escape and Android Back leave the frontmost screen. */
   back(): void;
+  /** In a round, on your feet and with no board open. */
+  readonly walks?: boolean;
   gamepad?(pad: Gamepad | undefined, now: number, dt: number): void;
   emote?(row: number, emote: number): void;
   readonly match?: Pick<Match<PartyWorld, never, never>, 'members' | 'seatOf' | 'save' | 'seated' | 'game' | 'number'>;
