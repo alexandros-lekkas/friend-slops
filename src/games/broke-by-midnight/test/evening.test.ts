@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { buyIn, chips, inAlley, isOpen, lightCap, mayPlay, perkCap, WELCOME } from '../sim/evening';
+import { shares } from '../sim/final';
 import { Game } from '../sim/game';
 import { PLACES } from '../sim/room';
 import { payRound } from '../sim/settle';
@@ -138,4 +139,5 @@ it('settles only the last valid choice on a shared spin, even across snapshots',
   expect(k.world.players[2].backing).toBe(0);
   expect(standings(k.world).map((s) => s.cash)).toEqual([350, 250, 0, 0]);
   expect(leader(k.world)).toBe(0);
+  expect(k.world.players.map((p) => shares(k.world, standings(k.world), p.id))).toEqual([true, false, true, false]);
 });

@@ -36,3 +36,10 @@ export function spin(g: Game) {
   }
   w.until = w.clock + REVEAL;
 }
+
+/** In a tie all leaders and the friends who backed them share the podium. */
+export function shares(w: World, all: ReturnType<typeof standings>, id: number) {
+  const who = all.find((s) => s.p === id);
+  const target = w.phase === 'over' && who?.out === 'house' ? w.players[id]?.backing : id;
+  return all.some((s) => !s.out && s.p === target && s.worth === all[0].worth);
+}
