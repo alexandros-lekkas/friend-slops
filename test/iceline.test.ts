@@ -96,6 +96,22 @@ it('is asked for again after two hours, and the old one does until then', async 
   void (one as unknown as RTCPeerConnection).setLocalDescription();
   expect([one.calls, one.configs[0].iceServers, fetches]).toEqual([['look'], [STUN[0], RELAY], 2]);
 });
+it('drops stale credentials even after a failed refresh and retries in a minute', async () => {
+  const { line } = await open();
+  answer([RELAY]);
+  await vi.advanceTimersByTimeAsync(2 * 36e5 + 1);
+  void line().setLocalDescription();
+  answer([]);
+  await vi.advanceTimersByTimeAsync(1.5 * 36e5);
+  const next = line();
+  expect(next.configs[0].iceServers).toEqual(STUN);
+  void next.setLocalDescription();
+  expect(fetches).toBe(3);
+  answer([]);
+  await vi.advanceTimersByTimeAsync(60001);
+  void line().setLocalDescription();
+  expect(fetches).toBe(4);
+});
 it('whoever only looks at the page uses up nothing: asked with a room in the address, on the way to one, or by the first line', async () => {
   vi.stubGlobal('location', { search: '', hash: '' });
   vi.stubGlobal('document', { addEventListener: (kind: string, f: (typeof pressed)[0]) => { if (kind === 'click') pressed.push(f); }, hidden: false });

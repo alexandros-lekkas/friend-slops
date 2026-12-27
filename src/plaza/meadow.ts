@@ -1,7 +1,9 @@
 /** Low, finely divided fronds and patches of clover beside the worn earth. */
 import * as THREE from 'three';
+import type { Clay, P3 } from '../render/clay';
+import { land } from './layout';
 import { bow, bundle, leaf, oval, spun } from '../render/leaf';
-import { FOLIAGE, SMOOTH } from '../render/patterns';
+import { FOLIAGE, LIVING, SMOOTH, WOOD_X } from '../render/patterns';
 import { PLAIN } from '../render/surface';
 
 const { sin, cos } = Math;
@@ -30,4 +32,35 @@ export function blossom() {
     for (let j = 0; j < 3; j++) parts.push(leaf(bow(j * 2.09 + i, 0.21, 0.16, 0.034, [x, 0, z]), oval(0.11), '#789533', { rows: 2, shoulder: 0.079, tip: '#9eae46', sway: [0, 0.13] }));
   }
   return bundle(parts);
+}
+
+/** One storm-felled oak above the skiff. Its hollow, split end faces up the beach. */
+export function deadfall(c: Clay) {
+  c.at([-3.47, 0.89, 11.49], [0, -0.41, -0.11], () => {
+    const end = (a: number) => 1.03 + 0.079 * sin(a * 7) + 0.044 * cos(a * 13);
+    const shell = (u: number, x: number, radius: number): P3 => {
+      const a = u * Math.PI * 2;
+      const r = radius * (1 + 0.07 * cos(8 * a + x) + 0.045 * sin(13 * a));
+      return [x, r * cos(a), r * sin(a)];
+    };
+    c.sheet((u, v) => shell(u, (1 - v) * -1.32 + v * end(u * Math.PI * 2), 0.46 - 0.087 * v), 32, 6,
+      { color: '#765036', pattern: WOOD_X, round: true, light: (u) => 0.83 + 0.17 * cos(u * 57) });
+    c.sheet((u, v) => shell(u, end(u * Math.PI * 2), 0.373 - v * 0.126), 32, 2,
+      { color: '#b98351', pattern: WOOD_X, round: true, flip: true });
+    c.sheet((u, v) => shell(u, end(u * Math.PI * 2) - v * 1.12, 0.247 - 0.24 * v), 32, 3,
+      { color: '#45271a', round: true, light: (_, v) => 0.75 - 0.73 * v });
+    c.tube([[-0.58, 0.14, 0.29], [-0.74, 0.45, 0.44], [-0.81, 0.67, 0.39]], (t) => 0.18 - 0.11 * t, { color: '#74442b', pattern: LIVING });
+    c.moss([-1, 0.42, 0.015], [0.87, 0.37, 0.012], 0.14, 0.09);
+    c.moss([-0.5, 0.3, 0.28], [0.51, 0.29, 0.27], 0.14);
+  });
+  for (const [x, z] of [[1.99, 11.77], [-2.57, 8.53], [3.71, 2.61]]) {
+    c.at([x, land(x, z), z], x, () => {
+      for (let j = 0; j < 3; j++) {
+        const a = 2.41 * j, u = 0.18 * cos(a), v = 0.21 * sin(a), h = 0.11 + 0.05 * j;
+        c.lathe([u, h, v], [[0.003, -0.11], [0.079, -0.03], [0.092, 0.036], [0.05, 0.066], [0, 0.071]], 8, { color: '#cb3122', pattern: SMOOTH });
+        c.blob([u, h + 0.064, v], [0.082, 0.025, 0.078], { color: '#53832a', fine: 5 });
+        c.tube([[u, h + 0.08, v], [0, h + 0.16, 0], [0, 0, 0]], 0.01, { color: '#659537', steps: 2, sides: 3 });
+      }
+    });
+  }
 }

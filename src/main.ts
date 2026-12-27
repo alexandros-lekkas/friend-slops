@@ -79,13 +79,19 @@ import './plaza/neutral.css';
 import { WhatsNew } from './whatsnew';
 import { sure } from './sure';
 import { codeIn, mindBack, watchPhone } from './phone';
-import { busy, goTo, otherPage } from './net/newpage';
+import { busy, goTo, otherPage, rememberPage, roomPage } from './net/newpage';
 import { heldRoom, holdRoom } from './held';
 import { claimKey, forgetRoom, isHost, longAgo, keepMatch, keepRoom, keptMatch, knowsRoom, remember } from './net/keep';
 // Last, so what it says counts.
 import './upright.css';
 
 const params = new URLSearchParams(location.search);
+if (params.has('resume')) {
+  params.delete('resume');
+  const clean = new URL(location.href);
+  clean.searchParams.delete('resume');
+  history.replaceState(history.state, '', clean);
+}
 // Before the first shader is made. Without it the game is drawn as on high.
 if (ULTRA) await import('./render/ultra').then((m) => m.default(tools)).catch((error) => note('ultra', { error: String(error) }));
 // On a phone, let the page present the menu between module evaluation,
@@ -342,7 +348,10 @@ async function play(next: Session): Promise<void> {
   // Behind another window no picture ever comes, and the island is built all the same.
   await within(200, new Promise((done) => requestAnimationFrame(() => setTimeout(done, 30))));
   await view.begin(next.world, next.me, (share) => waiting.step(share)).catch((error) => {
-    if (session === next) showMenu('home', 'The match could not start. Reload the page.');
+    if (session === next) {
+      showMenu('home', 'The match could not start.');
+      $('note').append(Object.assign(document.createElement('button'), { className: 'reload', textContent: 'Reload', onclick: () => location.reload() }));
+    }
     throw error;
   });
   if (session !== next) return;
@@ -763,6 +772,7 @@ function picture(now: number): void {
     controls.pocketed = !finished && !!pocketOf(world, world.players[me] ?? { gadget: -1 });
     controls.slow = finished ? 1 : view.eye.slow;
     hud.pushes = controls.pushes;
+    hud.mapYaw = controls.yaw;
     interact.lead = aim.spot;
     hud.opens(sound.airy = quiet.update(seen.signs, me));
     // Weak machines: signs and ears take turns, each every other picture.
@@ -823,7 +833,7 @@ function signs(): void {
     hangSigns([$('self')], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden && stage.onPlaza) {
-    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !raising;
+    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !emotes.open && !seeking && !raising;
     hangOnPlaza([...$('members').children] as HTMLElement[], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden) {
@@ -956,6 +966,7 @@ function seek(next?: typeof seeking): void {
   clearTimeout(patience);
   seeking = next;
   $('lobby').classList.toggle('seeks', !!next);
+  $('leave').toggleAttribute('data-back', !!next);
   $('retry').hidden = true;
   $('leave').textContent = !next ? 'Leave' : next.picked && !next.picked.host ? 'Edit code' : 'Back';
   if (!next) return;
@@ -1066,19 +1077,20 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     },
     start(next) {
       remember(code);
+      rememberPage(code);
       void play(next);
     },
     keep(pack) {
       keepRoom(code, key);
       keepMatch(code, key, pack);
     },
-    other(playing, again) {
+    other(playing, again, build) {
       if (!lobby) return;
       seek();
-      void renew(lobby);
+      void renew(lobby, playing ? build : undefined);
       if (lobby.hosting || !(playing || again)) return;
       $('wait').classList.remove('busy');
-      $('wait').textContent = playing ? 'A match is on. You join the next one.' : 'Your friend has an older page. Ask them to reload it.';
+      $('wait').textContent = playing ? 'Your friend is playing a different version.' : 'Your friend has an older page. Ask them to reload it.';
     },
     place: (peer, bytes) => stage.plaza?.heard(peer, bytes),
     emote(who, seat, emote) {
@@ -1102,7 +1114,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     },
     stuck(yes) {
       const mine = !lobby || lobby.hosting;
-      if (yes) $('wait').textContent = `${mine ? 'A friend cannot get in' : 'Still trying'}. Try the same Wi-\u2060Fi.`;
+      if (yes) $('wait').textContent = `${mine ? 'A friend cannot get in' : 'Still trying'}. Try another network.`;
       else if (mine) $('wait').textContent = '';
     },
     waiting() {
@@ -1134,6 +1146,8 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
   tellList();
   // From here the big button opens a room of one's own again, so it says so.
   guestOf = '';
+  delete $('host').dataset.room;
+  $('host').ariaLabel = null;
   $('host').textContent = 'Play';
   askName();
   // Who you are is asked right here. With a keyboard one can type at once.
@@ -1146,14 +1160,19 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
 
 /** Two versions of the game met in a room. Whoever has the old page gets the new one, a host only when no match is on. */
 let renewing: Lobby | undefined;
-async function renew(room: Lobby): Promise<void> {
+async function renew(room: Lobby, build?: string): Promise<void> {
   if (renewing === room) return;
   renewing = room;
+  if (!room.hosting && build) {
+    const back = await roomPage(room.code, build);
+    if (back && room === lobby && !room.hosting && !session) return location.replace(back);
+  }
   const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
   // Right after a release the server may hand out the old page for a little longer.
   for (let n = 0; n < 12 && room === lobby; n++) {
     const script = await otherPage();
     while (script && room === lobby && room.hosting && (session || raising)) await pause(500);
+    if (room !== lobby || (!room.hosting && (session || room.who.length))) break;
     if (script && room === lobby) return goTo(script);
     await pause(5000);
   }
@@ -1163,7 +1182,7 @@ async function renew(room: Lobby): Promise<void> {
 function leaveRoom(): void {
   const turn = ++entering;
   garland.enter('');
-  // A match that is on can be gone back to. Without one the room closes with its host.
+  // Offer a way back on the menu only while a match is on.
   const on = !!lobby && playing && !finished;
   const left = lobby;
   // A friend goes on hosting. With nobody there, the match waits for me here.
@@ -1223,6 +1242,7 @@ $('join').onsubmit = (e) => {
 joinCode.addEventListener('input', () => {
   const wrong = /[^a-z]/i.test(joinCode.value);
   $('tiles').classList.toggle('wrong', wrong);
+  for (const tile of $('tiles').querySelectorAll('i')) tile.classList.toggle('invalid', /[^a-z]/i.test(tile.textContent ?? ''));
   $('join').querySelector('label')!.textContent = wrong ? 'Use five letters' : 'Room code';
   if (wrong) joinCode.setAttribute('aria-invalid', 'true');
   else joinCode.removeAttribute('aria-invalid');
@@ -1320,11 +1340,11 @@ async function invite(code = lobby?.code): Promise<void> {
 let said = 0;
 /** `letters`: what is left to tell a friend. In a match the code stands nowhere else. */
 function inviteSays(sign: Parameters<typeof icon>[0] = 'invite', words = 'Invite', letters = ''): void {
-  for (const small of [$('callin'), $('more')]) {
-    small.innerHTML = letters || icon(sign);
-    small.classList.toggle('round', !letters);
-    small.classList.toggle('done', sign === 'done');
-  }
+  $('callin').innerHTML = letters || icon(sign);
+  $('callin').classList.toggle('round', !letters);
+  $('callin').classList.toggle('done', sign === 'done');
+  $('more').innerHTML = letters || `${icon(sign)}<span>${words}</span>`;
+  $('more').ariaLabel = letters || words;
   $('invite').innerHTML = `${icon(sign)}${words}`;
   $('invite').classList.toggle('done', sign === 'done');
 }
@@ -1343,12 +1363,16 @@ $('more').onclick = async () => {
 $('resume').onclick = () => void controls.lock();
 /** All the controls of this device (manual.ts). */
 const manual = new Manual(controls.touch);
+$('controls').onclick = () => void manual.open();
 $('which').onclick = () => void manual.open(session?.world.players[session.me]?.role === 'killer');
 $('again').onclick = () => {
   if (!lobby) practice(practiceRole);
   else if (lobby.duel && lobby.mayDuel) void duel();
   else toRoom(lobby);
 };
+const leavePad = () => { delete document.body.dataset.pad; };
+addEventListener('keydown', leavePad);
+addEventListener('pointerdown', leavePad);
 controls.onMenu = (pad, now) => { if (!emotes.pad(pad)) padMenu(pad, now); };
 const settingsBoard = new SettingsBoard(controls.touch, whole);
 $('gear').innerHTML = icon('gear');
@@ -1409,6 +1433,8 @@ addEventListener('hashchange', () => {
 const goesIn = (code: string) => knowsRoom(code) || (!!nameBox.value && !voice.on);
 function askFirst(code: string): void {
   guestOf = code;
+  $('host').dataset.room = code;
+  $('host').ariaLabel = 'Join ' + code;
   $('host').textContent = 'Join';
 }
 if (controls.touch) holdRoom(() => lobby?.code);
