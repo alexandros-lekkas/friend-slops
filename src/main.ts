@@ -58,7 +58,7 @@ import { SettingsBoard } from './settings-board';
 import { Bargain } from './render/weight';
 import { otherLook } from './twins';
 import { icon, shake, slots } from './ui';
-import { PERSON, savedPerson, plain } from './safe';
+import { savePerson, savedPerson, plain } from './safe';
 import { onTotem } from './net/link';
 import { Games, NO_ANSWER } from './games';
 import { showRoom } from './net/open';
@@ -859,14 +859,14 @@ nameBox.value = localStorage.getItem('name') ?? '';
 const savedLook = savedPerson(localStorage, onTotem);
 let look = savedLook ?? Math.floor(Math.random() * LOOKS);
 if (savedLook === null) localStorage.setItem('dealt', '1');
-localStorage.setItem(PERSON, String(look));
+savePerson(look);
 const board = new Board($('whom'), (to) => {
   wish = to;
   lobby?.change(member());
 });
 function wear(next: number): void {
   look = (next + LOOKS) % LOOKS;
-  localStorage.setItem(PERSON, String(look));
+  savePerson(look);
   if (!lobby) return onlyMe();
   lobby.change(member());
   gather();
