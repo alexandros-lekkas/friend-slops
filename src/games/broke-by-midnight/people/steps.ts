@@ -54,7 +54,6 @@ export class Steps {
   readonly stand = [0, 0];
 
   constructor(private f: Frame, private own: number, private manner: Manner) {}
-  fit(f: Frame): void { this.f = f; }
   get leg(): number { return this.f.hip[1] - this.f.ankle[1]; }
   private get tip(): number { return 0.24 * sizeOf(this.f); }
 

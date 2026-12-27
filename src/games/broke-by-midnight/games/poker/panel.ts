@@ -4,7 +4,7 @@ import { bestFive, title } from '../../sim/hands';
 import type { Hand, Poker, World } from '../../sim/world';
 import { button, cards, el } from '../../ui/dom';
 import { nameOf, who } from '../friends';
-import { keys } from '../keys';
+import { keys } from '../../screen';
 import { Tags } from '../tags';
 import { cardBoxes, mine, signs, turned } from './cards';
 import { bigBlind, canRaise, pot, smallBlind, toCall } from './rules';

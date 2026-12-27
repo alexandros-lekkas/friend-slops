@@ -26,11 +26,13 @@ const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|fa
 const atGate = new Set<string>();
 const offlineFiles: Plugin = {
   name: 'offline-files',
-  // Games behind an experimental gate should never be fetched by a first visit.
+  // The door is part of the plaza. Only the game behind it waits until somebody approaches.
   generateBundle(_, bundle) {
     for (const file of Object.values(bundle)) {
-      const paths = file.type === 'asset' ? file.originalFileNames : [file.facadeModuleId ?? ''];
-      if (paths.some((path) => /src\/(games\/broke-by-midnight\/|plaza\/casino.ts|people\/casino.bin)/.test(path))) atGate.add(file.fileName);
+      const behind = file.type === 'asset'
+        ? file.originalFileNames.some((path) => /src\/(games\/broke-by-midnight\/|people\/(?:casino|staff|guest|personHouse)\w+\.bin)/.test(path))
+        : file.moduleIds.some((path) => path.includes('/src/games/broke-by-midnight/'));
+      if (behind) atGate.add(file.fileName);
     }
   },
   apply: 'build',
@@ -88,7 +90,7 @@ const lightFiles: Plugin = {
     const kind = /\/src\/(people|things|hands)\/([^/]+\.bin)$/.exec(path);
     if (!kind || query !== 'url') return;
     this.addWatchFile(path);
-    const file = this.emitFile({ type: 'asset', name: kind[1] === 'hands' ? `hand-${kind[2]}` : kind[2], source: await lighten(readFileSync(path), kind[1], kind[2]) });
+    const file = this.emitFile({ type: 'asset', originalFileName: path.slice(path.lastIndexOf('/src/') + 1), name: kind[1] === 'hands' ? `hand-${kind[2]}` : kind[2], source: await lighten(readFileSync(path), kind[1], kind[2]) });
     return `export default import.meta.ROLLUP_FILE_URL_${file};`;
   },
 };

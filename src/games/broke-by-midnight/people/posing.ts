@@ -14,16 +14,13 @@ export class Posing {
   readonly w: Row = new Float32Array(CHANNELS);
   /** 0: only the trunk listens. 1: only the hands. */
   phase = 0;
-  f!: Frame;
   size = 1;
   private upper = 0;
   private fore = 0;
   /** From the wrist to the middle of the palm. */
   palmAt = 0;
 
-  constructor(f: Frame) { this.fit(f); }
-  fit(f: Frame): void {
-    this.f = f;
+  constructor(readonly f: Frame) {
     this.size = sizeOf(f);
     const [, wrist] = handOf(f);
     this.upper = hypot(f.elbow[0] - f.shoulder[0], f.elbow[1] - f.shoulder[1], f.elbow[2] - f.shoulder[2]);

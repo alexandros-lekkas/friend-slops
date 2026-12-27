@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { EDGE, GRID, HEIGHTS } from '../sim/island';
 import type { Plane } from './cut';
-import { MIST, sunlight } from './mist';
+import { MIST, gradeShift, sunlight } from './mist';
 import { GRADE } from './shade';
 
 /** Lamps that light up the mist round them. */
@@ -239,6 +239,7 @@ export class Post {
         gl_FragColor = vec4(c * 0.85, 1.0);
       }`, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
     this.last = pass({
+      gradeShift,
       picture: { value: this.scene.texture }, air: { value: this.air.texture }, bloom: { value: this.blooms[0].texture }, depth: { value: depth },
       px: { value: new THREE.Vector2() }, exposure: { value: 1 }, dread: { value: 0 }, red: { value: 0 }, ghost: { value: 0 }, time: { value: 0 }, clip: { value: new THREE.Vector2() }, fine: { value: 1 }, part: { value: new THREE.Vector4(1, 1, 0, 0) },
     }, `
@@ -273,7 +274,7 @@ export class Post {
         }
         // Lamplight gets into corners: near by, what it falls on keeps most of its light, or skin gets dark woven patches.
         float lit = smoothstep(0.06, 0.3, max(c.r, max(c.g, c.b))) * smoothstep(12.0, 7.0, z);
-        c = c * mix(sum.a, 1.0, 0.75 * lit) + sum.rgb + texture2D(bloom, uv0).rgb * 0.32;
+        c = c * mix(sum.a, 1.0, 0.75 * lit) + sum.rgb + texture2D(bloom, uv0).rgb * (0.32 * (1.0 + gradeShift.z));
         vec2 o = uv0 * part.xy + part.zw - 0.5;
         float rim = dot(o, o) * 2.0;
         // It is close: the edges close in, in time with your heart.
