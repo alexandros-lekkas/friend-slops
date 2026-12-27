@@ -29,13 +29,18 @@ Run `npm run dev`, open the address with `/?test` behind it, host a room and tur
 No browser in here, so tests can play it. Everything is in metres and seconds. The host runs `step` 60 times a second, after everybody has moved.
 
 ```ts
+import { goTo, imperfect, personality, reacted } from '../party/bots';
 import { walking } from '../party/walking';
 
 /** First over the stripe in the air. Crossing on foot costs another run. */
 export const hop = walking({
   create: () => ({ winner: -1 }),
   bots: 4,
-  bot: ({ id, z }, { clock }) => ({ mz: clock > 2 + id * 0.6 ? -1 : 0, jump: z < -1.3 }),
+  bot: (p, { clock }) => {
+    const who = personality(p.id, 'hard');
+    if (!reacted(clock, 2 + p.id * 0.6, who)) return {};
+    return imperfect({ ...goTo(p, { x: p.x, z: -4 }), jump: p.z < -1.3 }, clock, who);
+  },
   fence(p) {
     p.x = Math.min(6.6, Math.max(-6.6, p.x));
     p.z = Math.min(6.2, p.z);
@@ -50,6 +55,22 @@ export const hop = walking({
   over: (w) => w.state.winner >= 0 || w.clock >= 15,
 });
 ```
+
+### Bots
+
+`bot(p, world)` returns keys in world coordinates. [bots.ts](../src/games/party/bots.ts) has small, pure pieces:
+
+```ts
+const who = personality(p.id, 'medium'); // 'easy', 'medium' or 'hard'
+const keys = chase(p, opponent, 0.25);   // lead their velocity by a quarter second
+return imperfect(keepIn(p, keys, bounds), world.clock, who);
+```
+
+`goTo(p, goal, radius)` stops near a goal; `flee(p, threat)` runs away. `around(p, goal, circles, clearance, side)` steers around round obstacles; keep `side` fixed, include the player's radius in each circle, and use waypoints for a maze. `wander(p, usefulPlaces, clock, seed)` visits useful places. `bounds` is `{ left, right, near, far }` in x/z.
+
+For reactions, save the event's simulation time in your game state and use `reacted(clock, eventAt, who)`. Save the offender's seat and event time to use `grudge(clock, offender, eventAt, who)` when choosing a target. `imperfect` gives occasional mistakes and hesitation; strength changes those and reaction time, not movement speed. All choices derive from the seat seed and simulation clock, so they survive a host change. If a seed needs to differ between rounds, put it in the world too.
+
+`emote(feeling, eventAt, previousClock, clock, who)` gives a one-tick cue (`taunt`, `cheer` or `surprise`) after a score, win or hit. In `step`, map that cue to your game's event and display it in your renderer. The walking keys do not carry emotes. Store the event time in the world, and pass the clock from before and after the step; do not play it every frame.
 
 ### gate.ts: what stands on the plaza
 
@@ -138,6 +159,13 @@ export default game({
 | `scores(w)` | A number for each seat, for the results | none |
 | `shore(x, z)` | Sand and the island's sea: how high the ground is. People walk at 0, the sea lies 0.6 lower, a beach falls about 1 in 10 | none |
 | `inside(x, z, pad)` | Whether a wall is nearer than `pad` to this spot. The camera stays out of it. Friends and loose things in the scene fade by themselves when they are in the way, so add what is not a wall or the ground as a mesh of its own | no walls |
+| `view(camera, w, dt, stage)` | A camera of your own, such as one from above. Place it and return true; keys then go by the screen. Without it the camera follows from behind | follows |
+| `freeCursor` | True keeps the mouse free, to drag and aim with | caught |
+| `follow(w, seat)` | Another spot for the usual camera to follow: a disguise, or a friend after you are out | yourself |
+| `floor` | True when the ground rises and falls, as on stairs. Nobody jumps then | flat |
+| `pose(id, count, runner)` | Change where one person is drawn, just before drawing, as for a load carried by two | as walked |
+| `visible(w, id, viewer)` | Whether this viewer sees that person and their name, on the host too. What goes over the line is hidden by `visible` in the rules | everybody |
+| `stopped()` | The match has ended or been left | |
 | `music` | `'plaza'`, `'menu'` (a night by the fire) or `'silent'` | `'plaza'` |
 | `outfit` | Clothes for everybody, a name from `WEARS` in `src/render/cast.ts` | `'plaza'`, their own |
 | `prompt(w, me)` | One short line at the top | none |
