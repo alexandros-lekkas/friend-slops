@@ -2,6 +2,11 @@
 #scene { background: linear-gradient(#1f7fdc, #8fdcf5 72%, #e8fbff) !important; }
 #knob { position: fixed; z-index: 3; translate: -50% -50%; width: 124px; height: 124px; border: 3px solid #fff9; border-radius: 50%; background: #19395940; pointer-events: none; }
 #knob:not(.on) { display: none; }
+/* Show the starting spot until the left thumb puts the stick wherever it likes. */
+body.fingers[data-plaza=on]:not(.typing):not(:has(#lobby.seeks, #settings:not([hidden]), #emotes:not([hidden]), #manual:not([hidden]), #tidings:not([hidden]))) #knob:not(.on) {
+  display: block; opacity: .65; left: calc(var(--l) + 82px); bottom: calc(var(--b) + 80px); translate: -50% 0;
+  @media (max-aspect-ratio: 11/10), (max-width: 620px) { bottom: calc(var(--b) + 182px); }
+}
 #knob i { translate: var(--x, 0) var(--y, 0); position: absolute; left: 34px; top: 34px; width: 50px; height: 50px; border-radius: 50%; background: #fffc; }
 #hop { display: none; }
 body.fingers[data-plaza=on]:not(:has(#lobby.seeks)) #hop { display: grid; place-items: center; position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--b) + 62px); width: 68px; height: 68px; touch-action: none; }
@@ -137,7 +142,7 @@ body[data-plaza] {
 #slop {
   position: fixed; z-index: 2; left: 0; top: 0; width: max-content; max-width: min(250px, 65vw);
   padding: 9px 18px 10px; border-radius: 30px; background: white; box-shadow: 0 0 0 3px var(--rim), 0 6px 14px #14334b42;
-  color: var(--ui-ink); font: 900 clamp(15px, 2.7vmin, 18px)/1.25 var(--ui-hand); text-align: center; text-wrap: balance;
+  color: var(--ui-ink); font: 900 clamp(15px, 2.7vmin, 18px)/1.25 var(--ui-hand); text-align: center; text-wrap: balance; overflow-wrap: anywhere;
   pointer-events: none; transform-origin: var(--tip) bottom; animation: slop 240ms var(--ui-spring);
 }
 #slop::before, #slop::after { content: ''; position: absolute; left: var(--tip, 50%); top: 100%; width: 26px; height: 18px; margin-left: -13px; background: var(--rim); clip-path: polygon(0 0, 100% 0, 50% 100%); }
@@ -157,6 +162,8 @@ body[data-plaza] {
   body[data-plaza=home] #slop { top: 22px; padding: 7px 14px; }
 }
 #slop span + span { opacity: 0; }
+/* On a slow phone the chirps may take several seconds. Let the whole line be read at once. */
+body.fingers #slop span + span { opacity: .76; }
 body:not([data-plaza]) #slop { display: none; }
 @keyframes voice-hint { 0%, 85% { opacity: 1; } to { visibility: hidden; opacity: 0; } }
 @keyframes slop { from { scale: .8; opacity: 0; } }
