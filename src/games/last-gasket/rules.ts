@@ -53,9 +53,9 @@ interface State {
 }
 export type World = Field<State>;
 
-export const LEG = 11.5, REEFS = 8, LENGTH = LEG * (REEFS + 0.6), SIGHT = 9;
+export const LEG = 11.5, REEFS = 8, LENGTH = LEG * (REEFS + 0.6), SIGHT = 10;
 /** How fast it comes in: by itself, through each burst pipe, and at once when the bow hits rock. */
-const SEEP = 0.0048, JET = 0.0185, CRASH = 0.13;
+const SEEP = 0.0048, JET = 0.0165, CRASH = 0.12;
 const REACH = 1.65, STRAIN = 5.5, SHAKE = 2.2, FINALE = 3.6, SEAL = 1.7;
 export const waterline = (water: number) => water * 2.75;
 export const pipeSide = (i: number) => i % 2 ? 1 : -1;

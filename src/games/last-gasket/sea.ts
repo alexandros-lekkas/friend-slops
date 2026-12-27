@@ -2,7 +2,7 @@ import { BufferAttribute, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, 
 import { blade, roof, shape, solid, surface, wall, windowFrame } from '../../render/kit';
 import { PLASTER, SMOOTH, STONE, WOOD_X, WORN } from '../../render/patterns';
 import { boulder, rock } from '../../render/plants';
-import { INK, knob, loose, ring, rod, slab, type Parts } from './parts';
+import { INK, bulb, knob, loose, ring, rod, slab, type Parts } from './parts';
 import { BOW, type Reef, type Turn } from './rules';
 
 /** How far apart the lanes are, and metres for each step of the way. */
@@ -20,8 +20,11 @@ const mine = (): Parts => [knob(0.95, '#39302f', [0, 0, 0], [1, 1, 1], WORN, 20)
 
 /** One wall across the way, with one of its three lanes open. */
 function reef(parent: Object3D) {
-  const root = new Group(), lanes: Group[] = [];
+  const root = new Group(), lanes: Group[] = [], lamps = new Group();
   parent.add(root);
+  root.add(lamps);
+  // Somebody has been here before and hung lamps on both sides of the way through.
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) bulb(lamps, [s * (1.95 + Math.sin(i * 1.9) * 0.16), -1.7 + i * 1.25, 1.7], 0.17).material.color.set('#ffc35c').multiplyScalar(1.7);
   const big = boulder(), small = rock();
   const stones = (list: [number, number, number, number, number][]) => list.map(([x, y, z, size, turn], i) => (i % 3 ? small : big).clone().rotateY(turn).scale(size, size * (i % 2 ? 1.25 : 1), size).translate(x, y, z));
   for (const lane of [-1, 0, 1]) {
@@ -32,10 +35,13 @@ function reef(parent: Object3D) {
     root.add(g);
     lanes.push(g);
   }
-  root.add(solid(stones([[-9.4, -3, 0, 1.7, 1], [-8.4, 0.4, 0, 2, 2], [-9, 3.4, 0, 1.5, 3], [9.4, -3, 0, 1.7, 4], [8.4, 0.2, 0, 2, 5], [9, 3.4, 0, 1.5, 0.3]]), surface));
+  root.add(solid(stones([[-12.6, -3, 0, 1.9, 1], [-12, 0.4, 0, 2.2, 2], [-12.4, 4.4, 0, 1.9, 3], [12.6, -3, 0, 1.9, 4], [12, 0.2, 0, 2.2, 5], [12.4, 4.4, 0, 1.9, 0.3]]), surface));
   const moss = [-2, 2].flatMap((x) => [0, 1].map((i) => kelp(2.4 + i, i + x).translate(x * (1 + i * 0.12), -3, 1 + i * 0.4)));
   root.add(solid(moss, surface));
-  return { root, set: (open: Turn) => lanes.forEach((g, i) => { g.visible = i - 1 !== open; }) };
+  return { root, set(open: Turn) {
+    lanes.forEach((g, i) => { g.visible = i - 1 !== open; });
+    lamps.position.x = open * LANE;
+  } };
 }
 
 function harbour(parent: Object3D) {

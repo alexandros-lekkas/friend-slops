@@ -88,8 +88,8 @@ function pipework(out: Parts) {
   }
   stations.slice(4).forEach(({ z }, i) => {
     const s = pipeSide(i), x = s * 4.42, color = PIPES[i];
-    out.push(bent(0.2, color, [[s * 3.76, 3.3, z - 0.5], [s * 4.1, 3.1, z - 0.3], [x, 2.6, z], [x, 1.4, z], [x, 0.5, z], [s * 4.75, 0.2, z]], 36));
-    for (const y of [0.55, 0.95, 1.7, 2.45]) out.push(rod(0.265, 0.09, BRASS, [x, y, z]));
+    out.push(bent(0.2, color, [[s * 3.5, 3.3, z - 0.4], [s * 3.88, 2.98, z - 0.16], [s * 4.26, 2.55, z], [x, 2.05, z], [x, 1.4, z], [x, 0.5, z], [s * 4.75, 0.2, z]], 36));
+    for (const y of [0.55, 0.95, 1.7]) out.push(rod(0.265, 0.09, BRASS, [x, y, z]));
     out.push(slab(0.1, 1.2, 1.15, '#d4c193', [s * 4.72, 1.75, z], [0, 0, s * -0.02], PLASTER), rod(0.09, 0.34, BRASS, [s * 4.2, 1.3, z], [0, 0, Math.PI / 2]));
     // Stripes on the floor say whose it is.
     out.push(shape(ringOnFloor(), color, SMOOTH, { at: [s * 3.4, 0.012, z] }));

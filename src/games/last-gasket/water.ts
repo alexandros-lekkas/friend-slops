@@ -24,8 +24,6 @@ export function flood() {
       uniform float time, lit, rough, day;
       uniform vec3 people[8], jets[4], lamps[3];
       varying vec3 at;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       float height(vec2 p) {
         float h = 0.5 * sin(dot(p, vec2(1.9, 0.7)) + time * 1.1 + 0.9 * sin(p.y * 1.3 - time * 0.6))
           + 0.32 * sin(dot(p, vec2(-1.3, 2.6)) - time * 1.4 + 0.8 * sin(p.x * 1.9 + time * 0.5))
@@ -47,7 +45,7 @@ export function flood() {
         // Cream walls and dark ribs above, the window at the bow.
         vec3 room = mix(vec3(0.10, 0.085, 0.055), vec3(0.42, 0.31, 0.17), smoothstep(-0.1, 0.8, back.y) * (0.65 + 0.35 * sin(back.z * 9.0 + at.z))) * mix(0.12, 1.0, lit);
         room += vec3(0.12, 0.55, 0.55) * smoothstep(0.55, 1.0, -back.z) * 0.6;
-        vec3 deep = mix(vec3(0.008, 0.085, 0.095), vec3(0.03, 0.30, 0.28), 0.45 + 0.3 * h) * mix(0.3, 1.0, lit) + day * vec3(0.05, 0.10, 0.08);
+        vec3 deep = mix(vec3(0.004, 0.075, 0.09), vec3(0.015, 0.27, 0.27), 0.45 + 0.3 * h) * mix(0.3, 1.0, lit) + day * vec3(0.05, 0.10, 0.08);
         vec3 c = mix(deep, room, fresnel * 0.85);
         for (int i = 0; i < 3; i++) {
           vec3 to = lamps[i] - at; float far = length(to);
@@ -57,9 +55,11 @@ export function flood() {
         float foam = 0.75 * smoothstep(0.5, 0.0, min(${WIDTH.toFixed(2)} - 0.05 - abs(at.x), min(at.z - ${BOW.toFixed(1)}, ${STERN.toFixed(1)} - 0.3 - at.z)));
         for (int i = 0; i < 8; i++) { float d = distance(p, people[i].xy); foam = max(foam, smoothstep(0.62 + people[i].z * 0.3, 0.2, d) * (0.45 + people[i].z * 0.5)); }
         for (int i = 0; i < 4; i++) foam = max(foam, smoothstep(1.15, 0.0, distance(p, jets[i].xy)) * jets[i].z);
-        float lace = noise(p * 7.0 + vec2(time * 0.4, time * -0.3)) * 0.6 + noise(p * 15.0 - time * 0.5) * 0.4;
-        foam = smoothstep(0.62, 0.78, lace + foam * 0.62 + rough * 0.1 - 0.06) * min(1.0, foam * 1.5 + rough * 0.35);
-        c = mix(c, vec3(0.62, 0.78, 0.7) * mix(0.25, 1.0, lit), foam * 0.85);
+        vec2 q = p * 5.5 + 0.8 * vec2(sin(p.y * 4.3 + time * 0.8), sin(p.x * 3.7 - time * 0.6));
+        float lace = 0.5 + 0.22 * sin(q.x + 1.3 * sin(q.y * 0.7 + time * 0.5)) + 0.16 * sin(q.y * 2.3 - q.x * 1.1 + time) + 0.12 * sin(q.x * 3.9 + q.y * 3.1 - time * 1.3);
+        float fine = 0.5 + 0.5 * sin(q.x * 3.1 + 1.7 * sin(q.y * 2.6 - time)) * sin(q.y * 3.7 + 1.4 * sin(q.x * 2.2 + time * 0.8));
+        foam = smoothstep(0.6, 0.82, lace * 0.62 + fine * 0.38 + foam * 0.55 + rough * 0.1 - 0.06) * min(1.0, foam * 1.5 + rough * 0.35);
+        c = mix(c, vec3(0.62, 0.78, 0.7) * mix(0.25, 1.0, lit), foam * 0.72);
         gl_FragColor = vec4(c, below ? 0.86 : clamp(0.62 + fresnel * 0.36 + foam * 0.4, 0.0, 0.97));
         #include <colorspace_fragment>
       }`,

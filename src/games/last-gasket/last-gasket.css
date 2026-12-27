@@ -20,12 +20,13 @@
 [data-gasket=scope][data-call='1'] .gate-play::after { content: '▶'; }
 
 /* Thumbs: three arrows in a row, or one round button if there is something to do. */
-[data-inside=last-gasket] .gate-play .move { width: 74px; height: 74px; padding: 0; border-radius: 50%; font: 900 28px/1 sans-serif; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 2; }
-[data-inside=last-gasket] .gate-play .move:nth-child(1 of .move) { right: 100px; }
-[data-inside=last-gasket] .gate-play .move:nth-child(2 of .move) { right: 184px; }
-[data-inside=last-gasket] .gate-play .move:nth-child(3 of .move) { right: 16px; }
-[data-inside=last-gasket]:is([data-gasket=crew], [data-gasket=squid]) .gate-play .move:nth-child(1 of .move) { width: 96px; height: 96px; right: 22px; font-size: 0; animation: gasket-now 0.5s infinite alternate ease-in-out; }
-[data-inside=last-gasket]:is([data-gasket=crew], [data-gasket=squid]) .gate-play .move:nth-child(1 of .move)::before { content: '!'; font: 900 58px/1 Nunito, sans-serif; }
-[data-inside=last-gasket]:is([data-gasket=crew], [data-gasket=squid]) .gate-play .move:nth-child(n+2 of .move), [data-inside=last-gasket][data-gasket=away] .gate-play .move { display: none; }
-[data-inside=last-gasket][data-call='-1'] .gate-play .move:nth-child(2 of .move), [data-inside=last-gasket][data-call='0']:not([data-gasket=crew]) .gate-play .move:nth-child(1 of .move), [data-inside=last-gasket][data-call='1'] .gate-play .move:nth-child(3 of .move) { background: var(--gold); color: var(--plate); }
-@media (pointer: fine) { [data-inside=last-gasket] .gate-play .move { display: none; } }
+[data-inside=last-gasket] .gate-play > .move { width: 74px; height: 74px; padding: 0 !important; border-radius: 50% !important; font: 900 28px/1 sans-serif !important; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 2; }
+[data-inside=last-gasket] .gate-play > .move:nth-child(1 of .move) { right: 100px; }
+[data-inside=last-gasket] .gate-play > .move:nth-child(2 of .move) { right: 184px; }
+[data-inside=last-gasket] .gate-play > .move:nth-child(3 of .move) { right: 16px; }
+[data-inside=last-gasket]:is([data-gasket=crew], [data-gasket=squid]) .gate-play > .move:nth-child(1 of .move) { width: 96px; height: 96px; right: 22px; font-size: 0 !important; animation: gasket-now 0.5s infinite alternate ease-in-out; }
+[data-inside=last-gasket]:is([data-gasket=crew], [data-gasket=squid]) .gate-play > .move:nth-child(1 of .move)::before { content: '!'; font: 900 58px/1 Nunito, sans-serif; }
+[data-inside=last-gasket]:is([data-gasket=crew], [data-gasket=squid]) .gate-play > .move:nth-child(n+2 of .move), [data-inside=last-gasket][data-gasket=away] .gate-play > .move { display: none; }
+[data-inside=last-gasket][data-call='-1'] .gate-play > .move:nth-child(2 of .move), [data-inside=last-gasket][data-call='0']:not([data-gasket=crew]) .gate-play > .move:nth-child(1 of .move), [data-inside=last-gasket][data-call='1'] .gate-play > .move:nth-child(3 of .move) { background: var(--gold) !important; color: var(--plate) !important; }
+@media (max-height: 480px) { [data-inside=last-gasket]:not([data-gasket=crew], [data-gasket=squid]) .gate-play > .move { width: 60px; height: 60px; } [data-inside=last-gasket] .gate-play > .move:nth-child(1 of .move) { right: 84px; } [data-inside=last-gasket] .gate-play > .move:nth-child(2 of .move) { right: 152px; } }
+@media (pointer: fine) { [data-inside=last-gasket] .gate-play > .move { display: none; } }

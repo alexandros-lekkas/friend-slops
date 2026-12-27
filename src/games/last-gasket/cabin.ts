@@ -9,15 +9,16 @@ import type { Anchors, Props } from '../game';
 import { WINDOW, PORTS, hull } from './hull';
 import { BRASS, INK, OAK, PIPES, bulb, captain, flotsam, knob, loose, ring, rod, slab, wheel } from './parts';
 import { BOW, HELM, PIPES as FIRST, REEFS, SCOPE, STERN, ahead, docked, nearby, pipeSide, stations, strain, voyage, waterline, type Event, type World } from './rules';
-import { EYE, LANE, outside, squid } from './sea';
+import { EYE, outside, squid } from './sea';
 import { flood } from './water';
 
 export const mood: Mood = {
   zenith: false, sun: ['#ffe2b4', 0.55], direction: [-2, 7, 3], sky: ['#c9b48c', '#3d5650', 0.62],
   fog: ['#4d5a50', 0.004], exposure: 1.22, lamps: [15, 1.35, 6], glow: 0.95, saturation: 1.08, contrast: 1.05, skin: [0.92, 0.97, 1.02],
 };
-const DEEP = new Color('#4d5a50'), MURK = new Color('#124f5e'), GRAVE = new Color('#0d5563'), SKY = new Color('#ffd7a0');
-const GLASS = new Color('#2f97a0'), DAWN = new Color('#ffe9bd'), WARM = new Color('#ffbd73'), OFF = new Color('#3a2c24'), RED = new Color('#ff3a24');
+const DEEP = new Color('#4d5a50'), MURK = new Color('#1b7484'), GRAVE = new Color('#0d5563'), SKY = new Color('#a5d6e4');
+const HAZE = new Color('#c9b98d'), AIR = new Color('#c9b48c'), BLUE = new Color('#6fd3d6');
+const GLASS = new Color('#2f97a0'), DAWN = new Color('#ffe7bd'), WARM = new Color('#ffbd73'), OFF = new Color('#3a2c24'), RED = new Color('#ff3a24');
 
 const DROPS = look(Shape.drop, '#bfeee6', { life: [0.55, 0.95], size: [0.014, 0.034], gravity: 9, stretch: 0.4, lit: 0.7, glow: 0.25 });
 const SPRAY = look(Shape.puff, '#cfeee6', { alpha: 0.3, life: [0.35, 0.7], size: [0.1, 0.2], grow: 3, drag: 1.8, gravity: 3, lit: 0.7, glow: 0.15 });
@@ -93,7 +94,7 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
   });
   const way = Array.from({ length: REEFS * 3 }, (_, i) => {
     const a = Math.PI + (i + 0.5) / (REEFS * 3) * Math.PI * 2, r = WINDOW.r + 0.175;
-    return bulb(world, [Math.sin(a) * r, WINDOW.y + Math.cos(a) * r, BOW + 0.3], 0.062);
+    return bulb(world, [Math.sin(a) * r, WINDOW.y + Math.cos(a) * r, BOW + 0.3], 0.085);
   });
 
   const helm = loose(world, wheel(0.5, OAK, 8, true), [stations[HELM].x, 1.16, -6.98]);
@@ -132,9 +133,10 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
 
   const things = flotsam.map(({ at, up, parts }, i) => ({ g: loose(world, parts(), at), at, up, vx: 0, vz: 0, spin: i }));
   const hat = loose(world, captain());
+  hat.scale.setScalar(1.12);
   const bowls = Array.from({ length: 8 }, (_, i) => {
     const g = loose(world, [ring(0.21, 0.035, BRASS, [0, -0.32, 0], [Math.PI / 2, 0, 0], 24), knob(0.07, ['#ff8a2b', '#ffd23f', '#e8503a'][i % 3], [0.3, 0.1, 0.12], [1.3, 0.8, 0.5], 0.05), rod(0.055, 0.08, ['#ff8a2b', '#ffd23f', '#e8503a'][i % 3], [0.2, 0.1, 0.12], [0, 0, -Math.PI / 2], 0.05, 0.005, 5)]);
-    const glass = new Mesh(new SphereGeometry(0.42, 24, 16), new MeshBasicMaterial({ color: '#c8fff4', transparent: true, opacity: 0.2, depthWrite: false }));
+    const glass = new Mesh(new SphereGeometry(0.42, 24, 16), new MeshBasicMaterial({ color: '#c8fff4', transparent: true, opacity: 0.1, depthWrite: false }));
     glass.renderOrder = 6;
     g.add(glass);
     g.visible = false;
@@ -173,7 +175,7 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
       if (e.k === 'dark' || e.k === 'light') burst(SPARKS, 34, [4, 1.5, 4.4], [-1.6, 1.6, 0], 2.6);
       if (e.k === 'crash') { rolling += i > (current?.state.wheel ?? 0) ? 2.1 : -2.1; pitching -= 1.5; shake = 1; rough = 1; burst(DROPS, 60, [0, 1.6, BOW + 0.4], [0, 2, 5], 3); }
       if (e.k === 'pass') rolling += (Math.random() - 0.5) * 0.3;
-      if (e.k === 'knock') { beast.root.scale.set(1.25, 0.72, 1); burst(BUBBLES, 14, [spying ? lane * LANE : 0, 1.9, spying ? EYE - 1.6 : BOW - 0.4], [0, 0.4, 0], 0.7); }
+      if (e.k === 'knock') { beast.root.scale.set(1.25, 0.72, 1); burst(BUBBLES, 14, [0, 1.9, spying ? EYE - 1.6 : BOW - 0.4], [0, 0.4, 0], 0.7); }
       if (e.k === 'stroke') { const l = Math.max(0.05, levelAt(-3, 4.4)); burst(DROPS, 6, [-3.7, 1.4, 4.4], [1, 1.6, 0], 0.9); burst(SPRAY, 3, [-3, l, 4.4], [0, 0.6, 0], 0.5); }
       if (e.k === 'sunk') { shake = 0.8; rough = 1; }
     },
@@ -182,7 +184,7 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
       if (!camera || !w || !me) return;
       spying = nearby(me) === SCOPE && !w.state.fate;
       if (spying) {
-        camera.position.set(lane * LANE, 1.5 + Math.sin(bob * 0.9) * 0.06, EYE);
+        camera.position.set(lane * 0.5, 1.5 + Math.sin(bob * 0.9) * 0.06, EYE);
         camera.quaternion.setFromAxisAngle(Z, -roll * 1.3);
         camera.fov = camera.aspect < 1 ? 84 : 58;
       } else {
@@ -218,7 +220,7 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
       up.set(0, 1, 0).applyQuaternion(tilt);
       lane += (s.wheel - lane) * ease(1.5, dt);
       along += (s.along - along) * (Math.abs(s.along - along) > 2 ? 1 : ease(12, dt));
-      const goal = lost ? 3.75 : home ? 0.05 : waterline(s.water) + (sunk ? Math.min(1, (clock - s.end) / 2.5) * 0.55 : 0);
+      const goal = lost ? 3.75 : home ? -0.7 : waterline(s.water) + (sunk ? Math.min(1, (clock - s.end) / 2.5) * 0.55 : 0);
       level += (goal - level) * ease(lost ? 6 : 3, dt);
 
       water.mesh.position.y = level;
@@ -227,7 +229,7 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
       water.uniforms.rough.value = rough;
       water.uniforms.day.value = dawn;
       const power = s.lamp ? 1 - 0.12 * Math.max(0, Math.sin(seconds * 31) * Math.sin(seconds * 2.3)) : 0;
-      const fade = lost ? 0.5 : power;
+      const fade = lost ? 0.5 : sunk ? 0.22 : power;
       water.uniforms.lit.value = 0.1 + fade * 0.9;
       const spot = (i: number) => stage ? { x: 99, z: 99 } : players[i] ?? { x: 99, z: 99 };
       for (let i = 0; i < 8; i++) {
@@ -238,18 +240,19 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
       // Light.
       scene.lights.slice(0, 3).forEach((l, i) => { l.intensity = fade * [17, 15, 15][i] * (home ? 0.8 : 1); });
       tinted.color.copy(OFF).lerp(WARM, fade).multiplyScalar(1 + fade * 0.5);
-      scene.ambient.intensity = 0.16 + fade * 0.46 + dawn * 0.75 + (lost ? 0.5 : 0);
-      scene.moon.intensity = 0.1 + fade * 0.45 + dawn * 2.2;
+      scene.ambient.intensity = 0.16 + fade * 0.46 + dawn * 0.5 + (lost ? 0.55 : sunk ? 0.3 : 0) + (spying ? 1.1 : 0);
+      scene.ambient.color.copy(AIR).lerp(BLUE, lost ? 0.8 : spying ? 0.6 : 0);
+      scene.moon.intensity = 0.1 + fade * 0.45 + dawn * 1.7 + (spying ? 1.5 : 0);
       front.color.copy(GLASS).lerp(DAWN, dawn);
-      front.intensity = s.squid ? 3 : 12 + dawn * 30;
+      front.intensity = s.squid ? 3 : 12 - dawn * 4;
       seaGlass.color.copy(GLASS).multiplyScalar(0.75 + 0.1 * Math.sin(seconds * 1.3)).lerp(DAWN, dawn);
       const turning = 0.55 + 0.45 * Math.sin(seconds * 8);
       alarm.intensity = lost || home ? 0 : (s.lamp ? Math.max(0, s.water - 0.55) * 30 : 13) * turning;
       pilot.material.color.copy(s.lamp ? new Color('#79d06a') : RED).multiplyScalar(s.lamp ? 1 : 0.4 + turning * 1.3);
       const fog = scene.fog;
-      fog.color.copy(lost ? GRAVE : spying ? MURK : DEEP).lerp(SKY, dawn);
-      fog.density = lost ? 0.085 : spying ? s.lamp ? 0.052 : 0.13 : 0.004;
-      (scene.background as Color).copy(fog.color);
+      fog.color.copy(lost ? GRAVE : spying ? MURK : DEEP).lerp(HAZE, dawn);
+      fog.density = lost ? 0.085 : spying ? s.lamp ? 0.032 : 0.12 : home ? 0.00005 : 0.004;
+      (scene.background as Color).copy(fog.color).lerp(SKY, dawn);
 
       // Telegraph and way.
       const fresh = clock - s.called < 1.6 ? 0.65 + 0.35 * Math.sin(seconds * 22) : 1;
@@ -257,7 +260,7 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
       const done = Math.floor(voyage(w) * way.length + 0.001);
       way.forEach((l, i) => l.material.color.set(i < done || home ? '#ffd98a' : '#4a3a2a').multiplyScalar(i < done || home ? 1.35 : i === done && !stage ? 0.8 + turning * 1.6 : 0.8));
       const strained = playing ? strain(w, me) : undefined;
-      warn.forEach((l, i) => l.material.color.set(PIPES[i]).multiplyScalar(strained?.pipe === i ? 0.7 + turning * 1.9 : 0.16));
+      warn.forEach((l, i) => l.material.color.set(PIPES[i]).multiplyScalar(strained?.pipe === i ? 0.5 + turning * 1.1 : 0.14));
       if (glint) {
         glint.intensity = strained ? turning * 5 : 0;
         if (strained) glint.color.set(PIPES[strained.pipe]);
@@ -297,7 +300,7 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
       const size = beast.root.scale;
       size.lerp(pivot.set(1, 1, 1), ease(7, dt));
       beast.root.visible = s.squid > 0 || lost;
-      if (lost) { beast.root.position.set(Math.sin(seconds * 0.5) * 1.7, 2.1 + Math.sin(seconds * 0.9) * 0.25, -3.1); size.setScalar(1.15); } else if (spying) beast.root.position.set(lane * LANE + Math.sin(seconds) * 0.05, 1.42, EYE - 1.75);
+      if (lost) { beast.root.position.set(Math.sin(seconds * 0.5) * 1.7, 2.1 + Math.sin(seconds * 0.9) * 0.25, -3.1); size.setScalar(1.15); } else if (spying) beast.root.position.set(lane * 0.5 + Math.sin(seconds) * 0.05, 1.42, EYE - 1.75);
       else beast.root.position.set(Math.sin(seconds * 0.9) * 0.15, WINDOW.y - 0.25, BOW - 0.62);
       beast.root.rotation.z = Math.sin(seconds * 2.1) * 0.09;
       beast.arms.forEach((a, i) => { a.rotation.z = Math.PI - (i * Math.PI / 4 + 0.39) + Math.sin(seconds * 2.7 + i * 0.9) * 0.24; });
