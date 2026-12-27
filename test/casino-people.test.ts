@@ -24,7 +24,11 @@ describe('the casino cast', () => {
     expect(LOOKS).toHaveLength(PEOPLE.length);
     const outfits = LOOKS.map(({ key }, i) => {
       const outfit = filesOf(key)!;
-      expect(outfit.head).toBe(filesOf(wearing('plaza', i))!.head);
+      const day = filesOf(wearing('plaza', i))!;
+      expect(outfit.head).toBe('personBare' + i);
+      expect(day.who.gear).toBeDefined();
+      expect(outfit.who.gear).toBeUndefined();
+      expect(outfit.who).toEqual({ ...day.who, gear: undefined, tint: outfit.who.tint });
       return outfit.clothes;
     });
     expect(new Set(outfits).size).toBe(LOOKS.length);

@@ -61,8 +61,8 @@ describe('the cast', () => {
   it.each(KEYS)('%s uses the shared bones and the right head for its role', (key) => {
     const [a, b] = [makeBody(KEYS[0]).outfit, makeBody(key).outfit];
     expect(b.frame).toEqual(a.frame);
-    expect(b.build).toEqual(a.build);
     if (key === wearing('staff', 5)) {
+      expect(b.build).toEqual({ ...a.build, head: 1.22 });
       // Only the shark has a longer jaw and eyes set forward in tinted spectacles.
       expect(filesOf(key)!.head).toBe('personHouselender');
       const skull = points(key, 1).filter(p => p.head > 0.99);
@@ -70,7 +70,12 @@ describe('the cast', () => {
       expect(b.eyes.z * b.build!.head).toBeGreaterThan(Math.max(...skull.map(p => p.z)));
       return;
     }
-    expect(b.eyes).toEqual(a.eyes);
+    expect(b.build).toEqual(a.build);
+    if (['guest', 'staff', 'casino'].includes(filesOf(key)!.wear)) {
+      expect(b.eyes).toEqual(makeBody(wearing('casino', 0)).outfit.eyes);
+      expect(b.eyes.w).toBeCloseTo(a.eyes.w * 2 / 3, 2);
+      expect(b.eyes.x).toBeLessThan(a.eyes.x);
+    } else expect(b.eyes).toEqual(a.eyes);
     const chin = (k: string) => Math.min(...points(k, 1).filter((p) => p.head > 0.99).map((p) => p.y));
     expect(chin(key)).toBeCloseTo(chin(KEYS[0]), 2);
     // Catch stale bakes when head and outfit are both scaled, but about different origins.

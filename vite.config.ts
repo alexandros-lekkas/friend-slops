@@ -30,7 +30,7 @@ const offlineFiles: Plugin = {
   generateBundle(_, bundle) {
     for (const file of Object.values(bundle)) {
       const paths = file.type === 'asset' ? file.originalFileNames : [file.facadeModuleId ?? ''];
-      if (paths.some((path) => /src\/(games\/broke-by-midnight\/|plaza\/casino.ts|people\/(?:casino|staff|guest|personHouse)\w+\.bin)/.test(path))) atGate.add(file.fileName);
+      if (paths.some((path) => /src\/(games\/broke-by-midnight\/|plaza\/casino.ts|people\/(?:casino|staff|guest|personHouse|personBare)\w+\.bin)/.test(path))) atGate.add(file.fileName);
     }
   },
   apply: 'build',

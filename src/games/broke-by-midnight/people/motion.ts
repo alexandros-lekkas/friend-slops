@@ -318,7 +318,9 @@ export class Motion {
       const q = frac(2 * steps.cycle - duty + 0.06), q2 = q - 0.045 * sin(PI * 2 * q);
       const flight = (max(0, 0.5 - duty) * way[W.stride]) / max(steps.pace, 0.6), soar = step(0.5, 0.36, duty);
       const bob = m * size * (soar > 0 ? -cos(PI * 2 * q2) * lerp(-0.008, min(0.03, 0.75 * flight * flight) + 0.008, soar) : cos(PI * 2 * q2) * 0.023);
+      // Plant the hip on the supporting foot before the shoulders follow through.
       const over = cos(a - PI * duty) * m;
+      const follow = cos(a - PI * duty - 0.34) * m;
       const { sway } = this.manner;
       w[C.hx] = over * lerp(0.054, 0.023, soar) * sway * size - roll * 0.12;
       const land = m * size * step(0.52, 0.65, q) * step(0.95, 0.65, q);
@@ -326,12 +328,12 @@ export class Motion {
       w[C.hz] = post - dip * 0.15;
       w[C.hp] = way[W.lean] * m + lean + dip * 0.5;
       w[C.hw] = -lead * way[W.hips] - this.spin * 0.02;
-      w[C.hr] = over * 0.065 * sway + roll;
+      w[C.hr] = over * 0.089 * sway + roll;
       w[C.cp] = way[W.hunch] + breath * 0.028 + dip * 1.3 - bob * 1.05;
       w[C.cw] = lead * (way[W.hips] + way[W.chest] * 1.72) + this.spin * 0.024;
-      w[C.cr] = -over * 0.17 * sway - roll * 0.4;
+      w[C.cr] = -follow * 0.185 * sway - roll * 0.4;
       w[C.np] = way[W.lean] * 0.2 * m + dip * 0.7 + breath * 0.006;
-      w[C.nr] = roll * 0.3;
+      w[C.nr] = roll * 0.3 + follow * 0.039 * sway;
       if (rests[0] || rests[1]) { w[C.hp] += 0.12; w[C.cp] += 0.12; }
       return;
     }
