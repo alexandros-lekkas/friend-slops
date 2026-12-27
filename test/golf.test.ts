@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { HostSession, GuestSession, type Snap } from '../src/games/party/session';
+import { idleInput } from '../src/games/party/types';
 import { golf, rolling, DRAG, POWER } from '../src/games/golf/rules';
 
 function play(n = 2) {
@@ -44,4 +46,28 @@ it('plays five holes with bots and an idle guest within four minutes', () => {
   expect(golf.over(sim.world)).toBe(true);
   expect(sim.world.state.hole).toBe(4);
   expect(sim.world.state.balls.slice(1).every(b => b.points > 0)).toBe(true);
+});
+
+it('sends the same rolling ball to guests and carries it into a replacement host', () => {
+  const sim = play(), snapshots: Snap[] = [];
+  const host = new HostSession(golf, 0, (_peer, snap) => snapshots.push(structuredClone(snap)), sim);
+  host.add('friend', 1);
+  for (let i = 0; i < 3; i++) host.tick(idleInput());
+  const guest = new GuestSession(golf, 1, snapshots.shift()!, message => {
+    if (message.t === 'act') host.actFrom('friend', message.a);
+  });
+  guest.act(shot);
+  for (let i = 0; i < 30; i++) {
+    host.tick(idleInput());
+    for (const snap of snapshots.splice(0)) {
+      guest.receive(snap);
+      expect(guest.world.state).toEqual(host.world.state);
+    }
+  }
+  expect(rolling(guest.world.state.balls[1])).toBe(true);
+  const replacement = golf.load!(structuredClone(guest.last), undefined);
+  const carried = structuredClone(replacement.world.state.balls[1]);
+  for (let i = 0; i < 180; i++) replacement.step();
+  expect(replacement.world.state.balls[1].strokes).toBe(carried.strokes);
+  expect(rolling(replacement.world.state.balls[1])).toBe(false);
 });
