@@ -25,7 +25,7 @@ export function steer(p: Runner, w: Rink) {
 export function choose({ clock, players, state: { walls, coats } }: Rink, p: Runner): Move | undefined {
   const t = team(p.id), move = Math.floor(clock + p.id * 2), within = (q: Runner) => q.here && distance(q, p) < 11;
   const close = players.some(q => within(q) && team(q.id) !== t && !coats[q.id].ice);
-  if (walls.some(b => distance(b, p) < 1.15) && p.speed < 1) return 'roll';
+  if (walls.some(b => b.z * bases[t].z < 0 && distance(b, p) < 1.15) && p.speed < 1) return 'roll';
   if (p.id >= 4 && move % 11 === 0) return 'wall';
   if (close && coats[p.id].roll <= clock && move % 3 === 0) return 'roll';
   if (close || players.some(q => q !== p && within(q) && team(q.id) === t && coats[q.id].ice)) return 'throw';

@@ -4,6 +4,7 @@ import { Fires } from '../../render/effects';
 import type { LitScene, Mood } from '../../render/light';
 import { BRICKS, GLOW, PLANKS, SHINGLES, SNOW, STONE, TRUNK, WOOD_X } from '../../render/patterns';
 import { COAT, pack } from './props';
+import { fadeTo } from '../../render/makeway';
 import { FIRE, POND, PONDS } from './rules';
 
 export const blueHour: Mood = {
@@ -261,26 +262,27 @@ function fences() {
   return solid(parts, surface);
 }
 
+/** One by one, so that each can fade when it stands before the camera. */
 function wayposts() {
-  const parts: Part[] = [];
+  const all: T.Object3D[] = [];
   for (const end of [-1, 1]) {
     const color = COAT[end > 0 ? 0 : 1];
     for (const side of [-1, 1]) {
       const x = side * 3.6, z = end * 11.7;
-      parts.push(
+      all.push(solid([
         shape(box(0.16, 2.95, 0.18), '#6e5550', WOOD_X, { at: [x, 1.47, z] }),
         shape(box(0.83, 0.48, 0.13), color, PLANKS, { at: [x, 2.32, z] }),
         shape(box(0.92, 0.07, 0.22), snow, 1, { at: [x, 2.61, z] }),
         shape(box(0.27, 0.34, 0.24), '#ffca8c', GLOW, { at: [x, 1.77, z] }),
         shape(tube(0.17, 0.29, 0.08, 4), '#425261', 1, { at: [x, 1.98, z], turn: [0, Math.PI / 4, 0] }),
-      );
+      ], surface));
     }
-    for (let i = 0; i < 19; i++) {
+    all.push(solid(Array.from({ length: 19 }, (_, i) => {
       const x = (i - 9) * 0.4;
-      parts.push(shape(ball(0.055, 8), i % 3 ? '#ffc998' : '#ffe3b1', GLOW, { at: [x, 2.5 + x * x * 0.036, end * 11.7] }));
-    }
+      return shape(ball(0.055, 8), i % 3 ? '#ffc998' : '#ffe3b1', GLOW, { at: [x, 2.5 + x * x * 0.036, end * 11.7] });
+    }), surface));
   }
-  return solid(parts, surface);
+  return all;
 }
 
 /** Dusk behind the ridge, the first stars and the northern lights. */
@@ -342,8 +344,8 @@ export const chimneys: [number, number, number][] = [];
 
 /** Returns what moves in it. */
 export function village(scene: LitScene) {
-  const fire = bonfire(), sky = heavens();
-  scene.add(terrain(), fences(), wayposts(), mountains(), clutter(), ...ponds(), fire.pit, sky.dome);
+  const fire = bonfire(), sky = heavens(), posts = wayposts();
+  scene.add(terrain(), fences(), ...posts, mountains(), clutter(), ...ponds(), fire.pit, sky.dome);
   firs(scene);
   const homes = [
     [-14.5, -5.8, 0.99, 1.08], [14.0, -6.7, -0.98, 1.13],
@@ -370,7 +372,10 @@ export function village(scene: LitScene) {
   blaze.distance = 15;
   blaze.color.set('#ff9a4a');
   // In the lobby and for the results people stand where the fire burns in play. It moves behind them.
+  // What can stand before the camera is seen through once, so that its shaders are there. See field.ts.
+  const fading = [...posts, fire.pit];
   return (seconds: number, stage: boolean) => {
+    for (const thing of fading.splice(0)) fadeTo(thing, 0.96, 1);
     fire.move(blaze.position.z = stage ? -3.4 : FIRE.z);
     fire.time.value = sky.time.value = seconds;
     blaze.intensity = 62 + 7 * Math.sin(seconds * 9.1) + 5 * Math.sin(seconds * 14.7 + 1);

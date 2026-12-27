@@ -199,6 +199,7 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
 
     // Whoever comes between you and the camera is seen through, and making the shaders for that takes a moment, as for closed eyes.
     // Better now, for a single picture, than in play.
+    if (!clock) for (const { pal, ring } of pals) if (!met.has(pal)) { met.add(pal); fadeTo(pal, 0.96, 1); fadeTo(ring, 0.96, 1); }
     if (!clock) for (const { root } of people) if (root?.visible && !met.has(root) && dressed(root)) {
       met.add(root);
       root.traverse(o => { if (o instanceof T.Mesh && !(o instanceof T.SkinnedMesh) && !o.visible) { o.visible = true; peeked.push(o); } });
