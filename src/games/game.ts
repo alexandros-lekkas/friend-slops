@@ -18,6 +18,7 @@ import type { Open } from './load';
 import type { Session } from './party/session';
 import { idleInput, type Rules } from './party/types';
 import type { Runner } from './party/walking';
+import { Juice } from './juice';
 import './game.css';
 
 type World = { players: Runner[]; clock: number };
@@ -42,12 +43,12 @@ export interface Game<W extends World, A, E> {
   scores?(w: W): number[];
   /** Build once per visit. Attach listeners with signal. The drawing owns everything in the scene.
    *  What it returns runs in every picture, in the lobby too, with a world that has not begun. */
-  scene(scene: LitScene, signal: AbortSignal): void | ((w: W, dt: number, seconds: number, me: number, people: Anchors[]) => void);
+  scene(scene: LitScene, signal: AbortSignal, juice: Juice): void | ((w: W, dt: number, seconds: number, me: number, people: Anchors[]) => void);
   /** Sand and sea: how high the ground is. People walk at 0, and the sea lies 0.6 lower. */
   shore?(x: number, z: number): number;
   /** Walls the camera must stay out of: whether one is nearer than pad to this spot. Loose things and people fade by themselves. */
   inside?: Inside;
-  event?(e: E, me: number, sound: Library['sound']): void;
+  event?(e: E, me: number, sound: Library['sound'], juice: Juice): void;
   prompt?(w: W, me: number): string;
   buttons?: { label: string; key: string; action: A }[];
 }
@@ -70,6 +71,8 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private visit = new AbortController();
   private scene: LitScene;
   private draw: ReturnType<Game<W, A, E>['scene']>;
+  private juice: Juice;
+  private feet: { grounded: boolean; distance: number; side: number; squash: number; size: number }[] = [];
   private place = new Place(0, 0, 0);
   private camera = new PerspectiveCamera(55, 1, 0.1, 200);
   private follow = new Follow();
@@ -101,8 +104,9 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     super(app, spec.rules, spec.players);
     const { signal } = this.visit;
     this.scene = new LitScene(spec.mood ?? day, signal);
+    this.juice = new Juice(this.scene);
     const bare = new Set(this.scene.children);
-    this.draw = spec.scene(this.scene, signal);
+    this.draw = spec.scene(this.scene, signal, this.juice);
     this.things = this.scene.children.filter((o) => !bare.has(o) && loose(o));
     if (spec.shore) this.scene.add(this.shore = new Shore(spec.shore, this.scene));
     if (spec.inside) this.reach = clearTo(spec.inside);
@@ -156,6 +160,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     }
     this.grounded = true;
     this.walked = 0;
+    this.feet = [];
     this.follow = new Follow();
     this.resume();
   }
@@ -276,12 +281,13 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     const talking = app.talking(), stage = !s || state === 'wait' || state === 'results';
     const people = s?.world.players ?? room.who;
     const labels: NameBox[] = [];
+    this.juice.begin(dt);
     app.drawing.fit.update(scene, dt);
     camera.aspect = innerWidth / pictureHeight();
     WIND.value = seconds;
     PRONE.value = 0;
     s?.frame(1);
-    if (s) for (const e of s.take()) spec.event?.(e, s.me, app.sound);
+    if (s) for (const e of s.take()) spec.event?.(e, s.me, app.sound, this.juice);
     const p = s?.poses[s.me];
     if (stage || !p) {
       if (camera.view?.enabled) camera.clearViewOffset();
@@ -302,7 +308,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
         app.sound.effect('step-planks');
       }
     }
-    camera.updateMatrixWorld();
+    this.juice.camera(dt, camera);
     scene.aim(stage ? 0 : p!.x, stage ? 0 : p!.y, stage ? 0 : p!.z);
     for (const a of actors.splice(people.length)) a.dispose();
     for (const label of this.labels.splice(people.length)) label.remove();
@@ -311,6 +317,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (actors[id]?.key !== key) {
         actors[id]?.dispose();
         actors[id] = new Actor(this.place, key, [0, 0], 0, false, f.look + 0.3).enter(scene);
+        this.feet[id] = { grounded: true, distance: 0, side: 1, squash: 0, size: actors[id].person.root.scale.x };
         const hold = this.anchors[id] ??= { head: new Group(), chest: new Group(), hand: new Group() };
         actors[id].person.anchor(hold);
       }
@@ -320,6 +327,23 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       const away = s && !s.world.players[id].here;
       actor.mood.act = this.winner === id ? 'win' : undefined;
       actor.walk(body, dt, seconds, away);
+      const foot = this.feet[id] ??= { grounded: body.grounded, distance: 0, side: 1, squash: 0, size: actor.person.root.scale.x };
+      if (!stage && !away) {
+        if (body.grounded && !foot.grounded) {
+          foot.squash = 0.2;
+          this.juice.burst('dust', body.x, body.y, body.z, 0.5);
+        }
+        if (body.grounded && (foot.distance += body.speed * dt) >= 0.8) {
+          foot.distance %= 0.8;
+          this.juice.foot(body.x, body.y, body.z, body.yaw, foot.side);
+          foot.side *= -1;
+        }
+      }
+      foot.grounded = body.grounded;
+      const squash = Math.max(0, foot.squash / 0.2);
+      foot.squash = Math.max(0, foot.squash - dt);
+      const size = foot.size;
+      actor.person.root.scale.set(size * (1 + squash * 0.1), size * (1 - squash * 0.16), size * (1 + squash * 0.1));
       if (!this.labels[id]) this.root.append(this.labels[id] = element('span'));
       const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);
       label.hidden = !!(spot.hidden || away || (state === 'results' && (people.length === 1 || id === this.winner)) || (!stage && id === s?.me));
@@ -333,6 +357,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     SEEN.value.set(p?.x ?? 0, p?.z ?? 0);
     this.makeWay(dt, stage ? undefined : p as Runner | undefined);
     this.draw?.(s?.world ?? this.lobby(room.who), dt, seconds, s?.me ?? room.me, this.anchors);
+    this.juice.end();
     this.shore?.update(seconds, camera.position);
     oneName(labels, this.gone);
     for (const id of this.gone) this.labels[id].hidden = true;

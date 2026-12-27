@@ -168,6 +168,24 @@ For bots of your own, call `join(name, look)` in `start` of the [Rules](../src/g
 
 A player's `id` is their seat and stays theirs. Skip those with `here` false: they left, and get their seat back when they return. Players and events are public, so secrets belong in the state. Whoever comes during a round plays the next one.
 
+## Small effects
+
+Walking leaves footprints and a little dust and squash on landing. For other moments, the fourth argument to `event` is the shared effects pool. Use the position from your event, in world metres:
+
+```ts
+event(e, me, sound, juice) {
+  juice.burst('dust', e.x, e.y, e.z);
+  juice.burst('splash', e.x, e.y, e.z);
+  juice.burst('sparks', e.x, e.y, e.z);
+  juice.burst('leaves', e.x, e.y, e.z);
+  juice.burst('confetti', e.x, e.y, e.z);
+  juice.shake();
+  juice.kick();
+}
+```
+
+Call only the effects that fit the event. A fifth argument to `burst` changes its strength. `scene(scene, signal, juice)` also gets the pool; emit a burst once when something happens, not in every picture. Shake and kick respect the motion setting and reduced motion. These effects are local pictures, never rules or network state.
+
 ## When the host leaves
 
 Another friend's browser goes on with the round: same clock, same seats, same state. With `walking` that is there already, as everything is in the world. If you write your own Rules and they know more than the world, fill in two functions:
