@@ -10,5 +10,3 @@
 .honey-hud time.late { color: #ff9f6b; }
 .honey-shade { position: fixed; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 17vmin 5vmin #1d0c08; }
 @media (max-height: 450px) { .honey-hud { top: 62px; scale: .85; transform-origin: left top; } }
-/* Small enough that nobody's name hides the bear. */
-body:has(.honey-hud:not([hidden])) .gate-play > span { scale: .82; opacity: .85; }
