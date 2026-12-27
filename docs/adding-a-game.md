@@ -170,7 +170,7 @@ A player's `id` is their seat and stays theirs. Skip those with `here` false: th
 
 ## Small effects
 
-Walking leaves footprints and a little dust and squash on landing. For other moments, the fourth argument to `event` is the shared effects pool. Use the position from your event, in world metres:
+Every round has a shared three-second countdown, then a short slow-motion finish and confetti for a winning player. Walking leaves footprints and a little dust and squash on landing. Slow motion respects the motion setting and reduced motion. For other moments, the fourth argument to `event` is the shared effects pool. Use the position from your event, in world metres:
 
 ```ts
 event(e, me, sound, juice) {

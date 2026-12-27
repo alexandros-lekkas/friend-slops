@@ -10,7 +10,7 @@ const CONFETTI = ['#ef6657', '#f4c95d', '#66b9a2', '#9a7bb0'].map(color =>
 const FOOTPRINTS = 64, LIFE = 4;
 const UP = new Vector3(0, 1, 0), ROT = new Quaternion(), SCALE = new Vector3(), POSITION = new Vector3(), MATRIX = new Matrix4();
 const FLAT = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const motion = () => swaying() && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /** One pooled particle mesh and one pooled footprint mesh per game scene. */
 export class Juice {
@@ -44,8 +44,8 @@ export class Juice {
   }
 
   /** Camera movement is suppressed by both the player's setting and reduced motion. */
-  shake(strength = 0.12): void { if (swaying() && !reduced()) { this.shakeSize = Math.max(this.shakeSize, Math.min(0.5, Math.max(0, strength))); this.shakeLeft = 0.35; } }
-  kick(strength = 0.18): void { if (swaying() && !reduced()) { this.kickSize = Math.max(this.kickSize, Math.min(0.6, Math.max(0, strength))); this.kickLeft = 0.3; } }
+  shake(strength = 0.12): void { if (motion()) { this.shakeSize = Math.max(this.shakeSize, Math.min(0.5, Math.max(0, strength))); this.shakeLeft = 0.35; } }
+  kick(strength = 0.18): void { if (motion()) { this.kickSize = Math.max(this.kickSize, Math.min(0.6, Math.max(0, strength))); this.kickLeft = 0.3; } }
 
   /** Alternating feet sit on the ground and fade by shrinking, all in one draw. */
   foot(x: number, y: number, z: number, yaw: number, side: number): void {
@@ -69,7 +69,7 @@ export class Juice {
   }
 
   camera(dt: number, camera: PerspectiveCamera): void {
-    if (!swaying() || reduced()) this.shakeLeft = this.kickLeft = 0;
+    if (!motion()) this.shakeLeft = this.kickLeft = 0;
     if (this.shakeLeft > 0) {
       const k = this.shakeSize * this.shakeLeft / 0.35;
       camera.rotateZ(Math.sin(this.time * 66) * k);

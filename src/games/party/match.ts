@@ -22,6 +22,7 @@ export interface Kept {
   /** Those who did not want to come, by key. */
   declined: string[];
   started: boolean;
+  countdown?: number;
   world?: unknown;
   more?: unknown;
 }
@@ -61,7 +62,7 @@ export class Match<W extends PartyWorld, A, E> {
   private alone = false;
 
   constructor(readonly room: Room, private rules: Rules<W, A, E>, /** `goesOn`: the same round, from another browser. */ private play: (s: Session<W, A, E>, goesOn?: boolean) => void,
-    private back: (again: boolean) => void, readonly game: string, private players: [min: number, max: number] = [1, 8]) {}
+    private back: (again: boolean) => void, readonly game: string, private players: [min: number, max: number] = [1, 8], private countdown = false) {}
 
   private send(peer: string, packet: object): void {
     this.room.gate(peer, { ...packet, game: this.game, round: this.round });
@@ -98,7 +99,7 @@ export class Match<W extends PartyWorld, A, E> {
     if (!host || this.closed) return undefined;
     const declined = [...this.declined].flatMap((peer) => this.room.playerKey(peer) ?? []);
     return {
-      game: this.game, round: this.round, host: host.me, owners: [...this.owners], declined: [...declined, ...this.refused], started: this.started,
+      game: this.game, round: this.round, host: host.me, owners: [...this.owners], declined: [...declined, ...this.refused], started: this.started, countdown: host.countdown,
       ...(whole && { world: host.world, more: this.rules.save?.(host.game) ?? null }),
     };
   }
@@ -134,7 +135,9 @@ export class Match<W extends PartyWorld, A, E> {
       else this.absent.add(seat);
     }
     if (!game.world.players[me].here) game.back(me);
-    this.show(this.run(me, game));
+    const host = this.run(me, game);
+    host.countdown = kept.countdown ?? guest?.countdown ?? 0;
+    this.show(host);
     this.room.tend?.();
   }
 
@@ -305,6 +308,7 @@ export class Match<W extends PartyWorld, A, E> {
       if (few) { this.end(); return false; }
       this.started = true;
       this.rules.start?.(host.game);
+      if (this.countdown) host.countdown = 180;
     }
     if (this.rules.over(host.world)) {
       host.finish();

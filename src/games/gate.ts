@@ -66,7 +66,7 @@ export abstract class Round<W extends PartyWorld, A, E> {
   match?: Match<W, A, E>;
   current?: Session<W, A, E>;
 
-  constructor(protected app: Library, private rules: Rules<W, A, E>, private players: [number, number] = [1, 8]) {}
+  constructor(protected app: Library, private rules: Rules<W, A, E>, private players: [number, number] = [1, 8], private countdown = false) {}
 
   abstract session(next: Session<W, A, E>): void;
   protected abstract stopped(): void;
@@ -82,7 +82,7 @@ export abstract class Round<W extends PartyWorld, A, E> {
       this.current = this.match = undefined;
       this.stopped();
       if (!again) this.app.finish();
-    }, this.app.id, this.players);
+    }, this.app.id, this.players, this.countdown);
   }
 
   private enough(room: Lobby): boolean {
