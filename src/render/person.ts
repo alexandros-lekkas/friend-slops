@@ -867,11 +867,14 @@ export class Person {
       thing.position.copy(this.overhead).sub(WAY.copy(middle).multiply(thing.scale).applyQuaternion(thing.quaternion));
       if (!this.first) thing.position.add(WAY.set(Math.sin(yaw) * 0.05, 0, Math.cos(yaw) * 0.05));
     }
-    // Not into the ground while they are still bent over it.
-    if (!this.first && this.motion.labour.lifts) thing.position.y = Math.max(thing.position.y, Math.min(this.grab.at.y, this.root.position.y));
     // It lies where it lay until the hands are there.
     const got = this.first ? 1 : this.motion.labour.loose < 1 ? step(0, 0.2, this.grab.age) : this.motion.labour.lifts ? this.motion.labour.lifted : step(0.15, 0.32, this.grab.age);
     if (got < 1) {
+      // As the palms take the weight, let go of the ground gradually, even on a slope.
+      if (this.motion.labour.lifts) {
+        const floor = Math.min(this.grab.at.y, this.root.position.y);
+        thing.position.y += Math.max(0, floor - thing.position.y) * (1 - got);
+      }
       this.bring(thing, got, kind);
       thing.quaternion.slerpQuaternions(this.grab.turn, TMP_Q.copy(thing.quaternion), got);
     }
