@@ -83,6 +83,12 @@ export class Fit {
     });
   }
 
+  release(scene: LitScene): void {
+    if (scene !== this.active) return;
+    scene.leave();
+    this.active = undefined;
+  }
+
   /** Start a picture with the active place's shadow map at the current resolution. */
   update(scene: LitScene, dt: number, busy = 0, menu = false): void {
     if (scene !== this.active) {

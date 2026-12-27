@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { settings } from '../settings';
 import { Fit } from './fit';
+import { smooth, surface } from './kit';
 import { LIFT } from './lift';
 import type { LitScene } from './light';
 import { sunlight } from './mist';
@@ -88,6 +89,31 @@ export class Drawing {
     this.post = this.fit.post = post;
     this.previous = undefined;
     this.resize();
+  }
+
+  /** A short-lived room owns its meshes and maps. The canvas, passes and common finishes survive. */
+  release(scene: LitScene): void {
+    this.fit.release(scene);
+    if (this.previous === scene) this.previous = undefined;
+    if (this.other?.scene === scene) this.other = undefined;
+    const resources = new Set<{ dispose(): void }>();
+    const gather = (o: THREE.Object3D) => {
+      if (o instanceof THREE.InstancedMesh) resources.add(o);
+      if (o instanceof THREE.SkinnedMesh) resources.add(o.skeleton);
+      if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line) {
+        if (o.geometry.userData.keep) return; // the wardrobe owns these
+        resources.add(o.geometry);
+      } else if (!(o instanceof THREE.Sprite)) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (m === surface || m === smooth || resources.has(m)) continue;
+        resources.add(m);
+        for (const value of Object.values(m)) if (value instanceof THREE.Texture) resources.add(value);
+      }
+    };
+    scene.traverse(gather);
+    scene.mood.reflections?.[0].traverse(gather);
+    for (const item of resources) item.dispose();
+    scene.clear();
   }
 
   /** Set all frame state here. A warm-up, portrait or a second place can use the canvas again in the very same turn. */

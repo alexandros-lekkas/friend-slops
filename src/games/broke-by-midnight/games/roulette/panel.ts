@@ -4,7 +4,7 @@ import { button, el } from '../../ui/dom';
 import { money } from '../../money';
 import { most, type Bet, type Player, type Table, type World } from '../../sim/world';
 import { who } from '../friends';
-import { keys } from '../keys';
+import { keys } from '../../screen';
 import { Board, aim, colorName } from './board';
 import { nameOf } from './layout';
 import { MOST_PICKS, REDS } from './rules';

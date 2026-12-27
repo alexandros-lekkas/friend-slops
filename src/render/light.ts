@@ -41,9 +41,9 @@ export class LitScene extends THREE.Scene {
   readonly baked;
   readonly sky;
 
-  constructor(readonly mood: Mood) {
+  constructor(readonly mood: Mood, signal?: AbortSignal) {
     super();
-    this.baked = mood.baked && bakedLight(mood.baked);
+    this.baked = mood.baked && bakedLight(mood.baked, signal);
     this.direction = mood.direction ? new THREE.Vector3(...mood.direction).normalize() : MOON_WAY;
     this.sunlight = [...this.direction.toArray().map((v) => +v.toFixed(4)), mood.air ?? 1];
     this.fog = new THREE.FogExp2(...mood.fog);

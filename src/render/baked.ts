@@ -10,8 +10,9 @@ export interface Bake {
   levels: [number, number, number, number];
 }
 
-const pixels = async (url: string) => {
-  const picture = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+const pixels = async (url: string, signal?: AbortSignal) => {
+  const picture = await createImageBitmap(await (await fetch(url, { signal })).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  if (signal?.aborted) { picture.close(); signal.throwIfAborted(); }
   const g = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height }).getContext('2d', { willReadFrequently: true })!;
   g.drawImage(picture, 0, 0);
   picture.close();
@@ -19,7 +20,7 @@ const pixels = async (url: string) => {
 };
 
 /** The material hooks exist only while this room is on screen, even for materials shared with another scene. */
-export function bakedLight({ air, floor, grid: GRID, most: MOST, levels }: Bake) {
+export function bakedLight({ air, floor, grid: GRID, most: MOST, levels }: Bake, signal?: AbortSignal) {
   const { nx, ny, nz } = GRID;
   const dim = () => new Uint8Array(4).fill(90);
   const airLight = new THREE.Data3DTexture(dim(), 1, 1, 1), floorLight = new THREE.DataTexture(dim(), 1, 1);
@@ -77,12 +78,12 @@ vec3 roomLight( vec3 p, vec3 n, out float pool ) {
 	reflectedLight.directDiffuse *= litScale; reflectedLight.indirectDiffuse *= litScale; reflectedLight.directSpecular *= litScale; reflectedLight.indirectSpecular *= litScale;
 `;
 
-  void pixels(floor).then(({ data, width, height }) => {
+  void pixels(floor, signal).then(({ data, width, height }) => {
     floorLight.dispose();
     floorLight.image = { data: new Uint8Array(data.buffer), width, height };
     floorLight.needsUpdate = true;
   }).catch(() => undefined);
-  void pixels(air).then(({ data, width }) => {
+  void pixels(air, signal).then(({ data, width }) => {
     // Heights lie side by side in the picture, and on top of each other in the texture.
     const to = new Uint8Array(nx * nz * ny * 6 * 4);
     for (let way = 0; way < 6; way++) for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) {

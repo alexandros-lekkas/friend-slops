@@ -7,6 +7,7 @@ import { shapeOf } from '../render/land';
 import { SCENERY, makeTotem, type Totem } from '../render/models';
 import { GROUND, MOSSY, WORN, WOOD_Z } from '../render/patterns';
 import { draws, shades, slim, whole } from '../render/thrift';
+import { marquee } from './casino';
 import { breathe } from '../render/warm';
 import { FLOOR, GATES, PAD, RADIUS, along, padOf, type Gate } from './layout';
 
@@ -172,7 +173,7 @@ export async function build(): Promise<Built> {
   for (const g of GATES) {
     const spot = pad(g);
     if (g.game === 'broke-by-midnight') {
-      root.add((await import('./casino')).marquee(g), spot.root);
+      root.add(marquee(g), spot.root);
       pads.push(spot.pad);
       continue;
     }
