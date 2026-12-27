@@ -85,10 +85,9 @@ it('a place in the world arrives as it was sent, and nonsense does not', () => {
   for (const k of ['x', 'z', 'y', 'vx', 'vz', 'yaw'] as const) expect(got[k]).toBeCloseTo(w[k], 1);
   expect(got.grounded).toBe(false);
   expect(readPlace(packPlace(somebody(30, 9)))).toBeUndefined();
-  expect(readPlace(packPlace(w, 1))!.room).toBe(1);
   expect(got.room).toBe(0);
-  expect(readPlace(packPlace(w, 2))!.room).toBe(2);
-  for (const room of [3, 4, 255]) expect(readPlace(packPlace(w, room))).toBeUndefined();
+  for (let room = 1; room <= GATES.length; room++) expect(readPlace(packPlace(w, room))!.room).toBe(room);
+  for (const room of [GATES.length + 1, 255]) expect(readPlace(packPlace(w, room))).toBeUndefined();
   expect(isPlace(new Uint8Array([2, 0, 0]))).toBe(false);
 });
 
