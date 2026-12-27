@@ -1588,7 +1588,10 @@ stage.onFound = (plaza) => {
   const afterShell = plaza.ready;
   plaza.ready = (gate) => {
     if (!gate.load) {
-      if (here(gate.game)) return true;
+      if (here(gate.game)) {
+        if ($('wait').textContent === gateWait) $('wait').textContent = '';
+        return true;
+      }
       void approach(gate.game as GameName);
       if (gate.game === 'hungry-totem' && !$('wait').textContent) $('wait').textContent = gateWait;
       return false;
