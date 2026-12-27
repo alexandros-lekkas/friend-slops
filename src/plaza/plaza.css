@@ -1,5 +1,8 @@
 /* Before the first picture. */
 #scene { background: linear-gradient(#1f7fdc, #8fdcf5 72%, #e8fbff) !important; }
+/* The camera keeps its height whatever the width of the window, and so does its picture. */
+#scene { overflow: hidden; transition-duration: .45s; }
+#scene img { position: absolute; left: 50%; top: 0; height: 100%; width: auto; max-width: none; translate: -50% 0; }
 #knob { position: fixed; z-index: 3; translate: -50% -50%; width: 124px; height: 124px; border: 3px solid #fff9; border-radius: 50%; background: #19395940; pointer-events: none; }
 #knob:not(.on) { display: none; }
 /* Show the starting spot until the left thumb puts the stick wherever it likes. */

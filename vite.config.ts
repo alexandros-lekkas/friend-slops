@@ -110,7 +110,12 @@ const earlyFiles: Plugin = {
       const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => first.has(n))).map((f) => f.fileName).sort();
       // Asked for by the page itself and picked up in shapes.ts. Safari does not find what a preload link has fetched, and fetches it again.
       const children = `!location.hash&&!location.search.includes('resume=')&&window.fetch&&(window.early={},${JSON.stringify(names.map((name) => `/${name}`))}.forEach(function(f){early[f]=fetch(f,{priority:'low'}).catch(function(){})}))`;
-      return [{ tag: 'script', children, injectTo: 'body' as const }];
+      // The plaza is a file of its own, asked for by the page script: have it here by then.
+      const chunks = Object.values(bundle ?? {}).filter((f) => f.type === 'chunk');
+      const plaza = chunks.find((f) => f.facadeModuleId?.endsWith('/src/plaza/plaza.ts')), page = chunks.find((f) => f.isEntry);
+      if (!plaza) return this.error('The plaza has no file of its own any more. Look at earlyFiles in vite.config.ts.');
+      const ahead = [plaza.fileName, ...plaza.imports.filter((f) => !page?.imports.includes(f))].map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${f}` }, injectTo: 'head' as const }));
+      return [...ahead, { tag: 'script', children, injectTo: 'body' as const }];
     },
   },
 };

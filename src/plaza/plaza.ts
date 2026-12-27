@@ -19,6 +19,7 @@ import type { Drawing } from '../render/drawing';
 import { nameAt, type Spot } from '../render/onename';
 import { shades, whole } from '../render/thrift';
 import { warm } from '../render/warm';
+import { bodiesReady } from '../render/bodies';
 import { Emote } from '../sim/emotes';
 import { Toys } from './toys';
 import { X, Z } from './day';
@@ -57,6 +58,7 @@ export class Plaza {
   private titleStart?: { at: THREE.Vector3; turn: THREE.Quaternion; fov: number; t: number };
   /** The first screen: nobody walks, and you stand there to be chosen. */
   title = false;
+  private time = 0;
   readonly hands = new Hands();
   readonly slop = new Slop();
   readonly wipe = new Wipe();
@@ -99,6 +101,10 @@ export class Plaza {
         renderer.setRenderTarget(previous);
       }
     }));
+    // warm() skips empty meshes. If the body arrives a frame later, three
+    // links its first skin shader synchronously in front of the first step.
+    const deadline = performance.now() + 3500;
+    while (!bodiesReady() && performance.now() < deadline) await new Promise((done) => setTimeout(done, 8));
     this.toys = new Toys(built.toys);
     this.place.root.add(built.root, this.toys.mesh);
     this.fires = new Fires(built.fires.map((f) => { const p = this.place.out(f.x, f.y, f.z); return { x: p.x, y: p.y, z: p.z, size: f.size }; }));
@@ -106,7 +112,9 @@ export class Plaza {
     this.move(0.016, 0);
     this.look(0.016, true);
     this.light(0);
-    await warm(renderer, this.scene, this.camera, post?.scene);
+    // On a wide screen the first picture goes through passes of its own.
+    await Promise.all([warm(renderer, this.scene, this.camera, post?.scene), post?.compile()]);
+    performance.mark('plaza: warm');
   }
 
   /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
@@ -316,7 +324,7 @@ export class Plaza {
     camera.aspect = w / h;
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
-      const wide = w > h, off = wide ? -0.37 : -1.32, back = wide ? 4.82 : 5.92, sway = sin(performance.now() / 4000) * 0.12;
+      const wide = w > h, off = wide ? -0.37 : -1.32, back = wide ? 4.82 : 5.92, sway = sin(this.time / 4) * 0.12;
       camera.fov = wide ? 56 : 68;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
       camera.lookAt(this.place.out(me.x + (wide ? -2.25 : 0.44), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
@@ -382,7 +390,9 @@ export class Plaza {
     this.view.fit.update(scene, dt, 0, this.title);
     WIND.value = time;
     PRONE.value = 0;
-    const step = min(0.1, dt);
+    this.time = time;
+    // The first moment of the title, as in its picture.
+    const step = this.title && !time ? 0.0005 : min(0.1, dt);
     this.move(step, time);
     this.toys?.update(this.title ? [] : this.bodies, time, step, this.hands.yaw, swaying(), this.bodies[this.me]);
     this.look(step);

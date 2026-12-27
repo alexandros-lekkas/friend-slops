@@ -20,7 +20,8 @@ import { GATES, padOf, type Gate } from './plaza/layout';
 import { bring, keepGames, keepGame, type GameName } from './games/load';
 import type { Reactions } from './react';
 import type { Portrait } from './render/portrait';
-import { lookKey } from './render/person';
+import { lookKey, makeBody } from './render/person';
+import { wearing } from './render/cast';
 import type { Hunter } from './render/hunter';
 import type { Interact } from './render/interact';
 import type { Aiming } from './render/aiming';
@@ -34,6 +35,7 @@ import type { View } from './render/view';
 import { breathe, gently, rest, share, within } from './render/warm';
 import { Loading } from './loading';
 import { ready } from './start/ready';
+import { pose as posePhoto, seen } from './start/photo';
 import { Behind } from './start/behind';
 import type { Opening } from './opening/film';
 import { mended } from './mended';
@@ -102,7 +104,10 @@ if (ULTRA) await import('./render/ultra').then((m) => m.default(tools)).catch((e
 // On a phone, let the page present the menu between module evaluation,
 // creating the GL context and constructing the live set.
 const touchStart = navigator.maxTouchPoints > 0;
-if (touchStart) await breathe();
+// Whoever stands there is dressed by workers meanwhile.
+const known = savedPerson(localStorage, onTotem);
+if (known !== null) makeBody(wearing('plaza', known));
+await seen();
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 let display: Drawing;
 try {
@@ -112,6 +117,8 @@ try {
   $('note').textContent = 'This browser has 3D graphics (WebGL) turned off. Turn on hardware acceleration or try another browser.';
   throw error;
 }
+// The passes over the whole picture are built while the plaza is.
+void display.post?.compile();
 if (touchStart) await breathe();
 /** The camp behind the menu is up, or it takes too long. */
 let settled = () => {};
@@ -860,9 +867,8 @@ for (const key of ['deeds', 'things', 'wears']) localStorage.removeItem(key);
 const nameBox = $<HTMLInputElement>('name');
 nameBox.value = localStorage.getItem('name') ?? '';
 /** Whoever you were given the first time, you stay. */
-const savedLook = savedPerson(localStorage, onTotem);
-let look = savedLook ?? Math.floor(Math.random() * LOOKS);
-if (savedLook === null) localStorage.setItem('dealt', '1');
+let look = known ?? Math.floor(Math.random() * LOOKS);
+if (known === null) localStorage.setItem('dealt', '1');
 savePerson(look);
 const board = new Board($('whom'), (to) => {
   wish = to;
@@ -870,6 +876,7 @@ const board = new Board($('whom'), (to) => {
 });
 function wear(next: number): void {
   look = (next + LOOKS) % LOOKS;
+  posePhoto(look);
   savePerson(look);
   if (!lobby) return onlyMe();
   lobby.change(member());

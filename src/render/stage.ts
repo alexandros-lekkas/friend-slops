@@ -30,7 +30,7 @@ import { step as smooth } from './motion';
 import { GROUND, WOOD_X, WORN } from './patterns';
 import { garland } from '../garland';
 import { lookKey } from './bodies';
-import { Person, bodiesReady, makeBody, type Mood } from './person';
+import { Person, makeBody, type Mood } from './person';
 import { isPlant, tuft } from './plants';
 import type { Glow } from './post';
 import { LEVEL, quality } from './quality';
@@ -42,6 +42,7 @@ import { draws, shades, slim, whole } from './thrift';
 import { breathe, warm } from './warm';
 import type { Drawing } from './drawing';
 import type { View } from './view';
+import { FADE, HOLD, gone as photoGone, stands } from '../start/photo';
 import type { DecorKind } from '../sim/island';
 import type { Friend, Plaza } from '../plaza/plaza';
 
@@ -313,8 +314,6 @@ function dice(seed: number): <T>(make: () => T) => T {
     try { return make(); } finally { Math.random = chance; }
   };
 }
-/** tools/still.mjs photographs the first moment. */
-const HOLD = new URLSearchParams(location.search).has('hold');
 /** Seconds the opening picture holds before people start to look about. */
 const HELD = 4;
 /** Where the killer may stand, always half behind something. */
@@ -539,10 +538,6 @@ export class Stage {
       const [{ Plaza }] = await Promise.all([import('../plaza/plaza'), thingsReady('totem')]);
       const plaza = new Plaza(this.view);
       if (this.company) plaza.setFriends(...this.company);
-      // warm() skips empty meshes. If the body arrives a frame later, three
-      // links its first skin shader synchronously in front of the first step.
-      const deadline = performance.now() + 3500;
-      while (!bodiesReady() && performance.now() < deadline) await new Promise((done) => setTimeout(done, 16));
       await plaza.build();
       this.plaza = plaza;
       if (this.company) plaza.setFriends(...this.company);
@@ -567,23 +562,29 @@ export class Stage {
   }
   /** The room is drawn as the plaza, not as the camp. */
   onPlaza = false;
+  private dawn?: number;
   private walkAbout(plaza: Plaza, dt: number, page: number): boolean {
     const title = this.now === 'menu';
     if (!this.onPlaza || plaza.title !== title) {
       this.onPlaza = true;
+      // Whoever pressed Play at the picture walks in from where it was taken.
+      if (!title && !this.drawn && stands()) plaza.enter(true);
       plaza.enter(title, document.body.dataset.inside !== undefined);
       delete document.body.dataset.inside;
     }
     this.below?.();
     this.below = undefined;
-    this.clock = page;
-    plaza.render(dt, page);
+    // Its first moment is the one in the picture, and stays until that has faded.
+    this.dawn ??= page + (stands() ? FADE : 0);
+    this.clock = HOLD ? 0 : max(0, page - this.dawn);
+    plaza.render(dt, this.clock);
     plaza.wipe.open();
     if (this.drawn !== this.now) {
       this.drawn = this.now;
       this.opened = true;
       this.compiled = undefined;
       this.wake();
+      photoGone();
     }
     document.body.dataset.stage = this.now;
     const at = title ? 'home' : 'on';
