@@ -5,7 +5,7 @@ import { FakeNet } from '../../../../test/fakenet';
 import { Lobby } from '../../../net/lobby';
 import { Match, invited, type TableSession } from '../match';
 import { idleInput } from '../party/types';
-import { DAYS } from '../sim/world';
+import { DAYS, standings } from '../sim/world';
 
 vi.mock('../../../net/heir', async (heir) => (await import('../../../../test/sealing')).watched(heir));
 
@@ -197,4 +197,56 @@ it('seats a replacement in a full room as soon as the old bet settles', () => {
   expect(next.session?.me).toBe(seat);
   expect(opened).toHaveBeenCalledOnce();
   expect(others[0].match?.seatOf(7)).toBe(seat);
+});
+
+it('expires an unanswered invitation without ranking, feeding or waiting for the missing guest', () => {
+  const net = new FakeNet(), host = new Friend(net, 0), guest = new Friend(net, 1);
+  advance(host);
+  const join = vi.spyOn(guest.room, 'gate').mockImplementation(() => {});
+  try {
+    host.open().start();
+    advance(host, 47 * 60);
+    const attempts = join.mock.calls.length;
+    const w = host.session!.world;
+    expect(w.phase).toBe('day');
+    expect(standings(w).filter(s => s.p >= 0)).toHaveLength(1);
+    expect(w.pile).toBe(5);
+    expect(host.match!.seatOf(1)).toBeUndefined();
+    expect(guest.match).toBeUndefined();
+    advance(host, 120);
+    expect(join).toHaveBeenCalledTimes(attempts);
+    w.phase = 'night';
+    host.session!.act({ k: 'ready' });
+    advance(host, 2);
+    expect(w.day).toBe(2);
+  } finally { join.mockRestore(); }
+});
+
+it('gives the first available place to a faster loader and preserves it when the other joins', () => {
+  const net = new FakeNet(), host = new Friend(net, 0), slow = new Friend(net, 1), fast = new Friend(net, 2);
+  advance(host);
+  const send = vi.spyOn(slow.room, 'gate').mockImplementation(() => {});
+  host.open().start();
+  advance(host, 20 * 60 + 30);
+  expect(host.session!.world.players.map(p => p.name)).toEqual(['Player 0', 'Player 2']);
+  expect(fast.session!.me).toBe(1);
+  expect(host.session!.world.pile).toBe(10);
+  send.mockRestore();
+  advance(host, 90);
+  expect(slow.session!.me).toBe(2);
+  expect(host.session!.world.players[fast.session!.me].name).toBe('Player 2');
+  expect(host.session!.world.pile).toBe(10);
+});
+
+it('releases the seat when a loading friend backs out, without immediately inviting them again', () => {
+  const net = new FakeNet(), host = new Friend(net, 0), guest = new Friend(net, 1);
+  advance(host);
+  vi.spyOn(guest.room, 'gate').mockImplementationOnce(() => {});
+  host.open().start();
+  advance(host, 10);
+  guest.match!.end();
+  advance(host, 120);
+  expect(host.session!.world.phase).toBe('day');
+  expect(host.session!.world.players).toHaveLength(1);
+  expect(guest.match).toBeUndefined();
 });

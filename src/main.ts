@@ -1156,14 +1156,17 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
         if (lobby !== room || arrival !== pending) return;
         ended.add(m.round);
         cancelArrival();
-        casino?.end();
+        if (casino?.match) casino.end();
+        else room.gate('', { t: 'decline', round: m.round });
         stage.plaza?.slop.say('Couldn’t join this round.');
       }, 45000) };
       void prepareCasino().then(() => {
         if (lobby === room && !session && arrival === pending) openCasino().receive(room, peer, data);
       }).catch(() => {
-        if (arrival !== pending) return;
+        if (lobby !== room || arrival !== pending) return;
+        ended.add(m.round);
         cancelArrival();
+        room.gate('', { t: 'decline', round: m.round });
         stage.plaza?.slop.say('Try again in a moment!');
       });
     },

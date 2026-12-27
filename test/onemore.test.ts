@@ -41,7 +41,7 @@ vi.mock('../src/emotes', () => ({ Emoting: class { constructor() { return dumb({
 // The card comes at once and covers whatever is there, as in loading.ts.
 vi.mock('../src/loading', () => ({ Loading: class { constructor() { return dumb({ begin: () => void (document.getElementById('card')!.hidden = false), read: async () => undefined }); } } }));
 vi.mock('../src/net/session', () => ({ GuestSession: class {}, HostSession: class { game = { world: { phase: 'play', time: 0 } }; world = { players: [{ role: 'survivor', aim: 0 }], killerLook: 'clown' }; me = 0; mayCallOff = true; crowd = false; kegs() { return this; } nooses() {} soften() {} takeEvents() { return []; } frame() {} end() {} teach() { now.lessons++; return this; } } }));
-vi.mock('../src/net/lobby', async (real) => ({ ...(await real<object>()), codeReady: Promise.resolve(), newCode: () => 'MAKER', Lobby: class { who = []; me = 0; constructor(readonly code: string, public hosting: boolean, _me: unknown, readonly on: any) { now.rooms.push(this); } close() {} choose() {} prepare() {} change() {} start() {} ahead() { return [1, 1]; } handOver() { return Promise.resolve(false); } } }));
+vi.mock('../src/net/lobby', async (real) => ({ ...(await real<object>()), codeReady: Promise.resolve(), newCode: () => 'MAKER', Lobby: class { gate = vi.fn(); who = []; me = 0; constructor(readonly code: string, public hosting: boolean, _me: unknown, readonly on: any) { now.rooms.push(this); } close() {} choose() {} prepare() {} change() {} start() {} ahead() { return [1, 1]; } handOver() { return Promise.resolve(false); } } }));
 // An island is there when the test says so.
 // The real one as it stands at that moment: buildIsland() replaces its lists.
 vi.mock('../src/sim/island', async (real) => { const island = await real<any>(); const seen = { prepareIsland: () => new Promise<void>((done) => now.built.push(done)) }; for (const k of Object.keys(island)) if (k !== 'prepareIsland') Object.defineProperty(seen, k, { enumerable: true, get: () => island[k] }); return seen; });
@@ -238,6 +238,12 @@ it('cancels a download on end and gives up waiting for the first snapshot', asyn
   expect(busy.now()).toBe(false);
   invite(6);
   await soon();
+  expect(busy.now()).toBe(false);
+  // The timer can also beat the import, before there is a match to close.
+  invite(7);
+  vi.advanceTimersByTime(46000);
+  await soon();
+  expect(room.gate).toHaveBeenCalledWith('', { t: 'decline', round: 7 });
   expect(busy.now()).toBe(false);
 });
 
