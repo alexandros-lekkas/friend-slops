@@ -55,7 +55,7 @@ export default function start() {
   };
 
   // The road comes from the sea and runs out on to the plaza.
-  add(box(5.2, 0.12, 8.6), '#4a4b50', [0, 0.02, -1.4], STONE);
+  add(box(5.2, 0.12, 8.6), '#4a4b50', [0, 0.02, -1.4]);
   for (const s of [-1, 1]) {
     add(box(0.1, 0.02, 8.6), white, [s * 2.36, 0.085, -1.4]);
     add(box(0.3, 0.2, 8.4), '#d9ceb6', [s * 2.72, 0.06, -1.5], STONE);
