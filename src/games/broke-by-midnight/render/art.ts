@@ -264,13 +264,13 @@ export function neon(signs: Sign[]): THREE.Mesh {
     signs.forEach(({ text, color }, i) => {
       const x = width / 2, y = height * (i + 0.5) + 6;
       g.shadowColor = g.strokeStyle = css(color);
-      for (const [blur, weight] of [[38, 14], [14, 11]]) {
+      for (const [blur, weight] of [[30, 12], [9, 8]]) {
         g.shadowBlur = blur;
         g.lineWidth = weight;
         g.strokeText(text, x, y);
       }
       g.shadowBlur = 0;
-      g.fillStyle = css(color) + '88';
+      g.fillStyle = css(color) + 'bc';
       g.fillText(text, x, y);
       g.strokeStyle = '#ffffffdd';
       g.lineWidth = 5;

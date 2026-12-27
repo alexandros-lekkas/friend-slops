@@ -215,7 +215,7 @@ export class View {
         one.human.live(dt, stance(w, i, pose, talking.has(i), one.human.gazes ? one.human.gaze : undefined));
         const inShot = seated && mySeat === p.at && this.tables.byKind.get(PLACES[p.at].kind)?.hide?.(pose, this.camera.position);
         // Nobody is seen from inside.
-        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < 0.6 && Math.abs(this.camera.position.y - pose.y - 1.2) < 1;
+        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < (mine ? 0.6 : 1.05) && Math.abs(this.camera.position.y - pose.y - 1.2) < 1;
         one.human.root.visible = (!mine || this.following) && !inShot && !inside;
         one.tag.position.set(pose.x, pose.y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
@@ -357,8 +357,10 @@ export class View {
     this.shake = Math.max(0, this.shake - dt);
     if (this.shake && options.shake) { cam.rotateX((Math.random() - 0.5) * 0.09 * this.shake); cam.rotateZ((Math.random() - 0.5) * 0.12 * this.shake); }
     const blend = 1 - Math.exp(-12 * dt);
-    cam.fov += ((framing?.fov ?? this.follow.lens(cam.aspect, speed, dt, 0)) - cam.fov) * blend;
-    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy), blend);
+    // Keep a neighbour in view to each side on a narrow phone. Seated cameras frame their own tables.
+    const extra = THREE.MathUtils.clamp(2 * Math.atan(0.61 / cam.aspect) * 180 / Math.PI - 78, 18, 30);
+    cam.fov += ((framing?.fov ?? this.follow.lens(cam.aspect, speed, dt, 0, extra)) - cam.fov) * blend;
+    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy ?? (cam.aspect < 1 && !down ? innerHeight * 0.047 : 0)), blend);
     if (this.offset.lengthSq() > 1) cam.setViewOffset(innerWidth, innerHeight, this.offset.x, this.offset.y, innerWidth, innerHeight);
     else if (cam.view) cam.clearViewOffset();
   }

@@ -1,7 +1,7 @@
 /** The building and everything in it that never moves. */
 import * as THREE from 'three';
 import { detail, FINISHES, GRAIN } from '../party/kit';
-import { PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS } from '../sim/room';
+import { PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS, TRACK } from '../sim/room';
 import type { Tables } from './tables';
 import { stool } from './chairs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -27,7 +27,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   const signs: art.Sign[] = [];
   const sign = (text: string, color: number, tall: number, x: number, y: number, z: number, ry = 0) => {
     // Clear of the moulding under the ledge.
-    signs.push({ text, color, tall, x, y: y < 4.4 ? y - 0.3 : y, z, ry });
+    signs.push({ text, color, tall: text === 'ROCKET' ? 1.03 : tall, x, y: y < 4.4 ? y - 0.3 : y, z, ry });
   };
 
   // The glow round the wall lamps: painted, finer than the baked light knows it.
@@ -100,7 +100,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   k.from();
   const sky = art.coffer();
   sky.repeat.set(HALF_X / 3, HALF_Z / 3.25);
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), new THREE.MeshBasicMaterial({ map: sky, color: 0xd4d4d4 }));
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), new THREE.MeshBasicMaterial({ map: sky, color: 0xbfbfbf }));
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = TALL;
   ceiling.userData.bounce = [0.02, 0.07, 0.055];
@@ -114,7 +114,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
 
   // Recessed strips between ceiling coffers.
   for (const x of [-5.8, -0.2, 0.2, 5.8]) {
-    calm.box('glow', 0xffaa52, 0.048, 0.028, 25.9, { x, y: 5.4, bright: 1.5 }, 0);
+    calm.box('glow', 0xffaa52, 0.048, 0.028, 25.9, { x, y: 5.4, bright: 0.86 }, 0);
   }
   // Chandeliers: three rings on spokes, globes above and glass drops below.
   for (const x of [-4, 4]) {
@@ -157,7 +157,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   for (const { x, z } of SOFAS) sofa(k.from(x, 0, z, Math.PI));
   PLANTS.forEach(([x, z], i) => {
     plant(k.from(x, 0, z), i * 1.3);
-    palm(k, i * 1.3, i < 4 ? 2.35 : 1.76);
+    palm(k, i * 1.3, i < 4 ? 2.35 : x < 0 ? 2.02 : 1.56);
   });
   velvet(k.from(-8.6, 0, -12.43), 7.5, 4.46, 1.38);
   velvet(k.from(7.2, 0, -12.43), 5.3, 4.46, 1.33);
@@ -174,6 +174,23 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   root.add(new THREE.Mesh(mergeGeometries(hung), new THREE.MeshStandardMaterial({ map: art.posters(), roughness: 0.8 })));
   curtain(calm.from(-HALF_X, 0, 9, Math.PI / 2), 2.9, 3.7);
   sign('BROKE BY MIDNIGHT', 0xff3d5a, 0.95, 0, 3.85, HALF_Z - 0.35, Math.PI);
+
+  // The brass horseshoe and the row of bulbs over the photo finish.
+  k.from(TRACK.x, 0, TRACK.z - 5);
+  for (const [metal, radius, width, z] of [[true, 0.445, 0.088, 0.07], [false, 0.445, 0.032, 0.145]] as const) {
+    const shoe = new THREE.TorusGeometry(radius, width, 6, 32, Math.PI * 1.37).rotateZ(Math.PI * 0.815);
+    k.add(metal ? 'metal' : 'glow', metal ? BRASS : 0xffc15a, shoe, { y: 3.43, z, bright: metal ? 1 : 2 });
+  }
+  for (const side of [-1, 1]) {
+    k.box('metal', BRASS, 0.19, 0.15, 0.19, { x: 0.37 * side, y: 3.69, z: 0.075, rz: side * 0.32 }, 0.014);
+    for (let j = 0; j < 3; j++) {
+      k.box('metal', BRASS, 0.68 - j * 0.13, 0.064, 0.1, { x: side * (0.82 - 0.04 * j), y: 3.4 - 0.11 * j, z: 0.045, rz: side * (0.22 + 0.045 * j) }, 0);
+    }
+    for (let j = 0; j < 7; j++) {
+      k.add('glow', 0xffb64c, new THREE.IcosahedronGeometry(0.046), { x: side * 1.63, y: 1.04 + 0.216 * j, z: 0.214, bright: 1.95 });
+    }
+  }
+  k.from();
 
   // Lamps behind the shelf and on either side of the bookie.
   for (const y of [1.12, 1.68, 2.24, 2.8]) wash(14.55, y, -HALF_Z + 0.08, 7.3, 0.54, 0xffa232, 0.54, 0);
