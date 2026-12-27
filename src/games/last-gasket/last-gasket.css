@@ -29,4 +29,4 @@
 [data-inside=last-gasket]:is([data-gasket=crew], [data-gasket=squid]) .gate-play > .move:nth-child(n+2 of .move), [data-inside=last-gasket][data-gasket=away] .gate-play > .move { display: none; }
 [data-inside=last-gasket][data-call='-1'] .gate-play > .move:nth-child(2 of .move), [data-inside=last-gasket][data-call='0']:not([data-gasket=crew]) .gate-play > .move:nth-child(1 of .move), [data-inside=last-gasket][data-call='1'] .gate-play > .move:nth-child(3 of .move) { background: var(--gold) !important; color: var(--plate) !important; }
 @media (max-height: 480px) { [data-inside=last-gasket]:not([data-gasket=crew], [data-gasket=squid]) .gate-play > .move { width: 60px; height: 60px; } [data-inside=last-gasket] .gate-play > .move:nth-child(1 of .move) { right: 84px; } [data-inside=last-gasket] .gate-play > .move:nth-child(2 of .move) { right: 152px; } }
-@media (pointer: fine) { [data-inside=last-gasket] .gate-play > .move { display: none; } }
+@media (pointer: fine) { [data-inside=last-gasket] .gate-play > .move { display: none !important; } }
