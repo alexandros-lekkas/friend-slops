@@ -489,6 +489,7 @@ async function prepareHost(wanted: () => boolean): Promise<void> {
 async function raiseFor(isle: number, size: number, running = true): Promise<boolean> {
   const turn = ++asked;
   raising = true;
+  standing = '';
   session = undefined;
   controls.lay();
   // Browsers allow this only right after a click.
@@ -521,6 +522,39 @@ gently(() => stage.covers && !session && !raising && !loading);
 // The menu's own picture first, however long a slow computer takes. Two at once and both stand still.
 const setReady = Promise.race([stage.ready, new Promise<void>((done) => setTimeout(done, 20000))]);
 void setReady.then(() => { settled(); stage.settle(); });
+/** The island that stands or is being built while people wait in the room of the totem, so that Start is quick. */
+let standing = '';
+/** What the host has said the next one is. */
+let promised: [isle: number, size: number] | undefined;
+let building: Promise<unknown> = Promise.resolve();
+async function standBy(isle: number, size: number): Promise<void> {
+  const key = `${isle}/${size}`;
+  if (session || raising || !view || standing === key) return;
+  standing = key;
+  // One after the other: the ground of one island is never drawn on the next.
+  const before = building;
+  let done = () => {};
+  building = new Promise<void>((ok) => (done = ok));
+  await before;
+  try { await stand(isle, size, () => !session && !raising && standing === key); } finally { done(); }
+}
+async function stand(isle: number, size: number, wanted: () => boolean): Promise<void> {
+  if (!wanted()) return;
+  const me = { ...member(), bot: false };
+  await raiseIsland(isle, size);
+  if (!wanted()) return;
+  if (!lobby || lobby.hosting) await prepareHost(wanted);
+  if (!wanted()) return;
+  await view.ahead();
+  const { Game } = await bring('hungry-totem');
+  if (!wanted()) return;
+  // Only its island is looked at, nothing in it ever moves.
+  const still = new Game(fillWithBots([me], 5), seed(), isle, undefined, size, undefined, true);
+  await rest();
+  // Nobody waits for this one.
+  if (wanted()) await view.begin(still.world, 0, undefined, 300000);
+}
+
 async function practice(role: Role): Promise<void> {
   if (!stepOut()) return;
   practiceRole = role;
@@ -879,6 +913,8 @@ function signs(): void {
     naming.seen();
   } else if (!$('lobby').hidden) {
     if ($('wait').textContent === gateWait) $('wait').textContent = '';
+    const next = lobby?.hosting ? lobby.ahead(SEATS) : promised;
+    if (lobby && next && stage.camped) void standBy(...next).catch(() => undefined);
     // Who has not come in from the plaza yet has no place at the fire.
     const here = stage.plaza?.inside && stage.plaza.here;
     const rows = [...$('members').children] as HTMLElement[];
@@ -1103,6 +1139,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     met = true;
   };
   gates.newRoom();
+  promised = undefined;
   // Away for long, a friend may be running it by now. Then I am a guest in it.
   lobby = new Lobby(code, hosting && !(old && longAgo(code, key)), member(), {
     moved(mine) {
@@ -1139,8 +1176,8 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       if (!hosting && !running && (session || !$('card').hidden)) showMenu('lobby');
     },
     ahead(isle, size) {
-      // A room also announces its island to people still walking on the plaza.
-      if (stage.plaza?.inside && !session && !raising) void raiseIsland(isle, size);
+      // Built once somebody is through the gate, see signs().
+      promised = [isle, size];
     },
     called: () => void hungry().catch(() => undefined),
     raise(world, me) {
@@ -1496,7 +1533,7 @@ function toRoom(room: Lobby): void {
   room.finish();
   showMenu('lobby');
   // finish announced it before we let go of the previous match.
-  void raiseIsland(...room.ahead(SEATS));
+  void standBy(...room.ahead(SEATS));
 }
 async function duel(): Promise<void> {
   const room = lobby;
@@ -1658,7 +1695,7 @@ if (invited.length === 5) {
   }
 } else void comeback.listen();
 // What was pressed before all this was here (index.html). Not when the link has already taken them into the room.
-if (!lobby && !entering) document.getElementById(document.body.dataset.pressed ?? '')?.click();
+if (!lobby && !entering && document.body.dataset.pressed) document.getElementById(document.body.dataset.pressed)?.click();
 // For scripts, and for public/playlog.js to say what was going on.
 Object.assign(window, { game: () => ({ gate: gates.active, casino: gates.active, opening, ready, where: where(), ears: sound.health, doing: loading ? 'loading' : !playing ? 'menu' : finished ? 'results' : 'match', portrait, reactions, studio, idleInput, session, lobby, controls, view: view ?? display, stage, voice, reel, ending, places: PLACES, screens: duelScreens, decor: DECOR, hides: HIDING_SPOTS, locks: LOCKS, cannons: () => CANNONS, boat: BOAT, pier: PIER, land: landHeight, isle: { ROOFS, SPARE, BRIDGES, FALLS, STREAMS, ROADS, SPOTS } }) });
 requestAnimationFrame(draw);
