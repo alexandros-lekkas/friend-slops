@@ -1286,6 +1286,8 @@ $('quit').onclick = leaveRoom;
 $('home2').onclick = leaveRoom;
 $('outside').onclick = () => stage.plaza?.comeOut();
 $('start').onclick = async () => {
+  // A second press while the island is built, or after the match has begun, would throw that match away.
+  if (raising || session || playing) return;
   const room = lobby;
   if (room && await raiseFor(...room.ahead(SEATS)) && room === lobby) room.start(SEATS);
 };

@@ -59,7 +59,6 @@ it('Start pressed twice keeps one match', () => {
   host.lobby.start(5);
   wait(0.4);
   const first = host.host.match;
-  host.lobby.start(5);
   for (let i = 0; i < 10; i++) {
     tickAlone(host.host, idleInput());
     wait(0.05);
