@@ -69,7 +69,7 @@ scene.aim(p.x, p.y, p.z);
 drawing.draw(scene, camera, now);
 ```
 
-For moonlight start with `new LitScene(night)`. Indoors set `zenith: false` and `air: 0`. Higher `glow` means only brighter things bloom. Set `lamps: [reach, decay, count]` and move `scene.lights` in place. Set unused intensities to zero. See the casino’s `render/light.ts` for floor and air maps and reflections.
+For moonlight start with `new LitScene(night)`. Indoors set `zenith: false` and `air: 0`. Higher `glow` means only brighter things bloom. Set `bloom`, `saturation` and `contrast` relative to the night picture, where all three are 1. Set `lamps: [reach, decay, count]` and move `scene.lights` in place. Set unused intensities to zero. See the casino’s `render/light.ts` for floor and air maps and reflections.
 
 Build scenery with `shape`, `solid` and `surface` from `src/render/kit.ts`. The fourth colour component holds a pattern from `patterns.ts`, such as `WORN`, `WOOD_X`, `IRON` or `STONE`. For polished surfaces and mapped grain use `FINISHES` from `finishes.ts`. People use `skinned` from `skin.ts`.
 

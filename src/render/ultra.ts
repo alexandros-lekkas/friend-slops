@@ -7,7 +7,7 @@ import type * as THREE from 'three';
 import type { Air, Post as Picture } from './post';
 import type { Tools } from './tools';
 
-export default function ultra({ THREE, LIFT, MIST, Post, pass, quality, landHeight }: Tools): void {
+export default function ultra({ THREE, LIFT, MIST, gradeShift, Post, pass, quality, landHeight }: Tools): void {
 const HDR = { type: THREE.HalfFloatType, depthBuffer: false } as const;
 const THRIFTY = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, depthBuffer: false } as const;
 /** Switches, for measuring what each thing costs and shows. */
@@ -448,7 +448,8 @@ class Ultra extends Post {
       this.run(more, this.wide[i], false);
     }
     const l = film.uniforms;
-    l.on.value.set(0, ON.bloom * DIAL.halo, DIAL.contrast, DIAL.sat);
+    const [saturation, contrast, bloom] = gradeShift.value;
+    l.on.value.set(0, ON.bloom * DIAL.halo * (1 + bloom), DIAL.contrast + contrast, DIAL.sat + saturation);
     l.tone.value.set(DIAL.dark, DIAL.warm, DIAL.sharp, DIAL.steel);
     l.clip.value.copy(u.clip.value);
     l.exposure.value = this.renderer.toneMappingExposure * DIAL.exposure;

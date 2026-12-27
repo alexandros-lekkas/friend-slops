@@ -9,6 +9,9 @@ import type { Session } from '../../party/session';
 import type { Body } from '../../party/types';
 import { DAY, standings, type Act, type Event, type World } from '../sim/world';
 import { PLACES } from '../sim/room';
+import { Follow, HIGH } from '../../../render/follow';
+import { settings } from '../../../settings';
+import { clearAisle } from './aisle';
 import { frameTable } from './framing';
 import * as art from './art';
 import { watch } from '../../../render/watch';
@@ -16,6 +19,7 @@ import { haze } from './haze';
 import { buildCasino } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
+import { props } from './props';
 import { Stage, type Cast } from './stage';
 import { Tonight } from './tonight';
 import { flight } from '../flight';
@@ -91,7 +95,16 @@ export class View {
   }
 
   dispose(): void {
-    this.drawing.release(this.scene);
+    // A blink or a held object may already have left the scene.
+    this.stage?.hide();
+    this.regulars.dispose();
+    for (const { human } of this.staff) human.dispose();
+    for (const { human } of this.people.values()) human.dispose();
+    this.drawing.release(this.scene, this.crown.mesh, this.stage?.crown.mesh, this.effects.shoe, ...props());
+    if (!this.people.size) {
+      this.ring.shape.dispose();
+      this.ring.paint.dispose();
+    }
     this.wardrobe.dispose();
   }
 
@@ -173,8 +186,10 @@ export class View {
     drawing.fit.update(scene, dt);
     camera.aspect = innerWidth / pictureHeight();
     const w = session?.world;
-    if (!cast) this.stage?.hide();
+    if (cast) this.following = false;
+    else this.stage?.hide();
     if (w && session && !cast) {
+      this.watch(dt, w, session, yaw, pitch);
       const mySeat = w.players[session.me]?.at ?? -1;
       w.players.forEach((p, i) => {
         const pose = session.poses[i];
@@ -189,8 +204,8 @@ export class View {
         one.human.live(dt, stance(w, i, pose, talking.has(i), one.human.gazes ? one.human.gaze : undefined));
         const inShot = seated && mySeat === p.at && this.tables.byKind.get(PLACES[p.at].kind)?.hide?.(pose, this.camera.position);
         // Nobody is seen from inside.
-        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < 1.05 && Math.abs(this.camera.position.y - pose.y - 1.2) < 1;
-        one.human.root.visible = !mine && !inShot && !inside;
+        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < 0.6 && Math.abs(this.camera.position.y - pose.y - 1.2) < 1;
+        one.human.root.visible = (!mine || this.following) && !inShot && !inside;
         one.tag.position.set(pose.x, pose.y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
         one.tag.visible = !mine && !inShot && away > 1.2;
@@ -204,7 +219,6 @@ export class View {
       for (const id of [...this.people.keys()]) if (!w.players[id]) this.forget(id);
       this.tables.frame(w);
       this.tonight.frame(w, session.poses, session.me);
-      this.watch(dt, w, session, yaw, pitch);
       const gold = w.clock < w.golden;
       scene.ambient.color.lerp(new THREE.Color(gold ? 0xffb020 : 0xfff0de), 0.05);
       scene.ambient.intensity += ((gold ? GOLD : SOFT) - scene.ambient.intensity) * 0.05;
@@ -218,6 +232,7 @@ export class View {
     const time = w?.clock ?? this.mist.time.value;
     // One minute on the wall for each minute on the HUD. In the lobby it is always five to.
     const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
+    this.clock.root.position.y = cast ? 3.34 : 3.68;
     this.clock.tick(left * 60, time);
     this.staffFrame(dt, w, session?.poses);
     this.crown.wear(w && !cast ? this.richest(w) : undefined);
@@ -267,6 +282,9 @@ export class View {
     }
   }
 
+  private follow = new Follow();
+  private following = false;
+
   private watch(dt: number, w: World, session: Session<World, Act, Event>, yaw: number, pitch: number): void {
     const p = w.players[session.me], pose = session.poses[session.me];
     if (!p || !pose) return;
@@ -275,10 +293,19 @@ export class View {
     const down = w.clock < p.down;
     this.seatedness += ((place ? 1 : 0) - this.seatedness) * (1 - Math.exp(-9 * dt));
     const speed = place ? 0 : Math.hypot(pose.vx, pose.vz);
+    if (!place && !down && !settings.first) {
+      this.follow.update(cam, { x: pose.x, y: pose.y, z: pose.z, speed }, { yaw, pitch }, dt, clearAisle, !this.following);
+      this.following = true;
+      this.offset.set(0, 0);
+      this.lean = this.shake = 0;
+      cam.getWorldDirection(this.look);
+      return;
+    }
+    this.following = false;
     this.bob += speed * dt * 2.3;
     this.lean += ((down ? 0.3 : 0) - this.lean) * (1 - Math.exp(-10 * dt));
-    const eye = down ? 0.8 : 1.54 + this.seatedness * 0.04;
-    const want = new THREE.Vector3(pose.x, pose.y + eye + Math.cos(this.bob) ** 2 * 0.03 * Math.min(1, speed / 4), pose.z);
+    const eye = down ? 0.8 : HIGH - this.seatedness * 0.08;
+    const want = new THREE.Vector3(pose.x, pose.y + eye + (options.shake ? Math.cos(this.bob) ** 2 * 0.03 * Math.min(1, speed / 4) : 0), pose.z);
     const framing = place && !down ? frameTable(place, want, this.tables.byKind.get(place.kind)!.camera, this.mouse) : undefined;
     // Following on foot is exact. Sitting down and falling glide.
     const glide = place || down || this.seatedness > 0.05 ? 1 - Math.exp(-13 * dt) : 1;
@@ -292,10 +319,9 @@ export class View {
     if (this.lean > 0.002) cam.rotateZ(this.lean);
     this.shake = Math.max(0, this.shake - dt);
     if (this.shake && options.shake) { cam.rotateX((Math.random() - 0.5) * 0.09 * this.shake); cam.rotateZ((Math.random() - 0.5) * 0.12 * this.shake); }
-    const tall = innerWidth < innerHeight;
     const blend = 1 - Math.exp(-12 * dt);
-    cam.fov += ((framing?.fov ?? (tall ? 96 : 74) * options.wide) + Math.max(0, speed - 5) * 1.6 - cam.fov) * blend;
-    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy ?? (tall && !down ? innerHeight * 0.047 : 0)), blend);
+    cam.fov += ((framing?.fov ?? this.follow.lens(cam.aspect, speed, dt, 0)) - cam.fov) * blend;
+    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy), blend);
     if (this.offset.lengthSq() > 1) cam.setViewOffset(innerWidth, innerHeight, this.offset.x, this.offset.y, innerWidth, innerHeight);
     else if (cam.view) cam.clearViewOffset();
   }

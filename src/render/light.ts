@@ -18,7 +18,11 @@ export interface Mood {
   direction?: [number, number, number];
   lamps?: [reach: number, decay: number, count?: number];
   air?: number;
+  /** Threshold for a highlight to glow, then multipliers relative to the night picture. */
   glow?: number;
+  bloom?: number;
+  saturation?: number;
+  contrast?: number;
   skin?: [number, number, number];
   /** Moonlight by default, a colour for day, false indoors. */
   zenith?: Color | false;
@@ -29,8 +33,8 @@ export interface Mood {
 export const NIGHT = new THREE.Color('#324660').multiplyScalar(0.68 / 1.6);
 export const MOON = new THREE.Color('#a4bbea'), FILL = new THREE.Color('#566fa0'), WARM = new THREE.Color('#ffb670');
 export const day: Mood = {
-  direction: [-40, 45, 8], sun: ['#ffe5bb', 2.6], sky: ['#d8efff', '#b69974', 1.1],
-  fog: ['#bbd6dd', 0.0045], zenith: '#488fc2', lamps: [26, 1.5, 1], exposure: 1.12, air: 0.025, glow: 0.95,
+  direction: [-37, 46, 30], sun: ['#ffe6bd', 4.11], sky: ['#d3ebff', '#d1ab85', 1.33],
+  fog: ['#91d5f5', 0.0045], zenith: '#257ed4', lamps: [26, 1.5, 1], exposure: 1.34, air: 0.012, glow: 1.1, saturation: 1.12, contrast: 1.04,
 };
 export const night: Mood = { sun: [MOON, 0.55], sky: [FILL, '#262430', 0.55], fog: [NIGHT, 0.02], exposure: 1.6, lamps: [7.5, 1.7] };
 

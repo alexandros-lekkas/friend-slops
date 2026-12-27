@@ -54,7 +54,7 @@ export class Stage {
   private rail = 0;
   private side = 0;
   private steps?: THREE.Group;
-  private crown = new Crown();
+  readonly crown = new Crown();
 
   constructor(scene: THREE.Scene, private weak: boolean, private wardrobe: Wardrobe) {
     // Turned so that the shark's tank is seen between the people.
@@ -127,7 +127,7 @@ export class Stage {
     // Whoever stands highest has to fit between the words and the rail.
     const peak = Math.max(...spots.map((s, i) => { const one = this.crew.get(crew[i].id); return (s.high + (one ? this.top(one) : 1.8) + (crew[i].crown ? 0.14 : 0) - EYE) / (BODY + s.back); }));
     const words = podium ? 0.085 : choosing ? (tall ? 0.31 : innerHeight < 520 ? 0.17 : 0.3) : tall ? 0.2 : 0.15;
-    const lens = Math.max(tall ? 0.545 : choosing ? 0.3 : 0.465, Math.tan(widest + (tall ? 0.119 : 0.15)) / aspect, (peak + (EYE - HIGH) / FAR) / 2 / (rail - words));
+    const lens = Math.max(tall ? 0.545 : choosing ? 0.3 : 0.39, Math.tan(widest + (tall ? 0.119 : 0.15)) / aspect, (peak + (EYE - HIGH) / FAR) / 2 / (rail - words));
     const quick = fresh || calm.matches ? 1 : 1 - Math.exp(-5 * dt);
     this.lens += (lens - this.lens) * quick;
     this.rail += (rail - this.rail) * quick;

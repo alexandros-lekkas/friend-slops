@@ -1,7 +1,7 @@
 import type { Plaza } from '../plaza/plaza';
 import type { Stage } from '../render/stage';
 import type { Library, Visit } from './gate';
-import { GATES, type Gate, type Open } from './list';
+import { GATES, type Gate, type Open } from './load';
 import { invited } from './party/match';
 import { settings } from '../settings';
 

@@ -33,9 +33,10 @@ beforeAll(async () => {
   const from = main.indexOf('function run(now: number): void {');
   // By name only: its types would bring in all of Node's.
   const { transformWithOxc } = await import('vite' as string);
-  const { code } = await transformWithOxc(main.slice(from, main.indexOf('\n}\n', from) + 2), 'run.ts');
+  const tick = main.indexOf('function islandTick()', from);
+  const { code } = await transformWithOxc(main.slice(from, main.indexOf('\n}\n', tick) + 2), 'run.ts');
   // Everything it reaches for that is not named here is nothing at all.
-  build = (page) => new Function('page', `with (page) { let clock = performance.now(), still = 0; ${code}; return run; }`)(new Proxy(page, { has: (_, key) => typeof key === 'string' && !(key in globalThis && !(key in page)) && !['clock', 'still', 'run'].includes(key) })) as Run;
+  build = (page) => new Function('page', `with (page) { let clock = performance.now(), still = 0; ${code}; const totem = { tick: islandTick }; return run; }`)(new Proxy(page, { has: (_, key) => typeof key === 'string' && !(key in globalThis && !(key in page)) && !['clock', 'still', 'run'].includes(key) })) as Run;
 });
 beforeEach(() => void (sameLuck(), opened.splice(0), vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout', 'Date'] })));
 afterEach(() => void vi.useRealTimers());
@@ -56,10 +57,12 @@ class Page {
         if (this.ready.begin(s as HostSession, false)) this.go = opened.at(-1)!;
       },
     };
-    this.lobby = new Lobby('ABCDE', hosting, { name, look: 1 }, on, net.join(name), `key-${name}`, pack);
+    // A reloaded tab has a fresh peer ID while its old connection finishes closing. The player key stays the same.
+    this.lobby = new Lobby('ABCDE', hosting, { name, look: 1 }, on, net.join(), `key-${name}`, pack);
     const me = this;
     const nothing = { hold: (keys: unknown) => keys, read: () => idleInput(), uses() {}, press() {} };
     this.step = build({
+      gates: {}, gatePlaying: () => false,
       get session() { return me.session; }, get lobby() { return me.lobby; }, ready: this.ready, pace: new Pace(), idleInput,
       playing: true, finished: false, loading: false, studio: {}, ending: undefined, $: box, offerEnd() {}, observe() {},
       opening: nothing, controls: { ...nothing, yaw: 0 }, diary: { ...nothing }, interact: nothing, doze: new Doze(),

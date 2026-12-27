@@ -676,10 +676,10 @@ function picture(now: number): void {
   view.tuning = settingsBoard.isOpen;
   // A chapter of How to play is a lesson, played alone.
   view.hunted = !!session && !session.world.lesson;
+  emotes.dress();
   if (gates.frame(dt, now / 1000)) return;
   controls.fingers?.among(!!lobby);
   const time = now / 1000;
-  emotes.dress();
   away.update(lobby, playing && !finished && !loading ? session : undefined, time);
   if (!session || loading) {
     tutorial.update(undefined, time);
@@ -1191,14 +1191,14 @@ async function renew(room: Lobby, build?: string): Promise<void> {
   renewing = room;
   if (!room.hosting && build) {
     const back = await roomPage(room.code, build);
-    if (back && room === lobby && !room.hosting && !session) return location.replace(back);
+    if (back && room === lobby && !room.hosting && !session && !gatePlaying()) return location.replace(back);
   }
   const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
   // Right after a release the server may hand out the old page for a little longer.
   for (let n = 0; n < 12 && room === lobby; n++) {
     const script = await otherPage();
     while (script && room === lobby && room.hosting && (session || busy.soon())) await pause(500);
-    if (room !== lobby || (!room.hosting && (session || room.who.length))) break;
+    if (room !== lobby || (!room.hosting && (session || gatePlaying() || room.who.length))) break;
     if (script && room === lobby) return goTo(script);
     await pause(5000);
   }
@@ -1420,6 +1420,7 @@ const leavePad = () => { delete document.body.dataset.pad; };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
 controls.onMenu = (pad, now, dt) => {
+  if (gates.active?.visible && gates.active.gamepad && !settingsBoard.isOpen) return gates.active.gamepad(pad, now, dt);
   const hands = stage.plaza?.hands, wheel = emotes.pad(pad);
   if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;
   if (!wheel) padMenu(pad, now, hands?.on ? hands.down : undefined);
@@ -1431,7 +1432,7 @@ $('sound').innerHTML = $('hush').innerHTML = icon('sound');
 $('sound').onclick = $('hush').onclick = () => hush(!silent());
 follow(() => {
   totem.sound(settings.sounds, settings.music);
-  gates.active?.sound(settings.sounds, settings.music);
+  gates.active?.sound?.(settings.sounds, settings.music);
   for (const id of ['sound', 'hush']) $(id).setAttribute('aria-pressed', String(!silent()));
 });
 // Beside the way out it needs no board of its own.

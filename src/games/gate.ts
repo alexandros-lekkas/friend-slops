@@ -40,6 +40,7 @@ export interface Library {
 export interface Visit {
   readonly visible: boolean;
   readonly ownSound?: boolean;
+  gamepad?(pad: Gamepad | undefined, now: number, dt: number): void;
   emote?(row: number, emote: number): void;
   readonly match?: Pick<Match<PartyWorld, never, never>, 'members' | 'seatOf'>;
   readonly current?: unknown;
@@ -47,7 +48,7 @@ export interface Visit {
   end(): void;
   tick(): void;
   frame(dt: number, seconds: number): void;
-  sound(effects: number, music: number): void;
+  sound?(effects: number, music: number): void;
   dispose(): void;
 }
 

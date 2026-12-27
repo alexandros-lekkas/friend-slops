@@ -44,7 +44,7 @@ function* floor(): Generator<THREE.Mesh> {
   for (let i = 0; i < 12; i++) parts.push(slice(0, FLOOR - 0.9, i % 2 ? '#ffd98a' : '#ffb45e', 0.01, (i / 12) * PI * 2, PI / 12));
   for (let i = 0; i < 40; i++) parts.push(part(tube(0.13, 0.13, 0.03, 10), GOLD, [sin((i / 40) * PI * 2) * (FLOOR + 0.55), 0.01, cos((i / 40) * PI * 2) * (FLOOR + 0.55)]));
   yield made(parts, false);
-  yield made([slice(FLOOR + 1.35, RADIUS - 0.75, '#617b40', 0, 0, PI * 2, GROUND)], false);
+  yield made([slice(FLOOR + 1.35, RADIUS - 0.75, '#42a443', 0, 0, PI * 2, GROUND)], false);
   // Scallops round the edge, over a belly in stripes: from the side one sees that it floats.
   const edge: Geo[] = [];
   for (let i = 0; i < 48; i++) edge.push(part(new THREE.CylinderGeometry(1.36, 1.36, 0.7, 14), i % 2 ? '#3f8fe0' : RED, [sin((i / 48) * PI * 2) * rim, -0.4, cos((i / 48) * PI * 2) * rim]));

@@ -3,7 +3,7 @@
  * x goes right, z towards you as you arrive. The middle is 0, 0. No three.js, so tests can walk here too.
  */
 import { RUN, slide, stride, TICK, type Walker } from '../sim/stride';
-import { GATES, type Gate } from '../games/list';
+import { GATES, type Gate } from '../games/load';
 export { GATES, type Gate };
 export { WALK, RUN, type Walker } from '../sim/stride';
 

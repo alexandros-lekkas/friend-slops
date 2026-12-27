@@ -6,15 +6,16 @@ const screenRoot = hall.attachShadow({ mode: 'open' });
 export { screenRoot as screen };
 
 /** All page listeners for this visit end together, including shortcuts installed by individual tables. */
-let visit: AbortController;
+let visit = new AbortController();
 export function openHall(): AbortSignal {
-  visit = new AbortController();
   document.body.append(hall);
   return visit.signal;
 }
 
 export function closeHall(): void {
   visit.abort();
+  // Chrome keeps the caller of abort() alive through the signal's reason.
+  visit = new AbortController();
   screenRoot.replaceChildren();
   hall.remove();
 }

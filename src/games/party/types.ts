@@ -1,7 +1,7 @@
 /** What the party code needs to know about a game. */
 export interface Input { mx: number; mz: number; yaw: number; pitch: number; jump: boolean; sprint: boolean }
 export const idleInput = (yaw = 0): Input => ({ mx: 0, mz: 0, yaw, pitch: 0, jump: false, sprint: false });
-export interface Body { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number }
+export interface Body { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; jumpHeld?: boolean; buffer?: number }
 export interface Person extends Body { id: number; here: boolean; /** Seated somewhere, or -1. */ at?: number; /** On the floor until this moment. */ down?: number }
 export interface PartyWorld { clock: number; players: Person[] }
 

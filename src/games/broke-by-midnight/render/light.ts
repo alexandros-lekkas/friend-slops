@@ -37,6 +37,7 @@ function hall(): THREE.Scene {
 
 export const casino: Mood = {
   direction: [5, 16, 7], sun: [0xffe2bc, 1.6], sky: [0xfff0de, 0x6a4648, SOFT],
-  fog: [0x18251e, 0.013], air: 0, zenith: false, exposure: 1.56, glow: 0.62, reflections: [hall(), 0.42],
+  fog: [0x18251e, 0.006], air: 0, zenith: false, exposure: 1.95,
+  glow: 0.48, bloom: 1.25, contrast: 1.18, saturation: 1.13, skin: [1.1, 1.21, 0.84], reflections: [hall(), 0.5],
   baked: { air, floor, grid: GRID, most: MOST, levels: [2.9 * Math.PI, 1.7, 0.3, 1.4] },
 };

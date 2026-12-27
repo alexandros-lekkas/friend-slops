@@ -11,7 +11,7 @@ import { PRONE, WIND } from '../render/surface';
 import { walker } from '../sim/stride';
 import { icon } from '../ui';
 import { Round, type Library, type Visit } from './gate';
-import type { Open } from './list';
+import type { Open } from './load';
 import type { Session } from './party/session';
 import { idleInput, type Rules } from './party/types';
 import type { Runner } from './party/walking';
@@ -112,7 +112,6 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.resume();
   }
   protected stopped(): void { this.app.controls.unlock(); }
-  sound(): void { /* The page already owns this mixer. */ }
   emote(row: number, emote: number): void {
     const actor = this.actors[this.match?.seatOf(row) ?? row];
     if (actor) {
