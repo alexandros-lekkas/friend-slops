@@ -36,7 +36,7 @@ export function blossom() {
 
 /** One storm-felled oak above the skiff. Its hollow, split end faces up the beach. */
 export function deadfall(c: Clay) {
-  c.at([-3.56, 1.01, 11.45], [0, -0.29, 0.13], () => {
+  c.at([-3.56, 0.94, 11.45], [0, -0.36, -0.12], () => {
     const end = (a: number) => 1.03 + 0.035 * sin(a * 7) + 0.021 * cos(a * 13);
     const shell = (u: number, x: number, radius: number): P3 => {
       const a = u * Math.PI * 2;

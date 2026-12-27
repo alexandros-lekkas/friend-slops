@@ -94,8 +94,8 @@ export async function woods() {
       // Small, backlit fans follow the outside of the arch, with gaps for the sky.
       for (let i = 0; i < 28; i++) {
         const a = i * 2.4, u = roll(i + 45) * 3.9;
-        tuft(x + u + 0.36 * cos(a), y + 4.93 + 0.42 * u + 0.4 * sin(a), z + 0.78 * cos(i * 3.1),
-          0.34 + 0.43 * roll(i + 19), mixed('#8da858', '#ffe880', roll(i + 2)).multiplyScalar(2.12));
+        tuft(x + u + 0.36 * cos(a), y + 4.44 + 0.36 * u + 0.4 * sin(a), z + 0.78 * cos(i * 3.1),
+          0.41 + 0.49 * roll(i + 19), mixed('#8da858', '#ffe880', roll(i + 2)).multiplyScalar(2.12));
       }
       // This low limb reaches across the strand, below the crown.
       limb([[0, 2.45, 0], [1.01, 3.98, -0.64], [2.41, 4.65, -1.27], [3.18, 4.88, -1.6], [4.1, 5.57, -2.2]], 0.51, 0.065, 12);
@@ -109,7 +109,7 @@ export async function woods() {
     const tone = mixed('#cdda92', '#fffacf', roll(seed + 12)).multiplyScalar(gateOak ? 1.43 : birch ? 1.73 : 1.52);
     const count = far ? 4 : birch ? 6 : 8;
     for (let i = 0; i < count; i++) {
-      const a = angle + i * 2.4, reach = (gateOak ? 2.23 : birch ? 1.67 : 2.97) * (0.7 + 0.52 * roll(seed + i));
+      const a = angle + i * 2.4, reach = (gateOak ? 2.23 : birch ? 1.76 : 3.32) * (0.7 + 0.52 * roll(seed + i));
       // The clearing is pruned back over the arch, the shelter and both paths.
       const temple = z < -12 && Math.abs(x) < 15;
       const inward = temple && x * cos(a) < 0;
@@ -118,11 +118,12 @@ export async function woods() {
       const h = (first ? 3.31 : 3.05) + i * 0.43 + 0.63 * roll(seed + i * 17) + (inward ? 0.77 : 0) + (birch ? 1.1 + 0.76 * sin(seed) : 0);
       limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, h + 2.34, v]], width * 0.51, gateOak ? 0.069 : birch ? 0.024 : 0.081, far || birch ? 4 : 7);
       const n = far ? 6 : birch ? 8 : PLAIN ? 10 : 14;
-      const radius = first ? 0.91 : gateOak ? 1.14 : birch ? 0.88 : far ? 1.74 : inward ? 1.11 : 1.44;
+      const scale = 0.81 + 0.37 * roll(seed + 13 * i);
+      const radius = scale * (first ? 0.91 : gateOak ? 1.14 : birch ? 0.88 : far ? 1.74 : inward ? 1.11 : 1.44);
       for (let j = 0; j < n; j++) {
         const b = j * 2.4 + a, lift = 2 * roll(seed + j * 43 + i) - 1;
-        const spread = j ? radius * Math.sqrt(1 - lift * lift) * (0.64 + 0.77 * roll(j + seed)) : 0;
-        const side = spread * cos(b), rise = j ? radius * lift * 0.91 : 0;
+        const spread = j ? radius * Math.sqrt(1 - lift * lift) * (0.78 + 0.74 * roll(j + seed)) : 0;
+        const side = spread * cos(b), rise = j ? radius * lift * 0.81 : 0;
         const light = 0.74 + 0.064 * i + (rise - side * 0.51) * 0.31 / radius;
         const r = radius * (j ? 0.31 + 0.43 * roll(seed + j * 11 + i) : 1.03);
         tuft(x + (u + side) * size, y + (h + 2.38 + rise) * size,

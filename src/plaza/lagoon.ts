@@ -23,11 +23,11 @@ export function crossings() {
         c.blob([u, y, v], [size * 0.64, 0.21, size * 0.49], { color: '#606d39', fine: 5 });
       }
     }
-    c.lathe([x, top, z], [[r * 1.33, -h], [r * 1.12, -0.5], [r, -0.15], [r * 0.8, -0.07], [0, -0.07]], 12, { color: '#6b6d65', pattern: STONE, wobble: 0.06 });
-    c.lathe([x, top, z], [[r * 1.04, -0.23], [r, -0.05], [r * 0.82, 0], [0, 0]], 12, { color: '#808139', pattern: MOSSY, wobble: 0.08 });
+    c.lathe([x, top, z], [[r * 1.33, -h], [r * 1.19, -0.48], [r, -0.15], [r * 0.8, -0.07], [0, -0.07]], 12, { color: '#6b6d65', pattern: STONE, wobble: 0.06 });
+    c.lathe([x, top, z], [[r * 1.05, -0.29], [r, -0.05], [r * 0.71, 0], [0, 0]], 12, { color: '#808139', pattern: MOSSY, wobble: 0.13 });
     for (let j = 0; j < 5; j++) {
-      const a = j * 2.4;
-      c.blob([x + r * Math.cos(a), top - 0.23, z + r * Math.sin(a)], [0.35, 0.21, 0.29], { fine: 5, color: '#65702f' });
+      const a = j * 2.4 + x;
+      c.blob([x + r * Math.cos(a), top - 0.3 + 0.08 * Math.sin(a), z + r * Math.sin(a)], [0.39, 0.27, 0.33], { fine: 5, color: '#65702f' });
     }
   }
   for (const [a, b] of BRIDGES) {
@@ -134,7 +134,7 @@ export function falls() {
 
 /** Patchy light reflected off ripples. Use the same noise field as the leaves and shore. */
 export function lagoon() {
-  const g = new THREE.PlaneGeometry(112, 112, PLAIN ? 34 : 69, PLAIN ? 34 : 69).rotateX(-Math.PI / 2);
+  const g = new THREE.PlaneGeometry(112, 112, PLAIN ? 34 : 53, PLAIN ? 34 : 53).rotateX(-Math.PI / 2);
   const p = g.getAttribute('position'), depth = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) depth[i] = -inland(p.getX(i), p.getZ(i));
   g.setAttribute('deep', new THREE.BufferAttribute(depth, 1));

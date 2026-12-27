@@ -25,7 +25,7 @@ function lit(land: boolean) {
         float openSky = 1.-smoothstep(4.,12.,length(garden.xz));
         float pool = mix(smoothstep(1.13,1.36,dap),1.,.31*openSky);
         pool = max(pool, .66 * (1.-smoothstep(.49,1.87,length(garden.xz-vec2(.36,11.44)))));
-        float shade = mix(.56+1.27*pool,1.,smoothstep(5.,12.,garden.y));
+        float shade = mix(.61+1.19*pool,1.,smoothstep(2.1,6.1,garden.y));
         vec3 sun = mix(vec3(.89,.95,1.06),vec3(1.18,1.08,.94),pool);
         outgoingLight *= mix(sun * shade,vec3(1.),shine);
         #ifdef LAND
@@ -45,7 +45,7 @@ function lit(land: boolean) {
           if (vColor.a > 15.95 && vColor.a < 16.8) {
             vec3 bark = vRest * vec3(21.,2.9,21.);
             float split = noise3(bark) + .36*noise3(bark*2.7);
-            outgoingLight *= .48 + split*.86;
+            outgoingLight *= .66 + split*.54;
           }
         #endif
         float air = 1.-exp(-.00021 * pow(max(0.,length(vFogWay)-35.),2.));

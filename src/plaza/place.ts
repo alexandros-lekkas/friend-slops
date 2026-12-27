@@ -89,7 +89,12 @@ export async function build() {
   boat.position.set(HULL[0], 0, HULL[1]);
   boat.rotation.y = 1.21;
   root.add(boat, totem.root, top.root);
+  // In a crowd keep contact shading and the nearby walkers' shadows. Avoid
+  // drawing the entire static set again into the sun map behind them.
+  const scenery: THREE.Object3D[] = [];
+  root.traverse(o => { if (o.castShadow) scenery.push(o); });
   return { root, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number) {
+    for (const o of scenery) o.castShadow = party < 4;
     show(camera, party);
     top.move(time, jump);
     boat.position.y = Math.sin(time * 1.5) * 0.048;

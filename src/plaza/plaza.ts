@@ -31,10 +31,9 @@ import { build, type Built } from './place';
 
 export interface Friend { look: number; name: string; peer?: string }
 const { sin, cos, min, max, hypot, atan2 } = Math;
-const DEEP = new THREE.Color('#ff7a2c');
 const day: Mood = {
-  direction: [-46, 39, 34], sun: ['#ffdfad', 5.2], sky: ['#d3eaff', '#d2ab89', 1.65],
-  fog: ['#859db2', 0.0028], zenith: '#488fc2', lamps: [26, 1.5, 1], exposure: 1.34, air: 0, glow: 0.66,
+  direction: [-46, 39, 34], sun: ['#ffdfad', 5.2], sky: ['#fff2d6', '#e3b891', 2.13],
+  fog: ['#859db2', 0.0028], zenith: '#488fc2', exposure: 1.34, air: 0, glow: 0.66,
 };
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
@@ -253,7 +252,7 @@ export class Plaza {
       if (ready && i !== this.me) for (const mesh of b.actor.person.root.children) {
         if (!(mesh instanceof THREE.SkinnedMesh)) continue;
         shades(mesh.geometry);
-        mesh.castShadow = mesh.geometry.drawRange.count < 54000;
+        mesh.castShadow = this.bodies.length < 4 && mesh.geometry.drawRange.count < 54000;
         whole(mesh.geometry);
       }
     });
@@ -301,11 +300,6 @@ export class Plaza {
     const centre = place.out(me.x * 0.75, 0, me.z * 0.75);
     this.scene.aim(centre.x, centre.y, centre.z);
     const hungry = GATES[0], [px, pz] = padOf(hungry);
-    const [mx, mz] = along(hungry.turn, RADIUS - 1.6);
-    const lamp = this.scene.lights[0];
-    lamp.intensity = 14 * (1 + sin(time * 11) * 0.06 + sin(time * 23) * 0.04);
-    lamp.color.copy(DEEP);
-    place.out(mx, 2.3, mz, lamp.position);
     this.glare = built.fires.map((f) => { const p = place.out(f.x, f.y + 0.4, f.z); return { x: p.x, y: p.y, z: p.z, color: WARM, tight: 1.16, power: 0.051 }; });
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
     let party = 0, hop = 0;
@@ -321,7 +315,7 @@ export class Plaza {
     const [gx, gz] = along(hungry.turn, RADIUS + 2.6);
     const yaw = near ? atan2(sin(atan2(near.x - gx, near.z - gz) + hungry.turn), cos(atan2(near.x - gx, near.z - gz) + hungry.turn)) : 0;
     this.gaze += (max(-0.9, min(0.9, yaw * 1.6)) - this.gaze) * 0.04;
-    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.31, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
+    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.45, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
   }
   private gaze = 0;
 

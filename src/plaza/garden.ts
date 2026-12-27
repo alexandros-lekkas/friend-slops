@@ -28,7 +28,7 @@ export function* headlands() {
 }
 
 export function island() {
-  const steps = PLAIN ? 52 : 94;
+  const steps = PLAIN ? 52 : 79;
   const g = new THREE.PlaneGeometry(58, 58, steps, steps).rotateX(-Math.PI / 2);
   const p = g.getAttribute('position'), color = new Float32Array(p.count * 4), soil = new Float32Array(p.count * 4);
   const grass = new THREE.Color('#717e37'), deep = new THREE.Color('#39522c'), sand = new THREE.Color('#a5855b'), wet = new THREE.Color('#534438');
@@ -143,7 +143,7 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
       if (i > 1) add('shroom', x - side * 1.19, z + side * 0.23, 0.14 + 0.11 * rand(i), land(x - side * 1.19, z + side * 0.23), 1.53);
     }
   }
-  for (const [x, z] of [[-3.15, 8.52], [3.14, 10.1], [2.76, 12.54], [-4.72, 11.4], [-3.6, 12.62]]) {
+  for (const [x, z] of [[-3.15, 8.52], [3.14, 10.1], [2.76, 12.54], [-4.72, 11.4], [-4.18, 12.46]]) {
     add('rock', x, z, 0.98, land(x, z) - 0.25, 0.66);
   }
   for (const [x, z] of [[-2.76, 8.19], [-3.23, 10.1], [3.26, 10.4], [2.4, 9.7], [2.77, 12.22]]) {
@@ -198,7 +198,7 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
     }
   }
   const edges = verge.mesh();
-  edges.castShadow = !PLAIN;
+  edges.castShadow = false;
   root.add(edges);
   await breathe();
   for (const r of ROCKS.slice(0, 5)) {
@@ -271,8 +271,8 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
         if (!frustum.intersectsSphere(bounds[i])) continue;
         if ((kind === 'fern' || kind === 'blossom') && i % 3 && bounds[i].center.distanceToSquared(eye) > (PLAIN ? 78 : 240) / Math.max(1, party)) continue;
         if (kind === 'grass') {
-          const reach = (PLAIN ? 90 : 215) / Math.max(1, party * 0.8);
-          if (bounds[i].center.distanceToSquared(eye) > reach && i % 4) continue;
+          const reach = (PLAIN ? 90 : 215) / Math.max(1, party * party * 0.48);
+          if (bounds[i].center.distanceToSquared(eye) > reach && i % 6) continue;
         }
         mesh.setMatrixAt(n, matrices[i]);
         if (patches) mesh.instanceMatrix.array[n * 16 + 5] *= 1 - pressed[patches[i]] * 0.93;

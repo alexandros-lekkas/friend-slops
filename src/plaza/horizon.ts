@@ -69,14 +69,14 @@ export async function horizon() {
   // The farther bank disappears into cool mist down to the waterline.
   for (let x = 0; x < 4096; x += 8) {
     const a = x * TAU / 4096;
-    const h = 504 + 16 * Math.sin(a * 6) + 10 * Math.cos(a * 14);
+    const h = 504 + 16 * Math.sin(a * 6) + 10 * Math.cos(a * 14) + 6 * Math.sin(a * 27) + 4 * Math.cos(a * 53);
     const bank = c.createLinearGradient(0, h, 0, 600);
     bank.addColorStop(0, '#648486');
     bank.addColorStop(1, '#547c85');
     c.fillStyle = bank;
     c.fillRect(x, h, 9, 170);
     for (let j = 0; j < 3; j++) {
-      const r = 5 + 13 * luck(x + j);
+      const r = 4 + 8 * luck(x + j) + 7 * Math.sin(a * 19) ** 4;
       c.fillStyle = ['#6c8c84', '#577976', '#628282'][j];
       arc(x + j * 2, h + j * 6 - r * 0.48, r);
     }
