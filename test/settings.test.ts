@@ -227,12 +227,21 @@ describe('comfort', () => {
   it('validates and remembers text, motion and sound signs, and resets them', async () => {
     store.set('settings', '{"motion":"fast","text":99,"captions":"no"}');
     const s = await load();
-    expect(s.settings).toMatchObject({ motion: 'system', text: 1.3, captions: true });
+    expect(s.settings).toMatchObject({ motion: 'system', text: 1.3, captions: false });
     s.choose('text', 0); expect(s.settings.text).toBe(1);
-    s.choose('text', 1.3); s.choose('motion', 'reduced'); s.choose('captions', false);
+    s.choose('text', 1.3); s.choose('motion', 'reduced'); s.choose('captions', true);
     vi.runAllTimers();
-    expect((await load()).settings).toMatchObject({ text: 1.3, motion: 'reduced', captions: false });
+    expect((await load()).settings).toMatchObject({ text: 1.3, motion: 'reduced', captions: true });
     s.reset('rest');
-    expect(s.settings).toMatchObject({ text: 1, motion: 'system', captions: true });
+    expect(s.settings).toMatchObject({ text: 1, motion: 'system', captions: false });
+  });
+  it('writes less motion down only when it differs from what the system asks', async () => {
+    const media = { matches: true, addEventListener: () => {} };
+    vi.stubGlobal('matchMedia', () => media);
+    const s = await load();
+    s.lessMotion(false); expect(s.settings.motion).toBe('full');
+    s.lessMotion(true); expect(s.settings.motion).toBe('system');
+    media.matches = false;
+    s.lessMotion(true); expect(s.settings.motion).toBe('reduced');
   });
 });

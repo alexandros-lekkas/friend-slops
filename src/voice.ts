@@ -1104,7 +1104,7 @@ export class Voice {
       }
       sign.setAttribute('role', 'img');
       sign.ariaLabel = `${f.name} speaking`;
-      sign.querySelector('span')!.textContent = f.name;
+      sign.querySelector('span')!.textContent = settings.captions ? f.name : '';
       hide(sign, false);
       sign.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
       sign.style.setProperty('--level', f.mouth.level.toFixed(2));

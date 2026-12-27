@@ -13,7 +13,9 @@ export function closePadKeys(cancel = false): void {
   input.dispatchEvent(new Event('change', { bubbles: true }));
   input.focus({ preventScroll: true });
   input.blur(); // Existing name fields publish on blur.
-  input.focus({ preventScroll: true });
+  // A finished code wants its Join next, not the letters again.
+  const next = cancel ? undefined : input.closest('#join')?.querySelector<HTMLElement>('.main:not(:disabled)');
+  (next ?? input).focus({ preventScroll: true });
 }
 export function openPadKeys(input: HTMLInputElement): void {
   if (board || input.readOnly || input.disabled) return;

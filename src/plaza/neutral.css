@@ -92,9 +92,13 @@ body[data-plaza] {
   #menu #games #joiner { font-size: calc((20px) * var(--text-scale, 1)); color: var(--ui-ink); }
   #menu #games .post .btn { margin: 0; }
   #menu #games { flex-flow: row; gap: clamp(30px, 5vw, 66px); }
-  #open, #settings .sets, #guide .board, #tidings .banner, #join, #manual .desk, #manual > .six {
+  #open, #settings .sets, #guide .board, #tidings .banner, #join, #manual .desk, #manual > .six, #pad-keys#pad-keys {
     border: 0 solid transparent; border-radius: 28px; background: #fcf3df; border-image: var(--sheet); box-shadow: none; filter: none; padding: 24px;
   }
+  #pad-keys#pad-keys { box-shadow: 0 0 0 100vmax #0e201bbb; background-clip: padding-box; }
+  #pad-keys :is(button, output) { box-shadow: none; }
+  #pad-keys .main { background: var(--yellow); color: var(--ui-ink); }
+  #pad-keys button:focus { outline: 4px solid var(--focus); }
   #games #open { flex: 0 1 480px; min-height: 0; max-height: calc(100% - 16px); padding: 16px 14px 12px; }
   #rooms { padding: 9px 10px 16px; gap: 14px; mask: linear-gradient(black calc(100% - 14px), transparent); scrollbar-color: #a98f63 transparent; }
   #rooms .game { --h: 62px; padding: 4px 22px 4px 14px; min-height: var(--h); font: 700 calc(22px * var(--text-scale, 1))/1.2 var(--ui-hand); filter: none; color: var(--ink); }
@@ -165,7 +169,7 @@ body[data-plaza] {
     #menu #home:has(#rejoin:not([hidden]), #note:not(:empty)) h1 { display: block; width: 40vh; }
     #menu #home:has(#note:not(:empty)) { gap: 12px; }
     #menu #home:has(#note:not(:empty)) h1 { width: min(40vh, 30vw); }
-    #menu #note:not(:empty) { font-size: 15px; padding: 10px 12px; margin: 0; }
+    #menu #note:not(:empty) { font-size: calc(15px * var(--text-scale, 1)); padding: 10px 12px; margin: 0; }
     #menu #home #post { gap: 12px 10px; }
     #menu #games .post { width: min(262px, 38vw); }
     #games #open { padding: 10px 10px 6px; }
@@ -366,17 +370,17 @@ body[data-plaza] {
       #manual .bindings { grid-template-columns: repeat(2, 1fr); font-size: calc((clamp(14px, 4vw, 18px)) * var(--text-scale, 1)); }
     }
     #menu :is(#host, #make):focus::before, :is(#menu [data-back], #manual > .btn.main)::before {
-      content: var(--pad-0, 'Bottom'); display: grid; place-items: center; padding: 0; font: 700 18px var(--ui-hand);
+      content: var(--pad-0, 'A'); display: grid; place-items: center; padding: 0; font: 700 18px var(--ui-hand);
       border-radius: 50%; min-width: 30px; height: 30px; color: white; background: var(--ui-moss); box-shadow: none;
     }
     #rooms .game:focus { outline: 5px solid var(--focus); outline-offset: 3px; }
     #settings > .round::after {
-      content: var(--pad-0, 'Bottom'); position: absolute; left: 12px; top: 12px; display: grid; place-items: center;
+      content: var(--pad-0, 'A'); position: absolute; left: 12px; top: 12px; display: grid; place-items: center;
       border-radius: 50%; width: 32px; height: 32px; font: 700 19px var(--ui-hand); background: var(--ui-moss);
       color: white; box-shadow: 0 0 0 3px var(--chalk), 0 3px 6px #2c260f55;
     }
-    #settings > .round::after { content: var(--pad-1, 'Right'); background: var(--ui-blood); left: -12px; top: auto; bottom: -10px; width: 28px; height: 28px; font-size: calc((18px) * var(--text-scale, 1)); }
-    :is(#menu [data-back], #manual > .btn.main)::before { content: var(--pad-1, 'Right'); background: var(--ui-blood); }
+    #settings > .round::after { content: var(--pad-1, 'B'); background: var(--ui-blood); left: -12px; top: auto; bottom: -10px; width: 28px; height: 28px; font-size: calc((18px) * var(--text-scale, 1)); }
+    :is(#menu [data-back], #manual > .btn.main)::before { content: var(--pad-1, 'B'); background: var(--ui-blood); }
   }
   @media (prefers-reduced-motion: no-preference) {
     #menu .panel:not([hidden]) > :not(.post, ul, .btn), #menu .panel:not([hidden]) .post > :not(.btn), #settings .sets:not([hidden]), #tidings .banner {

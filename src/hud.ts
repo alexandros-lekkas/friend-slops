@@ -961,7 +961,7 @@ export class Hud {
     if (need('look') || need('move')) {
       this.hinted = undefined;
       this.hintRest = time + 4;
-      if (!this.touch) html = `${this.first.move ? `${walkKeys()}<b>Walk</b>` : ''}${this.first.look ? `${lookSign}<b>Look</b>` : ''}`;
+      if (!this.touch) html = `${this.first.move ? `${walkKeys()}<b>Walk</b>` : ''}${this.first.look ? `${lookSign()}<b>Look</b>` : ''}`;
     } else if (p.status === 'up' && p.hiding < 0 && time - this.playFrom > 4 && !this.telling) {
       // The battery is slow going alone and light for two.
       if (heavy && this.hinted === 'heavy' && (p.load ?? 1) >= 1) this.done('heavy');

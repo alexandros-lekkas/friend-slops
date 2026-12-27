@@ -25,25 +25,30 @@ export function pickPad(pads: readonly (Gamepad | null)[]): Gamepad | undefined 
   return live.sort((a, b) => busy(b) - busy(a) || b.timestamp - a.timestamp)[0];
 }
 
+const XBOX = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu'];
 export function signs(id = ''): readonly string[] {
   if (/054c|dualsense|dualshock|playstation/i.test(id)) return ['×', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options'];
   if (/057e|nintendo|joy-con|pro controller/i.test(id)) return ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+'];
-  if (/xbox|xinput|045e/i.test(id)) return ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu'];
-  // Positions remain true even when the browser cannot identify the lettering.
-  return ['Bottom', 'Right', 'Left', 'Top', 'L1', 'R1', 'L2', 'R2', 'View', 'Menu'];
+  // Most pads without a name of their own copy the Xbox lettering.
+  return XBOX;
 }
 let current: Gamepad | undefined;
 let shown = '';
 export function padSign(button: number): string { return signs(current?.id)[button] ?? String(button); }
-export function showPad(pad: Gamepad): void {
+/** Somebody plays with a pad now, not with keys, a mouse or fingers. */
+export const onPad = (): boolean => typeof document !== 'undefined' && document.body?.dataset?.pad !== undefined;
+/** Says whether the signs have to be drawn again. */
+export function showPad(pad: Gamepad): boolean {
   current = pad;
-  if (!document.body) return;
+  if (!document.body) return false;
+  const fresh = !onPad() || shown !== pad.id;
   document.body.dataset.pad = '';
   if (shown !== pad.id) {
     shown = pad.id;
     signs(pad.id).forEach((word, i) => document.body.style.setProperty(`--pad-${i}`, JSON.stringify(word)));
   }
   document.querySelectorAll<HTMLElement>('[data-pad-sign]').forEach(e => { const sign = padSign(Number(e.dataset.padSign)); if (e.textContent !== sign) e.textContent = sign; });
+  return fresh;
 }
 /** Optional feedback must never stop input on browsers with no actuator or one that rejects. */
 export function padPulse(): void {

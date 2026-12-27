@@ -121,10 +121,12 @@ class Casino extends Round<World, Act, Event> {
 
   gamepad(pad: Gamepad | undefined, now: number, dt: number): void {
     this.controls.gamepad(pad, now, dt);
+    if (pad) this.rest();
     if (this.current?.world.phase === 'final') this.stake.gamepad(pad, now);
   }
   get visible(): boolean { return !hall.hidden; }
   get paused(): boolean { return !$('pause').hidden || this.app.tuning(); }
+  get walks(): boolean { return !this.paused && !this.busy; }
   private get seated(): boolean { return (this.current?.world.players[this.current.me]?.at ?? -1) >= 0; }
   private get intermission(): boolean { return this.current?.world.phase === 'night' || this.current?.world.phase === 'final' || this.current?.world.phase === 'over'; }
   private get busy(): boolean { return this.seated || this.intermission; }
@@ -198,6 +200,18 @@ class Casino extends Round<World, Act, Event> {
   /** Escape, Android Back and the lobby button all leave the frontmost screen. */
   back(): void { this.key('Escape'); }
 
+  /** The board on top, where the pad goes from button to button. */
+  private get layer(): string { return this.paused ? '#pause' : this.intermission ? '#receipt' : '#door'; }
+  private buttons(): HTMLButtonElement[] { return [...screen.querySelectorAll<HTMLButtonElement>(this.layer + ' button:enabled')].filter(b => b.offsetWidth); }
+  /** With a pad it shows at once which button is pressed next. */
+  private rest(): void {
+    if (document.body.dataset.pad === undefined || this.current && !this.paused && (!this.intermission || this.current.world.phase === 'final')) return;
+    const at = screen.activeElement as HTMLElement | null;
+    if (at?.offsetWidth && at.closest(this.layer)) return;
+    const buttons = this.buttons();
+    (buttons.find(b => b.classList.contains('main')) ?? buttons[0])?.focus({ preventScroll: true });
+  }
+
   private key(code: string): void {
     if (this.app.tuning()) return;
     if (code === 'Escape' || code === 'Back') {
@@ -215,8 +229,7 @@ class Casino extends Round<World, Act, Event> {
         if (code === 'PadA') this.hud.panels.press();
         else this.hud.panels.tab(code === 'Up');
       } else if (!this.current || this.current.world.phase === 'lobby' || this.paused || this.intermission) {
-        const layer = this.paused ? '#pause' : this.intermission ? '#receipt' : '#door';
-        const buttons = [...screen.querySelectorAll<HTMLButtonElement>(layer + ' button:enabled')].filter(b => b.offsetWidth);
+        const buttons = this.buttons();
         if (!buttons.length) return;
         const at = buttons.findIndex(b => b === screen.activeElement);
         if (code === 'PadA') (buttons[at] ?? buttons.find(b => b.classList.contains('main')) ?? buttons[0])?.click();

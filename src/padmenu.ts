@@ -21,6 +21,16 @@ function things(): HTMLElement[] {
 }
 const middle = (b: Element) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 
+let looks = 0;
+/** A board that opens under a gamepad shows at once where you are. Asked for now and then, as it measures the page. */
+function rest(now: number): void {
+  looks = now + 150;
+  const at = document.activeElement as HTMLElement | null;
+  if (document.body.dataset.pad === undefined || at && at !== document.body && at.offsetWidth) return;
+  const all = things();
+  (all.find((b) => b.matches('.main')) ?? all[0])?.focus({ focusVisible: true, preventScroll: true } as FocusOptions);
+}
+
 /** With every picture while nobody plays. */
 export function padMenu(pad: Gamepad | undefined, now: number, walking?: Set<string>): void {
   const down = new Set([0, 1].filter((n) => pad?.buttons[n]?.pressed));
@@ -38,7 +48,7 @@ export function padMenu(pad: Gamepad | undefined, now: number, walking?: Set<str
   }
   const step = repeat.read(pad, now, !walks);
   const go = step >= 0;
-  if (!go && !fresh.length) return;
+  if (!go && !fresh.length) return void (pad && !walks && now >= looks && rest(now));
   document.body.dataset.pad = '';
   const all = things();
   // The pages before a match have one thing to press, and it needs no looking for.

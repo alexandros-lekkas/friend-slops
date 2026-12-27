@@ -41,7 +41,7 @@ it('updates positional signs when the connected controller changes and treats ru
   vi.stubGlobal('document', { body: { dataset: {}, style: { setProperty } }, querySelectorAll: () => [node] });
   showPad(pad({ id: 'Xbox' })); expect(node.textContent).toBe('A');
   showPad(pad({ id: 'DualSense' })); expect(node.textContent).toBe('×');
-  showPad(pad()); expect(node.textContent).toBe('Bottom');
+  showPad(pad()); expect(node.textContent).toBe('A');
   expect(signs('057e')[1]).toBe('A');
   expect(() => padPulse()).not.toThrow();
   const playEffect = vi.fn().mockRejectedValue(new Error('Unsupported'));

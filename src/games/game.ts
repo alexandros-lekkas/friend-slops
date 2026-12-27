@@ -117,6 +117,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private thumbs = document.getElementById('thumbs');
   private page = '';
   private paused = false;
+  get walks(): boolean { return !this.paused; }
   private locked = false;
   private walked = 0;
   private grounded = true;

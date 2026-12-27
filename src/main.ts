@@ -61,7 +61,8 @@ import { Naming } from './naming';
 import { HouseBoard } from './house';
 import { islandFor, keptRules, seatsFor } from './rules';
 import { padCovered, padMenu } from './padmenu';
-import { follow, hush, settings, silent } from './settings';
+import { onPad } from './gamepad';
+import { follow, hush, settings, signsChanged, silent } from './settings';
 import { SettingsBoard } from './settings-board';
 import type { Bargain } from './render/weight';
 import { otherLook } from './twins';
@@ -1628,7 +1629,7 @@ $('again').onclick = () => {
   else if (lobby.duel && lobby.mayDuel) void duel();
   else toRoom(lobby);
 };
-const leavePad = (e: Event) => { if (e.isTrusted) delete document.body.dataset.pad; };
+const leavePad = (e: Event) => { if (!e.isTrusted || !onPad()) return; delete document.body.dataset.pad; signsChanged(); };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
 controls.onPause = () => {
@@ -1636,9 +1637,14 @@ controls.onPause = () => {
   if (!padCovered()) gates.active.back();
   return true;
 };
+/** The press that closes the settings is not one for the game underneath. */
+let boardPress = false;
 controls.onMenu = (pad, now, dt = 1 / 60) => {
-  if (gates.active?.visible && emotes.pad(pad)) return;
-  if (gates.active?.visible && gates.active.gamepad && !settingsBoard.isOpen) return gates.active.gamepad(pad, now, dt);
+  boardPress = settingsBoard.isOpen || boardPress && !!pad?.buttons.some((b) => b.pressed);
+  const visit = gates.active?.visible ? gates.active : undefined;
+  // In a round the left button is for doing things, so there one waves with down on the cross, as in Hungry Totem.
+  if (visit && emotes.pad(pad, visit.current && !visit.current.finished ? visit.walks ? 13 : -1 : 2)) return;
+  if (visit?.gamepad && !settingsBoard.isOpen) return boardPress ? undefined : visit.gamepad(pad, now, dt);
   const hands = stage.plaza?.hands, wheel = !gates.active?.visible && (emotes.open || !padCovered()) && emotes.pad(pad);
   if (hands?.on && hands.pad(wheel || padCovered() ? undefined : pad, now, dt)) hands.turned = now / 1000;
   if (!wheel) padMenu(pad, now, hands?.on ? hands.down : undefined);

@@ -40,3 +40,4 @@ body:has(#emotes.free:not([hidden])) #hud #thumbs { visibility: hidden; }
 #gate-wave { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 16%; z-index: 6; width: 46px; height: 46px;
   padding: 7px; border: 2px solid currentColor; border-radius: 50%; background: #26364ae6; color: white; cursor: pointer; }
 #gate-wave svg { display: block; width: 100%; }
+body:has(#settings:not([hidden])) #gate-wave { display: none; }

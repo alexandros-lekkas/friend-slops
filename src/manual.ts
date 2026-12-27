@@ -5,7 +5,7 @@ import { padSign } from './gamepad';
  */
 import './manual.css';
 import { pic } from './hud-icons';
-import { DEEDS, capOf, keyOf, type Deed } from './settings';
+import { DEEDS, keyCapOf, keyOf, type Deed } from './settings';
 import { icon } from './ui';
 
 interface Does { picture: string; word: string }
@@ -39,7 +39,7 @@ const ROWS: [code: string, wide: number][][] = [
   [['', 3.25], ['Space', 5.5], ['', 2.75]],
 ];
 
-const cap = (d: Deed, { picture, word }: Does, wide = 1): string => `<div class="cap${d === 'KeyE' ? ' turns' : ''}" style="--w:${wide}"><kbd>${capOf(d, icon)}</kbd><span>${picture}</span><b>${word}</b></div>`;
+const cap = (d: Deed, { picture, word }: Does, wide = 1): string => `<div class="cap${d === 'KeyE' ? ' turns' : ''}" style="--w:${wide}"><kbd>${keyCapOf(d, icon)}</kbd><span>${picture}</span><b>${word}</b></div>`;
 
 /** Where each key is now, also when somebody moved it. */
 export function keyboard(killer: boolean): string {

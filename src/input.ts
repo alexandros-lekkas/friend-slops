@@ -1,7 +1,7 @@
 /** Keyboard and mouse, fingers, or a gamepad. */
 import { idleInput, type Input } from './sim/game';
 import { clamp } from './sim/island';
-import { choose, meant, settings, usable } from './settings';
+import { choose, meant, settings, signsChanged, usable } from './settings';
 import { Steering } from './steering';
 import { Touch } from './touch';
 import { pickPad, showPad } from './gamepad';
@@ -268,7 +268,7 @@ export class Controls extends Steering {
   /** Gamepads have to be asked, once for every picture so that looking round is smooth. Their buttons press the same keys as everything else. */
   private readPad(now: number, before: number): void {
     const pad = pickPad(navigator.getGamepads());
-    if (pad && (pad.buttons.some(b => b.pressed) || pad.axes.some(x => Math.abs(x) > 0.3))) showPad(pad);
+    if (pad && (pad.buttons.some(b => b.pressed) || pad.axes.some(x => Math.abs(x) > 0.3)) && showPad(pad)) signsChanged();
     // Two buttons can hold Click. Only release it when both come up.
     const pressed = new Set(PAD.map(([n]) => n).filter(n => pad?.buttons[n]?.pressed));
     for (const [n, key] of PAD) {

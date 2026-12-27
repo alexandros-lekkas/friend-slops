@@ -289,8 +289,8 @@ export class Emoting {
   private padDown = false;
   private padHolds = false;
   /** The left face button waves in the room; the cross stays free for the boards. */
-  pad(pad: Gamepad | undefined): boolean {
-    const down = !!pad?.buttons[2]?.pressed;
+  pad(pad: Gamepad | undefined, button = 2): boolean {
+    const down = !!pad?.buttons[button]?.pressed;
     if (down && !this.padDown && (this.gate || this.stage.covers && this.stage.showing === 'lobby') && !this.open && !document.querySelector('#settings:not([hidden]), #manual:not([hidden]), #tidings:not([hidden])')) {
       this.padHolds = true;
       this.press();

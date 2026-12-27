@@ -1,3 +1,4 @@
+import { onPad, padSign } from './gamepad';
 /**
  * What people choose for themselves. One place, remembered by the browser. The board they choose on is settings-board.ts.
  * Whatever is stored is checked value by value, so an old or broken one falls back to how the game comes.
@@ -18,7 +19,7 @@ export interface Settings {
   motion: 'system' | 'reduced' | 'full';
   /** Menu and overlay lettering. */
   text: number;
-  /** Short signs for important sounds, including when muted. */
+  /** Short signs for important sounds and the names of who speaks, also when muted. */
   captions: boolean;
   /** Faces pop up at big moments. */
   faces: boolean;
@@ -40,7 +41,7 @@ export interface Settings {
   keys: Record<string, string>;
 }
 
-const FRESH: Settings = { look: 1, finger: 1, flip: false, fov: 72, first: false, sway: undefined, motion: 'system', text: 1, captions: true, faces: true, sounds: 1, music: 1, back: [1, 1], voices: 1, push: false, mic: '', clips: true, light: 0, keys: {} };
+const FRESH: Settings = { look: 1, finger: 1, flip: false, fov: 72, first: false, sway: undefined, motion: 'system', text: 1, captions: false, faces: true, sounds: 1, music: 1, back: [1, 1], voices: 1, push: false, mic: '', clips: true, light: 0, keys: {} };
 
 const within = (low: number, high: number) => (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : undefined);
 const yes = (v: unknown) => (typeof v === 'boolean' ? v : undefined);
@@ -118,8 +119,16 @@ function learn(e: KeyboardEvent): void {
   for (const f of told) f();
 }
 if (typeof addEventListener === 'function') addEventListener('keydown', learn, { capture: true });
+/** The same deeds on a pad, by the numbers of input.ts. */
+const PADS: Partial<Record<Deed, number | string>> = { Space: 0, KeyG: 1, KeyE: 2, KeyF: 3, KeyQ: 4, Grab: 6, Click: 7, Tab: 8, ShiftLeft: 'L3', KeyV: 'R3', KeyL: '↑', KeyB: '↓', KeyR: '→' };
+/** What does this now: a button while a pad is used, or else the key. Nothing where a pad has no button for it. */
+export function capOf(d: Deed, pic: Parameters<typeof keyCapOf>[1]): string {
+  if (!onPad()) return keyCapOf(d, pic);
+  const button = PADS[d];
+  return typeof button === 'number' ? padSign(button) : button ?? '';
+}
 /** What is printed on the key that does this, as markup, as far as the browser tells. `pic` draws the two buttons of the mouse. */
-export function capOf(d: Deed, pic: (name: 'mouse-left' | 'mouse-right') => string): string {
+export function keyCapOf(d: Deed, pic: (name: 'mouse-left' | 'mouse-right') => string): string {
   const code = keyOf(d);
   if (code === 'Click' || code === 'Grab') return pic(code === 'Click' ? 'mouse-left' : 'mouse-right');
   const letter = printed?.get(code)?.trim();
@@ -129,7 +138,7 @@ export function capOf(d: Deed, pic: (name: 'mouse-left' | 'mouse-right') => stri
 }
 /** Every key that does this, the one on the keyboard first, for signs that show them side by side. */
 export const capsOf = (d: Deed, pic: Parameters<typeof capOf>[1]): string[] =>
-  [d, ...(SECOND[d] ? [SECOND[d]] : [])].filter(keyOf).sort((a, b) => +/^(Click|Grab|Mouse)/.test(keyOf(a)) - +/^(Click|Grab|Mouse)/.test(keyOf(b))).map((k) => capOf(k, pic));
+  onPad() ? [capOf(d, pic)] : [d, ...(SECOND[d] ? [SECOND[d]] : [])].filter(keyOf).sort((a, b) => +/^(Click|Grab|Mouse)/.test(keyOf(a)) - +/^(Click|Grab|Mouse)/.test(keyOf(b))).map((k) => capOf(k, pic));
 
 // --- Remembering ------------------------------------------------------------------------------------------------------
 
@@ -160,6 +169,8 @@ export const settings: Readonly<Settings> = recall();
 learnKeys();
 
 const told = new Set<() => void>();
+/** A pad was taken up or put away, so every sign with a key on it is drawn again. */
+export const signsChanged = (): void => { for (const f of told) f(); };
 /** Runs `then` now and after every change. */
 export function follow(then: () => void): void {
   told.add(then);
@@ -194,10 +205,12 @@ export function reset(what?: 'keys' | 'rest'): void {
 const steady = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
 /** Read at use time, so changing the system preference works without reloading. */
 export const reducedMotion = () => settings.motion === 'reduced' || settings.motion === 'system' && !!steady?.matches;
+/** What the system asks for already is not written down, so it goes on being followed. */
+export const lessMotion = (on: boolean): void => choose('motion', on === !!steady?.matches ? 'system' : on ? 'reduced' : 'full');
 /** Reduced motion always takes precedence over an older shake preference. */
 export const swaying = () => !reducedMotion() && (settings.sway ?? true);
 steady?.addEventListener?.('change', () => { for (const f of told) f(); });
-if (typeof document !== 'undefined') follow(() => {
+if (typeof document !== 'undefined' && document.documentElement?.dataset) follow(() => {
   document.documentElement.dataset.motion = reducedMotion() ? 'reduced' : 'full';
   document.documentElement.style.setProperty('--text-scale', String(settings.text));
 });

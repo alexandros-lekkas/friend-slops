@@ -28,4 +28,8 @@ button { border: none; cursor: pointer; }
   #stick::after { inset: 42px; }
 }
 
-:host-context(body[data-pad]) :is(button, input, summary):focus { outline: 4px solid #fff3a6; outline-offset: 4px; }
+/* While a pad is used it shows where you are, and no letters of keys. */
+:host([data-pad]) :is(button, input, summary):focus { outline: 4px solid #fff3a6; outline-offset: 4px; }
+:host([data-pad]) #ask kbd { display: none; }
+:host([data-pad]) #panel [data-key]::before { content: none; }
+:host([data-pad]) #panel .moves [data-key] { padding-left: 6px; }

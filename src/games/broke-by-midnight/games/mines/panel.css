@@ -7,4 +7,4 @@
   #hud:has(#panel[data-kind=mines]:not([hidden])) #ranks { visibility: hidden; }
 }
 #panel[data-kind=mines] .prospect { color: #83e9ff; font: 900 clamp(15px, 4.5vw, 20px) var(--head); margin-left: 10px; }
-#panel[data-kind=mines] .big[data-pad]:enabled::before { content: var(--pad-3, 'Top') ' '; font-family: sans-serif; }
+#panel[data-kind=mines] .big[data-pad]:enabled::before { content: var(--pad-3, 'Y') ' '; font-family: sans-serif; }
