@@ -18,7 +18,11 @@ const entrance: Open = app => {
   let ax = 0, az = 0, drag: { id: number; x: number; y: number; full: number } | undefined;
   let charging = false, charge = 0, angle = 0, taught = false;
   const eye = new Vector3(), look = new Vector3(), want = new Vector3();
-  let staged = true, wide = 0;
+  let staged = true, wide = 0, party = 0;
+  /** Let go while the ball still rolled, or before the host had seen it stop: it goes as soon as it can. */
+  let shot: (Shot & { left: number; again: number }) | undefined;
+  /** When each last putted, for the swing. */
+  const swung: number[] = [];
   const pad = document.createElement('button');
   pad.className = 'golf-putt'; pad.type = 'button'; pad.ariaLabel = 'Drag back and release to putt. E or right trigger to charge. Arrow keys or right stick to aim.';
   // A hand pulls the ball back like a slingshot, over and over, until you have done it yourself.
@@ -26,9 +30,8 @@ const entrance: Open = app => {
   pad.hidden = true;
   const shoot = () => {
     const s = session, b = s?.world.state.balls[s.me];
-    if (!s || !b || s.finished || rolling(b) || Math.hypot(ax, az) < 0.04) return;
-    s.act({ x: ax, z: az, hole: s.world.state.hole, strokes: b.strokes });
-    taught = true;
+    if (!s || !b || s.finished || b.sunk || Math.hypot(ax, az) < 0.04) return;
+    shot = { x: ax, z: az, hole: s.world.state.hole, strokes: b.strokes, left: 2.5, again: 0 };
   };
   const visit = game<Course, Shot, News>({
     freeCursor: true, floor: (w, seat) => (w.players[seat]?.y ?? 0) <= 0.001,
@@ -50,10 +53,13 @@ const entrance: Open = app => {
       // Your ball leads. Your body comes along as long as both fit.
       const lead = b.sunk ? 0 : 0.72, apart = b.sunk ? 0 : Math.hypot(at.x - body.x, at.z - body.z);
       want.set(at.x * lead + body.x * (1 - lead), 0, at.z * lead + body.z * (1 - lead));
+      // Your own ball in the cup: stay for the party.
+      party = Math.max(0, party - dt);
+      if (party) { const cup = holes[w.state.hole]; want.set(cup.x, 0, cup.z + 1.6); }
       want.x = Math.max(-WIDTH + 1.6, Math.min(WIDTH - 1.6, want.x)) * (tall ? 1 : 0.85); want.z = Math.min(4.3, Math.max(-LENGTH + 2.4, want.z));
-      const far = Math.min(1, Math.max(0, apart - 2.5) / 7), k = staged ? 1 : 1 - Math.exp(-(rolling(b) ? 5 : 3.2) * dt);
+      const far = party ? 0 : Math.min(1, Math.max(0, apart - 2.5) / 7), k = staged ? 1 : 1 - Math.exp(-(rolling(b) ? 5 : 3.2) * dt);
       wide += (far - wide) * k; look.lerp(want, k); staged = false;
-      const back = (tall ? 8.6 : 7.1) + wide * 5, up = (tall ? 6.8 : 4.9) + wide * 4.2;
+      const back = (tall ? 7.9 : 7.1) + wide * 5, up = (tall ? 6.2 : 4.9) + wide * 4.2;
       camera.fov = tall ? 56 : camera.aspect > 1.95 ? 43 : 47;
       camera.position.set(look.x * 0.94, up, look.z + back);
       camera.lookAt(look.x, 0.5, look.z - (tall ? 1.6 : 2.1)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -63,7 +69,7 @@ const entrance: Open = app => {
     event(e, me, sound, juice) {
       if (e.k === 'next') { sound.effect('bell'); return; }
       const here = { at: { x: e.x, y: e.y, z: e.z } };
-      if (e.k === 'putt') { sound.effect('wood-knock', { ...here, gain: 0.5 + e.v / 20, rate: 1.25 }); return; }
+      if (e.k === 'putt') { swung[e.id] = session?.world.clock ?? 0; sound.effect('wood-knock', { ...here, gain: 0.5 + e.v / 20, rate: 1.25 }); return; }
       if (e.k === 'clack') {
         sound.effect('glass-clink', { ...here, rate: 0.62, gain: 0.9 }); sound.effect('wood-knock', { ...here, rate: 1.6, gain: Math.min(1.5, 0.6 + e.v / 8) });
         juice.burst('sparks', e.x, e.y, e.z, Math.min(2, 0.5 + e.v / 6));
@@ -81,6 +87,7 @@ const entrance: Open = app => {
         sound.effect('chime', here); sound.effect('water-plop', here); sound.effect(e.points > 4 ? 'crowd-cheer' : 'crowd-clap', here);
         juice.burst('confetti', e.x, e.y + 0.3, e.z, e.points > 4 ? 3 : 2); juice.burst('sparks', e.x, e.y + 0.2, e.z, 2);
         place?.sunk(e.id, e.points);
+        if (e.id === me) party = 1.9;
       }
     },
     prompt(w, me) {
@@ -90,6 +97,8 @@ const entrance: Open = app => {
     arms(w, id, _seconds, person) {
       const b = w.state.balls[id];
       if (b?.sunk && w.players[id].y > 0.02) for (const side of [0, 1]) person.arms(side, -2.7, side ? 0.4 : -0.4, -0.3);
+      const t = (w.clock - (swung[id] ?? -9)) / 0.55;
+      if (t >= 0 && t < 1) for (const side of [0, 1]) person.arms(side, -0.3 - Math.sin(t * Math.PI) * 1.5, side ? -0.35 : 0.35, -0.15);
     },
     scene(scene, signal) {
       document.body.append(pad);
@@ -98,7 +107,7 @@ const entrance: Open = app => {
       const { element } = app.drawing;
       const begin = (e: PointerEvent, full: number) => {
         e.stopPropagation(); e.preventDefault(); (e.currentTarget as Element).setPointerCapture(e.pointerId);
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, full }; ax = az = 0; charging = false; charge = 0;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, full }; ax = az = 0; charging = false; charge = 0; shot = undefined;
       };
       // Overview games keep their cursor when somebody clicks the scenery.
       element.addEventListener('mousedown', e => e.stopPropagation(), { signal });
@@ -132,17 +141,24 @@ const entrance: Open = app => {
           if (right) angle += dt * 1.5;
           if (stick) angle = Math.atan2(gp.axes[2], -gp.axes[3]);
           const held = ready && (app.controls.held('KeyE') || !!gp?.buttons[7]?.pressed);
-          if (held) { charge = Math.min(1, charge + dt * 0.58); charging = true; }
+          if (held) { shot = undefined; charge = Math.min(1, charge + dt * 0.58); charging = true; }
           const power = charging ? charge : left || right || stick ? 0.3 : 0;
           ax = Math.sin(angle) * power; az = -Math.cos(angle) * power;
           if (!held && charging) { if (ready) shoot(); charge = 0; charging = false; }
+        }
+        if (shot && b && (shot.hole !== w.state.hole || b.sunk || !playing || (shot.left -= dt) < 0)) shot = undefined;
+        if (shot && b.strokes > shot.strokes) { shot = undefined; taught = true; }
+        if (shot && ready && (shot.again -= dt) <= 0) {
+          shot.again = 0.35;
+          session!.act({ x: shot.x, z: shot.z, hole: shot.hole, strokes: shot.strokes });
         }
         // A friend may knock your ball away while you aim. You keep your pull and let go when it rests.
         pad.dataset.state = b?.sunk ? 'in' : !ready ? 'roll' : drag || charging ? 'pull' : taught || reducedMotion() ? 'rest' : 'show';
         pad.style.setProperty('--power', String(Math.hypot(ax, az)));
         pad.style.setProperty('--mine', paint[me]);
         pad.style.setProperty('--turn', `${angle}rad`);
-        place!.draw(w, dt, me, ready ? ax : 0, ready ? az : 0, screen !== 'play' && screen !== 'pause', people, eye);
+        const aim = shot ?? { x: ax, z: az };
+        place!.draw(w, dt, me, b?.sunk ? 0 : aim.x, b?.sunk ? 0 : aim.z, screen !== 'play' && screen !== 'pause', people, eye);
       };
     },
   })(app);

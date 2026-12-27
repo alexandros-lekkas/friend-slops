@@ -1,8 +1,11 @@
 import { clamp, cos, hypot, sin } from '../../sim/exact';
 import { TICK, walker } from '../../sim/stride';
+import type { Input } from '../party/types';
 import { chance, walking, type Field, type Runner } from '../party/walking';
 
 export const WIDTH = 5, LENGTH = 7.5, RADIUS = 0.25, CUP = 0.46, DRAG = 3.8, POWER = 12, LIMIT = 42;
+/** Once every friend is in, the bots have this long to finish. */
+const HURRY = 7;
 /** Round, and only solid while it has a radius: what hangs high enough lets a ball pass below. */
 export interface Bumper { x: number; z: number; r: number }
 interface Hole { x: number; z: number; bumpers(time: number): Bumper[] }
@@ -65,7 +68,7 @@ function putt(w: Course, seat: number, a: Shot, events: News[]) {
   b.vx = a.x * scale;
   b.vz = a.z * scale;
   b.strokes++;
-  b.wait = 1.1 + seat * 0.2;
+  b.wait = 1.6 + 0.5 * sin(seat * 2.3 + b.strokes * 1.9 + w.state.luck * 3);
   events.push({ k: 'putt', id: seat, x: b.x, y: 0, z: b.z, v: power * scale });
 }
 
@@ -175,14 +178,12 @@ export const golf = walking<State, Shot, News>({
   valid: a => !!a && Number.isInteger(a.hole) && Number.isInteger(a.strokes) &&
     Number.isFinite(a.x) && Number.isFinite(a.z) && Math.abs(a.x) <= 1 && Math.abs(a.z) <= 1,
   act: putt,
-  bot(p, { state }) {
-    const own = state.balls[p.id];
-    // Done, they get in the way of whichever ball rolls past, not always the same friend's.
-    const near = (b: Ball) => hypot(b.x - p.x, b.z - p.z);
-    const target = own.sunk ? state.balls.filter(rolling).reduce((a, b) => a === own || near(b) < near(a) ? b : a, own) : own;
-    const dx = target.x + target.vx * 0.35 - p.x, dz = target.z + target.vz * 0.35 + (target === own ? 1 : 0) - p.z;
-    const d = Math.max(1, hypot(dx, dz));
-    return { mx: dx / d, mz: dz / d };
+  bot(p, { state, clock }) {
+    const own = state.balls[p.id], cup = holes[state.hole], turn = Math.floor(clock / 2.6 + p.id * 0.37) * 2.4 + p.id * 1.7 + state.luck;
+    // Beside their ball while they play. Once in, they stroll about where the others have to come through.
+    const x = own.sunk ? cup.x + sin(turn) * 3.2 : own.x + own.vx * 0.35 - 0.65, z = own.sunk ? cup.z + 3.4 + cos(turn) * 2.6 : own.z + own.vz * 0.35 + 0.5;
+    const dx = x - p.x, dz = z - p.z, d = hypot(dx, dz);
+    return d < 0.3 ? {} : { mx: dx / Math.max(1, d), mz: dz / Math.max(1, d) };
   },
   fence(p, w) {
     for (const pin of holes[w.state.hole].bumpers(w.clock)) {
@@ -201,7 +202,7 @@ export const golf = walking<State, Shot, News>({
         s.next = 0;
         s.start = clock;
         s.hole++;
-        s.balls = s.balls.map((b, i) => tee((i + s.hole) % s.balls.length, b.points));
+        s.balls = s.balls.map((b, i) => tee((i + s.hole + Math.floor(s.luck * 100)) % s.balls.length, b.points));
         for (const p of players) spawn(p, w);
         events.push({ k: 'next' });
       }
@@ -219,7 +220,24 @@ export const golf = walking<State, Shot, News>({
         putt(w, p.id, { x: (dx + dz * miss) * k, z: (dz - dx * miss) * k, hole: s.hole, strokes: b.strokes }, events);
       }
     }
+    const friends = players.filter((p) => p.here && !p.bot);
+    if (friends.length && friends.every((p) => s.balls[p.id].sunk)) s.start = Math.min(s.start, clock - LIMIT + HURRY);
     if (clock - s.start >= LIMIT || players.every(p => !p.here || s.balls[p.id].sunk)) s.next = clock + 1.7;
   },
   over: ({ clock, state }) => state.hole === holes.length - 1 && !!state.next && clock >= state.next,
 });
+
+/** Whoever does not steer strolls after their own ball, so golfers and balls stay together. Host and guest both do it. */
+function follow(p: Runner, input: Input, { state }: Course): Input {
+  const b = state.balls[p.id];
+  if (!b || b.sunk || state.next || input.mx || input.mz || input.jump) return input;
+  const dx = b.x - 0.65 - p.x, dz = b.z + 0.5 - p.z, d = hypot(dx, dz);
+  return d < (hypot(p.vx, p.vz) > 1 ? 0.25 : 1) ? input : { ...input, mx: dx / d, mz: dz / d, sprint: d > 4 };
+}
+const { create, predict } = golf;
+golf.create = (world) => {
+  const sim = create(world), { drive } = sim;
+  sim.drive = (id, input) => drive(id, follow(sim.world.players[id], input, sim.world));
+  return sim;
+};
+golf.predict = (body, me, input, clock, w) => predict(body, me, follow({ ...me, ...body }, input, w), clock, w);

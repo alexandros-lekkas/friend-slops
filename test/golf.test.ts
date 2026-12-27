@@ -64,11 +64,24 @@ it('counts a ball that a friend knocks in, once', () => {
 });
 it('a ball at speed throws a friend into the air, a slow one does not', () => {
   for (const [v, up] of [[8, true], [3, false]] as const) {
-    const { sim } = meet([4, 4], [-4, -6], v), p = Object.assign(sim.world.players[1], { x: 4, z: 3 });
+    const { sim } = meet([4, 4], [4.4, 1.6], v), p = Object.assign(sim.world.players[1], { x: 4, z: 3 });
     let y = 0;
     for (let i = 0; i < 30; i++) { sim.drive(1, idleInput()); sim.step(); y = Math.max(y, p.y); }
     expect(y > 0.2).toBe(up);
   }
+});
+it('walks after its own ball by itself, and stops as soon as somebody steers or is in', () => {
+  const sim = play(), b = sim.world.state.balls[0], p = sim.world.players[0];
+  Object.assign(b, { x: 3, z: -4 });
+  const go = (seconds: number, mz = 0) => { for (let i = 0; i < seconds * 60; i++) { sim.drive(0, { ...idleInput(), mz }); sim.step(); } };
+  go(4);
+  expect(Math.hypot(p.x - b.x, p.z - b.z)).toBeLessThan(1.6);
+  go(1.5, 1);
+  expect(p.z).toBeGreaterThan(0);
+  b.sunk = true;
+  const { z } = p;
+  go(1);
+  expect(Math.abs(p.z - z)).toBeLessThan(0.5);
 });
 it('leaves a way through every hole, and never pushes a ball off the lawn', () => {
   holes.forEach((hole, n) => {

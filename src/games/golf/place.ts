@@ -1,5 +1,5 @@
 import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
-import { ball, box, shape, solid, surface, tube } from '../../render/kit';
+import { ball, box, rope, shape, solid, surface, tube } from '../../render/kit';
 import { fadeTo, hides } from '../../render/makeway';
 import { goldenHour, type LitScene, type Mood } from '../../render/light';
 import { CANVAS, GLOW, GROUND, PLANKS, PLASTER, SMOOTH, TRUNK, WATER, WOOD_X, WOOD_Z } from '../../render/patterns';
@@ -161,19 +161,25 @@ const parasol = (x: number, z: number, color: string) => [
 ];
 /** Bulbs on a rope that sags from one post to the next. */
 function bulbs(from: Vector3, to: Vector3, sag = 0.7) {
-  const parts = [], n = Math.round(from.distanceTo(to) / 0.75);
-  for (let i = 0; i <= n; i++) { const t = i / n, p = from.clone().lerp(to, t); p.y -= Math.sin(t * Math.PI) * sag; parts.push(shape(ball(0.1, 6), ['#ffdf95', '#ff9d7d', '#9fe0e0'][i % 3], GLOW, { at: [p.x, p.y, p.z] })); }
+  const parts = [rope(from.toArray(), to.toArray(), sag, 0.018)], n = Math.round(from.distanceTo(to) / 0.75);
+  for (let i = 0; i <= n; i++) { const t = i / n, p = from.clone().lerp(to, t); p.y -= 4 * t * (1 - t) * sag; parts.push(shape(ball(0.1, 6), ['#ffdf95', '#ff9d7d', '#9fe0e0'][i % 3], GLOW, { at: [p.x, p.y, p.z] })); }
   return parts;
 }
 export const shore = (x: number, z: number) => z > -11.5 ? -0.12 : Math.max(-4, -0.12 - (-11.5 - z) * 0.14 + Math.sin(x * 0.35) * 0.05);
 
+/** A small picture with writing, painted again once the letters are there. */
+function painted(width: number, height: number, paint: (pen: CanvasRenderingContext2D) => void) {
+  const c = document.createElement('canvas'); c.width = width; c.height = height;
+  const map = new CanvasTexture(c), pen = c.getContext('2d')!; map.colorSpace = SRGBColorSpace;
+  const draw = () => { pen.clearRect(0, 0, width, height); pen.textAlign = 'center'; pen.textBaseline = 'middle'; paint(pen); map.needsUpdate = true; };
+  draw();
+  void document.fonts.load('900 100px Nunito', '+123456').then(draw, () => {});
+  return map;
+}
 function flagOf(i: number) {
-  const g = new Group(), cloth = new Group(), c = document.createElement('canvas');
+  const g = new Group(), cloth = new Group();
   g.add(solid([shape(tube(0.035, 0.035, 2.5, 8), '#ffffff', SMOOTH, { at: [0, 1.25, 0] }), shape(ball(0.08, 8), sun, SMOOTH, { at: [0, 2.52, 0] })]));
-  c.width = 192; c.height = 128;
-  const pen = c.getContext('2d')!;
-  pen.fillStyle = kerbs[i]; pen.fillRect(0, 0, 192, 128); pen.fillStyle = '#ffffff'; pen.font = '900 104px Nunito, sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(String(i + 1), 88, 70);
-  const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace;
+  const map = painted(192, 128, (pen) => { pen.fillStyle = kerbs[i]; pen.fillRect(0, 0, 192, 128); pen.fillStyle = '#ffffff'; pen.font = '900 104px Nunito, sans-serif'; pen.fillText(String(i + 1), 96, 70); });
   const face = new Mesh(new PlaneGeometry(1.05, 0.7).translate(0.55, 0, 0), new MeshBasicMaterial({ map, side: DoubleSide }));
   cloth.add(face); cloth.position.y = 2.1; g.add(cloth);
   g.position.set(holes[i].x, 0, holes[i].z);
@@ -195,14 +201,10 @@ function putter(color: string) {
   g.add(solid([shape(tube(0.028, 0.022, 0.95, 8), '#e9e4da', SMOOTH, { at: [0, -0.42, 0] }), shape(tube(0.045, 0.04, 0.3, 8), color, SMOOTH, { at: [0, 0.02, 0] }), shape(box(0.13, 0.12, 0.36), color, SMOOTH, { at: [0, -0.9, 0.1] })]));
   return g;
 }
-function points(n: number) {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const pen = c.getContext('2d')!;
-  pen.font = '900 170px Nunito, sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.lineWidth = 30; pen.lineJoin = 'round'; pen.strokeStyle = '#1d4650'; pen.fillStyle = '#ffffff';
+const points = (n: number) => painted(256, 256, (pen) => {
+  pen.font = '900 170px Nunito, sans-serif'; pen.lineWidth = 30; pen.lineJoin = 'round'; pen.strokeStyle = '#1d4650'; pen.fillStyle = '#ffffff';
   pen.strokeText('+' + n, 128, 136); pen.fillText('+' + n, 128, 136);
-  const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace;
-  return map;
-}
+});
 
 export interface Park {
   /** `stage`: everybody stands in a row for a picture. */
@@ -269,7 +271,7 @@ export function park(scene: LitScene): Park {
       balls[id].drop = 0.45;
       Object.assign(signs[id], { age: 0 });
       signs[id].s.material.map = prizes[n - 1];
-      signs[id].s.position.set(holes[Math.max(0, hole)].x, 1.4, holes[Math.max(0, hole)].z);
+      signs[id].s.position.set(holes[Math.max(0, hole)].x + [0, 0.8, -0.8][id % 3], 1.4, holes[Math.max(0, hole)].z);
     },
     draw(w, dt, me, ax, az, stage, people, eye) {
       const { state, clock } = w;
@@ -339,8 +341,9 @@ export function park(scene: LitScene): Park {
       const now = games[hole];
       if (!stage && now) {
         if (mine) LOOK.set(own.x, 0.3, own.z);
+        else if (signs[me].age < 1.9) LOOK.set(holes[hole].x, 0.5, holes[hole].z);
         else if (w.players[me]) LOOK.set(w.players[me].x, 0.9, w.players[me].z);
-        if (hides(now.root, eye, LOOK)) fadeTo(now.root, 0, dt * 3);
+        if (hides(now.root, eye, LOOK)) fadeTo(now.root, 0, dt * 6);
       }
     },
   };
