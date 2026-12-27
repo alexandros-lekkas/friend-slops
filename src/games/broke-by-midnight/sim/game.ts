@@ -10,7 +10,7 @@ import { bump, makeRoom, regulars, whereabouts } from './regulars';
 import { rivals } from './rivals';
 import { pickUp, spill, sweep } from './floor';
 import { collect, drag, prowl } from './shark';
-import { DAY, DAYS, DOWN, DRAG, GOLDEN, LEAST, MOST, NIGHT, NO_LIMIT, PILE, PRACTICE, freshNight, freshStock, freshTable, freshWorld,
+import { DAY, DAYS, DOWN, DRAG, GOLDEN, LEAST, MOST, NIGHT, NO_LIMIT, pileFor, PRACTICE, freshNight, freshStock, freshTable, freshWorld,
   debt, loan, most, newcomer, riding, safe, worth, type Act, type Bet, type Event, type Player, type Table, type World } from './world';
 
 /** On foot, for the host and for a guest's own browser alike: nobody walks through anybody. */
@@ -29,6 +29,8 @@ export function walk(w: World, p: Body, me: Player, input: Input): void {
     if (p.y < 1) for (const r of w.regulars ?? []) if (w.clock >= r.down && r.at < 0) from(whereabouts(r, w.clock), me.id);
     if (p.y < 1 && w.shark) from(w.shark, me.id);
   }
+  // A new prediction starts at the last acknowledged press, including any jump buffered in the air.
+  if (p !== me && p.jumpHeld === undefined) { p.jumpHeld = me.jumpHeld; p.buffer = me.buffer; }
   move(p, input, down, me.coffee ? 1.45 : 1);
 }
 /** How close two people get. */
@@ -53,12 +55,9 @@ export class Game {
   join(name: string, look: number): number {
     const { players } = this.world;
     if (players.filter((p) => p.here).length >= MOST) return -1;
-    let id = players.findIndex((p) => !p.here);
-    if (players.length < MOST || id < 0) id = players.length;
-    else if (this.world.tables.some((t) => t.bets.some((b) => b.p === id && b.pay === undefined))) {
-      const free = players.findIndex((p) => !p.here && !this.world.tables.some((t) => t.bets.some((b) => b.p === p.id && b.pay === undefined)));
-      id = free < 0 ? players.length : free;
-    }
+    const id = players.length < MOST ? players.length : players.findIndex((p) => !p.here && !this.world.tables.some((t) =>
+      t.bets.some((b) => b.p === p.id && b.pay === undefined) || t.poker?.hands.some((h) => h.p === p.id)));
+    if (id < 0) return -1;
     if (players[id]) {
       // A replacement is not the previous occupant. Loose chips may still be picked up.
       for (const c of this.world.chips) if (c.of === id) c.of = -1;
@@ -343,7 +342,7 @@ export class Game {
   /** The shark lends everybody the same and wants a tenth more back. What was left over stays, and so does an old debt. */
   private morning(day: number): void {
     const w = this.world;
-    Object.assign(w, { phase: 'day', day, until: w.clock + DAY, golden: 0, stock: freshStock(), plates: 0, pile: PILE, chips: [], dragging: false, tonight: freshNight() });
+    Object.assign(w, { phase: 'day', day, until: w.clock + DAY, golden: 0, stock: freshStock(), plates: 0, pile: pileFor(w.players.filter((p) => p.here).length), chips: [], dragging: false, tonight: freshNight() });
     delete w.shark;
     w.tables = PLACES.map(freshTable);
     for (const p of [...w.players, ...(w.regulars ?? [])]) {

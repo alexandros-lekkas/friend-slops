@@ -20,9 +20,9 @@
 .ware:active:enabled { transform: translateY(3px); }
 @media (max-width: 640px), (max-height: 520px) {
   #panel[data-kind=shop] .goods { grid-template-columns: 1fr 1fr; gap: 7px; }
-  #panel .goods .ware { grid-template: auto 1fr auto / 34px 1fr; justify-items: start; padding: 8px; gap: 1px 5px; text-align: left; }
+  #panel .goods .ware { grid-template: auto minmax(2.4em, 1fr) auto / 34px 1fr; justify-items: start; padding: 8px; gap: 1px 5px; text-align: left; font-size: 14px; }
   #panel .goods .ware i { grid-row: 1 / 4; width: 32px; height: 32px; }
-  #panel .ware b, .ware em { font-size: 15px; }
+  #panel .ware b, .ware em { font-size: 16px; }
   #panel .goods .ware span { font-size: 14px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {

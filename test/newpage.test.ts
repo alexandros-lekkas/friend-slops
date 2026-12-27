@@ -135,3 +135,18 @@ describe('the new page', () => {
     expect(await otherPage('index-Aa1.js')).toBeUndefined();
   });
 });
+
+it('identifies releases by the entry script even when the shared module stays put', async () => {
+  try {
+    vi.stubEnv('PROD', true);
+    for (const entry of ['index-first.js', 'index-second.js']) {
+      vi.resetModules();
+      vi.stubGlobal('document', { scripts: [{ src: '/assets/other.js' }, { src: '/assets/' + entry }] });
+      expect((await import('../src/net/newpage')).BUILD).toBe(entry);
+    }
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+});

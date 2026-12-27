@@ -81,6 +81,11 @@ export class Hud {
       const debt = $('due');
       if (debt.className !== state) debt.className = state;
       $('bar').classList.toggle('hunted', hunted);
+      const pose = s.poses[s.me];
+      if (hunted && w.shark && p.at < 0 && pose) {
+        const to = Math.atan2(w.shark.x - pose.x, w.shark.z - pose.z);
+        debt.style.setProperty('--bearing', `${pose.yaw - to}rad`);
+      }
       label('owed', p.paid ? 'Paid' : `${money(want)} due`);
     }
     const left = Math.max(0, w.until - w.clock);

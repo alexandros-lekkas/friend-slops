@@ -44,3 +44,23 @@ it('keeps a guest on the floor through delayed snapshots and midnight', () => {
     vi.restoreAllMocks();
   }
 });
+
+it('only spends elapsed host time on queued guest movement', () => {
+  let now = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  try {
+    const host = new HostSession(RULES, 0, () => {});
+    host.game.join('A', 0);
+    host.game.join('B', 1);
+    host.add('b', 1);
+    const drive = vi.spyOn(host.game, 'drive');
+    for (let i = 0; i < 120; i++) {
+      now += 1000 / 60;
+      host.receive('b', Array.from({ length: 12 }, (_, j) => [12 * i + j + 1, 1, 0, 0, 0, 0]));
+      host.tick(idleInput());
+    }
+    const steps = drive.mock.calls.filter(([id]) => id === 1).length;
+    expect(steps).toBeLessThanOrEqual(120);
+    expect(steps).toBeGreaterThanOrEqual(119);
+  } finally { clock.mockRestore(); }
+});
