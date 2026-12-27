@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Kit } from '../party/kit';
 import { isOpen } from '../sim/evening';
-import { BARRIERS, CUPS, gated, HALF_X, HALF_Z, LIARS, PIT, PUSHER, SALON, SHARK, TRACK, type Box } from '../sim/room';
+import { BARRIERS, CUPS, gated, HALF_X, HALF_Z, LIARS, PIT, SALON, SHARK, TRACK, type Box } from '../sim/room';
 import type { World } from '../sim/world';
 import { BRASS, DEEP, HIDE, WALNUT } from './fittings';
 import { moving, pipe } from './deco';
@@ -103,8 +103,6 @@ export function rooms(k: Kit): void {
     k.box('wood', DEEP, 2.24, 1.44, 0.13, { x: i * 2.25, y: 2.63 }, 0);
     k.box('glow', 0x6bb2b4, 2.08, 1.24, 0.04, { x: i * 2.25, y: 2.63, z: 0.08, bright: 0.6 }, 0);
   }
-  // Volumes for the games still being installed.
-  k.from(PUSHER.x, 0, PUSHER.z).box('wood', DEEP, 3.2, 2.5, 1.8, { y: 1.25 }, 0.05);
-  k.from(CUPS.x, 0, CUPS.z).box('wood', WALNUT, 2.2, 0.86, 1.3, { y: 0.43 }, 0.02);
+  // The second salon table.
   k.from(LIARS.x, SALON.y, LIARS.z).tube('wood', DEEP, 1.48, 1.48, 0.87, { y: 0.44 }, 36).tube('felt', 0x164838, 1.34, 1.34, 0.02, { y: 0.89 }, 32);
 }

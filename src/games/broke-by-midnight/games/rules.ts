@@ -13,3 +13,5 @@ export { rules as sink } from './sink/rules';
 export { rules as shop } from './shop/rules';
 export { rules as shark } from './shark/rules';
 export { rules as bar } from './bar/rules';
+export { rules as pusher } from './pusher/rules';
+export { rules as cups } from './cups/rules';

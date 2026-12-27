@@ -56,7 +56,7 @@ export const PLINKO = { x: 14.45, z: 6.7 };
 export const CRAPS = { x: 4.85, z: 1.3 };
 export const MONEY_WHEEL_AT = { x: -14.05, z: 7.35 };
 export const HILO = { x: 8.85, z: 10.35 };
-export const PUSHER = { x: 4.7, z: 7.6 };
+export const PUSHER = { x: 9.5, z: 7.25 };
 export const SHARK = { x: 10, z: -12.8 };
 export const SINK = { x: 15.95, z: -7.35 };
 export const CUPS = { x: 15.35, z: -13.65 };
@@ -92,6 +92,8 @@ const sites: Site[] = [
   { kind: 'shop', name: 'Shop', ...SHOP, look: [SHOP.x, 1.35, SHOP.z - 0.9], seats: row(SHOP.x - 1.5, 1, 4, (x) => ({ x, z: SHOP.z + 1.45, yaw: Math.PI })) },
   { kind: 'shark', name: 'The Shark', ...SHARK, look: [SHARK.x, 1.5, SHARK.z - 0.8], seats: row(SHARK.x - 1.5, 1.5, 3, (x) => facing(x, SHARK.z + 2, SHARK.x, SHARK.z - 0.8)) },
   { kind: 'bar', name: 'Bar', ...BAR, look: [BAR.x + 1.8, 1.6, BAR.z], seats: row(BAR.z - 2.45, 0.98, 6, (z) => ({ x: BAR.x - 1, z, yaw: Math.PI / 2 })) },
+  { kind: 'pusher', name: 'Coin Pusher', ...PUSHER, look: [PUSHER.x, 1.5, PUSHER.z], seats: [facing(PUSHER.x, PUSHER.z + 1.6, PUSHER.x, PUSHER.z)] },
+  { kind: 'cups', name: 'Cups', ...CUPS, look: [CUPS.x, 1.1, CUPS.z], seats: [facing(CUPS.x, CUPS.z + 1.25, CUPS.x, CUPS.z)] },
 ];
 export const PLACES: Place[] = sites.map(site => ({ ...site, area: areaOf(site.kind) }));
 
@@ -113,8 +115,8 @@ export const BOXES: Box[] = [
   wall(SHOP.x, SHOP.z - 0.57, 5, 2.15, 3.15),
   wall(SHARK.x, SHARK.z - 0.8, 4.95, 2.8),
   wall(BAR.x + 0.78, BAR.z, 2.4, 7.3, 3),
-  wall(PUSHER.x, PUSHER.z, 3.2, 1.8, 2.35),
-  wall(CUPS.x, CUPS.z, 2.2, 1.3, 0.9),
+  wall(PUSHER.x, PUSHER.z, 3.2, 1.8, 2.6),
+  wall(CUPS.x, CUPS.z, 2.2, 1.3, 0.92),
   ...roundBoxes(LIARS),
   // Cloakroom, cage, kitchen, alley and the two sides of the raised salon.
   ...[-6.7, 6.7].map(x => wall(x, 14, 5.6, 2, 2.25)),

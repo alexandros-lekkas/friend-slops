@@ -37,7 +37,7 @@ it('quotes the amount actually added to cash, including a lit table and rounding
     g.act(0, { k: 'bet', amt: 100, pick: 0 });
     const b = w.tables[s].bets[0];
     b.cards = [0, 1, 2];
-    const next = quoteMines(w, s, b.amt, b.cards.length + 1);
+    const next = quoteMines(w, s, b.amt, b.cards.length + 1, b.p);
     b.cards.push(3);
     expect(takeMines(w, s, b)).toBe(next);
     const before = w.players[0].cash, quote = takeMines(w, s, b);
