@@ -25,7 +25,7 @@ import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
 import { Hands } from './hands';
-import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, destination, towards, near, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
+import { GATES, RADIUS, along, arrival, ownSpot, clearBehind, ground, seatAt, destination, towards, near, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { Wipe } from './wipe';
 import { build, type Built } from './place';
@@ -194,7 +194,7 @@ export class Plaza {
   }
 
   setFriends(list: readonly Friend[], me: number): void {
-    const old = [...this.bodies];
+    const old = [...this.bodies], alone = old.length === 1;
     if (!this.title && old.length && old[this.me]?.peer === 'me') {
       const fresh = list.find((f, i) => i !== me && f.peer && f.name && !old.some((b) => b.peer === f.peer));
       if (fresh) {
@@ -208,6 +208,7 @@ export class Plaza {
       const peer = id(f, i), seed = cleanLook(f.look), key = wearing('plaza', seed);
       const n = old.findIndex((b) => b.peer === peer);
       const had = n < 0 ? undefined : old.splice(n, 1)[0];
+      if (had && i === me && alone) ownSpot(had, this.me, me);
       if (had?.actor.key === key) return had;
       const make = () => new Actor(this.place, key, [0, 0], 0, false, seed + 0.3).enter(this.scene);
       // You stand as in the picture of the title, not somewhere else in your breath each time.

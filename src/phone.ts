@@ -29,7 +29,10 @@ export function mindBack(back: Back): void {
   };
   let was = '';
   // Browsers skip an entry nobody touched the page for.
-  addEventListener('pointerup', () => { guard(); was = location.href; }, { capture: true });
+  const mind = () => { guard(); was = location.href; };
+  addEventListener('pointerup', mind, { capture: true });
+  // Alt with an arrow is itself the way back.
+  addEventListener('keydown', (e) => { if (!e.altKey && e.key !== 'Alt') mind(); }, { capture: true });
   addEventListener('popstate', (e) => {
     if (!e.state?.under) return;
     if (back()) {

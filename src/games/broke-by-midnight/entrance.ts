@@ -12,6 +12,7 @@ import { Controls } from './party/input';
 import { idleInput } from '../party/types';
 import type { Actor, Cast } from './render/stage';
 import { View } from './render/view';
+import './settings.css';
 import { leaveTables } from './games/leave';
 import { closeHall, hall, openHall, screen } from './screen';
 import { queued } from './games/sink/rules';

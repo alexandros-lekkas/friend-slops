@@ -117,7 +117,8 @@ em { font-style: normal; } .felt em, .runner em { position: absolute; right: -4p
   #cash { font-size: 32px; } #due { font-size: 14px; margin-top: 1px; } #due .icon { font-size: 15px; } #ranks { top: 62px; --step: 36px; } #ranks li { font-size: 14px; gap: 7px; } .face { width: 30px; height: 30px; } .face .icon { top: -12px; font-size: 17px; } #clock { font-size: 24px; }
   #top, #time { top: max(8px, env(safe-area-inset-top)); } #golden { top: 60px; font-size: 14px; padding: 3px 14px; }
   #corner { top: 8px; } #corner button { width: 44px; height: 44px; }
-  #cues span { bottom: 28%; } #cue-look { right: 190px; }
+  /* Beside everybody's money. */
+  #cues span { bottom: 28%; } #cue-walk { left: calc(max(18px, env(safe-area-inset-left)) + 132px); } #cue-look { right: 190px; }
   #t-shove { bottom: 104px; } #t-throw { bottom: 22px; } #t-use { bottom: 18px; }
   #panel, #panel[data-kind] { left: auto; right: max(8px, env(safe-area-inset-right)); top: auto; bottom: 8px; transform: none; width: var(--side); max-height: calc(100dvh - 16px); gap: 7px; padding: 6px 10px 10px; border-radius: 16px; }
   #panel header { align-self: start; } #panel .stakes { gap: 4px; flex-wrap: nowrap; } #panel .chip { min-height: 40px; padding: 4px 7px; font-size: 13px; white-space: nowrap; }
