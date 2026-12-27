@@ -43,7 +43,7 @@ const visit: Visit = open({
       return 'Link copied';
     } catch { return 'Use code ' + (lobby?.code ?? ''); }
   },
-  mic: () => void talk().then((v) => v.turn(!v.on)),
+  mic: () => void talk().then((v) => { v.turn(!v.on); document.body.toggleAttribute('data-mic', v.on); }),
   speaking: () => !!voice?.on,
 } as Parameters<typeof open>[0]);
 

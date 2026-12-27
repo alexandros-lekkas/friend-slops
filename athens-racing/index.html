@@ -12,7 +12,10 @@
     <meta property="og:image" content="https://friend-slops.aflekkas.com/art/share-racing.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <style>html, body { margin: 0; height: 100%; background: #070b11; overflow: hidden; }</style>
+    <style>html, body { margin: 0; height: 100%; background: #070b11; overflow: hidden; }
+      /* The microphone shows only while it is on. The game's own menu turns it. */
+      body #mic#mic { top: calc(max(8px, env(safe-area-inset-top)) + 60px); left: max(14px, env(safe-area-inset-left)); right: auto; }
+      body:not([data-mic]) #mic, body:not([data-mic]) #askclips { display: none; }</style>
   </head>
   <body>
     <script type="module" src="/src/racing.ts"></script>
