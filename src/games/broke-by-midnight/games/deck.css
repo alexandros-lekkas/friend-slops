@@ -30,8 +30,8 @@
   .status { left: 108px; right: 56px; font-size: 13px; top: 20px; }
 }
 
-/* The brass rail belongs to these seven tables. The rest of the casino shares its finishes. */
-#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses]) {
+/* The brass rail belongs to these tables. The rest of the casino shares its finishes. */
+#panel:is([data-kind=liars], [data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses]) {
   border: 4px solid transparent;
   border-radius: 24px 24px 17px 17px;
   background:
@@ -140,7 +140,7 @@
   #panel[data-kind=craps] .said { position: static; justify-content: center; min-height: 18px; }
 }
 @media (max-width: 640px) and (orientation: portrait) {
-  :host(.seated) #hud:has(#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])) #ranks {
+  :host(.seated) #hud:has(#panel:is([data-kind=liars], [data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])) #ranks {
     top: 76px; left: auto; right: 12px;
     & ol { display: flex; flex-direction: row-reverse; height: auto; gap: 4px; transition: none; }
     & ol li { position: relative; transform: none; transition: none; order: calc(-1 * var(--row)); }

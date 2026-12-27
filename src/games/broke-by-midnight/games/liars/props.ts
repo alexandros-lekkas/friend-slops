@@ -28,5 +28,17 @@ export function die(face: number) {
     k.tube('matte', face === 1 ? 0xb10b16 : 0x120910, face === 1 ? 0.011 : 0.006, 0.006, 0.0016,
       { x: dx * 0.018, y: 0.0346, z: dz * 0.018 }, 12);
   }
+  // The sides make the height legible even at a shallow glance along the rail.
+  const aSide = face === 1 || face === 6 ? 2 : 1;
+  const bSide = face === 3 || face === 4 ? 2 : 3;
+  const sides = [aSide, bSide, 7 - aSide, 7 - bSide];
+  for (let i = 0; i < 4; i++) {
+    const next = sides[i], a = i * Math.PI / 2;
+    k.from(0, 0, 0, a);
+    for (const index of pips[next - 1]) {
+      const [x, y] = holes[index];
+      k.tube('matte', 0x865f4a, 0.0043, 0.005, 0.0016, { x: x * 0.017, y: y * 0.017, z: 0.0346, rx: Math.PI / 2 }, 9);
+    }
+  }
   return moving(k);
 }

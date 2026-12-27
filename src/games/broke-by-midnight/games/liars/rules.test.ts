@@ -29,7 +29,7 @@ it('rejects invalid bids, reveals on the lift, and transfers one stake between t
   g.act(caller, { k: 'call' });
   run(g, 0.6);
   expect(r.total).toBeUndefined();
-  run(g, 0.4);
+  run(g, 3.6);
   expect(r.winner).toBe(r.turn);
   expect(w.players[caller].cash).toBe(250 + ANTE);
   expect(w.players[bidder].cash).toBe(250 - ANTE);
@@ -59,7 +59,13 @@ it('masks other rolls on full, delta and reconnect snapshots, including the chal
   for (const row of snapshots) for (const hand of row.hands) {
     expect(hand.dice).toEqual(hand.p === 1 ? r.hands.find((h) => h.p === 1)!.dice : []);
   }
-  for (let i = 0; i < 18; i++) tick();
+  for (let i = 0; i < 82; i++) tick();
+  for (const row of snapshots) {
+    for (let j = 0; j < row.hands.length; j++) {
+      const h = row.hands[(row.turn + j) % row.hands.length];
+      expect(h.dice.length).toBe(h.p === 1 || j < row.shown ? 5 : 0);
+    }
+  }
   expect(snapshots.at(-1)!.hands).toEqual(r.hands);
 });
 
@@ -68,8 +74,8 @@ it('fills spare places with house guests and ends an abandoned hand at the bell'
   expect(t.liars!.hands.filter((h) => h.p < 0)).toHaveLength(5);
   g.act(0, { k: 'leave' });
   g.world.until = g.world.clock + 0.1;
-  run(g, 1.5);
-  expect(t.bets[0]?.pay ?? 0).toBeGreaterThanOrEqual(0);
+  run(g, 4.5);
+  expect(t.bets[0].pay).toBeDefined();
   expect(t.phase).not.toBe('run');
 });
 
@@ -77,7 +83,7 @@ it.runIf(import.meta.env.MODE === 'long')('measures six identical policies in ro
   const luck = dice(143), rounds = 50000, profit = Array(SEATS).fill(0);
   for (let i = 0; i < rounds; i++) {
     const hands = Array.from({ length: SEATS }, (_, p) => ({ p, seat: p, dice: roll(luck) }));
-    const r: Round = { hands, turn: i % SEATS, bidder: -1, bid: 0, since: 0 };
+    const r: Round = { hands, shown: 0, turn: i % SEATS, bidder: -1, bid: 0, since: 0 };
     for (;;) {
       const bid = decide(hands[r.turn].dice, SEATS, r.bid, luck);
       if (!bid) break;

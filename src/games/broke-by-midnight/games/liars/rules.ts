@@ -4,6 +4,7 @@ import type { Table, World } from '../../sim/world';
 import { pick, type Luck, type TableRules } from '../types';
 
 export const ANTE = 50, DICE = 5, SEATS = 6, THINK = 12;
+export const PAUSE = 0.68, LIFT = 0.53;
 export interface Cup { p: number; seat: number; dice: number[] }
 export interface Round {
   hands: Cup[];
@@ -11,6 +12,8 @@ export interface Round {
   bid: number;
   bidder: number;
   since: number;
+  /** Cups lifted, clockwise from the challenger. */
+  shown: number;
   winner?: number;
   total?: number;
 }
@@ -42,10 +45,11 @@ export function decide(dice: number[], n: number, bid: number, luck: Luck) {
   return score < -0.85 ? 0 : best;
 }
 
+export const order = (r: Round, i: number) => (i - r.turn + r.hands.length) % r.hands.length;
 export function visible(t: Table, viewer: number): Table {
   const r = t.liars!;
   if (r.total !== undefined) return t;
-  const hands = r.hands.map((h) => h.p === viewer && viewer >= 0 ? h : { ...h, dice: [] });
+  const hands = r.hands.map((h, i) => (h.p === viewer && viewer >= 0) || order(r, i) < r.shown ? h : { ...h, dice: [] });
   return { ...t, liars: { ...r, hands } };
 }
 
@@ -58,8 +62,8 @@ function turn(g: Game, t: Table) {
 function say(g: Game, t: Table, bid: number) {
   const r = t.liars!;
   if (bid === 0 && r.bid) {
-    // All cups stay down during the challenge. Ownership and the count arrive at the lift.
-    g.go(t, 'deal', 0.82);
+    // The challenger opens first. The bidder is last.
+    g.go(t, 'deal', PAUSE);
   } else if (Number.isSafeInteger(bid) && bid > r.bid && bid <= maximum(r)) {
     r.bidder = r.turn;
     r.bid = bid;
@@ -107,7 +111,7 @@ export const rules: TableRules = {
     for (const guest of guests(w, s, first, hands.length)) hands.push({ ...guest, dice: roll(g.luck) });
     if (hands.length < 2) return refund(g, t, s);
     hands.sort((a, b) => a.seat - b.seat);
-    t.liars = { hands, turn: hands.findIndex((h) => h.seat === first), bid: 0, bidder: -1, since: w.clock };
+    t.liars = { hands, shown: 0, turn: hands.findIndex((h) => h.seat === first), bid: 0, bidder: -1, since: w.clock };
     g.go(t, 'run', THINK);
     turn(g, t);
   },
@@ -123,6 +127,11 @@ export const rules: TableRules = {
     if (r.hands.some((h) => h.dice.length !== DICE)) return refund(g, t, s);
     if (t.phase === 'deal') {
       if (w.clock < t.until) return;
+      if (r.shown < r.hands.length) {
+        r.shown++;
+        t.until = w.clock + LIFT;
+        return;
+      }
       Object.assign(r, verdict(r));
       const loser = r.winner === r.turn ? r.bidder : r.turn;
       for (const b of t.bets) {
