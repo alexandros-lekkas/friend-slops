@@ -26,7 +26,7 @@ const tap: HandAction = [
 hand.play(tap);
 ```
 
-Each row gives increasing seconds, pose, wrist x and y, distance in metres, then pitch, palm turn and inward roll in degrees. The centre is zero, the outer edge is x = 1 and the bottom is y = −1. Portrait framing keeps the gesture near the lower edge. Use `open`, `grip`, `pinch`, `fist`, `point`, `palm`, `thumb` or `fan`. Turn the wrist to show the palm. The prop contact points are `fan`, `grip`, `pinch`, `palm` and `point`.
+Each row gives increasing seconds, pose, wrist x and y, distance in metres, then pitch, palm turn and inward roll in degrees. The centre is zero, the outer edge is x = 1 and the bottom is y = −1. Portrait framing keeps the gesture near the lower edge. Use `open`, `grip`, `pinch`, `fist`, `point`, `palm`, `thumb`, `crook` or `fan`. Turn the wrist to show the palm. The prop contact points are `fan`, `grip`, `pinch`, `palm` and `point`.
 
 ## Shared actions
 
@@ -74,7 +74,7 @@ Island actions follow the existing player, item and emote clocks. The shared mov
 
 ## Poker
 
-The player keeps one hand in view while holding private cards. Attach the table's own card meshes to the two sockets. Each card is 0.2 × 0.28 with the face towards +Z and its top towards +Y. Use `inFront(mesh, true)` from `foreground.ts` so fingers and cards share a depth range.
+The player keeps one hand in view while holding private cards. The fan moves left during a bet to keep the other hand visible beside the chips. Attach the table's own card meshes to the two sockets. Each card is 0.2 × 0.28 with the face towards +Z and its top towards +Y. Use `inFront(mesh, true)` from `foreground.ts` so fingers and cards share a depth range.
 
 ```ts
 const seat = new PokerHands(body);

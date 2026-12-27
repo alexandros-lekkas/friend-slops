@@ -76,11 +76,24 @@ export class PokerHands extends THREE.Group {
     const tilt = portrait ? -0.31 : -0.51;
     const scale = Math.min(1, eye.aspect * 1.28) / (0.73 * eye.projectionMatrix.elements[5]);
     const depth = Math.max(eye.near + 0.3 * scale, 0.55 - 0.092 * peek - 0.036 * wind + 0.15 * reach);
-    const x = -0.06 * wind + 0.07 * reach;
+    const e = eye.projectionMatrix.elements;
+    let aside = 0;
+    if (this.right.visible && holding) {
+      // Make room for a bet. Slide the cards over only while the free hand is
+      // actually in view, and keep the sweep on the chip side of the fan.
+      const wrist = this.right.palm.position, z = -wrist.z;
+      const room = smoothstep(wrist.y * e[5] / z - e[9], -1.27, -0.84);
+      const oldX = wrist.x * e[0] / z - e[8];
+      const chipSide = portrait ? 0.65 + oldX * 0.47 : 0.27 + oldX * 0.53;
+      wrist.x += (chipSide - oldX) * room * z / e[0];
+      wrist.y += (portrait ? 0.16 : 0.045) * room * z / e[5];
+      this.right.arm.position.copy(wrist);
+      aside = (portrait ? 0.23 : 0.093) * room;
+    }
+    const x = -0.06 * wind + 0.07 * reach - aside;
     const y = (portrait ? -0.498 : short ? -0.551 : -0.665) + 0.24 * peek
       - 1.12 * (1 - enter) + 0.042 * Math.sin(this.deal * Math.PI) - 0.07 * wind + 0.17 * reach;
     // Register the pinch in the frame, so the two corners clear both the rail and the buttons.
-    const e = eye.projectionMatrix.elements;
     anchor.set((x + e[8]) * depth / e[0] - 0.064 * scale, (y + e[9]) * depth / e[5], -depth);
     this.left.place(eye, 0, 0, 0, depth, 17 - 8 * peek + 27 * reach, 165 + 8 * peek - 13 * reach,
       80 - 20 * peek + 6 * reach, 'fan', 'open', loose, scale);
