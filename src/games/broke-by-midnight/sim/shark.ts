@@ -1,22 +1,22 @@
 /** The shark before midnight: he gets up and stands over whoever is short, then drags off everybody who cannot pay. */
 import type { Game } from './game';
 import { route } from './regulars';
-import { SHARK } from './room';
-import { DOWN, DRAG, PROWL, due, riding, type Player, type World } from './world';
+import { BACK_DOOR, SHARK } from './room';
+import { DAYS, DOWN, DRAG, PROWL, due, riding, type Player, type World } from './world';
 
 const STRIDE = 3, HAUL = 7, BESIDE = 1.15;
 /** Where he stands up, beside his desk. */
-export const DOOR = { x: SHARK.x + 2.1, z: SHARK.z + 0.3 };
+export const DOOR = { x: SHARK.x + 1.95, z: SHARK.z + 1.12 };
 
 /** Whoever has the least of those who could not pay now. Money on a table is not lost yet. */
 export function shortest(w: World): number {
-  const short = w.players.filter((p) => p.here && !p.paid && p.cash + riding(w, p.id) < due(w));
+  const short = w.players.filter((p) => p.here && !p.out && !p.paid && p.cash + riding(w, p.id) < due(w));
   return short.sort((a, b) => a.cash - b.cash)[0]?.id ?? -1;
 }
 
 /** One step along the way round the furniture. Gives back what is left to go. */
-function step(it: { x: number; z: number }, to: { x: number; z: number }, far: number): { yaw: number; left: number } {
-  const way = route(it, to);
+function step(it: { x: number; z: number }, to: { x: number; z: number }, far: number, w?: World): { yaw: number; left: number } {
+  const way = route(it, to, w);
   // The first corner that is not where he stands already, or he never gets out from between two stools.
   let i = 2;
   while (i + 3 < way.length && Math.hypot(way[i] - it.x, way[i + 1] - it.z) < 0.3) i += 2;
@@ -40,17 +40,40 @@ export function prowl(g: Game, dt: number): void {
   const to = w.players[s.to] ?? DOOR;
   const far = Math.hypot(to.x - s.x, to.z - s.z);
   if (far < (s.to < 0 ? 0.1 : BESIDE)) { if (s.to >= 0) s.yaw = Math.atan2(to.x - s.x, to.z - s.z); return; }
-  s.yaw = step(s, to, STRIDE * dt).yaw;
+  s.yaw = step(s, to, STRIDE * dt, w).yaw;
 }
 
-/** Midnight. Everybody pays, or loses what they have and still owes it. True if somebody has to be dragged off. */
+/** Who stays when two or more share an evening and everybody still in falls short. */
+export function savedByBell(w: World): number {
+  if (w.players.length < 2) return -1;
+  const inn = w.players.filter((p) => !p.out);
+  const amt = due(w);
+  if (!inn.length || inn.some((p) => p.paid || p.cash >= amt)) return -1;
+  return inn.sort((a, b) => b.cash - a.cash || (b.earned ?? 0) - (a.earned ?? 0) || a.id - b.id)[0].id;
+}
+
+/** Midnight. Everybody pays, or loses their seat. No debt survives the bell. True if somebody has to be dragged off. */
 export function collect(g: Game): boolean {
-  const w = g.world, amt = due(w);
+  const w = g.world, amt = due(w), save = savedByBell(w);
   let any = false;
   for (const p of w.players) {
+    p.owes = 0;
+    delete p.perk;
+    delete p.saved;
+    if (p.out) {
+      p.out = 'house';
+      p.cash = 0;
+      continue;
+    }
     p.short = !p.paid && p.cash < amt;
+    if (p.id === save) {
+      p.short = false;
+      p.saved = true;
+      continue;
+    }
     if (!p.paid && !p.short) pay(g, p);
     if (!p.short) continue;
+    p.out = p.returned || w.day === DAYS ? 'house' : 'alley';
     if (p.here) {
       any = true;
       g.events.push({ k: 'dragged', p: p.id, amt: p.cash });
@@ -60,21 +83,31 @@ export function collect(g: Game): boolean {
     p.cash = 0;
   }
   for (const r of w.regulars ?? []) {
-    if (r.cash >= amt) { r.cash -= amt; r.owes -= amt; }
-    else r.cash = 0;
+    r.owes = 0;
+    if (!r.out && r.cash >= amt) r.cash -= amt;
+    else {
+      r.cash = 0;
+      r.at = -1;
+      r.out = r.out || r.returned || w.day === DAYS ? 'house' : 'alley';
+    }
   }
   if (any) w.shark = { ...(w.shark ?? { ...DOOR, yaw: 0 }), to: -1 };
   return any;
 }
 
-/** Off they go, over the carpet to the tank, and he walks ahead. */
+/** Off they go, through the kitchen to the back door, and he walks ahead. */
 export function drag(g: Game, dt: number): void {
   const w = g.world;
-  if (w.shark) w.shark.yaw = step(w.shark, DOOR, STRIDE * 1.6 * dt).yaw;
+  const door = BACK_DOOR;
+  if (w.shark) w.shark.yaw = step(w.shark, door, STRIDE * 1.6 * dt).yaw;
   // Side by side in two rows, so that nobody gets up inside somebody else.
   for (const [i, p] of w.players.filter((q) => q.here && q.short).entries()) {
     const { x, z } = p;
-    if (step(p, { x: DOOR.x - 0.6 + (i % 3) * 0.8, z: DOOR.z + 1.4 + Math.floor(i / 3) * 1.1 }, HAUL * dt).left > 0.1) p.yaw = Math.atan2(p.x - x, p.z - z);
+    const remaining = Math.max(dt, w.until - w.clock - 0.18);
+    const to = { x: door.x - 0.8 + (i % 3) * 0.8, z: door.z + Math.floor(i / 3) * 0.85 };
+    const speed = Math.max(HAUL, Math.hypot(to.x - x, to.z - z) / remaining * 1.35);
+    if (remaining <= dt) Object.assign(p, to);
+    else if (step(p, to, speed * dt).left > 0.1) p.yaw = Math.atan2(p.x - x, p.z - z);
     [p.vx, p.vz] = [(p.x - x) / dt, (p.z - z) / dt];
   }
 }
@@ -82,7 +115,7 @@ export function drag(g: Game, dt: number): void {
 export function pay(g: Game, p: Player): void {
   const amt = due(g.world);
   p.cash -= amt;
-  p.owes -= amt;
+  p.owes = 0;
   p.paid = true;
   g.events.push({ k: 'paid', p: p.id, amt });
 }

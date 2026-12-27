@@ -24,17 +24,17 @@ import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
 import { Hands } from './hands';
-import { ARRIVE, GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
+import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, destination, towards, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { Wipe } from './wipe';
 import { build, type Built } from './place';
 
 export interface Friend { look: number; name: string; peer?: string }
 const { sin, cos, min, max, hypot, atan2 } = Math;
-const day = {
+const day: Mood = {
   direction: [-46, 39, 34], sun: ['#ffdfa5', 5.65], sky: ['#fff2d6', '#e3b891', 2.13],
   fog: ['#859db2', 0.0028], zenith: '#488fc2', exposure: 1.34, air: 0, glow: 0.66,
-} satisfies Mood;
+};
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
 
@@ -63,17 +63,43 @@ export class Plaza {
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
-  preloadGate?: (gate: Gate) => void;
+  approach?: (gate: Gate) => void;
   ready: (gate: Gate) => boolean = () => false;
 
   constructor(private view: Drawing) {
-    this.scene.background = new THREE.Color(day.zenith);
+    if (day.zenith) this.scene.background = new THREE.Color(day.zenith);
     this.scene.add(this.place.root, this.slop.root);
+    this.hands.point = (e) => {
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(2 * e.clientX / innerWidth - 1, 1 - 2 * e.clientY / pictureHeight()), this.camera);
+      this.target = destination(ray.ray.origin.sub(this.place.root.position), ray.ray.direction);
+    };
     addEventListener('pointerup', (e) => this.touched(e));
   }
 
   async build(): Promise<void> {
-    const built = (this.built = await build());
+    const { renderer, post } = this.view;
+    // Submit the common shaders while the CPU still has the hills and trees to build.
+    // The usual warm pass checks readiness and uploads the completed scene.
+    const built = (this.built = await build((group) => {
+      const previous = renderer.getRenderTarget();
+      renderer.setRenderTarget(post?.scene ?? null);
+      try {
+        // The cast and the idol arrive asynchronously. A shader linked before
+        // their colours arrive would take RGB and lose the fourth pattern channel.
+        for (const part of [...group.children, ...this.scene.children]) {
+          if (part instanceof THREE.Light) continue;
+          let ready = true;
+          part.traverse(o => {
+            if (o instanceof THREE.Mesh && !o.geometry.attributes.position) ready = false;
+          });
+          if (ready) renderer.compile(part, this.camera, this.scene);
+        }
+        renderer.getContext().flush();
+      } finally {
+        renderer.setRenderTarget(previous);
+      }
+    }));
     this.toys = new Toys(built.toys);
     this.place.root.add(built.root, this.toys.mesh);
     this.fires = new Fires(built.fires.map((f) => { const p = this.place.out(f.x, f.y, f.z); return { x: p.x, y: p.y, z: p.z, size: f.size }; }));
@@ -81,7 +107,6 @@ export class Plaza {
     this.move(0.016, 0);
     this.look(0.016, true);
     this.light(0);
-    const { renderer, post } = this.view;
     await warm(renderer, this.scene, this.camera, post?.scene);
   }
 
@@ -106,6 +131,7 @@ export class Plaza {
   }
 
   private face(yaw: number): void {
+    this.target = undefined;
     this.hands.let();
     Object.assign(this.hands, { yaw, pitch: 0, turned: -9 });
     this.lastTold = '';
@@ -137,17 +163,23 @@ export class Plaza {
   private watch(dt: number): void {
     const { slop } = this, mine = this.bodies[this.me];
     if (this.title || !mine || mine.room) return;
+    if (!this.said.has('waiting') && this.bodies.some(b => GATES[b.room - 1]?.game === 'hungry-totem')) {
+      this.said.add('waiting');
+      slop.say('A friend’s in the totem!');
+    }
     if (this.bodies.length > 1 || this.said.has('alone')) return;
     if ((this.lonely -= dt) > 0) return;
     this.said.add('alone');
     slop.say('Invite a friend?');
   }
+  private target?: { x: number; z: number };
   private poked = 0;
   /** A finger on the star. */
   private touched(e: PointerEvent): void {
     if (!document.body.dataset.plaza || (e.target as HTMLElement | null)?.closest?.('button, input, a, #settings, #manual')) return;
     const at = this.slop.seen(this.camera), near = max(38, pictureHeight() * 0.07);
     if (at.z > 1 || hypot(at.x * innerWidth - e.clientX, at.y * pictureHeight() - e.clientY) > near) return;
+    this.target = undefined;
     this.slop.cheer();
     this.slop.say(['Hee hee!', 'That tickles!', 'Wheee!', 'Mind the hat!'][this.poked++ % 4], true);
   }
@@ -226,8 +258,11 @@ export class Plaza {
       // In a game's own lobby: nobody sees them here.
       if (b.room) return b.actor.walk(b, dt, time, true);
       if (i === this.me) {
-        walk(b, push, dt);
-        if (!this.title && this.preloadGate) for (const g of GATES) if (onPad(g, b.x, b.z)) this.preloadGate(g);
+        if (!this.hands.on || push.x || push.z) this.target = undefined;
+        const step = this.target && towards(b, this.target);
+        if (!step) this.target = undefined;
+        walk(b, step ? { ...step, jump: push.jump } : push, dt);
+        if (!this.title && this.approach) for (const g of GATES) if (onPad(g, b.x, b.z)) this.approach(g);
         const gate = !this.title && throughGate(b.x, b.z);
         if (gate && this.ready(gate)) this.wipe.close(gate.color, () => { if (!this.title && !b.room) this.into(b, GATES.indexOf(gate) + 1); });
       }
@@ -280,23 +315,19 @@ export class Plaza {
     const me = this.bodies[this.me] ?? { ...walker(), ...arrival(0) };
     const [w, h] = [innerWidth, pictureHeight()];
     camera.aspect = w / h;
-    // Frame both gates on narrow phones. Keep the walk straight down the path.
-    const narrow = min(1, max(0, (0.66 - camera.aspect) * 5));
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
       const wide = w > h, off = wide ? -0.37 : -1.32, back = wide ? 4.82 : 5.92, sway = sin(performance.now() / 4000) * 0.12;
       camera.fov = wide ? 56 : 68;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
-      camera.lookAt(this.place.out(me.x + (wide ? -2.25 : 0.44 + narrow * 0.82), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
+      camera.lookAt(this.place.out(me.x + (wide ? -2.25 : 0.44), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
       if (camera.view?.enabled) camera.clearViewOffset();
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       SEEN.value.set(this.place.out(me.x, 0, me.z).x, this.eye.z);
       return;
     }
-    const near = max(0, 1 - hypot(me.x, me.z - ARRIVE) / 7);
-    const yaw = hands.yaw - 0.19 * narrow * near * max(0, -cos(hands.yaw));
-    this.follow.update(camera, { ...me, y: ground(me.x, me.z) + me.y }, { yaw, pitch: hands.pitch }, dt, clearBehind, cut);
+    this.follow.update(camera, { ...me, y: ground(me.x, me.z) + me.y }, hands, dt, clearBehind, cut);
     camera.position.add(this.place.root.position);
     // Ease from the live title into the moving follow camera. Input stays live.
     const start = this.titleStart;
@@ -317,6 +348,8 @@ export class Plaza {
     const { place, built } = this;
     if (!built) return;
     const me = this.bodies[this.me] ?? { x: 0, z: 9 };
+    // Warm sky reflected off the path when looking back at the player's face.
+    this.scene.ambient.intensity = day.sky[2] + (this.title ? 0.83 : 0);
     const centre = place.out(me.x * 0.75, 0, me.z * 0.75);
     this.scene.aim(centre.x, centre.y, centre.z);
     const hungry = GATES[0], [px, pz] = padOf(hungry);

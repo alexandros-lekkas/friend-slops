@@ -1,3 +1,4 @@
+import { tableHands } from '../reach';
 import * as THREE from 'three';
 import { Kit, Screen } from '../../party/kit';
 import { CRAPS, PLACES } from '../../sim/room';
@@ -135,6 +136,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     return t && t.result.length && t.phase !== 'open' ? 1 - ease(0.45, 1.2, since) : 0;
   };
   return {
+    held: tableHands,
     camera({ eye, target, portrait }) {
       const near = close();
       eye.x = CRAPS.x;
@@ -174,8 +176,9 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const roll = craps.result.length > 1 ? craps.result : flight.length ? undefined : [2, 3], running = craps.phase === 'run';
       const key = roll ? roll.join() + (running ? craps.since : '') : thrown;
       if (roll && key !== thrown && (running || !thrown.startsWith(roll.join()))) {
-        const [hx, hz] = nearest(seats[tables.seat(w, ids[0], craps.shooter ?? -1)], CRAPS.x, Z, 2.6, 1.3);
-        flight = dice.map((_, i) => new Throw(i, roll, new THREE.Vector2(hx - CRAPS.x, hz - Z)));
+        // A right-handed throw from the middle of the shooter's rail, seen from either side.
+        const side = Math.sign(seats[tables.seat(w, ids[0], craps.shooter ?? -1)].z - Z);
+        flight = dice.map((_, i) => new Throw(i, roll, new THREE.Vector2(side * 0.29, side * 0.53)));
         if (!lay.length) lay = flight.map((f) => f.rest);
         thrown = key;
       }

@@ -9,7 +9,9 @@ const { PEOPLE } = await import('../src/people');
 const { wearing } = await import('../src/render/cast');
 
 const body = makeBody(wearing('island', 0));
-const hoodie = makeBody(wearing('plaza', 5));
+const jumper = PEOPLE.findIndex(person => person.cut === 'jumper');
+const hoodie = makeBody(wearing('plaza', jumper));
+const velvet = makeBody(wearing('casino', 2));
 beforeAll(async () => {
   while (!bodiesReady()) await new Promise(resolve => setTimeout(resolve, 5));
 });
@@ -40,7 +42,7 @@ it('nothing at rest, an action on either side, and nothing left afterwards', () 
 });
 
 it('uses the person’s skin and the actual sleeve of each outfit', () => {
-  for (const [source, n] of [[body, 0], [hoodie, 5]] as const) {
+  for (const [source, n] of [[body, 0], [hoodie, jumper], [velvet, 2]] as const) {
     const hands = new ActionHands(source);
     const c = hands.palm.geometry.attributes.color;
     const skin = new THREE.Color(PEOPLE[n].skin);
@@ -51,8 +53,8 @@ it('uses the person’s skin and the actual sleeve of each outfit', () => {
     expect(hands.arm.material).toBe(source.material);
     for (const side of [0, 1]) {
       hands.sample(new THREE.PerspectiveCamera(), ACTIONS.wave, 0.2, side);
-      // The track outfit has one wristband on the right, the jumper has two cuffs.
-      expect(hands.arm.visible).toBe(source === hoodie || side === 1);
+      // A track wristband on the left only, a jumper or velvet coat on both.
+      expect(hands.arm.visible).toBe(source !== body || !!side);
     }
     hands.dispose();
   }
@@ -79,8 +81,8 @@ it('keeps projected contact points through zoom and an off-centre view', () => {
   hands.dispose();
 });
 
-it('stays clear of the lens throughout the stroke on a phone and a wide screen', () => {
-  const hands = new ActionHands(hoodie);
+it.each([hoodie, velvet])('$key stays clear of the lens throughout the stroke on a phone and a wide screen', source => {
+  const hands = new ActionHands(source);
   const v = new THREE.Vector3();
   for (const [fov, aspect] of [[53, 844 / 390], [72, 16 / 9], [88, 390 / 844], [100, 1]]) {
     const view = new THREE.PerspectiveCamera(fov, aspect, 0.08, 100);

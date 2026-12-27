@@ -1,7 +1,7 @@
 /** The place between the games: walking about, everybody before one gate, and what goes over the line. */
 import { expect, it } from 'vitest';
 import { hunterOf } from '../src/plaza/roles';
-import { ARRIVE, BLOCKS, BRIDGES, GATES, LADDER, RADIUS, ROCKS, SEATS, TERRACES, ground, land, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
+import { destination, towards, LEVEL, ARRIVE, BLOCKS, BRIDGES, GATES, LADDER, RADIUS, ROCKS, SEATS, TERRACES, ground, land, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
 
 const somebody = (x = 0, z = ARRIVE): Walker => ({ x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, speed: 0, grounded: true });
 const still = { x: 0, z: 0, run: false, jump: false };
@@ -27,8 +27,7 @@ it('one can walk from the arrival to every gate', () => {
 });
 
 it('walks straight across the open middle into Hungry Totem', () => {
-  expect(GATES[0].game).toBe('hungry-totem');
-  expect(GATES.length).toBe(1 + Object.keys(import.meta.glob('../src/games/broke-by-midnight/entrance.ts')).length);
+  expect(GATES.map(g => g.game)).toEqual(['hungry-totem', 'broke-by-midnight']);
   const w = somebody();
   for (let i = 0; i < 450; i++) walk(w, { ...still, z: -1 }, 1 / 60);
   expect(w.x).toBe(0);
@@ -84,7 +83,7 @@ it('a place in the world arrives as it was sent, and nonsense does not', () => {
   expect(readPlace(packPlace(somebody(30, 9)))).toBeUndefined();
   expect(readPlace(packPlace(w, 1))!.room).toBe(1);
   expect(got.room).toBe(0);
-  expect(readPlace(packPlace(w, 2))?.room).toBe(GATES[1] ? 2 : undefined);
+  expect(readPlace(packPlace(w, 2))?.room).toBe(2);
   for (const room of [3, 4, 255]) expect(readPlace(packPlace(w, room))).toBeUndefined();
   expect(isPlace(new Uint8Array([2, 0, 0]))).toBe(false);
 });
@@ -176,4 +175,25 @@ it('walks, reverses and jumps like a survivor on level ground, including a tap a
   }
   game.physics.free();
   expect(w.grounded).toBe(true);
+});
+
+it('a tap on the mouth walks through the gate and a ground tap stops there', () => {
+  for (const [x, y, z] of [[0, 3, -19], [4, 0, 2]]) {
+    const target = destination({ x: 0, y: LEVEL + 2, z: 15 }, { x, y: y - 2, z: z - 15 });
+    expect(target).toBeDefined();
+    for (let i = 0; i < 8; i++) {
+      const start = arrival(i), w = somebody(start.x, start.z);
+      for (let j = 0; j < 420; j++) walk(w, towards(w, target!) ?? still, 1 / 60);
+      if (y) expect(throughGate(w.x, w.z)).toBe(GATES[0]);
+      else expect(Math.hypot(w.x - x, w.z - z)).toBeLessThan(0.2);
+    }
+  }
+  expect(destination({ x: 0, y: 2, z: 0 }, { x: 1, y: 1, z: 0 })).toBeUndefined();
+});
+
+it('finds a raised stepping stone before the lower beach on the same ray', () => {
+  const { x, z, top } = ROCKS[3];
+  const hit = destination({ x, y: top + 3, z: z + 2 }, { x: 0, y: -3, z: -2 });
+  expect(hit?.x).toBeCloseTo(x, 2);
+  expect(hit?.z).toBeCloseTo(z, 2);
 });

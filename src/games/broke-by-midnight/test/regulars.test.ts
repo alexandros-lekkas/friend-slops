@@ -39,6 +39,8 @@ describe('guests of the house', () => {
   it('play all over the room, never two at one place, and always leave a machine of each kind', () => {
     const g = started(3, 1), w = g.world, seen = new Set<string>();
     Object.assign(w.players[0], { x: SHARK.x, z: SHARK.z + 2 });
+    w.day = 4;
+    w.until = 240;
     let spins = 0;
     run(g, 0.4);
     for (let t = 0; t < 230; t += TICK) {
@@ -97,6 +99,8 @@ describe('guests of the house', () => {
 
 it('keeps a house guest and their purse until the hand ends when a friend joins in their look', () => {
   const g = started(4), w = g.world, s = at('poker'), t = w.tables[s];
+  w.day = 4;
+  w.players[0].cash = 2500;
   goTo(g, 0, s);
   g.act(0, { k: 'again' });
   for (let i = 0; i < 60 * 20 && !t.poker?.hands.length; i++) g.step();

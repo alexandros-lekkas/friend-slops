@@ -92,7 +92,37 @@ it('a line that is up, but where nobody has said yet who they are, is not thrown
   Object.assign(new net.Line(), { connectionState: 'connected', remoteDescription: {} });
   await vi.advanceTimersByTimeAsync(6000);
   expect([net.joins, net.leaves]).toEqual([1, 0]);
-  // But not for ever.
-  await vi.advanceTimersByTimeAsync(14_000);
-  expect(net.joins).toBe(2);
+  // A busy phone gets the full 30 seconds from the first check at 8 s.
+  await vi.advanceTimersByTimeAsync(24_000);
+  expect([net.joins, net.leaves]).toEqual([1, 0]);
+  // The next 8-second check must still replace a line that never answered.
+  await vi.advanceTimersByTimeAsync(3000);
+  expect([net.joins, net.leaves]).toEqual([2, 1]);
+});
+
+it('a host ignores an abandoned offer while a friend reconnects and warns only after progress stops', async () => {
+  relays(1);
+  vi.stubGlobal('RTCPeerConnection', class {
+    connectionState = 'connecting';
+    remoteDescription = {};
+    async setRemoteDescription() {}
+  });
+  const warnings: boolean[] = [];
+  const link = connect('ABCDE', true, {
+    joined() {}, host() {}, left() {}, told() {}, tossed() {}, failed() {},
+    stuck: () => warnings.push(true),
+  });
+  await vi.advanceTimersByTimeAsync(1);
+  const old = new net.Line() as RTCPeerConnection;
+  await old.setRemoteDescription({ type: 'offer' });
+  await vi.advanceTimersByTimeAsync(16000);
+  Object.assign(old, { connectionState: 'failed' });
+  const next = new net.Line() as RTCPeerConnection;
+  await next.setRemoteDescription({ type: 'offer' });
+  await vi.advanceTimersByTimeAsync(16000);
+  expect(warnings).toEqual([]);
+  Object.assign(next, { connectionState: 'failed' });
+  await vi.advanceTimersByTimeAsync(16000);
+  expect(warnings).toEqual([true]);
+  link.close();
 });

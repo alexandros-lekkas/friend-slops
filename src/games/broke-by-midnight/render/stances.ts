@@ -2,7 +2,8 @@
 import type { Act } from '../people/acts';
 import type { Job, Stance } from '../people/motion';
 import type { Body } from '../party/types';
-import { holding } from '../games/poker/rules';
+import { accusation } from '../games/liars/call';
+import { holding, live, TURN } from '../games/poker/rules';
 import { PLACES } from '../sim/room';
 import type { Event, World } from '../sim/world';
 import { weight, windfall } from './moods';
@@ -21,8 +22,11 @@ export function pokerPose(w: World, place: number, id: number): Partial<Stance> 
   if (h.out) pose.move = { act: 'fold', at: h.at };
   else if (k.round === 5) {
     if (h.won !== h.all) pose.move = { act: (h.won ?? 0) > h.all ? 'rake' : 'lose', at: k.since };
-  } else if (k.showing) pose.move = { act: 'show', at: k.since };
-  else {
+  } else if (k.showing) {
+    const at = k.since + live(k).indexOf(h) * TURN;
+    if (w.clock < at) pose.hold = 'cards';
+    else pose.move = { act: 'show', at };
+  } else {
     // Collect clears the turn label as soon as the last player closes a street.
     const action = h.did ?? h.last;
     if (action) pose.move = { act: action === 'all in' ? 'allin' : action === 'check' ? 'check' : 'bet', at: h.at };
@@ -37,6 +41,7 @@ export function stance(w: World, i: number, body: Body, talks: boolean, look?: S
     now: w.clock, vx, vy, vz, yaw, pitch, at: PLACES[p.at]?.kind, seat: Math.max(0, p.seat), talks, look,
     tense: Boolean(t && (t.phase === 'run' || t.phase === 'deal') && t.bets.some((b) => b.p === i && b.pay === undefined)),
     ...pokerPose(w, p.at, i),
+    ...accusation(t, i),
     down: Math.max(0, p.down - w.clock), drag: w.dragging && p.short, air: body.y > 0.02 && Math.abs(vy) > 0.5,
   };
 }

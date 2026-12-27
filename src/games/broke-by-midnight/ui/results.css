@@ -44,3 +44,17 @@
 #totals li.winner { box-shadow: inset 0 0 0 2px #e6ab4e; }
 #totals .winner em { opacity: 1; font-weight: 900; }
 #totals .winner:not(.me) em { color: #ffda7c; }
+#choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; }
+#choices:empty { display: none; }
+#choices .btn, #choices input { --h: 34px; font-size: 15px; padding-inline: 8px; }
+#choices input { width: 7em; height: 34px; border-radius: 8px; background: var(--cream); color: #381321; }
+#choices small { width: 100%; }
+#receipt article { overflow-y: auto; }
+#choices .spin {
+  width: 36px; aspect-ratio: 1; border: 2px solid #ffdf97; border-radius: 50%;
+  background: conic-gradient(from -15deg, #24674f 30deg, #87373d 30deg 60deg, #24674f 60deg 90deg, #3d5575 90deg 120deg,
+    #24674f 120deg 150deg, #87373d 150deg 180deg, #24674f 180deg 210deg, #bc7b2b 210deg 240deg,
+    #24674f 240deg 270deg, #87373d 270deg 300deg, #24674f 300deg 330deg, #3d5575 330deg);
+  animation: final-spin 1.4s linear infinite;
+}
+@keyframes final-spin { to { transform: rotate(360deg); } }
