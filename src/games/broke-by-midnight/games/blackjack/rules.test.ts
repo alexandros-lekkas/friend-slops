@@ -142,7 +142,7 @@ describe('while friends are choosing', () => {
     go(20);
     expect(w.players[0].cash).toBe(bank);
     g.act(0, { k: 'stand' });
-    for (const bad of [0, -5, 4, 1.5, NaN, LIMITS[0] + 1]) go(bad);
+    for (const bad of [0, -5, 4, 1.5, NaN, LIMITS[w.day - 1] + 1]) go(bad);
     go(20, 0);
     g.act(0, { k: 'bets', bets: null } as never);
     expect(w.players[0].cash).toBe(bank);
@@ -193,8 +193,8 @@ it('does not wait for a player who left', () => {
 it('counts doubles, splits and dealer bets towards the same table limit', () => {
   const { g, w, t } = table(5, [7, 20], [9, 4]);
   const p = w.players[0];
-  t.bets[0].amt = 60;
-  p.cash -= 50;
+  t.bets[0].amt = LIMITS[w.day - 1] - 40;
+  p.cash -= t.bets[0].amt - 10;
   const before = p.cash;
   g.act(0, { k: 'split' });
   g.act(0, { k: 'double' });

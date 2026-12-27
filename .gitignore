@@ -5,6 +5,14 @@ dist/
 .dev.vars*
 .scratch/
 .DS_Store
+*.log
+coverage/
+__pycache__/
+.idea/
+.vscode/
+
+# What tools/ writes when it takes pictures.
+/out/
 
 # Pictures and films of other games to look at. Theirs, not ours: never published.
 reference/

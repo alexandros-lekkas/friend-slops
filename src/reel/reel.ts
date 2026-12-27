@@ -639,7 +639,7 @@ export class Reel {
       // Copied right away: the sheet goes back to the screen.
       const copy = Object.assign(document.createElement('canvas'), { width: this.sheet.width, height: this.sheet.height });
       copy.getContext('2d')!.drawImage(this.sheet, 0, 0);
-      return still(copy, 'hungry-totem');
+      return still(copy, 'friend-slops');
     } finally {
       this.filming = false;
       [this.u, this.card] = [u, card];

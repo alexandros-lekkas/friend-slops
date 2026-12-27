@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 it('activation and one-use navigation leave unrelated caches alone', async () => {
-  const events = {}, names = ['hungry-totem-old', 'hungry-totem-last', 'hungry-totem-BUILD', 'other-app'];
+  const events = {}, names = ['hungry-totem-old', 'hungry-totem-last', 'friend-slops-BUILD', 'other-app'];
   const page = new Response('resume');
   const cache = { keys: async () => [], match: vi.fn(async () => page), delete: vi.fn() };
   const caches = { keys: async () => names, open: vi.fn(async () => cache), delete: vi.fn(), match: vi.fn(async () => page) };

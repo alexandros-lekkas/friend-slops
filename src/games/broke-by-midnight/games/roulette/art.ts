@@ -30,8 +30,8 @@ export const wheelFace = () => paint(1280, 1280, (g, w) => {
 /** The size of the bets on the felt, in metres. */
 export const LAYOUT = { w: 2.32, d: 1.2 };
 /** Standing up, for a phone held upright: the same boxes, with every word turned to be read from the far end. */
-export const felt = (g: CanvasRenderingContext2D, tall: boolean) => {
-  const a = LAYOUT.w / LONG, b = LAYOUT.d / WIDE, red = '#a81c2b', black = '#1b171d';
+export const felt = (g: CanvasRenderingContext2D, tall: boolean, reverse = false) => {
+  const a = LAYOUT.w / LONG, b = LAYOUT.d / WIDE, red = '#800714', black = '#1b171d';
   CELLS.forEach((c, pick) => {
     const x = (c.u - LONG / 2) * a, y = (c.v - WIDE / 2) * b, w = c.w * a, h = c.h * b;
     const color = pick === 0 ? '#12804a' : pick === RED || (pick <= 36 && REDS.has(pick)) ? red : pick === BLACK || pick <= 36 ? black : undefined;
@@ -42,7 +42,12 @@ export const felt = (g: CanvasRenderingContext2D, tall: boolean) => {
     g.fillStyle = '#fff3d8';
     g.save(); g.translate(x + w / 2, y + h / 2);
     if (tall) g.rotate(-Math.PI / 2);
-    const size = label.length < 3 ? 0.1 : tall && pick > 36 && pick !== COLUMN && pick !== COLUMN + 1 && pick !== COLUMN + 2 ? 0.064 : 0.084;
+    else if (reverse) g.rotate(Math.PI);
+    const size = label.length < 3 ? 0.113 : tall ? 0.072 : 0.084;
+    // Give the longer outside bets the full height of the cell without crossing a rule.
+    g.font = `${size * 1000}px ${DISPLAY}`;
+    const fit = ((tall ? h : w) - 0.016) * 1000 / g.measureText(label).width;
+    if (fit < 1) g.scale(fit, 1);
     words(g, label, 0, 0, size);
     g.restore();
   });

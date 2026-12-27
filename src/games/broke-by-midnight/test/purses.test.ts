@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { spill, sweep } from '../sim/floor';
 import { Game } from '../sim/game';
+import { FINAL, REVEAL } from '../sim/evening';
 import { DAYS, loan, riding, standings, worth } from '../sim/world';
 import { at, dice, goTo, run, started } from './helpers';
 
@@ -64,7 +65,7 @@ it('keeps the last receipt when its winner leaves and on a fresh snapshot', () =
   w.day = DAYS;
   w.players[1].cash = 10000;
   w.until = w.clock;
-  run(g, 12);
+  run(g, FINAL + REVEAL + 6);
   expect(w.phase).toBe('over');
   const final = standings(w);
   expect(final[0].p).toBe(1);

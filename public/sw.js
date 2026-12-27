@@ -1,8 +1,9 @@
 // Keeps a copy of the game so Practice works offline and it can be installed.
 // The build fills in the version and the file list (see vite.config.ts).
-const CACHE = `hungry-totem-${'BUILD'}`;
+const CACHE = `friend-slops-${'BUILD'}`;
 const FILES = ['/'];
-const ours = async () => (await caches.keys()).filter((name) => name.startsWith('hungry-totem-'));
+// Copies from before the name changed are ours too: they are used up and cleared the same way.
+const ours = async () => (await caches.keys()).filter((name) => /^(friend-slops|hungry-totem)-/.test(name));
 async function previous(request, options, consume = false) {
   for (const name of (await ours()).reverse()) {
     if (!consume && name === CACHE) continue;
