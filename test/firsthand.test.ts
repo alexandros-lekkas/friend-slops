@@ -227,3 +227,26 @@ it('meets the fuel handle, then lets the can hang by itself', async () => {
     expect(hand.visible).toBe(false);
   }
 });
+
+it('shows small supplies above the fingertips during the portrait pickup', async () => {
+  const { own, cam, go, inside } = await eyes();
+  cam.aspect = 390 / 844;
+  cam.fov = 82;
+  cam.updateProjectionMatrix();
+  for (const kind of ['bandage', 'powder'] as const) {
+    own.pass(kind, new THREE.Vector3(-0.2, 0.3, 1.4), new THREE.Quaternion());
+    for (let frame = 0; frame < 60; frame++) {
+      go();
+      if (frame !== 20) continue;
+      const item = inside.things!.get(kind)!;
+      expect(item.visible).toBe(true);
+      const hand = inside.hands!.pair[1];
+      expect(hand.visible).toBe(true);
+      const middle = item.localToWorld(sizeOf(item).middle.clone()).project(cam);
+      const pad = hand.contact('palm', new THREE.Vector3()).applyMatrix4(own.root.matrixWorld).project(cam);
+      expect(middle.y - pad.y).toBeGreaterThan(0.06);
+      expect(Math.abs(middle.x - pad.x)).toBeLessThan(0.15);
+    }
+    expect(inside.hands!.pair.some(hand => hand.visible)).toBe(false);
+  }
+});
