@@ -19,6 +19,10 @@ interface Friends {
   lost(): void;
   leave(): void;
   invite(): Promise<string>;
+  /** Where to next: everybody votes. */
+  next?(): void;
+  /** Votes are being counted, or everybody is on the way. */
+  holding(): boolean;
   /** The body of whoever drives as `id`, or my own. */
   figure(id?: string): Promise<Figure>;
   mic(): void;
@@ -58,6 +62,8 @@ class Racing implements Visit {
       // A file did not come. The browser keeps the others, so again is quick.
       lost: () => { if (this.tries++ < 5) setTimeout(() => { if (!this.gone.signal.aborted) this.open(); }, 1500 * this.tries); },
       leave: () => { if (this.room.meeting) this.room.end(); else app.outside(); },
+      next: app.nextGame && (() => app.nextGame?.open()),
+      holding: () => !!app.nextGame?.holding(),
       invite: async () => await app.invite() ?? '',
       figure: async (id) => {
         const { figureOf } = await import('./figure');
