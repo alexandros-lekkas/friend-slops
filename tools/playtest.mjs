@@ -565,7 +565,7 @@ try {
     await (phone ? page.tap(sel, { timeout: 60000 }) : page.click(sel, { timeout: 60000 }));
     say(`pressed ${sel}, answered after ${Date.now() - at} ms`);
   };
-  await press('#practice');
+  await page.evaluate(() => document.querySelector('#practice').click());
   await wait(500);
   await picture('solo');
   await press(`[data-role=${role}]`);

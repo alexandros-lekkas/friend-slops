@@ -197,9 +197,10 @@ const tutorial = new Tutorial(view, controls.touch, (key) => { controls.press(ke
 const bargain = new Bargain(controls.touch, (key) => { controls.press(key); setTimeout(() => controls.lift(key), 80); });
 /** Opens a chapter. It ends by the door, back where the chapters are. */
 async function learn(card: ChapterCard, pick?: string, from?: string): Promise<void> {
+  if (!stepOut()) return;
   if (!(await raiseFor(card.map, card.size)) || lobby) return;
   const round = new HostSession(card.seats({ ...member(), bot: false }, pick), new Map(), 0, seed(), () => undefined, card.map, undefined, undefined, card.size);
-  void play(alone(round).teach(card, () => { if (session === round) showMenu('school'); }, pick, from));
+  void play(alone(round).teach(card, () => { if (session === round) void toCamp('school'); }, pick, from));
 }
 /** The match somebody plays by themselves. The one before it gives its memory back, once nothing is in the middle of using it. */
 let solitary: HostSession | undefined;
@@ -251,13 +252,15 @@ function pose(key: string): void {
 function show(screen: Screen, why = ''): void {
   if (screen === 'games') games.open(why);
   else games.close();
+  // Over the camp and back: it goes on burning behind the chapters.
+  const stays = !!lobby && stage.showing === 'lobby' && (screen === 'school' || !$('school').hidden);
   for (const id of ['home', 'games', 'join', 'solo', 'school', 'lobby']) $(id).hidden = id !== screen;
   if (screen === 'school') fillSchool($('chapters'), learn);
   $('self').hidden = screen !== 'home' && screen !== 'lobby';
   askName();
   if (screen === 'solo') pose(lookKey({ role: 'survivor', look }, 'clown'));
-  else stage.show(screen === 'lobby' ? 'lobby' : 'menu');
-  if (screen !== 'lobby') onlyMe();
+  else if (!stays) stage.show(screen === 'lobby' || lobby ? 'lobby' : 'menu');
+  if (screen !== 'lobby' && !lobby) onlyMe();
 }
 
 /** Whoever left a room has told the others and handed the match on. */
@@ -271,10 +274,9 @@ async function swap(): Promise<void> {
 
 function showMenu(screen: Screen = 'home', note = ''): void {
   closeCasino();
-  // Once done, How to play goes back beside Practice (index.html).
-  if (Tutorial.seen) {
-    $('alone').prepend($('learn'));
-  }
+  if (screen === 'home') stepped = undefined;
+  // Whoever has never done it sees it lit.
+  $('learn').classList.toggle('fresh', !Tutorial.seen);
   whole.menu(cleanCode(location.hash).length === 5);
   diary.leave('menu');
   playing = false;
@@ -523,6 +525,7 @@ async function stand(isle: number, size: number, wanted: () => boolean): Promise
 }
 
 async function practice(role: Role): Promise<void> {
+  if (!stepOut()) return;
   practiceRole = role;
   const me = { ...member(), bot: false, wants: role };
   const tonight = deck.tonight(toLearn() > 0);
@@ -912,6 +915,7 @@ function onlyMe(): void {
 function gather(list: Member[] = lobby?.who.length ? lobby.who : [member()]): void {
   fillRoom(list, lobby?.me ?? 0, lobby?.faces);
   board.wear(look);
+  $('learn').hidden = hasGuests();
   stage.setFriends(list);
   stage.gather(list.map((m, i) => ({ look: m.look, name: m.name, peer: lobby?.who[i]?.peer })), lobby?.me ?? 0);
   stage.remember(list.filter((_, i) => i !== (lobby?.me ?? 0)).map((m) => m.name));
@@ -1042,6 +1046,8 @@ setInterval(tellList, 1000);
 const comeback = new Comeback($('rejoin'), $('host'), member, (code) => void openRoom(code, false));
 async function openRoom(code: string, made: boolean, picked?: { host?: string }): Promise<void> {
   const turn = ++entering;
+  const known = stepped?.code === code;
+  stepped = undefined;
   checkCode = checkRelease();
   comeback.stop();
   // A quick return through the same link must let the goodbye leave first.
@@ -1258,7 +1264,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
   askName();
   // Who you are is asked right here. With a keyboard one can type at once.
   // Whoever holds a key down to talk would write it into the name.
-  naming.open(!controls.touch && !(voice.on && settings.push));
+  if (!known) naming.open(!controls.touch && !(voice.on && settings.push));
   // Practice takes another one from here on.
   if (lobby.hosting) lobby.prepare(SEATS, spare);
   spare = undefined;
@@ -1285,7 +1291,41 @@ async function renew(room: Lobby, build?: string): Promise<void> {
   if (renewing === room) renewing = undefined;
 }
 
+/** The room somebody stepped out of to learn or to practise. `mine`: I run it. */
+let stepped: { code: string; mine: boolean } | undefined;
+/** Whoever has friends in a room of their own stays with them. */
+const hasGuests = () => !!lobby?.hosting && lobby.who.length > 1;
+/** Out of the room for a lesson. False: a friend has just come, and that goes first. */
+function stepOut(): boolean {
+  if (hasGuests()) {
+    show('lobby');
+    return false;
+  }
+  if (!lobby) return true;
+  const at = { code: lobby.code, mine: lobby.hosting };
+  quitRoom();
+  stepped = at;
+  return true;
+}
+/** Back at the fire, in the room one came from. */
+async function toCamp(screen: 'lobby' | 'school' = 'lobby'): Promise<void> {
+  const at = stepped, turn = entering;
+  if (!at) return showMenu(screen === 'school' ? 'school' : 'home');
+  showMenu('lobby');
+  await gone;
+  if (stepped !== at || turn !== entering) return;
+  await openRoom(at.code, at.mine);
+  // The next chapter is one press away. A guest sees first whether the friend is still there.
+  if (screen === 'school' && lobby?.code === at.code && lobby.hosting && !$('lobby').hidden) show('school');
+}
+/** Out of a match, by oneself or with friends. */
+const leaveMatch = () => (stepped ? void toCamp() : leaveRoom());
+
 function leaveRoom(): void {
+  quitRoom();
+  showMenu();
+}
+function quitRoom(): void {
   const turn = ++entering;
   garland.enter('');
   // Offer a way back on the menu only while a match is on.
@@ -1305,7 +1345,6 @@ function leaveRoom(): void {
   seek();
   tellList();
   history.replaceState(history.state, '', location.pathname + location.search);
-  showMenu();
 }
 
 /** Someone sent a link: the one big button joins them. */
@@ -1372,7 +1411,12 @@ document.querySelectorAll<HTMLButtonElement>('[data-role]').forEach((b) => {
   b.onpointerenter = b.onfocus = () => pose(role === 'killer' ? 'fisherman' : lookKey({ role: 'survivor', look }, 'clown'));
 });
 /** One screen back. What was asked for there and is still being built does not open any more. A loading picture stays until its match is there. */
-const back = () => (raising && $('card').hidden ? showMenu() : show(!$('join').hidden ? 'games' : !$('school').hidden && $('chapters').classList.contains('whos') ? 'school' : 'home'));
+function back(): void {
+  if (stepped) return void ($('card').hidden && toCamp());
+  if (raising && $('card').hidden) return showMenu();
+  const inner = !$('solo').hidden || (!$('school').hidden && $('chapters').classList.contains('whos'));
+  show(!$('join').hidden ? 'games' : inner ? 'school' : lobby ? 'lobby' : 'home');
+}
 document.querySelectorAll<HTMLButtonElement>('[data-back]').forEach((b) => (b.onclick = back));
 $('leave').onclick = () => {
   const picked = seeking?.picked;
@@ -1390,8 +1434,7 @@ $('retry').onclick = async () => {
   await new Promise((done) => setTimeout(done, 600));
   if (turn === entering) void openRoom(again.code, false, again.picked);
 };
-$('quit').onclick = leaveRoom;
-$('home2').onclick = leaveRoom;
+$('quit').onclick = $('home2').onclick = leaveMatch;
 $('outside').onclick = () => stage.plaza?.comeOut();
 const totem: GateGame<Session> = {
   lobby: (dt, time) => stage.render(dt, time),
@@ -1622,6 +1665,8 @@ addEventListener('hashchange', () => {
   if (lobby && (casino?.match || (playing && !finished))) return history.replaceState(history.state, '', `#${lobby.code}`);
   if (goesIn(code)) {
     if ($('menu').hidden) showMenu('lobby');
+    // Another room: one meets its people outside, not at the fire.
+    if (stepped) stage.plaza?.enter();
     void openRoom(code, false);
   } else {
     if (lobby) leaveRoom();

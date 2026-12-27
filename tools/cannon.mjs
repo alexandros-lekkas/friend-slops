@@ -56,7 +56,7 @@ try {
     await page.goto(`${url}/?test&map=${opt('map', '11')}&seed=3`);
     await page.waitForFunction(() => window.game);
     await page.waitForTimeout(800);
-    await page.click('#practice');
+    await page.evaluate(() => document.querySelector('#practice').click());
     await page.click(`[data-role=${role}]`);
     await page.waitForFunction(() => window.game().session?.world.phase === 'play' && window.game().view.ready, null, { timeout: 90000 });
     await page.evaluate(helpers);

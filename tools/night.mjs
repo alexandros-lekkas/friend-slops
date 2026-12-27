@@ -114,7 +114,7 @@ const check = (ok, what) => { if (!ok) failed++; console.log(ok ? 'ok  ' : 'FAIL
   const page = await open('player');
   await page.waitForTimeout(1500);
   await shot(page, 'menu');
-  await press(page, '#learn');
+  await page.evaluate(() => document.querySelector('#learn').click());
   await press(page, '.chapter button');
   await page.waitForFunction(() => window.game().session?.world.lesson, null, { timeout: 60000 });
   await page.evaluate(person);

@@ -80,23 +80,19 @@ body[data-plaza] {
   #home h1 span { display: block; }
   #home h1 span + span { font-size: 1.14em; color: #ffda4b; }
   #menu #home #post.post { width: 100%; padding: 0; display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(12px, 2.4vh, 20px) 10px; }
-  #menu #home #post #alone { display: contents; }
-  #menu #home #post #alone .btn::before { display: none; }
   #menu #post #host[data-room] { gap: 12px; font-size: clamp(24px, 4.2vh, 32px); }
   #menu #host[data-room]::after { content: attr(data-room); letter-spacing: .05em; }
   #menu #note .reload { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 24px; border-radius: 30px; background: var(--gloss); color: var(--ui-ink); box-shadow: var(--lift), 0 0 0 3px var(--rim); }
   #menu #post #host:is(:focus-visible, [data-pad] :focus) { outline: 4px solid #006cb5; outline-offset: 5px; }
-  #home #post #alone::before { content: none; }
   #menu #post :is(#host, #rejoin) { grid-column: 1/-1; width: 100%; height: clamp(54px, 11vh, 86px); font-size: clamp(28px, 5vh, 40px); }
   #menu #post #host:not(.main) { font-size: clamp(16px, 2.5vh, 20px); height: clamp(46px, 7.5vh, 56px); }
   #menu #post #host:not(.main)::before, #menu #post #host:not(.main)::after { display: none; }
-  #menu #home #post :is(#learn, #practice).btn { width: 100%; min-width: 0; padding: 0 8px; margin: 0; color: var(--ui-ink); height: clamp(46px, 7.5vh, 56px); font-size: clamp(16px, 2.5vh, 20px); }
   #menu #home:has(#rejoin:not([hidden]), #note:not(:empty)) { gap: 24px; }
 
   /* Room list and entry. Only the list scrolls. */
-  #menu:has(:is(#games, #join, #school):not([hidden])) { background: var(--shade); }
-  #menu:has(:is(#join, #school):not([hidden])) > :is(#gear, #hush, #whole) { display: none; }
-  #menu :is(#games, #join, #school) {
+  #menu:has(:is(#games, #join):not([hidden])) { background: var(--shade); }
+  #menu:has(#join:not([hidden])) > :is(#gear, #hush, #whole) { display: none; }
+  #menu :is(#games, #join) {
     inset: var(--t) var(--r) var(--b) var(--l); margin: auto;
     align-items: center; justify-content: center; padding: 0; gap: 22px; width: auto;
   }
@@ -104,7 +100,7 @@ body[data-plaza] {
   #menu :is(#games, #join) .btn { color: var(--ui-ink); margin: 0; width: 100%; --h: 54px; }
   #menu #join .btn:disabled { color: #607181; }
   #menu :is(#games, #join) .btn.main { --h: clamp(56px, 9vh, 72px); font-size: clamp(23px, 4vh, 28px); }
-  #menu :is(#games, #join, #school) .btn.out, #manual > .btn.main { width: 134px; --h: 48px; font-size: 19px; }
+  #menu :is(#games, #join) .btn.out, #manual > .btn.main { width: 134px; --h: 48px; font-size: 19px; }
   #menu #games #joiner { font-size: 20px; color: var(--ui-ink); }
   #menu #games .post .btn { margin: 0; }
   #menu #games { flex-flow: row; gap: clamp(30px, 5vw, 66px); }
@@ -129,13 +125,13 @@ body[data-plaza] {
   #open #roomHint { font-size: 16px; }
   #menu #join { gap: 16px; }
   /* Folded ribbon ends and a pressed star seal. */
-  #join .title, #open h2, #school h2, #tidings h1 {
+  #join .title, #open h2, #tidings h1 {
     position: relative; align-self: center; display: flex; align-items: center; gap: 10px;
     margin: 0; padding: 0 34px; min-height: 48px; color: var(--ui-ink);
     font: 900 22px/1.1 var(--ui-hand); text-shadow: 0 1px #fff8;
     background: var(--honey); clip-path: polygon(0 0,100% 0,calc(100% - 13px) 50%,100% 100%,0 100%,13px 50%);
   }
-  #join .title::before, #open h2::before, #school h2::before, #tidings h1::before {
+  #join .title::before, #open h2::before, #tidings h1::before {
     content: '★'; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
     font: 900 18px/1 system-ui; color: #98621b; background: #fff3ae;
     box-shadow: inset 0 0 0 2px #e4a329, 0 0 0 2px #fff9d2, 0 3px 0 #cc8e26;
@@ -154,16 +150,6 @@ body[data-plaza] {
   #tiles.wrong i:not(.none) { color: var(--ui-ink); }
   #tiles.wrong i.invalid:not(.none) { color: var(--ui-blood); }
   #tiles.wrong { --rim: var(--ui-blood); }
-  #menu #school { gap: 16px; }
-  #school .lessons { display: flex; flex: none; gap: 16px; }
-  #school:has(.whos) #controls { display: none; }
-  #school:not(:has(.whos)) h2 span + span, #school:has(.whos) h2 span:first-child { display: none; }
-  #school h2 { flex: none; }
-  #school #chapters { width: 100%; justify-content: center; padding: 12px; scrollbar-width: thin; }
-  #chapters .chapter > button { border: 0; padding: 8px; border-radius: 18px; font-family: var(--ui-hand); font-weight: 900; background: var(--gloss); box-shadow: var(--lift); }
-  #chapters .chapter :is(i, img) { border-radius: 12px; }
-  #chapters .chapter b { background: var(--honey); color: var(--ui-ink); box-shadow: 0 0 0 3px white; }
-  #chapters .chapter span { padding: 10px 0 6px; }
 
   @media (max-aspect-ratio: 11/10) {
     #menu #gear { top: calc(var(--t) + var(--step)); right: var(--r); }
@@ -195,12 +181,6 @@ body[data-plaza] {
       content: ''; width: 10px; height: 10px; flex: none; margin: -5px auto 5px;
       border: solid #52718c; border-width: 0 3px 3px 0; rotate: 45deg;
     }
-    #school h2 { min-height: 40px; font-size: 18px; }
-    #school #chapters.whos { --card: min(23%, 36vh); }
-    #menu #school { gap: 6px; }
-    #school #chapters:not(.whos) { --card: min(32%, 49vh); padding-block: 9px; }
-    #school #chapters:not(.whos) img { aspect-ratio: 3.2; }
-    #school #chapters .chapter span { padding: 7px 0 3px; }
     #menu #join, #menu #join .post { gap: 12px; }
   }
 
@@ -318,7 +298,7 @@ body[data-plaza] {
 
   /* Same motion and focus across all controls. A focus ring stays distinct from a selection. */
   @media (hover: hover) {
-    #menu #post .btn:enabled:hover, #menu .btn.btn:enabled:hover, #settings button:hover, #listed:hover, #rooms .game:enabled:hover, #chapters button:hover {
+    #menu #post .btn:enabled:hover, #menu .btn.btn:enabled:hover, #settings button:hover, #listed:hover, #rooms .game:enabled:hover {
       --near: 1.035; filter: none; color: #734508; box-shadow: var(--lift), 0 0 0 4px var(--rim);
     }
     #settings .picks label:hover span { color: #754600; }
@@ -327,7 +307,7 @@ body[data-plaza] {
   #settings .picks input:is(:focus-visible, [data-pad] :focus) + span, #join #tiles:focus-within {
     outline: 4px solid #006cb5; outline-offset: 3px; filter: none;
   }
-  #chapters button:is(:focus-visible, [data-pad] :focus), #rooms .game:is(:focus-visible, [data-pad] :focus) { outline-offset: -4px; }
+  #rooms .game:is(:focus-visible, [data-pad] :focus) { outline-offset: -4px; }
   #menu #post .btn:enabled:is(:active, .down), #menu .btn.btn:enabled:is(:active, .down), #settings button:active, #rooms .game:enabled:active, #listed:active {
     --near: .96; transition-duration: 55ms; box-shadow: inset 0 3px 8px #18394b45, 0 0 0 3px var(--rim);
   }
@@ -356,8 +336,8 @@ body[data-plaza] {
       content: 'A'; display: grid; place-items: center; padding: 0; font: 900 18px var(--ui-hand);
       border-radius: 50%; width: 30px; height: 30px; color: white; background: var(--ui-moss); box-shadow: none;
     }
-    #chapters button:focus, #rooms .game:focus { outline-offset: 3px; box-shadow: 0 0 0 4px white, 0 0 0 8px #006cb5; }
-    #chapters button:focus::after, #settings > .round::after {
+    #rooms .game:focus { outline-offset: 3px; box-shadow: 0 0 0 4px white, 0 0 0 8px #006cb5; }
+    #settings > .round::after {
       content: 'A'; position: absolute; left: 12px; top: 12px; display: grid; place-items: center;
       border-radius: 50%; width: 32px; height: 32px; font: 900 19px var(--ui-hand); background: var(--ui-moss);
       color: white; box-shadow: 0 0 0 3px white, 0 3px 6px #14334b55;

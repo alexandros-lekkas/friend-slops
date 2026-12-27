@@ -51,21 +51,9 @@
         <div id="post" class="post">
           <button class="btn main" id="rejoin" hidden>Rejoin</button>
           <button class="btn main" id="host">Play</button>
-          <div id="alone">
-            <button class="btn" id="learn">How to play</button>
-            <button class="btn" id="practice">Practice</button>
-          </div>
         </div>
         <p class="say" id="note" role="alert"></p>
       </div>
-      <script>
-        // Whoever has never done it sees How to play on a board of its own. main.ts puts it back.
-        try {
-          if (!localStorage.getItem('taught')) {
-            document.getElementById('post').insertBefore(document.getElementById('learn'), document.getElementById('alone'));
-          }
-        } catch (e) {}
-      </script>
       <div class="panel" id="games" hidden>
         <div id="open"><h2>Open games</h2><div role="status"><p id="none"></p><p id="roomHint"></p></div><ul id="rooms" aria-label="Open games"></ul></div>
         <div class="post">
@@ -94,6 +82,7 @@
         <h2><span>How to play</span><span>Choose a killer</span></h2>
         <div id="chapters"></div>
         <div class="lessons">
+          <button class="btn" id="practice">Practice</button>
           <button class="btn out" id="controls">Controls</button>
           <button class="btn out" data-back>Back</button>
         </div>
@@ -117,6 +106,7 @@
         <label><i class="my-face" aria-hidden="true"></i><input class="sign" id="name" maxlength="14" size="9" placeholder="Your name" aria-label="Your name" autocomplete="off" spellcheck="false" enterkeyhint="done" /></label>
         <button class="btn round" data-look="1" aria-label="Next character"><i class="ui-icon painted">&#xe001;</i></button>
       </div>
+      <button class="btn" id="learn">How to play</button>
       <button class="btn round" id="gear" aria-label="Settings"></button>
       <button class="btn round toggle" id="hush" aria-label="Sound"><i class="ui-icon painted">&#xe002;</i></button>
     </main>
@@ -179,7 +169,7 @@
           var button = e.target.closest && e.target.closest('button');
           if (up() || broken || !button || button.disabled) return;
           // It counts, as soon as somebody is there to hear it.
-          if (/^(host|learn|practice)$/.test(button.id)) document.body.setAttribute('data-pressed', button.id);
+          if (/^host$/.test(button.id)) document.body.setAttribute('data-pressed', button.id);
           say('Loading');
         });
         // Somebody sent a link: the one big button joins them. main.ts says the same.

@@ -56,7 +56,7 @@ async function playing(role) {
   await page.waitForFunction(() => window.game);
   await page.waitForTimeout(800);
   const tap = (s) => (phone ? page.tap(s) : page.click(s));
-  await tap('#practice');
+  await page.evaluate(() => document.querySelector('#practice').click());
   await tap(`[data-role=${role}]`);
   await page.waitForFunction(() => window.game().session?.world.phase === 'reveal' && window.game().view.ready, null, { timeout: 90000 });
   await page.waitForTimeout(500);

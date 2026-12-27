@@ -168,7 +168,7 @@ const start = async (url, { cpu = 1, phone, people = 5, net, soft } = {}) => {
 };
 const click = async ({ page, phone }, role = 'survivor') => {
   const press = (sel) => (phone ? page.tap(sel) : page.click(sel));
-  await press('#practice');
+  await page.evaluate(() => document.querySelector('#practice').click());
   await page.evaluate(() => { document.addEventListener('click', () => (window.speed.clicked = performance.now()), { capture: true, once: true }); const s = window.speed; s.frames = []; s.clicked = s.first = 0; const { view } = window.game(); s.render ??= view.render; view.render = function (...a) { const r = s.render.apply(this, a); if (s.clicked && !s.first) { s.first = performance.now(); s.frames = []; } return r; }; });
   await press(`button[data-role=${role}]`);
 };

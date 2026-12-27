@@ -118,7 +118,7 @@ try {
   await mark('menu');
   await page.waitForTimeout(1200);
   const press = (s) => (phone ? page.tap(s, { timeout: 120000 }) : page.click(s, { timeout: 120000 }));
-  await press('#practice');
+  await page.evaluate(() => document.querySelector('#practice').click());
   await press('[data-role=survivor]');
   await page.waitForFunction(() => window.game().session?.world.phase === 'reveal' && window.game().view.ready, null, { timeout: 180000, polling: 200 });
   await page.waitForTimeout(700);

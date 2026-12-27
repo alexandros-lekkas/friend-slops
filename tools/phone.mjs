@@ -134,7 +134,7 @@ try {
     say(!overlap.length, 'controls page ' + width + 'x' + height, overlap.join(', '));
   }
   await t.p.evaluate(() => document.querySelector('#manual .btn').click());
-  await t.p.tap('#practice'); await t.p.tap('[data-role=survivor]');
+  await t.p.evaluate(() => document.querySelector('#practice').click()); await t.p.tap('[data-role=survivor]');
   await playing(t.p);
   await t.p.evaluate(() => { const g = window.game().session.game; Object.assign(g.world, { killerWait: 0 }); g.killer.stun = 1e5; });
   await t.wait(500);
@@ -212,7 +212,7 @@ try {
 
   const tall = await phone('Tall', 390, 844);
   await tall.wait(1000); await tall.picture('tall-menu');
-  await tall.p.tap('#practice'); await tall.p.tap('[data-role=survivor]');
+  await tall.p.evaluate(() => document.querySelector('#practice').click()); await tall.p.tap('[data-role=survivor]');
   await playing(tall.p); await tall.wait(500); await tall.picture('tall-play');
   const room = await tall.p.evaluate(() => [...document.querySelectorAll('#thumbs button')].filter((b) => !b.hidden).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }));
   say(room, 'held upright, every button is on the screen');

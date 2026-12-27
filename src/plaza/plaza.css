@@ -19,7 +19,7 @@ body.fingers[data-plaza=on]:where(:not(:has(#lobby.seeks, :is(#settings, #guide,
 }
 #hop i { width: 44px; height: 44px; }
 #members > .off { visibility: hidden; }
-body:not([data-inside]) #lobby :is(#roles, #outside), body[data-inside] #lobby #leave { display: none; }
+body:not([data-inside]) #lobby :is(#roles, #outside), body[data-inside] #lobby #leave, body[data-plaza] #learn, #menu:not(:has(#lobby:not([hidden], .seeks))) #learn { display: none; }
 
 body[data-plaza] {
   #menu #self {
@@ -154,7 +154,7 @@ body[data-plaza] {
   #emotes::after { color: var(--ui-ink); }
   #emotes[data-name=""]::after { display: none; }
   &:has(#emotes:not([hidden])) #menu > :not(#scene) { visibility: hidden; }
-  &:has(:is(#settings, #guide, #manual, #tidings, #emotes, #games, #join, #school):not([hidden]), #lobby:not([hidden]) #wait:not(:empty), #home:not([hidden]) #note:not(:empty)) #slop { visibility: hidden; }
+  &:has(:is(#settings, #guide, #manual, #tidings, #emotes, #games, #join):not([hidden]), #lobby:not([hidden]) #wait:not(:empty), #home:not([hidden]) #note:not(:empty)) #slop { visibility: hidden; }
 }
 #slop {
   position: fixed; z-index: 2; left: 0; top: 0; width: max-content; max-width: min(250px, 65vw);
