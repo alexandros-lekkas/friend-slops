@@ -1,9 +1,27 @@
-import { Color, Group, InstancedMesh, MeshStandardMaterial, BoxGeometry, Object3D, CylinderGeometry, Mesh } from 'three';
+import { Color, Group, InstancedMesh, MeshStandardMaterial, BoxGeometry, Object3D, CylinderGeometry, Mesh, Matrix4 } from 'three';
 import { DOORS, height, JAMBS, OPENING, PROPS, VAN, WALLS } from './course';
 import type { Cut } from './woodwork';
 
 const wood = '#825b40', trim = '#604539', plaster = '#c4b090', teal = '#547b70';
 const tile = ['#8e7558', '#a79070', '#958162', '#aa8c66'];
+
+function batchBoxes(root: Group) {
+  const boxes: Mesh<BoxGeometry, MeshStandardMaterial>[] = [];
+  root.updateMatrixWorld(true);
+  root.traverse((part) => {
+    if (part instanceof Mesh && !(part instanceof InstancedMesh) && part.geometry instanceof BoxGeometry) boxes.push(part);
+  });
+  if (!boxes.length) return;
+  const batch = new InstancedMesh(boxes[0].geometry, new MeshStandardMaterial({ roughness: 0.88 }), boxes.length);
+  const inverse = root.matrixWorld.clone().invert(), matrix = new Matrix4();
+  boxes.forEach((box, i) => {
+    batch.setMatrixAt(i, matrix.multiplyMatrices(inverse, box.matrixWorld));
+    batch.setColorAt(i, box.material.color);
+    box.removeFromParent();
+  });
+  batch.castShadow = batch.receiveShadow = true;
+  root.add(batch);
+}
 
 function floors(root: Group, cut: Cut) {
   const blocks: { x: number; y: number; z: number; w: number; d: number; tint: number }[] = [];
@@ -98,7 +116,11 @@ function town(root: Group, cut: Cut) {
   cut(root, '#9e967e', 4, -5.65, 2.68, 26, 0.27, 0.64);
   for (let i = 0; i < 34; i++) {
     const x = (i - 7) * 0.78;
-    cut(root, '#938b79', x, -5.48, -10.02, 0.76, 0.08, 0.22);
+    cut(root, '#938b79', x, -5.48, -10.02, 0.75, 0.08, 0.22);
+    for (let row = 0; row < 3; row++) {
+      const tint = ['#aaa08a', '#b8ab93', '#a69a87'][(i * 7 + row + Math.floor(i / 3)) % 3];
+      cut(root, tint, x + (row % 2) * 0.39, -5.493, -9.56 + row * 0.55, 0.752, 0.025, 0.526);
+    }
     if (i % 3 === 0) cut(root, '#a99971', x, -5.649, -15.6, 0.91, 0.025, 0.096);
   }
   const faces = ['#ad8469', '#9da29a', '#b39b79', '#8b9485'];
@@ -117,7 +139,16 @@ function town(root: Group, cut: Cut) {
       cut(b, '#60787b', j, py, 1.33, 0.65, 1.01, 0.07);
       cut(b, '#b1a38d', j, py, 1.38, 0.66, 0.045, 0.036);
       cut(b, '#baaa93', j, py - 0.62, 1.31, 0.91, 0.10, 0.26);
+      if ((i * 7 + row + Math.round(j)) % 4 === 0) {
+        cut(b, '#795a43', j, py - 0.52, 1.47, 0.68, 0.13, 0.29);
+        for (let leaf = 0; leaf < 5; leaf++) {
+          const dx = (leaf - 2) * 0.12, rise = 0.12 + ((i + row + leaf * 3) % 4) * 0.037;
+          cut(b, leaf % 2 ? '#708165' : '#59715c', j + dx, py - 0.46 + rise / 2, 1.49, 0.15, rise, 0.16).rotation.z = dx * 1.5;
+        }
+      }
     }
+    cut(b, '#675a4a', -0.98, -h / 2 + 1.02, 1.25, 0.92, 2.03, 0.19);
+    cut(b, i % 2 ? '#576c61' : '#86634e', -0.98, -h / 2 + 0.99, 1.36, 0.74, 1.93, 0.09);
     cut(b, '#6a6055', 0, h / 2, 0, 5.03, 0.19, 2.62);
     cut(b, '#816653', 0, h / 2 + 0.37, 0, 4.65, 0.78, 1.88);
     cut(b, '#6b6253', (i % 3 - 1) * 1.3, h / 2 + 0.78, -0.5, 0.36, 1.10, 0.48);
@@ -151,9 +182,12 @@ function van(root: Group, cut: Cut) {
 
 export function house(cut: Cut) {
   const root = new Group();
-  town(root, cut);
-  floors(root, cut);
-  walls(root, cut);
+  for (const build of [town, floors, walls]) {
+    const section = new Group();
+    build(section, cut);
+    batchBoxes(section);
+    root.add(section);
+  }
   van(root, cut);
   const props = PROPS.map(({ x, z }, i) => {
     const intact = new Group(), shards = new Group(), y = height(x, z);
