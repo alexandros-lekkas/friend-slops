@@ -43,19 +43,34 @@ export function prowl(g: Game, dt: number): void {
   s.yaw = step(s, to, STRIDE * dt).yaw;
 }
 
+/** Who stays when two or more share an evening and everybody still in falls short. */
+export function savedByBell(w: World): number {
+  if (w.players.length < 2) return -1;
+  const inn = w.players.filter((p) => !p.out);
+  const amt = due(w);
+  if (!inn.length || inn.some((p) => p.paid || p.cash >= amt)) return -1;
+  return inn.sort((a, b) => b.cash - a.cash || (b.earned ?? 0) - (a.earned ?? 0) || a.id - b.id)[0].id;
+}
+
 /** Midnight. Everybody pays, or loses their seat. No debt survives the bell. True if somebody has to be dragged off. */
 export function collect(g: Game): boolean {
-  const w = g.world, amt = due(w);
+  const w = g.world, amt = due(w), save = savedByBell(w);
   let any = false;
   for (const p of w.players) {
     p.owes = 0;
     delete p.perk;
+    delete p.saved;
     if (p.out) {
       p.out = 'house';
       p.cash = 0;
       continue;
     }
     p.short = !p.paid && p.cash < amt;
+    if (p.id === save) {
+      p.short = false;
+      p.saved = true;
+      continue;
+    }
     if (!p.paid && !p.short) pay(g, p);
     if (!p.short) continue;
     p.out = p.returned || w.day === DAYS ? 'house' : 'alley';

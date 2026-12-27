@@ -24,7 +24,9 @@ export function finishPlate(g: Game, p: Player) {
   const amt = platePay(w.day);
   p.scrub = 0;
   w.plates++;
+  const before = p.cash;
   p.cash += amt;
+  if (p.cash > before) p.earned = w.clock;
   g.events.push({ k: 'plate', p: p.id, amt });
 }
 

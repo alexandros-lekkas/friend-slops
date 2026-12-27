@@ -71,6 +71,10 @@ export interface Player extends Body, Entry {
   paid?: boolean;
   /** He dragged me off last midnight. */
   short?: boolean;
+  /** Stayed in when everybody still in fell short. */
+  saved?: boolean;
+  /** When this purse last grew. Ties at the bell use it, then the seat. */
+  earned?: number;
   /** No more money falls out of my pockets until then. */
   spilt: number;
   coffee: boolean;
@@ -262,6 +266,10 @@ export const PRACTICE = 200;
 
 /** The one number that counts: what somebody has, less what they owe. */
 export const worth = (p: { cash: number; owes: number }): number => p.cash - p.owes;
+/** Remember a gain so a midnight tie can pick who earned last. */
+export function noteEarn(p: { cash: number; earned?: number }, before: number, clock: number): void {
+  if (p.cash > before) p.earned = clock;
+}
 /** The most one person may have on a table now. */
 export const limit = (w: World): number => w.phase === 'day' && w.until - w.clock > NO_LIMIT ? of(LIMITS, w.day) : Infinity;
 /** What p can still put on table s. */

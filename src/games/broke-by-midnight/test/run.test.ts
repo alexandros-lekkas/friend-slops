@@ -248,7 +248,8 @@ describe('money on the floor', () => {
     run(g, DAY + 1);
     expect(w.chips).toEqual([]);
     expect(all).toBe(300 + loan(1));
-    expect(g.events.reduce((n, e) => n + (e.k === 'paid' || e.k === 'dragged' ? e.amt : 0), 0)).toBe(all);
+    expect(g.events.reduce((n, e) => n + (e.k === 'paid' || e.k === 'dragged' ? e.amt : 0), 0)
+      + w.players.reduce((n, p) => n + (p.saved ? p.cash : 0), 0)).toBe(all);
   });
 });
 
@@ -324,7 +325,7 @@ describe('a new host', () => {
     const h = new Game(JSON.parse(JSON.stringify(g.world)));
     run(h, DAY - when + 6);
     expect(h.world).toMatchObject({ phase: 'night', dragging: false });
-    expect(h.world.players.map((p) => [p.short, p.owes > 0])).toEqual([[true, false], [true, false], [true, false]]);
+    expect(h.world.players.map((p) => [p.short, p.owes > 0, !!p.saved])).toEqual([[false, false, true], [true, false, false], [true, false, false]]);
   });
 });
 
