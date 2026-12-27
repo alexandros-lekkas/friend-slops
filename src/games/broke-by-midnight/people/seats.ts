@@ -2,7 +2,7 @@
 import type { Kind } from '../sim/room';
 
 /** No stool there: people stand. The number is how far they step up to it from where the rules have them. */
-export const ON_FOOT: Partial<Record<Kind, number>> = { pusher: 0, sink: 0.34, shop: 0.42, rocket: 0, plinko: 0 };
+export const ON_FOOT: Partial<Record<Kind, number>> = { cups: 0, pusher: 0, sink: 0.34, shop: 0.42, rocket: 0, plinko: 0 };
 
 /** The rim in front of each seat: its height, then how far ahead it begins on the line of the left hand and of the right. */
 const RIMS: Partial<Record<Kind, readonly (readonly [high: number, left: number, right: number])[]>> = {
