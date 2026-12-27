@@ -1,8 +1,7 @@
-import * as room from './room';
 import { PERKS, buyIn, inAlley, mayPlay, stake } from './evening';
 import { offer, spin, startSpin } from './final';
 /** The rules. No drawing, no network, no real clock: tests play whole games with it. */
-import { barriers, PLACES, START } from './room';
+import { arrival, barriers, PLACES } from './room';
 import type { Body, Input, Rules } from '../party/types';
 import { TICK, move } from './move';
 import * as rules from '../games/rules';
@@ -98,8 +97,7 @@ export class Game {
   }
 
   private place(p: Player): void {
-    const start = inAlley(p) ? ('ALLEY_START' in room ? room.ALLEY_START as typeof START : PLACES.find((q) => q.kind === 'sink')!.seats[0]) : START;
-    Object.assign(p, { x: start.x + ((p.id % 4) - 1.5) * 1.3, z: start.z + Math.floor((p.id % MOST) / 4) * 1.2, y: 0, vx: 0, vy: 0, vz: 0, at: -1, down: 0 });
+    Object.assign(p, { ...arrival(p.id, inAlley(p)), y: 0, vx: 0, vy: 0, vz: 0, at: -1, down: 0 });
   }
 
   drive(id: number, input: Input): void {

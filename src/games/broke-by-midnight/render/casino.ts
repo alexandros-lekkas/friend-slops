@@ -1,7 +1,7 @@
 /** The building and everything in it that never moves. */
 import * as THREE from 'three';
 import { detail, FINISHES, GRAIN, type Kit } from '../party/kit';
-import { ground, LIARS, SALON, PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS, TRACK } from '../sim/room';
+import { BAR, CRAPS, ground, LIARS, SALON, PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS, TRACK } from '../sim/room';
 import type { Tables } from './tables';
 import { stool } from './chairs';
 import { PENDANT } from './lamps';
@@ -11,11 +11,10 @@ import { floorPlan, rooms } from './rooms';
 import * as art from './art';
 
 const TALL = 5.6;
-export const WATCH_AT = new THREE.Vector3(0, 3.94, SALON.front + 0.48);
+export const WATCH_AT = new THREE.Vector3(0, 3.96, SALON.front + 1.12);
 
 /** A green enamel dome. The lower lip and the opal glass are visible from every stool. */
-function pokerLamp(k: Kit, { x, z }: { x: number; z: number }): void {
-  const y = PENDANT.y;
+function pokerLamp(k: Kit, { x, z }: { x: number; z: number }, y = PENDANT.y): void {
   k.from(x, y, z);
   k.turned('metal', BRASS, [[0.08, 0.33], [0.1, 0.39], [0.055, 0.43], [0.078, 0.46], [0.034, 0.51], [0.02, 0.54],
     [0.02, TALL - y - 0.14], [0.15, TALL - y - 0.04], [0.16, TALL - y]], {}, 16);
@@ -52,7 +51,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
     const m = ry === undefined ? new THREE.Matrix4().makeRotationX(-Math.PI / 2) : new THREE.Matrix4().makeRotationY(ry);
     washes.push({ m: m.scale(new THREE.Vector3(w, h, 1)).setPosition(x, y, z), c: new THREE.Color(color).multiplyScalar(power) });
   };
-  wash(SHOP.x, 2.2, HALF_Z - 0.04, 7, 2.2, 0xffa040, 0.3, Math.PI);
+  wash(SHOP.x, 2.2, SHOP.z - 1.14, 5, 1.6, 0xffa040, 0.3, 0);
 
   // The posts, mouldings and tiny fittings on the machines are seen mostly from the aisle.
   const low = detail.low;
@@ -163,6 +162,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   rooms(k);
   pokerLamp(k, PENDANT);
   pokerLamp(k, LIARS);
+  pokerLamp(k, { x: CRAPS.x, z: CRAPS.z - 0.4 }, 3.35);
 
   // A pair of scrolls holds the watch by its winding loop.
   k.from(WATCH_AT.x, WATCH_AT.y, WATCH_AT.z);
@@ -180,7 +180,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
     plant(k.from(x, 0, z), i * 1.3);
     palm(k, i * 1.3, i < 4 ? 2.35 : x < 0 ? 2.02 : 1.56);
   });
-  velvet(k.from(0, 0, SALON.front), 13.95, 4.6, 2.04);
+  velvet(k.from(0, 0, SALON.front + 0.55), 14.15, 5.31, 2.48);
   velvet(k.from(-12.98, 0, -14.52), 5.1, 4.4, 1.04);
   velvet(k.from(0, 0, HALF_Z - 0.44, Math.PI), 7.6, 4.33, 1.72);
   // The far seats at poker look across the track. Frame the sign behind them in velvet.
@@ -216,8 +216,8 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   k.from();
 
   // Lamps behind the shelf and on either side of the bookie.
-  for (const y of [1.12, 1.68, 2.24, 2.8]) wash(14.55, y, -HALF_Z + 0.08, 7.3, 0.54, 0xffa232, 0.54, 0);
-  wash(HALF_X - 0.16, 2.1, 0, 5.7, 3, 0xffb451, 0.37, -Math.PI / 2);
+  wash(BAR.x + 1.89, 1.17, BAR.z, 7.3, 0.54, 0xffa232, 0.54, -Math.PI / 2);
+  wash(-HALF_X + 0.16, 2.1, TRACK.z, 5.7, 3, 0xffb451, 0.37, Math.PI / 2);
   const lit = new THREE.InstancedMesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: art.pool(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), washes.length);
   washes.forEach(({ m, c }, i) => { lit.setMatrixAt(i, m); lit.setColorAt(i, c); });
   lit.renderOrder = -1;

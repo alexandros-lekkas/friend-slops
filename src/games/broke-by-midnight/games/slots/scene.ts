@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Kit, paint } from '../../party/kit';
-import { PLACES } from '../../sim/room';
+import { PLACES, slotSide } from '../../sim/room';
 import type { Scene, Tables } from '../../render/tables';
 import { BRASS } from '../../render/furniture';
 import { fine } from '../../render/fittings';
@@ -39,9 +39,9 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const at: number[] = [], uv: number[] = [], index: number[] = [];
   const p = drum.attributes.position, each = p.count;
   ids.forEach((s) => { for (let i = 0; i < 3; i++) {
-    const first = at.length / 3;
+    const first = at.length / 3, side = slotSide(PLACES[s].x);
     // A real reel is round: the middle comes forward.
-    for (let v = 0; v < each; v++) at.push(PLACES[s].x + 0.425 - 0.075 * (p.getY(v) / (TALL / 2)) ** 2, 1.45 + p.getY(v), PLACES[s].z - (i - 1) * PITCH - p.getX(v));
+    for (let v = 0; v < each; v++) at.push(PLACES[s].x + side * (0.425 - 0.075 * (p.getY(v) / (TALL / 2)) ** 2), 1.45 + p.getY(v), PLACES[s].z - side * ((i - 1) * PITCH + p.getX(v)));
     index.push(...Array.from(drum.index!.array, (n) => n + first));
     uv.push(...drum.attributes.uv.array);
   } });
@@ -80,7 +80,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     const a = noise(i) * 2 - 1, far = 0.35 + noise(i + 40) * 0.95, up = big ? 4.2 + noise(i + 80) * 2 : 1.1 + noise(i + 80) * 1.1, G = 9.8;
     const land = (up + Math.sqrt(up * up + 2 * G * 0.24)) / G, hop = 0.24, on = Math.min(1, t / (land + hop));
     const y = t < land ? 0.25 + up * t - G / 2 * t * t : t < land + hop ? 0.02 + Math.sin((t - land) / hop * Math.PI) * 0.09 : 0.02;
-    spot.set(X + 0.72 + far * on, y, z + a * 0.95 * on + (noise(i + 9) - 0.5) * 0.4);
+    spot.set(X + slotSide(X) * (0.72 + far * on), y, z + a * 0.95 * on + (noise(i + 9) - 0.5) * 0.4);
     tilt.setFromEuler(spinning.set((1 - on) * 14 * (a + 0.3), i, (1 - on) * 11));
   };
   // Where the ball of an arm is: at rest, and pulled down.
@@ -88,7 +88,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const ends = [new THREE.Vector3(), new THREE.Vector3()];
   arms.onBeforeRender = (_r, _s, camera) => {
     if (lever.s < 0 || !(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
-    ends.forEach((v, i) => { v.copy(ball[i]); v.x += PLACES[lever.s].x - 0.06; v.y += PIVOT; v.z += PLACES[lever.s].z; });
+    const { x, z } = PLACES[lever.s], side = slotSide(x);
+    ends.forEach((v, i) => { v.copy(ball[i]); v.x = x + side * (v.x - 0.06); v.y += PIVOT; v.z = z + side * v.z; });
     place(camera, ends[0], ends[1], 0.095);
   };
   let before = 0;
@@ -116,7 +117,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       for (const s of ids) {
         const { x: X, z } = PLACES[s];
         stools(s);
-        k.from(X, 0, z, Math.PI / 2);
+        k.from(X, 0, z, slotSide(X) * Math.PI / 2);
         k.add('metal', BRASS, foot).add('satin', LACQUER, body).add('satin', LACQUER, head);
 
         // The door below: a fan in relief, a lock and a coin tray.
@@ -163,7 +164,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         k.turned('metal', BRASS, [[0, 0], [0.175, 0], [0.175, 0.055], [0.155, 0.075], [0, 0.08]], { x: 0.615, y: PIVOT, z: -0.06, rz: -Math.PI / 2 }, 28);
         for (let i = 0; i < 4; i++) k.add('metal', 0x9a6c30, screw, { x: 0.694, y: PIVOT + Math.sin(i * 1.57 + 0.78) * 0.125, z: -0.06 + Math.cos(i * 1.57 + 0.78) * 0.125, sx: 0.5 });
       }
-      for (const s of [ids[0], ids[2]]) sign('SLOTS', 0xff785c, 0.62, PLACES[s].x, 3.24, PLACES[s].z + 1.05, Math.PI / 2);
+      sign('SLOTS', 0xff785c, 0.6, (PLACES[ids[0]].x + PLACES[ids[2]].x) / 2, 3.29, PLACES[ids[1]].z + 0.68);
     },
     event(view, e, w, me) {
       if (e.k === 'punch' && e.p === me) view.shake = 0.8;
@@ -175,8 +176,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
     },
     camera({ x: X, z, target, box }) {
       target.y = 1.46;
-      box(X + 0.425, target.y, z, 0, 0.9, 1.28);
-      box(X - 0.06, PIVOT + 0.54, z - 0.84, 0.19, 0.19, 0.19);
+      box(X + slotSide(X) * 0.425, target.y, z, 0, 0.9, 1.28);
+      box(X - slotSide(X) * 0.06, PIVOT + 0.54, z - slotSide(X) * 0.84, 0.19, 0.19, 0.19);
     },
     frame(w) {
       let v = 0;
@@ -208,7 +209,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
         if (mine && !lever.held) lever.pull *= Math.exp(-9 * dt);
         if (mine && t.phase === 'done') lever.hand = false;
         const pull = mine && (lever.held || lever.hand) ? lever.pull : auto;
-        m.makeRotationY(Math.PI / 2).setPosition(PLACES[s].x - 0.06, PIVOT, PLACES[s].z).multiply(turn.makeRotationX(pull * SWING));
+        const side = slotSide(PLACES[s].x);
+        m.makeRotationY(side * Math.PI / 2).setPosition(PLACES[s].x - side * 0.06, PIVOT, PLACES[s].z).multiply(turn.makeRotationX(pull * SWING));
         arms.setMatrixAt(n, m);
       });
       let n = 0;
@@ -226,7 +228,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
         }
         if (!big) continue;
         glory.visible = true;
-        glory.position.set(PLACES[s].x - 0.42, 2.1, z);
+        glory.rotation.y = slotSide(PLACES[s].x) * Math.PI / 2;
+        glory.position.set(PLACES[s].x - slotSide(PLACES[s].x) * 0.42, 2.1, z);
         glory.rotation.z = age * 0.5;
         glory.material.opacity = Math.min(1, age * 5) * Math.min(1, Math.max(0, 3.2 - age)) * (0.55 + Math.sin(age * 14) * 0.15);
       }

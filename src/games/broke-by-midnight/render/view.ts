@@ -85,6 +85,7 @@ export class View {
     this.scene.background = new THREE.Color(0x0a0508);
     this.mist = haze(weak);
     this.clock.root.position.copy(WATCH_AT);
+    this.clock.root.scale.setScalar(1.58);
     this.scene.add(this.gates.root, this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak, this.wardrobe)).root);
 

@@ -1,12 +1,12 @@
 /** Where the light of the still room comes from. Read by tools/broke-by-midnight/light.mjs, which works out how it falls; the game only sees the result. */
-import { BAR, CRAPS, HILO, HALF_X, HALF_Z, JACK, MINES_Z, MONEY_WHEEL_AT, PLINKO, POKER, ROCKET, ROULETTE, SHARK, SHOP, SINK, SLOTS, TRACK } from '../sim/room';
+import { BAR, CRAPS, HILO, HALF_X, HALF_Z, JACK, MINES_Z, MONEY_WHEEL_AT, PLINKO, POKER, SALON, ROCKET, ROULETTE, SHARK, SHOP, SINK, SLOTS, TRACK } from '../sim/room';
 
 /** The box the light is known in, and how many points across, up and deep. */
 export const GRID = { x: -HALF_X, y: 0.05, z: -HALF_Z, w: HALF_X * 2, h: 5.5, d: HALF_Z * 2, nx: 72, ny: 14, nz: 52 };
 /** The brightest light that the pictures can hold. */
 export const MOST = 1.2;
 /** Bottom of the green shade. It hangs in the middle of the felt, above the sightline across it. */
-export const PENDANT = { ...POKER, y: 2.48 };
+export const PENDANT = { ...POKER, y: SALON.y + 2.06 };
 
 export interface Lamp {
   at: [x: number, y: number, z: number];

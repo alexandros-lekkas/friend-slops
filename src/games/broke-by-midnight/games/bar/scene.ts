@@ -10,7 +10,7 @@ import { BRASS, DEEP, fine, IVORY, panel, WALNUT } from '../../render/fittings';
 
 const TOP = 1.04, LEFT = -3.57, FRONT = 0.34, LINE = Math.PI / 2;
 /** The wall of bottles: its middle, half its width and where its three bays part. */
-const MID = 0.2, HALF = 3.15, PARTS = [-HALF, -1.15, 1.15, HALF], SHELVES = [1.0, 1.56, 2.12, 2.68];
+const MID = 0.2, HALF = 3.15, PARTS = [-HALF, -1.15, 1.15, HALF], SHELVES = [1.0];
 
 /** Bottles, each with where its label sits: how wide, how far out, how high. */
 const BOTTLES: [(k: Kit, x: number, y: number, z: number, s: number, color: number) => void, number, number, number][] = [
@@ -36,9 +36,9 @@ export function scene(tables: Tables, [place]: number[]): Scene {
       g.fillStyle = up; g.fillRect(0, at - h * 0.25, w, h * 0.25);
     });
   });
-  const lit = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 2.3), new THREE.MeshBasicMaterial({ map: glow }));
+  const lit = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 0.54), new THREE.MeshBasicMaterial({ map: glow }));
   lit.rotation.y = -Math.PI / 2;
-  tables.add(lit, BAR.x + 1.98, 2.1, BAR.z + MID);
+  tables.add(lit, BAR.x + 1.98, 1.25, BAR.z + MID);
 
   return {
     event(_view, e, w, me) {
@@ -118,7 +118,8 @@ export function scene(tables: Tables, [place]: number[]): Scene {
         }
       });
       // A cocktail in neon.
-      const neon = (color: number, points: [number, number][], r = 0.017) => calm.add('glow', color, pipe(points.map(([x, y]) => [x, y, 0.32]), r, points.length * 3, 6), { x: -2.1, y: 3.74, bright: 1.75 });
+      calm.from(-2.87, 0, 0.12);
+      const neon = (color: number, points: [number, number][], r = 0.017) => calm.add('glow', color, pipe(points.map(([x, y]) => [x, y, 0.32]), r, points.length * 3, 6), { x: 0, y: 3.74, bright: 1.75 });
       neon(0x52e0ff, [[-0.3, 0.68], [-0.02, 0.36], [0, 0.32], [0, 0.04]]); neon(0x52e0ff, [[0.3, 0.68], [0.02, 0.36], [0, 0.32]]);
       neon(0x52e0ff, [[-0.3, 0.68], [0, 0.68], [0.3, 0.68]]); neon(0x52e0ff, [[-0.17, 0.04], [0, 0.04], [0.17, 0.04]]);
       neon(0xff5a8a, [[-0.2, 0.55], [0, 0.55], [0.2, 0.55]]); neon(0xffd060, [[0.02, 0.5], [0.13, 0.66], [0.22, 0.8]], 0.011);

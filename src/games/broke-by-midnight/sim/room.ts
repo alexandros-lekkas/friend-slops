@@ -18,7 +18,7 @@ export interface Place {
 
 export const HALF_X = 18;
 export const HALF_Z = 15;
-export const START = { x: 0, z: 11.6 };
+export const START = { x: 0, z: 13.35 };
 
 const facing = (x: number, z: number, tx: number, tz: number): Seat => ({ x, z, yaw: Math.atan2(tx - x, tz - z) });
 const row = (from: number, step: number, n: number, seat: (at: number) => Seat) => Array.from({ length: n }, (_, i) => seat(from + step * i));
@@ -39,12 +39,21 @@ const arc = (x: number, z: number, angles = SEAT_ANGLES) => angles.map((deg) => 
 });
 
 // The entrance is south (+z). A clear loop runs round the lowered pit to all four rooms.
-export const PIT = { x: 8.35, north: -5.6, south: 4.65, y: -0.16 };
-export const SALON = { x: 7.35, front: -8.25, y: 0.42 };
+export const PIT = { x: 8.35, north: -5.6, south: 4.65, y: -0.22 };
+export const SALON = { x: 7.35, front: -8.25, y: 0.54 };
 export const RACES = { edge: -9.83, front: 5.1 };
 export const BACK_DOOR = { x: 14, z: -10 };
-export const ALLEY_START = { x: 14, z: -11.55 };
-export const SLOTS = [-5.25, -9.35].flatMap(x => [7.95, 10.1].map(z => ({ x, z })));
+export const ALLEY_START = { x: 13.5, z: -11.95 };
+/** A clear centreline when alone. Two staggered rows leave the doors and chairs clear at eight. */
+export function arrival(id: number, alley: boolean) {
+  const seat = id % 4, row = Math.floor(id / 4);
+  return alley
+    ? { x: ALLEY_START.x + seat * 1.04, z: ALLEY_START.z + row }
+    : { x: START.x + [0, -1.12, 1.12, -2.24][seat] + row * 0.56, z: START.z + row * 1.06 };
+}
+const bank = -5.42;
+export const slotSide = (x: number) => x > bank ? 1 : -1;
+export const SLOTS = [bank + 0.65, bank - 0.65].flatMap(x => [6.82, 8.53].map(z => ({ x, z })));
 export const MINES_Z = [-13.4, -11.2];
 export const ROULETTE = { x: -4.85, z: 1.15 };
 export const JACK = { x: 0, z: -2.55 };
@@ -54,8 +63,8 @@ export const TRACK = { x: -15.45, z: -1.65 };
 export const ROCKET = { x: -12.98, z: -13.5 };
 export const PLINKO = { x: 14.45, z: 6.7 };
 export const CRAPS = { x: 4.85, z: 1.3 };
-export const MONEY_WHEEL_AT = { x: -14.05, z: 7.35 };
-export const HILO = { x: 8.85, z: 10.35 };
+export const MONEY_WHEEL_AT = { x: -11.7, z: 6.93 };
+export const HILO = { x: 8.19, z: 11.6 };
 export const PUSHER = { x: 9.5, z: 7.25 };
 export const SHARK = { x: 10, z: -12.8 };
 export const SINK = { x: 15.95, z: -7.35 };
@@ -73,7 +82,7 @@ export function ground(x: number, z: number): number {
 
 type Site = Omit<Place, 'area'>;
 const sites: Site[] = [
-  ...SLOTS.map(({ x, z }): Site => ({ kind: 'slots', name: 'Slots', x, z, look: [x, 1.4, z], seats: [{ x: x + 1.65, z, yaw: -Math.PI / 2 }] })),
+  ...SLOTS.map(({ x, z }): Site => ({ kind: 'slots', name: 'Slots', x, z, look: [x, 1.4, z], seats: [{ x: x + slotSide(x) * 1.65, z, yaw: -slotSide(x) * Math.PI / 2 }] })),
   ...MINES_Z.map((z): Site => ({ kind: 'mines', name: 'Mines', x: -16.9, z, look: [-16.9, 1.3, z], seats: [{ x: -15.1, z, yaw: -Math.PI / 2 }] })),
   {
     kind: 'roulette', name: 'Roulette', ...ROULETTE, look: [ROULETTE.x, 0.8, ROULETTE.z],
@@ -100,15 +109,18 @@ const sites: Site[] = [
 ];
 export const PLACES: Place[] = sites.map(site => ({ ...site, area: areaOf(site.kind) }));
 
-const table = ({ x, z }: { x: number; z: number }): Box => ({ x, z: z - 0.4, w: 3.7, d: 2.2, h: 0.86 });
-export const PLANTS = [[-17, 14], [17, 14], [-7.65, -7.8], [7.65, -7.8], [-3.15, 13.95], [3.15, 13.95], [-8.2, 4.6], [8.2, 4.6]];
+const table = ({ x, z }: { x: number; z: number }): Box => ({ x, z: z - 0.4, w: 3.7, d: 1.96, h: 0.86 });
+export const PLANTS = [[-17, 14], [17, 14], [-7.65, -7.8], [7.65, -7.8], [-8.26, 13.5], [8.26, 13.5], [-8.2, 4.6], [8.2, 4.6]];
 export const SOFAS = [{ x: -13.25, z: 14 }, { x: 13.25, z: 14 }];
 const wall = (x: number, z: number, w: number, d: number, h = 4): Box => ({ x, z, w, d, h });
 export const BOXES: Box[] = [
-  ...SLOTS.map(({ x, z }) => wall(x, z, 1.6, 1.5, 2.2)),
+  ...SLOTS.map(({ x, z }) => wall(x, z, 1.3, 1.5, 2.2)),
   ...MINES_Z.map((z) => ({ x: -17.1, z, w: 1.7, d: 1.7, h: 1.9 })),
   { ...ROULETTE, w: 4.2, d: 2.1, h: 0.86 },
-  table(JACK), table(CRAPS), table(HILO),
+  // Narrow the front strip where the blackjack rail curves away from the two outer chairs.
+  wall(JACK.x, JACK.z - 0.79, 3.65, 1.49, 0.86),
+  wall(JACK.x, JACK.z + 0.19, 2.45, 0.72, 0.86),
+  table(CRAPS), table(HILO),
   ...roundBoxes(POKER),
   { ...MONEY_WHEEL_AT, w: 3, d: 1.4, h: 3.3 },
   { ...ROCKET, w: 3, d: 2.4, h: 1 },
@@ -122,7 +134,7 @@ export const BOXES: Box[] = [
   wall(CUPS.x, CUPS.z, 2.2, 1.3, 0.92),
   ...roundBoxes(LIARS),
   // Cloakroom, cage, kitchen, alley and the two sides of the raised salon.
-  ...[-6.7, 6.7].map(x => wall(x, 14, 5.6, 2, 2.25)),
+  ...[-3.78, 3.78].map(x => wall(x, 11.67, 2.1, 3.8, 2.94)),
   wall(12.65, -12.5, 0.24, 5.25), wall(16.45, -10, 3.1, 0.25), wall(12.85, -10, 0.5, 0.25),
   wall(12.65, -6.94, 0.24, 1.9), wall(15.35, -6.35, 5.3, 0.2),
   ...[-SALON.x, SALON.x].map(x => wall(x, -11.5, 0.16, 7)),
@@ -144,6 +156,14 @@ export const BARRIERS: Record<Area, Box[]> = {
 };
 
 export const gated = ['pit', 'races', 'salon'] as const;
+const closed = new Map<number, Box[]>();
 export function barriers(w: Parameters<typeof isOpen>[0]): Box[] {
-  return [...BARRIERS.alley, ...gated.flatMap(area => isOpen(w, area) ? [] : BARRIERS[area])];
+  const key = w.phase === 'lobby' ? 0 : w.day;
+  let walls = closed.get(key);
+  if (!walls) {
+    // At midnight the shark takes evictees through the door. During play the door locks from both sides.
+    walls = [...BARRIERS.alley, ...gated.flatMap(area => isOpen(w, area) ? [] : BARRIERS[area])];
+    closed.set(key, walls);
+  }
+  return walls;
 }
