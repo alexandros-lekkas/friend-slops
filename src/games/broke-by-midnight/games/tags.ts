@@ -34,7 +34,7 @@ export class Tags {
     const panel = screen.getElementById('panel')!.getBoundingClientRect(), side = panel.left > innerWidth * 0.55;
     const right = (side ? panel.left : innerWidth) - 6, left = side && !keep.length ? 118 : 6, low = (side ? innerHeight : panel.top) - 6;
     const high = keep.length ? 7 : (screen.getElementById('bar')?.getBoundingClientRect().bottom ?? 60) + (innerWidth < 641 ? 34 : 8);
-    const taken = [...screen.querySelectorAll('#bar, #corner button, #flash > *, #ranks li, #ask:not([hidden])')].map((e): Box => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+    const taken = [...screen.querySelectorAll('#bar, #corner button, #panel .close, #flash > *, #ranks li, #ask:not([hidden])')].map((e): Box => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     const resized = this.width !== innerWidth || this.height !== innerHeight;
     this.width = innerWidth;
     this.height = innerHeight;
