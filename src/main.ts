@@ -1,6 +1,7 @@
 import './kept';
 import type { Casino } from './games/broke-by-midnight/entrance';
 import { gamesAt } from './games/load';
+import { Near } from './games/near';
 import type { GateGame } from './games/gate';
 import { swallowing } from './sim/meal';
 import './carry';
@@ -697,7 +698,7 @@ function picture(now: number): void {
   // A chapter of How to play is a lesson, played alone.
   view.hunted = !!session && !session.world.lesson;
   emotes.dress();
-  if (entrance && showCasino(dt)) return;
+  if (entrance.got && showCasino(dt)) return;
   controls.fingers?.among(!!lobby);
   const time = now / 1000;
   away.update(lobby, playing && !finished && !loading ? session : undefined, time);
@@ -1173,7 +1174,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
         else room.gate('', { t: 'decline', round: m.round });
         stage.plaza?.slop.say('Couldn’t join this round.');
       }, 45000) };
-      void prepareCasino().then(() => {
+      void entrance.get().then(() => {
         if (lobby === room && !session && arrival === pending) openCasino().receive(room, peer, data);
       }).catch(() => {
         if (lobby !== room || arrival !== pending) return;
@@ -1407,15 +1408,9 @@ const totem: GateGame<Session> = {
 $('start').onclick = () => { if (lobby) totem.start(lobby); };
 let casino: Casino | undefined;
 // Coming near downloads the game. Only crossing the threshold or joining a round creates a room.
-let entrance: typeof Casino | undefined;
-let approaching: Promise<typeof Casino> | undefined;
-function prepareCasino(): Promise<typeof Casino> {
-  return approaching ??= gamesAt['broke-by-midnight']()
-    .then(({ Casino }) => entrance = Casino)
-    .catch((err) => { approaching = undefined; throw err; });
-}
+const entrance = new Near(() => gamesAt['broke-by-midnight']().then(({ Casino }) => Casino));
 function openCasino(): Casino {
-  return casino ??= new entrance!({
+  return casino ??= new entrance.got!({
     drawing: view,
     room: () => lobby,
     outside: () => stage.plaza?.comeOut(),
@@ -1477,12 +1472,12 @@ function showCasino(dt: number): boolean {
 stage.onFound = (plaza) => {
   const ready = plaza.ready;
   plaza.approach = (gate) => {
-    if (gate.game === 'broke-by-midnight') void prepareCasino().catch(() => plaza.slop.say('Try again in a moment!'));
+    if (gate.game === 'broke-by-midnight') entrance.ahead(() => plaza.slop.say('Try again in a moment!'));
   };
   plaza.ready = (gate) => {
     if (gate.game !== 'broke-by-midnight') return ready(gate);
     plaza.approach?.(gate);
-    return !!entrance;
+    return !!entrance.got;
   };
   plaza.tell = (bytes) => lobby?.place(bytes);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
