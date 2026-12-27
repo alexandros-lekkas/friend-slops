@@ -1,13 +1,14 @@
+import { KEYS, barX, barZ } from '../plaza/pond';
 import { SOUNDMAP } from '../plaza/soundmap';
 import { clamp01 } from './dsp';
 import type { Mixer, Options, Playing } from './mixer';
 
 /** Use the footfalls of the animated body. A late picture, or a change of clothes, cannot leave a queue of steps. */
 interface Walker {
-  peer: string; room: number; x: number; z: number; speed: number; grounded: boolean;
+  strike?: number; peer: string; room: number; x: number; z: number; speed: number; grounded: boolean;
   actor: { person: { steps: number } };
 }
-interface Feet { steps: number; grounded: boolean; last: number; seen: number }
+interface Feet { strike?: number; steps: number; grounded: boolean; last: number; seen: number }
 const layers = {
   falls: ['falls'], treehouse: [], totem: ['fire', 'plaza-temple'], midnight: ['plaza-midnight', 'plaza-chips'], hammer: ['plaza-hammer'],
 };
@@ -80,7 +81,7 @@ export class Park {
       if (feet) feet.seen = this.frame;
       else {
         if (w !== mine) joined = true;
-        this.feet.set(w.peer, { steps: w.actor.person.steps, grounded: w.grounded, last: -1, seen: this.frame });
+        this.feet.set(w.peer, { strike: w.strike, steps: w.actor.person.steps, grounded: w.grounded, last: -1, seen: this.frame });
       }
     }
     for (const [id, feet] of this.feet) if (feet.seen !== this.frame) {
@@ -96,6 +97,12 @@ export class Park {
     for (const w of list) {
       if (w.room) continue;
       const steps = w.actor.person.steps, old = this.feet.get(w.peer)!;
+      if (w.strike && w.strike !== old.strike) {
+        old.strike = w.strike;
+        const key = w.strike & 7, dx = barX - mine.x, dz = barZ(key) - mine.z;
+        const gain = clamp01(1 - Math.hypot(dx, dz) / 13);
+        if (gain) this.play('plaza-bar', { gain, pan: side(dx, dz, yaw), rate: 2 ** ((KEYS[key] - 4) / 12) });
+      }
       if (old.steps === steps && old.grounded === w.grounded) continue;
       const jump = old.grounded !== w.grounded;
       const step = steps > old.steps && w.grounded && w.speed > 0.45 && now - old.last > 0.13;
