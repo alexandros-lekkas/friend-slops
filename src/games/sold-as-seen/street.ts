@@ -146,11 +146,11 @@ const TRADES: [string, keyof typeof INKS][][] = [
 export function street(scene: LitScene) {
   const parts = [plank(0, -0.16, 0, 30, 0.3, 24, '#75706f', PLASTER)];
   // Worn flagstones: rows of their own width, a little up and down.
-  for (let row = 0; row < 15; row++) for (let i = 0; i < 17; i++) {
+  for (let row = 0; row < 17; row++) for (let i = 0; i < 17; i++) {
     const k = Math.sin(row * 127.1 + i * 311.7) * 43758.5, luck = k - Math.floor(k);
     const x = (i - 8 + (row % 2) * 0.5) * 1.2;
     if (Math.abs(x) > 9.9) continue;
-    parts.push(shape(box(1.15, 0.05, 0.87), ['#86807b', '#7d7a7a', '#918779', '#777680'][Math.floor(luck * 4)], PLASTER, { at: [x, -0.022 + luck * 0.012, (row - 7) * 0.92], turn: [0, (luck - 0.5) * 0.02, 0] }));
+    parts.push(shape(box(1.15, 0.05, 0.87), ['#86807b', '#7d7a7a', '#918779', '#777680'][Math.floor(luck * 4)], PLASTER, { at: [x, -0.022 + luck * 0.012, (row - 8) * 0.92], turn: [0, (luck - 0.5) * 0.02, 0] }));
   }
   for (const [x, z, c, d] of [[-4.6, 3.6, '#8c3f3b', '#d9a45c'], [4.9, -3.6, '#2f6664', '#dcb874'], [0.2, -3.2, '#5b4468', '#d08f62']] as const) {
     parts.push(plank(x, 0.012, z, 3.3, 0.02, 2, c, CANVAS), plank(x, 0.018, z, 2.9, 0.02, 1.62, d, CANVAS), plank(x, 0.024, z, 2.74, 0.02, 1.46, c, CANVAS));
@@ -160,7 +160,7 @@ export function street(scene: LitScene) {
   for (const side of [-1, 1]) {
     const turn = side > 0 ? Math.PI : 0;
     TRADES[(side + 1) / 2].forEach(([words, ink], i) => {
-      const x = (i - 1.5) * 4.75, z = side * 7.35;
+      const x = (i - 1.5) * 4.75, z = side * 7.85;
       parts.push(...move(stall(4, INKS[ink], (i + (side > 0 ? 2 : 0)) % 4), x, 0, z, turn));
       const board = sign(words, cream, INKS[ink], 2.5, 0.46);
       board.position.set(x, 3.12, z - side * 0.36);
@@ -168,7 +168,7 @@ export function street(scene: LitScene) {
       scene.add(board);
       parts.push(plank(x, 3.12, z - side * 0.33, 2.64, 0.6, 0.05, timber), ...lantern(x - 1.55 , 2.0, z - side * 0.62, '#ffb860', 0.18), ...lantern(x + 1.55, 2.0, z - side * 0.62, '#ffb860', 0.18));
     });
-    for (let i = 0; i < 6; i++) parts.push(...move(house(4.1, 5.6 + (i * 5 + side) % 3 * 0.75, TOWN[(i + side + 1) % 5], i + side + 1), (i - 2.5) * 4.15, 0, side * 9.4, turn));
+    for (let i = 0; i < 6; i++) parts.push(...move(house(4.1, 5.6 + (i * 5 + side) % 3 * 0.75, TOWN[(i + side + 1) % 5], i + side + 1), (i - 2.5) * 4.15, 0, side * 9.9, turn));
   }
   // Both ends: a gate of lanterns with the town going on behind it, and things waiting to be sold.
   for (const side of [-1, 1]) {
@@ -196,7 +196,7 @@ export function street(scene: LitScene) {
   scene.add(ground);
   for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
     const thing = furniture((i * 2 + (side > 0 ? 3 : 0)) % 7, i);
-    thing.position.set((i - 1.5) * 4.75 + 1.1, 2.2, side * 7.72);
+    thing.position.set((i - 1.5) * 4.75 + 1.1, 2.2, side * 8.22);
     thing.scale.setScalar(0.42);
     scene.add(thing);
   }
