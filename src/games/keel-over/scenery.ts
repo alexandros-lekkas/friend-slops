@@ -101,7 +101,7 @@ function paperBoat() {
     return out < 0 ? [a, c, b] : [a, b, c];
   }));
   geo.computeVertexNormals();
-  const hat = solid([shape(geo, '#fffaf0', GLOW), shape(box(0.36, 0.022, 0.215), '#c9502f', WORN, { at: [0, 0.105, 0] })], surface);
+  const hat = solid([shape(geo, '#ebe2cf', GLOW), shape(box(0.36, 0.022, 0.215), '#c9502f', WORN, { at: [0, 0.105, 0] })], surface);
   hat.position.y = 0.1; hat.scale.setScalar(1.3);
   return hat;
 }

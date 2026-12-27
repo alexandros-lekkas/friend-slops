@@ -19,7 +19,7 @@ export default game({
   title: 'Keel Over', players: [1, 8], rules: keel,
   color: '#f0a04b', style: { letters: '#fff1d3', plate: '#234a4b' }, music: 'happy-seaside',
   sounds: ['heavy-thud', 'soft-thud', 'splash-big', 'water-plop', 'bucket-slosh', 'wood-split', 'rope-pull', 'rope-snap', 'fall-whistle', 'ref-whistle', 'crowd-cheer'],
-  mood: { ...day, direction: [-26, 17, -30], sun: ['#ffd49a', 4.3], sky: ['#cfe3f2', '#8f9a86', 1.35],
+  mood: { ...day, direction: [-26, 17, -30], sun: ['#ffd49a', 4.3], sky: ['#d6e6f0', '#c2b093', 1.75],
     zenith: '#4d86b8', fog: ['#bccbd2', 0.0036], exposure: 1.16, saturation: 1.12, contrast: 1.04, lamps: [6, 1.6, 1] },
   scene: fjord, floor: (w, id) => w.players[id].grounded, scores: w => w.players.map(p => w.state.wins[p.id]),
   tension: w => w.state.rest ? 0 : Math.min(1, Math.max(0, (age(w) - LAST + 4) / 8)),

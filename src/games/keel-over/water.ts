@@ -27,6 +27,8 @@ export function sea(sun: Vector3) {
         vec2 slope=vec2(0.); float t=time;
         vec3 n1=noised(p*.34+vec2(t*.16,t*.22)),n2=noised(mat2(.8,-.6,.6,.8)*p*.83+vec2(-t*.3,t*.24)),n3=noised(mat2(.6,.8,-.8,.6)*p*2.1+vec2(t*.42,-t*.5));
         slope+=n1.yz*.1*exp(-away*.008)+n2.yz*mat2(.8,.6,-.6,.8)*.1*exp(-away*.026)+n3.yz*.055*exp(-away*.06);
+        // Gusts: some patches ripple, others lie still.
+        slope*=mix(.25,1.15,smoothstep(.25,.72,noised(p*vec2(.045,.085)+vec2(t*.03,-t*.02)).x));
         float foam=0.,fizz=n3.x*.6+n2.x*.4;
         for(int i=0;i<${RINGS};i++){
           vec4 k=rings[i]; if(k.w<=0.) continue;

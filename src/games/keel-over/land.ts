@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { box, join, shape, solid, surface, tube, type Vec3 } from '../../render/kit';
 import { GLOW, IRON, LEAF, STONE, WOOD_X, WOOD_Z, WORN } from '../../render/patterns';
-import { boulder, cliff, rock } from '../../render/plants';
+import { boulder, bush, cliff, rock } from '../../render/plants';
 import { lifering } from './gate';
 import { falls, shoreAt } from './water';
 
@@ -166,9 +166,17 @@ export function land(sea: number) {
     m.receiveShadow = true; m.frustumCulled = false;
     return m;
   });
+  const shrubs = new InstancedMesh(bush(true), surface, 130), q = new Quaternion();
+  for (let n = 0, i = 0; n < 130 && i < 3000; i++) {
+    const side = i % 2 ? 1 : -1, z = 4 - 48 * random(i + 700), d = 0.8 + 13 * random(i + 900) ** 1.6, [x, y] = spot(d, z, side), s = 0.35 + 0.5 * random(i + 33);
+    if (noise(x * 0.3, z * 0.3) < 0.5 || (side > 0 && abs(z - FALLS) < 2.4) || (side < 0 && z > -17 && z < -8 && d < 4)) { shrubs.count = n; continue; }
+    shrubs.setMatrixAt(n++, new Matrix4().compose(new Vector3(x, y - 0.08, z), q.setFromAxisAngle(new Vector3(0, 1, 0), i), new Vector3(s, s, s)));
+    shrubs.count = n;
+  }
+  shrubs.frustumCulled = false;
   boat.position.set(-10.6, sea, -10.2);
   [[-9.5, -4.5], [12, -9], [7, -22]].forEach(([x, z], i) => buoys[i].position.set(x, sea, z));
-  root.add(wall(-1), wall(1), forest(), water, landing(), boat, ...buoys, ...stones, ...crags);
+  root.add(wall(-1), wall(1), forest(), water, landing(), boat, ...buoys, ...stones, ...crags, shrubs);
   return {
     root, foot: spot(0.2, FALLS, 1),
     move(time: number) {
