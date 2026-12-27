@@ -4,7 +4,7 @@ import { fuse } from '../../render/deco';
 import { BRASS, WOOD } from '../../render/furniture';
 import { dealer } from './dealer';
 import type { Scene, Tables } from '../../render/tables';
-import { CUPS } from '../../sim/room';
+import { CUPS, PLACES } from '../../sim/room';
 import { watch } from '../pins';
 import { SHOW } from './rules';
 
@@ -103,7 +103,13 @@ export function scene(tables: Tables, [s]: number[]): Scene {
       for (const col of [-1, 0, 1]) k.ring('satin', 0xeab456, 0.214, 0.005, { x: col * 0.54, y: TOP, rx: Math.PI / 2 });
       k.from();
     },
-    frame(w) {
+    frame(w, viewer) {
+      // Behind a closed door nobody sees the alley. At midnight the picture is taken there.
+      const eye = viewer === undefined ? undefined : w.players[viewer];
+      const shut = !!eye && eye.at >= 0 && !w.dragging && PLACES[eye.at].area !== 'alley';
+      play.figure.visible = !shut;
+      for (const mesh of [ball, shade, ...cups, ...spots, ...rings]) mesh.visible = !shut;
+      if (shut) return;
       const t = w.tables[s], age = w.clock - t.since;
       const showing = t.phase === 'open' || t.result.length === 1;
       const winner = t.phase === 'open' ? 1 : t.result[0];

@@ -63,7 +63,7 @@ export function dealer(root: THREE.Group, x: number, z: number) {
   for (const a of arms) figure.add(a.sleeve, a.hand);
   root.add(figure);
   let move = -1;
-  return (time: number, since: number, cups: THREE.Mesh[], left: number, right: number, reach: number) => {
+  return Object.assign((time: number, since: number, cups: THREE.Mesh[], left: number, right: number, reach: number) => {
     const lean = 0.018 * Math.sin(time * 3);
     body.position.set(x - 0.26, 0, z - 0.802);
     head.position.set(x - 0.294 + lean, 1.573 + lean, z - 0.591);
@@ -83,5 +83,5 @@ export function dealer(root: THREE.Group, x: number, z: number) {
       sleeve.quaternion.setFromUnitVectors(vertical, direction.normalize());
     });
     move = since;
-  };
+  }, { figure });
 }

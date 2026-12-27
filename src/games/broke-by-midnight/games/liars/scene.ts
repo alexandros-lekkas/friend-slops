@@ -48,6 +48,11 @@ export function scene(tables: Tables, [s]: number[]): Scene {
       for (const mesh of cups) mesh.visible = false;
       for (const pool of dice) pool.count = 0;
       for (const guest of guests.values()) guest.root.visible = false;
+      // From these two stools one looks down at the cloth, and the salon is above the picture.
+      if (far && !w.dragging && ['hilo', 'roulette'].includes(PLACES[eye!.at]?.kind)) {
+        for (const pool of dice) pool.visible = false;
+        return;
+      }
       const waiting = w.players.filter((p) => p.here && p.at === s);
       const hands = r?.hands ?? fill(w, s, waiting[0]?.seat ?? 0, Math.max(1, waiting.length));
       const age = w.clock - t.since;
