@@ -51,7 +51,7 @@ export function walking<S, A = never, E = never>(play: Play<S, A, E>): Rules<Fie
     over: play.over, valid: play.valid,
     // Newcomers wait for the next round. Whoever was invited before the start may still arrive.
     open: (w) => w.clock ? [] : undefined,
-    visible: (w, key, seat) => key === 'state' ? play.visible?.(w, seat) : undefined,
+    visible: play.visible ? (w, key, seat) => key === 'state' ? play.visible!(w, seat) : undefined : undefined,
     load(world, more) {
       if (more === undefined) play.mend?.(world);
       return rules.create(world);
