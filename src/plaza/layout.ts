@@ -280,13 +280,29 @@ type Point3 = Point & { y: number };
 
 /** A ray from the camera, in plaza coordinates. The stone face above the floor counts as its door. */
 export function destination(from: Point3, ray: Point3): Point | undefined {
-  const floor = ray.y < 0 ? -from.y / ray.y : Infinity;
+  // A tap can land on the raised lawn, stairs or rocks. Stop at the first surface along the ray.
+  const step = 0.12 / hypot(ray.x, ray.y, ray.z);
+  if (!Number.isFinite(step)) return;
+  let floor = Infinity;
+  const above = (t: number) => from.y + ray.y * t > ground(from.x + ray.x * t, from.z + ray.z * t);
+  for (let i = 1; i <= 420; i++) {
+    const t = i * step;
+    if (hypot(from.x + ray.x * t, from.z + ray.z * t) > RADIUS || above(t)) continue;
+    let low = t - step;
+    floor = t;
+    for (let j = 0; j < 6; j++) {
+      const mid = (low + floor) / 2;
+      if (above(mid)) low = mid;
+      else floor = mid;
+    }
+    break;
+  }
   for (const gate of GATES) {
     const [nx, nz] = along(gate.turn, 1);
     const forward = nx * ray.x + nz * ray.z;
     if (forward <= 0) continue;
     const t = (RADIUS - nx * from.x - nz * from.z) / forward;
-    if (t <= 0 || t > floor || from.y + t * ray.y > 8) continue;
+    if (t <= 0 || t > floor || from.y + t * ray.y > LEVEL + 8) continue;
     const side = nz * (from.x + t * ray.x) - nx * (from.z + t * ray.z);
     if (Math.abs(side) <= 3.6) return { x: nx * (RADIUS - 1.5), z: nz * (RADIUS - 1.5) };
   }
