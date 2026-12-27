@@ -1,8 +1,7 @@
 import { Quaternion, Vector3, type Object3D } from 'three';
 import { day } from '../../render/light';
-import { keyOf } from '../../settings';
 import { game } from '../game';
-import { age, beam, deck, GO, KEEL, keel, LAST, leader, LENGTH, SEA } from './rules';
+import { age, ankle, beam, deck, KEEL, keel, LAST, leader, LENGTH, rested, SEA } from './rules';
 import { fjord } from './scenery';
 
 const [TURN, AXIS, MIDDLE] = [new Quaternion(), new Vector3(), new Vector3()];
@@ -30,7 +29,7 @@ export default game({
     const tall = camera.aspect < 0.9, me = w.players[mine], ease = 1 - Math.exp(-dt * 1.6);
     zoom += (1 - w.state.broken * 0.11 - zoom) * ease;
     pan += ((tall && me ? Math.max(-3, Math.min(3, me.x * 0.55)) : 0) - pan) * ease;
-    const far = tall ? 9.1 / camera.aspect * zoom : Math.max(11.2, 12.4 / camera.aspect) * zoom;
+    const far = tall ? 8.2 / camera.aspect * zoom : Math.max(11.2, 12.4 / camera.aspect) * zoom;
     camera.position.set(pan, far * (tall ? 0.5 : 0.47), far * (tall ? 0.9 : 1));
     camera.lookAt(pan, tall ? 1.6 : 0.5, -0.35);
     camera.fov = 52;
@@ -73,11 +72,17 @@ export default game({
     }
     if (now >= KEEL - 1) return 'She’s going over!';
     if (now >= LAST && now < LAST + 2.5) return 'It’s breaking up!';
-    if (now < GO) return s.round === 1 ? 'Last one dry wins' : 'Round ' + s.round;
-    if (s.round === 1 && now < 9 && s.wind[me] < 0 && !matchMedia('(pointer: coarse)').matches) return (document.body.dataset.pad === undefined ? keyOf('KeyE').replace(/^Key/, '') : 'X') + ' to shove';
+    if (now < (s.round === 1 ? 5 : 2.5)) return s.round === 1 ? 'Last one dry wins' : 'Round ' + s.round;
     if (s.surprise >= 0 && w.clock - s.surpriseAt < 2) return ['A log!', 'A fish!', 'Gulls!'][s.surprise] ?? '';
     return deck(w, w.players[me].x, w.players[me].z) < SEA + 0.25 ? 'You’re sinking!' : '';
   },
-  buttons: [{ label: 'Shove', key: 'KeyE', action: { k: 'shove' } }],
-  event: (e, _me, audio) => { audio.effect(e); },
+  buttons: [{
+    label: (w, me) => w.state.rest ? '' : !w.state.wet[me] ? 'Shove' : ankle(w, me) ? 'Pull' : 'Rock',
+    key: 'KeyE', action: { k: 'shove' }, ready: rested,
+  }],
+  event(e, me, audio, juice) {
+    audio.effect(e.name, { at: e.at });
+    if (e.hit === me) juice.kick();
+    if (e.name === 'wood-split') juice.shake();
+  },
 });

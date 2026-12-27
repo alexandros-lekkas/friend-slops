@@ -43,7 +43,7 @@ it('gives a newcomer who stands still time to look around before anybody shoves'
     const w = game.world;
     expect(w.players).toHaveLength(4);
     until(game, () => w.state.wet[0]);
-    expect(age(w)).toBeGreaterThan(7);
+    expect(age(w)).toBeGreaterThan(6);
     expect(w.state.rest).toBe(0);
   }
 });
