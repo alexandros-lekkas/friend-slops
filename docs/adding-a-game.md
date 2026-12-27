@@ -20,9 +20,9 @@ Add the line at the end of `GAMES` in `src/games/load.ts`:
   { game: 'hop', color: '#20aaa0', model: () => import('./hop/gate'), load: () => import('./hop/entrance') },
 ```
 
-Slop shows the way to it too. `name: 'Hop'` in that line is the word under its patch, and a square picture of the gate, about 144 pixels, goes to `src/games/gates/hop.webp`. Without them it is called as its folder and shows its first letter.
+Slop shows the way to it too. Add a square picture of the gate, about 144 pixels, as `patch.webp` inside the game's folder. The original picture location, `src/games/gates/<name>.webp`, also works. The word under the picture comes from the folder name, or from `name: 'Hop'` on the registration line. Keep it to seven letters or fewer. While developing, a missing picture shows the game's first letter. The menu test checks that every registered game ships a picture.
 
-Run `npm run dev`, open the address with `/?test` behind it, host a room and turn right. Yours is the gate after the casino. Walk through, start, run and jump. Then make it your own, one file at a time.
+Run `npm run dev`, open the address with `/?test` behind it, host a room and turn right. Follow the sandy path east from the middle. New gates stand on either side of it, two per clearing. Press Slop and choose a game to walk there. Back and More turn the pages when the patches fill up. Walk through, start, run and jump. Then make it your own, one file at a time.
 
 ### rules.ts: what happens
 
@@ -261,7 +261,6 @@ Write [Rules](../src/games/party/types.ts) yourself for another way of moving, w
 
 - **New clothes**: a builder in `CLOTHES` in `src/render/cast.ts`, then the bake described in [AGENTS.md](../AGENTS.md), and a pattern for the files in `tools/packs.mjs` so only your players download them.
 - **New sounds**: the bank in `src/audio/bank.ts`. Let `only` give them the name of your gate, and they are made when somebody walks up to it.
-- **A fifth game**: the plaza has four places, `PLACES` in `src/games/load.ts`. Another one needs more plaza.
 
 ## Check
 
@@ -271,5 +270,17 @@ Put your tests in your folder, as in [test/hop.test.ts](../test/hop.test.ts).
 npm run typecheck
 npx vitest run src/games/hop test/plaza.test.ts test/newgate.test.ts
 ```
+
+To measure the plaza with extra games, run `node tools/plaza-gates.mjs <original-checkout> <output-directory>` on a machine with Chrome and a GPU. Both checkouts need their dependencies installed. The fixture adds copies of Hop in memory and keeps the first two gates. For the old layout, which had only four places, the fixture continues the ring for the 8- and 12-gate runs.
+
+Measured looking east from the middle at 800 × 450 on an RTX 3060 Ti. Each value is the median of 60 frames after 20 warm-up frames. Frame time includes shadows, post-processing and a pixel readback to wait for the GPU.
+
+| Registered games | Ring draw calls | Clearing draw calls | Ring frame (ms) | Clearing frame (ms) | Ring triangles | Clearing triangles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 55 | 55 | 9.3 | 9.1 | 278,370 | 278,370 |
+| 8 | 63 | 60 | 7.9 | 6.6 | 255,018 | 293,108 |
+| 12 | 69 | 60 | 9.0 | 6.6 | 249,251 | 308,375 |
+
+Timing varies with machine load and gate models. The two-game runs draw the same geometry.
 
 Then play it in two windows: reload one in the middle of a round, let the host leave, press Again, go back to the plaza. Look at it on a phone too.

@@ -3,7 +3,7 @@ import type { Gate } from '../games/load';
 import { around, type Box, type Spot } from './around';
 
 export interface Choice { id: string; name: string; /** Said to whoever cannot see it. */ says: string; /** A round picture, or a sign cut from one colour. */ picture?: string; skin: string; gate?: Gate; /** It can be pressed again and again. */ stays?: boolean }
-const pictures = import.meta.glob<string>('../games/gates/*.webp', { eager: true, query: '?url&no-inline', import: 'default' });
+const pictures = import.meta.glob<string>(['../games/*/patch.webp', '../games/gates/*.webp'], { eager: true, query: '?url&no-inline', import: 'default' });
 /** Short, for under a small picture. A game that gives none is called as its folder. */
 export const nameOf = (g: Gate): string => g.name ?? g.game.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
 
@@ -14,7 +14,7 @@ export function choices(title: boolean, gates: readonly Gate[], play = 'Play'): 
     { id: 'person', name: 'Person', says: 'Next character', skin: 'blue', stays: true },
   ];
   return [
-    ...gates.map((gate) => ({ id: `gate-${gate.game}`, name: nameOf(gate), says: nameOf(gate), picture: pictures[`../games/gates/${gate.game}.webp`], skin: 'cream', gate })),
+    ...gates.map((gate) => ({ id: `gate-${gate.game}`, name: nameOf(gate), says: nameOf(gate), picture: pictures[`../games/${gate.game}/patch.webp`] ?? pictures[`../games/gates/${gate.game}.webp`], skin: 'cream', gate })),
     { id: 'invite', name: 'Invite', says: 'Invite', skin: 'yellow' },
     { id: 'dance', name: 'Dance', says: 'Dance', skin: 'red' },
   ];
@@ -62,8 +62,13 @@ export class Patches {
   get open(): boolean { return !this.box.hidden; }
   shut(pointer: number): boolean { return this.shutBy === pointer; }
 
-  private show(keys: boolean): void {
-    const list = this.list();
+  private show(keys: boolean, page = 0): void {
+    const all = this.list(), pages = Math.ceil(all.length / 3);
+    const list = all.length <= 5 ? all : [
+      ...all.slice(page * 3, page * 3 + 3),
+      { id: 'prev', name: 'Back', says: 'Previous page', skin: 'blue' },
+      { id: 'next', name: 'More', says: 'Next page', skin: 'blue' },
+    ] as Choice[];
     this.ropes = [];
     this.box.replaceChildren(...list.map((c, i) => {
       const rope = el('i', { className: 'tie' }), b = el('button', { type: 'button', className: 'btn round', ariaLabel: c.says });
@@ -72,8 +77,12 @@ export class Patches {
       const art = el('span', { className: c.gate ? 'gate' : 'sign-art' });
       if (c.picture) art.style.backgroundImage = `url(${c.picture})`;
       else if (c.gate) { art.textContent = c.name[0]; art.style.background = c.gate.color; }
+      if (c.id === 'prev' || c.id === 'next') art.textContent = c.id === 'prev' ? '‹' : '›';
       b.append(art, el('b', { textContent: c.name }));
-      b.onclick = () => { if (!c.stays) this.close(b === document.activeElement); this.choose(c); };
+      b.onclick = (e) => {
+        if (c.id === 'prev' || c.id === 'next') return this.show(e.detail === 0, (page + pages + (c.id === 'prev' ? -1 : 1)) % pages);
+        if (!c.stays) this.close(b === document.activeElement); this.choose(c);
+      };
       const one = el('div', {});
       one.style.setProperty('--i', String(i));
       one.append(rope, b);

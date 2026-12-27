@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { chirpOf } from './chirps';
 import { PHONE } from '../render/quality';
-import { along, GATES, onPad, RADIUS, type Walker } from './layout';
+import { gatePoint, GATES, onPad, RADIUS, type Walker } from './layout';
 import { Eyes, type Expression } from './eyes';
 import { makeSlop } from './mascot';
 
@@ -217,7 +217,7 @@ export class Slop {
       glance.set((Math.random() * 2 - 1) * span, (Math.random() - 0.45) * span);
     } else if (focus && !focus.room) {
       const gate = this.noticed.get(focus.peer) === Notice.Gate && GATES.find(g => onPad(g, focus.x, focus.z));
-      const [x, z] = gate ? along(gate.turn, RADIUS) : [focus.x, focus.z];
+      const [x, z] = gate ? gatePoint(gate, RADIUS) : [focus.x, focus.z];
       const dx = x - at.x, dz = z - at.z;
       const angle = atan2(dx, dz) - turn;
       glance.set(clamp(atan2(sin(angle), cos(angle)), -1, 1) * 0.17, clamp(((gate ? 3 : focus.y + 1.6) - at.y) / max(1, hypot(dx, dz)), -1, 1) * 0.14);

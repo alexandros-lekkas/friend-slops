@@ -505,7 +505,7 @@ export class Plaza {
       party++;
       if (ground(b.x, b.z) > 5.4) hop = max(hop, min(0.82, b.y));
     }
-    built.move(time, this.camera, party, hop);
+    built.move(time, this.camera, party, hop, this.title);
 
     // The stone looks at whoever is nearest. In the first moment of the title it already does, as in its picture.
     const first = this.title && !time;
