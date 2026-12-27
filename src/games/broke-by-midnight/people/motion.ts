@@ -40,7 +40,7 @@ export interface Stance {
   tense: boolean;
   /** Seconds left on the floor. */
   down: number;
-  /** Pulled over the floor by the feet. */
+  /** Pulled over the floor by the collar. */
   drag?: boolean;
   /** The body turns with the eyes at once, for whoever turns it themselves. */
   stiff: boolean;
@@ -100,7 +100,10 @@ export class Motion {
   private going = 0;
   private near = 0;
   private fell = 0;
-  /** Somebody has them by the feet. */
+  private dragged = false;
+  /** Seconds since they were let go. */
+  private flown = 9;
+  /** Somebody has them by the collar. */
   private pull = 0;
   /** They fell on their back. */
   private back = true;
@@ -166,7 +169,8 @@ export class Motion {
     const post = s.at ? ON_FOOT[s.at] ?? 0 : 0;
     if (s.hold !== this.hold) { this.hold = s.hold; this.carry(9); }
     this.fell = s.down > 0 ? this.fell + dt : 0;
-    this.pull += ((s.drag && this.fell > FALL * 0.8 && hypot(s.vx, s.vz) > 0.5 ? 1 : 0) - this.pull) * ease(7, dt);
+    this.flown += dt;
+    this.pull += ((s.drag ? 1 : 0) - this.pull) * ease(s.drag ? 14 : 20, dt);
     const mode: Mode = s.down > 0 ? (this.fell > FALL + 0.12 && s.down < RISE ? 'rise' : 'fall') : stool ? 'seat' : s.air ? 'air' : 'foot';
     const was = this.mode;
     const speed = mode === 'foot' && !s.at ? hypot(s.vx, s.vz) : 0;
@@ -214,7 +218,12 @@ export class Motion {
       if (post) for (const i of [0, 1]) w[C.ankle + i * 3 + 2] += post;
     }
     for (b.phase = 0; b.phase < 2; b.phase++) {
-      if (mode === 'fall') falling(b, this.fell, s.now, this.back, this.own, this.pull);
+      if (mode === 'fall') {
+        falling(b, this.fell, s.now, this.back, this.own, this.pull);
+        // Thrown out: legs behind in the air, and once down they look up at where they are.
+        const up = step(0.75, 1.1, this.flown) * (1 - step(3, 4, this.flown));
+        if (!this.back && up) { b.add(C.np, -1.05 * up); b.add(C.nw, 0.35 * sin(this.flown * 4) * up); b.add(C.cp, -0.3 * up); }
+      }
       else if (mode === 'rise') rising(b, clamp(1 - s.down / RISE, 0, 1), this.back);
       else if (mode === 'air') this.fly(s.vy);
       else {
@@ -254,10 +263,18 @@ export class Motion {
         [this.back, this.along] = clearWay(x + s.vx * 0.35, z + s.vz * 0.35, this.back, this.back ? way + PI : way);
       }
       if (s.drag) {
-        // By the feet, wherever that leads.
-        if (was !== 'fall') this.back = true;
-        if (hypot(s.vx, s.vz) > 0.5) this.along = atan2(s.vx, s.vz);
+        // By the collar, so they look back at where they were.
+        this.back = true;
+        if (hypot(s.vx, s.vz) > 0.5) this.along = atan2(-s.vx, -s.vz);
+        if (!this.dragged) this.heading = this.along;
+      } else if (this.dragged) {
+        // Let go, they fly head first and land on their face, a little turned.
+        this.back = false;
+        this.flown = 0;
+        this.carry(9);
       }
+      this.dragged = !!s.drag;
+      if (this.flown < 0.45 && hypot(s.vx, s.vz) > 1) this.along = atan2(s.vx, s.vz) - 0.65;
       this.heading += between(this.heading, this.along) * ease(9, dt);
     } else if (mode === 'rise') this.heading += between(this.heading, s.yaw) * ease(1.5 + 7 * step(0.5, 0, s.down), dt);
     else if (s.stiff) this.heading = s.yaw;

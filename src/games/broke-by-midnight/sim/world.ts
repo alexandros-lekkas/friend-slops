@@ -34,7 +34,7 @@ export const PILES = 3;
 export const SPILT = 45;
 /** The shark is on his feet for the last seconds before midnight, and has this long to drag people off. */
 export const PROWL = 30;
-export const DRAG = 3.5;
+export const DRAG = 4.2;
 /** Seconds on your back, then seconds nobody can knock you over again. */
 export const DOWN = 1.5;
 export const RECOVER = 2;

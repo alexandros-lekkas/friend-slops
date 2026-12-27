@@ -284,6 +284,7 @@ class Casino extends Round<World, Act, Event> {
       else if (!this.paused) { controls.yaw = poses[me].yaw; controls.pitch = 0; void controls.lock(); }
     }
     $('hud').hidden = this.intermission;
+    hall.classList.toggle('film', w.dragging);
     if (this.intermission) return this.lobby(dt, now);
     this.results.hide();
     this.stake.hide();

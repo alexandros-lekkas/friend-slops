@@ -5,6 +5,7 @@ import type { Body } from '../../party/types';
 import { shares } from '../sim/final';
 import { whereabouts } from '../sim/regulars';
 import { BACK_DOOR, PLACES, SHARK, type Kind } from '../sim/room';
+import { evicted, FLIES, slams, THROWS } from '../sim/shark';
 import { DRAG, type Event, type World } from '../sim/world';
 import { HITS, LATE } from './craps/dice';
 
@@ -117,10 +118,11 @@ export function hear(s: Sound, e: Event, w: World, poses: Body[], me: number): v
     case 'paid': by(() => { own(s, 'chips'); own(s, 'till', { at: 0.4 }); }); break;
     case 'dragged': {
       by(() => { own(s, 'shark-grab'); s.play('oof', { at: 0.28 }); own(s, 'shark-drag', { at: 0.5, gain: 0.9 }); });
+      if (e.p === me) down(s, THROWS + FLIES - 0.05);
       if (Math.abs(w.clock - shut) < 2) break;
       shut = w.clock;
       // Whoever is thrown out has arrived by then. For the others it happens at the far end of the house.
-      const out = () => { own(s, 'shark-door', { at: DRAG - 1 }); s.play('wail', { at: DRAG - 0.45, gain: 0.22, dull: 1300, rate: 1.1 }); };
+      const out = () => { s.play('slam', { at: 2.25, gain: 0.5 }); s.play('wail', { at: THROWS, gain: 0.3 }); own(s, 'shark-door', { at: slams(evicted(w).length) - 0.24 }); s.play('wail', { at: DRAG - 0.35, gain: 0.22, dull: 1300, rate: 1.1 }); };
       e.p === me ? out() : s.at(BACK_DOOR.x, BACK_DOOR.z, out);
       break;
     }

@@ -4,14 +4,15 @@ import { C, hash, swell, frac } from './row';
 
 const { abs, floor, sin } = Math;
 
-/** `rail`: both fists on a rail. `up`: arms up beside the hat. `hide`: a hand over the eyes. `drink`: a glass, sipped now and then. `cards`: two hole cards in the left hand. `owed`: a palm held out for money. */
-export type Hold = 'rail' | 'up' | 'hide' | 'drink' | 'cards' | 'owed';
+/** `rail`: both fists on a rail. `up`: arms up beside the hat. `hide`: a hand over the eyes. `drink`: a glass, sipped now and then. `cards`: two hole cards in the left hand. `owed`: a palm held out for money. `haul`: a fist behind with somebody's collar in it, `haul2`: one in each. */
+export type Hold = 'rail' | 'up' | 'hide' | 'drink' | 'cards' | 'owed' | 'haul' | 'haul2';
 
 /** `high` and `ahead` are where the top of the rail is, from the feet. */
 export function holding(b: Posing, hold: Hold, now: number, own: number, high: number, ahead: number): void {
   if (hold === 'drink') return drinking(b, now, own, high, ahead);
   if (hold === 'cards') return reading(b, now, own);
   if (hold === 'owed') return waiting(b, now, own);
+  if (hold === 'haul' || hold === 'haul2') return hauling(b, now, hold === 'haul2');
   const { size, f } = b;
   const slow = sin(now * 0.8 + own * 20), breath = sin(now * 1.8 + own * 9);
   b.add(C.hx, 0.02 * slow * size); b.add(C.hr, 0.025 * slow); b.add(C.cr, -0.035 * slow);
@@ -62,6 +63,12 @@ function reading(b: Posing, now: number, own: number): void {
   b.add(C.nw, 0.2 * near); b.add(C.nr, 0.05 * near);
   b.hand(0, (0.2 - 0.043 * near) * size, f.waist + (0.253 + 0.093 * near) * size, (0.309 + 0.028 * own + 0.042 * near) * size);
   b.lay(0, 1, -0.62 - 0.28 * near, 0.47, 1.18); b.grip(0, 0.74); b.elbow(0, 0.2 + 0.38 * own);
+}
+/** Leaning into it, somebody's weight in each fist. */
+function hauling(b: Posing, now: number, both: boolean): void {
+  const { size, f } = b, jolt = sin(now * 9) * 0.02;
+  b.add(C.hp, 0.16); b.add(C.cp, 0.12 + jolt); b.add(C.np, -0.02);
+  for (const s of both ? [0, 1] : [0]) { b.reach(s, (s ? -1 : 1) * 0.2 * size, f.waist + (-0.02 + jolt) * size, -0.3 * size); b.grip(s, 1.5); b.elbow(s, 0.35); }
 }
 /** Bent over somebody, a palm out, and he has time. Now and then the fingers ask again. */
 function waiting(b: Posing, now: number, own: number): void {
