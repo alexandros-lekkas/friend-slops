@@ -288,7 +288,10 @@ export class Plaza {
     this.hands.turned = -9;
   }
   walkToGate(gate: Gate): void {
-    if (this.leads !== gate) this.lead(gate);
+    if (this.leads === gate) return;
+    // "Pick a gate!" is no news to those who just did.
+    this.slop.hush();
+    this.lead(gate);
   }
 
   /** The button over Slop, and what is tied to it. */
