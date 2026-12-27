@@ -32,7 +32,7 @@
 .gate-play .count { position: absolute; z-index: 1; left: 50%; top: 35%; translate: -50% -50%; font: 900 clamp(72px, 15vw, 150px)/1 var(--font, sans-serif); color: #fff9df; text-shadow: 0 4px 0 #5e3b33, 0 8px 18px #24183088; }
 .gate-play .count[hidden] { display: none; }
 .gate-play .move { position: absolute; right: 16px; bottom: calc(132px + 60px * var(--n)); }
-.gate-play .move:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 9px; }
+.gate-play[data-screen=play] .move:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 9px; }
 .gate-play .move > b { font: inherit; }
 /* A key as it lies on the keyboard, or the round button of a pad. */
 .gate-play .move > kbd { display: grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 6px; font-size: 0.85em; background: color-mix(in srgb, var(--gold), white 45%); color: var(--dark); border-radius: 7px; box-shadow: 0 3px 0 color-mix(in srgb, var(--gold), #33210a 45%); translate: 0 -1px; }
@@ -63,16 +63,20 @@
 
 .gate-play #thumbs .jump { right: calc(var(--r) + 10px); bottom: calc(var(--b) + 12px); }
 .gate-play #thumbs .stop { top: var(--safe); right: var(--r); }
-.gate-play #thumbs .say { top: var(--safe); right: calc(var(--r) + 60px); }
+.gate-play #thumbs .jump > span { display: grid; place-items: center; width: 38px; height: 38px; }
+.gate-play #thumbs .jump > span > .ui-icon { width: 100%; height: 100%; margin: 0; }
+/* The island's own does nothing here. The one that works in every game takes its place, clear of the line at the top. */
+.gate-play #thumbs .say { display: none; }
+body:has(.gate-play[data-touch]) #gate-wave { top: max(16px, env(safe-area-inset-top)); right: calc(max(14px, env(safe-area-inset-right)) + 60px); }
 @media (max-width: 600px) {
-  .gate-play #thumbs .say { right: var(--r); top: calc(var(--safe) + 60px); }
+  body:has(.gate-play[data-touch]) #gate-wave { top: calc(max(14px, env(safe-area-inset-top)) + 60px); right: max(16px, env(safe-area-inset-right)); }
 }
-.gate-play #thumbs :is(.jump,.stop,.say) {
+.gate-play #thumbs :is(.jump,.stop) {
   border-radius: 50%; padding: 0; background: var(--plate); border: 3px solid var(--rim); box-shadow: var(--shade); color: var(--letters);
 }
-.gate-play #thumbs :is(.jump,.stop,.say).down { background: var(--gold); color: var(--dark); }
-.gate-play #thumbs :is(.stop,.say) { --s: 50px; }
-.gate-play #thumbs :is(.jump,.stop,.say) > span { filter: none; }
+.gate-play #thumbs :is(.jump,.stop).down { background: var(--gold); color: var(--dark); }
+.gate-play #thumbs .stop { --s: 50px; }
+.gate-play #thumbs :is(.jump,.stop) > span { filter: none; }
 .gate-play .mic { display: grid; place-items: center; padding: 0; }
 .gate-play .mic .ui-icon { margin: 0; translate: -4px -2px; }
 .gate-play > aside {

@@ -89,6 +89,8 @@ export function game<W extends World, A, E>(spec: Game<W, A, E>): Open {
   return (app) => new Play(app, spec);
 }
 
+/** Half as high as a name with its rim. */
+const HALF = 15.5;
 /** Loose things in the scene, not the ground or the walls around everybody. */
 const LOOSE = 12;
 const [SIZE, CHEST, AT] = [new Vector3(), new Vector3(), new Vector3()];
@@ -164,6 +166,13 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.root.append(this.menu, this.prompt, this.mic, this.hint, this.count);
     if (this.thumbs) {
       this.root.append(this.thumbs);
+      // Its own picture is on a sheet that only the island loads.
+      const jump = this.thumbs.querySelector('.jump > span');
+      if (jump) {
+        const was = jump.innerHTML;
+        jump.innerHTML = icon('jump');
+        signal.addEventListener('abort', () => { jump.innerHTML = was; }, { once: true });
+      }
       if (spec.floor === true) this.root.dataset.floor = '';
     }
     if (spec.buttons) {
@@ -478,7 +487,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       label.classList.toggle('speaks', talking.has(id));
       label.classList.toggle('me', stage && people.length > 1 && id === (s?.me ?? room.me));
       // From here on the middle of the name.
-      labels.push({ id, x: spot.x, y: spot.y + (stage && camera.aspect > 2 ? 5 : -6) - 14, w: label.offsetWidth / 2, h: 14, far: actor.spot.distanceTo(camera.position) });
+      labels.push({ id, x: spot.x, y: spot.y + (stage && camera.aspect > 2 ? 5 : -6) - HALF, w: label.offsetWidth / 2, h: HALF, far: actor.spot.distanceTo(camera.position) });
     });
     SEEN.value.set(p?.x ?? 0, p?.z ?? 0);
     this.makeWay(dt, stage || framed ? undefined : p as Runner | undefined);

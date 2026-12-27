@@ -144,7 +144,7 @@ Keep it on one line: the build reads it too. It finds your files by following `m
 | `view(camera, w, dt, stage)` | A camera of your own, such as one from above. Place it and return true; keys then go by the screen. Without it the camera follows from behind | follows |
 | `freeCursor` | True keeps the mouse free, to drag and aim with | caught |
 | `follow(w, seat)` | Another spot for the usual camera to follow: a disguise, or a friend after you are out | yourself |
-| `floor` | True when the ground rises and falls, as on stairs. Nobody jumps then | flat |
+| `floor` | True when people always stand and nobody jumps, as on stairs. Hills, steps and lifts one can jump on belong into `floor` of the rules, [as below](#ground-that-is-not-level) | they jump |
 | `pose(id, count, runner)` | Change where one person is drawn, just before drawing, as for a load carried by two | as walked |
 | `visible(w, id, viewer)` | Whether this viewer sees that person and their name, on the host too. What goes over the line is hidden by `visible` in the rules | everybody |
 | `stopped()` | The match has ended or been left | |
@@ -153,8 +153,35 @@ Keep it on one line: the build reads it too. It finds your files by following `m
 | `sounds` | Names of the few effects this game uses, made when its lobby opens | none |
 | `outfit` | Clothes for everybody, a name from `WEARS` in `src/render/cast.ts` | `'plaza'`, their own |
 | `prompt(w, me)` | One short line at the top | none |
-| `buttons` | `[{ label: 'Push', key: 'KeyE', action: { k: 'push' } }]`. KeyE, KeyF and KeyG are X, Y and B on a gamepad | none |
+| `buttons` | `[{ label: 'Push', key: 'KeyE', action: { k: 'push' } }]`, [as below](#buttons). KeyE, KeyF and KeyG are X, Y and B on a gamepad | none |
 | `event(e, me, sound, juice)` | What to do with an event from the rules, such as `sound.effect('knock')`, whose names are in `effects` in `src/audio.ts`, or `juice.burst('splash', e.x, e.y, e.z)`, [as below](#party-effects) | nothing |
+
+### Buttons
+
+Each shows its key, or the button of the pad in hand, before its word. On a phone it is a round picture beside the jump button, up to five of them, and the word goes once it has been pressed twice. Nothing to do for that. Common words such as Throw, Roll, Build, Smash, Push, Lamp or Door find their picture by themselves; for others give `icon`, a name from `OWN` in [buttons.ts](../src/games/buttons.ts) or `SIGNS` in `src/ui.ts`, or an `<svg>`. Label and icon may depend on the player, and an empty label hides the button:
+
+```ts
+buttons: [
+  { label: (w, me) => w.players[me].y > 1 ? 'Smash' : 'Throw', key: 'KeyE', action: { k: 'use' } },
+  { label: (w, me) => w.state.ghost === me ? 'Boo' : '', key: 'KeyF', action: { k: 'boo' }, ready: (w, me) => 1 - (w.state.ready[me] - w.clock) / 3 },
+],
+```
+
+`ready` dims it while it is false or below 1, and a number fills a ring. A press still goes to the rules, which decide. Do not place or write on these buttons in a stylesheet of your own, and leave keys out of `prompt`.
+
+Names of friends hang clear of the prompt and of each other by themselves.
+
+### Ground that is not level
+
+```ts
+floor: (w, x, z, seat) => x > 3 ? 1.6 : x > 0 ? x * 0.5 : seat === w.state.ghost ? -1 : 0,
+```
+
+In the rules, not in the entrance. People walk up and down slopes and steps of up to half a metre, are stopped by what is higher, fall where it drops, and can jump onto ledges. They also ride whatever rises. Host and guest both ask, many times a second: no luck in it, `sin` and `cos` from `src/sim/exact.ts`, and let what moves go by `w.clock`, since a guest hears of `w.state` later. Start places are put on it by themselves. Drawing the ground is yours.
+
+### Sounds with a place
+
+`sound.effect('knock', { at: e })` for an event with `x`, `y` and `z`, or `{ at: e.id }` for the seat of whoever does it. It is quieter further off and comes from its side, as you look now. Without `at` it is as loud for everybody.
 
 ### Music and effects
 
@@ -201,6 +228,7 @@ Ready scenery is in `src/render/`: palms, bushes, ferns and rocks in `plants.ts`
 | `spawn(p, w)` | Where `p` starts | in a row on z = 0, facing −z |
 | `bots` | With fewer people than this, bots take the seats that are left. A friend who comes late takes one over | none |
 | `bot(p, w)` | The keys a bot presses now: `{ mx, mz, sprint, jump }`, with `mx` and `mz` a direction | they run about near the middle |
+| `floor(w, x, z, seat)` | How high the ground is, [as below](#ground-that-is-not-level) | level, at 0 |
 | `fence(p, w)` | Keep `p` inside. `p.id` is the seat, for whoever is slower or may go further. Host and guest both run it, so no luck in here | no edge |
 | `valid(a)` | Whether an action from a button has the right shape | every action is refused |
 | `act(w, seat, a, events)` | Do it, after checking whose turn it is | nothing |
