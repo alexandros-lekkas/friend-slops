@@ -11,7 +11,7 @@ import { DAY, standings, type Act, type Event, type World } from '../sim/world';
 import { ground, PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
-import { turn, warm } from '../../../render/warm';
+import { lastTurn, turn, warm } from '../../../render/warm';
 import { fadeTo, inWay } from '../../../render/makeway';
 import { clearAisle, freeAisle } from './aisle';
 import { HIDEABLE } from './part';
@@ -45,7 +45,14 @@ const AT = new THREE.Vector3(), AWAY = new THREE.Vector3();
 interface Coin { p: THREE.Vector3; v: THREE.Vector3; r: number; life: number; color: number; size: number }
 const COINS = 420;
 /** Milliseconds of work for each picture of the plaza: while somebody walks up, and when friends are inside already. */
-const BRISK = 12, HURRY = 70;
+const BRISK = 12, HURRY = 70, MOST = 150;
+/** Milliseconds from one picture to the next. */
+const CRAWL = 200;
+const pace = () => new Promise<number>((done) => {
+  // No pictures at all: nobody looks.
+  const late = setTimeout(() => done(0), 3000);
+  requestAnimationFrame((a) => requestAnimationFrame((b) => (clearTimeout(late), done(b - a))));
+});
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
@@ -125,12 +132,18 @@ export class View {
   }
 
   private gone = false;
+  private shown = false;
+  private raising = this.raise();
   /** Everything until the first picture, a little at a time, while another place is on the screen. */
   async prepare(cast: () => Cast, waited: () => boolean): Promise<void> {
-    const brisk = () => (waited() ? HURRY : BRISK);
-    const alive = () => !this.gone, { drawing, scene, camera } = this;
+    // Where a picture takes long, as long again for this, or it would never be done.
+    const brisk = () => Math.max(waited() ? HURRY : BRISK, Math.min(lastTurn, MOST));
+    const alive = () => !this.gone && !this.shown, { drawing, scene, camera } = this;
+    // A machine that draws so slowly is done sooner in one go.
+    if (!document.hidden && Math.min(await pace(), await pace()) > CRAWL) return;
+    if (!alive()) return;
     let from = performance.now();
-    for (const _ of this.raise()) {
+    while (!this.raising.next().done) {
       if (performance.now() - from < brisk()) continue;
       await turn();
       if (!alive()) return;
@@ -242,6 +255,11 @@ export class View {
     // After a slow start the first picture is dated before the page was ready, and time going back throws every bone about.
     dt = Math.max(0, dt);
     const { scene, camera, drawing } = this;
+    if (seen && !this.shown) {
+      this.shown = true;
+      // Nobody waits for ever: what is missing comes now.
+      while (!this.raising.next().done);
+    }
     if (seen) drawing.fit.update(scene, dt);
     camera.aspect = innerWidth / pictureHeight();
     const w = session?.world;
