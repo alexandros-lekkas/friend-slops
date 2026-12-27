@@ -26,6 +26,11 @@ export type Noise = 'heavy-thud' | 'soft-thud' | 'knock' | 'water-plop' | 'splas
 export const age = (w: Voyage) => w.clock - w.state.since;
 export const deck = (w: Voyage, x: number, z: number) => -w.state.heelX * x - w.state.heelZ * z;
 export const beam = (w: Voyage) => BEAM - w.state.broken * STRIP;
+/** Who has stayed dry most often. Between equals, the last round decides. */
+export const leader = (w: Voyage) => {
+  const top = Math.max(...w.state.wins), tied = w.players.filter(p => w.state.wins[p.id] === top);
+  return tied.length === 1 ? tied[0].id : w.state.victor;
+};
 const aboard = (w: Voyage, x: number, z: number) => Math.abs(x) <= beam(w) && Math.abs(z) <= LENGTH;
 /** Fresh out of the water, nobody lays a hand on you. */
 export const dripping = (w: Voyage, id: number) => w.state.safe[id] > w.clock;
@@ -174,7 +179,11 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
     const s = w.state;
     if (s.done) return;
     if (s.rest) {
-      if (w.clock < s.rest) return;
+      if (w.clock < s.rest) {
+        // It rights itself under whoever is left.
+        s.heelX *= 0.965; s.heelZ *= 0.965; s.rateX = s.rateZ = 0;
+        return;
+      }
       if (s.round === 4 || s.wins.includes(2)) { s.done = true; return; }
       const { wins, round, victor } = s;
       Object.assign(s, fresh(), { wins, round: round + 1, last: victor, since: w.clock });
@@ -298,7 +307,11 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
     if ((left.length <= 1 && !climbing && now >= LAST) || alone) {
       // If the raft throws the last ones off together, the one who held out furthest up has it.
       s.victor = left.length ? left[0].id : w.players.filter(p => p.here && s.fell[p.id] === w.clock)[0]?.id ?? -1;
-      if (s.victor >= 0) { s.wins[s.victor]++; sounds.push('crowd-cheer'); }
+      if (s.victor >= 0) {
+        const p = w.players[s.victor];
+        p.x = clamp(p.x, 0.6 - beam(w), beam(w) - 0.6); p.z = clamp(p.z, 0.6 - LENGTH, LENGTH - 0.6);
+        s.wet[s.victor] = false; s.wins[s.victor]++; sounds.push('crowd-cheer');
+      }
       s.rest = w.clock + 3;
     }
   },

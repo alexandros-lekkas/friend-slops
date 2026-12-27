@@ -1,11 +1,11 @@
-import { BufferGeometry, Group, IcosahedronGeometry, PointLight, TorusGeometry, Vector3 } from 'three';
+import { BufferGeometry, Group, IcosahedronGeometry, LatheGeometry, PointLight, TorusGeometry, Vector2, Vector3 } from 'three';
 import { box, shape, solid, surface, tube } from '../../render/kit';
 import type { LitScene } from '../../render/light';
 import { look, Particles, Shape } from '../../render/particles';
 import { GLOW, IRON, WOOD_X, WOOD_Z, WORN } from '../../render/patterns';
 import type { Anchors } from '../game';
 import { land, random } from './land';
-import { age, beam, BEAM, BREAKS, deck, dripping, LENGTH, SEA, STRIP, type Voyage } from './rules';
+import { age, beam, BEAM, leader, BREAKS, deck, dripping, LENGTH, SEA, STRIP, type Voyage } from './rules';
 import { RINGS, sea } from './water';
 
 const half = Math.PI / 2, CORE = BEAM - STRIP * BREAKS.length;
@@ -26,33 +26,29 @@ function section(from: number, to: number, outer = 0) {
         { at: [x, -0.1 + 0.014 * (at - 0.5), z], turn: [0.012 * (at - 0.5), 0, 0] }));
       for (const x of [a + 0.13, b - 0.13]) for (const s of [-0.1, 0.1]) parts.push(shape(tube(0.024, 0.024, 0.02, 6), '#4b423b', IRON, { at: [x, 0.003, z + s] }));
     }
-    if (outer === 0 || i % 2) continue;
-    parts.push(shape(box(0.3, 0.012, LENGTH / 10 - 0.05), '#e8dcc0', WORN, { at: [(outer > 0 ? to : from) - outer * 0.17, 0.005, z] }));
+    if (!outer) continue;
+    parts.push(shape(box(0.2, 0.012, LENGTH / 10 - 0.05), '#efe3c8', WOOD_Z, { at: [(outer > 0 ? to : from) - outer * 0.17, 0.005, z] }));
   }
   if (outer) for (const z of [-4.12, 4.12]) {
     const x = outer > 0 ? to - 0.32 : from + 0.32;
     parts.push(shape(tube(0.14, 0.17, 0.66, 9), '#6d5238', WOOD_Z, { at: [x, 0.12, z] }), shape(tube(0.17, 0.15, 0.06, 9), '#8a6a4a', WORN, { at: [x, 0.47, z] }));
     for (let i = 0; i < 4; i++) parts.push(shape(new TorusGeometry(0.166, 0.028, 5, 14), '#d3bb8b', WORN, { at: [x, 0.1 + i * 0.05, z], turn: [half, 0, 0] }));
   }
-  return solid(parts, surface);
+  // The grain has a seam at x = 0, so the wood is made aside and put back.
+  for (const p of parts) p.translate(40, 0, 0);
+  const wood = solid(parts, surface); wood.position.x = -40;
+  return wood;
 }
 function cask() {
-  const parts: BufferGeometry[] = [];
-  const rings = [[-0.61, 0.38], [-0.53, 0.43], [0, 0.51], [0.53, 0.43], [0.61, 0.38]];
-  for (let i = 1; i < rings.length; i++) {
-    const [a, r] = rings[i - 1], [b, t] = rings[i];
-    parts.push(shape(tube(t, r, b - a, 16), '#ac7243', WOOD_Z, { at: [0, (a + b) / 2, 0] }));
+  const side = [-0.62, -0.5, -0.25, 0, 0.25, 0.5, 0.62].map(y => new Vector2(0.51 - 0.31 * y * y, y)), parts: BufferGeometry[] = [];
+  for (let i = 0; i < 16; i++) parts.push(shape(new LatheGeometry(side, 2, i * Math.PI / 8 + 0.012, Math.PI / 8 - 0.024), ['#b07a48', '#c08a55', '#a57044', '#b98350'][i * 7 % 4], WOOD_Z));
+  parts.push(shape(tube(0.35, 0.35, 1.13, 16), '#4a3524', WORN), shape(tube(0.42, 0.42, 0.9, 16), '#3e2c1f', WORN));
+  for (const y of [-0.57, 0.57]) for (let i = 0; i < 6; i++) {
+    const x = (i - 2.5) * 0.125;
+    parts.push(shape(box(0.117, 0.05, 2 * Math.sqrt(0.38 ** 2 - x * x)), ['#b98350', '#c9945f', '#ad7747'][i % 3], WOOD_Z, { at: [x, y, 0] }));
   }
-  for (const y of [-0.53, -0.24, 0.24, 0.53]) {
-    const r = Math.abs(y) > 0.3 ? 0.437 : 0.485;
-    parts.push(shape(tube(r + 0.006, r, 0.068, 16), '#43474a', IRON, { at: [0, y, 0] }));
-  }
-  for (const y of [-0.615, 0.615]) {
-    parts.push(shape(tube(0.35, 0.35, 0.023, 16), '#bc8b58', WOOD_X, { at: [0, y, 0] }));
-    for (const x of [-0.16, 0.07]) parts.push(shape(box(0.012, 0.027, 0.59), '#795739', WOOD_Z, { at: [x, y, 0] }));
-  }
-  parts.push(shape(tube(0.083, 0.08, 0.055), '#604530', WORN, { at: [0.503, 0, 0], turn: [0, 0, half] }));
-  const mesh = solid(parts, surface);
+  for (const y of [-0.52, -0.24, 0.24, 0.52]) parts.push(shape(tube(0.525 - 0.31 * y * y - 0.01 * Math.sign(y), 0.525 - 0.31 * y * y + 0.01 * Math.sign(y), 0.075, 20), '#4b5054', IRON, { at: [0, y, 0] }));
+  const mesh = solid([...parts, shape(tube(0.083, 0.08, 0.055), '#604530', WORN, { at: [0.505, 0, 0], turn: [0, 0, half] })], surface);
   mesh.rotation.z = half;
   const group = new Group(); group.add(mesh); return group;
 }
@@ -99,10 +95,14 @@ function visitors() {
 function paperBoat() {
   const geo = new BufferGeometry(), p = [[-0.34, 0, 0], [0.34, 0, 0], [0, -0.01, 0.15], [0, -0.01, -0.15], [-0.46, 0.17, 0], [0.46, 0.17, 0], [0, 0.32, 0], [-0.2, 0.1, 0.1], [0.2, 0.1, 0.1], [-0.2, 0.1, -0.1], [0.2, 0.1, -0.1]];
   const faces = [[0, 2, 7], [0, 7, 4], [2, 1, 8], [1, 5, 8], [2, 8, 7], [0, 9, 3], [0, 4, 9], [3, 10, 1], [1, 10, 5], [3, 9, 10], [7, 8, 6], [9, 6, 10]];
-  geo.setFromPoints(faces.flat().map(i => new Vector3(...p[i] as [number, number, number])));
+  geo.setFromPoints(faces.flatMap(f => {
+    const [a, b, c] = f.map(i => new Vector3(...p[i] as [number, number, number]));
+    const out = b.clone().sub(a).cross(c.clone().sub(a)).dot(a.clone().add(b).add(c).setY(0));
+    return out < 0 ? [a, c, b] : [a, b, c];
+  }));
   geo.computeVertexNormals();
-  const hat = solid([shape(geo, '#fbf3df', WORN), shape(box(0.36, 0.022, 0.215), '#c9502f', WORN, { at: [0, 0.105, 0] })], surface);
-  hat.position.y = 0.02; hat.scale.setScalar(1.15);
+  const hat = solid([shape(geo, '#fffaf0', GLOW), shape(box(0.36, 0.022, 0.215), '#c9502f', WORN, { at: [0, 0.105, 0] })], surface);
+  hat.position.y = 0.1; hat.scale.setScalar(1.3);
   return hat;
 }
 const drop = look(Shape.drop, '#d9f2ee', { life: [0.5, 1], size: [0.05, 0.12], gravity: 13, stretch: 0.035, lit: 0.4, bright: 1.3 });
@@ -117,7 +117,7 @@ export function fjord(scene: LitScene) {
   const sides = BREAKS.flatMap((_, i) => [-1, 1].map(side => {
     const out = BEAM - i * STRIP, holder = new Group(), wood = section(side < 0 ? -out : out - STRIP, side < 0 ? STRIP - out : out, side);
     // Turns about its own middle once it is adrift.
-    wood.position.x = -side * (out - STRIP / 2); holder.add(wood);
+    wood.position.x -= side * (out - STRIP / 2); holder.add(wood);
     return { holder, side, home: side * (out - STRIP / 2), i };
   }));
   pole.position.x = -CORE + 0.35;
@@ -192,7 +192,9 @@ export function fjord(scene: LitScene) {
       holder.position.set(home + side * (0.25 + t * 0.62), SEA + 0.5 - Math.max(0, t - 6) * 0.12 + 0.05 * Math.sin(seconds * 1.4 + side), t * 0.12 * side);
       holder.rotation.set(0.05 * Math.sin(seconds + side), side * t * 0.035, side * -0.09 + 0.05 * Math.sin(seconds * 1.2));
     }
-    deckwork.matrix.set(1, 0, 0, 0, -hx, 1, -hz, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+    // The plane people walk on, with the logs square below it. Going over, it keeps its length.
+    const n = Math.hypot(hx, 1, hz), k = 1 + (1 / Math.hypot(1, hx) - 1) * Math.min(1, Math.max(0, Math.abs(hx) - 0.4) * 3);
+    deckwork.matrix.set(k, hx / n, 0, 0, -hx * k, 1 / n, -hz, 0, 0, hz / n, 1, 0, 0, 0, 0, 1);
     deckwork.matrixWorldNeedsUpdate = true;
     lantern.rotation.set(-hz + s.rateZ * 0.45, 0, hx - s.rateX * 0.45);
 
@@ -218,6 +220,7 @@ export function fjord(scene: LitScene) {
     });
     place.move(seconds);
     water.material.uniforms.time.value = seconds;
+    water.material.uniforms.heel.value.set(hx, hz);
     water.material.uniforms.raft.value.x = over ? BEAM : beam(w);
     s.barrels.forEach((b, i) => {
       const item = cargo[i];
@@ -227,14 +230,14 @@ export function fjord(scene: LitScene) {
       item.position.set(b.x, -hx * b.x - hz * b.z + 0.505, b.z);
       item.rotation.set(b.roll, i * 1.1, -hx);
     });
-    const winner = s.done || s.rest ? s.victor : s.last;
+    const winner = s.done ? leader(w) : s.rest ? s.victor : s.last;
     if (winner >= 0 && people[winner]) people[winner].head.add(hat); else hat.removeFromParent();
     const self = w.players[me];
     arrow.visible = !over && !!self && !s.rest;
     if (arrow.visible) {
       const y = self.y + (s.wet[me] ? 2.05 : 2.2) + 0.08 * Math.sin(seconds * 5);
       arrow.position.set(self.x, y, self.z); arrow.rotation.y = seconds * 2;
-      near = now < 4 ? 1.7 : near + (1 - near) * (1 - Math.exp(-dt * 3));
+      near = now < 4 ? 1.35 : near + (1 - near) * (1 - Math.exp(-dt * 3));
       arrow.scale.setScalar(near);
     }
     bits.end();

@@ -1,21 +1,22 @@
-import { Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
+import { MathUtils, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
 
 /** How far from the middle the land begins, the same for the drawn shore and the foam along it. */
 export const shoreAt = (z: number, side: number) =>
-  21 + 3.2 * Math.sin(z * 0.17 + side * 1.3) + 1.5 * Math.sin(z * 0.47 + side * 2.1) + Math.max(0, z + 4) * 0.5;
+  21 + 3.2 * Math.sin(z * 0.17 + side * 1.3) + 1.5 * Math.sin(z * 0.47 + side * 2.1) + Math.max(0, z + 4) * 0.5 - 17 * MathUtils.smoothstep(-z, 50, 120);
 export const RINGS = 16;
 
 /** Cold green water that mirrors the walls and the low sun. It foams round the raft, the shore and whoever fell in. */
 export function sea(sun: Vector3) {
   const material = new ShaderMaterial({
     uniforms: {
-      time: { value: 0 }, sun: { value: sun.clone().normalize() }, raft: { value: new Vector2(5.25, 4.5) },
+      time: { value: 0 }, sun: { value: sun.clone().normalize() }, raft: { value: new Vector2(5.25, 4.5) }, heel: { value: new Vector2() },
       rings: { value: Array.from({ length: RINGS }, () => new Vector4(0, 0, 9, 0)) },
     },
     vertexShader: 'varying vec3 spot; void main(){vec4 w=modelMatrix*vec4(position,1.);spot=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader: `
-      uniform float time; uniform vec3 sun; uniform vec2 raft; uniform vec4 rings[${RINGS}]; varying vec3 spot;
-      float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+      uniform float time; uniform vec3 sun; uniform vec2 raft; uniform vec2 heel; uniform vec4 rings[${RINGS}]; varying vec3 spot;
+      // Whole numbers only: neighbours must agree to the last bit, or the water shows creases.
+      float hash(vec2 p){p=mod(p,289.);float h=mod((p.x*34.+1.)*p.x,289.);h=mod(h+p.y,289.);return fract(mod((h*34.+1.)*h,289.)/41.);}
       vec3 noised(vec2 p){
         vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.);
         float a=hash(i),b=hash(i+vec2(1,0)),c=hash(i+vec2(0,1)),d=hash(i+vec2(1,1));
@@ -25,7 +26,7 @@ export function sea(sun: Vector3) {
         vec2 p=spot.xz; vec3 eye=spot-cameraPosition; float away=length(eye); eye/=away;
         vec2 slope=vec2(0.); float t=time;
         vec3 n1=noised(p*.34+vec2(t*.16,t*.22)),n2=noised(mat2(.8,-.6,.6,.8)*p*.83+vec2(-t*.3,t*.24)),n3=noised(mat2(.6,.8,-.8,.6)*p*2.1+vec2(t*.42,-t*.5));
-        slope+=n1.yz*.1+n2.yz*mat2(.8,.6,-.6,.8)*.1*exp(-away*.012)+n3.yz*.055*exp(-away*.035);
+        slope+=n1.yz*.1*exp(-away*.008)+n2.yz*mat2(.8,.6,-.6,.8)*.1*exp(-away*.026)+n3.yz*.055*exp(-away*.06);
         float foam=0.,fizz=n3.x*.6+n2.x*.4;
         for(int i=0;i<${RINGS};i++){
           vec4 k=rings[i]; if(k.w<=0.) continue;
@@ -35,10 +36,12 @@ export function sea(sun: Vector3) {
           foam+=fade*(smoothstep(.34,.0,abs(off)-fizz*.22)*.8+smoothstep(reach,.0,r)*step(k.z,.9)*.8*fizz);
         }
         vec2 q=abs(p)-raft; float hull=length(max(q,0.))+min(max(q.x,q.y),0.);
+        // Only what stands out of the water breaks it, so the edge moves in over a sunken side.
+        hull=max(hull,(dot(heel,p)-.86)/max(length(heel),.05));
         slope+=normalize(p+.01)*sin(hull*5.-t*2.6)*exp(-max(hull,0.)*1.1)*.1;
-        foam+=smoothstep(.5,.0,hull-fizz*.75+.12*sin(t*1.7+p.x*1.3+p.y))*.75;
-        float side=sign(p.x),coast=21.+3.2*sin(p.y*.17+side*1.3)+1.5*sin(p.y*.47+side*2.1)+max(0.,p.y+4.)*.5-abs(p.x);
-        foam+=smoothstep(1.3,.1,coast-fizz*1.3+.35*sin(t*.9+p.y*.8))*.62;
+        foam+=(1.-smoothstep(.0,.42,abs(hull-.1)-fizz*.5+.1*sin(t*1.7+p.x*1.3+p.y)))*.6*smoothstep(.2,.6,fizz+.15);
+        float side=sign(p.x),coast=21.+3.2*sin(p.y*.17+side*1.3)+1.5*sin(p.y*.47+side*2.1)+max(0.,p.y+4.)*.5-17.*smoothstep(50.,120.,-p.y)-abs(p.x);
+        foam+=(1.-smoothstep(.0,.8,coast-fizz*.9+.3*sin(t*.9+p.y*.8)))*.5;
         vec3 n=normalize(vec3(-slope.x,1.,-slope.y)),r=reflect(eye,n); r.y=abs(r.y);
         float fresnel=.035+.965*pow(1.-max(dot(-eye,n),0.),5.);
         // Sky above, and the walls of the fjord to both sides, mirrored without drawing them twice.
