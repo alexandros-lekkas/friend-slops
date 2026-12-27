@@ -72,7 +72,7 @@ const HOUSE: Record<string, Recipe> = {
 
   // --- Cards ---
   card: { lufs: -30, takes: 6, make: (rng) => blend(0.13, [level(puff(rng, 900, 4600, 0.035, 0.05)), 0, 0.5], [level(puff(rng, 1300, 7000, 0.0007, 0.021)), 0.05], [strike(jitter(rng, [[720, 1, 0.02], [1480, 0.6, 0.014]], 0.08), 0.05), 0.05, 0.5]) },
-  shuffle: { lufs: -33, takes: 3, make: (rng) => {
+  shuffle: { lufs: -31, takes: 3, make: (rng) => {
     const x = blank(1);
     for (let i = 0; i < 30; i++) mix(x, level(puff(rng, 1500, 6800, 0.0005, 0.012)), 0.02 + 0.52 * (i / 30) ** 0.8 + rng() * 0.005, between(rng, 0.4, 0.8) * (0.5 + i / 60));
     return mix(x, level(puff(rng, 900, 4300, 0.13, 0.12)), 0.64, 0.55);
@@ -126,7 +126,7 @@ const HOUSE: Record<string, Recipe> = {
   } },
   peg: { lufs: -29, takes: 6, make: (rng) => blend(0.09, [strike(jitter(rng, [[610, 0.8, 0.034], [1290, 1, 0.028], [2470, 0.7, 0.016]], 0.05), 0.08, 0.0005)], [level(puff(rng, 1400, 5400, 0.0005, 0.012)), 0, 0.35]) },
   'wheel-stop': { lufs: -29, takes: 2, make: (rng) => blend(0.9, [creak(rng, 0.4, 40, 14, 1.4), 0, 0.35], [bell(880, 0.6), 0.3, 0.55]) },
-  pin: { lufs: -29, takes: 5, make: (rng) => strike(jitter(rng, [[880, 1, 0.13], [2430, 0.5, 0.06], [4700, 0.2, 0.03]], 0.012), 0.15, 0.0007) },
+  pin: { lufs: -27, takes: 5, make: (rng) => strike(jitter(rng, [[880, 1, 0.13], [2430, 0.5, 0.06], [4700, 0.2, 0.03]], 0.012), 0.15, 0.0007) },
   bin: { lufs: -28, takes: 3, make: (rng) => blend(0.24, [strike(jitter(rng, higher(LOG, 1.3), 0.05), 0.12)], [strike(jitter(rng, higher(LOG, 1.5), 0.05), 0.12), 0.075, 0.4]) },
   hoof: { lufs: -25, takes: 6, make: (rng) => blend(0.17, [contact('dirt', rng, false), 0, 0.7], [strike(jitter(rng, [[430, 1, 0.05], [870, 0.7, 0.035], [1620, 0.3, 0.02]], 0.07), 0.09, 0.0014), 0, 0.8]) },
   'race-bell': { lufs: -25, takes: 2, make: (rng) => many(rng, 11, 0.95, [[1320, 1, 0.3], [2110, 0.6, 0.2], [3480, 0.4, 0.1]], undefined, 0.3) },

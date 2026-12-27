@@ -28,9 +28,14 @@ export class Fake {
 }
 export const GLOBALS = { AudioContext: Fake, ...Object.fromEntries(['GainNode', 'DynamicsCompressorNode', 'WaveShaperNode', 'BiquadFilterNode', 'StereoPannerNode', 'AudioBufferSourceNode'].map((n) => [n, Node])) };
 
+const open: Sound[] = [];
+/** After each test, or their bands play on. */
+export const hushed = () => { for (const s of open.splice(0)) s.close(); };
+
 /** The real sound of the casino on those speakers. The band is kept apart. */
 export function listen(wake = true) {
   const sound = new Sound((name) => { if (!Object.hasOwn(BANK, name)) throw new Error(`No sound called ${name}`); return {} as AudioBuffer; });
+  open.push(sound);
   const ctx = sound.ctx as unknown as Fake, heard: ({ name: string; now: number } & Play)[] = [], tunes: string[] = [];
   const play = sound.play.bind(sound);
   sound.play = (name, o = {}) => { const n = ctx.begun.length; play(name, o); if (ctx.begun.length > n) o.band ? tunes.push(name) : heard.push({ ...o, name, now: ctx.currentTime }); };

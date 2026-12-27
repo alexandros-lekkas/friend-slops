@@ -97,6 +97,7 @@ export class Sound {
   }
   /** Leaving: a short way down, then the clock is given back. */
   close(): void {
+    clearInterval(this.beat);
     this.to(this.master.gain, 0, 0.09);
     this.clear();
     setTimeout(() => { if (this.ctx.state !== 'closed') void this.ctx.close(); }, 200);
@@ -166,12 +167,18 @@ export class Sound {
     g.setTargetAtTime(this.quiet, t + seconds, 0.4);
   }
 
+  private tempo: [pace: number, hush: boolean] = [112, false];
+  /** Also while the pictures stutter: the band must not trip over a slow one. */
+  private beat = setInterval(() => this.keep(), 120);
+  private keep(): void { if (this.running) this.trio.update(this.ctx.currentTime, ...this.tempo); }
+
   frame(w?: World, poses: Body[] = [], me = 0): void {
     if (!this.running) return;
     this.ear = poses[me];
     this.tables(w, poses, me);
     const left = w?.phase === 'day' ? w.until - w.clock : 99;
     // The faster it gets the less is played, so that the clock and the shark can be heard.
-    this.trio.update(this.ctx.currentTime, left < 30 ? 150 : w && w.phase === 'day' && w.clock < w.golden ? 132 : 112, left < 30 || w?.phase === 'last' || w?.phase === 'final');
+    this.tempo = [left < 30 ? 150 : w && w.phase === 'day' && w.clock < w.golden ? 132 : 112, left < 30 || w?.phase === 'last' || w?.phase === 'final'];
+    this.keep();
   }
 }

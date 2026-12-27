@@ -3,14 +3,14 @@ import { freshWorld, type Table } from '../sim/world';
 import { PLACES } from '../sim/room';
 import { STOPS } from '../games/slots/rules';
 import { REELS } from '../../../audio/casino';
-import { GLOBALS, listen } from './ears';
+import { GLOBALS, hushed, listen } from './ears';
 import { at, dice } from './helpers';
 
 beforeEach(() => {
   for (const [name, does] of Object.entries(GLOBALS)) vi.stubGlobal(name, does);
   vi.spyOn(Math, 'random').mockImplementation(dice(5));
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { hushed(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 /** Somebody who stands at that table for a while. */
 function beside(kind: string) {

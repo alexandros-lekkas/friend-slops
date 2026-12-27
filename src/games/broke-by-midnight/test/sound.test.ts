@@ -4,14 +4,14 @@ import { BANK, only, render } from '../../../audio/bank';
 import { loudness, peak, seeded } from '../../../audio/dsp';
 import { PLACES, SHARK } from '../sim/room';
 import type { Event } from '../sim/world';
-import { GLOBALS, listen } from './ears';
+import { GLOBALS, hushed, listen } from './ears';
 import { at, dice, goTo, run, started } from './helpers';
 
 beforeEach(() => {
   for (const [name, does] of Object.entries(GLOBALS)) vi.stubGlobal(name, does);
   vi.spyOn(Math, 'random').mockImplementation(dice(9));
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
+afterEach(() => { hushed(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 const s = at('hilo');
 const EVENTS: Record<Event['k'], Event> = {
@@ -126,6 +126,15 @@ it('waits for a touch, and starts nothing before it that would come out later', 
   sound.event(EVENTS.golden, g.world, g.world.players, 0);
   sound.frame(g.world, g.world.players, 0);
   expect(ctx.begun).toHaveLength(n);
+});
+
+it('keeps the band going while no picture comes, until I leave', () => {
+  vi.useFakeTimers();
+  const { sound, ctx, tunes } = listen();
+  const wait = () => { const n = tunes.length; for (let i = 0; i < 20; i++) { ctx.currentTime += 0.12; vi.advanceTimersByTime(120); } return tunes.length - n; };
+  expect(wait()).toBeGreaterThan(8);
+  sound.close();
+  expect(wait()).toBe(0);
 });
 
 it('leaves nothing sounding behind', () => {
