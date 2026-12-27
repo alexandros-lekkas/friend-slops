@@ -32,7 +32,8 @@ export function goTo(g: Game, id: number, s: number) {
   const day = g.world.day;
   g.world.day = Math.max(day, OPENS[areaOf(PLACES[s].kind)]);
   g.act(id, { k: 'sit', s });
-  g.world.day = day;
+  // Hold'em is a full-table fixture. Guests have to cross the same open door on later ticks.
+  if (PLACES[s].kind !== 'poker') g.world.day = day;
   expect(p.at).toBe(s);
 }
 export const run = (g: Game, seconds: number) => { for (let t = 0; t < seconds; t += TICK) g.step(); };

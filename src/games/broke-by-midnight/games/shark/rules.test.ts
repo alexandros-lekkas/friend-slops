@@ -6,7 +6,10 @@ import { DAY, debt, loan, worth } from '../../sim/world';
 it('takes the same from everybody at midnight, and all from whoever cannot pay', () => {
   const g = started(1, 3), w = g.world, [a, b, c] = w.players;
   [a.cash, b.cash, c.cash] = [900, 40, debt(1)];
-  run(g, DAY + 0.2);
+  run(g, DAY - 1);
+  // A decorative spin can still be in motion, depending on how the regulars reached the machines.
+  Object.assign(w.tables[at('slots')], { phase: 'run', until: w.clock + 2.3, bets: [] });
+  run(g, 1.2);
   expect(g.events.filter((e) => e.k === 'dragged')).toEqual([{ k: 'dragged', p: 1, amt: 40 }]);
   expect(g.events.flatMap((e) => (e.k === 'paid' ? [e.p] : []))).toEqual([0, 2]);
   expect(w).toMatchObject({ phase: 'last', dragging: true });

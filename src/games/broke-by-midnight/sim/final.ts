@@ -15,7 +15,7 @@ export function startSpin(g: Game) {
   const w = g.world;
   w.phase = 'final';
   w.until = w.clock + FINAL;
-  w.final = { bets: {} };
+  w.final = { solo: w.players.filter((p) => p.here).length < 2, bets: {} };
   for (const q of standings(w)) if (!q.out && q.p < 0) {
     w.final.bets[q.p] = { amt: Math.ceil(q.cash / 2), pick: Math.floor(g.luck() * MONEY_PRIZES.length) };
   }
@@ -35,4 +35,11 @@ export function spin(g: Game) {
     if (p && !p.out) p.cash += b.amt * (moneyWheelPay(b.pick, f.result) - 1);
   }
   w.until = w.clock + REVEAL;
+}
+
+/** In a tie all leaders and the friends who backed them share the podium. */
+export function shares(w: World, all: ReturnType<typeof standings>, id: number) {
+  const who = all.find((s) => s.p === id);
+  const target = w.phase === 'over' && who?.out === 'house' ? w.players[id]?.backing : id;
+  return all.some((s) => !s.out && s.p === target && s.worth === all[0].worth);
 }
