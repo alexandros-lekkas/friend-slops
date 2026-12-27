@@ -169,7 +169,8 @@ export class RaceRoom {
   // --- What the shell of the plaza asks ---
 
   seatOf(row: number): number | undefined {
-    const peer = this.lobby()?.who[row]?.peer;
+    // The host stands first. In a guest's list they have an address, in the race they are ''.
+    const peer = row ? this.lobby()?.who[row]?.peer : '';
     const found = row === this.lobby()?.me ? this.id : this.drivers.find((p) => p.peer === peer && !p.away)?.id;
     return found ? Number(found) : undefined;
   }
@@ -342,9 +343,16 @@ export class RaceRoom {
     if (!this.warm) {
       this.warm = true;
       this.warmAt = Date.now();
-      if (this.leader) { if (this.me) this.me.warm = true; this.launch(); } else this.send('', { t: 'warm', heat: this.round });
+      if (this.leader) this.set(this.me); else this.send('', { t: 'warm', heat: this.round });
     }
     return this.startAt === null ? 3 : Math.min(3, (this.startAt - Date.now()) / 1000);
+  }
+  /** One more is ready, and everybody sees whom the start still waits for. */
+  private set(p?: Driver): void {
+    if (p) p.warm = true;
+    this.all({ t: 'warm', heat: this.round, ids: this.drivers.filter((d) => d.warm).map((d) => d.id) });
+    this.launch();
+    this.change();
   }
   private launch(): void {
     if (!this.leader || !this.round || this.goAt !== null || !this.warm) return;
@@ -462,7 +470,7 @@ export class RaceRoom {
       if (m.t === 'react') return this.react(m.r as number, p);
       if (m.t === 'look') { p.look = cleanLook(m.look); return this.roster(); }
       if (m.heat !== this.round || !this.round) return;
-      if (m.t === 'warm') { p.warm = true; this.launch(); this.change(); }
+      if (m.t === 'warm') this.set(p);
       if (m.t === 'finish' || m.t === 'retire') this.note(p, m as Partial<Result>);
       if (m.t === 'hit') this.hit(p, m);
       return;
@@ -499,6 +507,7 @@ export class RaceRoom {
       this.change();
     }
     if (m.t === 'go' && m.heat === this.round && fair(m.at)) { this.goAt = m.at; this.hooks?.checks?.start?.(m.at, this.now()); this.change(); }
+    if (m.t === 'warm' && m.heat === this.round && Array.isArray(m.ids)) { for (const p of this.drivers) if (m.ids.includes(p.id)) p.warm = true; this.change(); }
     if (m.t === 'react' && seat(m.id)) this.hooks?.react(m.id, m.r as number);
     if (m.t === 'hit' && m.to === this.id) this.struck(m as Parameters<RaceRoom["struck"]>[0]);
   }

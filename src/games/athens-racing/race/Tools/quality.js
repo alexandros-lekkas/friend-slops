@@ -546,7 +546,7 @@ export function qualityControl(renderer,software){
   // any tier; '720' to '1440' set the buffer height (never above the
   // display's own pixels); 'native' is the display's full resolution, opt-in.
   get resolution(){return resolution;},
-  get auto720(){return tier!=='potato'&&(preview||location.pathname.startsWith('/play')&&(phone||tier==='low'));},
+  get auto720(){return tier!=='potato'&&(preview||location.pathname==='/play'&&(phone||tier==='low'));},
   get resolutions(){return RESOLUTIONS.slice();},
   setResolution(value,{save=false}={}){
    value=String(value);

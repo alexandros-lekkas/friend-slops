@@ -870,7 +870,7 @@ async function play(){
  // (body[data-gate], Tools/player.html); from the title the red strip shows the wait.
  // It waits 12 s at most, on High and Medium 30: their shaders take longer, and those still being built after GO
  // stop the picture for up to seconds at a time. A computer that is ready sooner starts sooner.
- const gateLimit=()=>Number(params.get('gate'))||(software?8000:/^(high|medium)$/.test(quality.tier)?30000:12000),publicEntry=location.pathname==='/play'||location.pathname==='/play/embed';
+ const gateLimit=()=>Number(params.get('gate'))||(software?8000:/^(high|medium)$/.test(quality.tier)?30000:12000),publicEntry=!friends&&(location.pathname==='/play'||location.pathname==='/play/embed');
  const grid={open:true,phase:'',from:0,good:0,drawn:false,waited:0,covering:false,readyAt:0,settled:0,most:0,share:0,recent:[],
   // The usual frame on this machine: the median of the last frames that were not hitches.
   note(elapsed){if(elapsed>0&&elapsed<250){grid.recent.push(elapsed);if(grid.recent.length>24)grid.recent.shift();}},
@@ -1131,7 +1131,7 @@ async function play(){
  // trace(): the drawn camera and the car body this frame, for Tests/clean-start.mjs and start traces:
  // camera position, quaternion and field of view; the car's height; body pitch, road pitch and axle lift; speed; view; whether the start sequence holds the camera; the car's x and z.
  let lastPose=null;
- window.game={mode:v=>v==null?mode:(mode=v),look,get startBeat(){return intro.beat;},intro,
+ window.game={trial,mode:v=>v==null?mode:(mode=v),look,get startBeat(){return intro.beat;},intro,
   // The count's clock and the start gate, for tests and stills.
   get count(){return {state:trial.state,remaining:trial.remaining,open:grid.open,phase:grid.phase,waited:Math.round(grid.waited),rehearsed:rehearsal.done};},
   trace(){const c=camera,q=c.quaternion,p=lastPose??drive.pose();return [c.position.x,c.position.y,c.position.z,q.x,q.y,q.z,q.w,c.fov,car.position.y,p.bodyPitch,p.pitch+p.groundPitch,p.axleUp,p.speed,mode,intro.active?1:0,car.position.x,car.position.z];}};

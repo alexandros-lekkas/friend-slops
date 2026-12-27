@@ -91,7 +91,7 @@ export async function carDetail(car,quality,{phantom,plain}={}){
   });
  }
  async function simplify(kind){
-  const block=document.getElementById('car-detail-worker'),url=block.dataset.src?new URL(block.dataset.src,location.href).href:URL.createObjectURL(new Blob([block.textContent],{type:'text/javascript'}));
+  const block=document.getElementById('car-detail-worker'),url=block.dataset?.src?new URL(block.dataset.src,location.href).href:URL.createObjectURL(new Blob([block.textContent],{type:'text/javascript'}));
   try{
    worker=new Worker(url);
    const done=[];

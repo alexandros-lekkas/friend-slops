@@ -5,7 +5,7 @@ import { serve } from '../serve.mjs';
 
 export const CHROME = ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'];
 export const start = (kind = 'chrome') => kind === 'firefox' ? firefox.launch({ firefoxUserPrefs: { 'media.volume_scale': '0' } }) : chromium.launch({ channel: 'chrome', args: CHROME });
-export const site = () => process.env.GAME_URL ?? serve('dist');
+export const site = () => process.env.GAME_URL ?? serve(process.env.DIST ?? 'dist');
 const { module: { GATES, RADIUS, gatePoint } } = await runnerImport('./src/plaza/layout.ts', { configFile: false });
 const gate = GATES.find((g) => g.game === 'athens-racing'), sill = gatePoint(gate, RADIUS - 1.6);
 

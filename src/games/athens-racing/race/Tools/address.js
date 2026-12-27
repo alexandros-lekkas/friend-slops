@@ -6,7 +6,7 @@ const base=new URL(globalThis.document?.baseURI??'http://localhost/');
 export const raceAddress={
  get hash(){return hash;},
  set hash(value){hash=value&&!String(value).startsWith('#')?'#'+value:String(value??'');if(hash==='#')hash='';if(friends)friends.hash=hash;},
- search:'',pathname:'/play/friends',protocol:base.protocol,hostname:base.hostname,host:base.host,origin:base.origin,href:base.href,
+ search:'',pathname:'/play',protocol:base.protocol,hostname:base.hostname,host:base.host,origin:base.origin,href:base.href,
  // A race against rivals and the reverse course are pages of their own: the same frame again, with another #.
  reload(){friends?.reload();}
 };

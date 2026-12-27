@@ -468,7 +468,7 @@ export class Lobby {
           return;
         }
         // The same for a game behind a gate in which everybody moves themselves.
-        if (this.on.gateCast && this.who.some((p) => p.peer === (peer === this.hostPeer ? '' : peer)) && this.on.gatePlaying?.()) {
+        if (this.on.gateCast && this.who.some((p) => p.peer === peer) && this.on.gatePlaying?.()) {
           if (this.limit(peer).tossed.ok()) this.on.gateCast(peer === this.hostPeer ? '' : peer, message);
           return;
         }

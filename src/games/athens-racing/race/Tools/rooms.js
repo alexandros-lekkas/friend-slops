@@ -119,7 +119,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   <div class="room-body sheet">
     <section id="peer-lobby">
       <strong id="peer-key"></strong>
-      <nav class="tower">${button('action','check','Ready')}${button('watch','eye','Watch')}${button('retire','close','Retire')}${button('mode','ghost','Ghosts')}${button('copy','link','Invite')}${button('mic','mic','Microphone')}${button('leave','exit','Plaza')}</nav>
+      <nav class="tower">${button('action','check','Ready')}${button('watch','eye','Watch')}${button('retire','close','Retire')}${button('mode','ghost','Ghosts')}${button('copy','link','Invite')}${button('mic','mic','Mic')}${button('leave','exit','Plaza')}</nav>
       <div id="peer-drivers"></div>
     </section>
     <nav class="tower">${button('close','back','Back')}</nav>
@@ -279,7 +279,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
     if(!room||!r.leader||!r.friends)leaveArmed=0;
     el('leave').querySelector('.lab').textContent=leaveArmed>performance.now()?'Leave with all':'Plaza';
     el('leave').classList.toggle('sel',leaveArmed>performance.now());
-    el('lobby').classList.toggle('pairs',midRace);
+    el('lobby').classList.add('pairs');
     action.classList.toggle('last',midRace);
     el('retire').hidden=!r.round||over||!r.startAt;
     if(r.done&&show.watching)show.stop();
