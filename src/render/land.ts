@@ -481,6 +481,8 @@ export class Land {
 
   /** Builds the island a piece at a time. Whoever runs it decides when to let the page breathe. */
   *raise(): Generator<void | Promise<void>, void> {
+    // Distant trees and rocks share this mesh across islands.
+    this.pictures.mesh.removeFromParent();
     this.root.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) o.dispose();
       else if (o instanceof THREE.Mesh || o instanceof THREE.Points) o.geometry.dispose();

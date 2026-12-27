@@ -90,3 +90,15 @@ it('lays a plant with long leaves down as you come near, a little in every pictu
   expect(tall.at(-1)).toBeCloseTo(1, 3);
   expect(Math.max(...tall.slice(1).map((v, i) => Math.abs(v - tall[i])))).toBeLessThan(0.12);
 });
+
+it('keeps the shared far scenery when it releases an island', () => {
+  buildIsland(7, sizeFor(5));
+  const land = new Land();
+  const far = land['pictures'].mesh;
+  const local = new THREE.Mesh();
+  land.root.add(far, local);
+  const released: THREE.BufferGeometry[] = [];
+  for (const mesh of [far, local]) mesh.geometry.addEventListener('dispose', () => released.push(mesh.geometry));
+  land.raise().next();
+  expect(released).toEqual([local.geometry]);
+});
