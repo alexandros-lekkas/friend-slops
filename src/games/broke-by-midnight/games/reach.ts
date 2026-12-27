@@ -1,7 +1,7 @@
 /** A short reach from this seat. The bet, card, dice and lever still work without an avatar. */
 import * as THREE from 'three';
 import { ACTIONS, ActionHands, type HandName } from '../../../render/hands';
-import { CRAPS, PLACES } from '../sim/room';
+import { CRAPS, ground, PLACES } from '../sim/room';
 import type { Scene } from '../render/tables';
 import { attach } from './roundtable';
 import { lever } from './slots/lever';
@@ -13,7 +13,9 @@ const { smoothstep } = THREE.MathUtils;
 function reach(hand: ActionHands, camera: THREE.PerspectiveCamera, target: THREE.Vector3, slot: 'grip' | 'pinch', weight: number) {
   camera.updateWorldMatrix(true, false);
   const contact = hand.contact(slot, new THREE.Vector3());
-  const point = target.clone().applyMatrix4(camera.matrixWorldInverse);
+  const point = target.clone();
+  point.y += ground(point.x, point.z);
+  point.applyMatrix4(camera.matrixWorldInverse);
   if (point.z >= -camera.near) return;
   point.multiplyScalar(contact.z / point.z).sub(contact).multiplyScalar(weight);
   hand.position.copy(point);
