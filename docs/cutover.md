@@ -167,6 +167,35 @@ gh workflow run deploy.yml --ref main -f target=back
 
 A page opened on the newer version has its files in its own offline copy, except what only a gate or Ultra asks for. Such a page needs a reload.
 
+## Ready for the move: state on 27 December 2026, 07:00 UTC
+
+Read only. Nothing on the original was changed.
+
+* **Live:** `hungry-totem` serves version `3b1430dd-1102-471b-8f40-cafc5abfaf43` at 100%, since 26 December 23:15 UTC. Its page, service worker and all 223 offline files are those of a fresh build of `ed05805c3`.
+* **Settings:** the class `Logs` with SQLite, migration v1, the binding `LOGS`, all five rate-limit IDs, the address, the clock of 15 minutes and the compatibility date are the same as in `cutover`. New are only `FREE_ONLY` and `LIMITS`. The six secrets stay. `/art/cover.mp4` no longer goes through the Worker.
+* **Dry runs:** both uploads pass with the files of both versions, and `verify-pair` too.
+* **Key:** the environment `cutover` takes only main. Its token may only change Workers of this account and ends on 31 December 2026, 00:00 UTC. It has no right to the zone, because neither the uploads nor the switch touch an address. It can read the Worker's deployments. Whether it may upload shows only at the move, before any traffic changes.
+
+The move needs the same build on Friend Slops first. If main has gone on since the last release, run `target=live` before it, or the workflow stops at that check. If the original got another release, `previous` is another ID and the pinned commit no longer fits.
+
+```sh
+gh workflow run deploy.yml --ref main -f target=live   # only if main is newer than the site
+gh workflow run deploy.yml --ref main -f target=cutover -f previous=3b1430dd-1102-471b-8f40-cafc5abfaf43
+gh workflow run deploy.yml --ref main -f target=cutover-back -f version=BACK   # BACK is printed by the move
+```
+
+`3b1430dd…` also works as the version to go back to if `BACK` is not at hand. It lacks the new files, so pages opened after the move may miss some until they reload.
+
+**Rehearsal:** `ed05805c3` to main `afbfdca9` and back passed with exit code 0 ([build and tests](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52072256577)). Name, all eight people, settings, album, open match, installed app and mixed rooms were right. Going there took 10 s. On the way back the page was right after 2 s and the offline copy after 305 s, the lag described below.
+
+### What players of Hungry Totem lose
+
+* **The relay.** Cloudflare counts 1.2 MB sent through it in the two days it has existed (25 and 26 December), shared by the live site, staging and our own tests. 282 accesses opened a way through it, nearly all with 6 to 8 KB or less, which fits a browser only trying it. The largest used 116 KB, and five used more than 40 KB. The game sends 20 snapshots a second, so even the largest carried a minute or so at most. No whole match went through it. How many joins ended on the relay, or failed without it, is in the private log only, and that needs `LOG_KEY`.
+* **Our own view of problems.** After the move 1 visit in 500 is logged, instead of every one. A fault on some phones can stay unseen. For the first days it may be worth logging more on the original address.
+* **The guard of the relay.** With `FREE_ONLY` the clock does nothing. Accesses given out before the move work for up to four hours without anybody counting. At 1.2 MB in two days that is no risk to the free 1,000 GB.
+* The log itself keeps its history: it is 4 MB now and the new limit is 500 MB.
+* The bigger start, the changed people and the lost film preview are under Differences below.
+
 ## What nobody has tried yet
 
 The rehearsal runs two local Workers and swaps them behind a local proxy. It shows what happens to a player's page, storage and room. It does not run `target=cutover`, `target=cutover-back` or `target=back`, because those need Cloudflare. So these can still go wrong at the real move:
@@ -199,7 +228,7 @@ Issue the command in minute one. By minute five check the old entry, cache, save
 
 **Latest full run, 27 December 2026.** From the live 0.58.0 `ed05805c3` to `76e93ca6`, which is main `13932dd4` (plaza with the oak, walks and casino) with these release changes, and back. [GitHub](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52042962473) built both. Chrome ran on a machine with room to spare, against two local Workers. An open 0.58 match went on after the switch. Name, person, settings, lessons and album stayed the same in both directions, also offline. All eight old people came out right after there, back and there again. The installed app stayed an app. A 0.58 guest met a new host, and the other way round, in one room. Publishing and installing took 14 s, going back 6 s, without Cloudflare's own time. The new version has 265 offline files and 15,016,918 bytes, and 27 files that only a gate or a setting asks for. Drawing was off and no real phone took part.
 
-**The offline copy can lag.** In two of four runs one switch took about five minutes until the new offline copy was in charge (380 s going there on a busy machine, 305 s going back). The page itself came from the right version in 28 s and 1.4 s. Chrome lets a request that hangs in the old service worker run for up to five minutes, which would fit, but we have not proved it. Until then somebody who goes offline may get the version before.
+**The offline copy can lag.** In three of five runs one switch took about five minutes until the new offline copy was in charge (380 s going there on a busy machine, 305 s going back, twice). The page itself came from the right version in 28 s and 1.4 s. Chrome lets a request that hangs in the old service worker run for up to five minutes, which would fit, but we have not proved it. Until then somebody who goes offline may get the version before.
 
 Earlier run, before the walks and the casino. On 27 December 2026 the two Wrangler processes served 0.58.0 `ed05805c3` and main `01e4aaf0` built together by [GitHub Actions](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52032888115). This includes the new people, migration and phone fixes. Each used its own source and Worker with empty local data. The combined build at [`b21da91a`](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52032746069) passed all six test shards, typecheck, build and the local cutover Worker smoke check (261 offline files, 14,898,743 bytes). Its upload rehearsal retained 23 old chunks forward and 44 new chunks in rollback. A separate cross-origin test copied a synthetic album larger than a cookie between isolated local sites. Repeat on the exact combined release before approval.
 
