@@ -1,7 +1,6 @@
 /** After a release some pages are still the version before. This finds out whether the server has another one than mine. */
 
 /** Friends on different versions would build different islands. The name of the built file changes with every version. */
-// The bundler may put this module in a shared chunk. Only the entry script identifies the whole game.
 const entry = /\/assets\/(index-[\w-]+\.js)/;
 export const BUILD = import.meta.env.PROD ? Array.from(document.scripts, (s) => entry.exec(s.src)?.[1]).find(Boolean)! : 'dev';
 
