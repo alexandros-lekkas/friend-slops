@@ -1,3 +1,6 @@
+@media (min-width: 900px) and (min-height: 581px) {
+  #panel[data-kind=rocket] { left: auto; right: 4vw; bottom: 20%; transform: none; }
+}
 #panel .grab { background: #ff7a2a; box-shadow: 0 5px 0 #a83a08; font-size: 28px; }
 .riders { flex: 1; min-width: 0; display: flex; gap: 6px; justify-content: center; height: 42px; }
 .riders div { display: grid; gap: 4px; justify-items: center; align-content: start; min-width: 38px; font-size: 13px; line-height: 1; font-variant-numeric: tabular-nums; }
