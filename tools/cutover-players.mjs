@@ -1,6 +1,7 @@
 /** Extra rehearsal for the in-place move. Pass the same two local ports as cutover-rehearse.mjs. */
 import assert from 'node:assert/strict';
 import { blind, browser, close, publish, site } from './cutover-browser.mjs';
+import { namedTitle } from './cutover-title.mjs';
 
 const game = site + '/?test&quality=low&step=10';
 const people = [0, 1, 2, 3, 4, 7, 6, 5];
@@ -20,7 +21,7 @@ async function cycle(page, slot, installed = false) {
     if (installed) await page.reload({ waitUntil: 'domcontentloaded' });
     else await page.goto(game, { waitUntil: 'domcontentloaded' });
     await ready(page);
-    assert.equal(await page.title(), next ? 'Friend Slops' : 'Hungry Totem');
+    assert(namedTitle(await page.title(), next ? 'Friend Slops' : 'Hungry Totem'));
     const [old, person, name] = await saved(page);
     assert.equal(name, 'Demo');
     assert.equal(old, String(slot));
@@ -84,7 +85,7 @@ async function mixed(oldHost) {
     await page.addInitScript((name) => Object.assign(localStorage, { name, taught: '1', nights: '9', listed: 'no' }), name);
     await page.goto(game);
     await ready(page);
-    assert.equal(await page.title(), next ? 'Friend Slops' : 'Hungry Totem');
+    assert(namedTitle(await page.title(), next ? 'Friend Slops' : 'Hungry Totem'));
   }
   async function host(page) {
     await page.evaluate(() => { document.querySelector('#host').click(); document.querySelector('#make').click(); });
@@ -100,7 +101,7 @@ async function mixed(oldHost) {
     await guest.evaluate((code) => location.hash = code, code);
     for (const p of [earlier, later]) {
       await p.waitForFunction(() => window.game?.().lobby?.who?.length === 2);
-      assert.equal(await p.title(), 'Friend Slops');
+      assert(namedTitle(await p.title(), 'Friend Slops'));
       assert.equal(await p.evaluate(() => game().lobby.code), code);
       assert.equal(await p.evaluate(() => game().lobby.hosting), p !== guest);
     }

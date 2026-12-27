@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { namedTitle } from './cutover-title.mjs';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   dist: { type: 'string' }, old: { type: 'boolean' }, baseline: { type: 'boolean' }, retry: { type: 'boolean' },
@@ -53,7 +54,8 @@ async function file(path) {
 async function check() {
   const home = await get('/');
   const page = await home.text(), entry = index(page);
-  assert(page.includes('<title>' + name + '</title>') && entry, 'Wrong game or missing entry script');
+  const title = /<title>([^<]*)<\/title>/.exec(page)?.[1];
+  assert(namedTitle(title, name) && entry, 'Wrong game or missing entry script');
   if (values.dist) assert.equal(entry, index(readFileSync(join(values.dist, 'index.html'), 'utf8')), 'Different build');
   for (const [header, rule] of Object.entries({
     'content-type': /text\/html/, 'x-content-type-options': /nosniff/, 'x-frame-options': /DENY/,
