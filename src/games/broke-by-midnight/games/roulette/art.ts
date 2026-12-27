@@ -42,7 +42,11 @@ export const felt = (g: CanvasRenderingContext2D, tall: boolean) => {
     g.fillStyle = '#fff3d8';
     g.save(); g.translate(x + w / 2, y + h / 2);
     if (tall) g.rotate(-Math.PI / 2);
-    const size = label.length < 3 ? 0.1 : tall && pick > 36 && pick !== COLUMN && pick !== COLUMN + 1 && pick !== COLUMN + 2 ? 0.064 : 0.084;
+    const size = label.length < 3 ? 0.113 : tall ? 0.072 : 0.084;
+    // Give the longer outside bets the full height of the cell without crossing a rule.
+    g.font = `${size * 1000}px ${DISPLAY}`;
+    const fit = ((tall ? h : w) - 0.016) * 1000 / g.measureText(label).width;
+    if (fit < 1) g.scale(fit, 1);
     words(g, label, 0, 0, size);
     g.restore();
   });

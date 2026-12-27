@@ -123,16 +123,16 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const near = close(), mix = (a: number, b: number) => a + (b - a) * near, bets = betting(), flat = innerHeight < 521 && !portrait;
       const small = portrait || flat;
       if (portrait) {
-        eye.set(mix(bets ? BETS + 0.22 : x + 2.6, HUB + 1.2), mix(3.4, 2.7), z);
+        eye.set(mix(bets ? BETS + 0.44 : x + 2.6, HUB + 1.2), mix(3.4, 2.7), z);
         target.set(mix(bets ? BETS - 0.02 : x - 0.1, HUB), 0.94, z);
       } else {
         eye.set(mix(bets ? (small ? BETS : x) : x - 0.2, HUB + 0.25), mix(bets ? 3.3 : 2.9, 2.5), z + mix(bets ? 1.25 : 2.1, 1.5));
         target.set(mix(small && bets ? BETS : x, HUB), 0.94, z);
       }
-      if (!small || !bets) box(HUB, 1, z, mix(1.7, 1.52), 0.1, mix(1.7, 1.52));
+      if (!small || !bets) box(HUB, 1, z, mix(1.7, 1.46), 0.1, mix(1.7, 1.46));
       box(mix(BETS, HUB), 0.9, z, mix(small && bets ? 2.36 : 2.34, 1), 0.02, 1.24);
       // The bank and the roster share the top of a tall screen.
-      if (portrait && bets) box(BETS - 1.38, 0.9, z, 0, 0, 0);
+      if (portrait && bets) box(BETS - 1.44, 0.9, z, 0, 0, 0);
     },
     frame(w) {
       world = w;
