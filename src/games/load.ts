@@ -22,6 +22,7 @@ export const PLACES = [0, 0.84, 1.37, 2.42];
 const GAMES: Omit<Gate, 'turn'>[] = [
   { game: 'hungry-totem', name: 'Totem', color: '#e0762a' },
   { game: 'broke-by-midnight', name: 'Casino', color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
+  { game: 'keel-over', name: 'Raft', color: '#396b69', model: () => import('./keel-over/gate'), load: () => import('./keel-over/entrance') },
   // Append yours here. Room numbers follow this order, so never reorder.
 ];
 
