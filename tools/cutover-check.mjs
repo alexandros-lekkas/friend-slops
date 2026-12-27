@@ -62,7 +62,7 @@ async function check() {
   assert.equal(index(await (await get(invite)).text()), entry, 'Invite loads a different page');
   const sw = (await file('/sw.js')).toString();
   if (values.dist) assert(sw === readFileSync(join(values.dist, 'sw.js'), 'utf8'), 'Wrong service worker');
-  const version = /hungry-totem-\$\{"([a-f0-9]{12})"\}/.exec(sw)?.[1];
+  const version = /(?:hungry-totem|friend-slops)-\$\{"([a-f0-9]{12})"\}/.exec(sw)?.[1];
   const files = JSON.parse(/const FILES = (\[.*?\]);/.exec(sw)?.[1] ?? '[]');
   assert(version && files[0] === '/' && files.includes(entry) && files.includes('/playlog.js') && files.includes('/manifest.webmanifest'), 'Incomplete service worker');
   assert(files.length < 2000 && files.length === new Set(files).size && files.some((f) => f.endsWith('.wasm')), 'Bad offline file list');
@@ -77,7 +77,11 @@ async function check() {
       digest.update(body);
       bytes += body.length;
       if (batch[j] === '/manifest.webmanifest') manifest = JSON.parse(body);
-      if (batch[j] === entry) assert(body.includes('hungry-totem.aflekkas.com/15'), 'Wrong discovery ID');
+      if (batch[j] === entry) {
+        const original = values.old || new URL(site).hostname === 'hungry-totem.aflekkas.com';
+        const app = original ? 'hungry-totem.aflekkas.com/15' : 'friend-slop-collection/1';
+        assert(body.includes(app), 'Missing discovery ID for this origin');
+      }
     }
   }
   assert.equal(digest.update(page).digest('hex').slice(0, 12), version, 'Mixed or modified assets');

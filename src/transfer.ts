@@ -7,7 +7,7 @@ const read = 'read-hungry-totem';
 if (location.origin === original && parent !== window) {
   addEventListener('message', (event) => {
     if (event.origin !== next || event.source !== parent || event.data !== read) return;
-    try { parent.postMessage({ profile: profile(localStorage) }, next); }
+    try { parent.postMessage({ profile: profile(localStorage, true) }, next); }
     catch { parent.postMessage({ blocked: true }, next); }
   });
 } else if (window === parent) {

@@ -4,25 +4,13 @@
  * The app reads it once and throws it away. Import this right after `kept`, before anything looks at what is remembered.
  */
 /** The most important first: what does not fit stays behind. */
-export const KEYS = ['name', 'look', 'plazaLook', 'dealt', 'practised', 'taught', 'school', 'nights', 'settings', 'voice', 'silenced', 'quality2', 'learned', 'signs', 'filmed', 'met', 'news', 'deck', 'house', 'listed', 'slop'];
+export const KEYS = ['name', 'look', 'friend-slops person', 'dealt', 'practised', 'taught', 'school', 'nights', 'settings', 'voice', 'silenced', 'quality2', 'learned', 'signs', 'filmed', 'met', 'news', 'deck', 'house', 'listed', 'slop'];
 /** What else is remembered and stays behind, because it only matters to this page. A new thing to remember goes into one of the two lists. */
 export const STAYS = ['evenings', 'held room', 'told', 'took', 'told-', 'lock', 'ended', 'wholeShut', 'wholeLast', 'soft'];
 const NOTE = 'carried';
 /** Browsers drop a cookie over 4096 bytes. */
 const ROOM = 3600;
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
-
-/** 0.58 writes look modulo eight, even on a reload. Remember a newer choice across a rollback.
- * A different choice on the old page takes precedence. Never renumber the original eight slots. */
-export function chosenLook(store: Store): string | null {
-  const look = store.getItem('look'), extra = Number(store.getItem('plazaLook'));
-  return Number.isSafeInteger(extra) && extra >= 8 && look === String(extra % 8) ? String(extra) : look;
-}
-
-export function saveLook(store: Store, look: number): void {
-  store.setItem('look', String(look));
-  if (look >= 8 || store.getItem('plazaLook') !== null) store.setItem('plazaLook', String(look));
-}
 
 export function pack(store: Store): string {
   const kept: Record<string, string> = {};
@@ -63,11 +51,18 @@ if (HOME && window === window.top) {
 
 /** A direct, opt-in copy between the two game origins. Room proofs, visits and other local state stay put. */
 const COPY = [...KEYS, 'evenings'];
-export function profile(store: Store): Record<string, string> {
+export function profile(store: Store, fromTotem = false): Record<string, string> {
   const data: Record<string, string> = {};
   for (const key of COPY) {
     const value = store.getItem(key);
     if (value !== null) data[key] = value;
+  }
+  if (fromTotem) {
+    // The old tab still needs its own look. Send the new slot to the other origin only.
+    const chosen = data['friend-slops person'];
+    if (chosen !== undefined) data.look = chosen;
+    else if (/^[0-7]$/.test(data.look)) data.look = String([0, 1, 2, 3, 4, 7, 6, 5][Number(data.look)]);
+    if (data.look !== undefined) data['friend-slops person'] = data.look;
   }
   return data;
 }
@@ -75,18 +70,17 @@ export function profile(store: Store): Record<string, string> {
 /** Fill gaps only. An existing album keeps all its pictures and the original remains available at its address. */
 export function receiveProfile(store: Store & Pick<Storage, 'removeItem'>, data: Record<string, unknown>): string[] {
   const copied: string[] = [];
-  const dealt = !!store.getItem('dealt'), own = store.getItem('look') !== null && !dealt;
+  const dealt = !!store.getItem('dealt'), own = !dealt && (store.getItem('look') !== null || store.getItem('friend-slops person') !== null);
   for (const key of COPY) {
     const value = data[key];
     if (typeof value !== 'string' || (key === 'name' && !value)) continue;
     const existing = store.getItem(key);
-    if (['look', 'plazaLook', 'dealt'].includes(key) ? own : existing !== null && (key !== 'name' || existing)) continue;
+    if (['look', 'friend-slops person', 'dealt'].includes(key) ? own : existing !== null && (key !== 'name' || existing)) continue;
     store.setItem(key, value);
     copied.push(key);
   }
   if (!own && copied.includes('look')) {
     if (!data.dealt) store.removeItem('dealt');
-    if (!data.plazaLook) store.removeItem('plazaLook');
   }
   return copied;
 }

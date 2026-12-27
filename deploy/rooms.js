@@ -157,8 +157,7 @@ const counted = () => { const n = passed; passed = 0; return n; };
 /** /rooms: GET is the list for one version of the game (?v=), POST a host's word. `door`: what worker.js uses for /log. */
 export async function rooms(req, env, url, { none, sender, allowed, read: body }) {
   passed++;
-  const store = env.OPEN_ROOMS ?? env.LOGS;
-  const now = Date.now(), list = () => store.get(store.idFromName('rooms'));
+  const now = Date.now(), list = () => env.LOGS.get(env.LOGS.idFromName('rooms'));
   if ((req.headers.get('sec-fetch-site') ?? 'same-origin') !== 'same-origin') return none(403);
   if (req.method === 'GET') {
     if (now >= shut && now - seen.at >= ROOMS.fresh) {
@@ -171,8 +170,7 @@ export async function rooms(req, env, url, { none, sender, allowed, read: body }
         if (full) shut = now + 600_000;
       } catch { if (now - (old.heard ?? 0) > 20_000) seen = { at: now, rooms: [], wait: 30 }; }
     }
-    const build = url.searchParams.get('v') ?? '';
-    const rows = seen.rooms.filter((r) => r.build === build).slice(0, ROOMS.shown).map(({ build: _, ...row }) => row);
+    const build = url.searchParams.get('v') ?? '', rows = seen.rooms.filter((r) => r.build === build).slice(0, ROOMS.shown).map(({ build: _, ...row }) => row);
     return Response.json({ rooms: rows, wait: seen.wait }, { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
   }
   if (req.method !== 'POST') return none(405);

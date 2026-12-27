@@ -1,10 +1,8 @@
 /** Things that must be true on both sides of a switch. The real Worker and service worker run in the local rehearsal. */
 import { describe, expect, it } from 'vitest';
 import { Album } from '../src/album';
-import { chosenLook, pack, profile, receiveProfile, saveLook, unpack } from '../src/carry';
-import { APP, roomApp } from '../src/net/link';
+import { pack, profile, receiveProfile, unpack } from '../src/carry';
 import { codeIn } from '../src/phone';
-import { cleanLook } from '../src/safe';
 import config from '../wrangler.jsonc?raw';
 import manifest from '../public/manifest.webmanifest?raw';
 import sw from '../public/sw.js?raw';
@@ -20,24 +18,23 @@ const store = (from: Record<string, string> = {}) => {
   };
 };
 
-describe('one room across two origins', () => {
-  it('keeps discovery and links compatible with 0.58 without involving staging', () => {
+describe('independent launch and in-place upgrade', () => {
+  it('accepts existing and new invitations', () => {
     for (const host of [old, live, '127.0.0.1']) {
-      expect(roomApp(host)).toBe('hungry-totem.aflekkas.com/15');
       expect(codeIn('Come! https://' + host + '/?test#abcde')).toBe('ABCDE');
     }
-    expect(roomApp(stage)).toBe(APP);
-    expect(roomApp(stage)).not.toBe(roomApp(live));
   });
 
   it('keeps install identity, cache family and the original Durable Object', () => {
     expect(JSON.parse(manifest)).toMatchObject({ id: '/', scope: '/', start_url: '/', display: 'standalone' });
-    expect(sw).toContain("hungry-totem-${'BUILD'}");
+    expect(sw).toMatch(/(?:hungry-totem|friend-slops)-\$\{'BUILD'\}/);
     expect(worker.env.cutover.name).toBe('hungry-totem');
+    expect(worker.env.cutover.triggers.crons).toEqual(['*/15 * * * *']);
+    expect(worker.env.cutover.ratelimits.map((r: { namespace_id: string }) => r.namespace_id))
+      .toEqual(['241223001', '241223002', '241223003', '241225001', '241225002']);
     expect(worker.migrations).toEqual([{ tag: 'v1', new_sqlite_classes: ['Logs'] }]);
     expect(worker.env.cutover.durable_objects.bindings).toEqual([
       { name: 'LOGS', class_name: 'Logs' },
-      { name: 'OPEN_ROOMS', class_name: 'Logs', script_name: worker.env.live.name },
     ]);
   });
 
@@ -66,19 +63,20 @@ describe('one room across two origins', () => {
 });
 
 describe('local choices', () => {
-  it('keeps every old slot and restores an extra one after the old page reduces it modulo eight', () => {
-    const browser = store();
-    expect(chosenLook(browser)).toBeNull();
-    for (let i = 0; i < 10; i++) {
-      saveLook(browser, i);
-      browser.setItem('look', String(i % 8));
-      expect(cleanLook(chosenLook(browser))).toBe(i);
+  it('copies the right person after a move, rollback and second move without changing the old slot', () => {
+    for (const [from, to] of [0, 1, 2, 3, 4, 7, 6, 5].entries()) {
+      const original = store({ look: String(from) });
+      for (let i = 0; i < 2; i++) {
+        const dest = store();
+        receiveProfile(dest, profile(original, true));
+        expect(dest.getItem('friend-slops person')).toBe(String(to));
+        expect(dest.getItem('look')).toBe(String(to));
+        expect(original.getItem('look')).toBe(String(from));
+        original.setItem('friend-slops person', String(to));
+      }
     }
-    browser.setItem('look', '5');
-    expect(chosenLook(browser)).toBe('5');
-    saveLook(browser, 1);
-    expect(chosenLook(browser)).toBe('1');
   });
+
 
   it('copies a real-sized album directly, leaving credentials behind and the source intact', () => {
     const picture = 'data:image/jpeg;base64,' + 'a'.repeat(40000);

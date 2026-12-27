@@ -58,9 +58,6 @@ export const RELAYS = [
  * then the old page hears of it and gets the new one. Raise the number only when `hello`, `old` or the proof change shape.
  */
 export const APP = 'friend-slop-collection/1';
-/** Open Hungry Totem tabs already listen here. Production builds on loopback rehearse the same handoff. */
-export const roomApp = (hostname: string) =>
-  ['hungry-totem.aflekkas.com', 'friend-slops.aflekkas.com', '127.0.0.1', 'localhost', '[::1]'].includes(hostname) ? 'hungry-totem.aflekkas.com/15' : APP;
 
 /** Bigger than any honest message. */
 const MOST_BYTES = 32768;
@@ -116,7 +113,7 @@ export const connect: Connect = (code, hosting, on) => {
   freshStart();
   // 'none': two tabs in one browser count as two players.
   const room = joinRoom({
-    appId: import.meta.env.PROD ? roomApp(location.hostname) : APP, identity: 'none', maxUsers: MOST_LINES, maxReceiveBytes: MOST_BYTES, rtcPolyfill: Line as typeof RTCPeerConnection,
+    appId: APP, identity: 'none', maxUsers: MOST_LINES, maxReceiveBytes: MOST_BYTES, rtcPolyfill: Line as typeof RTCPeerConnection,
     relayConfig: { urls: RELAYS, redundancy: RELAYS.length, warnOnRelayFailure: false },
   }, code);
   const said = room.makeAction<any>('said');
