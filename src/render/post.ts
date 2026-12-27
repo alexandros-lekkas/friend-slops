@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { EDGE, GRID, HEIGHTS } from '../sim/island';
 import type { Plane } from './cut';
-import { MIST, MOON_WAY } from './mist';
+import { MIST, sunlight } from './mist';
 import { GRADE } from './shade';
 
 /** Lamps that light up the mist round them. */
@@ -82,7 +82,7 @@ export function mistBed(heights: Float32Array, grid: number): Float32Array {
   return bed;
 }
 
-export interface Air { mist: THREE.Color; time: number; red: number; dread: number; ghost?: number; hunter: THREE.Vector4; fine: boolean; camp?: boolean; /** Bright day: no mist, no soft shade, and edges as light as the middle. */ clear?: boolean; part?: THREE.Vector4; walls?: readonly Plane[] }
+export interface Air { mist: THREE.Color; time: number; red: number; dread: number; ghost?: number; hunter: THREE.Vector4; fine: boolean; camp?: boolean; direction: THREE.Vector3; glow?: number; part?: THREE.Vector4; walls?: readonly Plane[] }
 
 export class Post {
   /** The 3D picture, in light rather than screen colours. */
@@ -109,7 +109,7 @@ export class Post {
     this.airPass = pass({
       depth: { value: depth }, noise: { value: clouds() }, bed: { value: null }, edge: { value: 1 }, time: { value: 0 },
       eye: { value: new THREE.Vector3() }, ahead: { value: new THREE.Vector3() }, corner: { value: this.corners }, clip: { value: new THREE.Vector2() }, size: { value: new THREE.Vector2() },
-      spots: { value: this.spots }, tints: { value: this.tints }, mist: { value: new THREE.Color() }, moon: { value: new THREE.Color() }, moonAt: { value: new THREE.Vector3() },
+      sunlight, spots: { value: this.spots }, tints: { value: this.tints }, mist: { value: new THREE.Color() }, moon: { value: new THREE.Color() }, moonAt: { value: new THREE.Vector3() },
       shade: { value: null }, toShade: { value: new THREE.Matrix4() }, hunter: { value: new THREE.Vector4() }, fine: { value: 1 }, spread: { value: 1 },
       walls: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
     }, `
@@ -180,7 +180,7 @@ export class Post {
         float veil = 0.0, beam = 0.0;
         // Nothing hangs in the air within a few steps of you, so what stands there needs no walk at all.
         float reachAll = min(z * stretch, 34.0 + 5.0 * max(eye.y - 6.0, 0.0));
-        float steps = reachAll < 5.0 ? 0.0 : fine > 0.5 ? 9.0 : 6.0;
+        float steps = sunlight.w == 0.0 || reachAll < 5.0 ? 0.0 : fine > 0.5 ? 9.0 : 6.0;
         float before = 4.0;
         for (float i = 0.0; i < 9.0; i++) {
           if (i >= steps) break;
@@ -204,11 +204,11 @@ export class Post {
           float inside = smoothstep(-0.5, -0.38, -max(edgeward.x, edgeward.y));
           float sun = inside > 0.0 && s.z < 1.0 ? inside * texture(shade, vec3(s.xy, s.z - 0.002)) : 0.0;
           float left = exp(-veil);
-          veil += thick * dt;
+          veil += thick * dt * sunlight.w;
           beam += left * dt * sun * exp(-max(up, 0.0) / 9.0) * (0.35 + 1.3 * puff) * exp(-t * 0.03);
         }
         float past = exp(-veil);
-        float toward = max(dot(way, vec3(${MOON_WAY.toArray().map((v) => v.toFixed(4)).join(', ')})), 0.0);
+        float toward = max(dot(way, sunlight.xyz), 0.0);
         vec3 light = mistOf(mist, way) * 1.9 * (1.0 - past);
         light += warm * (0.36 + 1.6 * (1.0 - past));
         light += moon * beam * (0.0002 + 0.0014 * pow(toward, 4.0));
@@ -344,7 +344,6 @@ export class Post {
     await Promise.all(jobs);
   }
 
-  private old = new THREE.Color();
   /** What the air has to know of this picture. False while the moon has no shadow yet. */
   protected look(camera: THREE.PerspectiveCamera, light: THREE.DirectionalLight, glows: Glow[], o: Air): boolean {
     const u = this.airPass.uniforms;
@@ -374,9 +373,9 @@ export class Post {
     (u.walls.value as THREE.Vector4[]).forEach((v, i) => { const w = o.walls?.[i]; if (w) v.set(w.normal.x, w.normal.y, w.normal.z, -w.normal.dot(w.at)); else v.set(0, 0, 0, 0); });
     u.shade.value = map;
     u.toShade.value.copy(light.shadow.matrix);
-    const ahead = camera.getWorldDirection(u.ahead.value).dot(MOON_WAY);
+    const ahead = camera.getWorldDirection(u.ahead.value).dot(o.direction);
     const at = u.moonAt.value as THREE.Vector3;
-    at.copy(u.eye.value).addScaledVector(MOON_WAY, 100).project(camera);
+    at.copy(u.eye.value).addScaledVector(o.direction, 100).project(camera);
     at.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, Math.min(1, Math.max(0, (ahead - 0.3) * 3)));
     for (let i = 0; i < GLOWS; i++) {
       const g = glows[i];
@@ -391,21 +390,14 @@ export class Post {
   draw(camera: THREE.PerspectiveCamera, light: THREE.DirectionalLight, glows: Glow[], o: Air): void {
     if (!this.look(camera, light, glows, o)) return;
     const u = this.airPass.uniforms;
-    if (o.clear) {
-      this.renderer.getClearColor(this.old);
-      const was = this.renderer.getClearAlpha();
-      this.renderer.setClearColor(0, 1);
-      this.renderer.setRenderTarget(this.air);
-      this.renderer.clear();
-      this.renderer.setClearColor(this.old, was);
-    } else this.run(this.airPass, this.air);
+    this.run(this.airPass, this.air);
 
     const d = this.down.uniforms;
     let from: THREE.WebGLRenderTarget = this.scene;
     for (const to of this.blooms) {
       d.from.value = from.texture;
       d.px.value.set(1 / from.width, 1 / from.height);
-      d.over.value = from === this.scene ? 0.42 : 0;
+      d.over.value = from === this.scene ? o.glow ?? 0.42 : 0;
       this.run(this.down, to);
       from = to;
     }
@@ -425,11 +417,7 @@ export class Post {
     l.fine.value = u.fine.value;
     l.time.value = o.time;
     // The window may be a cutting of a larger picture, whose edges are the dark ones.
-    if (o.clear) {
-      l.part.value.set(0, 0, 0.5, 0.5);
-      // Less than none of the grey the dead see: colours as on a toy box.
-      l.ghost.value = -0.42;
-    } else if (o.part) l.part.value.copy(o.part);
+    if (o.part) l.part.value.copy(o.part);
     else l.part.value.set(1, 1, 0, 0);
     this.run(this.last, null);
   }
