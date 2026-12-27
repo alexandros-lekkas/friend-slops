@@ -2,7 +2,7 @@
 import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import { Bots } from '../src/sim/bots';
 import { DEEP, HARDEST, currentAt, offshore } from '../src/sim/current';
-import { TICK, type Game, type GameEvent } from '../src/sim/game';
+import { ON_GROUND, SEA_TAKES, TICK, type Game, type GameEvent } from '../src/sim/game';
 import { EDGE, PIER_SIZE, landHeight, pierPoint, type Vec2 } from '../src/sim/island';
 import { Pose } from '../src/sim/move';
 import { joined } from '../src/sim/stranded';
@@ -111,6 +111,24 @@ it('leaves the water by the pier and the killer alone', () => {
   moveTo(k, at.x, at.z);
   run(game, 20);
   expect([Math.hypot(k.x - at.x, k.z - at.z) < 1, k.hp, k.stamina]).toEqual([true, 3, 100]);
+});
+
+it('a loose boat part in the deep current washes back to shore even inside the swimming limit', () => {
+  const game = begin();
+  const part = game.parts[0];
+  const { x, z } = water(DEEP + 3);
+  expect(currentAt(x, z).deep).toBe(true);
+  Object.assign(part, { x, z, y: -0.3, stuck: 0 });
+  game.physics.placeItem(part.id, x, part.y, z);
+  run(game, SEA_TAKES - 1);
+  expect(part.lost).toBe(0);
+  expect(currentAt(part.x, part.z).deep).toBe(true);
+  run(game, 2);
+  expect(part.lost).toBeGreaterThan(0);
+  run(game, 7);
+  expect(part.holder).toBe(ON_GROUND);
+  expect(landHeight(part.x, part.z)).toBeGreaterThan(0);
+  expect(joined(part.x, part.z)).toBe(true);
 });
 
 it('computer players swim home from it', () => {
