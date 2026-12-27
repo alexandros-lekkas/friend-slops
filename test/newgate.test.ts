@@ -45,10 +45,8 @@ it('takes trees away only for a gate that is there', async () => {
   if (now.length === 2) expect(real.TREES).toHaveLength(12);
 });
 
-it('the page Add a game shows the example as it is', () => {
-  const files = Object.values(import.meta.glob<string>('./hop/*.ts', { query: '?raw', import: 'default', eager: true }));
-  expect(files).toHaveLength(3);
-  for (const file of files) {
-    expect(page).toContain('```ts\n' + file.replaceAll('../../src/games/', '../').replaceAll('../../src/', '../../') + '```');
-  }
+it('the Add a game guide points to the generator and check', () => {
+  expect(page).toContain('npm run game -- ribbon-race');
+  expect(page).toContain('npm run game -- check ribbon-race');
+  expect(page).toContain('rules.mend');
 });

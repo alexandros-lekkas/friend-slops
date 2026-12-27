@@ -32,6 +32,7 @@
     "test": "vitest run",
     "test:changed": "vitest run --maxWorkers=2 --changed",
     "test:long": "vitest run --mode long",
+    "game": "node tools/game.mjs",
     "people": "node tools/people.mjs",
     "home:stills": "sh tools/cast.sh --home",
     "logs": "node tools/logs.mjs",
