@@ -290,7 +290,7 @@ type Point = { x: number; z: number };
 type Point3 = Point & { y: number };
 
 /** A ray from the camera, in plaza coordinates. The stone face above the floor counts as its door. */
-export function destination(from: Point3, ray: Point3): Point | undefined {
+export function destination(from: Point3, ray: Point3): (Point & { gate?: Gate }) | undefined {
   // A tap can land on the raised lawn, stairs or rocks. Stop at the first surface along the ray.
   const step = 0.12 / hypot(ray.x, ray.y, ray.z);
   if (!Number.isFinite(step)) return;
@@ -315,7 +315,7 @@ export function destination(from: Point3, ray: Point3): Point | undefined {
     const t = (RADIUS - nx * from.x - nz * from.z) / forward;
     if (t <= 0 || t > floor || from.y + t * ray.y > LEVEL + 8) continue;
     const side = nz * (from.x + t * ray.x) - nx * (from.z + t * ray.z);
-    if (Math.abs(side) <= 3.6) return { x: nx * (RADIUS - 1.5), z: nz * (RADIUS - 1.5) };
+    if (Math.abs(side) <= 3.6) return { x: nx * (RADIUS - 1.5), z: nz * (RADIUS - 1.5), gate };
   }
   if (!Number.isFinite(floor)) return;
   const x = from.x + ray.x * floor, z = from.z + ray.z * floor;
@@ -328,4 +328,29 @@ export function towards(from: Point, to: Point): Push | undefined {
   if (distance < 0.1) return;
   const scale = 1 / Math.max(1, distance);
   return { x: x * scale, z: z * scale, run: distance > 1, jump: false };
+}
+
+/** Whether one gets there by walking straight at it. Things on the way are slid along, but some hold one up. */
+function reaches(from: Point, to: Point): Point | undefined {
+  const w: Walker = { x: from.x, z: from.z, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0, speed: 0, grounded: true };
+  const most = hypot(to.x - from.x, to.z - from.z) / 3 + 1;
+  for (let t = 0; t < most; t += TICK) {
+    if (hypot(to.x - w.x, to.z - w.z) < 1.2) return w;
+    // Not through somebody else's door.
+    if (throughGate(w.x, w.z) && hypot(to.x - w.x, to.z - w.z) > 3) return;
+    const push = towards(w, to);
+    if (push) walk(w, push, TICK);
+  }
+}
+/** The way to a gate: straight, or over the open middle where something stands between. */
+export function way(from: Point, gate: Gate): Point[] {
+  const spot = ([x, z]: [number, number]): Point => ({ x, z });
+  const door = spot(along(gate.turn, RADIUS - 1.5)), front = spot(along(gate.turn, RADIUS - 6));
+  const over = [[front, door], ...[2, 5, 8].flatMap((far) => Array.from({ length: 8 }, (_, i) => [spot(along((i * Math.PI) / 4, far)), front, door]))];
+  for (const steps of [[door], ...over]) {
+    let at: Point | undefined = from;
+    for (const step of steps) at = at && reaches(at, step);
+    if (at) return steps;
+  }
+  return [front, door];
 }

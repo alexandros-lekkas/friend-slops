@@ -279,7 +279,7 @@ export class Emoting {
     return true;
   }
 
-  private say = (emote: number): void => {
+  say = (emote: number): void => {
     this.last = emote;
     this.at = performance.now();
     const { lobby, session } = this.now();
@@ -293,6 +293,8 @@ export class Emoting {
   };
 
   private touchSelf(e: MouseEvent): void {
+    // There it is the next person (src/plaza/plaza.ts).
+    if (document.body.dataset.plaza) return;
     const me = this.self();
     if (!me) return;
     const tall = me.feet - me.y;

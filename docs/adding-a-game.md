@@ -20,6 +20,8 @@ Add the line at the end of `GAMES` in `src/games/load.ts`:
   { game: 'hop', color: '#20aaa0', model: () => import('./hop/gate'), load: () => import('./hop/entrance') },
 ```
 
+Slop shows the way to it too. `name: 'Hop'` in that line is the word under its patch, and a square picture of the gate, about 144 pixels, goes to `src/games/gates/hop.webp`. Without them it is called as its folder and shows its first letter.
+
 Run `npm run dev`, open the address with `/?test` behind it, host a room and turn right. Yours is the gate after the casino. Walk through, start, run and jump. Then make it your own, one file at a time.
 
 ### rules.ts: what happens

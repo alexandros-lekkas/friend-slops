@@ -25,8 +25,9 @@ import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
 import { Hands } from './hands';
-import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, destination, towards, near, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
+import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, destination, towards, near, outside, packPlace, padOf, readPlace, throughGate, walk, way, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
+import { choices, Patches } from './patches';
 import { Wipe } from './wipe';
 import { build, type Built } from './place';
 
@@ -40,6 +41,21 @@ const day: Mood = {
 const [TELLS, IDLES] = [15, 1.5];
 
 interface Body extends Walker { /** 0 is the plaza, and then the gates from 1. */ room: number; actor: Actor; peer: string; /** Theirs, as last heard, and when. */ heard?: Walker & { room: number }; at: number }
+
+/** A light on the ground round what the mouse is over. */
+function halo() {
+  const size = 64, dots = new Uint8Array(size * size * 4).fill(255);
+  for (let i = 0; i < size * size; i++) {
+    const far = hypot((i % size) - 31.5, Math.floor(i / size) - 31.5) / 32;
+    dots[i * 4 + 3] = 255 * (0.3 * max(0, 1 - far) + Math.exp(-(((far - 0.72) / 0.13) ** 2))) * min(1, max(0, (1 - far) * 8));
+  }
+  const map = new THREE.DataTexture(dots, size, size);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, color: '#ffe9a0', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+  mesh.renderOrder = 3;
+  return mesh;
+}
 
 export class Plaza {
   private scene = new LitScene(day);
@@ -55,6 +71,10 @@ export class Plaza {
   private lastTold = '';
   private follow = new Follow();
   private eye = new THREE.Vector3();
+  private axis = new THREE.Vector3();
+  private across = new THREE.Vector3();
+  private turn = new THREE.Quaternion();
+  private other = new THREE.Quaternion();
   private titleStart?: { at: THREE.Vector3; turn: THREE.Quaternion; fov: number; t: number };
   /** The first screen: nobody walks, and you stand there to be chosen. */
   title = false;
@@ -62,6 +82,11 @@ export class Plaza {
   readonly hands = new Hands();
   readonly slop = new Slop();
   readonly wipe = new Wipe();
+  readonly patches = new Patches();
+  /** An emote for everybody to see. */
+  act?: (emote: number) => void;
+  /** The page has nothing open in front. */
+  clear = false;
   listen?: (list: readonly Body[], me: number, yaw: number, title: boolean) => void;
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
@@ -71,13 +96,24 @@ export class Plaza {
 
   constructor(private view: Drawing) {
     if (day.zenith) this.scene.background = new THREE.Color(day.zenith);
-    this.scene.add(this.place.root, this.slop.root);
+    this.scene.add(this.place.root, this.slop.root, this.halo);
     this.hands.point = (e) => {
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(2 * e.clientX / innerWidth - 1, 1 - 2 * e.clientY / pictureHeight()), this.camera);
-      this.target = destination(ray.ray.origin.sub(this.place.root.position), ray.ray.direction);
+      if (this.patches.shut(e.pointerId)) return;
+      const { who, to } = this.under(e.clientX, e.clientY);
+      if (who === this.me) return document.querySelector<HTMLElement>('#self [data-look="1"]')?.click();
+      if (this.title) return;
+      if (who >= 0) return this.waveAt(who);
+      if (to?.gate) return this.lead(to.gate);
+      this.goTo(to);
     };
-    addEventListener('pointerup', (e) => this.touched(e));
+    this.patches.list = () => choices(this.title, GATES, document.getElementById('host')?.textContent ?? undefined);
+    this.patches.onOpen = () => { this.goTo(); this.slop.giggle(); };
+    this.patches.choose = ({ id, gate }) => {
+      const press = (what: string) => document.querySelector<HTMLElement>(what)?.click();
+      if (gate) this.lead(gate);
+      else if (id === 'dance') this.act?.(Emote.dance);
+      else press({ play: '#host', code: '#joiner', person: '#self [data-look="1"]', invite: '#invite' }[id]!);
+    };
   }
 
   async build(): Promise<void> {
@@ -140,7 +176,7 @@ export class Plaza {
   }
 
   private face(yaw: number): void {
-    this.target = undefined;
+    this.goTo();
     this.hands.let();
     Object.assign(this.hands, { yaw, pitch: 0, turned: -9 });
     this.lastTold = '';
@@ -182,15 +218,73 @@ export class Plaza {
     slop.say('Invite a friend?');
   }
   private target?: { x: number; z: number };
-  private poked = 0;
-  /** A finger on the star. */
-  private touched(e: PointerEvent): void {
-    if (!document.body.dataset.plaza || (e.target as HTMLElement | null)?.closest?.('button, input, a, #settings, #manual')) return;
-    const at = this.slop.seen(this.camera), near = max(38, pictureHeight() * 0.07);
-    if (at.z > 1 || hypot(at.x * innerWidth - e.clientX, at.y * pictureHeight() - e.clientY) > near) return;
-    this.target = undefined;
-    this.slop.cheer();
-    this.slop.say(['Hee hee!', 'That tickles!', 'Wheee!', 'Mind the hat!'][this.poked++ % 4], true);
+  private ray = new THREE.Raycaster();
+  /** What a press at this spot of the screen would mean: somebody, or a place to walk to. */
+  private under(x: number, y: number): { who: number; to?: ReturnType<typeof destination> } {
+    let who = -1, near = Infinity;
+    this.bodies.forEach((b, i) => {
+      const s = nameAt(this.camera, b.actor.p, i, 1.9), tall = s.feet - s.y, far = this.camera.position.distanceToSquared(b.actor.spot);
+      if (b.room || s.hidden || tall < 16 || far > near || Math.abs(x - s.x) > tall * 0.21 || y < s.y || y > s.feet + 4) return;
+      [who, near] = [i, far];
+    });
+    if (who >= 0 || this.title) return { who };
+    const { ray } = this.ray;
+    this.ray.setFromCamera(new THREE.Vector2(2 * x / innerWidth - 1, 1 - 2 * y / pictureHeight()), this.camera);
+    return { who, to: destination(ray.origin.sub(this.place.root.position), ray.direction) };
+  }
+  private waveAt(who: number): void {
+    const mine = this.bodies[this.me], b = this.bodies[who];
+    this.goTo();
+    if (mine?.grounded) mine.yaw = atan2(b.x - mine.x, b.z - mine.z);
+    this.act?.(Emote.wave);
+  }
+  private halo = halo();
+  private asked = 0;
+  /** What can be pressed shows it: the cursor, and a light on the ground. */
+  private hover(dt: number, time: number): void {
+    const { hands, halo } = this, at = this.clear && !this.patches.open && !this.wipe.busy && hands.thumbless ? hands.over : undefined;
+    if (at && time - this.asked > 0.07) {
+      this.asked = time;
+      const { who, to } = this.under(at.x, at.y);
+      this.shows = who >= 0 ? who : to?.gate;
+    } else if (!at) this.shows = undefined;
+    const { shows } = this, hit = shows !== undefined, page = document.body.dataset;
+    if (hit !== (page.hover !== undefined)) hit ? page.hover = '' : delete page.hover;
+    if (hit) {
+      const b = typeof shows === 'number' ? this.bodies[shows] : undefined;
+      const [x, z] = b ? [b.x, b.z] : padOf(shows as Gate);
+      this.place.out(x, ground(x, z) + 0.07, z, halo.position);
+      halo.scale.setScalar(b ? 0.95 : 2.7);
+    }
+    halo.material.opacity += ((hit ? 0.62 + 0.1 * sin(time * 4) : 0) - halo.material.opacity) * ease(12, dt);
+    halo.visible = halo.material.opacity > 0.01;
+  }
+  private shows?: number | Gate;
+
+  /** What is walked to one after the other, and the gate Slop flies ahead to. */
+  private steps: { x: number; z: number }[] = [];
+  private leads?: Gate;
+  private goTo(at?: { x: number; z: number }): void {
+    [this.target, this.steps, this.leads] = [at, [], undefined];
+  }
+  /** Slop flies ahead to a gate, and you walk after it. */
+  lead(gate: Gate): void {
+    const mine = this.bodies[this.me];
+    if (!mine || mine.room || this.title) return;
+    const steps = way(mine, gate);
+    this.goTo(steps.shift());
+    this.steps = steps;
+    this.leads = gate;
+    this.hands.turned = -9;
+  }
+  /** The button over Slop, and what is tied to it. */
+  private menu(): void {
+    const { slop, camera } = this, h = pictureHeight();
+    const at = this.clear && (this.title || !this.bodies[this.me]?.room) && !this.wipe.busy ? slop.seen(camera) : undefined;
+    if (!at || at.z > 1 || at.x < 0 || at.x > 1 || at.y < 0 || at.y > 1) return this.patches.place();
+    const body = Math.abs(slop.seen(camera, slop.root.scale.y).y - at.y) * h;
+    const mine = this.bodies[this.me], s = mine && nameAt(camera, mine.actor.p, 0, 1.9), half = s ? (s.feet - s.y) * 0.17 : 0;
+    this.patches.place({ x: at.x * innerWidth, y: at.y * h, body }, s && !s.hidden ? { left: s.x - half, right: s.x + half, top: s.y, bottom: s.y + (s.feet - s.y) * (this.title ? 1 : 0.8) } : undefined);
   }
 
   setFriends(list: readonly Friend[], me: number): void {
@@ -280,9 +374,19 @@ export class Plaza {
       // In a game's own lobby: nobody sees them here.
       if (b.room) return b.actor.walk(b, dt, time, true);
       if (i === this.me) {
-        if (!this.hands.on || push.x || push.z) this.target = undefined;
+        if (!this.hands.on || push.x || push.z) this.goTo();
+        if (push.x || push.z) this.patches.close();
+        const { target } = this;
+        // A corner on the way is only passed, not stopped at.
+        if (target && this.steps.length && hypot(target.x - b.x, target.z - b.z) < 1.2) this.target = this.steps.shift();
         const step = this.target && towards(b, this.target);
-        if (!step) this.target = undefined;
+        if (!step) this.goTo();
+        else if (this.leads && now - this.hands.turned > 1) {
+          const off = atan2(sin(atan2(step.x, step.z) - this.hands.yaw), cos(atan2(step.x, step.z) - this.hands.yaw));
+          this.hands.yaw += off * ease(2.4, dt);
+        }
+        // On the title you turn along a little, or your neck would have to do it all.
+        if (this.title) b.yaw = -0.32 + this.hands.lean.yaw * 0.6;
         walk(b, step ? { ...step, jump: push.jump } : push, dt);
         if (!this.title && this.nearGate) for (const g of GATES) if (near(g, b.x, b.z)) this.nearGate(g);
         const gate = !this.title && throughGate(b.x, b.z);
@@ -343,13 +447,21 @@ export class Plaza {
       camera.fov = wide ? 56 : 68;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
       camera.lookAt(this.place.out(me.x + (wide ? -2.25 : 0.44), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
+      // Round you, so that you stay above your name while the park turns behind.
+      const { lean } = hands;
+      if (lean.yaw || lean.pitch) {
+        this.place.out(me.x, ground(me.x, me.z) + 1.2, me.z, this.axis);
+        this.turn.setFromAxisAngle(this.across.set(1, 0, 0).applyQuaternion(camera.quaternion), -lean.pitch * 0.7).premultiply(this.other.setFromAxisAngle(this.across.set(0, 1, 0), lean.yaw));
+        camera.position.sub(this.axis).applyQuaternion(this.turn).add(this.axis);
+        camera.quaternion.premultiply(this.turn);
+      }
       if (camera.view?.enabled) camera.clearViewOffset();
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       SEEN.value.set(this.place.out(me.x, 0, me.z).x, this.eye.z);
       return;
     }
-    this.follow.update(camera, { ...me, y: ground(me.x, me.z) + me.y }, hands, dt, clearBehind, cut);
+    this.follow.update(camera, { ...me, y: ground(me.x, me.z) + me.y }, { yaw: hands.yaw + hands.lean.yaw, pitch: max(-0.6, min(1.1, hands.pitch + hands.lean.pitch)) }, dt, clearBehind, cut);
     camera.position.add(this.place.root.position);
     // Ease from the live title into the moving follow camera. Input stays live.
     const start = this.titleStart;
@@ -413,12 +525,17 @@ export class Plaza {
     this.move(step, time);
     this.listen?.(this.bodies, this.me, this.hands.yaw, this.title);
     this.toys?.update(this.title ? [] : this.bodies, time, step, this.hands.yaw, swaying(), this.bodies[this.me]);
+    this.hands.title = this.title;
+    // The first moment of the title stands still.
+    if (time || !this.title) this.hands.look(step, swaying(), !this.clear || this.patches.open);
     this.look(step);
     this.watch(step);
     // It keeps to whoever hosts, first in the list, on everybody's screen. While they are in a game's lobby it comes to you.
-    const mine = this.bodies[this.me], host = this.title || !this.bodies[0] || this.bodies[0].room ? mine : this.bodies[0], tall = innerWidth < pictureHeight();
-    this.slop.update(this.title && !time ? 0 : step, time, { x: host?.x ?? 0, z: host?.z ?? 9, yaw: !host || host === mine ? this.hands.yaw : host.yaw, title: this.title, tall, camera, mine, host, people: this.bodies }, (x, y, z, into) => this.place.out(x, y + (host ? ground(host.x, host.z) : 0), z, into));
+    const mine = this.bodies[this.me], leads = this.leads && padOf(this.leads), host = this.title || leads || !this.bodies[0] || this.bodies[0].room ? mine : this.bodies[0], tall = innerWidth < pictureHeight();
+    this.slop.update(this.title && !time ? 0 : step, time, { x: host?.x ?? 0, z: host?.z ?? 9, yaw: !host || host === mine ? this.hands.yaw : host.yaw, title: this.title, tall, camera, mine, host, people: this.bodies, calm: this.patches.open, hot: this.patches.open || this.patches.hot, lead: leads && { x: leads[0], z: leads[1] } }, (x, y, z, into) => this.place.out(x, y + (host ? ground(host.x, host.z) : 0), z, into));
     this.slop.place(camera, innerWidth, pictureHeight());
+    this.menu();
+    this.hover(step, time);
     this.light(time);
     this.shadeUnder();
     this.view.draw(scene, camera, time, { glows: this.glare });

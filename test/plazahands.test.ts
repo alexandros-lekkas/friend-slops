@@ -7,6 +7,8 @@ it('uses saved look settings, distinguishes a drag from a tap and remembers a sh
   const buttons: HTMLButtonElement[] = [];
   const before = { look: settings.look, flip: settings.flip };
   vi.stubGlobal('document', { createElement: () => ({ setPointerCapture() {} }), body: { append: (...els: HTMLButtonElement[]) => buttons.push(...els) } });
+  vi.stubGlobal('innerWidth', 800);
+  vi.stubGlobal('innerHeight', 600);
   vi.stubGlobal('addEventListener', (name: string, handler: (e: object) => void) => events.set(name, handler));
   try {
     Object.assign(settings, { look: 2, flip: true });

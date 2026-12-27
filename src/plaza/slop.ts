@@ -24,6 +24,12 @@ export interface Around {
   x: number; z: number; yaw: number; title: boolean; tall: boolean;
   camera: THREE.PerspectiveCamera;
   mine?: Friend; host?: Friend; people: readonly Friend[];
+  /** Somebody chooses among the patches tied to it: it stays where it is. */
+  calm?: boolean;
+  /** Pointed at: it comes a little closer. */
+  hot?: boolean;
+  /** It shows the way to here. */
+  lead?: { x: number; z: number };
 }
 type Out = (x: number, y: number, z: number, into: THREE.Vector3) => THREE.Vector3;
 
@@ -54,6 +60,9 @@ export class Slop {
   private tilted = 0;
   private wobble = 0;
   private crossing = 1;
+  private calm = false;
+  private lift = 0;
+  private kept?: THREE.Vector3;
   private bubble = Object.assign(document.createElement('div'), { id: 'slop' });
   private words = document.createElement('span');
   private rest = document.createElement('span');
@@ -130,6 +139,16 @@ export class Slop {
     this.bored = 3 + Math.random() * 4;
   }
   cheer(): void { this.start('spin'); }
+  /** Pressed: it laughs, and leaves the place over its head to what is tied to it. */
+  giggle(): void {
+    this.hush();
+    this.start('wiggle');
+    this.squashing -= 1.6;
+    [...'heehee'].forEach((c, i) => {
+      const { name, take } = chirpOf(c)!;
+      setTimeout(() => this.voice?.(name, take, 1.16 + 0.07 * (i % 3)), i * 74);
+    });
+  }
 
   /** Notice the start of an action, even for a guest whose jump comes over the wire without a vertical speed. */
   private watch(dt: number, me: Around): void {
@@ -176,7 +195,7 @@ export class Slop {
       if (this.trick.done < 1) return;
       this.trick = undefined;
     }
-    if ((this.bored -= dt) > 0 || this.text) return;
+    if ((this.bored -= dt) > 0 || this.text || this.calm) return;
     this.start(PLAY[Math.floor(Math.random() * PLAY.length)]);
   }
 
@@ -210,6 +229,7 @@ export class Slop {
   }
 
   update(dt: number, time: number, me: Around, out: Out): void {
+    this.calm = !!me.calm;
     this.read(dt);
     this.watch(dt, me);
     this.play(dt);
@@ -220,7 +240,7 @@ export class Slop {
     const flight = clamp((t - 0.15) / 0.56, 0, 1);
     const rise = fly ? 4 * flight * (1 - flight) : 0;
     const twist = flight * flight * (3 - 2 * flight) * PI * 2;
-    if ((this.roam -= dt) < 0 && !this.text && !trick && !me.title) {
+    if ((this.roam -= dt) < 0 && !this.text && !trick && !me.title && !me.calm && !me.lead) {
       this.roam = 8 + Math.random() * 8;
       this.side *= -1;
       this.crossing = 0;
@@ -232,6 +252,13 @@ export class Slop {
       const ahead = 0.85 + arc * 0.36, aside = -(me.tall ? 0.99 : me.people.length > 2 ? 2.03 : 1.26) * this.side * cos(PI * this.crossing);
       goal.set(me.x + sin(me.yaw) * ahead - cos(me.yaw) * aside, 2.02 + arc * 0.62, me.z + cos(me.yaw) * ahead + sin(me.yaw) * aside);
     }
+    if (me.lead) {
+      const dx = me.lead.x - me.x, dz = me.lead.z - me.z, far = hypot(dx, dz) || 1, on = min(far, 3.1);
+      // Beside the straight line, so that one sees where one goes.
+      goal.set(me.x + (dx * on - dz * 0.75) / far, 2.1, me.z + (dz * on + dx * 0.75) / far);
+    }
+    if (me.calm) goal.copy(this.kept ??= at.clone());
+    else this.kept = undefined;
     goal.y += sin(time * 2.1) * 0.085;
     goal.x += sin(time * 1.3) * 0.06;
     goal.lerp(this.delta.set(me.x, 1.91 + 0.012 * sin(time * 3.8), me.z), rest);
@@ -287,7 +314,8 @@ export class Slop {
     position.z = -depth;
     const half = depth / camera.projectionMatrix.elements[5], wide = half * camera.aspect;
     const size = min(SIZE, wide * (title ? 0.32 : 0.24), half * 0.23);
-    scale.setScalar(size);
+    this.lift += ((me.hot ? 1 : 0) - this.lift) * 0.2;
+    scale.setScalar(size * (1 + 0.09 * this.lift));
     const edge = wide - size * 1.26;
     if (local) {
       position.x = clamp(position.x, -edge, edge);

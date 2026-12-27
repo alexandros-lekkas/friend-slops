@@ -1,17 +1,29 @@
-/** The mouse stays free for the boards. Drag beside them to look around. */
+/** The mouse stays free for the boards. The view leans after it, and a drag beside them turns it all the way round. */
 import { act } from '../acts';
 import { meant, settings } from '../settings';
 import { Steering } from '../steering';
 import { Thumb } from '../thumbstick';
 import type { Push } from './layout';
+import { Lean } from './lean';
 
-const free = (e: Event) => !(e.target as HTMLElement | null)?.closest?.('button, input, textarea, a, .btn, #code, #settings, #manual, #tidings, #emotes');
+const free = (e: Event) => !(e.target as HTMLElement | null)?.closest?.('button:not(#star), input, textarea, a, .btn, #code, #settings, #manual, #tidings, #emotes, #patches');
+const onStar = (e: Event) => !!(e.target as HTMLElement | null)?.closest?.('#star');
 const writing = () => !!document.activeElement?.matches('input:not([type=range]), textarea');
 
 export class Hands extends Steering {
   on = false;
   turned = -9;
+  /** The title: nobody walks yet, but one may look about. */
+  title = false;
+  readonly lean = new Lean();
+  /** Something is under the cursor that must not slide away. */
+  still = false;
+  /** Where the mouse is, when it is over the plaza itself. */
+  over?: { x: number; y: number };
   private leaps = false;
+  /** A finger on the title. */
+  private finger = -1;
+  private walks = false;
   private tap?: { id: number; x: number; y: number };
   point?: (e: PointerEvent) => void;
   private thumb = new Thumb(Object.assign(document.createElement('div'), { id: 'knob', innerHTML: '<i></i>' }));
@@ -41,16 +53,32 @@ export class Hands extends Steering {
     });
     addEventListener('keyup', (e) => this.down.delete(meant(e)));
     addEventListener('blur', () => this.let());
+    document.documentElement?.addEventListener('pointerleave', () => { this.lean.rest(); this.over = undefined; });
     addEventListener('pointerdown', (e) => {
-      if (!this.on || !free(e)) return;
+      if (this.title && e.pointerType === 'touch' && free(e)) {
+        this.finger = e.pointerId;
+        this.fx = e.clientX;
+        this.fy = e.clientY;
+      }
+      if (!(this.on || this.title) || !free(e)) return;
       (document.activeElement as HTMLElement | null)?.blur?.();
       if (e.button === 0 && e.isPrimary) this.tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
       else this.tap = undefined;
+      if (this.title) return;
       if (e.pointerType === 'touch') this.thumb.land(e);
       else this.thumb.aim(e);
     });
     addEventListener('pointermove', (e) => {
       const { thumb, tap } = this, { look } = thumb;
+      if (e.pointerType === 'mouse') {
+        this.still = !free(e) || onStar(e);
+        this.over = this.still ? undefined : { x: e.clientX, y: e.clientY };
+        if (!this.still) this.lean.aim(2 * e.clientX / innerWidth - 1, 2 * e.clientY / innerHeight - 1);
+      } else if (e.pointerId === this.finger) {
+        this.still = false;
+        this.lean.push((e.clientX - this.fx) * 2.4 / innerWidth, (e.clientY - this.fy) * 2 / innerHeight);
+        [this.fx, this.fy] = [e.clientX, e.clientY];
+      }
       if (tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) this.tap = undefined;
       if (e.pointerType === 'touch') thumb.move(this, e, settings.finger);
       else if (look.id === e.pointerId) {
@@ -61,11 +89,22 @@ export class Hands extends Steering {
     });
     for (const name of ['pointerup', 'pointercancel'] as const) addEventListener(name, (e) => {
       this.thumb.release(e.pointerId);
+      if (this.finger === e.pointerId) { this.finger = -1; this.lean.rest(); }
       if (this.tap?.id !== e.pointerId) return;
       this.tap = undefined;
-      if (name === 'pointerup' && this.on && free(e)) this.point?.(e);
+      if (name === 'pointerup' && (this.on || this.title) && free(e) && !onStar(e)) this.point?.(e);
     });
   }
+
+  private fx = 0;
+  private fy = 0;
+  /** With every picture, before the camera. */
+  look(dt: number, sways: boolean, holds: boolean): void {
+    this.lean.step(dt, !sways ? 0 : this.walks ? 0.4 : 1, this.still || holds);
+  }
+
+  /** Nothing is being dragged. */
+  get thumbless(): boolean { return this.thumb.look.id < 0; }
 
   let(): void {
     this.tap = undefined;
@@ -81,6 +120,7 @@ export class Hands extends Steering {
     const { mx: x, mz: z, sprint: run, jump: held } = this.direction(this.thumb.stick, follow);
     const jump = this.leaps || held;
     this.leaps = false;
+    this.walks = !!(x || z);
     return { x, z, run, jump };
   }
 }

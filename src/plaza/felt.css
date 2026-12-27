@@ -61,5 +61,10 @@ body[data-plaza] {
   [data-sign=invite] { --sign: url(./felt/invite.svg); }
   [data-sign=done] { --sign: url(./felt/done.svg); }
   [data-sign=mic] { --sign: url(./felt/mic.svg); }
+  [data-choice=play] { --sign: url(./felt/play.svg); }
+  [data-choice=code] { --sign: url(./felt/code.svg); }
+  [data-choice=person] { --sign: url(./felt/person.svg); }
+  [data-choice=invite] { --sign: url(./felt/invite.svg); }
+  [data-choice=dance] { --sign: url(./felt/dance.svg); }
   [data-sign=gear] { --sign: url(./felt/gear.svg); }
 }
