@@ -1,6 +1,6 @@
 import { clamp, hypot, sin } from '../../sim/exact';
 import { TICK, walker } from '../../sim/stride';
-import { walking, type Field, type Runner } from '../party/walking';
+import { chance, walking, type Field, type Runner } from '../party/walking';
 
 export const WIDTH = 5, LENGTH = 7.5, RADIUS = 0.19, DRAG = 3.8, POWER = 12, LIMIT = 42;
 type Bumper = [x: number, z: number, radius: number, travel?: number];
@@ -18,13 +18,15 @@ interface Ball {
   x: number; z: number; vx: number; vz: number;
   points: number; strokes: number; sunk: boolean; wait: number;
 }
-interface State { hole: number; start: number; balls: Ball[]; next: number }
+/** `luck` makes the bots miss elsewhere in every round. */
+interface State { hole: number; start: number; balls: Ball[]; next: number; luck: number }
 export type Course = Field<State>;
 type Sound = 'knock' | 'chime' | 'bell';
 export const rolling = (b: Ball) => !!(b.vx || b.vz);
-function tee(id: number, points = 0): Ball {
-  return { x: (id % 2 ? 1 : -1) * (0.55 + Math.floor(id / 2) * 1.1), z: 5,
-    vx: 0, vz: 0, points, strokes: 0, sunk: false, wait: 1 + id * 0.49 };
+/** The places in the middle are the best and the first to putt, so everybody moves on by one at every hole. */
+function tee(place: number, points = 0): Ball {
+  return { x: (place % 2 ? 1 : -1) * (0.55 + Math.floor(place / 2) * 1.1), z: 5,
+    vx: 0, vz: 0, points, strokes: 0, sunk: false, wait: 1 + place * 0.49 };
 }
 function spawn(p: Runner, { state }: Course) {
   const b = state.balls[p.id] ??= tee(p.id);
@@ -99,7 +101,7 @@ function roll(w: Course, id: number, b: Ball, events: Sound[]) {
 }
 
 export const golf = walking<State, Shot, Sound>({
-  create: () => ({ balls: [], hole: 0, start: 0, next: 0 }),
+  create: () => ({ balls: [], hole: 0, start: 0, next: 0, luck: chance(628) / 100 }),
   bots: 4, spawn,
   valid: a => !!a && Number.isInteger(a.hole) && Number.isInteger(a.strokes) &&
     Number.isFinite(a.x) && Number.isFinite(a.z) && Math.abs(a.x) <= 1 && Math.abs(a.z) <= 1,
@@ -129,7 +131,7 @@ export const golf = walking<State, Shot, Sound>({
         s.next = 0;
         s.start = clock;
         s.hole++;
-        s.balls = s.balls.map((b, i) => tee(i, b.points));
+        s.balls = s.balls.map((b, i) => tee((i + s.hole) % s.balls.length, b.points));
         for (const p of players) spawn(p, w);
         events.push('bell');
       }
@@ -142,7 +144,7 @@ export const golf = walking<State, Shot, Sound>({
       if (rolling(b)) roll(w, p.id, b, events);
       else if (p.bot && (b.wait -= TICK) <= 0) {
         const dx = hole.x - b.x, dz = hole.z - b.z, d = hypot(dx, dz) || 1;
-        const miss = sin(p.id * 7 + b.strokes * 4 + s.hole) * Math.min(0.58, d * 0.055);
+        const miss = sin(p.id * 7 + b.strokes * 4 + s.hole + s.luck) * Math.min(0.58, d * 0.055);
         const k = Math.sqrt(2 * DRAG * d + 2) / POWER / d;
         putt(w, p.id, { x: (dx + dz * miss) * k, z: (dz - dx * miss) * k, hole: s.hole, strokes: b.strokes }, events);
       }

@@ -2,7 +2,7 @@ import { CanvasTexture, ExtrudeGeometry, Group, Path, Shape, Mesh, MeshBasicMate
 import { ball, box, shape, solid, surface, tube } from '../../render/kit';
 import { PLASTER, SMOOTH, WOOD_X, WOOD_Z } from '../../render/patterns';
 import type { Game } from '../game';
-import { GOAL, LENGTH, panAt, roll, wave, type Action, type Event, type Kind, type World } from './rules';
+import { goal, LENGTH, panAt, roll, wave, type Action, type Event, type Kind, type World } from './rules';
 import './style.css';
 
 const brass = '#b89c67', navy = '#29474b', cream = '#e5d5ac';
@@ -206,7 +206,7 @@ export const scene: Game<World, Action, Event>['scene'] = (scene, signal) => {
     const key = `${remaining}-${w.state.delivered}-${nextTickets}`;
     if (key !== lastHud) {
       lastHud = key;
-      hud.innerHTML = `<div class="galley-meter"><b>${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}</b><span>Wave ${wave(w)} / 3</span><b>${w.state.delivered} / ${GOAL}</b></div><div class="galley-tickets">${w.state.orders.map((kind) => `<span>${pictogram(kind)}</span>`).join('')}</div>`;
+      hud.innerHTML = `<div class="galley-meter"><b>${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}</b><span>Wave ${wave(w)} / 3</span><b>${w.state.delivered} / ${goal(w)}</b></div><div class="galley-tickets">${w.state.orders.map((kind) => `<span>${pictogram(kind)}</span>`).join('')}</div>`;
     }
   };
 };

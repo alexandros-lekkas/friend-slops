@@ -2,7 +2,7 @@
 import { atan2 } from '../../sim/exact';
 import { stride, TICK, walker } from '../../sim/stride';
 import { idleInput, type Body, type Input, type Rules, type Sim } from '../party/types';
-import type { Runner } from '../party/walking';
+import { chance, type Runner } from '../party/walking';
 
 export const LENGTH = 150;
 export const LAMPS = Array.from({ length: 12 }, (_, i) => ({ x: i % 2 ? 5.8 : -5.8, z: -Math.floor(i / 4) * 12 + (i % 4 < 2 ? 1.8 : -1.8), floor: Math.floor(i / 4) }));
@@ -62,7 +62,7 @@ function action(w: World, id: number, a: Act, events: Event[]): void {
     }
     const i = LAMPS.findIndex((l, n) => floorAt(p.z) === l.floor && distance(p, l) < 2 && s.lit[n] === ghost);
     if (i < 0) return;
-    s.lit[i] = !ghost; s.points[id]++; s.ready[id][0] = w.clock + (ghost ? 2.2 : .6);
+    s.lit[i] = !ghost; s.points[id]++; s.ready[id][0] = w.clock + (ghost ? 6.6 / Math.max(3, w.players.length - 1) : .6);
     events.push({ k: ghost ? 'snuff' : 'light' });
   } else if (ghost && a.k === 'boo') {
     let hit = false;
@@ -75,6 +75,11 @@ function action(w: World, id: number, a: Act, events: Event[]): void {
   } else if (ghost && a.k === 'door' && Math.abs(p.x) < 4 && Math.abs(p.z + floorAt(p.z) * 12) < 3) {
     s.doors[floorAt(p.z)] = w.clock + 3.5; s.ready[id][2] = w.clock + 8; events.push({ k: 'door' });
   }
+}
+/** The ghost begins in the attic, far from the first guests. */
+export function haunt(w: World, ghost: number): void {
+  w.state.ghost = ghost;
+  Object.assign(w.players[ghost], walker(-4.4, -23), { y: ground(-23), here: true });
 }
 function botInput(w: World, p: Runner): Input {
   const s = w.state, ghost = p.id === s.ghost, held = s.lanterns[p.id];
@@ -105,8 +110,8 @@ export const inn: Rules<World, Act, Event> = {
   valid: (a) => !!a && typeof a === 'object' && ['lamp', 'boo', 'door'].includes(a.k),
   start(game) {
     while (game.world.players.length < 4) { const id = game.join(['Mabel', 'Ralph', 'Dot', 'Cecil'][game.world.players.length], (game.world.players[0].look + game.world.players.length + 1) % 12); game.world.players[id].bot = true; }
-    const w = game.world; w.state.started = true; w.state.ghost = w.players[0].look % w.players.length;
-    const p = w.players[w.state.ghost]; Object.assign(p, walker(-4.4, -23), { y: 7.2 });
+    const w = game.world; w.state.started = true;
+    haunt(w, chance(w.players.length));
   },
   visible(w, key, seat) {
     if (key !== 'players' || seen(w, seat)) return;
@@ -115,8 +120,8 @@ export const inn: Rules<World, Act, Event> = {
   predict: (body, me, input, _clock, w) => { Object.assign(body, { id: me.id }); movePlayer(body, input, w); },
   save: () => ({ whole: true }),
   load(w, more) {
-    // One remaining guest never receives the hidden ghost. Finish fairly instead of inventing its position.
-    if (more === undefined && !w.state.winner) w.state.winner = 'draw';
+    // A guest is never told where a hidden ghost was. It begins again in the attic, and the lamps stay as they are.
+    if (more === undefined && w.state.started && !w.state.winner && !w.players[w.state.ghost].here) haunt(w, w.state.ghost);
     return inn.create(w);
   },
   create(world = fresh()): Sim<World, Act, Event> {

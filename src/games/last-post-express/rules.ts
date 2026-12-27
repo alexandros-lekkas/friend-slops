@@ -1,9 +1,11 @@
 import { atan2, hypot } from '../../sim/exact';
 import { TICK } from '../../sim/stride';
-import { walking, type Field, type Runner } from '../party/walking';
+import { chance, walking, type Field, type Runner } from '../party/walking';
 
 export interface ParcelState {
   holder: number; deadline: number; safeUntil: number; fuse: number;
+  /** Who gets the parcel when nobody passed it on, another one every round. */
+  turn: number;
   out: number[]; winner: number; started: boolean; passes: number;
   burst: { x: number; z: number; at: number };
 }
@@ -75,7 +77,7 @@ function bot(p: Runner, w: Train) {
 }
 
 export const parcel = walking<ParcelState, never, ParcelEvent>({
-  create: () => ({ holder: -1, deadline: 0, safeUntil: 0, fuse: 20, out: [], winner: -1, started: false, passes: 0, burst: { x: 0, z: 0, at: -10 } }),
+  create: () => ({ holder: -1, deadline: 0, safeUntil: 0, fuse: 20, turn: chance(840), out: [], winner: -1, started: false, passes: 0, burst: { x: 0, z: 0, at: -10 } }),
   bots: 4,
   spawn(p) { p.x = (p.id % 2 ? 1 : -1) * .7; p.z = (Math.floor(p.id / 2) - 1) * 3; },
   fence, bot,
@@ -85,11 +87,12 @@ export const parcel = walking<ParcelState, never, ParcelEvent>({
     if (s.winner !== -1 || w.clock < 3) return;
     const live = w.players.filter((p) => p.here && !s.out.includes(p.id));
     if (live.length < 2) { s.winner = live[0]?.id ?? -2; return; }
+    const next = (list: Runner[]) => list[(s.turn + s.out.length) % list.length].id;
     if (!s.started) {
       s.started = true; s.fuse = Math.max(12, 60 / (live.length - 1));
-      s.holder = live[0].id; s.deadline = w.clock + s.fuse; s.safeUntil = w.clock + 1;
+      s.holder = next(live); s.deadline = w.clock + s.fuse; s.safeUntil = w.clock + 1;
     }
-    if (!live.some((p) => p.id === s.holder)) { s.holder = live[0].id; s.safeUntil = w.clock + .8; }
+    if (!live.some((p) => p.id === s.holder)) { s.holder = next(live); s.safeUntil = w.clock + .8; }
     const holder = w.players[s.holder];
     // Expiry wins a tie with a touch on the same simulation tick.
     if (w.clock >= s.deadline) {
@@ -97,7 +100,7 @@ export const parcel = walking<ParcelState, never, ParcelEvent>({
       events.push({ kind: 'burst', seat: holder.id });
       const left = live.filter((p) => p.id !== holder.id);
       if (left.length === 1) { s.winner = left[0].id; s.holder = -1; return; }
-      s.holder = left[s.out.length % left.length].id; s.deadline = w.clock + s.fuse; s.safeUntil = w.clock + 1.5;
+      s.holder = next(left); s.deadline = w.clock + s.fuse; s.safeUntil = w.clock + 1.5;
       return;
     }
     if (w.clock >= s.safeUntil) {
