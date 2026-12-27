@@ -4,16 +4,53 @@ on:
   push: { branches: [main] }
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: 'check-${{ github.ref_name }}', cancel-in-progress: true }
+concurrency: { group: 'check-${{ github.ref }}', cancel-in-progress: true }
+
 jobs:
-  check:
+  types:
+    name: Types
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { persist-credentials: false }
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - &node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm run build
-      - run: npm test
+      - &install
+        run: npm ci --prefer-offline --no-audit
+      - run: npm run typecheck
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - run: npm run bundle
+
+  tests:
+    name: Tests ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - run: npm test -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  check:
+    name: Check
+    needs: [types, build, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.types.result }}" = success && test "${{ needs.build.result }}" = success && test "${{ needs.tests.result }}" = success
