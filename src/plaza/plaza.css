@@ -37,9 +37,9 @@ body[data-plaza] {
   #self label { flex: 1; min-width: 0; }
   #self label::before, #menu #self label::after { display: none; }
   #menu #self #name {
-    width: 100%; min-width: 0; max-width: none; height: 46px; padding: 0; text-align: center;
+    width: 100%; min-width: 0; max-width: none; height: 46px; padding: 0; text-align: center; text-overflow: ellipsis;
     border: 0; background: none; box-shadow: none; transform: none; border-radius: 12px;
-    color: var(--ui-ink); font: 900 max(16px, 22px * var(--fit, 1))/1 var(--ui-hand); filter: none;
+    color: var(--ui-ink); font: 900 max(11px, var(--name, 22px) * var(--fit, 1))/1 var(--ui-hand); filter: none;
   }
   #self .my-face, #self .been { display: none !important; }
   #menu #self.asks:not(:focus-within) #name { box-shadow: 0 3px 0 var(--red); border-radius: 0; }
@@ -47,12 +47,12 @@ body[data-plaza] {
   #menu #self #name::selection { color: white; background: var(--focus); }
   &.typing #slop { visibility: hidden; }
   &.typing #menu #self:has(#name:focus) { position: fixed; transform: translate(-50%, -50%); bottom: auto; }
-  &.typing #menu #join { top: calc(var(--from, 0px) + 6px); bottom: auto; height: calc(var(--seen, 50vh) - 12px); gap: 6px; padding-block: 8px; }
+  &.typing #menu #join { top: calc(var(--from, 0px) + 6px); bottom: auto; height: fit-content; max-height: calc(var(--seen, 50vh) - 12px); margin-top: max(0px, (var(--seen, 50vh) - 270px) / 2); gap: 8px; padding-block: 12px; }
   &.typing #menu #join #tiles { --flag: clamp(30px, var(--seen) * .2, 54px); }
   &.typing #menu #join .btn.btn.main { --h: 46px; }
   /* The keyboard can leave just 120px of a landscape screen. */
   @media (orientation: landscape) {
-    &.typing #menu #join { width: min(560px, 100vw - 44px); }
+    &.typing #menu #join { width: min(560px, 100vw - 44px); border-image: var(--scrap); }
     &.typing #menu #join .title { font-size: 18px; }
     &.typing #menu #join:not(:has(#tiles.wrong)) .title { display: none; }
     &.typing #menu #join .post {
@@ -112,7 +112,7 @@ body[data-plaza=on] {
   #lobby .row { display: contents; }
   #lobby:not(.seeks) .row #leave {
     --skin: var(--round-red); --end: 0; --cap: 0; --out: .241; --h: 48px; position: absolute; left: var(--door); top: calc(var(--hang) + var(--long) * .068 + 11px);
-    width: var(--h); padding: 0; font-size: 0; color: var(--chalk); transform-origin: 50% -10px;
+    width: var(--h); min-width: 0; padding: 0; font-size: 0; color: var(--chalk); transform-origin: 50% -10px;
     &::before { left: 12px; }
     &::after { display: block; content: ''; width: 25px; height: 25px; background: currentColor; mask: url(./felt/door.svg) center / contain no-repeat; }
   }
@@ -158,7 +158,7 @@ body[data-plaza=on] {
     width: min(390px, 85vw); height: fit-content; padding: 24px 20px; box-sizing: border-box;
     border: 0 solid transparent; border-image: var(--sheet);
   }
-  #menu #lobby.seeks #wait:not(:empty) { font-size: 20px; padding: 0; border-image: none; }
+  #menu #lobby.seeks #wait:not(:empty) { font-size: 20px; padding: 0; border-image-source: none; }
   #menu #lobby.seeks :is(#wait, #retry, .row) { position: static; translate: none; width: auto; }
   #menu #lobby.seeks #retry { width: 230px; --h: 56px; font-size: 23px; }
   #lobby.seeks .row #leave { position: static; min-width: 134px; --h: 48px; &::before { display: none; } }
@@ -166,9 +166,10 @@ body[data-plaza=on] {
 
   /* Beside the button: over it the thumb walks. */
   &.fingers #lobby .voice[data-mic=no]::after { left: 50%; translate: -50% 0; font-size: 14px; padding-inline: 10px; }
-  @media (max-height: 500px) { --flag: 38px; --hang: -12px; --patch-w: 212px; }
+  @media (max-height: 500px) { --flag: 38px; --hang: -12px; }
+  @media (max-width: 360px) { --name: 14px !important; #menu #self .btn.btn { margin: 0 1px; } }
   @media (max-aspect-ratio: 11/10), (max-width: 540px) {
-    --patch-w: min(212px, 100vw - 2 * var(--l) - 2 * var(--tool) - 28px);
+    --name: 19px; --patch-w: min(212px, 100vw - 2 * var(--l) - 2 * var(--tool) - 28px);
   }
   /* A narrow page: the bunting above, the rest on a rope of its own. */
   @media (max-width: 540px) {
@@ -189,6 +190,7 @@ body[data-plaza=on] {
     }
     #lobby .row #listed { left: calc(var(--l) + 6px); top: calc(var(--second) + 62px); }
     #menu #lobby #wait { top: calc(var(--second) + 74px); }
+    &.fingers #lobby .voice[data-mic=no]::after { left: auto; right: 0; translate: none; z-index: 1; }
   }
 }
 body[data-plaza] {

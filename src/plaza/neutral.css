@@ -75,7 +75,7 @@ body[data-plaza] {
 
   /* Room list and entry. Only the list scrolls. */
   #menu:has(:is(#games, #join):not([hidden])) { background: var(--shade); }
-  #menu:has(#join:not([hidden])) > #gear { display: none; }
+  #menu:has(#join:not([hidden]), #lobby.seeks) > #gear { display: none; }
   #menu :is(#games, #join) {
     inset: var(--t) var(--r) var(--b) var(--l); margin: auto;
     align-items: center; justify-content: center; padding: 0; gap: 22px; width: auto;
@@ -94,7 +94,7 @@ body[data-plaza] {
   #games #open { flex: 0 1 480px; min-height: 0; max-height: calc(100% - 16px); padding: 16px 14px 12px; }
   #rooms { padding: 9px 10px 16px; gap: 14px; mask: linear-gradient(black calc(100% - 14px), transparent); scrollbar-color: #a98f63 transparent; }
   #rooms .game { --h: 62px; padding: 4px 22px 4px 14px; min-height: var(--h); font: 900 22px/1.2 var(--ui-hand); filter: none; color: var(--ink); }
-  #rooms .game:disabled { border-image: none; box-shadow: none; padding-right: 44px; }
+  #rooms .game:disabled { border-image-source: none; box-shadow: none; padding-right: 44px; }
   #rooms .game.on:enabled { filter: none; }
   #rooms .game img { width: 48px; height: 48px; }
   #rooms .game b { font-weight: inherit; font-size: 1em; }
@@ -111,7 +111,7 @@ body[data-plaza] {
     #games #open:has(#rooms:empty) { padding: 22px 26px; }
     #offer .shut { right: -40px; }
   }
-  .slots { border: 0; border-image: none; padding: 0; gap: calc(var(--flag) * .1); background: none; box-shadow: none; }
+  .slots { border: 0; border-image-source: none; padding: 0; gap: calc(var(--flag) * .1); background: none; box-shadow: none; }
   #join #tiles { --flag: min(58px, 13.4vw, 15vh); width: fit-content; margin: 6px auto 4px; }
   /* The rope they hang from. */
   #join #tiles::before {
@@ -130,7 +130,7 @@ body[data-plaza] {
     #menu:has(#offer:not([hidden])) #fresh.btn.btn.btn { left: auto; right: var(--r) !important; top: calc(var(--t) + var(--step) + 20px) !important; }
     #menu:has(#home:not([hidden])) { display: flex; flex-direction: column-reverse; align-items: center; gap: 16px; padding-bottom: var(--b); }
     #menu #home { position: static; width: min(340px, 88vw); }
-    #menu #home h1 { position: absolute; top: calc(var(--t) + 44px); left: 50%; margin: 0; transform: translateX(-50%); width: min(70vw, 34vh); }
+    #menu #home h1 { position: absolute; top: calc(var(--t) + 44px); left: 50%; margin: 0; transform: translateX(-50%); width: min(70vw, 34vh, 100vh - 380px); }
     #menu #games { flex-direction: column; justify-content: flex-end; gap: 26px; }
     #games #open { width: min(470px, 94%); flex: 0 1 auto; }
     #rooms { gap: 13px; }
@@ -243,7 +243,7 @@ body[data-plaza] {
   #manual .bindings { display: none; }
   #tidings { padding: calc(var(--t) + 8px) 0 calc(var(--b) + 8px); }
   #tidings .banner { padding: 0; overflow: hidden; width: min(940px, 100% - 2 * (var(--r) + var(--step) + 12px)); }
-  #tidings .roll { margin: 0; mask: linear-gradient(black calc(100% - 44px), transparent); scrollbar-color: #a98f63 transparent; }
+  #tidings .roll { margin: 10px 8px 14px; mask: linear-gradient(black calc(100% - 44px), transparent); scrollbar-color: #a98f63 transparent; }
   #tidings .cloth { border: 0; margin: 0; padding: clamp(16px, 4vw, 48px); }
   #tidings .cloth::before, #tidings .cloth::after, #tidings h2::before, #tidings .shots > div::after { display: none; }
   #tidings .head { margin: 0 0 12px; gap: 12px; flex-wrap: wrap; }
@@ -261,6 +261,7 @@ body[data-plaza] {
     #tidings header { grid-template-columns: auto 1fr; margin-inline: 0; }
     #tidings h1 { grid-column: 1; font-size: clamp(18px, 5.6vw, 23px); }
     #tidings .banner { width: calc(100% - 40px); }
+    #tidings .cloth { padding-inline: 14px; }
     #tidings section .head h2 { font-size: 16px; padding: 5px 10px; }
     #tidings .head { gap: 8px; }
     #tidings :is(time, a, .rest) { font-size: 14px; }

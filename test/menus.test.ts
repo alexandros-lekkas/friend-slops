@@ -490,6 +490,18 @@ it('a game that is closed to them leads back to the others, with the reason', as
   expect([$('games').hidden, list.why]).toEqual([false, 'It is full.']);
 });
 
+it('who may come in shows with Invite, stays while it is turned, and goes with the next press elsewhere', async () => {
+  await press('host'); await press('make');
+  const open = () => $('lobby').classList.contains('invites');
+  const down = (on: string) => heard.pointerdown.forEach((f) => f({ target: { closest: (which: string) => (which.includes(on) ? {} : null) } }));
+  expect(open()).toBe(false);
+  await press('invite');
+  down('#listed');
+  expect(open()).toBe(true);
+  down('#view');
+  expect(open()).toBe(false);
+});
+
 it('one\'s own game is in the list until its switch is turned, and the next one stays out as well', async () => {
   list.shown = [];
   await press('host');

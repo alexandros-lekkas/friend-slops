@@ -313,7 +313,7 @@ export class Slop {
     if (p.z > 1 || p.x < 0 || p.x > 1 || p.y > 1 || p.y * height < b.offsetHeight + 20) return void (b.style.opacity = '0');
     const x = max(half, min(width - half, p.x * width)), y = max(b.offsetHeight + 24, min(height - 90, p.y * height));
     // A clipped bubble over a menu looks like a button. Leave the controls and the player's face clear.
-    for (const id of ['gear', 'hush', 'room', 'self', 'settings', 'manual', 'open', 'tiles']) {
+    for (const id of ['gear', 'logo', 'room', 'self', 'settings', 'manual', 'open', 'tiles']) {
       const el = document.getElementById(id);
       if (!el || el.hidden) continue;
       const rect = el.getBoundingClientRect();

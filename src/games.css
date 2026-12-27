@@ -154,3 +154,8 @@
 }
 /* Keep the switch under the same finger for both Public and Code only. */
 #listed span { min-width: 4.7em; text-align: center; }
+/* Sideways it belongs to the room: under Invite, not out in the scene. */
+@media (max-height: 440px) and (min-aspect-ratio: 11/10) {
+  body[data-inside=''] #lobby:not(.seeks) .row { position: static; }
+  body[data-inside=''] #lobby:not(.seeks) #listed { left: calc(var(--w) + 14px); top: 66px; bottom: auto; }
+}

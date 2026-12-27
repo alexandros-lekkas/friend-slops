@@ -26,7 +26,7 @@ body[data-plaza] {
   --logo: url(./felt/felt-logo.webp?no-inline);
   /* Its corners end 67 pixels in, and 14 of the 42 on the page are shadow. */
   --sheet: url(./felt/felt-sheet.webp?no-inline) 67 fill / 42px / 14px round;
-  --scrap: url(./felt/felt-sheet.webp?no-inline) 67 fill / 24px / 8px round;
+  --scrap: url(./felt/felt-sheet.webp?no-inline) 67 fill / 24px / 8px round repeat;
 
   /* A cushion of any width. `--h` is its height, the rest says where its round ends are. */
   .btn.btn, #menu #post #host, #rooms .game, #settings .categories button[aria-pressed=true], #settings .picks input:checked + span, #hop, #emotes button {
