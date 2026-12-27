@@ -69,7 +69,7 @@
 .gate-play kbd + kbd { margin-left: 14px; }
 .gate-play #thumbs .stick:not(.on) { opacity: 0.8; --rim: #fff0ba; }
 .gate-play > span.me::before { content: '▼ '; color: #bc650a; }
-[data-pad] #gate-menu button.main::before { content: 'Ⓐ  '; font-family: sans-serif; }
+[data-pad] #gate-menu button.main::before { content: var(--pad-0, 'Bottom') '  '; font-family: sans-serif; }
 .gate-play[data-style] > span.me::before { color: var(--gold); }
 
 .gate-play[data-floor] #thumbs .jump { display: none; }

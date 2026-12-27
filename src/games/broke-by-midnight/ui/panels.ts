@@ -46,18 +46,19 @@ export class Panels {
   /** Space, while you sit. */
   press(): void {
     const focused = screen.activeElement;
-    if (focused instanceof HTMLElement && focused.matches('#panel :is(button, summary)')) focused.click();
+    if (focused instanceof HTMLElement && focused.matches('#panel :is(button:enabled, summary)') && focused.checkVisibility({ visibilityProperty: true })) focused.click();
     else this.main?.();
   }
 
   pad(button: number): boolean { return this.current?.pad?.(button) ?? false; }
 
   tab(reverse: boolean): void {
-    const controls = [...screen.querySelectorAll<HTMLElement>('#panel :is(button:not(:disabled), summary)')];
+    const controls = [...screen.querySelectorAll<HTMLElement>('#panel :is(button:not(:disabled), summary)')].filter(b => b.offsetWidth && b.checkVisibility({ visibilityProperty: true }));
     if (!controls.length) return;
     const index = controls.findIndex((control) => control === screen.activeElement);
     const next = index < 0 ? (reverse ? controls.length - 1 : 0) : (index + (reverse ? -1 : 1) + controls.length) % controls.length;
     controls[next].focus();
+    controls[next].scrollIntoView({ block: 'nearest' });
   }
 
   stakes(w: World): HTMLElement {

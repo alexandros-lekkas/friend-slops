@@ -1,6 +1,7 @@
 /** The ordinary gate. The host owns the rules, each visitor owns its scenery and the room owns the friends. */
 import { closest } from '../render/company';
 import { el, button } from '../dom';
+import { padSign } from '../gamepad';
 import { Box3, Group, MathUtils, Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { pictureHeight } from '../glass';
 import { wearing, type Wear } from '../render/cast';
@@ -187,9 +188,10 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       const pad = document.body.dataset.pad !== undefined;
       const key = (k: Deed) => keyOf(k).replace(/^Key/, '');
       const move = pad ? 'Left stick' : [key('KeyW'), key('KeyA'), key('KeyS'), key('KeyD')].join('');
+      const sign = (button: number) => { const it = el('kbd', '', padSign(button)); it.dataset.padSign = String(button); return it; };
       this.hint.replaceChildren(el('kbd', '', move), ' Move ');
-      if (!this.spec.floor) this.hint.append(el('kbd', '', pad ? 'A' : key('Space')), ' Jump ');
-      this.hint.append(el('kbd', '', pad ? 'Start' : 'Esc'), ' Pause');
+      if (!this.spec.floor) this.hint.append(pad ? sign(0) : el('kbd', '', key('Space')), ' Jump ');
+      this.hint.append(pad ? sign(9) : el('kbd', '', 'Esc'), ' Pause');
     }
     this.grounded = true;
     this.walked = 0;

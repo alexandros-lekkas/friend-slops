@@ -4,6 +4,7 @@ import { clamp } from './sim/island';
 import { choose, meant, settings, usable } from './settings';
 import { Steering } from './steering';
 import { Touch } from './touch';
+import { pickPad, showPad } from './gamepad';
 
 /** Q let go sooner than this, in ms, was a tap. */
 const TAP = 250;
@@ -101,7 +102,7 @@ export class Controls extends Steering {
     addEventListener('mousedown', (e) => {
       if (!this.active || this.touch) return;
       // Back to the mouse.
-      if (this.padded) return void this.lock();
+      if (this.padded) return void this.lock(false);
       // It may have been refused only because nobody had clicked yet.
       if (this.loose) void this.ask();
       // The buttons at the side would go back a page, the wheel would scroll.
@@ -141,6 +142,7 @@ export class Controls extends Steering {
       cancelAnimationFrame(this.padLoop);
       this.padLoop = requestAnimationFrame((now) => this.readPad(now, now));
     });
+    this.padLoop = requestAnimationFrame((now) => this.readPad(now, now));
     document.addEventListener('mouseleave', () => (this.side = 0));
     document.addEventListener('pointerlockchange', () => {
       // The mouse was free in the middle of playing and is caught now: the click that did it counts, and what is held stays held.
@@ -178,7 +180,7 @@ export class Controls extends Steering {
     return this.forced || this.touching || this.padded || this.loose || document.pointerLockElement === this.canvas;
   }
 
-  async lock(gamepad = false): Promise<void> {
+  async lock(gamepad = document.body?.dataset.pad !== undefined): Promise<void> {
     this.playing = true;
     if (gamepad && !this.touch) {
       this.padded = true;
@@ -259,13 +261,14 @@ export class Controls extends Steering {
   /** What a gamepad does while nobody plays: padmenu.ts. */
   onMenu?: (pad: Gamepad | undefined, now: number, dt: number) => void;
 
+  /** A hosted game can own pause while keeping the same movement controller. */
+  onPause?: () => boolean;
   private padLoop = 0;
   private padDown = new Set<number>();
   /** Gamepads have to be asked, once for every picture so that looking round is smooth. Their buttons press the same keys as everything else. */
   private readPad(now: number, before: number): void {
-    const pad = navigator.getGamepads().filter((g) => g?.connected && g.mapping === 'standard')
-      // The one in use, not the one asleep on the shelf.
-      .sort((a, b) => b!.timestamp - a!.timestamp)[0];
+    const pad = pickPad(navigator.getGamepads());
+    if (pad && (pad.buttons.some(b => b.pressed) || pad.axes.some(x => Math.abs(x) > 0.3))) showPad(pad);
     // Two buttons can hold Click. Only release it when both come up.
     const pressed = new Set(PAD.map(([n]) => n).filter(n => pad?.buttons[n]?.pressed));
     for (const [n, key] of PAD) {
@@ -280,17 +283,18 @@ export class Controls extends Steering {
     const dt = (now - before) / 1000;
     if (!this.active || !document.getElementById('card')?.hidden) this.onMenu?.(pad ?? undefined, now, dt);
     this.pad(this.active ? pad ?? undefined : undefined, now, dt, !this.wheel?.open);
+    this.padLoop = requestAnimationFrame((next) => this.readPad(next, now));
     if (!pad) {
       // Unplugged in the middle of a match.
-      if (this.padded) this.pause();
+      if (this.padded) this.padPause();
       return;
     }
     if (this.active && this.wheel?.open && Math.hypot(pad.axes[2], pad.axes[3]) > 0.5) this.wheel.aim(pad.axes[2] * 74, pad.axes[3] * 74);
-    this.padLoop = requestAnimationFrame((next) => this.readPad(next, now));
   }
 
   /** Start stops the match, and starts it again without a mouse. */
   private padPause(): void {
+    if (this.onPause?.()) return;
     if (this.active) return this.pause();
     if (!this.playing) return;
     // Start must not put the player back in the match underneath a board.
