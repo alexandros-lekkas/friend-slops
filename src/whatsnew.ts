@@ -1,6 +1,6 @@
 /** What changed since last time: a slice of wood in the corner of the menu, and a long cloth beside the camp's post, with a sign for every version. The words are in news.ts, the pictures in public/news. */
 import './whatsnew.css';
-import { NEWS, REPOSITORY, release, type News } from './news';
+import { NEWS, home, release, type News } from './news';
 import { icon } from './ui';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -78,7 +78,7 @@ export class WhatsNew {
       }
     }, { root: this.roll, rootMargin: '1000px 0px' });
     const top = make('header');
-    top.append(make('h1', '', 'What’s new'), link(`${REPOSITORY}/releases`, 'All releases'));
+    top.append(make('h1', '', 'What’s new'), link(`${home(NEWS[0])}/releases`, 'All releases'));
     // Whoever scrolls gets the next ones long before they reach the end of these, back to the first of all.
     const end = make('div', 'end'), cloth = make('div', 'cloth');
     cloth.append(top, end);
