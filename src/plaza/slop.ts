@@ -5,6 +5,8 @@ import { PHONE } from '../render/quality';
 import { along, GATES, onPad, RADIUS, type Walker } from './layout';
 import { Eyes, type Expression } from './eyes';
 import { makeSlop } from './mascot';
+import { DANCE_BEAT } from '../render/emotes';
+import { Emote } from '../sim/emotes';
 
 export { outline } from './mascot';
 
@@ -14,12 +16,12 @@ const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
 const SIZE = 0.42;
 const [LETTER, PAUSE, STAY] = [0.062, 0.19, 2.1];
 
-const TRICKS = { spin: 1.26, wheel: 1.28, wave: 1.6, leap: 1.08, bow: 1.15, wiggle: 1.38, doze: 4.8, peek: 1.9 };
+const TRICKS = { spin: 1.26, wheel: 1.28, wave: 1.6, leap: 1.08, bow: 1.15, wiggle: 1.38, doze: 4.8, peek: 1.9, shy: 2.6, startle: 0.85 };
 type Trick = keyof typeof TRICKS;
 const PLAY: Trick[] = ['spin', 'wheel', 'wave', 'leap', 'bow', 'wiggle', 'peek'];
 
 const enum Notice { Away, Arrived, Gate, Speaking, Emote, Jump }
-interface Friend extends Walker { room: number; peer: string; actor: { p: { emote: number } } }
+interface Friend extends Walker { room: number; peer: string; actor: { p: { emote: number }; person?: { motion: { acting: { readonly danceBeat: number } } } } }
 export interface Around {
   x: number; z: number; yaw: number; title: boolean; tall: boolean;
   camera: THREE.PerspectiveCamera;
@@ -50,6 +52,7 @@ export class Slop {
   private stare = 1;
   private blink = 1.6;
   private trick?: { kind: Trick; done: number };
+  private celebrating = 0;
   private last?: Trick;
   private bored = 3;
   private side = 1;
@@ -133,12 +136,15 @@ export class Slop {
   }
 
   private start(kind: Trick): void {
-    if (kind === this.last) kind = kind === 'wave' ? 'wiggle' : 'wave';
     this.last = kind;
     this.trick = { kind, done: 0 };
     this.bored = 3 + Math.random() * 4;
   }
-  cheer(): void { this.start('spin'); }
+  cheer(friend?: Friend): void {
+    if (friend) { this.focus = friend; this.stare = 2.2; }
+    this.celebrating = TRICKS.spin;
+    this.start('spin');
+  }
   /** Pressed: it laughs, and leaves the place over its head to what is tied to it. */
   giggle(): void {
     this.hush();
@@ -160,50 +166,58 @@ export class Slop {
     }
     const signs = document.getElementById('members')?.children;
     let interest = Notice.Away;
+    let speaker: Friend | undefined;
     me.people.forEach((b, i) => {
       const was = this.noticed.get(b.peer);
+      if (!b.room && signs?.[i]?.classList.contains('speaks')) speaker ??= b;
       const event = b.room ? Notice.Away : !b.grounded ? Notice.Jump : b.actor.p.emote ? Notice.Emote
         : signs?.[i]?.classList.contains('speaks') ? Notice.Speaking : GATES.some(g => onPad(g, b.x, b.z)) ? Notice.Gate : Notice.Arrived;
       this.noticed.set(b.peer, event);
-      if (b !== me.host && !b.room && b.speed > 0.8 && this.stare < .2 && hypot(b.x - me.x, b.z - me.z) < 3) {
+      if (!this.celebrating && !b.room && b.speed > 0.2 && this.stare < .2) {
         this.focus = b;
         this.stare = .85;
       }
       if (!event || event === was || event <= interest || (event === Notice.Arrived && (was || b === me.mine))) return;
       interest = event;
+      if (this.celebrating) return;
       this.focus = b;
       this.stare = 1.35;
-      if (event === Notice.Jump) this.start('leap');
+      if (event === Notice.Jump) this.start('startle');
       else if (event === Notice.Emote) this.start('wiggle');
-      else if (event === Notice.Gate) this.start('bow');
-      else if (event === Notice.Arrived) this.start('wave');
+      else if (event === Notice.Gate) this.start('peek');
+      else if (event === Notice.Arrived) this.start(b === me.host ? 'wave' : 'shy');
     });
+    // Listening lasts as long as the voice, even while that person moves or emotes.
+    const dancer = me.people.find(b => !b.room && b.actor.p.emote === Emote.dance);
+    if (!this.celebrating && (speaker || dancer)) { this.focus = speaker ?? dancer; this.stare = 0.4; }
     for (const peer of this.noticed.keys()) if (!me.people.some(b => b.peer === peer)) this.noticed.delete(peer);
-    const moving = !me.host?.grounded || me.host.speed > 0.2;
+    const moving = me.people.some(b => !b.room && (!b.grounded || b.speed > 0.2 || !!b.actor.p.emote)) || !!speaker;
     if (moving || interest || this.text) {
       this.still = 0;
       if (this.trick?.kind === 'doze') this.trick = undefined;
-    } else if ((this.still += dt) > 18) {
+    } else if (!this.celebrating && (this.still += dt) > 18) {
       this.start('doze');
       this.still = 0;
     }
   }
 
   private play(dt: number): void {
+    this.celebrating = max(0, this.celebrating - dt);
     if (this.trick) {
       this.trick.done += dt / TRICKS[this.trick.kind];
       if (this.trick.done < 1) return;
       this.trick = undefined;
     }
     if ((this.bored -= dt) > 0 || this.text || this.calm) return;
-    this.start(PLAY[Math.floor(Math.random() * PLAY.length)]);
+    const choices = PLAY.filter(kind => kind !== this.last);
+    this.start(choices[Math.floor(Math.random() * choices.length)]);
   }
 
   /** Eyes catch the movement before the whole star follows. */
   private look(dt: number, turn: number, me: Around, mood: Expression) {
     const { focus, at, glance } = this;
     if (focus && !this.noticed.has(focus.peer)) this.stare = 0;
-    if (this.trick && this.trick.done < .145 && (this.trick.kind === 'spin' || this.trick.kind === 'wheel')) {
+    if (!this.celebrating && this.trick && this.trick.done < .145 && (this.trick.kind === 'spin' || this.trick.kind === 'wheel')) {
       glance.set(.15, .06);
       this.stare = .17;
     } else if (me.title && (this.pointed -= dt) > 0) {
@@ -235,6 +249,8 @@ export class Slop {
     this.play(dt);
     const { root, at, v, goal, trick } = this;
     const kind = trick?.kind, t = trick?.done ?? 0, pulse = sin(PI * t) ** 2;
+    const dancer = !me.calm && this.focus?.actor.p.emote === Emote.dance && !this.focus.room ? this.focus : undefined;
+    const dance = dancer ? (dancer.actor.person?.motion.acting.danceBeat ?? time) * PI * 2 / DANCE_BEAT : 0;
     const rest = kind === 'doze' ? min(1, 5 * pulse) : 0;
     const fly = kind === 'spin' || kind === 'wheel' || kind === 'leap';
     const flight = clamp((t - 0.15) / 0.56, 0, 1);
@@ -251,6 +267,13 @@ export class Slop {
       const arc = sin(PI * this.crossing);
       const ahead = 0.85 + arc * 0.36, aside = -(me.tall ? 0.99 : me.people.length > 2 ? 2.03 : 1.26) * this.side * cos(PI * this.crossing);
       goal.set(me.x + sin(me.yaw) * ahead - cos(me.yaw) * aside, 2.02 + arc * 0.62, me.z + cos(me.yaw) * ahead + sin(me.yaw) * aside);
+    }
+    if (kind === 'shy' && me.host && !me.calm && !me.lead) {
+      // Peep beside the host rather than covering their face or the menu.
+      const dx = me.camera.position.x - me.x, dz = me.camera.position.z - me.z, d = hypot(dx, dz) || 1;
+      const shy = sin(PI * t) ** 2;
+      this.delta.set(me.x - dx / d * 0.65 + dz / d * 0.8 * this.side, 1.95, me.z - dz / d * 0.65 - dx / d * 0.8 * this.side);
+      goal.lerp(this.delta, shy);
     }
     if (me.lead) {
       const dx = me.lead.x - me.x, dz = me.lead.z - me.z, far = hypot(dx, dz) || 1, on = min(far, 3.1);
@@ -281,12 +304,12 @@ export class Slop {
     this.frame(me, out, rest);
     const eye = me.camera.position, turn = atan2(eye.x - root.position.x, eye.z - root.position.z);
     const right = v.x * cos(turn) - v.z * sin(turn);
-    const mood = kind === 'doze' ? 'sleepy' : kind === 'peek' ? 'puzzled' : kind === 'wiggle' || kind === 'wave' ? 'happy'
+    const mood = kind === 'startle' ? 'surprised' : kind === 'shy' ? 'puzzled' : kind === 'doze' ? 'sleepy' : kind === 'peek' ? 'puzzled' : kind === 'wiggle' || kind === 'wave' ? 'happy'
       : kind === 'bow' ? 'narrow' : fly && rise > .2 ? 'surprised' : this.talking ? 'wide' : 'plain';
     const eyes = this.look(dt, turn, me, mood);
     const wave = kind === 'wave' ? pulse * (0.76 - 0.24 * cos(t * PI * 8)) : 0;
     const wobble = kind === 'wiggle' ? pulse * sin(PI * t * 6) : 0;
-    const roll = clamp(-right * 0.09, -0.32, 0.32) + sin(time * 1.65) * 0.075 + wobble * 0.38 + wave * 0.14 + rest * 0.21;
+    const roll = (dancer ? sin(dance) * 0.22 : 0) + clamp(-right * 0.09, -0.32, 0.32) + sin(time * 1.65) * 0.075 + wobble * 0.38 + wave * 0.14 + rest * 0.21;
     const tilt = this.tilted - roll;
     this.tilted += (roll - this.tilted) * ease(9, dt);
     // The hat catches up a beat after the points do.
@@ -295,10 +318,10 @@ export class Slop {
     this.doll.detail(PHONE || me.tall || root.position.distanceToSquared(eye) > 56);
     this.doll.pose({
       ...eyes, wave, lag: this.lag,
-      stretch: clamp(-this.squash + rise * (0.06 + 0.13 * cos(PI * flight) ** 2) + 0.062 * bounce - 0.26 * push - rest * 0.11 + 0.022 * sin(time * 3.8), -0.27, 0.23),
+      stretch: clamp(-this.squash + (dancer ? 0.055 * cos(dance) : 0) + (kind === 'startle' ? -0.19 * pulse : 0) + rise * (0.06 + 0.13 * cos(PI * flight) ** 2) + 0.062 * bounce - 0.26 * push - rest * 0.11 + 0.022 * sin(time * 3.8), -0.27, 0.23),
       yaw: turn + this.eyes.turn.x * 4.4 + (kind === 'spin' ? twist : 0),
       pitch: -this.eyes.turn.y * 2.8 - rise * 0.2 + (kind === 'bow' ? pulse * 0.72 : 0) + (this.talking ? sin(time * 10) * 0.065 : 0),
-      roll: roll + (kind === 'wheel' ? -twist : kind === 'peek' ? pulse * 0.46 : 0),
+      roll: roll + (kind === 'wheel' ? -twist : kind === 'peek' ? pulse * 0.46 : kind === 'shy' ? pulse * -0.28 : kind === 'startle' ? pulse * 0.18 : 0),
       tilt: clamp(tilt * 0.85 + this.wobble, -0.18, 0.18),
     });
   }

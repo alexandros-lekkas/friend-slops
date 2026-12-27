@@ -292,7 +292,6 @@ export class Plaza {
     if (!this.title && old.length && old[this.me]?.peer === 'me') {
       const fresh = list.find((f, i) => i !== me && f.peer && f.name && !old.some((b) => b.peer === f.peer));
       if (fresh) {
-        this.slop.cheer();
         this.slop.say(`Yay, ${fresh.name}!`, true);
       }
     }
@@ -353,6 +352,11 @@ export class Plaza {
     const nth = this.bodies.indexOf(b), from = GATES[b.room - 1], place = room || !from ? arrival(nth) : outside(from, nth);
     Object.assign(b, walker(), place, { room, heard: undefined });
     if (b === this.bodies[this.me]) this.face(place.yaw);
+  }
+  /** A game reported a winner in the room; welcome that person back. */
+  celebrate(row: number): void {
+    const friend = this.bodies[row];
+    if (friend) this.slop.cheer(friend);
   }
   /** While I am in a game's lobby the others still have to hear that I am. */
   idle(): void { this.share(performance.now() / 1000); }

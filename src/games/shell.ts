@@ -89,11 +89,12 @@ export class Shell {
     const visit = this.ready.get(gate)!({
       ...this.page, id: gate.game,
       outside: () => stage.plaza?.comeOut(),
-      finish: () => {
+      finish: (winnerRow) => {
         const room = this.page.room(), plaza = stage.plaza;
         const back = () => {
           if (this.page.room() !== room || this.page.island() || this.active?.match) return;
           plaza?.enter(false);
+          if (winnerRow !== undefined) plaza?.celebrate(winnerRow);
           this.page.back();
         };
         if (plaza && !plaza.wipe.busy) plaza.wipe.close(gate.color, back);
