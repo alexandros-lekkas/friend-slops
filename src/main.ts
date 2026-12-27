@@ -1451,6 +1451,8 @@ document.querySelectorAll<HTMLButtonElement>('[data-role]').forEach((b) => {
 });
 /** One screen back. What was asked for there and is still being built does not open any more. A loading picture stays until its match is there. */
 function back(): void {
+  // Nobody has answered yet: the button on that card.
+  if (seeking && !$('lobby').hidden) return $('leave').click();
   if (stepped) return void ($('card').hidden && toCamp());
   if (raising && $('card').hidden) return showMenu();
   const inner = !$('solo').hidden || (!$('school').hidden && $('chapters').classList.contains('whos'));
@@ -1647,7 +1649,7 @@ follow(() => {
 document.querySelector('#lobby .voice')?.classList.add('round');
 watchSelf();
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('menu').hidden && $('home').hidden && $('lobby').hidden) back();
+  if (e.key === 'Escape' && !$('menu').hidden && $('home').hidden && (seeking || $('lobby').hidden)) back();
 });
 // A host who reloads opens the same room again.
 addEventListener('pagehide', () => {
@@ -1657,23 +1659,24 @@ addEventListener('pagehide', () => {
 // Phones keep a page they left as it was, and show it again with every line cut.
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
-if (controls.touch) {
-  watchPhone();
-  // Going back stops a match, closes what is open, and leaves only from the menu itself.
-  mindBack(() => {
-    if (emotes.open) emotes.close(0);
-    else if (whole.back()) return true;
-    else if (manual.isOpen) manual.close();
-    else if (settingsBoard.isOpen) settingsBoard.back();
-    else if (house.isOpen) house.back();
-    else if (whatsNew.isOpen) whatsNew.close();
-    else if (gates.active?.visible) gates.active.back();
-    else if (playing && !finished) controls.unlock();
-    else if (!$('menu').hidden && $('home').hidden && $('lobby').hidden) back();
-    else return playing || !!lobby;
-    return true;
-  });
-}
+if (controls.touch) watchPhone();
+// Going back stops a match, closes what is open, and leaves only from the menu itself.
+mindBack(() => {
+  if (emotes.open) emotes.close(0);
+  else if (whole.back()) return true;
+  else if (manual.isOpen) manual.close();
+  else if (settingsBoard.isOpen) settingsBoard.back();
+  else if (house.isOpen) house.back();
+  else if (whatsNew.isOpen) whatsNew.close();
+  else if (gates.active?.visible) gates.active.back();
+  else if (playing && !finished) {
+    controls.unlock();
+    // In the opening a mouse may not be locked yet, and then nobody hears of it.
+    if (!document.pointerLockElement) $('pause').hidden = ready.open;
+  } else if (!$('menu').hidden && ((seeking && !$('lobby').hidden) || ($('home').hidden && $('lobby').hidden))) back();
+  else return playing || !!lobby;
+  return true;
+}, () => location.pathname + location.search + (lobby ? `#${lobby.code}` : ''));
 // An installed app that is open already gets a friend's link as a new end of its address.
 addEventListener('hashchange', () => {
   const code = cleanCode(location.hash);

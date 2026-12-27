@@ -22,6 +22,14 @@
 #hud #ranks { left: max(20px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 96px); }
 #ranks li { background: linear-gradient(90deg, #210d13ed, #210d13df); padding-right: 12px; border-radius: 26px; }
 #hud #golden { left: auto; right: 16px; top: max(74px, calc(env(safe-area-inset-top) + 60px)); font-size: 15px; transform: none; }
+/* Seated, the way out of a table is in that corner. */
+@media (min-width: 761px) and (min-height: 521px) {
+  :host(.seated) #hud #golden { right: 126px; top: 22px; white-space: nowrap; }
+}
+@media (min-width: 761px) and (max-width: 1179px) and (min-height: 521px) {
+  :host(.seated) #hud #golden { right: auto; left: 50%; top: 14px; translate: -50% 0; }
+  :host(.seated) #hud #golden:not([hidden]) ~ #flash { margin-top: 38px; }
+}
 #hud #flash { position: absolute; display: grid; top: max(18px, env(safe-area-inset-top)); left: 50%; width: max-content; max-width: 40vw; translate: -50% 0; text-align: center; }
 #hud #flash div {
   padding: 8px 18px; font: 800 17px/1.2 Nunito, sans-serif; color: #fff4e3;

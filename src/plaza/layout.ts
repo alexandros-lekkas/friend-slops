@@ -171,6 +171,11 @@ export function arrival(nth: number): { x: number; z: number; yaw: number } {
   const col = nth % 5, aside = Math.ceil(col / 2) * (col % 2 ? 1.03 : -1.03);
   return { x: aside, z: ARRIVE - Math.floor(nth / 5) * 1.14, yaw: Math.PI };
 }
+/** Whoever was alone stands on the first spot, as on the title. In a friend's room that one is taken. Nobody who has walked is moved. */
+export function ownSpot(b: { x: number; z: number; room: number }, was: number, nth: number): void {
+  const old = arrival(was), { x, z } = arrival(nth);
+  if (!b.room && Math.hypot(b.x - old.x, b.z - old.z) < 0.05) Object.assign(b, { x, z });
+}
 
 export function walk(w: Walker, push: Push, dt: number): void {
   // Split slow pictures so a jump keeps its height and nobody steps across a post.

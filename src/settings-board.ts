@@ -95,7 +95,7 @@ export class SettingsBoard {
     this.keys.hidden = true;
     document.body.append(this.box);
     deeper(this.box);
-    if (globalThis.MutationObserver) new MutationObserver(() => this.ready()).observe(document.body, { attributes: true, attributeFilter: ['data-plaza'] });
+    if (globalThis.MutationObserver) new MutationObserver(() => this.ready()).observe(document.body, { attributes: true, attributeFilter: ['data-plaza', 'data-inside'] });
     this.ready();
     for (const b of this.box.querySelectorAll('button')) b.type = 'button';
     beside(this.box, () => { if (!this.asks) this.close(); });
@@ -110,7 +110,9 @@ export class SettingsBoard {
   get isOpen(): boolean { return !this.box.hidden; }
 
   private ready(): void {
-    if (this.wood || document.body.dataset.plaza) return;
+    const { plaza, inside } = document.body.dataset;
+    // Another game has a look of its own.
+    if (this.wood || plaza || (inside && inside !== 'hungry-totem')) return;
     this.wood = [raft, keydark, knob].map((src) => Object.assign(new Image(), { src }));
     for (const w of this.wood) void w.decode().catch(() => undefined);
   }

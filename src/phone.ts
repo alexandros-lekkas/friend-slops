@@ -18,7 +18,7 @@ export type Back = () => boolean;
  * One entry of our own in the history, so that going back asks us first instead of leaving a match. From an iPhone's home
  * screen there is nothing to go back to, and an entry would only make room for a swipe.
  */
-export function mindBack(back: Back): void {
+export function mindBack(back: Back, here?: () => string): void {
   if (HOME) return;
   const guard = () => {
     if (history.state?.guard) return;
@@ -29,12 +29,16 @@ export function mindBack(back: Back): void {
   };
   let was = '';
   // Browsers skip an entry nobody touched the page for.
-  addEventListener('pointerup', () => { guard(); was = location.href; }, { capture: true });
+  const mind = () => { guard(); was = location.href; };
+  addEventListener('pointerup', mind, { capture: true });
+  // Alt with an arrow is itself the way back.
+  addEventListener('keydown', (e) => { if (!e.altKey && e.key !== 'Alt') mind(); }, { capture: true });
   addEventListener('popstate', (e) => {
     if (!e.state?.under) return;
     if (back()) {
       history.replaceState({ under: true }, '', location.pathname + location.search);
-      history.pushState({ guard: true }, '', was || location.href);
+      // The room may have come after the last press.
+      history.pushState({ guard: true }, '', here?.() ?? (was || location.href));
     } else history.back();
   });
 }
