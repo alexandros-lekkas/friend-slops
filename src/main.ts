@@ -60,6 +60,7 @@ import type { Tutorial } from './tutorial';
 import { Naming } from './naming';
 import { HouseBoard } from './house';
 import { islandFor, keptRules, seatsFor } from './rules';
+import { NextGame } from './plaza/next-game';
 import { padMenu } from './padmenu';
 import { follow, hush, settings, silent } from './settings';
 import { SettingsBoard } from './settings-board';
@@ -309,6 +310,7 @@ async function swap(): Promise<void> {
 }
 
 function showMenu(screen: Screen = 'home', note = ''): void {
+  nextGame.leave();
   gates.close();
   if (screen === 'home') stepped = undefined;
   // Whoever has never done it sees it lit.
@@ -609,6 +611,7 @@ function finish(): void {
   const { duel: fight } = session.world;
   const chime = () => sound.play(won === undefined ? 'off' : won ? 'win' : 'lose');
   const won = fight ? duelScreens.over(session.world, session.me, chime) : showResults(session.world, session.me, stage.spots(), hud.ending);
+  $('next-match').hidden = !lobby || fight?.runs.length === 1;
   $('again').hidden = !!lobby && (!lobby.hosting || session.world.duel?.runs.length === 1);
   $('hold2').hidden = !$('again').hidden || fight?.runs.length === 1;
   offerSeat();
@@ -730,6 +733,9 @@ function picture(now: number): void {
   // A chapter of How to play is a lesson, played alone.
   display.hunted = !!session && !session.world.lesson;
   emotes.dress();
+  nextGame.frame(now);
+  const holding = nextGame.holding;
+  for (const button of nextGameBlocked) button.disabled = holding;
   const inside = gates.frame(dt, now / 1000);
   emotes.visit(inside);
   if (inside) return;
@@ -1146,11 +1152,13 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     if (!met) note('join', { ms: Math.round(performance.now() - called), relays: Object.values(getRelaySockets()).filter((s) => s.readyState === 1).length, failed, why });
     met = true;
   };
+  nextGame.reset();
   gates.newRoom();
   promised = undefined;
   // Away for long, a friend may be running it by now. Then I am a guest in it.
   lobby = new Lobby(code, hosting && !(old && longAgo(code, key)), member(), {
     moved(mine) {
+      nextGame.reset();
       if (mine) seek();
       if (!mine) forgetRoom(code, key);
       $('start').hidden = !mine;
@@ -1161,6 +1169,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     },
     members(list, running, called = false) {
       gates.active?.match?.members();
+      nextGame.members();
       reached(false);
       if (!running) void stage.found();
       else if (!called && !old) {
@@ -1194,6 +1203,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       return raiseFor(world.map, world.size, false);
     },
     start(next) {
+      nextGame.clear();
       gates.cancel();
       remember(code);
       rememberPage(code);
@@ -1217,6 +1227,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     gateOn: (saved, alone) => gates.resume(saved as Partial<Kept> ?? {}, alone),
     gateOver: () => !!gates.active?.current?.finished,
     gate: (peer, data) => gates.receive(peer, data),
+    nextGame: (peer, data) => nextGame.receive(peer, data),
     place: (peer, bytes) => stage.plaza?.heard(peer, bytes),
     emote(who, seat, emote) {
       if (gates.active?.emote) return gates.active.emote(who, emote);
@@ -1268,6 +1279,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       $('wait').classList.remove('busy');
     },
     closed(reason) {
+      nextGame.reset();
       gates.cancel();
       const failed = !!seeking;
       const chose = !!seeking?.picked;
@@ -1358,6 +1370,7 @@ function leaveRoom(): void {
   void stage.found();
 }
 function quitRoom(): void {
+  nextGame.reset();
   const turn = ++entering;
   garland.enter('');
   // Offer a way back on the menu only while a match is on.
@@ -1482,8 +1495,8 @@ $('outside').onclick = () => stage.plaza?.comeOut();
 const totem: GateGame<Session> = {
   lobby: (dt, time) => stage.render(dt, time),
   async start(room) {
-    if (raising || session || playing || gatePlaying()) return;
-    if (await raiseFor(...room.ahead(SEATS)) && room === lobby) room.start(SEATS);
+    if (raising || session || playing || gatePlaying() || nextGame.holding) return;
+    if (await raiseFor(...room.ahead(SEATS)) && room === lobby && !nextGame.holding) room.start(SEATS);
   },
   session: play,
   tick: islandTick,
@@ -1518,7 +1531,40 @@ const gates = new Shell({
   tuning: () => settingsBoard.isOpen,
   mic: () => voice.turn(!voice.on),
   speaking: () => voice.on,
+  nextGame: {
+    open: () => nextGame.open(),
+    holding: () => nextGame.holding,
+    reading: () => nextGame.holding || nextGame.dialog.open,
+    departing: () => nextGame.departing,
+    started: () => nextGame.clear(),
+  },
 });
+const nextGame = new NextGame({
+  room: () => lobby,
+  result: () => {
+    if (!lobby) return;
+    if (finished && (session instanceof HostSession || session instanceof GuestSession) && session.world.duel?.runs.length !== 1) {
+      return `hungry-totem:${session.match}`;
+    }
+    const match = gates.active?.match;
+    if (gates.active?.current?.finished && match) return `${match.game}:${match.number}`;
+  },
+  leaveResults: () => {
+    gates.active?.end();
+    if (session && lobby) lobby.finish();
+    showMenu('lobby');
+  },
+  walk: (gate) => {
+    const plaza = stage.plaza;
+    if (!plaza || plaza.wipe.busy) return false;
+    if (plaza.inside === gate) return gate.load ? !!gates.active?.visible : !stage.onPlaza && stage.covers;
+    if (plaza.inside) plaza.comeOut();
+    else if (stage.onPlaza) plaza.walkToGate(gate);
+    return false;
+  },
+});
+const nextGameBlocked = ['start', 'duel', 'again'].map((id) => $<HTMLButtonElement>(id));
+$('next-match').onclick = () => nextGame.open();
 
 stage.onFound = (plaza) => {
   void stage.ready.then(() => keepGame('plaza'));
@@ -1558,7 +1604,7 @@ function toRoom(room: Lobby): void {
 }
 async function duel(): Promise<void> {
   const room = lobby;
-  if (!room?.mayDuel || !(await raiseFor(...room.arena)) || room !== lobby) return;
+  if (nextGame.holding || !room?.mayDuel || !(await raiseFor(...room.arena)) || room !== lobby || nextGame.holding) return;
   // They may have gone while the island was built.
   if (room.mayDuel) room.challenge();
   else if (room.hosting) toRoom(room);
@@ -1624,6 +1670,7 @@ const manual = new Manual(controls.touch);
 $('controls').onclick = () => void manual.open();
 $('which').onclick = () => void manual.open(session?.world.players[session.me]?.role === 'killer');
 $('again').onclick = () => {
+  if (nextGame.holding) return;
   if (!lobby) practice(practiceRole);
   else if (lobby.duel && lobby.mayDuel) void duel();
   else toRoom(lobby);
@@ -1632,8 +1679,10 @@ const leavePad = () => { delete document.body.dataset.pad; };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
 controls.onMenu = (pad, now, dt = 1 / 60) => {
+  if (nextGame.dialog.open) return padMenu(pad, now, undefined, nextGame.dialog);
   if (gates.active?.visible && emotes.pad(pad)) return;
   if (gates.active?.visible && gates.active.gamepad && !settingsBoard.isOpen) return gates.active.gamepad(pad, now, dt);
+  if (finished && !settingsBoard.isOpen && !manual.isOpen && !emotes.open) return padMenu(pad, now, undefined, $('end'));
   const hands = stage.plaza?.hands, wheel = !gates.active?.visible && emotes.pad(pad);
   if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;
   if (!wheel) padMenu(pad, now, hands?.on ? hands.down : undefined);
@@ -1667,7 +1716,8 @@ addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 if (controls.touch) watchPhone();
 // Going back stops a match, closes what is open, and leaves only from the menu itself.
 mindBack(() => {
-  if (emotes.open) emotes.close(0);
+  if (nextGame.dialog.open) nextGame.dialog.close();
+  else if (emotes.open) emotes.close(0);
   else if (whole.back()) return true;
   else if (manual.isOpen) manual.close();
   else if (settingsBoard.isOpen) settingsBoard.back();

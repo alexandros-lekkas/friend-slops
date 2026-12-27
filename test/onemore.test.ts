@@ -80,7 +80,12 @@ beforeEach(async () => {
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, querySelectorAll: () => [], querySelector: () => dumb(), matches: () => false,
   });
   roles = ['survivor', 'killer'].map((role) => Object.assign(thing(), { dataset: { role } }));
-  const doc = { body: thing(), getElementById: (id: string) => all.get(id) ?? all.set(id, thing(id)).get(id), querySelector: () => null, querySelectorAll: (q: string) => (q === '[data-role]' ? roles : []), addEventListener() {}, createElement: () => thing(), hasFocus: () => true };
+  const createElement = (tag: string) => {
+    const element = thing();
+    if (tag === 'dialog') element.open = false;
+    return element;
+  };
+  const doc = { body: thing(), getElementById: (id: string) => all.get(id) ?? all.set(id, thing(id)).get(id), querySelector: () => null, querySelectorAll: (q: string) => (q === '[data-role]' ? roles : []), addEventListener() {}, createElement, hasFocus: () => true };
   const stubs = {
     document: doc, location: { search: '', hash: '', origin: 'http://x', pathname: '/' }, history: { state: null, replaceState() {} },
     localStorage: box(), sessionStorage: box(), matchMedia: () => ({ matches: true, addEventListener() {} }), requestAnimationFrame: (f: () => void) => (f.name === 'draw' ? (((now as any).draw = f), 0) : setTimeout(f, 0)),

@@ -33,6 +33,7 @@ export interface Library {
   speaking(): boolean;
   talking(): Set<number>;
   test: boolean;
+  nextGame?: { open(): void; holding(): boolean; reading(): boolean; departing(): boolean; started(): void };
 }
 
 /** The page only needs to know which visit owns the screen, voices and packets. */
@@ -45,7 +46,7 @@ export interface Visit {
   back(): void;
   gamepad?(pad: Gamepad | undefined, now: number, dt: number): void;
   emote?(row: number, emote: number): void;
-  readonly match?: Pick<Match<PartyWorld, never, never>, 'members' | 'seatOf' | 'save' | 'seated'>;
+  readonly match?: Pick<Match<PartyWorld, never, never>, 'members' | 'seatOf' | 'save' | 'seated' | 'game' | 'number'>;
   readonly current?: { readonly finished: boolean };
   receive(room: Lobby, peer: string, message: unknown): void;
   /** The round goes on in this browser. See Match.takeOver. */
@@ -59,7 +60,7 @@ export interface Visit {
   dispose(): void;
 }
 
-interface Choice { label: string; press?: () => void; main?: boolean; back?: boolean; leave?: boolean }
+interface Choice { label: string; press?: () => void; main?: boolean; disabled?: boolean; back?: boolean; leave?: boolean }
 
 /** One visit can play several rounds. The lobby survives them all, with the same room and microphone. */
 export abstract class Round<W extends PartyWorld, A, E> {
@@ -79,14 +80,17 @@ export abstract class Round<W extends PartyWorld, A, E> {
     return this.match = new Match(room, this.rules, (s, goesOn) => {
       this.current = s;
       if (goesOn) this.moved?.();
-      else this.session(s);
+      else {
+        this.app.nextGame?.started();
+        this.session(s);
+      }
     }, (again) => {
       const seat = !again && this.current?.finished ? this.winnerSeat?.() : undefined;
       const winner = seat === undefined ? undefined : room.who.findIndex((_, row) => this.match?.seatOf(row) === seat);
       this.current = this.match = undefined;
       this.stopped();
       if (!again) this.app.finish(winner !== undefined && winner >= 0 ? winner : undefined);
-    }, this.app.id, this.players);
+    }, this.app.id, this.players, () => !!this.app.nextGame?.reading());
   }
 
   private enough(room: Lobby): boolean {
@@ -97,9 +101,10 @@ export abstract class Round<W extends PartyWorld, A, E> {
   protected lobbyChoices(room: Lobby, result = false): Choice[] {
     const list: Choice[] = [];
     if (!result) list.push({ label: 'Invite · ' + room.code, press: this.app.invite });
-    if (!room.hosting) list.push({ label: 'Waiting for ' + (room.who[0]?.name ?? 'host') });
-    else if (!this.enough(room)) list.push({ label: this.players.join('–') + ' players' });
-    else list.push({ label: result ? 'Again' : 'Start', main: true, press: () => result ? this.again() : this.start(room) });
+    if (result && this.app.nextGame) list.push({ label: 'Next game', press: this.app.nextGame.open });
+    if (!room.hosting && !result) list.push({ label: 'Waiting for ' + (room.who[0]?.name ?? 'host') });
+    else if (room.hosting && !this.enough(room)) list.push({ label: this.players.join('–') + ' players' });
+    else if (room.hosting) list.push({ disabled: this.app.nextGame?.holding(), label: result ? 'Again' : 'Start', main: true, press: () => result ? this.again() : this.start(room) });
     return list;
   }
 
@@ -115,7 +120,7 @@ export abstract class Round<W extends PartyWorld, A, E> {
   }
 
   start(room: Lobby): void {
-    if (!this.match && room.hosting && this.enough(room)) this.make(room).start();
+    if (!this.app.nextGame?.holding() && !this.match && room.hosting && this.enough(room)) this.make(room).start();
   }
 
   receive(room: Lobby, peer: string, message: unknown): void {
@@ -134,7 +139,7 @@ export abstract class Round<W extends PartyWorld, A, E> {
 
   protected again(): void {
     const room = this.app.room();
-    if (!room?.hosting || !this.current?.finished || !this.enough(room)) return;
+    if (this.app.nextGame?.holding() || !room?.hosting || !this.current?.finished || !this.enough(room)) return;
     this.match?.end(true);
     this.start(room);
   }
