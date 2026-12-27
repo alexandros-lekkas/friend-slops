@@ -140,6 +140,19 @@ it('turns towards the falls, hears only the nearest door and leaves the clearing
   expect(p.music).toBe(1);
 });
 
+it('answers the treehouse creak quietly only if the listener stays nearby', () => {
+  for (const stay of [true, false]) {
+    const { me, step, heard } = park();
+    me.x = LADDER.x; me.z = LADDER.z - 2;
+    step();
+    if (!stay) me.x = 0;
+    for (let i = 0; i < 20; i++) step();
+    const wood = heard.filter((v) => v.name === 'plaza-creak');
+    expect(wood).toHaveLength(stay ? 2 : 1);
+    if (stay) expect(wood[1].opts.gain!).toBeLessThan(wood[0].opts.gain! / 2);
+  }
+});
+
 it('places birds in the trees and keeps them quieter across the clearing', () => {
   const bird = (x: number, z: number) => {
     const { step, heard } = park(undefined, [], [[x, z]]);

@@ -24,6 +24,7 @@ export class Park {
   private leaves = 0;
   private woodpecker = 0;
   private creak = 0;
+  private reply = false;
   private laugh = 0;
   private changed = -1;
   /** Make room for a band on the other side of a gate. */
@@ -40,6 +41,7 @@ export class Park {
     this.feet.clear();
     this.frame = this.next = 0;
     this.creak = this.laugh = 0;
+    this.reply = false;
     this.changed = -1;
     this.music = 1;
   }
@@ -103,7 +105,7 @@ export class Park {
       const surface = this.map.surface(w.x, w.z);
       const strength = jump ? 1.04 : (steps % 2 ? 0.63 : 0.87) * (w.speed > 5 ? 1.1 : 1);
       this.play(`plaza-step-${surface}`, {
-        gain: gain * strength * (surface === 'water' ? 0.75 : 1), pan, rate: (jump ? 0.86 : 1.04) + Math.random() * 0.12,
+        gain: gain * strength, pan, rate: (jump ? 0.86 : 1.04) + Math.random() * 0.12,
       });
     }
     for (const [id, feet] of this.feet) if (feet.seen !== this.frame) {
@@ -151,9 +153,13 @@ export class Park {
     const shelter = hear.get('treehouse')?.gain ?? 0;
     for (const sound of Object.keys(layers) as (keyof typeof layers)[]) {
       const { gain = 0, pan = 0 } = hear.get(sound) ?? {};
-      if (sound === 'treehouse' && gain > 0.5 && now >= this.creak) {
-        this.play('plaza-creak', { gain, pan, rate: 0.87 + Math.random() * 0.22 });
-        this.creak = now + 5 + Math.random() * 8;
+      if (sound === 'treehouse') {
+        if (!gain) this.reply = false;
+        if (gain > 0.5 && now >= this.creak) {
+          this.play('plaza-creak', { gain: this.reply ? 0.45 * gain : gain, pan, rate: (this.reply ? 1.06 : 0.85) + Math.random() * 0.12 });
+          this.creak = now + (this.reply ? 7 + Math.random() * 8 : 2.2 + Math.random() * 1.3);
+          this.reply = !this.reply;
+        }
       }
       if (sound === 'midnight' && gain > 0.65 && now >= this.laugh) {
         this.play('plaza-laugh', { gain, pan, rate: 0.93 + Math.random() * 0.16 });
