@@ -10,6 +10,9 @@ vi.mock('../src/render/warm', async (real) => ({
   ...(await real<object>()),
   warm: (_r: unknown, _s: unknown, _c: unknown, to: unknown, alive: () => boolean) => new Promise<void>((done) => { ready.to.push(to); ready.alive.push(alive); ready.go.push(done); }),
 }));
+const { Fit } = await import('../src/render/fit');
+const { LitScene, night } = await import('../src/render/light');
+const { Drawing } = await import('../src/render/drawing');
 const { Stage } = await import('../src/render/stage');
 const { View } = await import('../src/render/view');
 const { quality } = await import('../src/render/quality');
@@ -27,22 +30,28 @@ beforeEach(() => {
 
 it('brightness shows behind the menu as it does in a match', () => {
   let seen = 0;
-  const renderer = { toneMappingExposure: 1, info: { reset() {} }, shadowMap: {}, setRenderTarget() {}, render: () => (seen = renderer.toneMappingExposure), domElement: {} };
-  const stage = stageOf({ view: { tools: { renderer, post: { scene: {}, draw() {} } } }, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), glare: [], fog: new THREE.FogExp2('#123'), water: { root: {} }, bright: 1, exposure: 2, beat: 0 });
+  const renderer = { toneMappingExposure: 1, info: { reset() {} }, shadowMap: {}, getRenderTarget: () => null, setRenderTarget() {}, render: () => (seen = renderer.toneMappingExposure), domElement: {} };
+  const view = Object.assign(Object.create(Drawing.prototype), { renderer, post: { scene: {}, draw() {} } });
+  const stage = stageOf({ view, scene: new LitScene({ ...night, exposure: 2 }), camera: new THREE.PerspectiveCamera(), water: { root: {} }, bright: 1 });
   const draw = () => { (stage.draw as (t: number) => void)(0); return seen; };
   expect(draw()).toBeCloseTo(2);
   choose('light', 1);
   expect(draw()).toBeCloseTo(2.6);
   choose('light', -1);
   expect(draw()).toBeCloseTo(2 / 1.3);
-  expect(renderer.toneMappingExposure).toBe(2);
+  expect(renderer.toneMappingExposure).toBe(1);
 });
 
 it('a chosen quality gets its pixels and its grass at once, and only then', () => {
   let sized = 0;
   const tufts = { count: 0, userData: { all: 800 } };
-  const stage = stageOf({ view: { tools: { fit: { resize: () => sized++ } }, redress() {} }, tufts, wide: 0, chosen: quality.chosen });
-  const heed = () => (stage.heed as (dt: number) => void)(0.1);
+  const scene = new LitScene(night);
+  const fit = new Fit({ domElement: {}, setDrawingBufferSize() { sized++; } } as never);
+  fit.size = [1280, 720];
+  fit.update(scene, 0);
+  sized = 0;
+  const stage = stageOf({ view: { redress() {} }, tufts, wide: 0, chosen: quality.version });
+  const heed = () => { fit.update(scene, 0.1); (stage.heed as (dt: number) => void)(0.1); };
   heed();
   expect(sized).toBe(0);
   quality.choose('high');
@@ -55,8 +64,27 @@ it('a chosen quality gets its pixels and its grass at once, and only then', () =
   expect(tufts.count).toBeLessThan(most);
 });
 
+it('drops the previous shadow on a switch and restores the canvas even if a draw fails', () => {
+  const a = new LitScene(night), b = new LitScene({ ...night, exposure: 3, lamps: undefined });
+  const target = new THREE.WebGLRenderTarget(), dispose = vi.spyOn(target, 'dispose');
+  let bound = target;
+  const r = { info: { reset() {} }, setDrawingBufferSize() {}, domElement: {}, toneMappingExposure: 2,
+    shadowMap: { autoUpdate: false }, getRenderTarget: () => bound, setRenderTarget(to: typeof target) { bound = to; },
+    render() { throw new Error('lost'); } };
+  const fit = new Fit(r as never);
+  fit.size = [800, 600];
+  fit.update(a, 0);
+  a.moon.shadow.map = target;
+  fit.update(b, 0);
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(a.moon.shadow.map).toBeNull();
+  const drawing = Object.assign(Object.create(Drawing.prototype), { renderer: r, post: { scene: {} } });
+  expect(() => drawing.draw(b, new THREE.PerspectiveCamera(), 0)).toThrow('lost');
+  expect([bound, r.shadowMap.autoUpdate, r.toneMappingExposure]).toEqual([target, false, 2]);
+});
+
 it('the field of view shows only while the board is open', () => {
-  const stage = stageOf({ view: { redress() {}, tuning: true }, wide: 0, chosen: quality.chosen });
+  const stage = stageOf({ view: { redress() {}, tuning: true }, wide: 0, chosen: quality.version });
   const wait = () => { for (let i = 0; i < 60; i++) (stage.heed as (dt: number) => void)(0.05); };
   choose('fov', 85);
   wait();
@@ -69,7 +97,7 @@ it('the field of view shows only while the board is open', () => {
 const post = { scene: {}, compile: () => Promise.resolve(), build() {} };
 const viewOf = () => {
   const resize = vi.fn();
-  const view = Object.assign(Object.create(View.prototype) as Loose, { renderer: {}, post, passes: post, fit: { post }, effects: { dots: { warm: () => Promise.resolve(), fades() {} } }, resize });
+  const view = Object.assign(Object.create(Drawing.prototype) as Loose, { renderer: {}, post, passes: post, fit: { post }, effects: { dots: { warm: () => Promise.resolve(), fades() {} } }, resize });
   const scene = {};
   return { view, resize, picture: (ahead = false) => (view.redress as (...o: unknown[]) => void)(scene, {}, ahead) };
 };
@@ -134,7 +162,8 @@ it('in a real match nobody clears the mist by a click: it comes with the next ma
   // Drawn as in a match, up to the camera.
   const camera = { updateMatrixWorld() { throw new Error('drawn'); } };
   Object.assign(view, { camera, scene: {}, fit: { post }, hunted: true });
-  const match = () => expect(() => (view.finish as (...o: unknown[]) => void)({}, 0, 0.1, 0)).toThrow('drawn');
+  const game = Object.assign(Object.create(View.prototype) as Loose, { drawing: view, camera, scene: view.scene });
+  const match = () => expect(() => (game.finish as (...o: unknown[]) => void)({}, 0, 0.1, 0)).toThrow('drawn');
   // Made ready in the menu before, which must not help either.
   view.other = { bare: true, scene: view.scene, ready: true };
   quality.choose('low');
@@ -146,8 +175,8 @@ it('in a real match nobody clears the mist by a click: it comes with the next ma
   expect(view.post).toBe(post);
   expect(resize).not.toHaveBeenCalled();
   // The next one begins with what was chosen.
-  view.buildLand = () => Promise.resolve(false);
-  await (view.begin as (...o: unknown[]) => Promise<void>)({}, 0);
+  game.buildLand = () => Promise.resolve(false);
+  await (game.begin as (...o: unknown[]) => Promise<void>)({}, 0);
   expect(view.post).toBeUndefined();
   // How to play is a lesson, played alone: there it shows with the next picture.
   view.hunted = false;
@@ -159,5 +188,30 @@ it('in a real match nobody clears the mist by a click: it comes with the next ma
 
 it('main.ts tells a real match from How to play', async () => {
   const { default: main } = await import('../src/main.ts?raw');
-  expect(main).toContain('view.hunted = !!session && !session.world.lesson;');
+  expect(main).toContain('display.hunted = !!session && !session.world.lesson;');
+});
+
+it('keeps the live title picture behind the room until the first walking picture', () => {
+  const stage = stageOf({
+    now: 'menu', drawn: 'menu', onPlaza: true, camp: {}, pace: { step: 0 },
+    plaza: { hands: {}, title: true }, view: { share() {} },
+  });
+  const { dataset } = document.body;
+  const previous = { ...dataset };
+  try {
+    Object.assign(dataset, { stage: 'menu', plaza: 'home' });
+    (stage.show as (name: string) => void)('lobby');
+    expect(dataset.stage).toBe('menu');
+    expect(stage.covers).toBe(false);
+    Object.assign(stage, { wake() {}, plaza: {
+      title: true, enter() {}, wipe: { open() {} },
+      render() { expect(dataset.stage).toBe('menu'); },
+    } });
+    (stage.render as (dt: number, time: number) => void)(1 / 60, 1);
+    expect(dataset.stage).toBe('lobby');
+    expect(stage.covers).toBe(true);
+  } finally {
+    for (const key of Object.keys(dataset)) delete dataset[key];
+    Object.assign(dataset, previous);
+  }
 });

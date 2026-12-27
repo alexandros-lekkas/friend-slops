@@ -14,7 +14,7 @@ import { Emoting } from './emotes';
 import { Controls } from './input';
 import { Lobby, cleanCode, codeReady, fillWithBots, newCode, whyOf, type Member } from './net/lobby';
 import { GuestSession, HostSession, matchCode, type Session } from './games/match';
-import { Display } from './render/display';
+import { Drawing } from './render/drawing';
 import { GATES, padOf } from './plaza/layout';
 import { gamesAt, keepGames, keepGame } from './games/load';
 import type { Reactions } from './react';
@@ -46,7 +46,8 @@ import { MAX_PLAYERS, REVEAL_TIME, TICK, idleInput, type GameEvent, type Role } 
 import { BOAT, BRIDGES, CANNONS, DECOR, FALLS, HIDING_SPOTS, LOCKS, PIER, PLACES, ROADS, ROOFS, SPARE, SPOTS, STREAMS, dist, landHeight, prepareIsland } from './sim/island';
 import { Deck, card, inDeck, matchNight } from './deck';
 import { askedLock, begun, booming, escaping, hanging, nextIsland, nightOver, toBang, toLearn, wanted } from './nights';
-import { engine, physicsReady } from './sim/physics';
+import { surveying } from './sim/path';
+import { engine, physicsHere, physicsReady, prepareLand } from './sim/physics';
 import { startTicker } from 'three-speedrun';
 import { Pace } from './pace';
 import type { ChapterCard } from './sim/school/chapter';
@@ -101,9 +102,9 @@ if (ULTRA) await import('./render/ultra').then((m) => m.default(tools)).catch((e
 const touchStart = navigator.maxTouchPoints > 0;
 if (touchStart) await breathe();
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-let display: Display;
+let display: Drawing;
 try {
-  display = new Display($<HTMLCanvasElement>('view'));
+  display = new Drawing($<HTMLCanvasElement>('view'));
 } catch (error) {
   $('home').querySelectorAll('input, button').forEach((e) => ((e as HTMLButtonElement).disabled = true));
   $('note').textContent = 'This browser has 3D graphics (WebGL) turned off. Turn on hardware acceleration or try another browser.';
@@ -138,13 +139,12 @@ let tutorial: Tutorial;
 let bargain: Bargain;
 /** The gate, Practice and a host calling us in all use the same instance. */
 function hungry(): Promise<void> {
-  settled();
   sound.game();
   return prepared ??= Promise.all([gamesAt['hungry-totem'](), matchCode()]).then(([game]) => {
     ({ view, hud, quiet, reel, opening, aiming, interact, hunter, reactions, portrait, tutorial, bargain } = game.setUp(display, sound, voice, controls));
     keepGame('hungry-totem');
     if ($('wait').textContent === gateOffline) $('wait').textContent = '';
-    stage.view = view;
+    stage.matchView = view;
     stage.prepareCamp();
     void theShow().catch(() => undefined);
   }).catch((error) => {
@@ -177,7 +177,7 @@ const pace = new Pace();
 const voice = new Voice({
   around: () => ({ lobby, session, loading, playing: playing && !finished, calling: !!session && !document.hidden && controls.pocketed && controls.held('KeyR') && !controls.wheel?.open }),
   dip: (to) => sound.dip(to),
-  see: (x, y, z) => display.spot(x, y, z),
+  see: (x, y, z) => view.spot(x, y, z),
   talkers: display.talkers,
   levels: display.levels,
 });
@@ -313,6 +313,8 @@ async function play(next: Session): Promise<void> {
     if (room !== lobby) return;
   }
   const goesOn = playing && !loading && !!session && mended(session, next, finished);
+  // Starting before the first plaza picture must not hold back the match sounds.
+  settled();
   session = next;
   next.tape = reel.tape;
   next.frame(1);
@@ -377,8 +379,6 @@ async function play(next: Session): Promise<void> {
   if (session !== next) return;
   // The island goes to the graphics card behind the picture, not in your first step.
   waiting.step(0.96);
-  // The camp behind the menu stops for a match. Its sounds must not wait until it would have been up.
-  settled();
   await breathe();
   if (session !== next) return;
   view.render(next.world, next.me, controls, 0.016, 0);
@@ -441,6 +441,20 @@ async function raiseIsland(isle: number, size: number): Promise<void> {
     from = performance.now();
   });
 }
+/** A host needs the paths and solid ground before the first tick. Start before
+ * the much slower scenery, and finish in short turns if Start came first. */
+async function prepareHost(wanted: () => boolean): Promise<void> {
+  let from = performance.now();
+  for (const work of physicsHere() ? [surveying(), prepareLand()] : [surveying()]) {
+    for (const _ of work) {
+      if (performance.now() - from < share()) continue;
+      await rest();
+      if (!wanted()) return;
+      from = performance.now();
+    }
+  }
+}
+
 /** The same for a match somebody waits for. False when they changed their mind. The last match ends first: it needs its own island. */
 async function raiseFor(isle: number, size: number, running = true): Promise<boolean> {
   const turn = ++asked;
@@ -450,6 +464,7 @@ async function raiseFor(isle: number, size: number, running = true): Promise<boo
   // Browsers allow this only right after a click.
   void controls.lock();
   await Promise.all([hungry(), raiseIsland(isle, size), running && engine()]);
+  if (running && turn === asked && !session) await prepareHost(() => turn === asked && !session);
   if (turn === asked) raising = false;
   return turn === asked && !session;
 }
@@ -535,7 +550,7 @@ function finish(): void {
 
 let wall = Date.now();
 addEventListener('online', () => lobby?.online());
-const away = new Away((x, y, z) => display.spot(x, y, z));
+const away = new Away((x, y, z) => view.spot(x, y, z));
 /** When the last picture was drawn, on the picture's own clock. */
 let drawnAt = 0;
 ready.go = () => void controls.lock();
@@ -821,20 +836,21 @@ function signs(): void {
         if (wait.textContent === gateWait || wait.textContent === gateOffline) wait.textContent = '';
       }
     }
-    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !emotes.open && !seeking && !raising;
+    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !manual.isOpen && !whatsNew.isOpen && !emotes.open && !seeking && !raising;
     hangOnPlaza([...$('members').children] as HTMLElement[], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden) {
     if ($('wait').textContent === gateWait) $('wait').textContent = '';
     // Who has not come in from the plaza yet has no place at the fire.
     const here = stage.plaza?.inside && stage.plaza.here;
-    [...$('members').children].forEach((row, i) => {
+    const rows = [...$('members').children] as HTMLElement[];
+    hangSigns(rows.map((row, i) => {
       row.classList.toggle('off', !!here && !here[i]);
       const { wish } = lobby?.who[i] ?? {};
-      if (wish) (row as HTMLElement).dataset.wish = wish;
-      else delete (row as HTMLElement).dataset.wish;
-    });
-    hangSigns(([...$('members').children] as HTMLElement[]).map((row) => (row.classList.contains('mine') ? $('self') : row)), stage.spots());
+      if (wish) row.dataset.wish = wish;
+      else delete row.dataset.wish;
+      return row.classList.contains('mine') ? $('self') : row;
+    }), stage.spots());
     naming.seen();
   } else if (!$('home').hidden) hangSigns([$('self')], stage.spots().slice(0, 1));
 }
@@ -1068,6 +1084,10 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       $('hold2').textContent = waitFor(list);
       if (!hosting && !running && (session || !$('card').hidden)) showMenu('lobby');
     },
+    ahead(isle, size) {
+      // A room also announces its island to people still walking on the plaza.
+      if (stage.plaza?.inside && !session && !raising) void raiseIsland(isle, size);
+    },
     called: () => void hungry().catch(() => undefined),
     raise(world, me) {
       waiting.begin(world.players[me].role, world.killerLook, false, !!world.lesson, world.players.length);
@@ -1210,8 +1230,10 @@ $('host').onclick = async () => {
 };
 $('make').onclick = async () => {
   const turn = entering;
-  // Worked out in the background since the page came.
-  await codeReady;
+  // A fast click can beat the first 3D picture. Keep the start page in
+  // place until the plaza is visible, including the opening sky fading out.
+  await Promise.all([codeReady, stage.ready]);
+  await Promise.allSettled($('scene').getAnimations().map((a) => a.finished));
   // They went back, or into another room.
   if (turn !== entering || $('games').hidden) return;
   return openRoom(newCode(), true);
@@ -1324,6 +1346,8 @@ function showDuel(): void {
 function toRoom(room: Lobby): void {
   room.finish();
   showMenu('lobby');
+  // finish announced it before we let go of the previous match.
+  void raiseIsland(...room.ahead(SEATS));
 }
 async function duel(): Promise<void> {
   const room = lobby;
@@ -1391,7 +1415,11 @@ $('again').onclick = () => {
 const leavePad = () => { delete document.body.dataset.pad; };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
-controls.onMenu = (pad, now) => { if (!emotes.pad(pad)) padMenu(pad, now); };
+controls.onMenu = (pad, now, dt) => {
+  const hands = stage.plaza?.hands, wheel = emotes.pad(pad);
+  if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;
+  if (!wheel) padMenu(pad, now, hands?.on ? hands.down : undefined);
+};
 const settingsBoard = new SettingsBoard(controls.touch, whole);
 $('gear').innerHTML = icon('gear');
 $('gear').onclick = $('tune').onclick = () => settingsBoard.open();

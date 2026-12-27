@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#e8453c"/>
-  <g transform="translate(3.20 6.40) scale(0.900)" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M32.0 12.5L40.6 22.2L52.4 27.4L45.9 38.5L44.6 51.4L32.0 48.6L19.4 51.4L18.1 38.5L11.6 27.4L23.4 22.2z" fill="#fff" stroke="#fff" stroke-width="18"/>
-    <path d="M32.0 12.5L40.6 22.2L52.4 27.4L45.9 38.5L44.6 51.4L32.0 48.6L19.4 51.4L18.1 38.5L11.6 27.4L23.4 22.2z" fill="#ffc629" stroke="#ffc629" stroke-width="12"/>
-    <g transform="rotate(14 32 13)"><path d="M32 1l6.5 12.5q-6.5 2.5-13 0z" fill="#2f86d6" stroke="#fff" stroke-width="2"/><path d="M27.5 9.5q4.5 2 9 0" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="32" cy="1.5" r="2.8" fill="#fff"/></g>
-    <ellipse cx="26.5" cy="33" rx="2.8" ry="4.8" fill="#1d1412"/><ellipse cx="37.5" cy="33" rx="2.8" ry="4.8" fill="#1d1412"/>
+  <rect width="64" height="64" rx="14" fill="#a52d41"/>
+  <path fill="#ffc549" d="M32 13c6-1 8 8 12 9 8 2 15 1 16 8s-8 11-9 16c-1 4 3 12-4 14-5 2-12-4-15-4s-10 6-15 4c-7-2-3-10-4-14C12 41 3 37 4 30s8-6 16-8c4-1 6-8 12-9"/>
+  <g transform="translate(0 3) rotate(-25 25 21)">
+    <path d="M25 2 35 21Q25 23 15 21Z" fill="#f3513f"/>
+    <path d="M18.16 15 21.98 7.75h6.04l3.82 7.25Q25 16 18.16 15" fill="#fff5da"/>
+    <circle cx="25" cy="3" r="4" fill="#fff5da"/>
+  </g>
+  <g fill="#281813">
+    <ellipse cx="26" cy="38" rx="3.25" ry="5.5"/>
+    <ellipse cx="38" cy="38" rx="3.25" ry="5.5"/>
   </g>
 </svg>

@@ -11,7 +11,9 @@ import { createRequire } from 'node:module';
 import { extname, join } from 'node:path';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { headersOf } from './serve.mjs';
-import { GATES, RADIUS, along } from '../src/plaza/layout.ts';
+import { runnerImport } from 'vite';
+
+const { module: { GATES, RADIUS, along } } = await runnerImport('./src/plaza/layout.ts', { configFile: false });
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_AT ?? import.meta.url)('playwright');
 const dir = process.argv[2] ?? 'dist';

@@ -2,40 +2,35 @@ import { measureHeight } from '../glass';
 /** Puts what quality.ts decides into effect: how many pixels, how smooth, and how often the moon's shadow is drawn. */
 import * as THREE from 'three';
 import type { Post } from './post';
+import type { LitScene } from './light';
 import { PHONE, quality } from './quality';
 
 export class Fit {
   /** Set while a film is made: this many pixels, and no judging how fast the machine is. */
   size?: [number, number];
-  /** The menu's part of the pixels, on a machine that cannot keep up. */
-  share = 1;
+  private active?: LitScene;
   private done = -1;
   private frame = 0;
   private mark: WebGLSync | null = null;
   /** Pixels of the 3D picture for each of the page. */
   sharp = 1;
 
-  constructor(private renderer: THREE.WebGLRenderer, private moon: THREE.DirectionalLight, public post: Post | undefined, private canvas: HTMLCanvasElement) {}
+  constructor(private renderer: THREE.WebGLRenderer, public post?: Post) {}
 
   /** The page has a new size, or the picture gets more or fewer pixels. */
   resize(): void {
     const [w, h] = this.size ?? [innerWidth, measureHeight()];
-    const { shadow, samples } = quality.now;
+    const { samples } = quality.now;
     this.done = quality.version;
-    this.sharp = this.size ? 1 : quality.ratio(w, h) * this.share;
-    this.renderer.setPixelRatio(this.sharp);
-    this.renderer.setSize(w, h, false);
-    const { post, moon } = this;
+    this.sharp = this.size ? 1 : quality.ratio(w, h);
+    // setPixelRatio also resizes the canvas, with the old width and height.
+    this.renderer.setDrawingBufferSize(w, h, this.sharp);
+    const { post, renderer: { domElement } } = this;
     if (post && post.scene.samples !== samples) {
       post.scene.samples = samples;
       post.scene.dispose();
     }
-    post?.resize(this.canvas.width, this.canvas.height);
-    if (moon.shadow.mapSize.x === shadow) return;
-    moon.shadow.mapSize.setScalar(shadow);
-    moon.shadow.map?.dispose();
-    moon.shadow.map = null;
-    this.frame = 0;
+    post?.resize(domElement.width, domElement.height);
   }
 
   /** The card's own stopwatch. Only some browsers have it, and on phones, which draw in tiles, it says little. */
@@ -88,16 +83,26 @@ export class Fit {
     });
   }
 
-  /** Once for each frame of a match, before anything is drawn. */
-  update(dt: number, busy: number): void {
-    if (!this.size) quality.frame(dt, busy);
-    if (!this.size && this.frame % (quality.curious ? 3 : 12) === 0) this.clock((s, exact) => quality.card(s, exact));
+  /** Start a picture with the active place's shadow map at the current resolution. */
+  update(scene: LitScene, dt: number, busy = 0, menu = false): void {
+    if (scene !== this.active) {
+      this.active?.leave();
+      this.active = scene;
+      this.frame = 0;
+      quality.between();
+    }
+    const { shadow } = scene.moon;
+    const probe = menu && quality.asks && this.frame < 120;
+    if (!this.size && !probe) quality.frame(dt, busy);
+    if (!this.size && this.frame++ % (probe ? 2 : quality.curious ? 3 : 12) === 0) this.clock((s, exact) => {
+      if (scene !== this.active) return;
+      if (probe) quality.menu(exact ? s : Math.min(s, Math.max(dt, 0.004)), this.renderer.domElement.width * this.renderer.domElement.height / 1e6);
+      else quality.card(s, exact);
+    });
     if (this.done !== quality.version) this.resize();
-    // People move a few centimetres between two shadows, which nobody sees.
-    if (this.frame++ % quality.now.every === 0) return;
-    const { shadowMap } = this.renderer;
-    shadowMap.autoUpdate = false;
-    // Only for this frame of the match. The sets behind the menus use the same renderer.
-    queueMicrotask(() => (shadowMap.autoUpdate = true));
+    if (shadow.mapSize.x === quality.now.shadow) return;
+    shadow.mapSize.setScalar(quality.now.shadow);
+    shadow.map?.dispose();
+    shadow.map = null;
   }
 }

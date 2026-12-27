@@ -10,6 +10,9 @@ import { calledOff, type Player, type World } from '../sim/game';
 import { album } from '../album';
 import { PHOTO, framed, hangPhotos } from './photos';
 import { standing } from '../sheets';
+import { walker, type Walker } from '../sim/stride';
+import { nameAt, type Spot } from './onename';
+import { ease } from './follow';
 import { EMOTE_TIME, Emote } from '../sim/emotes';
 import type { Omen } from './omens';
 import { GLOW_MAP, makeSky } from './sky';
@@ -19,6 +22,7 @@ import { rand, surface } from './kit';
 import { crafted } from './crafts';
 import { shapeOf } from './land';
 import { MOON_WAY } from './mist';
+import { LitScene, NIGHT, WARM, night } from './light';
 import { SCENERY, makeBoat, makeLantern, makeTotem, thingsReady, type Totem } from './models';
 import { makePier } from './landmarks';
 import { Particles, Shape, look } from './particles';
@@ -28,17 +32,15 @@ import { garland } from '../garland';
 import { lookKey } from './bodies';
 import { Person, bodiesReady, makeBody, type Mood } from './person';
 import { isPlant, tuft } from './plants';
-import { Governor } from 'three-speedrun';
 import type { Glow } from './post';
 import { LEVEL, quality } from './quality';
 import { settings } from '../settings';
-import { onScreen } from './smooth';
 import { Sea, paintFoam } from './sea';
-import { FOLK, folk } from './shade';
+import { shadeUnder } from './shade';
 import { PLAIN, PRONE, WIND, rimmed } from './surface';
 import { draws, shades, slim, whole } from './thrift';
 import { breathe, warm } from './warm';
-import type { Display } from './display';
+import type { Drawing } from './drawing';
 import type { View } from './view';
 import type { DecorKind } from '../sim/island';
 import type { Friend, Plaza } from '../plaza/plaza';
@@ -54,7 +56,6 @@ interface Shot {
 }
 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const WARM = new THREE.Color('#ffb670');
 const COLD = new THREE.Color('#9fbcff');
 const DEEP = new THREE.Color('#ff7a2c');
 const glow = (color: string) => new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_MAP, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
@@ -86,7 +87,6 @@ const FAR = 3000;
 /** Which way the water lies. The camp has its own in home.ts. */
 const SHORE = 0.36;
 const { min, max, sin, cos, exp, hypot, atan2 } = Math;
-const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
 
 const EMBER = look(Shape.glow, '#ff7a24', { bright: 2.2, life: [1.4, 3.2], size: [0.014, 0.032], grow: 0.3, lit: 0, glow: 1, drag: 0.6, gravity: -0.35 });
 const SMOKE = look(Shape.puff, '#5b5a63', { alpha: 0.16, life: [2.6, 4], size: [0.16, 0.26], grow: 4.6, drag: 0.3, gravity: -0.1, glow: 0.12 });
@@ -117,8 +117,6 @@ export class Actor {
   readonly person: Person;
   readonly lamp?: THREE.Object3D;
   mood: Mood = { scared: 0 };
-  goal: At;
-  face = 0;
   speed = 1.9;
   shown = true;
   /** Still on the plaza, and not at the fire. */
@@ -129,22 +127,43 @@ export class Actor {
   private x: number;
   private z: number;
 
-  constructor(private place: Place, readonly key: string, at: At, face: number, lantern = false, private seed = Math.random() * 99) {
-    const killer = key in KILLERS;
+  constructor(private place: Place, readonly key: string, public goal: At, public face: number, lantern = false, private seed = Math.random() * 99) {
+    [this.x, this.z] = goal;
+    const killer = key in KILLERS, yaw = face + place.turn;
+    place.out(this.x, 0, this.z, this.spot);
     this.p = {
-      id: Math.floor(seed * 7), role: killer ? 'killer' : 'survivor', look: numberOf(key), status: 'up', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, grounded: true, pose: 0, poseTime: 0, limp: 0,
+      id: Math.floor(seed * 7), role: killer ? 'killer' : 'survivor', look: numberOf(key), status: 'up', ...walker(this.spot.x, this.spot.z, yaw), aim: yaw, pose: 0, poseTime: 0, limp: 0,
       q: [0, 0, 0, 1], heldBy: -1, hiding: -1, carry: -1, grip: -1, stun: 0, windup: 0, swings: 0, stamina: 100, hold: 0, ledge: 0, food: 0, lantern, snared: 0, hp: 3, emote: 0, tilt: 0,
     } as unknown as Player;
     this.person = new Person(makeBody(key), killer);
     if (lantern && !killer) this.lamp = makeLantern();
-    [this.x, this.z] = at;
-    this.goal = at;
-    this.face = face;
-    this.p.yaw = this.p.aim = face + place.turn;
-    place.out(this.x, 0, this.z, this.spot);
-    Object.assign(this.p, { x: this.spot.x, z: this.spot.z });
   }
   readonly spot = new THREE.Vector3();
+  enter(scene: THREE.Object3D): this {
+    scene.add(this.person.root);
+    if (this.lamp) scene.add(this.lamp);
+    return this;
+  }
+  /** Changing twice while loading keeps the last complete outfit on screen. */
+  replace(old?: Actor): void {
+    this.shown = this.person.root.visible = false;
+    this.before = old?.shown ? old : old?.before;
+    if (old && !old.shown) {
+      old.before = undefined;
+      old.dispose();
+    }
+  }
+  reveal(shown = true): void {
+    this.before?.dispose();
+    this.before = undefined;
+    this.shown = shown;
+  }
+  dispose(): void {
+    this.reveal(false);
+    this.person.root.removeFromParent();
+    this.lamp?.removeFromParent();
+    this.person.dispose();
+  }
   get ready(): boolean { return this.person.ready; }
   get there(): boolean { return hypot(this.goal[0] - this.x, this.goal[1] - this.z) < 0.06; }
   /** Where it stands on the set. */
@@ -193,8 +212,22 @@ export class Actor {
     if (habit === 'afraid') this.mood.scared = 0.35 + 0.3 * max(0, turn);
     const { alarm } = this;
     const mood: Mood = alarm ? { ...this.mood, look: alarm, act: undefined, scared: max(this.mood.scared, 0.3) } : this.mood;
+    this.animate(dt, time, mood);
+  }
+  /** A player moves themselves. Keep walking in the old outfit until the new one is ready. */
+  walk(w: Walker, dt: number, time: number, away = false): void {
+    const { p, spot } = this;
+    this.place.out(w.x, w.y, w.z, spot);
+    Object.assign(p, { x: spot.x, y: spot.y, z: spot.z, vx: w.vx, vy: w.vy, vz: w.vz, yaw: w.yaw, aim: w.yaw, speed: w.speed, grounded: w.grounded });
+    if (!this.shown && this.ready) this.reveal();
+    if (away) { (this.before ?? this).person.root.visible = false; return; }
+    this.animate(dt, time, this.mood, this.before);
+  }
+  private animate(dt: number, time: number, mood: Mood, before?: Actor): void {
+    const { p } = this;
     if (p.emote && (p.speed > 0.6 || time > this.enough)) p.emote = 0;
     if (mood.act === 'win' || p.emote) p.hold = 0;
+    if (before) return before.person.update(p, dt, time, mood);
     this.person.update(p, dt, time, mood);
     this.person.root.visible &&= this.shown && !this.away;
     if (!this.lamp) return;
@@ -298,15 +331,13 @@ const TREES: [DecorKind, number, number, number, number][] = [
   ['fern', -4.3, 5.6, 1.5, 0.5], ['bush', -5.2, 5.0, 1.2, 2], ['fern', 4.4, 5.8, 1.35, 1.5], ['bush', 5.3, 4.9, 1.1, 3],
 ];
 
-const PACE = [1, 0.85, 0.72, 0.6, 0.5].map((size) => ({ size }));
-
 export class Stage {
-  private scene = new THREE.Scene();
+  private scene = new LitScene({ ...night, fog: [NIGHT.clone().multiplyScalar(0.7), 0.015], lamps: [15, 1.7] });
   private camera = new THREE.PerspectiveCamera(42, 1, 0.1, 150);
-  private moon: THREE.DirectionalLight;
-  private fog: THREE.FogExp2;
+  private moon = this.scene.moon;
+  private fog = this.scene.fog;
   private sky = makeSky();
-  private lights: THREE.PointLight[] = [];
+  private lights = this.scene.lights;
   private bits = new Particles();
   private camp = new Place(FAR, 0, TURN);
   private tufts = grass();
@@ -326,7 +357,7 @@ export class Stage {
   private embers = [0, 1].map(() => glow('#ff7a1c'));
   private maw = glow('#ff5a1c');
   private halo = glow('#7f9fd8');
-  private fill: THREE.HemisphereLight;
+  private fill = this.scene.ambient;
   private air: { fill: number; moon: number; mist: THREE.Color };
   private now?: Show;
   private drawn?: Show;
@@ -356,39 +387,21 @@ export class Stage {
   private shot: Shot = { from: new THREE.Vector3(), to: new THREE.Vector3(), fov: 42, aside: 0, up: 0 };
   private cut = true;
   private glare: Glow[] = [];
-  private exposure: number;
   /** Settles when the first set has been drawn, or could not be. */
   readonly ready: Promise<void>;
   private wake!: () => void;
 
-  view!: View;
-  constructor(private display: Display) {
-    const { renderer, moon, ambient, fog } = display.tools;
-    this.exposure = renderer.toneMappingExposure;
+  matchView!: View;
+  constructor(private view: Drawing) {
     this.ready = new Promise((done) => (this.wake = done));
-    this.moon = moon.clone();
-    this.moon.shadow = moon.shadow.clone();
-    this.fog = fog.clone() as THREE.FogExp2;
-    // Clear and dark close by. The mist belongs further back.
-    this.fog.density = 0.015;
-    this.fog.color.multiplyScalar(0.7);
-    this.scene.fog = this.fog;
     this.stare.renderOrder = 4;
     this.sky.material.uniforms.moon.value = this.high;
-    this.fill = ambient.clone();
     this.air = { fill: this.fill.intensity, moon: this.moon.intensity, mist: this.fog.color.clone() };
-    this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.camp.root, this.water.root, this.bits.mesh, this.stare);
-    // As many as in a match, so both use the same shaders.
-    for (let i = 0; i < (PLAIN ? 3 : 6); i++) {
-      const light = new THREE.PointLight(WARM, 0, 15, 1.7);
-      this.lights.push(light);
-      this.scene.add(light);
-    }
+    this.scene.add(this.sky, this.camp.root, this.water.root, this.bits.mesh, this.stare);
     this.bits.lamps = this.lights;
     addEventListener('pointermove', (e) => {
       this.mouse = { x: e.clientX / innerWidth, y: e.clientY / pictureHeight(), seen: this.clock };
     }, { passive: true });
-
   }
 
   // --- Sets ------------------------------------------------------------------------------------------
@@ -445,7 +458,7 @@ export class Stage {
     this.scene.add(this.fires.mesh);
     for (const [i, key] of CAST.entries()) {
       await breathe();
-      this.cast.push(this.enter(settled(numberOf(key) * 40, () => new Actor(camp, key, [i, -1], 0, i === 1, numberOf(key) + 0.3))));
+      this.cast.push(settled(numberOf(key) * 40, () => new Actor(camp, key, [i, -1], 0, i === 1, numberOf(key) + 0.3)).enter(this.scene));
     }
     await breathe();
     // What nobody will come back for.
@@ -464,21 +477,10 @@ export class Stage {
   private haunted(): void {
     const kinds = Object.keys(KILLERS), kind = (this.now === 'lobby' && this.rules.killer) || kinds[numberOf(this.friends[0]?.key) % kinds.length];
     if (this.hunter?.key === kind) return;
-    if (this.hunter) this.leave(this.hunter);
-    this.hunter = this.enter(settled(7, () => new Actor(this.camp, kind, LAIRS[0], 0.3, false, 0.7)));
+    this.hunter?.dispose();
+    this.hunter = settled(7, () => new Actor(this.camp, kind, LAIRS[0], 0.3, false, 0.7)).enter(this.scene);
     this.hunter.shown = false;
   }
-  private enter(a: Actor): Actor {
-    this.scene.add(a.person.root);
-    if (a.lamp) this.scene.add(a.lamp);
-    return a;
-  }
-  private leave(a: Actor): void {
-    this.scene.remove(a.person.root);
-    a.person.dispose();
-    if (a.lamp) this.scene.remove(a.lamp);
-  }
-
   // --- What the page asks for --------------------------------------------------------------------------
 
   show(what?: Show): void {
@@ -490,6 +492,9 @@ export class Stage {
       this.bright = what === 'menu' ? 1 : 0;
       if (what === 'menu') this.opened = false;
     }
+    // The title and the walk use the same live scene. Clearing data-stage
+    // even for one frame puts the blue loading layer back over it.
+    const walkingIn = this.onPlaza && this.drawn === 'menu' && what === 'lobby';
     this.setting = undefined;
     this.now = what;
     this.onPlaza = false;
@@ -499,11 +504,7 @@ export class Stage {
     else delete document.body.dataset.plaza;
     delete document.body.dataset.inside;
     if (this.plaza) this.plaza.hands.on = false;
-    if (!what) {
-      this.below = undefined;
-      this.display.share(1);
-      this.pace = new Governor(this.pace.step, PACE, 1 / 50);
-    } else this.display.share(PACE[this.pace.step].size);
+    if (!what) this.below = undefined;
     this.late = 0;
     delete document.body.dataset.finale;
     if (what !== 'end') this.here = undefined;
@@ -515,7 +516,7 @@ export class Stage {
       document.body.dataset.finale = 'leap';
       return;
     }
-    if (what !== this.drawn) this.flag();
+    if (!walkingIn && what !== this.drawn) this.flag();
   }
 
   /** The look one sees at a place round the fire: whoever was there before, until the new one is ready. */
@@ -535,7 +536,7 @@ export class Stage {
   found(): Promise<void> {
     return (this.founding ??= (async () => {
       const [{ Plaza }] = await Promise.all([import('../plaza/plaza'), thingsReady('totem')]);
-      const plaza = new Plaza(this.display);
+      const plaza = new Plaza(this.view);
       plaza.ready = (gate) => {
         if (gate.game !== 'hungry-totem') return false;
         if (!this.loaded) this.onGate?.();
@@ -573,14 +574,11 @@ export class Stage {
       plaza.enter(title, document.body.dataset.inside !== undefined);
       delete document.body.dataset.inside;
     }
-    if ((!this.preparing || this.loaded) && this.pace.frame(dt, this.busy)) this.display.share(PACE[this.pace.step].size);
     this.below?.();
     this.below = undefined;
-    const began = performance.now();
     this.clock = page;
     plaza.render(dt, page);
     plaza.wipe.open();
-    this.busy = (performance.now() - began) / 1000;
     if (this.drawn !== this.now) {
       this.drawn = this.now;
       this.opened = true;
@@ -601,10 +599,7 @@ export class Stage {
     }
     this.seating = undefined;
     const keys = list.slice(0, SEATS.length).map((m) => keyOf(m.look));
-    this.friends.slice(keys.length).forEach((a) => {
-      if (a.before) this.leave(a.before);
-      this.leave(a);
-    });
+    this.friends.slice(keys.length).forEach((a) => a.dispose());
     this.friends = keys.map((key, i) => {
       const old = this.friends[i];
       if (old?.key === key) return old;
@@ -617,23 +612,14 @@ export class Stage {
         this.hang(old);
         return known;
       }
-      if (old && !live) this.leave(old);
+      if (old && !live) old.dispose();
       const side = SEATS[i][0] < 0 ? -1 : 1;
       const from: At = old ? old.at : i ? seatOf([side * ENTRY[0], ENTRY[1] - rand(i) * 0.5]) : seatOf(SEATS[i]);
-      const a = this.enter(settled(numberOf(key) * 40 + i, () => new Actor(this.camp, key, from, atan2(-SEATS[i][0], 1.7 - SEATS[i][1]), i % 2 === 0, numberOf(key) + 0.3)));
+      const a = settled(numberOf(key) * 40 + i, () => new Actor(this.camp, key, from, atan2(-SEATS[i][0], 1.7 - SEATS[i][1]), i % 2 === 0, numberOf(key) + 0.3)).enter(this.scene);
       // Nobody is shown half ready, and nothing waits for them.
       if (live) {
-        a.shown = false;
-        a.before = old?.shown ? old : old?.before;
-        if (old && !old.shown) {
-          old.before = undefined;
-          this.leave(old);
-        }
-        void this.dress(a).then((done) => {
-          if (a.before) this.leave(a.before);
-          a.before = undefined;
-          a.shown = done;
-        });
+        a.replace(old);
+        void this.dress(a).then((done) => a.reveal(done));
       }
       if (!i && this.now === 'menu') {
         this.seat(a, 0);
@@ -658,13 +644,12 @@ export class Stage {
   private wore?: string;
   private hang(a?: Actor): void {
     if (!a) return;
-    if (a.before) this.leave(a.before);
-    a.before = undefined;
+    a.reveal(a.shown);
     const twin = this.rack.get(a.key);
-    if (twin && twin !== a) this.leave(twin);
+    if (twin && twin !== a) twin.dispose();
     if (!a.shown) {
       this.rack.delete(a.key);
-      return this.leave(a);
+      return a.dispose();
     }
     a.shown = a.person.root.visible = false;
     if (a.lamp) a.lamp.visible = false;
@@ -672,7 +657,7 @@ export class Stage {
     for (const [key, one] of this.rack) {
       if (this.rack.size <= 4) break;
       this.rack.delete(key);
-      this.leave(one);
+      one.dispose();
     }
   }
   /** Gets somebody onto the graphics card, a little at a time. */
@@ -686,7 +671,7 @@ export class Stage {
     }
     a.update(0.016, this.clock, []);
     await breathe();
-    const { renderer, post } = this.display.tools;
+    const { renderer, post } = this.view;
     await warm(renderer, this.scene, this.camera, post?.scene, here);
     return here();
   }
@@ -697,10 +682,10 @@ export class Stage {
       for (const step of [1, LOOKS - 1]) {
         const key = keyOf((numberOf(this.friends[0]?.key) + step) % LOOKS);
         if (this.now !== 'menu' || !this.friends[0] || this.rack.has(key) || this.friends[0].key === key) continue;
-        const a = this.enter(settled(numberOf(key) * 40, () => new Actor(this.camp, key, SEATS[0], 0, true, numberOf(key) + 0.3)));
+        const a = settled(numberOf(key) * 40, () => new Actor(this.camp, key, SEATS[0], 0, true, numberOf(key) + 0.3)).enter(this.scene);
         a.shown = false;
         if (!(await this.dress(a))) continue;
-        if (this.rack.has(key) || this.friends[0]?.key === key) this.leave(a);
+        if (this.rack.has(key) || this.friends[0]?.key === key) a.dispose();
         else this.rack.set(key, a);
       }
     })().finally(() => (this.racking = undefined)));
@@ -788,23 +773,23 @@ export class Stage {
 
   /** The loading card: you, close by. Only ever your own body, which you are about to see anyway. */
   hero(key: string): void {
-    if (this.self) this.leave(this.self);
-    this.self = this.enter(new Actor(this.camp, key, [0, key in KILLERS ? 2.4 : 3.1], key in KILLERS ? 0.05 : 0.2, true));
+    this.self?.dispose();
+    this.self = new Actor(this.camp, key, [0, key in KILLERS ? 2.4 : 3.1], key in KILLERS ? 0.05 : 0.2, true).enter(this.scene);
   }
 
   /** Who got away, and who did not. */
   results(world: World, me: number): void {
-    this.crew.forEach((a) => this.leave(a));
+    this.crew.forEach((a) => a.dispose());
     this.crew = [];
     // On the island itself, with the same people. The sets below are for pictures without a match.
-    this.here = this.view.ending(world, me) ? { world, me } : undefined;
+    this.here = this.matchView.ending(world, me) ? { world, me } : undefined;
     [this.taken, this.shotAt] = [false, 0];
     if (this.here) return;
     const away = world.players.filter((p) => p.status === 'escaped').sort((a, b) => +(b.id === me) - +(a.id === me));
     const key = (p: Player) => lookKey(p, world.killerLook);
     const rest = world.players.filter((p) => p.status !== 'escaped');
     const add = (place: Place, p: Player, at: At, face: number, y = 0, lantern = false) => {
-      const a = this.enter(new Actor(place, key(p), at, face, lantern));
+      const a = new Actor(place, key(p), at, face, lantern).enter(this.scene);
       a.lift = y;
       if (p.status === 'ghost') a.p.status = 'ghost';
       a.p.id = p.id;
@@ -856,7 +841,7 @@ export class Stage {
     this.taken = true;
     const friends = world.players.filter((p, i) => i !== me && !p.bot).map((p) => p.name);
     if (!friends.length) return;
-    const { view } = this;
+    const { matchView: view } = this;
     const at = new THREE.Vector3();
     const people = view.touchables.people.flatMap((p, i) => {
       if (view.finale.boats && !view.finale.spot(i)) return [];
@@ -874,13 +859,13 @@ export class Stage {
   }
   /** The end of a match goes on where it was. finale.ts moves people and camera, the boards come when the picture stands. */
   private goOn(dt: number, time: number): boolean {
-    const { finale } = this.view;
+    const { finale } = this.matchView;
     const { world, me } = this.here!;
     this.slow += ((dt > 1 / 40 ? 1 : 0) - this.slow) * min(1, dt);
     this.skip = !this.skip && finale.beat === 'quiet' && (PLAIN || this.slow > 0.6);
     this.owed += dt;
     if (this.skip) return true;
-    this.view.render(world, me, { yaw: 0, pitch: 0, first: false }, min(0.1, this.owed), time);
+    this.matchView.render(world, me, { yaw: 0, pitch: 0, first: false }, min(0.1, this.owed), time);
     this.owed = 0;
     if (document.body.dataset.finale !== finale.beat) document.body.dataset.finale = finale.beat;
     // Whoever skipped everything is still on the way to the last picture.
@@ -894,7 +879,7 @@ export class Stage {
   get showing(): Show | undefined { return this.now; }
   /** Somebody waves, or sits down: by place in the room, on the results by number. */
   emote(who: number, emote: number): string | undefined {
-    if (this.now === 'end' && this.here) return void this.view.finale.emote(who, emote);
+    if (this.now === 'end' && this.here) return void this.matchView.finale.emote(who, emote);
     if (this.onPlaza) return this.plaza!.emote(who, emote, this.clock);
     const a = this.now === 'end' ? this.crew.find((b) => b.p.id === who) : this.friends[who];
     a?.act(emote, this.clock);
@@ -948,7 +933,6 @@ export class Stage {
 
   /** Draws, and says whether it did. If not, the canvas belongs to the match. */
   render(dt: number, page: number): boolean {
-    this.gap = dt;
     dt = max(dt, 0.0005);
     const { now } = this;
     if (now === 'end' && this.here) return this.goOn(dt, page);
@@ -972,12 +956,12 @@ export class Stage {
         plaza.idle();
         // The first pictures of it still come out half made.
         if (this.drawn === now && ++this.settled > 4) plaza.wipe.open();
-        this.friends.forEach((a, i) => (a.away = !plaza.here[i]));
+        const here = plaza.here;
+        this.friends.forEach((a, i) => (a.away = !here[i]));
       }
       // The camp only when there is no plaza to be had.
       else if (!this.campOnly) return false;
     }
-    if (!now) this.rest(dt);
     if (!now || !this.loaded) return false;
     // Whoever left while lying on the ground: these plants stand again.
     PRONE.value = 0;
@@ -1005,19 +989,12 @@ export class Stage {
       }
       if (opening && !this.open(people)) return false;
     }
-    // Too many pixels for this machine: fewer. A hopeless one draws every other frame, so that the buttons still answer.
-    if (!opening && this.pace.frame(dt, this.busy)) this.display.share(PACE[this.pace.step].size);
-    this.slow += ((dt > 1 / 22 ? 1 : 0) - this.slow) * min(1, dt);
-    this.skip = !this.skip && this.slow > 0.6;
-    this.owed += dt;
-    if (this.skip && !opening) return true;
     this.below?.();
     this.below = undefined;
     const began = performance.now();
+    this.view.fit.update(this.scene, dt, this.busy, now === 'menu');
     this.heed(dt);
-    // On a slow computer they walk as fast as anywhere else.
-    this.step(now, people, opening ? 0.016 : min(0.15, this.owed), time);
-    this.owed = 0;
+    this.step(now, people, opening ? 0.016 : min(0.15, dt), time);
     this.draw(time);
     this.busy = (performance.now() - began) / 1000;
     if (this.drawn !== now) {
@@ -1070,11 +1047,7 @@ export class Stage {
   private racked = false;
   private dressing = false;
   private rackAt = 0;
-  /** The menu looks after its own speed: what holds here says nothing about a match. */
-  private pace = new Governor(0, PACE, 1 / 50);
   private busy = 0;
-  /** Seconds since the last picture. */
-  private gap = 0;
   /** Draws something else first, once, where nobody sees it: the graphics card then has it when it is needed. */
   under(draw: () => void): void {
     this.below = draw;
@@ -1086,8 +1059,8 @@ export class Stage {
   private compiled?: boolean;
 
   private async compile(): Promise<void> {
-    const { renderer, post } = this.display.tools;
-    const all = Promise.all([warm(renderer, this.scene, this.camera, post?.scene), post?.compile()]).then(() => (this.now === 'menu' ? this.view?.early() : undefined));
+    const { renderer, post } = this.view;
+    const all = Promise.all([warm(renderer, this.scene, this.camera, post?.scene), post?.compile()]).then(() => (this.now === 'menu' ? this.matchView?.early() : undefined));
     await Promise.race([all, new Promise((done) => setTimeout(done, 15000))]);
   }
 
@@ -1096,7 +1069,7 @@ export class Stage {
   private size = 0;
   private probe = new THREE.PerspectiveCamera();
   /** Where the page hangs name signs, in CSS pixels: over heads (`y`), at the `feet`. In the room, empty places up to `seats` follow. */
-  spots(seats = 0): { x: number; y: number; feet: number; id: number }[] {
+  spots(seats = 0): Spot[] {
     if (!this.now) return [];
     if (this.onPlaza) return this.plaza!.spots();
     if (this.now === 'menu' || (this.now === 'lobby' && !this.covers)) {
@@ -1109,18 +1082,14 @@ export class Stage {
         this.frame('menu', false, low, [], 0, 0);
         this.cut = this.now === 'lobby' && cut;
       }
-      const on = (y: number) => (you ? new THREE.Vector3(you.x, you.y + y, you.z) : this.camp.out(x, y, z)).project(this.camera);
-      const [head, feet] = [on(1.76), on(0)].map((v) => ({ x: (v.x / 2 + 0.5) * innerWidth, y: (0.5 - v.y / 2) * pictureHeight() }));
-      return [low ? { x: feet.x, y: feet.y + 68, feet: feet.y + 68, id: 0 } : { ...head, feet: feet.y, id: 0 }];
+      const spot = nameAt(this.camera, you ?? this.camp.out(x, 0, z), 0, low ? 0 : 1.76);
+      if (low) spot.y = spot.feet += 68;
+      return [spot];
     }
-    if (this.now === 'end' && this.here) return this.view.finale.people.map((p) => {
-      const [head, foot] = [p.y + this.view.finale.tall(p), p.y].map((y) => this.display.spot(p.x, y, p.z));
-      return { x: head.x, y: head.y, feet: foot.y, id: p.id };
-    });
-    const at = (x: number, y: number, z: number) => { const v = new THREE.Vector3(x, y, z).project(this.camera); return [(v.x / 2 + 0.5) * innerWidth, (0.5 - v.y / 2) * pictureHeight()]; };
-    const spot = ([x, y, z]: number[], tall: number, id: number) => { const [[sx, sy], [, feet]] = [at(x, y + tall, z), at(x, y, z)]; return { x: sx, y: sy, feet, id }; };
-    const taken = (this.now === 'lobby' ? this.friends : this.who(this.now)).map((a) => spot([a.p.x, a.p.y, a.p.z], a.key in KILLERS ? 2.65 : 1.76, a.p.id));
-    return this.now !== 'lobby' ? taken : [...taken, ...SEATS.slice(taken.length, seats).map(seatOf).map(([x, z]) => spot(this.camp.out(x, 0, z).toArray(), 1, -1))];
+    const { matchView: view, camera, now } = this;
+    if (now === 'end' && this.here) return view.finale.people.map((p) => nameAt(view.camera, p, p.id, view.finale.tall(p)));
+    const taken = (now === 'lobby' ? this.friends : this.who(now)).map(({ p, key }) => nameAt(camera, p, p.id, key in KILLERS ? 2.65 : 1.76));
+    return now !== 'lobby' ? taken : [...taken, ...SEATS.slice(taken.length, seats).map(seatOf).map(([x, z]) => nameAt(camera, this.camp.out(x, 0, z), -1, 1))];
   }
 
   /** Side by side they would be too small for this window. */
@@ -1175,13 +1144,13 @@ export class Stage {
     const key = LOOK_IDS.map(keyOf).find((k) => free(k) && !cast.some((a) => a.key === k));
     if (!key) return;
     this.hiring = true;
-    const a = this.enter(new Actor(this.camp, key, ENTRY, 0, false, numberOf(key) + 0.3));
+    const a = new Actor(this.camp, key, ENTRY, 0, false, numberOf(key) + 0.3).enter(this.scene);
     a.shown = false;
     void this.dress(a).then((done) => {
       this.hiring = false;
       a.shown = true;
       if (done && this.now === 'lobby' && free(key) && aides.length < this.bots) this.join(a);
-      else this.leave(a);
+      else a.dispose();
     });
   }
   private hiring = false;
@@ -1199,7 +1168,7 @@ export class Stage {
     this.aides.splice(this.aides.indexOf(a), 1);
     a.p.emote = 0;
     if (PLAIN) a.person.root.traverse((o) => (o.castShadow = true));
-    if (!this.cast.includes(a)) this.leave(a);
+    if (!this.cast.includes(a)) a.dispose();
   }
   private get party(): number { return this.friends.length + this.aides.length; }
 
@@ -1630,20 +1599,13 @@ export class Stage {
   /** The nearest people shade the ground. */
   private shadeUnder(people: Actor[]): void {
     const { camera } = this;
-    const at = new THREE.Vector3();
     const list = [...people, ...(this.hunter ? [this.hunter] : [])].filter((a) => a.person.root.visible && a.p.status !== 'ghost').sort((a, b) => a.spot.distanceTo(camera.position) - b.spot.distanceTo(camera.position));
-    for (let i = 0; i < FOLK; i++) {
-      const a = list[i];
-      if (a) at.set(a.p.x, a.p.y, a.p.z).applyMatrix4(camera.matrixWorldInverse).toArray(folk, i * 4);
-      folk[i * 4 + 3] = a ? (a.key in KILLERS ? 2.5 : 1.65) : 0;
-    }
+    shadeUnder(camera, list, (a) => a.key in KILLERS);
   }
 
   private light(now: Show, sea: boolean, place: Place, people: Actor[], time: number): void {
     const centre = sea ? place.out(this.ship.x, 0, this.ship.y - 3) : place.out(0, 0, -2);
-    this.moon.position.copy(centre).addScaledVector(MOON_WAY, 60);
-    this.moon.target.position.copy(centre);
-    this.moon.target.updateMatrixWorld();
+    this.scene.aim(centre.x, centre.y, centre.z);
     const list: { at: THREE.Vector3; power: number; cold?: boolean; deep?: boolean }[] = [];
     const night = now === 'menu' || now === 'lobby';
     if (sea) {
@@ -1739,57 +1701,27 @@ export class Stage {
     bits.end();
   }
 
-  /** A match has a moon of its own, so this one's shadow goes after a while. The next picture here makes it anew. Not at once: what the menu began to prepare may still need it. */
-  private rest(dt: number): void {
-    const { shadow } = this.moon;
-    this.gone = shadow.map ? this.gone + dt : 0;
-    if (!shadow.map || this.gone < 10) return;
-    shadow.map.dispose();
-    shadow.map = null;
-    this.gone = this.beat = 0;
-  }
-  private gone = 0;
-
   /** What somebody chose on the settings board shows here at once. */
   private heed(dt: number): void {
-    if (this.chosen !== quality.chosen) {
-      this.chosen = quality.chosen;
-      this.display.tools.fit.resize();
+    if (this.chosen !== quality.version) {
+      this.chosen = quality.version;
       this.tufts.count = tuftsNow(this.tufts);
     }
-    this.display.redress(this.scene, this.camera, this.display.tuning);
-    this.wide += ((this.display.tuning ? settings.fov - 72 : 0) - this.wide) * ease(9, dt);
+    this.view.redress(this.scene, this.camera, this.view.tuning);
+    this.wide += ((this.view.tuning ? settings.fov - 72 : 0) - this.wide) * ease(9, dt);
   }
   private chosen = 0;
   /** The field of view shows here only while the settings board is open: this picture is composed for its own. */
   private wide = 0;
 
   private draw(time: number): void {
-    const { renderer, post, fit } = this.display.tools;
-    const { scene, camera } = this;
-    // What this picture takes tells how a match will run, before there is one.
-    if (this.now === 'menu' && this.beat % (quality.asks ? 2 : 8) === 0) fit.clock((measured, exact) => {
-      const s = exact ? measured : min(measured, max(this.gap, 0.004));
-      this.pace.card(s);
-      quality.menu(s, (innerWidth * pictureHeight() * fit.sharp ** 2) / 1e6);
+    const { hunter: h, scene, camera } = this;
+    this.view.draw(scene, camera, time, {
+      bright: smooth(0, 1, this.bright), fresh: this.drawn !== this.now, every: 3, glows: this.glare,
+      hunter: new THREE.Vector4(h?.p.x ?? 0, 0.2, h?.p.z ?? 0, h?.person.root.visible ? 1 : 0),
+      camp: !this.water.root.visible, part: this.part,
     });
-    renderer.toneMappingExposure = this.exposure * smooth(0, 1, this.bright) * 1.3 ** settings.light;
-    renderer.info.reset();
-    // People here move little, so their shadows may be a frame or two old. A new picture gets new ones.
-    renderer.shadowMap.autoUpdate = this.drawn !== this.now || this.beat++ % max(3, quality.now.every) === 0;
-    if (!post) onScreen(renderer, () => renderer.render(scene, camera));
-    else {
-      const h = this.hunter;
-      const mist = new THREE.Vector4(h?.p.x ?? 0, 0.2, h?.p.z ?? 0, h?.person.root.visible ? 1 : 0);
-      renderer.setRenderTarget(post.scene);
-      renderer.render(scene, camera);
-      // The camp is no part of the island, whose map would call it sea and leave out the soft shade.
-      post.draw(camera, this.moon, this.glare, { mist: this.fog.color, time, red: 0, dread: 0, hunter: mist, fine: quality.now.fine, camp: !this.water.root.visible, part: this.part });
-    }
-    renderer.shadowMap.autoUpdate = true;
-    renderer.toneMappingExposure = this.exposure;
   }
-  private beat = 0;
 }
 
 // --- Parts of the sets ----------------------------------------------------------------------------------------

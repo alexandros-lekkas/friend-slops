@@ -46,8 +46,39 @@ const HELD_PROP = groups(PROP, STATIC | PROP);
 
 const ON_ITS_SIDE = { x: 0, y: 0, z: Math.sin(-0.65), w: Math.cos(-0.65) };
 
+function* addLand(world: Rapier.World): Generator<void> {
+  // The engine wants columns first.
+  const turned = new Float32Array(HEIGHTS.length);
+  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) turned[i * GRID + j] = HEIGHTS[j * GRID + i];
+  world.createCollider(RAPIER.ColliderDesc.heightfield(GRID - 1, GRID - 1, turned, { x: EDGE * 2, y: 1, z: EDGE * 2 })
+    .setFriction(0.9).setCollisionGroups(groups(STATIC, 0xffff)));
+  yield;
+  for (let i = 0; i < SOLIDS.length; i++) {
+    if (i && i % 160 === 0) yield;
+    const o = SOLIDS[i];
+    const h = (o.y1 - o.y0) / 2;
+    const desc = o.r ? RAPIER.ColliderDesc.cylinder(h, o.r) : RAPIER.ColliderDesc.cuboid(o.hx, h, o.hz);
+    const turn = Math.atan2(o.sin, o.cos) / 2;
+    world.createCollider(desc.setTranslation(o.x, (o.y0 + o.y1) / 2, o.z).setRotation({ x: 0, y: Math.sin(turn), z: 0, w: Math.cos(turn) })
+      .setRestitution(o.bounce ? 1.3 : 0).setCollisionGroups(groups(STATIC, 0xffff)));
+  }
+}
+
+/** The next match can take over a half-built world. Never share a live world
+ * or carry the colliders of one island over to another. */
+let spare: { solids: Solid[]; world: Rapier.World; steps: Generator<void> } | undefined;
+export function* prepareLand(): Generator<void> {
+  if (spare?.solids !== SOLIDS) {
+    spare?.world.free();
+    const world = new RAPIER.World({ x: 0, y: -22, z: 0 });
+    spare = { solids: SOLIDS, world, steps: addLand(world) };
+  }
+  const mine = spare;
+  while (mine === spare && mine.solids === SOLIDS && !mine.steps.next().done) yield;
+}
+
 export class Physics {
-  private world = new RAPIER.World({ x: 0, y: -22, z: 0 });
+  private world: Rapier.World;
   private props: Rapier.RigidBody[];
   private items: Rapier.RigidBody[];
   private tied = new Set<number>();
@@ -62,14 +93,15 @@ export class Physics {
   private still: number[];
 
   constructor(props: Prop[], items: Spot[], private players: Mover[]) {
-    const { world } = this;
+    for (const _ of prepareLand());
+    const world = this.world = spare!.world;
+    spare = undefined;
     world.timestep = 1 / 60;
     // After every step it would look through all 2,000 colliders for new ones. A step never makes any.
     (world as unknown as { mapNewSoftBodies: () => void }).mapNewSoftBodies = () => undefined;
     this.kinds = props.map((p) => p.kind);
     this.calm = props.map(() => 0);
     this.still = items.map(() => 0);
-    this.addLand();
     this.props = props.map((p) => this.loose(p));
     this.items = items.map((i) => {
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(i.x, i.y, i.z).setLinearDamping(0.1).setAngularDamping(2.5).setCcdEnabled(true));
@@ -164,21 +196,6 @@ export class Physics {
 
   free(): void {
     this.world.free();
-  }
-
-  private addLand(): void {
-    // The engine wants columns first.
-    const turned = new Float32Array(HEIGHTS.length);
-    for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) turned[i * GRID + j] = HEIGHTS[j * GRID + i];
-    this.world.createCollider(RAPIER.ColliderDesc.heightfield(GRID - 1, GRID - 1, turned, { x: EDGE * 2, y: 1, z: EDGE * 2 })
-      .setFriction(0.9).setCollisionGroups(groups(STATIC, 0xffff)));
-    for (const o of SOLIDS) {
-      const h = (o.y1 - o.y0) / 2;
-      const desc = o.r ? RAPIER.ColliderDesc.cylinder(h, o.r) : RAPIER.ColliderDesc.cuboid(o.hx, h, o.hz);
-      const turn = Math.atan2(o.sin, o.cos) / 2;
-      this.world.createCollider(desc.setTranslation(o.x, (o.y0 + o.y1) / 2, o.z).setRotation({ x: 0, y: Math.sin(turn), z: 0, w: Math.cos(turn) })
-        .setRestitution(o.bounce ? 1.3 : 0).setCollisionGroups(groups(STATIC, 0xffff)));
-    }
   }
 
   private shutters = new Map<string, Rapier.Collider>();

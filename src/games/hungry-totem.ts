@@ -10,13 +10,13 @@ import { Reactions } from '../react';
 import { Portrait } from '../render/portrait';
 import { Tutorial } from '../tutorial';
 import { Bargain } from '../render/weight';
-import type { Display } from '../render/display';
+import type { Drawing } from '../render/drawing';
 import type { Controls } from '../input';
 import type { Voice } from '../voice';
 import type { Sound } from '../audio';
 import { thingsReady } from '../render/things';
 
-export function setUp(display: Display, sound: Sound, voice: Voice, controls: Controls) {
+export function setUp(display: Drawing, sound: Sound, voice: Voice, controls: Controls) {
   void thingsReady();
   const view = new View(display.element, display);
   const hud = new Hud();
