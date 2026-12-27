@@ -32,6 +32,19 @@ const GAMES = [
   { game: 'hungry-totem', name: 'Totem', life: 'embers', color: '#e0762a', code: () => import('./hungry-totem') },
   { game: 'broke-by-midnight', name: 'Casino', life: 'cards', color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
   { game: 'athens-racing', name: 'Racing', color: '#1f6fb0', model: () => import('./athens-racing/gate'), load: () => import('./athens-racing/entrance') },
+  { game: 'keel-over', name: 'Raft', color: '#396b69', model: () => import('./keel-over/gate'), load: () => import('./keel-over/entrance') },
+  { game: 'snow', name: 'Snow', color: '#82cde9', model: () => import('./snow/gate'), load: () => import('./snow/entrance') },
+  { game: 'sheep', name: 'Fleece', color: '#6a805d', model: () => import('./sheep/gate'), load: () => import('./sheep/entrance') },
+  { game: 'golf', name: 'Putt', color: '#b58d55', model: () => import('./golf/gate'), load: () => import('./golf/entrance') },
+  { game: 'honey-hush', name: 'Honey', color: '#536575', model: () => import('./honey-hush/gate'), load: () => import('./honey-hush/entrance') },
+  { game: 'mind-the-stairs', name: 'Moving', color: '#397a75', model: () => import('./mind-the-stairs/gate-model'), load: () => import('./mind-the-stairs/mind-the-stairs') },
+  { game: 'floor', name: 'Glass', color: '#357d74', model: () => import('./floor/gate'), load: () => import('./floor/entrance') },
+  { game: 'sold-as-seen', name: 'Market', color: '#aa543a', model: () => import('./sold-as-seen/gate'), load: () => import('./sold-as-seen/entrance') },
+  { game: 'last-post-express', name: 'Post', color: '#234b48', model: () => import('./last-post-express/gate'), load: () => import('./last-post-express/entrance') },
+  { game: 'last-gasket', name: 'Sub', color: '#346b68', model: () => import('./last-gasket/gate-model'), load: () => import('./last-gasket/last-gasket') },
+  { game: 'galley-roll', name: 'Galley', color: '#294b51', model: () => import('./galley-roll/gate'), load: () => import('./galley-roll/entrance') },
+  { game: 'last-light-inn', name: 'Inn', color: '#bda16b', model: () => import('./last-light-inn/gate'), load: () => import('./last-light-inn/entrance') },
+  { game: 'heist', name: 'Heist', color: '#312740', model: () => import('./heist/gate'), load: () => import('./heist/entrance') },
   // Append yours here. Room numbers follow this order, so never reorder.
 ] as const satisfies readonly Omit<Gate, 'turn' | 'clearing'>[];
 

@@ -79,7 +79,7 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
     s.uniforms.veil = VEIL;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nflat varying float vKind;')
       .replace('#include <color_pars_vertex>', INSIDE.vertex)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\nvKind = floor(color.a * 0.5 + 0.02);');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\n// A body still on its way has no colours yet.\n#ifdef USE_COLOR_ALPHA\nvKind = floor(color.a * 0.5 + 0.02);\n#else\nvKind = 0.0;\n#endif');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform vec4 wet;\nflat varying float vKind;')
       .replace('#include <color_pars_fragment>', INSIDE.fragment)
@@ -95,7 +95,9 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         bool flesh = kind == 1.0, cloth = kind == 2.0, hide = kind == 3.0, metal = kind == 4.0, glow = kind == 5.0, hair = kind == 6.0, gloss = kind == 7.0;
         if (kind > 0.5 && !glow) {
           diffuseColor.rgb *= paint * paint;
+          #ifdef USE_COLOR_ALPHA
           open = saturate((vColor.a * 0.5 - kind) / 0.9375);
+          #endif
         } else diffuseColor.rgb *= paint;
         // A long triangle between a cuff and a sock must not drag the cuff shadow down the shin.
         if (WORN == 0.0 && (flesh || cloth)) {

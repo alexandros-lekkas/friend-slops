@@ -3,7 +3,7 @@ import { atan2, cos, sin } from '../../sim/exact';
 import { stride, TICK, walker, type Walker } from '../../sim/stride';
 import { idleInput, type Body, type Input, type Person, type Rules } from './types';
 
-export interface Runner extends Person, Walker { name: string; look: number; bot?: boolean }
+export interface Runner extends Person, Walker { name: string; look: number; bot?: boolean; swings?: number }
 export interface Field<S> { players: Runner[]; clock: number; state: S }
 
 interface Play<S, A, E> {

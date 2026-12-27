@@ -345,6 +345,21 @@ export class Person {
     this.bones[FORE + 1].add((this.inFist = hand));
     this.toFist();
   }
+  /** Pose both arms after walking, in shoulder-local radians. */
+  arms(side: number, lift: number, spread: number, bend: number): void {
+    if (!this.girth) return;
+    const upper = this.bones[ARM + side], fore = this.bones[FORE + side];
+    upper.rotation.set(lift, 0, spread);
+    upper.quaternion.premultiply(this.bones[CHEST].quaternion);
+    this.at(fore.position, this.rest[FORE + side], ARM + side, upper.quaternion, upper.position);
+    fore.rotation.set(bend, 0, 0);
+    fore.quaternion.premultiply(upper.quaternion);
+    for (const i of [side, 2 + side]) {
+      const [a, b] = BETWEEN[i], joint = this.bones[HALF + i];
+      joint.position.copy(this.bones[b].position);
+      joint.quaternion.slerpQuaternions(this.bones[a].quaternion, this.bones[b].quaternion, 0.5);
+    }
+  }
   /** The fist is known once the model is there. */
   private inFist?: THREE.Object3D;
   private toFist(): void { if (this.girth) this.inFist?.position.fromArray(this.girth.fists[1]); }

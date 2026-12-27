@@ -53,6 +53,9 @@ export interface Game<W extends World, A, E> {
   /** Named effects to make before this game's first round. */
   sounds?: readonly string[];
   outfit?: Wear;
+  /** Show nameplates during play. Defaults to true. */
+  names?: boolean;
+  arms?(w: W, id: number, time: number, actor: Pick<Actor['person'], 'arms'>): void;
   /** Points or the like by seat, for the results. */
   scores?(w: W): number[];
   /** Whether this viewer can draw a person and their name, including on the host. */
@@ -480,9 +483,10 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
         const squash = foot.squash / 0.2, { size } = foot;
         actor.person.root.scale.set(size * (1 + squash * 0.1), size * (1 - squash * 0.16), size * (1 + squash * 0.1));
       }
+      if (s && !stage && !away) spec.arms?.(s.world, id, seconds, actor.person);
       if (!this.labels[id]) this.root.append(this.labels[id] = el('span'));
       const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);
-      label.hidden = !!(spot.hidden || away || (state === 'results' && (people.length === 1 || id === this.winner)) || (!stage && id === s?.me));
+      label.hidden = !!((!stage && spec.names === false) || spot.hidden || away || (state === 'results' && (people.length === 1 || id === this.winner)) || (!stage && id === s?.me));
       if (label.hidden) return;
       if (label.textContent !== f.name) label.textContent = f.name;
       label.classList.toggle('speaks', talking.has(id));
