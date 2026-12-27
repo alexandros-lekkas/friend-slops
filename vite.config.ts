@@ -102,7 +102,7 @@ const lightFiles: Plugin = {
   },
 };
 
-/** What the plaza behind the menu needs comes while the browser is still reading the script, instead of after. Last in line, so it holds up nothing. */
+/** Let the title picture start first, then ask for the plaza while it arrives. */
 const earlyFiles: Plugin = {
   name: 'early-files',
   apply: 'build',
@@ -112,14 +112,14 @@ const earlyFiles: Plugin = {
       if (path.startsWith('/carry/')) return [];
       const first = new Set(['totem.bin']);
       const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => first.has(n))).map((f) => f.fileName).sort();
-      // Asked for by the page itself and picked up in shapes.ts. Safari does not find what a preload link has fetched, and fetches it again.
-      const children = `!location.hash&&!location.search.includes('resume=')&&window.fetch&&(window.early={},${JSON.stringify(names.map((name) => `/${name}`))}.forEach(function(f){early[f]=fetch(f,{priority:'low'}).catch(function(){})}))`;
       // The plaza is a file of its own, asked for by the page script: have it here by then.
       const chunks = Object.values(bundle ?? {}).filter((f) => f.type === 'chunk');
       const plaza = chunks.find((f) => f.facadeModuleId?.endsWith('/src/plaza/plaza.ts')), page = chunks.find((f) => f.isEntry);
       if (!plaza) return this.error('The plaza has no file of its own any more. Look at earlyFiles in vite.config.ts.');
-      const ahead = [plaza.fileName, ...plaza.imports.filter((f) => !page?.imports.includes(f))].map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${f}` }, injectTo: 'head' as const }));
-      return [...ahead, { tag: 'script', children, injectTo: 'body' as const }];
+      const ahead = [plaza.fileName, ...plaza.imports.filter((f) => !page?.imports.includes(f))].map((f) => `/${f}`);
+      // Safari does not reuse a preload for a fetch; the model is fetched here and picked up in shapes.ts.
+      const children = `(function(){var photo=document.getElementById('photo'),asked=false;function start(){if(asked||location.hash||location.search.includes('resume='))return;asked=true;window.early={};${JSON.stringify(names.map((name) => `/${name}`))}.forEach(function(f){early[f]=fetch(f,{priority:'low'}).catch(function(){})});${JSON.stringify(ahead)}.forEach(function(f){var link=document.createElement('link');link.rel='modulepreload';link.crossOrigin='anonymous';link.href=f;link.fetchPriority='low';document.head.appendChild(link)})}if(!photo||!photo.src||photo.complete)start();else{photo.addEventListener('load',start,{once:true});photo.addEventListener('error',start,{once:true});setTimeout(start,600)}})()`;
+      return [{ tag: 'script', children, injectTo: 'body' as const }];
     },
   },
 };

@@ -24,7 +24,7 @@ const only = args.includes('--shape') ? args[args.indexOf('--shape') + 1] : '';
  * of a picture of that height. Under 480 pixels it looks elsewhere: `plain` is for a phone on its side. Phones draw a simpler scene.
  */
 const SHOTS = [
-  ['wide', [1920, 873], 1.5, 58, '&quality=high'], ['plain', [1040, 473], 655 / 473, 80, 'phone'], ['tall', [726, 1170], 1.5, 80, 'phone'],
+  ['wide', [1920, 873], 1, 64, '&quality=high'], ['plain', [1040, 473], 655 / 473, 68, 'phone'], ['tall', [726, 1170], 960 / 726, 78, 'phone'],
 ].filter(([name]) => !only || name === only);
 const looks = check ? [0, 5] : LOOK_IDS;
 const url = await serve(dist);
@@ -65,7 +65,7 @@ async function shape([name, [width, height], sharp, quality, how]) {
     sizes.push([`${name}-${look}`, statSync(file).size]);
     if (name === 'wide') {
       const small = join(ART, `home-half-${look}.webp`);
-      execFileSync('cwebp', ['-quiet', '-m', '6', '-sharp_yuv', '-q', '80', '-resize', '1440', '0', png, '-o', small]);
+      execFileSync('cwebp', ['-quiet', '-m', '6', '-sharp_yuv', '-q', '70', '-resize', '1280', '0', png, '-o', small]);
       sizes.push([`half-${look}`, statSync(small).size]);
     }
   }

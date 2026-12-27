@@ -35,7 +35,7 @@ function fewer(m, error) {
 /** `kind`: the folder it comes from. Your own hands fill the lens, so they keep every triangle. */
 export async function lighten(file, kind, name) {
   // Killers are bigger and never as close as friends.
-  const error = kind === 'things' ? 0.001 : /^\d/.test(name) ? 0.00084 : 0.0012;
+  const error = kind === 'things' ? 0.00115 : /^\d/.test(name) ? 0.001 : 0.0014;
   await MeshoptSimplifier.ready;
   const raw = new Uint8Array(inflateRawSync(file));
   if (kind === 'things') {
