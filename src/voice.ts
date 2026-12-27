@@ -361,7 +361,12 @@ export class Voice {
 
   constructor(private parts: Parts) {
     const add = (kind: string) => {
-      const b = Object.assign(document.createElement('button'), { type: 'button', className: `btn voice ${kind}`, onclick: () => { if (!this.on || !this.room || !this.waking) this.turn(!this.on); } });
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: `btn voice ${kind}`, onclick: () => {
+        if (this.on && this.room && this.waking) return;
+        // Refused, and now they want it after all: ask again. Off first would look the same and need a second press.
+        if (this.on && this.room && this.problem) void this.take();
+        else this.turn(!this.on);
+      } });
       this.switches.push(b);
       return b;
     };
