@@ -12,6 +12,8 @@ export class Hands extends Steering {
   on = false;
   turned = -9;
   private leaps = false;
+  private tap?: { id: number; x: number; y: number };
+  point?: (e: PointerEvent) => void;
   private thumb = new Thumb(Object.assign(document.createElement('div'), { id: 'knob', innerHTML: '<i></i>' }));
 
   constructor() {
@@ -42,11 +44,14 @@ export class Hands extends Steering {
     addEventListener('pointerdown', (e) => {
       if (!this.on || !free(e)) return;
       (document.activeElement as HTMLElement | null)?.blur?.();
+      if (e.button === 0 && e.isPrimary) this.tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      else this.tap = undefined;
       if (e.pointerType === 'touch') this.thumb.land(e);
       else this.thumb.aim(e);
     });
     addEventListener('pointermove', (e) => {
-      const { thumb } = this, { look } = thumb;
+      const { thumb, tap } = this, { look } = thumb;
+      if (tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) this.tap = undefined;
       if (e.pointerType === 'touch') thumb.move(this, e, settings.finger);
       else if (look.id === e.pointerId) {
         this.mouse(e.clientX - look.x, e.clientY - look.y);
@@ -54,10 +59,16 @@ export class Hands extends Steering {
       }
       if (look.id === e.pointerId) this.turned = performance.now() / 1000;
     });
-    for (const name of ['pointerup', 'pointercancel'] as const) addEventListener(name, e => this.thumb.release(e.pointerId));
+    for (const name of ['pointerup', 'pointercancel'] as const) addEventListener(name, (e) => {
+      this.thumb.release(e.pointerId);
+      if (this.tap?.id !== e.pointerId) return;
+      this.tap = undefined;
+      if (name === 'pointerup' && this.on && free(e)) this.point?.(e);
+    });
   }
 
   let(): void {
+    this.tap = undefined;
     this.down.clear();
     this.leaps = false;
     this.pad(undefined, 0, 0);

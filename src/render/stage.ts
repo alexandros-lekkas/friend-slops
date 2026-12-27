@@ -220,11 +220,11 @@ export class Actor {
     Object.assign(p, { x: spot.x, y: spot.y, z: spot.z, vx: w.vx, vy: w.vy, vz: w.vz, yaw: w.yaw, aim: w.yaw, speed: w.speed, grounded: w.grounded });
     if (!this.shown && this.ready) this.reveal();
     if (away) { (this.before ?? this).person.root.visible = false; return; }
-    this.animate(dt, time, this.mood, this.before);
+    this.animate(dt, time, this.mood, this.before, p.emote === Emote.wave);
   }
-  private animate(dt: number, time: number, mood: Mood, before?: Actor): void {
+  private animate(dt: number, time: number, mood: Mood, before?: Actor, waving = false): void {
     const { p } = this;
-    if (p.emote && (p.speed > 0.6 || time > this.enough)) p.emote = 0;
+    if (p.emote && (p.speed > 0.6 && !waving || time > this.enough)) p.emote = 0;
     if (mood.act === 'win' || p.emote) p.hold = 0;
     if (before) return before.person.update(p, dt, time, mood);
     this.person.update(p, dt, time, mood);
@@ -487,7 +487,8 @@ export class Stage {
     this.now = what;
     this.onPlaza = false;
     // The look of the page goes with the place at once, not with its first picture.
-    if (what === 'menu') document.body.dataset.plaza = 'home';
+    if (this.campOnly) delete document.body.dataset.plaza;
+    else if (what === 'menu') document.body.dataset.plaza = 'home';
     else if (what === 'lobby' && !this.plaza?.inside) document.body.dataset.plaza = 'on';
     else delete document.body.dataset.plaza;
     delete document.body.dataset.inside;
@@ -532,6 +533,10 @@ export class Stage {
     })().catch((error) => {
       // The camp does as well.
       this.campOnly = true;
+      this.plaza = undefined;
+      this.onPlaza = false;
+      delete document.body.dataset.plaza;
+      delete document.body.dataset.inside;
       console.error(error);
     }));
   }
