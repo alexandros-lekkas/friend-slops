@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inn, ground, inMirror, LAMPS, movePlayer, seen, type World } from '../src/games/last-light-inn/rules';
+import { haunt, inn, ground, inMirror, LAMPS, movePlayer, seen, type World } from '../src/games/last-light-inn/rules';
 import { HostSession, type Snap } from '../src/games/party/session';
 import { idleInput } from '../src/games/party/types';
 
@@ -7,6 +7,8 @@ function start(look = 1, humans = 2) {
   const g = inn.create();
   for (let i = 0; i < humans; i++) g.join(`Guest ${i}`, look + i);
   inn.start!(g);
+  // The ghost is drawn by lot. Here it is always the one the test asks for.
+  haunt(g.world, look % g.world.players.length);
   return g;
 }
 function at(w: World, id: number, x: number, z: number) { Object.assign(w.players[id], { x, z, y: ground(z), vx: 0, vy: 0, vz: 0 }); }
@@ -63,11 +65,25 @@ describe('Last Light Inn', () => {
     at(w, 1, 0, -1); for (let n = 0; n < 3; n++) host.tick(idleInput()); expect(snaps.at(-1)!.f[1][3]).toBe(-1);
     at(w, 1, 0, -24); for (let n = 0; n < 3; n++) host.tick(idleInput()); expect(snaps.at(-1)!.f[1][3]).toBe(0);
   });
-  it('preserves a complete handover, substitutes a bot on departure and draws if private state is lost', () => {
+  it('preserves a complete handover, substitutes a bot on departure and sends the ghost back to the attic if nobody knows where it was', () => {
     const g = start(); g.world.clock = 37; g.world.state.lit[3] = true;
     const next = inn.load!(structuredClone(g.world), inn.save!(g)); expect(next.world).toEqual(g.world);
     next.leave(1); expect(next.world.players[1].bot).toBe(true); expect(next.back(1)).toBe(true); expect(next.world.players[1].bot).toBe(false);
-    const lost = inn.load!(structuredClone(g.world), undefined); expect(lost.world.state.winner).toBe('draw');
+    at(g.world, 0, 0, 0);
+    const shown = structuredClone(inn.visible!({ ...g.world, state: { ...g.world.state, lit: g.world.state.lit.map(() => false) } }, 'players', 0)) as World['players'];
+    expect(shown[1].here).toBe(false);
+    const lost = inn.load!({ ...structuredClone(g.world), players: shown }, undefined);
+    expect(lost.world.state.winner).toBe(''); expect(lost.world.players[1]).toMatchObject({ here: true, x: -4.4, z: -23 }); expect(lost.world.state.lit[3]).toBe(true);
+  });
+  it('gives the bedsheet to another friend from round to round', () => {
+    const ghosts = new Set(Array.from({ length: 20 }, () => { const g = inn.create(); for (let i = 0; i < 4; i++) g.join('P', i); inn.start!(g); return g.world.state.ghost; }));
+    expect(ghosts.size).toBe(4);
+  });
+  it('a lamp just put out smokes, so nobody lights it again on the spot', () => {
+    const g = start(), w = g.world; w.players.forEach((p) => { p.bot = false; }); w.state.lit.fill(true); w.state.hold = 4;
+    at(w, 0, LAMPS[1].x, LAMPS[1].z); at(w, 1, LAMPS[1].x, LAMPS[1].z);
+    g.act(1, { k: 'lamp' }); g.act(0, { k: 'lamp' }); expect(w.state.lit[1]).toBe(false); expect(w.state.hold).toBe(0);
+    for (let i = 0; i < 95; i++) g.step(); g.act(0, { k: 'lamp' }); expect(w.state.lit[1]).toBe(true);
   });
   it('bots visit every floor and finish deterministic complete rounds', () => {
     for (let look = 0; look < 4; look++) {
