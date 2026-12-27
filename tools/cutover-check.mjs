@@ -10,10 +10,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-  dist: { type: 'string' }, old: { type: 'boolean' }, retry: { type: 'boolean' },
+  dist: { type: 'string' }, old: { type: 'boolean' }, baseline: { type: 'boolean' }, retry: { type: 'boolean' },
 } });
 assert.equal(positionals.length, 1, 'Give the game address, e.g. http://127.0.0.1:8787');
 const site = new URL(positionals[0]).origin;
+if (values.baseline) assert(!values.old && new URL(site).hostname === '127.0.0.1', 'The pre-cutover baseline is local only');
 const name = values.old ? 'Hungry Totem' : 'Friend Slops';
 const index = (page) => /src="(\/assets\/index-[\w-]+\.js)"/.exec(page)?.[1];
 const hash = () => createHash('sha256');
@@ -29,6 +30,14 @@ const safe = (path) => {
   return path;
 };
 async function file(path) {
+  // Workers canonicalizes the offline 404 page. Only permit this exact same-site redirect.
+  if (path === '/404.html') {
+    const redirect = await get(path, 307);
+    assert.equal(new URL(redirect.headers.get('location'), site).href, site + '/404');
+    const page = await get('/404');
+    assert.match(page.headers.get('content-type') ?? '', /text\/html/);
+    return Buffer.from(await page.arrayBuffer());
+  }
   const r = await get(safe(path));
   const type = r.headers.get('content-type') ?? '';
   assert(!type.includes('text/html'), 'HTML instead of ' + path);
@@ -92,6 +101,10 @@ async function check() {
     const clip = await get('/art/cover.mp4', 206, { range: 'bytes=0-15' });
     assert.match(clip.headers.get('content-range') ?? '', /^bytes 0-15\/\d+$/);
     assert.equal((await clip.arrayBuffer()).byteLength, 16);
+  } else if (values.baseline) {
+    // Exact pre-cutover main has no transfer page and still links to the original home.
+    assert(page.includes('property="og:url" content="https://hungry-totem.aflekkas.com/"'));
+    await file('/art/share-v1.jpg');
   } else {
     const image = /property="og:image" content="https:\/\/friend-slops\.aflekkas\.com(\/art\/share(?:-v\d+)?\.jpg)"/.exec(page);
     assert(image && page.includes('property="og:url" content="https://friend-slops.aflekkas.com/"'), 'Wrong link preview');

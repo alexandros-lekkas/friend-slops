@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [original, next] = process.argv.slice(2);
+const [original, next, candidate = '.'] = process.argv.slice(2);
 const config = (dir) => JSON.parse(readFileSync(join(dir, 'wrangler.jsonc'), 'utf8')
   .replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'));
-const legacy = config(original), current = config('.'), moved = current.env.cutover;
+const legacy = config(original), current = config(candidate), moved = current.env.cutover;
 assert.equal(legacy.name, 'hungry-totem');
 for (const key of ['name', 'routes', 'triggers', 'durable_objects', 'ratelimits']) {
   assert.deepEqual(moved[key], legacy[key], 'Changed ' + key);
