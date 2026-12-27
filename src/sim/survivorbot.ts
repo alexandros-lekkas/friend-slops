@@ -1,4 +1,5 @@
 /** How computer survivors, and the traitor among them, spend a night on the island. */
+import { Emote } from './emotes';
 import { spared } from './prizes';
 import { isGadget, pocketOf } from './gadgets';
 import { useOf } from './uses';
@@ -39,14 +40,14 @@ type Job =
   | { do: 'fly' }
   | { do: 'rescue'; who: number }
   | { do: 'feed' }
-  | { do: 'follow'; who: number; /** Up or down to them. */ loft?: boolean; until: number; side: number; at?: Vec2; still: number; far?: number }
+  | { do: 'follow'; who: number; /** Up or down to them. */ loft?: boolean; until: number; side: number; at?: Vec2; still: number; far?: number; invited?: boolean }
   | { do: 'lead'; who: number; item: number; until: number }
   /** Near a friend who hides: into a place of its own, or looking out from a few steps away. */
   | { do: 'cover'; who: number; until: number; spot: number; to: Goal; next: number; tries?: number }
   | { do: 'rob'; until: number }
   | { do: 'stash'; to: Vec2; until: number }
   /** `unsure`: only going by the mark. */
-  | { do: 'catch'; who: number; until: number; unsure?: boolean }
+  | { do: 'catch'; who: number; until: number; unsure?: boolean; last?: Vec2 }
   | { do: 'confess'; who: number; until: number };
 
 interface Threat extends Vec2 {
@@ -73,6 +74,7 @@ export class SurvivorBrain implements Brain {
   job?: Job;
   /** What it is up to, for the test bench. */
   mood = 'new';
+  gesture = 0;
   // Who they are.
   private nerve: number;
   private calm: number;
@@ -98,6 +100,8 @@ export class SurvivorBrain implements Brain {
   private dozy = -1;
   /** Did something for the others, so a traitor has a good name to lose. */
   private useful = false;
+  private fitting = -1;
+  private checkedActs = 0;
   private boldUntil = 0;
   private shyUntil = 0;
   private helpUntil = -99;
@@ -211,6 +215,7 @@ export class SurvivorBrain implements Brain {
 
   think(): void {
     const { p, o, world } = this;
+    this.gesture = 0;
     o.use = false;
     o.look = undefined;
     o.shun = undefined;
@@ -486,7 +491,7 @@ export class SurvivorBrain implements Brain {
       // People standing together tell each other what they found.
       if (q.status === 'up' && q.role !== 'killer' && dist(q, p) < 7 && this.now % 2 < 0.11) {
         const friend = this.bots.mind(q.id);
-        if (friend instanceof SurvivorBrain && friend.p.role === 'survivor') for (const [id, at] of friend.known) if (isPart(this.world.items[id]) &&!this.known.has(id)) this.known.set(id, at);
+        if (friend instanceof SurvivorBrain && !q.caught) for (const [id, at] of friend.known) if (isPart(this.world.items[id]) && !this.known.has(id)) this.known.set(id, at);
       }
     }
   }
@@ -836,7 +841,8 @@ export class SurvivorBrain implements Brain {
     this.tucked();
     const better = this.choose();
     // Having made up its mind it sticks to that for a while, unless something matters more.
-    if (better && !(this.job && SMALL.has(this.job.do) && SMALL.has(better.do) && this.now - this.jobFrom < 5)) {
+    const invited = better?.do === 'follow' && better.invited;
+    if (better && (invited || !this.job || !SMALL.has(this.job.do) || !SMALL.has(better.do) || this.now - this.jobFrom >= 5)) {
       this.job = better;
       this.jobFrom = this.now;
     }
@@ -859,10 +865,18 @@ export class SurvivorBrain implements Brain {
     const { p, bots, o } = this;
     // Somebody's own body while they are away: the answer is theirs, and nobody may see from it what they said.
     if (bots.minded.has(p.id)) return;
+    if (this.fitting >= 0) {
+      if (this.world.items[this.fitting].holder === IN_BOAT) this.useful = true;
+      this.fitting = -1;
+    }
+    // Count real help, including rescues and gifts made before signing.
+    if (p.role === 'traitor' && !this.useful && this.checkedActs !== bots.game.weight.acts.length) {
+      this.checkedActs = bots.game.weight.acts.length;
+      this.useful = bots.game.weight.acts.some((a) => a.by === p.id && (a.what === 'back' || a.what === 'gave'));
+    }
     if (p.role === 'traitor' && !this.signed) {
       this.turn = Math.min(this.turn, this.now + 5 + bots.rng() * 20);
-      // It has had time to earn a good name.
-      this.useful = true;
+      if (!this.useful) this.turn = Math.max(this.turn, this.now);
       this.pitied = this.helped;
     }
     this.signed = p.role === 'traitor';
@@ -986,7 +1000,7 @@ export class SurvivorBrain implements Brain {
       // Nobody comes for a traitor who was found out, and nobody walks back into the arms of the killer.
       if ((q.caught && !traitor) || (this.now - this.hurt < 9 && d > 4)) continue;
       if (doing === 'rescue' || q.heldBy >= 0 || q.bleed < d / 5.5 + 4 || d > 200 || !this.allowed(`rescue${id}`) || (bots.claimed(`rescue${id}`, p.id) && !this.nearer(id, at, d))) continue;
-      if (traitor && !this.witness() && bots.chance(0.9)) {
+      if (traitor && this.due && !this.witness() && bots.chance(0.9)) {
         this.ban(`rescue${id}`, 10);
         continue;
       }
@@ -1008,19 +1022,19 @@ export class SurvivorBrain implements Brain {
     }
     // Wet green hands, near the boat or with a part: some would rather be sure.
     const odd = traitor || p.carry >= 0 || world.sailing > 0 || this.now < this.doubts ? undefined
-      : bots.near(p, 12, (q) => q.role !== 'killer' && !q.caught && q.status === 'up' && q.mark >= 2 && (q.mark > 2 || dist(q, BOAT) < 20 || q.carry >= 0) && bots.sees(p, q, 12, 1));
+      : bots.near(p, 12, (q) => q.role !== 'killer' && !q.caught && q.status === 'up' && q.hiding < 0 && q.mark >= 2 && (q.mark > 2 || dist(q, BOAT) < 20 || q.carry >= 0) && bots.sees(p, q, 12, 1));
     if (odd) {
       this.doubts = this.now + 40;
       if (bots.chance((odd.mark > 2 ? 0.3 : 0.12) + this.nerve * 0.25)) return { do: 'catch', who: odd.id, until: this.now + 7, unsure: true };
     }
     if (this.now < this.alarm && p.carry < 0 && world.sailing <= 0) {
-      const thief = world.players.find((q) => q !== p && q.status === 'up' && q.carry >= 0 && isPart(world.items[q.carry]) && dist(q, p) < 26 && dist(q, BOAT) > 7
+      const thief = world.players.find((q) => q !== p && q.status === 'up' && q.hiding < 0 && q.carry >= 0 && isPart(world.items[q.carry]) && dist(q, p) < 26 && dist(q, BOAT) > 7
         && q.vx * (BOAT.x - q.x) + q.vz * (BOAT.z - q.z) < -1 && bots.sees(p, q, 26, 1.3));
       if (thief) return { do: 'catch', who: thief.id, until: this.now + 12 };
     }
     // Everyone knows who did it by now. Keep that one off the boat.
     // Not with the boat leaving: then everyone looks after their own place on it.
-    const crook = traitor || p.carry >= 0 || world.sailing > 0 ? undefined : bots.near(p, 13, (q) => q.caught && q.status === 'up' && (q.carry >= 0 || dist(q, BOAT) < 14) && bots.sees(p, q, 13, 1.4));
+    const crook = traitor || p.carry >= 0 || world.sailing > 0 ? undefined : bots.near(p, 13, (q) => q.caught && q.status === 'up' && q.hiding < 0 && (q.carry >= 0 || dist(q, BOAT) < 14) && bots.sees(p, q, 13, 1.4));
     if (crook && this.allowed(`catch${crook.id}`)) {
       this.ban(`catch${crook.id}`, 14 + this.calm * 14);
       return { do: 'catch', who: crook.id, until: this.now + 5 + this.nerve * 5 };
@@ -1028,7 +1042,7 @@ export class SurvivorBrain implements Brain {
 
     if (doing === 'fly' && this.flyer.stays()) return undefined;
     if (world.sailing > 0 || game.boatReady()) {
-      if (traitor && world.sailing <= 0 && this.harm < 2 && this.now > this.robNext && doing !== 'rob' && this.now > this.turn) return { do: 'rob', until: this.now + 60 };
+      if (traitor && world.sailing <= 0 && this.harm < 2 && this.now > this.robNext && doing !== 'rob' && this.due) return { do: 'rob', until: this.now + 60 };
       return doing === 'boat' || doing === 'rob' ? undefined : { do: 'boat' };
     }
     if (doing === 'boat') this.job = undefined;
@@ -1078,6 +1092,17 @@ export class SurvivorBrain implements Brain {
     if (ashamed) return undefined;
     this.leaving = false;
     if (doing === 'night' || doing === 'fly') return undefined;
+    if (job?.do === 'follow' && job.invited && this.now - this.jobFrom < 3) return undefined;
+    // A beckon is for the friend it faces. Let just one of us answer.
+    if ((!job || SMALL.has(job.do)) && p.carry < 0 && this.allowed('invite') && this.heartbeat() <= 0) {
+      const mate = world.players.find((q) => q !== p && q.emote === Emote.come && !q.bot && q.status === 'up' && q.hiding < 0
+        && q.role !== 'killer' && Math.abs(angleBetween(q.aim, angleTo(q, p))) < 0.8
+        && !bots.claimed(`with${q.id}`, p.id) && bots.sees(p, q, 12));
+      if (mate) {
+        this.ban('invite', 12);
+        return { do: 'follow', who: mate.id, until: this.now + 25, side: p.id % 2 ? 0.7 : -0.7, still: 0, invited: true };
+      }
+    }
     if (this.allowed('fly') && this.flyer.wants()) return { do: 'fly' };
     if (this.allowed('night') && this.fan?.wants()) return { do: 'night' };
     // Loaded, it is worth more next to whoever carries a part.
@@ -1365,7 +1390,7 @@ export class SurvivorBrain implements Brain {
       o.look = angleTo(p, BOAT);
       if (Math.abs(angleBetween(p.aim, o.look)) < 0.5) {
         o.press.push('tapUse');
-        this.useful = true;
+        this.fitting = p.carry;
       }
     }
     return true;
@@ -1467,12 +1492,12 @@ export class SurvivorBrain implements Brain {
     if (!ashore.length) return false;
     if (p.role === 'traitor') {
       // Too few of them aboard is all it wants.
-      const crew = world.players.filter((q) => q.role === 'survivor');
+      const crew = world.players.filter((q) => q !== p && q.role !== 'killer');
       const aboard = crew.filter((q) => (q.status === 'up' || q.status === 'down') && dist(q, BOAT) < ABOARD).length;
       // Not at once: the others get their run for it.
       // Whoever flew counts as well, once the boat takes one of them.
       const flown = aboard ? crew.filter((q) => q.status === 'escaped').length : 0;
-      return this.now > this.turn && world.sailing < 45 && aboard + flown < needed(crew.length, world.players.length);
+      return this.due && world.sailing < 45 && aboard + flown < needed(crew.length, world.players.length);
     }
     // It is coming down the pier, and some people think of themselves first.
     const t = this.threat;
@@ -1528,7 +1553,6 @@ export class SurvivorBrain implements Brain {
       o.look = angleTo(p, q) + (Math.sin(this.now * 1.1) > 0.75 ? 1.4 : 0);
       // The traitor makes a show of it.
       o.use = p.role === 'survivor' || !this.due || !!this.witness();
-      if (o.use) this.useful = true;
       return true;
     }
     if (dist(p, at) < 2 && dist(q, at) > 4) this.fallen.delete(job.who);
@@ -1562,9 +1586,16 @@ export class SurvivorBrain implements Brain {
     }
     const porter = world.items[q.carry]?.kind === 'battery';
     if (!q.bot || porter) bots.claim(`with${q.id}`, p.id, 3);
+    if (job.invited && this.now - this.jobFrom < 1.5 && this.heartbeat() <= 0) {
+      this.body.halt();
+      o.look = angleTo(p, q);
+      if (this.now - this.jobFrom > 0.35) this.gesture = Emote.thumb;
+      return true;
+    }
     // Where a friend would walk: off to one side, a little behind.
     const moving = q.speed > 1;
     if (!job.at || dist(job.at, q) > (porter ? 2.2 : 7) || (!moving && dist(job.at, q) < (porter ? 1 : 2))) {
+      job.at = undefined;
       const a = q.yaw + Math.PI + job.side * 1.3;
       for (const far of porter ? [1.6] : [4.2, 3, 5.5]) {
         const s = { x: q.x + q.vx * 0.8 + Math.sin(a) * far, z: q.z + q.vz * 0.8 + Math.cos(a) * far };
@@ -1590,6 +1621,7 @@ export class SurvivorBrain implements Brain {
     }
     job.still += moving ? 0 : 0.1;
     // Look where they look, and at them now and then. Look back when they look at you.
+    if (q.hiding >= 0 || !bots.sees(p, q, 14, 1.6)) return true;
     const looksAtMe = Math.abs(angleBetween(q.aim, angleTo(q, p))) < 0.35;
     if (looksAtMe || Math.sin(this.now * 0.9 + p.id) > 0.55) {
       o.look = angleTo(p, q);
@@ -1609,7 +1641,7 @@ export class SurvivorBrain implements Brain {
   private tucked(): void {
     const { p, bots, world, job } = this;
     const mate = job?.do === 'follow' || job?.do === 'lead' ? world.players[job.who] : undefined;
-    let who = mate && mate.hiding >= 0 && dist(p, mate) < 13.5 ? mate : undefined;
+    let who = mate && mate.hiding >= 0 && this.now - (this.saw.get(mate.id) ?? -9) < 1.2 && dist(p, mate) < 13.5 ? mate : undefined;
     for (const q of world.players) {
       if (q === p || q.role === 'killer' || q.status !== 'up') continue;
       if (q.hiding < 0) {
@@ -1730,7 +1762,7 @@ export class SurvivorBrain implements Brain {
   /** Someone who could tell on you. */
   private witness(): Player | undefined {
     const { p, bots } = this;
-    return bots.near(p, 26, (q) => q.role !== 'killer' && q.status === 'up' && q.hiding < 0 && (dist(p, q) < 6 || clearLine(p, q)));
+    return bots.near(p, 26, (q) => q.role !== 'killer' && q.status === 'up' && q.hiding < 0 && bots.sees(p, q, 26, 1.6));
   }
 
   private nowhere(): Vec2 {
@@ -1805,11 +1837,27 @@ export class SurvivorBrain implements Brain {
   private catch(job: Job & { do: 'catch' }): boolean {
     const { p, o, bots, world } = this;
     const q = world.players[job.who];
-    if (this.now > job.until || q.status !== 'up' || (q.carry < 0 && !q.caught && !job.unsure) || (job.unsure && (q.limp > 0 || q.caught)) || dist(p, q) > 34) {
+    if (this.now > job.until || q.status !== 'up') return false;
+    // Round a corner, run to the last sighting. Don't aim at someone through the wall.
+    if (q.hiding >= 0 || !bots.sees(p, q, 34, 1.5)) {
+      if (!job.last || dist(p, job.last) < 1.5) return false;
+      o.to = job.last;
+      o.stop = 1;
+      o.run = true;
+      return true;
+    }
+    job.last = { x: q.x, z: q.z };
+    if ((q.carry < 0 && !q.caught && !job.unsure) || (job.unsure && (q.limp > 0 || q.caught))) {
       this.alarm = 0;
       return false;
     }
     const d = dist(p, q);
+    if (d > 2.5 && this.now - this.jobFrom < (job.unsure ? 1.6 : 1) && this.heartbeat() <= 0) {
+      this.body.halt();
+      o.look = angleTo(p, q);
+      if (this.now - this.jobFrom > 0.2) this.gesture = Emote.point;
+      return true;
+    }
     o.to = { x: q.x + q.vx * 0.3, z: q.z + q.vz * 0.3 };
     o.stop = 0.7;
     o.run = true;
@@ -1830,14 +1878,14 @@ export class SurvivorBrain implements Brain {
     // Paid is not won yet: fewer than half may get away. But every time leaves more on the hands.
     if (!this.due || p.trick > 0 || p.caught || p.carry >= 0 || !bots.chance(p.deal === Deal.paid ? 0.005 : 0.02)) return;
     if (dist(p, BOAT) < BOAT_REACH + 1 || dist(p, bots.game.totem) < 3) return;
-    const friend = bots.near(p, 24, (q) => q.role === 'survivor' && q.status === 'up');
+    const friend = bots.near(p, 24, (q) => q.role !== 'killer' && q.status === 'up' && q.hiding < 0 && bots.sees(p, q, 24));
     // Nobody near: a scream where the others are, if they happen to look that way.
     if (!friend) {
-      const far = bots.near(p, 60, (q) => q.role === 'survivor' && q.status === 'up' && dist(p, q) > 26);
-      if (far && p.food <= 0 && Math.abs(angleBetween(p.aim, angleTo(p, far))) < 0.4) this.o.press.push('feed');
+      const far = bots.near(p, 60, (q) => q.role !== 'killer' && q.status === 'up' && q.hiding < 0 && dist(p, q) > 26 && bots.sees(p, q, 60, 0.4));
+      if (far && p.food <= 0) this.o.press.push('feed');
       return;
     }
-    if (friend && (friend.carry >= 0 || bots.chance(0.3)) && this.heartbeat() < 0.2) this.o.press.push('feed');
+    if ((friend.carry >= 0 || bots.chance(0.3)) && this.heartbeat() < 0.2) this.o.press.push('feed');
   }
 
   /** Helps a friend out of a snare. */

@@ -29,15 +29,19 @@ export class Manners {
   }
 
   /** Takes what the bot wants to press, and adds an emote when there is a moment for one. */
-  add(world: World, p: Player, input: Input): Input {
+  add(world: World, p: Player, input: Input, gesture = 0, panic = false): Input {
     if (p.role === 'killer') return input;
     const now = world.time;
     let m = this.minds.get(p.id);
     if (!m) this.minds.set(p.id, (m = { act: 0, from: 0, until: 0, answer: 0, idea: now + 15 + this.rng() * 40, looked: 0, seen: new Map(), still: now }));
     // Anything that matters comes first.
-    const busy = input.sprint || input.jump || input.act || input.use || input.tapUse || input.grab || input.feed || input.drop || p.carry >= 0 || p.grip >= 0 || p.hiding >= 0 || p.hold > 0 || p.status !== 'up' || p.limp > 0;
+    const busy = panic || input.sprint || input.jump || input.act || input.use || input.tapUse || input.grab || input.feed || input.drop || p.carry >= 0 || p.grip >= 0 || p.hiding >= 0 || p.hold > 0 || p.status !== 'up' || p.limp > 0;
     if (Math.hypot(p.vx, p.vz) > 0.4 || busy) m.still = now;
-    if (busy) m.act = 0;
+    if (busy || gesture) m.act = 0;
+    if (gesture && !busy) {
+      if (!p.emote && Math.hypot(p.vx, p.vz) < 0.9) input.emote = gesture;
+      return input;
+    }
     if (!busy && now - m.looked > 0.25) {
       m.looked = now;
       this.look(world, p, m, now);

@@ -30,6 +30,7 @@ export interface Brain {
   /** What they make of the night's own business. */
   readonly fan?: Fan;
   readonly body: Body;
+  readonly gesture?: number;
   /** About ten times a second. */
   think(): void;
   hear(e: GameEvent): void;
@@ -92,7 +93,8 @@ export class Bots {
       brain.think();
       if (brain.fan && 'mind' in brain.fan) brain.fan.mind();
     }
-    const input = flees(this.game.world, p, this.manners.add(this.game.world, p, brain.body.drive()));
+    const keys = this.manners.add(this.game.world, p, brain.body.drive(), brain.gesture, brain.body.orders.panic);
+    const input = flees(this.game.world, p, keys);
     const since = this.minded.get(p.id);
     return since === undefined ? input : calm(this.game.world, p, since, input);
   }
@@ -174,7 +176,7 @@ export class Bots {
       this.guest = undefined;
       return;
     }
-    const real = players.filter((q) => !q.bot && q.role === 'survivor');
+    const real = players.filter((q) => !q.bot && q.role !== 'killer' && !q.caught);
     const idle = real.length && real.every((q) => !parts.some((i) => this.bearers.get(i.id) === q.id));
     this.guest = idle && this.now - this.lastSince < 75 ? real.find((q) => q.status === 'up') : undefined;
   }
