@@ -25,7 +25,7 @@ vi.mock('../src/start/photo', () => ({ pose: () => undefined, seen: async () => 
 vi.mock('../src/render/motion', () => ({ heard: () => undefined }));
 vi.mock('../src/render/quality', () => ({ PLAIN: false, ULTRA: false, SOFT: /none/, quality: { swap: false, unsure: false, turn() {}, skips: () => false } }));
 vi.mock('../src/render/tools', () => ({ tools: {} }));
-vi.mock('../src/render/warm', () => ({ breathe: async () => undefined, rest: async () => undefined, gently: () => undefined, within: (_: number, work: Promise<unknown>) => work, share: () => 1e9 }));
+vi.mock('../src/render/warm', () => ({ breathe: async () => undefined, drained: async () => undefined, rest: async () => undefined, gently: () => undefined, within: (_: number, work: Promise<unknown>) => work, share: () => 1e9 }));
 for (const [file, name] of [['render/hunter', 'Hunter'], ['render/interact', 'Interact'], ['render/weight', 'Bargain'], ['react', 'Reactions'], ['voice', 'Voice'], ['away', 'Away'], ['diary', 'Diary'], ['whole', 'Whole'], ['whatsnew', 'WhatsNew'], ['reel/door', 'Door']])
   vi.doMock(`../src/${file}`, () => ({ [name]: class { constructor() { return dumb({ on: false }); } } }));
 // The list itself has its own test (games.test.ts). Here only: who is told, and what a tap does.
