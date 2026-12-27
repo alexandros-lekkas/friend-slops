@@ -26,7 +26,7 @@ export class Fake {
   suspend() { this.state = 'suspended'; return Promise.resolve(); }
   close() { this.state = 'closed'; return Promise.resolve(); }
 }
-export const GLOBALS = { AudioContext: Fake, ...Object.fromEntries(['GainNode', 'DynamicsCompressorNode', 'WaveShaperNode', 'BiquadFilterNode', 'StereoPannerNode', 'AudioBufferSourceNode'].map((n) => [n, Node])) };
+export const GLOBALS = { AudioContext: Fake, ...Object.fromEntries(['GainNode', 'DelayNode', 'DynamicsCompressorNode', 'WaveShaperNode', 'BiquadFilterNode', 'StereoPannerNode', 'AudioBufferSourceNode'].map((n) => [n, Node])) };
 
 const open: Sound[] = [];
 /** After each test, or their bands play on. */

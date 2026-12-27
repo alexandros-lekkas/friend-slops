@@ -60,10 +60,18 @@ for (const kind of ['dirt', 'grass', 'sand', 'rock', 'stone', 'bricks', 'planks'
         g.filter = 'none';
       },
       sand() {
-        fill(50); clouds(40, 160, 320, 47, 54);
+        fill(50); clouds(40, 160, 320, 44, 56); clouds(110, 18, 90, 43, 55, 0.38);
         g.lineCap = 'round'; g.filter = 'blur(7px)';
         for (let k = 0; k < 8; k++) for (const [d, l] of [[0, 45], [14, 55]]) { g.strokeStyle = grey(l, 0.55); g.lineWidth = 13; g.beginPath(); for (let x = -40; x <= S + 40; x += 16) g.lineTo(x, (k + 0.5) * 128 + d + 26 * Math.sin((x / S) * Math.PI * 4 + k * 2.1) + 12 * Math.sin((x / S) * Math.PI * 6 + k)); g.stroke(); }
         g.filter = 'none';
+        // Shell grit gathers in short drifts. Keep the shapes soft like the stones on the road.
+        for (let i = 0; i < 38; i++) {
+          const x = r(0, S), y = r(0, S), tilt = r(-0.5, 0.5);
+          for (let j = 0; j < 12; j++) {
+            const dx = r(-72, 72), size = r(3, 12);
+            lump(x + dx, y + dx * tilt + r(-24, 24), size, size * r(0.45, 0.9), r(36, 66), { turn: r(-1, 1), blur: 3 });
+          }
+        }
       },
       // Smooth stone with broad flat faces and a few soft cracks.
       rock() { fill(50); faces(26, 190, 340, 44, 56); cracks(5, 41); },

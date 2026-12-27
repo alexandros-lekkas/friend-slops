@@ -59,6 +59,11 @@ const pace = () => new Promise<number>((done) => {
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
+  emote(id: number, n: number, lobby: boolean): void {
+    if (lobby) this.stage?.emote(id, n);
+    else this.people.get(id)?.human.play(n);
+  }
+
   private wardrobe = new Wardrobe(['casino', 'guest', 'staff']);
   readonly scene = new LitScene({ ...casino }, this.wardrobe.signal);
   private counter?: THREE.Group;
@@ -299,6 +304,10 @@ export class View {
       if (w.dragging) this.eviction(dt, w, session);
       else { this.filmed = undefined; this.watch(dt, w, session, yaw, pitch); }
       const mySeat = w.players[session.me]?.at ?? -1;
+      const company = session.poses.flatMap((p, id) => !p || !w.players[id]?.here || w.players[id].at >= 0 ? [] : [{
+        id, x: p.x, y: p.y + ground(p.x, p.z), z: p.z, yaw: p.yaw, aim: p.yaw, tilt: p.pitch,
+        speed: Math.hypot(p.vx, p.vz), status: 'up', hiding: -1, emote: this.people.get(id)?.human.emote ?? 0,
+      }]);
       w.players.forEach((p, i) => {
         const pose = session.poses[i];
         if (!p.here || !pose) return this.forget(i);
@@ -310,7 +319,7 @@ export class View {
         one.human.gazes = gaze(w, session.poses, i, talking, one.human.gaze);
         const y = pose.y + ground(pose.x, pose.z);
         one.human.root.position.set(pose.x, y, pose.z);
-        one.human.live(dt, stance(w, i, pose, talking.has(i), one.human.gazes ? one.human.gaze : undefined));
+        one.human.live(dt, stance(w, i, pose, talking.has(i), one.human.gazes ? one.human.gaze : undefined), i, company);
         const inShot = seated && mySeat === p.at && this.tables.byKind.get(PLACES[p.at].kind)?.hide?.(pose, this.camera.position);
         // Nobody is seen from inside.
         const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < (mine ? 0.6 : 1.05) && Math.abs(this.camera.position.y - y - 1.2) < 1;

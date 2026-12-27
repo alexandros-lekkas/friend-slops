@@ -26,7 +26,8 @@ export interface Rules<W extends PartyWorld, A, E> {
   returnAfter?: number;
   /** Reject malformed network acts before handing them to the simulation. */
   valid?(act: A): boolean;
-  /** A replacement for a changed world field when its contents are private to a seat. */
+  /** A replacement for a world field private to a seat, evaluated each snapshot.
+   * `players` also filters movement packets; preserve seat order and redact hidden bodies. */
   visible?(world: W, key: string, seat: number): unknown;
   create(world?: W): Sim<W, A, E>;
   /** The host leaves and a friend's browser runs the round from there. What the rules know beside the world, as plain JSON:

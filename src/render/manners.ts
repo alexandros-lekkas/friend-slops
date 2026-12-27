@@ -41,6 +41,7 @@ const calls = (rounds: number): Word[] => Array.from({ length: rounds }, (_, i) 
 /** A voice for the emotes can start on the same times. Shushing and shivering go through closed lips, and a dance has its own face. */
 export function words(body: string, emote: number): readonly Word[] {
   if (Number.isNaN(personNumber(body))) return [];
+  if (emote === 10) return [[0.28, 0.6, 1], [0.67, 0.92, 0.9], [1.05, 1.31, 1], [1.7, 2.05, 0.85]];
   if (emote === 1) return [[0.3, 0.62, 1]];
   if (emote === 2) return [[0.28, 0.5, 0.9], [1.42, 1.6, 0.6]];
   if (emote === 3) return CALLS[mannerOf(body).rounds] ??= calls(mannerOf(body).rounds);

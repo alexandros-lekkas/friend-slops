@@ -523,6 +523,8 @@ it('who may come in shows with Invite, stays while it is turned, and goes with t
   const down = (on: string) => heard.pointerdown.forEach((f) => f({ target: { closest: (which: string) => (which.includes(on) ? {} : null) } }));
   expect(open()).toBe(false);
   await press('invite');
+  expect($('invite').innerHTML).toBe('Use code');
+  expect($('more').innerHTML).toBe('MAKER');
   down('#listed');
   expect(open()).toBe(true);
   down('#view');
