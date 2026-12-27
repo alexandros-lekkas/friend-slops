@@ -82,8 +82,8 @@ export const cap = () => solid([
 ], surface);
 export const belly = () => solid([shape(pack(0.4, 14, 0.07), WHITE, SNOW, { at: [0, -0.06, 0], size: [1, 0.72, 1] })], surface);
 export const suit = (color: string) => solid([
-  shape(pack(0.62), WHITE, SNOW, { at: [0, -0.2, 0], size: [1, 0.86, 1] }),
-  shape(pack(0.41), WHITE, SNOW, { at: [0, 0.16, 0], size: [1, 0.72, 1] }),
+  shape(pack(0.62, 26), WHITE, SNOW, { at: [0, -0.2, 0], size: [1, 0.86, 1] }),
+  shape(pack(0.41, 22), WHITE, SNOW, { at: [0, 0.16, 0], size: [1, 0.72, 1] }),
   ...scarfParts(color, 0.4, 0.25, 0.075),
   ...[-0.13, 0.06, 0.22].map((y, i) => shape(ball(0.045, 7), '#2b394c', 1, { at: [0, y, [0.6, 0.42, 0.4][i]] })),
   ...arms(0.12, 0.38),

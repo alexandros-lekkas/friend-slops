@@ -22,7 +22,7 @@ body[data-inside=snow] .gate-play > span {
 /* Clicking throws too, which needs no button of its own. */
 body[data-inside=snow] .gate-play > .move:last-of-type { display: none !important; }
 @media (max-width: 550px) {
-  body[data-inside=snow] #gate-menu h1 { margin-top: 9vh; }
+  body[data-inside=snow] #gate-menu h1 { margin-top: 13vh; }
 }
 /* In one line, clear of the buttons. */
 body[data-inside=snow] .gate-play > aside { right: auto; left: 20px; bottom: 24px; }

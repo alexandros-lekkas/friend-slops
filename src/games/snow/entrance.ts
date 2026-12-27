@@ -23,7 +23,7 @@ export default game({
   scene(scene) {
     const flicker = village(scene), all = field = snowfield(scene, new Snowfx(scene, chimneys));
     return (w, dt, seconds, me, people) => {
-      flicker(seconds);
+      flicker(seconds, all.stage());
       all.draw(w, dt, seconds, me, people);
     };
   },

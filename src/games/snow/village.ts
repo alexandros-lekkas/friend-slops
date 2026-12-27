@@ -99,7 +99,17 @@ function bonfire() {
   const pit = new T.Group().add(logs, fires.mesh);
   pit.position.set(FIRE.x, 0, FIRE.z);
   // The flames stand where their spots are, not where the group is.
-  return { pit, time: fires.mesh.material.uniforms.time };
+  const flames = fires.mesh.geometry.getAttribute('spot') as T.BufferAttribute, home = Array.from({ length: flames.count }, (_, i) => flames.getZ(i));
+  return {
+    time: fires.mesh.material.uniforms.time, pit,
+    /** The flames know their own places. */
+    move(z: number) {
+      if (pit.position.z === z) return;
+      pit.position.z = z;
+      home.forEach((at, i) => flames.setZ(i, at + z - FIRE.z));
+      flames.needsUpdate = true;
+    },
+  };
 }
 
 type Part = ReturnType<typeof shape>;
@@ -359,7 +369,9 @@ export function village(scene: LitScene) {
   const blaze = scene.lights[4];
   blaze.distance = 15;
   blaze.color.set('#ff9a4a');
-  return (seconds: number) => {
+  // In the lobby and for the results people stand where the fire burns in play. It moves behind them.
+  return (seconds: number, stage: boolean) => {
+    fire.move(blaze.position.z = stage ? -3.4 : FIRE.z);
     fire.time.value = sky.time.value = seconds;
     blaze.intensity = 62 + 7 * Math.sin(seconds * 9.1) + 5 * Math.sin(seconds * 14.7 + 1);
   };
