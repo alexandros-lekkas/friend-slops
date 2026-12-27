@@ -124,6 +124,14 @@ it('names stay whole at the edge, off my body and off the game’s own marks', (
   expect(one(100, 480)).toMatchObject({ x: 100, y: 480 });
 });
 
+it('a name behind the big number of the countdown hangs over it, or below where there is no room', () => {
+  const number = { x: 200, y: 300, w: 60, h: 70 }, name = (x: number, y: number, at = number) =>
+    clearNames([at], undefined, [{ id: 1, x, y, w: 30, h: 14, far: 5 }], new Map(), 400, 800, at)[0];
+  for (const y of [240, 300, 360]) expect(name(210, y).y + 14).toBeLessThan(230);
+  expect(name(210, 60, { ...number, y: 80 }).y - 14).toBeGreaterThan(150);
+  expect(name(60, 300)).toMatchObject({ x: 60, y: 300 });
+});
+
 it('no two round buttons touch, and the words of the games find a picture', () => {
   for (const [i, a] of SPOTS.entries()) for (const b of SPOTS.slice(i + 1)) expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(70);
   for (const word of ['Throw', 'Roll', 'Build', 'Smash', 'Lamp', 'Boo', 'Door', 'Use', 'Port', 'Starboard', 'Grab', 'Pebble', 'Whistle', 'Shove / Rock', 'Check / Rattle', 'Work']) expect(wordPicture(word), word).toBeDefined();

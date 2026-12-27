@@ -4,6 +4,7 @@
  * also those of the shadows, which three.js itself leaves until they are needed. Then shapes and pictures, a few per step.
  */
 import * as THREE from 'three';
+import { otherLook } from './makeway';
 
 type Drawn = THREE.Mesh | THREE.Points | THREE.Line | THREE.Sprite;
 type Program = { isReady(): boolean; getUniforms(): unknown };
@@ -104,12 +105,14 @@ interface Has {
   under: string;
   shaders: WeakMap<THREE.Material, Map<string, number>>;
   shapes: WeakMap<THREE.BufferGeometry, WeakMap<object, string>>;
+  /** Glassy looks (makeway.ts) that have been drawn once. */
+  glass: WeakSet<object>;
 }
 let has = new WeakMap<THREE.Scene, Has>();
 const watched = new WeakSet<THREE.BufferGeometry | THREE.WebGLRenderer>();
 function hasOf(renderer: THREE.WebGLRenderer, scene: THREE.Scene, under: string): Has {
   let it = has.get(scene);
-  if (it?.under !== under) has.set(scene, (it = { under, shaders: new WeakMap(), shapes: new WeakMap() }));
+  if (it?.under !== under) has.set(scene, (it = { under, shaders: new WeakMap(), shapes: new WeakMap(), glass: new WeakSet() }));
   if (!watched.has(renderer)) {
     watched.add(renderer);
     renderer.domElement.addEventListener('webglcontextlost', () => void (has = new WeakMap()));
@@ -128,7 +131,8 @@ function seen(had: Has, material: THREE.Material, kind: string): boolean {
 
 const ownShape = (o: Drawn) => (o as THREE.InstancedMesh).isInstancedMesh || (o as THREE.SkinnedMesh).isSkinnedMesh;
 const lookOf = (o: Drawn) => Array.isArray(o.material) ? o.material.map((m) => m.uuid).join() : o.material.uuid;
-const materials = (o: Drawn): THREE.Material[] => (Array.isArray(o.material) ? o.material : [o.material]);
+const each = (look: Drawn['material']): THREE.Material[] => (Array.isArray(look) ? look : [look]);
+const materials = (o: Drawn): THREE.Material[] => each(o.material);
 /** What decides, besides the material, which shader an object gets. */
 function build(o: Drawn): string {
   const { attributes: a, morphAttributes: m } = o.geometry;
@@ -213,8 +217,8 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const dark = { isScene: true, fog: null, environment: null, traverseVisible: (f: (o: THREE.Object3D) => void) => lights.forEach(f) } as unknown as THREE.Scene;
   const had = hasOf(renderer, scene, [lights.map((l) => `${l.type}${l.castShadow}`), renderer.shadowMap.type, renderer.shadowMap.enabled, renderer.toneMapping, !!scene.fog, !!scene.environment, target?.texture.type, target?.samples].join());
   for (const o of all) {
-    const kind = build(o);
-    for (const m of materials(o)) {
+    const kind = build(o), other = otherLook(o);
+    for (const m of other ? [...materials(o), ...each(other)] : materials(o)) {
       if (seen(had, m, kind)) continue;
       renderer.setRenderTarget(target ?? null);
       renderer.compile(only([Object.create(o, { material: { value: m } }) as Drawn]), camera, scene);
@@ -281,7 +285,16 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     (kinds.has(kind) ? rest : first).push(o);
     kinds.add(kind);
   }
-  const line = [...first, ...rest];
+  // One of each glassy look too, worn for that moment.
+  const glass: { o: Drawn; look: Drawn['material'] }[] = [];
+  for (const o of all) {
+    const look = otherLook(o), kind = `glass ${lookOf(o)} ${build(o)}`;
+    if (!look || had.glass.has(look) || kinds.has(kind)) continue;
+    kinds.add(kind);
+    glass.push({ o, look });
+  }
+  const line = [...first, ...rest], solid = line.length;
+  line.push(...glass.map(({ o }) => o));
   const marks: WebGLSync[] = [];
   let many = onShow() ? 1 : 2;
   let quarter = 0;
@@ -293,18 +306,20 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     let vertices = 0;
     while (at < line.length && at - start < many) {
       vertices += line[at].geometry.attributes.position?.count ?? 0;
-      if (at > start && vertices > VERTICES) break;
+      if (at > start && (vertices > VERTICES || line.indexOf(line[at], start) < at)) break;
       at++;
     }
     const batch = line.slice(start, at);
     const back: (() => void)[] = [];
-    for (const o of batch) {
-      const { frustumCulled, layers: { mask } } = o;
+    for (const [i, o] of batch.entries()) {
+      const { frustumCulled, layers: { mask }, material } = o, pane = glass[start + i - solid];
+      if (pane) o.material = pane.look;
       o.frustumCulled = false;
       o.layers.enable(LAYER);
       back.push(() => {
         o.frustumCulled = frustumCulled;
         o.layers.mask = mask;
+        o.material = material;
       });
       for (let p: THREE.Object3D | null = o; p; p = p.parent) {
         if (p.visible) continue;
@@ -326,6 +341,7 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       Object.assign(scene, { overrideMaterial, matrixWorldAutoUpdate });
       back.reverse().forEach((undo) => undo());
     }
+    for (const { look } of glass.slice(Math.max(0, start - solid), Math.max(0, at - solid))) had.glass.add(look);
     for (const o of batch) {
       const { geometry } = o;
       let looks = had.shapes.get(geometry);

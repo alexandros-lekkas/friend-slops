@@ -49,10 +49,15 @@ export function below(front: Box[], a: NameBox): NameBox {
 }
 
 /** Names in a game keep off everything that lies on the picture and off my own body, and stay whole at the edge. Who is out of the picture has none. */
-export function clearNames(front: Box[], me: Box | undefined, names: NameBox[], rows: Map<number, number>, wide: number, high: number): NameBox[] {
+export function clearNames(front: Box[], me: Box | undefined, names: NameBox[], rows: Map<number, number>, wide: number, high: number, number?: Box): NameBox[] {
   const top = front.filter((b) => b.y < high / 4), edge = 4;
   const moved = names.flatMap((a) => {
     if (a.x < -a.w || a.x > wide + a.w) return [];
+    // Three, two, one: over the number, not behind it. Below it when there is no room.
+    if (number && a.w + number.w > Math.abs(a.x - number.x) && a.h + number.h > Math.abs(a.y - number.y)) {
+      const over = number.y - number.h - a.h - 3;
+      a = { ...a, y: over < 2 * a.h ? number.y + number.h + a.h + 3 : over };
+    }
     a = below(top, { ...a, x: Math.max(a.w + edge, Math.min(wide - a.w - edge, a.x)) });
     // Right over my head at most, or it would seem to be mine.
     if (me && a.w + me.w > Math.abs(a.x - me.x) && a.h + me.h > Math.abs(a.y - me.y)) a = { ...a, y: me.y - me.h - a.h - 3 };

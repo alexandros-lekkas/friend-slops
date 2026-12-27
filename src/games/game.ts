@@ -7,7 +7,7 @@ import { pictureHeight } from '../glass';
 import { wearing, type Wear } from '../render/cast';
 import { Follow } from '../render/follow';
 import { day, LitScene, type Mood } from '../render/light';
-import { clearTo, fadeTo, freeCamera, hides, inWay, type Inside } from '../render/makeway';
+import { clearTo, fadeTo, freeCamera, hides, inWay, mayFade, type Inside } from '../render/makeway';
 import { clearNames, nameAt, type NameBox } from '../render/onename';
 import { shadeUnder } from '../render/shade';
 import { Shore } from '../render/shore';
@@ -110,6 +110,9 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private actors: Actor[] = [];
   private anchors: (Anchors & Record<string, Object3D>)[] = [];
   private things: Object3D[];
+  /** What may fade and has had its glassy look made, and whether the card is getting it now. */
+  private glazed = new WeakSet<Object3D>();
+  private glazing = false;
   private shore?: Shore;
   private reach?: ReturnType<typeof clearTo>;
   /** Who stands in the lobby, in a world of their own that never starts. */
@@ -128,6 +131,8 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private hint = el('aside');
   private count = el('div');
   private counted = false;
+  /** Where the big number stands. */
+  private counts?: Box;
   private ending = 0;
   private ended = false;
   private visualTime?: number;
@@ -334,8 +339,8 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   }
 
   /** What lies on the picture and no name may cover: the line at the top, the buttons and whatever the game itself put on the page. */
-  private front(prompt: string, state: string): Box[] {
-    const key = [prompt, state, innerWidth, innerHeight].join('|');
+  private front(prompt: string, state: string, count: string): Box[] {
+    const key = [prompt, state, count, innerWidth, innerHeight].join('|');
     if (this.fixed.for === key && ++this.fixed.age < 15) return this.fixed.boxes;
     const boxes: Box[] = [], room = innerWidth * innerHeight / 4;
     const add = (e: Element, deep = 0) => {
@@ -344,9 +349,28 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (width * height > room) { if (deep < 3) for (const child of e.children) add(child, deep + 1); }
       else if (width && height && e.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false) boxes.push({ x: x + width / 2, y: y + height / 2, w: width / 2 + 3, h: height / 2 + 3 });
     };
+    this.counts = undefined;
+    if (count) {
+      add(this.count);
+      this.counts = boxes[0];
+    }
     for (const e of [...this.root.querySelectorAll(':scope > strong, :scope > button, #thumbs > button, h1, ol'), document.getElementById('gate-wave'), ...this.own]) if (e) add(e);
     this.fixed = { for: key, age: 0, boxes };
     return boxes;
+  }
+
+  /** Whatever may have to make way gets its glassy shaders in the lobby and before Go. In a round it would stop the picture. */
+  private glaze(): void {
+    if (this.glazing) return;
+    const fresh = [...this.things, ...this.actors.flatMap((a) => a.ready ? [a.person.root] : [])].filter((o) => !this.glazed.has(o));
+    if (!fresh.length) return;
+    for (const o of fresh) {
+      this.glazed.add(o);
+      mayFade(o);
+    }
+    this.glazing = true;
+    void this.app.drawing.getReady(this.scene, this.camera, () => !this.visit.signal.aborted)
+      .catch((error) => console.warn('What fades could not get ready.', error)).then(() => { this.glazing = false; });
   }
 
   /** Between the camera and you, or right before the camera. */
@@ -511,7 +535,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     if (prompt !== this.prompt.textContent) this.prompt.textContent = prompt;
     const mine = pose && !stage && !spec.firstPerson && spec.visible?.(s!.world, s!.me, s!.me) !== false ? nameAt(camera, pose, s!.me, 1.75) : undefined;
     const body = mine && !mine.hidden ? { x: mine.x, y: (mine.y + mine.feet) / 2, w: (mine.feet - mine.y) * 0.22, h: Math.max(0, mine.feet - mine.y) / 2 } : undefined;
-    const names = new Map(clearNames(this.front(prompt, state), body, labels, this.rows, innerWidth, pictureHeight()).map((a) => [a.id, a]));
+    const names = new Map(clearNames(this.front(prompt, state, count), body, labels, this.rows, innerWidth, pictureHeight(), count ? this.counts : undefined).map((a) => [a.id, a]));
     for (const { id } of labels) {
       const at = names.get(id), label = this.labels[id];
       label.hidden = !at;
@@ -519,6 +543,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     }
     shadeUnder(camera, actors);
     app.drawing.draw(scene, camera, visualTime);
+    this.glaze();
     this.juice.settle(camera);
   }
 
