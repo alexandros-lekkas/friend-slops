@@ -10,7 +10,7 @@
 .toast .spark { opacity: 0; }
 .clink .spark { animation: sparkle 580ms ease-out; }
 @keyframes sparkle { 20%, 72% { opacity: 0; } 30%, 43% { opacity: 1; } }
-@keyframes toast { 28%, 42% { transform: translateY(-5px) rotate(var(--tilt, 14deg)); } }
+@keyframes toast { 28%, 42% { transform: translateY(-2px) rotate(var(--tilt, 14deg)); } }
 #panel[data-kind=hilo] { width: min(460px, calc(100vw - 16px)); gap: 8px; padding-bottom: 14px; }
 #panel[data-kind=hilo] header { gap: 12px; }
 #panel[data-kind=hilo] .table-rules { width: auto; font-size: 15px; }
@@ -88,5 +88,5 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .toast.clink svg { animation: raise-glasses 650ms ease-out; }
-  @keyframes raise-glasses { 25%, 45% { transform: translateY(-9px) scale(1.35); } }
+  @keyframes raise-glasses { 25%, 45% { transform: translateY(-1px) scale(1.04); } }
 }

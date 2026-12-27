@@ -27,16 +27,16 @@ export function glasses() {
     const rise = 1 - (1 - Math.min(1, age / 0.14)) ** 2;
     const fall = Math.max(0, (age - 0.44) / 0.34) ** 2;
     const recoil = Math.min(1, Math.max(0, (age - 0.14) / 0.23));
-    const scale = Math.min(innerHeight * 0.24, innerWidth * 0.38);
-    const y = innerHeight * 0.735 + (1 - rise + fall) * innerHeight * 0.5;
-    onCounter(camera, pair, innerWidth / 2, y, scale);
+    const scale = Math.min(innerHeight * 0.218, innerWidth * 0.355);
+    const y = innerHeight * 0.704 + (1 - rise + fall) * innerHeight * 0.5;
+    onCounter(camera, pair, innerHeight < 521 && innerWidth > innerHeight ? innerWidth * 0.38 : innerWidth / 2, y, scale);
     cups.forEach((cup, i) => {
       const side = i ? 1 : -1;
       cup.rotation.z = side * (0.25 * rise - 0.3 * recoil);
-      cup.position.x = side * (0.54 + (1 - rise + fall) * 0.38 + Math.sin(recoil * Math.PI) * 0.07);
+      cup.position.x = side * (0.54 + (1 - Math.min(1, age / 0.14)) * 0.79 + fall * 0.44 + Math.sin(recoil * Math.PI) * 0.07);
     });
     spark.visible = age >= 0.14 && age < 0.46;
-    spark.position.y = 1.1 + 0.22 * recoil;
+    spark.position.y = 1.15 + 0.22 * recoil;
     spark.scale.setScalar(Math.sin(Math.PI * (age - 0.14) / 0.32));
     return pair;
   };

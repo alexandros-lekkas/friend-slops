@@ -7,7 +7,7 @@ import { BRASS } from '../../render/furniture';
 import { fine } from '../../render/fittings';
 import { board, flip, frame, loft, outline, pane, pipe, ENAMEL, NIGHT } from '../../render/deco';
 import { money } from '../../money';
-import { TILES, bombAt, takeMines } from './rules';
+import { BOMBS, TILES, bombAt, takeMines } from './rules';
 import { FACE, X, across, board as mine, look, up } from './touch';
 
 /** Light painted into the edges: bright on top, dark below. */
@@ -61,6 +61,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const bombs = many(shaded(new THREE.SphereGeometry(0.05, 12, 8), 1), ids.length);
   tiles.onBeforeRender = (_r, _s, camera) => { if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) look(camera); };
   const m = new THREE.Matrix4(), size = new THREE.Vector3(), c = new THREE.Color();
+  const flipAxis = new THREE.Matrix4();
   const facing = new THREE.Matrix4().makeRotationY(Math.PI / 2);
   const reveal = ids.map(() => ({ count: 0, at: -1, from: 0, take: 0 }));
   const screens = ids.map((s) => {
@@ -169,13 +170,13 @@ export function scene(tables: Tables, ids: number[]): Scene {
           const scale = focus && mine.held ? 1.075 : focus ? 1.04 : 1;
           put(tiles, n * TILES + i, s, i, height, shade, 1 + lift, scale, show || hit ? 0.32 : 1);
           if (flipping) {
-            m.multiply(new THREE.Matrix4().makeRotationX(Math.PI * Math.min(turn, 1 - turn)));
+            m.multiply(flipAxis.makeRotationX(Math.PI * Math.min(turn, 1 - turn)));
             tiles.setMatrixAt(n * TILES + i, m);
           }
           if (show) put(gems, gem++, s, i, 0.035 + lift * 0.05, 0xffffff, 1, 1 + lift * 0.24);
         }
         if (bomb >= 0) put(bombs, blown++, s, bomb, 0.03, 0x2a0a10, 1, 1 + Math.sin(w.clock * 20) * 0.08, 0.7);
-        screens[n].show(JSON.stringify([open.length, bomb, amount]), (g, cw, ch) => {
+        screens[n].show(JSON.stringify([!!b, open.length, bomb, amount]), (g, cw, ch) => {
           g.fillStyle = '#190c0b'; g.fillRect(0, 0, cw, ch);
           g.strokeStyle = '#db862d'; g.lineWidth = 3;
           g.beginPath(); g.roundRect(2, 2, cw - 4, ch - 4, 28); g.stroke();
@@ -184,7 +185,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
             g.beginPath(); g.arc(x, ch / 2, 5, 0, 2 * Math.PI); g.fill();
           }
           g.fillStyle = bomb >= 0 ? '#ff5a4a' : '#ffcf6a'; g.font = `54px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText(bomb >= 0 ? 'BOOM' : b && open.length ? money(amount) : 'PICK A TILE', cw / 2, ch / 2 + 4, cw - 134);
+          g.fillText(bomb >= 0 ? 'BOOM' : b && open.length ? money(amount) : b ? 'PICK A TILE' : `${BOMBS} MINES`, cw / 2, ch / 2 + 4, cw - 134);
         });
       });
       gems.count = gem;

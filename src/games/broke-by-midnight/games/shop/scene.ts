@@ -94,10 +94,12 @@ function display() {
   const goods = [
     (k: Kit) => {
       k.add('matte', IVORY, loft([[0, 0.34, -0.07, 0.07], [0.048, 0.345, -0.072, 0.072]], 0.046, 0.009));
-      k.add('satin', 0xbd212d, loft([[0.043, 0.33, -0.065, 0.065], [0.09, 0.30, -0.062, 0.062], [0.18, 0.145, -0.058, 0.058]], 0.04, 0.012), { rz: 0.07 });
-      k.ball('matte', 0xe44530, 0.055, { x: -0.119, y: 0.059, sx: 0.74, sy: 0.55 }, 12);
-      k.ball('matte', 0x6f1925, 0.058, { x: 0.03, y: 0.184, sy: 0.17, sz: 0.75 }, 12);
-      for (let i = 0; i < 3; i++) k.pill('matte', IVORY, 0.011, 0.09, { x: -0.112 + i * 0.025, y: 0.093 + i * 0.026, rx: Math.PI / 2 });
+      const shoe = outline([[-0.162, 0.038], [-0.154, 0.08], [-0.135, 0.095], [-0.08, 0.11],
+        [0.01, 0.205], [0.042, 0.211], [0.074, 0.174], [0.115, 0.174], [0.151, 0.20], [0.16, 0.038]]);
+      k.add('satin', 0xd82722, board(shoe, 0.13, 0.018), { z: -0.065 });
+      k.ball('matte', 0x57181d, 0.041, { x: 0.095, y: 0.177, sy: 0.32 }, 12);
+      for (let i = 0; i < 3; i++) k.pill('matte', IVORY, 0.009, 0.045, { x: -0.059 + i * 0.025, y: 0.108 + i * 0.025, z: 0.066, rz: 1.85 });
+      k.ball('matte', IVORY, 0.024, { x: 0.105, y: 0.116, z: 0.066, sz: 0.35 }, 12);
     },
     (k: Kit) => WARES[4](k, 0, 0),
     (k: Kit) => {
@@ -122,11 +124,11 @@ function display() {
       const goodsButton = item.parentElement!;
       const box = item.getBoundingClientRect();
       const lifted = goodsButton.matches(':enabled:is(:hover, :focus-visible)');
-      const size = Math.min(box.width, box.height * 1.24);
+      const size = Math.min(box.width, box.height * 1.12);
       const model = goods[i];
-      onCounter(camera, model, box.left + box.width / 2, box.bottom - (lifted ? 0.27 : 0.17) * size, size * [2.3, 2.15, 2.22, 3.03][i]);
+      onCounter(camera, model, box.left + box.width / 2, box.bottom - (lifted ? 0.27 : 0.17) * size, size * [2.54, 2.35, 2.38, 3.35][i]);
       model.rotation.set(0, -Math.atan2(model.position.x, -model.position.z), 0);
-      model.rotateX(0.22 + Math.atan2(model.position.y, -model.position.z));
+      model.rotateX(0.35 + Math.atan2(model.position.y, -model.position.z));
       if (i === 0) model.rotateY(-0.2);
       if (goodsButton.matches(':disabled')) model.scale.multiplyScalar(0.68);
     });

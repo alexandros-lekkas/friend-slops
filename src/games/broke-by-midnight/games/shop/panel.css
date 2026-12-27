@@ -5,7 +5,7 @@
   & header { position: absolute; width: auto; right: 3px; bottom: 100%; background: #240e12df; padding-left: 14px; border-radius: 22px; }
 }
 #panel[data-kind=shop] .goods {
-  --art: min(24vw, 24dvh, 182px);
+  --art: min(26vw, 25dvh, 186px);
   display: grid; width: 100%; gap: 2px; grid-template-columns: repeat(4, minmax(0, 1fr));
   background: linear-gradient(transparent calc(var(--art) - 6px), #fbd48b calc(var(--art) - 5px), #a26924 var(--art), #4b1f13 var(--art), #2d1014);
   border-radius: 18px; padding: 0 4px 12px;
@@ -20,10 +20,10 @@
   background: radial-gradient(ellipse, #280411, #8b1e33 60%); border: 2px solid #d59a50;
   border-radius: 14%; transform: perspective(90px) rotateX(38deg); box-shadow: 0 5px 0 #3c1810;
 }
-#panel .goods .ware span { font-size: clamp(13px, 3.5vw, 18px); line-height: 1.15; color: #ffebc5; text-wrap: balance; }
+#panel .goods .ware span { font-size: clamp(14px, 3.85vw, 18px); max-width: 90%; line-height: 1.15; color: #ffebc5; text-wrap: balance; }
 .ware em {
-  color: #32140f; font: 900 clamp(15px, 4vw, 24px) var(--head); font-variant-numeric: tabular-nums;
-  background: var(--cream); padding: 4px min(3vw, 28px); border-radius: 7px; box-shadow: 0 3px 1px #250a05; white-space: nowrap;
+  color: #32140f; font: 900 clamp(14px, 3.95vw, 23px) var(--head); font-variant-numeric: tabular-nums;
+  background: var(--cream); padding: 5px min(1.1vw, 14px); border-radius: 7px; box-shadow: 0 3px 1px #250a05; white-space: nowrap;
 }
 #panel .ware:disabled { opacity: 1; }
 #panel .ware:disabled span { opacity: 0.68; }
@@ -34,4 +34,11 @@
 #panel .ware.bought em { animation: bought 780ms ease-out; }
 @keyframes bought {
   0%, 40% { box-shadow: inset 0 0 0 2px #ffd67d, inset 0 0 22px #ffc44c66, 0 0 8px #ffd67d; }
+}
+#panel .ware + .ware { box-shadow: -2px 6px 0 -1px #ffc57d4a; }
+#panel .ware.bought i { animation: receive-item 580ms ease-out; }
+@keyframes receive-item { 32% { transform: translateY(-14%); } 75% { transform: translateY(3%); } }
+@media (max-width: 380px) {
+  #panel .goods .ware em { padding-inline: 3px; font-size: 13px; }
+  #panel .goods .ware span { font-size: 13px; }
 }

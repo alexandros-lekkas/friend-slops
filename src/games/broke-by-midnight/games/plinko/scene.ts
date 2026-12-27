@@ -60,7 +60,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = '#1a0a1acc'; g.strokeText(`${pay}×`, x + 90, 51, 146);
     g.fillStyle = '#fff6e2'; g.fillText(`${pay}×`, x + 90, 51, 146);
   }));
-  const tags = labels(sheet, BINS.length, BINS.map((_, i) => ({ at: new THREE.Matrix4().makeTranslation((i - 5) * PEG, level(i), 0.24), w: 0.735, h: 0.405 })));
+  const tags = labels(sheet, BINS.length, BINS.map((_, i) => ({ at: new THREE.Matrix4().makeTranslation((i - 5) * PEG, level(i), 0.24), w: 0.687, h: 0.405 })));
   tables.add(tags, PLINKO.x, 0, PLINKO.z);
   const flat = tags.geometry.attributes.position.clone(), at = tags.geometry.attributes.position, glow = tags.geometry.attributes.color;
 
@@ -115,10 +115,16 @@ export function scene(tables: Tables, ids: number[]): Scene {
         k.add('glow', 0x64dbc9, peg, { ...p, z: -0.03 }).add('metal', 0xc08c3c, new THREE.CylinderGeometry(0.018, 0.018, 0.17, fine(4, 3), 1, true), { ...p, z: -0.12, rx: Math.PI / 2 });
       }
       // Bins: brass fences with round heads, and a tray that shows what each one pays.
-      const fence = board(outline([[-0.2, 0.86], [0.24, 0.86], [0.24, 1.3], [0.225, 1.36], [0.185, 1.4], [0.13, 1.415], [-0.2, 1.415]]), 0.062, 0.018).rotateY(-Math.PI / 2);
+      const fence = board(outline([[-0.2, 0.86], [0.19, 0.86], [0.19, 1.3], [0.18, 1.36], [0.16, 1.4], [0.13, 1.415], [-0.2, 1.415]]), 0.062, 0.018).rotateY(-Math.PI / 2);
       for (let i = 0; i <= 11; i++) k.add('metal', BRASS, fence, { x: (i - 5.5) * PEG + 0.031 });
+      // A short brass tongue for the high pockets, long for the low ones.
+      for (let i = 0; i < BINS.length; i++) {
+        const x = (i - 5) * PEG, y = level(i) + 0.2;
+        k.box('glow', 0xe2a752, 0.037, 1.38 - y, 0.012, { x, y: (y + 1.38) / 2, z: 0.245 }, 0);
+        k.ball('glow', 0xffe399, 0.042, { x, y: 1.37, z: 0.25, sz: 0.5 }, 8);
+      }
       for (const y of [0.436, 1.287]) k.box('metal', BRASS, 4.58, 0.026, 0.035, { y, z: 0.23 }, 0.008);
-      sign('PLINKO', 0x52e0ff, 0.8, PLINKO.x, 4.62, PLINKO.z + 0.1);
+      sign('PLINKO', 0x52e0ff, 0.72, PLINKO.x, 4.62, PLINKO.z + 0.1);
     },
     event(_view, e, _w, mine) {
       if (e.k === 'bet') me = mine;
@@ -183,8 +189,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
         for (let j = i * 4; j < i * 4 + 4; j++) {
           const grow = 1 + up * 0.2, x = (i - 5) * PEG;
           at.setXYZ(j, x + (flat.getX(j) - x) * grow, level(i) + (flat.getY(j) - level(i)) * (1 + up * 0.2) + up * 0.05, flat.getZ(j) + up * 0.12);
-          const c = nearing.has(i) ? 2.8 : 1 + up * 1.4;
-          glow.setXYZ(j, c, c, c);
+          const c = nearing.has(i) ? 1.45 : 1 + up * 0.6;
+          glow.setXYZ(j, c, c, nearing.has(i) ? 0.6 : c);
         }
       });
       at.needsUpdate = glow.needsUpdate = true;
