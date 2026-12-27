@@ -251,13 +251,13 @@ export class Plaza {
       if (seat && !b.actor.p.emote) b.actor.act(Emote.sit, time);
       b.actor.mood.look = this.title ? { x: this.camera.position.x, y: this.camera.position.y - 1.3, z: this.camera.position.z } : undefined;
       b.actor.walk({ ...b, x: ride?.x ?? b.x, z: ride?.z ?? b.z, y: ride?.y ?? ground(b.x, b.z) + b.y, yaw: seat ? seat.yaw : b.yaw }, dt, time);
-      const ready = b.actor.ready;
+      const crowd = this.bodies.length >= 4;
       // Until the worker returns a friend's cheaper shadow, keep the contact shade
       // under their feet without a second full-detail draw of hair and clothes.
-      if (ready && (i !== this.me || this.bodies.length >= 4)) for (const mesh of b.actor.person.root.children) {
+      if (b.actor.ready && (i !== this.me || crowd)) for (const mesh of b.actor.person.root.children) {
         if (!(mesh instanceof THREE.SkinnedMesh)) continue;
         shades(mesh.geometry);
-        mesh.castShadow = mesh.geometry.drawRange.count < 54000 && (this.bodies.length < 4 || i === this.me && mesh.geometry.drawRange.count < 12000);
+        mesh.castShadow = mesh.geometry.drawRange.count < (crowd ? (i === this.me ? 12000 : 0) : 54000);
         whole(mesh.geometry);
       }
     });
@@ -331,7 +331,7 @@ export class Plaza {
     const [gx, gz] = along(hungry.turn, RADIUS + 2.6);
     const yaw = near ? atan2(sin(atan2(near.x - gx, near.z - gz) + hungry.turn), cos(atan2(near.x - gx, near.z - gz) + hungry.turn)) : 0;
     this.gaze += (max(-0.9, min(0.9, yaw * 1.6)) - this.gaze) * 0.04;
-    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.45, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
+    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.24, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
   }
   private gaze = 0;
 

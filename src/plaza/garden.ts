@@ -28,7 +28,7 @@ export function* headlands() {
 }
 
 export function island() {
-  const steps = PLAIN ? 50 : 72;
+  const steps = PLAIN ? 50 : 68;
   const g = new THREE.PlaneGeometry(58, 58, steps, steps).rotateX(-Math.PI / 2);
   const p = g.getAttribute('position'), color = new Float32Array(p.count * 4), soil = new Float32Array(p.count * 4);
   const grass = new THREE.Color('#717e37'), deep = new THREE.Color('#39522c'), sand = new THREE.Color('#a5855b'), wet = new THREE.Color('#534438');
@@ -54,7 +54,7 @@ export function island() {
 /** Bent blades with tapered tips. The upward normals keep a patch lit as one. */
 function turf() {
   const pos: number[] = [], colors: number[] = [], normals: number[] = [], indices: number[] = [];
-  for (let i = 0; i < (PLAIN ? 6 : 9); i++) {
+  for (let i = 0; i < (PLAIN ? 6 : 8); i++) {
     const a = i * 2.4, r = 0.26 * Math.sqrt(rand(i)), h = 0.125 + 0.145 * rand(i + 34);
     const n = pos.length / 3;
     for (const [t, s] of [[0, -1], [0, 1], [0.61, -1], [0.61, 1], [1, 0]]) {
@@ -274,10 +274,10 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
       let n = 0;
       for (let i = 0; i < matrices.length; i++) {
         if (!frustum.intersectsSphere(bounds[i])) continue;
-        if ((kind === 'fern' || kind === 'blossom') && i % 3 && bounds[i].center.distanceToSquared(eye) > (PLAIN ? 78 : 240) / Math.max(1, party)) continue;
+        if ((kind === 'fern' || kind === 'blossom' || kind === 'shroom') && i % (party >= 4 ? 6 : 3) && bounds[i].center.distanceToSquared(eye) > (PLAIN ? 78 : 240) / Math.max(1, party)) continue;
         if (kind === 'grass') {
           const reach = (PLAIN ? 90 : 215) / Math.max(1, party * party * 0.48);
-          if (bounds[i].center.distanceToSquared(eye) > reach && i % 6) continue;
+          if (bounds[i].center.distanceToSquared(eye) > reach && i % (party >= 4 ? 12 : 6)) continue;
         }
         mesh.setMatrixAt(n, matrices[i]);
         if (patches) mesh.instanceMatrix.array[n * 16 + 5] *= 1 - pressed[patches[i]] * 0.93;

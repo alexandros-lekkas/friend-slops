@@ -14,7 +14,7 @@ export function crossings() {
   for (const { x, z, top, r } of ROCKS) {
     const h = top + 0.64;
     for (let j = 0; j < 5; j++) {
-      const a = j * 2.4 + z, width = r * (0.32 + 0.17 * Math.cos(x + j));
+      const a = j * 2.4 + z, width = r * (0.39 + 0.19 * Math.cos(x + j));
       const height = Math.min(0.74, top * 0.47) * (0.91 + 0.39 * Math.sin(a));
       c.blob([x + 1.07 * r * Math.cos(a), 0.04, z + 1.07 * r * Math.sin(a)], [width, height, width * 1.12],
         { color: '#565952', pattern: STONE, lump: 0.14, fine: 6 });
@@ -29,11 +29,11 @@ export function crossings() {
         c.blob([u, y, v], [size * 0.64, 0.21, size * 0.49], { color: '#606d39', fine: 5 });
       }
     }
-    c.lathe([x, top, z], [[r * 1.33, -h], [r * 1.19, -0.48], [r, -0.15], [r * 0.8, -0.07], [0, -0.07]], 12, { color: '#6b6d65', pattern: STONE, wobble: 0.06 });
-    c.lathe([x, top, z], [[r * 1.05, -0.29], [r, -0.05], [r * 0.71, 0], [0, 0]], 12, { color: '#808139', pattern: MOSSY, wobble: 0.13 });
+    c.lathe([x, top, z], [[r * 1.33, -h], [r * 1.13, -0.48], [r, -0.15], [r * 0.8, -0.07], [0, -0.07]], 12, { color: '#6b6d65', pattern: STONE, wobble: 0.06 });
+    c.lathe([x, top, z], [[r * 1.05, -0.29], [r, -0.05], [r * 0.71, 0], [0, 0]], 12, { color: '#808139', pattern: MOSSY, wobble: 0.18 });
     for (let j = 0; j < 5; j++) {
       const a = j * 2.4 + x;
-      c.blob([x + r * Math.cos(a), top - 0.3 + 0.08 * Math.sin(a), z + r * Math.sin(a)], [0.39, 0.27, 0.33], { fine: 5, color: '#65702f' });
+      c.blob([x + r * Math.cos(a), top - 0.3 + 0.08 * Math.sin(a), z + r * Math.sin(a)], [0.39 + 0.11 * Math.sin(a), 0.24, 0.33 + 0.17 * Math.cos(a)], { fine: 5, color: '#65702f' });
     }
   }
   for (const [a, b] of BRIDGES) {
@@ -86,7 +86,7 @@ export function camp() {
   }
   for (let i = 0; i < 10; i++) {
     const x = -17 + i * 0.98;
-    const z = -8.13 - (i - 5) ** 2 * 0.061;
+    const z = -8.13 - (i - 5) ** 2 * 0.061 + 0.38 * Math.sin(i * 2.4);
     const y = 4.56 - 0.44 * Math.cos(i * 1.4);
     c.blob([x, y / 2 - 0.54, z - 1.39], [1.41, y * 0.59, 1.94], { color: '#817b6e', pattern: STONE, lump: 0.067, fine: 11, turn: [0.09, i / 7, 0.17 * Math.sin(i * 5)] });
     c.blob([x, y - 0.24, z - 0.95], [1.25, 0.37, 1.45], { color: '#556e31' });
@@ -169,7 +169,7 @@ export function lagoon() {
         water += vec3(.59,.79,.74) * (smoothstep(1.44,1.81,n + rip) + 0.085 * smoothstep(0.55,0.94,rip));
         water = mix(water, vec3(.41,.44,.28), (1. - smoothstep(-.45,1.05,edge)) * .78);
         water += vec3(.77,.88,.91) * (1.-smoothstep(0.64,3.74,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.39+n);
-        water = mix(water,vec3(0.12,0.25,0.28),smoothstep(19.,46.,length(p)+n*2.));
+        water = mix(water,vec3(0.12,0.25,0.28),smoothstep(17.,44.,length(p)+n*3.+4.*sin(p.x*.66+p.y*.23)));
         gl_FragColor = vec4(water,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

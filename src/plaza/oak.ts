@@ -1,12 +1,11 @@
 /** The woods. One shared mesh for the bark, one for the windblown sprays on the boughs. */
 import * as THREE from 'three';
-import { Clay } from '../render/clay';
+import { Clay, clayed } from '../render/clay';
 import { bundle, mixed, roll, stem } from '../render/leaf';
 import { GLOW, LIVING, SHINGLES, TRUNK, WOOD_X } from '../render/patterns';
 import { PLAIN, WIND } from '../render/surface';
 import { slim, thrifty } from '../render/thrift';
 import { breathe } from '../render/warm';
-import { barkLight } from './day';
 import { headlands } from './garden';
 import { LADDER, TREES, land } from './layout';
 
@@ -87,8 +86,8 @@ export async function woods() {
         (t, a, r) => {
           grain.push(r * sin(a), t * length, r * cos(a));
           return birch && !gateOak
-          ? mixed('#483732', '#e4dac3', sin(32 * t + 0.56 * cos(3 * a)) > 0.87 && sin(a + 14 * t) > -0.36 ? 0.04 : 0.78)
-          : mixed('#35211d', '#a06c45', 0.48 + 0.15 * cos(5 * a + t * 3 + x) + 0.065 * sin(11 * a - t * 6));
+            ? mixed('#483732', '#e4dac3', sin(32 * t + 0.56 * cos(3 * a)) > 0.87 && sin(a + 14 * t) > -0.36 ? 0.04 : 0.78)
+            : mixed('#35211d', '#a06c45', 0.48 + 0.15 * cos(5 * a + t * 3 + x) + 0.065 * sin(11 * a - t * 6));
         },
         { sides, rows: far ? 3 : birch && width > 0.14 ? 16 : great || width > 0.52 ? 10 : 5, kind: birch && !gateOak ? TRUNK : LIVING, more: () => birch ? 0 : 0.015 });
       branch.setAttribute('rest', new THREE.Float32BufferAttribute(grain, 3));
@@ -127,17 +126,17 @@ export async function woods() {
       const u = cos(a) * (inward ? Math.min(reach, (Math.abs(x) - 5.85) / size) : reach);
       const v = sin(a) * reach * (great && sin(a) > 0 ? 0.29 : 1);
       const h = (first ? 3.31 : 3.05) + i * 0.43 + 0.63 * roll(seed + i * 17) + (inward ? 0.77 : 0) + (birch ? 1.1 + 0.76 * sin(seed) : 0);
-      limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, h + 2.34, v]], width * 0.51, gateOak ? 0.069 : birch ? 0.024 : 0.081, far || birch ? 4 : 7);
+      limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, h + 2.34, v]], width * 0.51, gateOak ? 0.042 : birch ? 0.018 : 0.043, far || birch ? 4 : 7);
       const n = far ? 6 : birch ? 8 : PLAIN ? 10 : 14;
-      const scale = 0.81 + 0.37 * roll(seed + 13 * i);
+      const scale = 0.76 + 0.51 * roll(seed + 13 * i);
       const radius = scale * (first ? 0.91 : gateOak ? 1.14 : birch ? 0.88 : far ? 1.74 : inward ? 1.11 : 1.44);
       for (let j = 0; j < n; j++) {
         const b = j * 2.4 + a, lift = 2 * roll(seed + j * 43 + i) - 1;
-        const spread = j ? radius * Math.sqrt(1 - lift * lift) * (0.78 + 0.74 * roll(j + seed)) : 0;
+        const spread = j ? radius * Math.sqrt(1 - lift * lift) * (0.74 + 0.83 * roll(j + seed)) : 0;
         const side = spread * cos(b), rise = j ? radius * lift * 0.81 : 0;
         const light = 0.74 + 0.064 * i + (rise - side * 0.51) * 0.31 / radius;
         const r = radius * (j ? 0.27 + 0.51 * roll(seed + j * 11 + i) : 0.86);
-        tuft(x + (u + side) * size, y + (h + 2.38 + rise) * size,
+        tuft(x + (u + side) * size, y + (h + 2.29 + rise) * size,
           z + (v + spread * sin(b)) * size, r * size, tone.clone().multiplyScalar(light));
       }
     }
@@ -161,7 +160,7 @@ export async function woods() {
   g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
   g.setAttribute('radius', new THREE.Float32BufferAttribute(radii, 1));
   g.setIndex(index);
-  const wood = new THREE.Mesh(bundle(bark), barkLight);
+  const wood = new THREE.Mesh(bundle(bark), clayed);
   wood.receiveShadow = true;
   slim(wood.geometry);
   thrifty(wood, 0.15);
