@@ -1,8 +1,8 @@
-/** The casino inputs and the state its host and guests use for prediction. */
+/** What the party code needs to know about a game. */
 export interface Input { mx: number; mz: number; yaw: number; pitch: number; jump: boolean; sprint: boolean }
 export const idleInput = (yaw = 0): Input => ({ mx: 0, mz: 0, yaw, pitch: 0, jump: false, sprint: false });
 export interface Body { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; jumpHeld?: boolean; buffer?: number }
-export interface Person extends Body { id: number; here: boolean; /** Seated somewhere, or -1. */ at: number; /** On the floor until this moment. */ down: number }
+export interface Person extends Body { id: number; here: boolean; /** Seated somewhere, or -1. */ at?: number; /** On the floor until this moment. */ down?: number }
 export interface PartyWorld { clock: number; players: Person[] }
 
 /** The rules, run by the host only. */
@@ -17,6 +17,13 @@ export interface Sim<W extends PartyWorld, A, E> {
   step(): void;
 }
 export interface Rules<W extends PartyWorld, A, E> {
+  /** A game can start as soon as the invited players have acknowledged their seats. */
+  start?(game: Sim<W, A, E>): void;
+  over(world: W): boolean;
+  /** Seats a new friend may take now. Without an answer, every one nobody sits in. */
+  open?(world: W): number[] | undefined;
+  /** Seconds to show the results before returning automatically. Omit to wait for the host. */
+  returnAfter?: number;
   /** Reject malformed network acts before handing them to the simulation. */
   valid?(act: A): boolean;
   /** A replacement for a changed world field when its contents are private to a seat. */

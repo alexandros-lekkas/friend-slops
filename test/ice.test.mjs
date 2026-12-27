@@ -194,10 +194,16 @@ it('without secrets the clock asks nobody', async () => {
 });
 it('sends /ice to the worker and has limits of its own', () => {
   const text = readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'), all = JSON.parse(text);
-  expect(all.triggers.crons).toContain('*/15 * * * *');
+  expect(all.triggers.crons).toEqual([]);
   expect(all.assets.run_worker_first).toContain('/ice');
   expect(new Set(all.ratelimits.map((r) => r.namespace_id)).size).toBe(all.ratelimits.length);
 });
 it('the play log hears which way a line took, never an address', () => {
   expect(clean([{ t: 1, kind: 'line', way: 'relay', ms: 900, address: '192.0.2.1' }, { t: 1, kind: 'line', way: '192.0.2.1' }])).toEqual([{ t: 1, kind: 'line', way: 'relay', ms: 900 }, { t: 1, kind: 'line' }]);
+});
+it('in free-only mode never issues TURN credentials or calls the API, even with inherited keys', async () => {
+  env.FREE_ONLY = '1';
+  await tick();
+  expect(await servers()).toEqual([]);
+  expect(calls).toEqual([]);
 });

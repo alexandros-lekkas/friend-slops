@@ -27,11 +27,24 @@ it('one can walk from the arrival to every gate', () => {
 });
 
 it('walks straight across the open middle into Hungry Totem', () => {
-  expect(GATES.map(g => g.game)).toEqual(['hungry-totem', 'broke-by-midnight']);
+  expect(GATES[0].game).toBe('hungry-totem');
+  expect(GATES[1].game).toBe('broke-by-midnight');
+  expect(new Set(GATES.map((g) => g.game)).size).toBe(GATES.length);
+  for (const gate of GATES.slice(1)) expect(gate.load && gate.model).toBeTypeOf('function');
   const w = somebody();
   for (let i = 0; i < 450; i++) walk(w, { ...still, z: -1 }, 1 / 60);
   expect(w.x).toBe(0);
   expect(throughGate(w.x, w.z)).toBe(GATES[0]);
+});
+
+it('walks from the open middle through every registered door', () => {
+  for (const g of GATES) {
+    const w = somebody(0, 0);
+    for (let i = 0; i < 450 && !throughGate(w.x, w.z); i++) {
+      walk(w, { ...still, x: Math.sin(g.turn), z: -Math.cos(g.turn) }, 1 / 60);
+    }
+    expect(throughGate(w.x, w.z)).toBe(g);
+  }
 });
 
 it('a jump comes down again', () => {
@@ -81,10 +94,9 @@ it('a place in the world arrives as it was sent, and nonsense does not', () => {
   for (const k of ['x', 'z', 'y', 'vx', 'vz', 'yaw'] as const) expect(got[k]).toBeCloseTo(w[k], 1);
   expect(got.grounded).toBe(false);
   expect(readPlace(packPlace(somebody(30, 9)))).toBeUndefined();
-  expect(readPlace(packPlace(w, 1))!.room).toBe(1);
   expect(got.room).toBe(0);
-  expect(readPlace(packPlace(w, 2))?.room).toBe(2);
-  for (const room of [3, 4, 255]) expect(readPlace(packPlace(w, room))).toBeUndefined();
+  for (let room = 1; room <= GATES.length; room++) expect(readPlace(packPlace(w, room))!.room).toBe(room);
+  for (const room of [GATES.length + 1, 255]) expect(readPlace(packPlace(w, room))).toBeUndefined();
   expect(isPlace(new Uint8Array([2, 0, 0]))).toBe(false);
 });
 

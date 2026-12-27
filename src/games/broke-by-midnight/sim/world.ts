@@ -1,6 +1,6 @@
 import { DAYS, NIGHTS, canLight, night, type Entry, type Perk } from './evening';
 export { DAY, DAYS, NIGHT } from './evening';
-import type { Body } from '../party/types';
+import type { Body } from '../../party/types';
 import { PLACES } from './room';
 import type { Regular } from './regulars';
 

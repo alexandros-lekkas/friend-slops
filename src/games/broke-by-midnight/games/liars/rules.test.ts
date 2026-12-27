@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { HostSession } from '../../party/session';
-import { idleInput } from '../../party/types';
+import { HostSession } from '../../../party/session';
+import { idleInput } from '../../../party/types';
 import { RULES } from '../../sim/game';
 import { at, dice, goTo, run, started } from '../../test/helpers';
 import { ANTE, decide, DICE, maximum, roll, SEATS, verdict, type Round } from './rules';

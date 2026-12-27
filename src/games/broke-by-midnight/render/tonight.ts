@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Kit } from '../party/kit';
 import { ground, PLACES } from '../sim/room';
-import type { Body } from '../party/types';
+import type { Body } from '../../party/types';
 import { loan, twist, type World } from '../sim/world';
 
 const HIGH = 5.4;

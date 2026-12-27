@@ -3,7 +3,7 @@ import { meant, settings } from '../../../settings';
 import { Steering } from '../../../steering';
 import { Thumb } from '../../../thumbstick';
 import { screen } from '../screen';
-import { idleInput, type Input } from './types';
+import { idleInput, type Input } from '../../party/types';
 
 export class Controls extends Steering {
   forced = false;

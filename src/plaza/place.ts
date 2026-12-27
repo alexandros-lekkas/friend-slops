@@ -8,7 +8,7 @@ import { breathe } from '../render/warm';
 import { daylight } from './day';
 import { woods } from './oak';
 import { grove, island } from './garden';
-import { lintel, midnight, temple } from './gates';
+import { lintel, temple } from './gates';
 import { horizon } from './horizon';
 import { camp, crossings, falls, lagoon, spray } from './lagoon';
 import { FLOOR, GATES, HULL, LEVEL, TREES, RADIUS, TORCHES, along, ground, land, soil } from './layout';
@@ -64,8 +64,16 @@ export async function build(prepare: (group: THREE.Group) => void) {
   await breathe();
   root.add(lintel());
   prepare(root);
-  for (const make of [horizon, ...(GATES[1] ? [midnight] : []), woods, crossings, camp]) {
+  for (const make of [horizon, woods, crossings, camp]) {
     root.add(await make());
+    await breathe();
+  }
+  for (const gate of GATES) if (gate.model) {
+    const model = (await gate.model()).default();
+    const [x, z] = along(gate.turn, RADIUS - 1.94);
+    model.position.set(x, ground(x, z), z);
+    model.rotation.y = -gate.turn;
+    root.add(model);
     await breathe();
   }
   const flowers: Playground['flowers'] = [];
