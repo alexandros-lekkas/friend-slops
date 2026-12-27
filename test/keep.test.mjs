@@ -45,6 +45,12 @@ it('does not expire the lazy file that both builds still need', async () => {
   expect(await keep(dir, 'https://x', site(files), NOW, true)).toBe(1);
   expect(JSON.parse(readFileSync(join(dir, 'kept.json'), 'utf8'))[0][0]).toBe('/assets/index-before.js');
 });
+it('keeps what the page before would fetch only at a gate', async () => {
+  writeFileSync(join(dir, 'assets.json'), '["/assets/same-1.js","/assets/floor-same.webp"]');
+  const files = { '/sw.js': worker('/assets/index-before.js'), '/assets.json': '["/assets/index-before.js","/assets/entrance-before.js","/assets/floor-same.webp"]', '/assets/index-before.js': 'a', '/assets/entrance-before.js': 'b' };
+  expect(await keep(dir, 'https://x', site(files), NOW, true)).toBe(2);
+  expect(readFileSync(join(dir, 'assets/entrance-before.js'), 'utf8')).toBe('b');
+});
 it('goes on without a file it cannot get, and without a list of kept ones', async () => {
   expect(await keep(dir, 'https://x', site({ '/sw.js': worker('/assets/a-1.js', '/assets/b-1.js'), '/assets/b-1.js': 'b' }), NOW)).toBe(1);
 });

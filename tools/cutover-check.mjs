@@ -118,6 +118,18 @@ async function check() {
     assert.match((await get('/art/cover.mp4')).headers.get('content-type') ?? '', /video\/mp4/);
   }
 
+  // The casino is not in the offline copy and must still be there at its gate.
+  if (!values.old && !values.baseline) {
+    const assets = JSON.parse(await file('/assets.json')), gate = assets.filter((path) => !files.includes(path));
+    assert(gate.some((path) => /^\/assets\/entrance-[\w-]+\.js$/.test(path)), 'No casino files');
+    assert(!page.includes('/assets/entrance-'), 'The start screen links the casino');
+    for (const path of gate) {
+      const body = await file(path);
+      if (values.dist) assert(body.equals(readFileSync(join(values.dist, path))), 'Different ' + path);
+    }
+    console.log(gate.length, 'files only at a gate or on demand');
+  }
+
   const request = { 'sec-fetch-site': 'same-origin' };
   const list = await get('/rooms?v=' + entry.split('/').pop(), 200, request);
   noStore(list);

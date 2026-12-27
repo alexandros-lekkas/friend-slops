@@ -1,6 +1,6 @@
 /**
  * A page that is open during a release still asks for its own files. So the built files of the last day go out with each new version.
- * Run after the build and the tests, before the upload. Only a first staging deploy may have no predecessor.
+ * Run after the build and the tests, before the upload. Only a first deploy may have no predecessor.
  *   node deploy/keep.mjs folder address [--required]
  */
 import { copyFileSync, readdirSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -38,6 +38,9 @@ export async function keep(dir, site, get = fetch, now = Date.now(), required = 
     const script = await (await ask(entry)).text();
     for (const [name] of script.matchAll(/ultra-[\w-]+\.js/g)) live.push('/assets/' + name);
   }
+  // The casino is fetched at its gate and is not in the offline copy either. Releases before this list have no such file.
+  const all = await ask('/assets.json').then((a) => a.json()).catch(() => []);
+  if (Array.isArray(all)) live.push(...all.filter((file) => typeof file === 'string'));
   const kept = await ask('/kept.json').then((a) => a.json()).catch(() => []);
   const mine = new Set(list(readFileSync(join(dir, 'sw.js'), 'utf8')));
   // A shared lazy file may already belong to this build even though it is absent from FILES.
@@ -46,6 +49,7 @@ export async function keep(dir, site, get = fetch, now = Date.now(), required = 
     const source = readFileSync(join(dir, ownEntry), 'utf8');
     for (const [name] of source.matchAll(/ultra-[\w-]+\.js/g)) mine.add('/assets/' + name);
   }
+  if (existsSync(join(dir, 'assets.json'))) for (const file of JSON.parse(readFileSync(join(dir, 'assets.json'), 'utf8'))) mine.add(file);
   const wanted = choose(live, kept, mine, now);
   const done = [];
   mkdirSync(join(dir, 'assets'), { recursive: true });

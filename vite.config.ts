@@ -33,13 +33,15 @@ const offlineFiles: Plugin = {
   closeBundle() {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
-    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'index.html' && f !== 'carry/index.html' && !atGate.some((pattern) => pattern.test(f)) && !UNUSED.test(f)).sort();
+    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'assets.json' && f !== 'index.html' && f !== 'carry/index.html' && !atGate.some((pattern) => pattern.test(f)) && !UNUSED.test(f)).sort();
     const hash = createHash('sha256');
     for (const f of [...files, 'index.html']) hash.update(readFileSync(`${out}/${f}`));
     const worker = readFileSync('public/sw.js', 'utf8')
       .replace("'BUILD'", JSON.stringify(hash.digest('hex').slice(0, 12)))
       .replace("['/']", JSON.stringify(['/', ...files.map((f) => `/${f}`)]));
     writeFileSync(`${out}/sw.js`, worker);
+    // Also what only a gate or a setting asks for, so the next release can keep it for open pages (deploy/keep.mjs).
+    writeFileSync(`${out}/assets.json`, JSON.stringify(globSync('assets/*.*', { cwd: out }).map((f) => `/${f}`).sort()));
   },
 };
 
