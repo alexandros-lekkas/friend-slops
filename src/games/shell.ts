@@ -64,7 +64,7 @@ export class Shell {
         else back();
       },
       talking: () => new Set([...document.getElementById('members')!.children].flatMap((row, i) => {
-        const seat = this.active?.match?.seatOf(i);
+        const seat = this.active?.match ? this.active.match.seatOf(i) : i;
         return seat !== undefined && row.classList.contains('speaks') ? [seat] : [];
       })),
     });

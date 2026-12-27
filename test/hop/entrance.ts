@@ -7,7 +7,7 @@ import { hop } from './rules';
 export default game({
   title: 'Hop the Line', players: [1, 8], rules: hop,
   winner: (w) => w.state.winner < 0 ? 'Time’s up!' : w.state.winner,
-  prompt: (w) => 'Jump the stripe · ' + Math.ceil(15 - w.clock),
+  prompt: (w) => 'Jump the stripe · ' + Math.max(0, Math.ceil(15 - w.clock)) + 's',
   scene(scene) {
     const end = hurdle();
     end.position.z = -5;

@@ -9,7 +9,9 @@
 }
 :is(.gate-play > button, #gate-menu button) { pointer-events: auto; cursor: pointer; min-height: 48px; }
 :is(.gate-play > button, #gate-menu button).main { background: var(--gold); border-color: #fff3ae; min-width: 7em; }
-:is(.gate-play > button, #gate-menu button):hover, :is(.gate-play > button, #gate-menu button):focus-visible { background: #fff7c0; outline: 4px solid #2d598b; outline-offset: 3px; }
+:is(.gate-play > button, #gate-menu button):hover { background: #fff7c0; }
+#gate-menu button.main:hover { background: #ffce58; }
+:is(.gate-play > button, #gate-menu button):focus-visible { outline: 4px solid #2d598b; outline-offset: 3px; }
 :is(.gate-play > button, #gate-menu button):active { translate: 0 2px; }
 .gate-play .mic { position: absolute; left: max(15px, env(safe-area-inset-left)); top: var(--safe); width: 50px; height: 50px; padding: 0; --icon: 26px; }
 .gate-play .mic[aria-pressed=false]::after { content: ''; position: absolute; inset: 8px 20px; rotate: -42deg; background: #bd4436; border-radius: 2px; }
@@ -37,3 +39,17 @@
 @media (max-width: 600px) {
   .gate-play #thumbs .say { right: var(--r); top: calc(var(--safe) + 60px); }
 }
+.gate-play #thumbs :is(.jump,.stop,.say) {
+  border-radius: 50%; padding: 0; background: #fffdf6; border: 3px solid #ffc852; box-shadow: var(--shade); color: #233856;
+}
+.gate-play #thumbs :is(.jump,.stop,.say).down { background: #ffc044; }
+.gate-play #thumbs :is(.stop,.say) { --s: 50px; }
+.gate-play #thumbs :is(.jump,.stop,.say) > span { filter: none; }
+.gate-play .mic { display: grid; place-items: center; padding: 0; }
+.gate-play .mic .ui-icon { margin: 0; }
+.gate-play > aside {
+  position: absolute; left: 50%; bottom: 4vh; translate: -50%; padding: 9px 16px;
+  color: white; border-radius: 18px; font-size: 16px; background: #172941dc;
+  white-space: nowrap; text-shadow: 0 1px 2px #1c1824;
+}
+.gate-play kbd { font: inherit; color: #ffd472; }
