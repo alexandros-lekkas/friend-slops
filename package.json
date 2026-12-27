@@ -5,6 +5,7 @@
   "private": true,
   "license": "MIT",
   "author": "Alexandros Lekkas",
+  "homepage": "https://friend-slops.aflekkas.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/alexandros-lekkas/friend-slops.git"

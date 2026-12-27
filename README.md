@@ -2,17 +2,23 @@
 
 Party games for you and your friends, in the browser. Meet on a plaza, walk to a gate, play together.
 
+<!-- PICTURE 1: docs/media/plaza.webp, 1600x800, takes the place of the one below. -->
 ![Friends in bright hoodies on a sunny plaza with flags](public/art/share.jpg)
 
-<!-- PLAY LINK: put the address here once it is live, e.g. **[Play now](https://...)** -->
-**Play:** the address comes here soon. Until then, [run it yourself](#run-it).
+<!-- PLAY LINK, once it is live: **[Play now](https://friend-slops.aflekkas.com)** -->
+**Play:** soon at `friend-slops.aflekkas.com`. Until then, [run it yourself](#run-it).
 
 | Gate | |
 |---|---|
 | **Hungry Totem** | Escape the island. Feed the totem. Don't trust what it says. |
 | **[Broke by Midnight](docs/broke-by-midnight.md)** | Five nights at the casino. Pay the shark, or outrun your friends on the leaderboard. |
 
+<!-- PICTURES 2 and 3, side by side:
+<p><img src="docs/media/hungry-totem.gif" width="49%" alt="Friends run from the killer through the jungle at night"> <img src="docs/media/broke-by-midnight.gif" width="49%" alt="Friends cheer round the roulette table"></p>
+-->
 Up to eight friends in a room. Share a code or a link. No account and nothing to install, on a computer or a phone.
+
+<!-- PICTURE 4: docs/media/phone.webp, 1200x554, the plaza on a phone on its side. -->
 
 ## Run it
 
