@@ -39,7 +39,7 @@ function round(s: number, luck: Luck, bold: boolean, amt: number, lanes: number[
     }
     case 'liars': {
       const hands = Array.from({ length: SEATS }, (_, p) => ({ p, seat: p, dice: roll(luck) }));
-      const r: Round = { hands, turn: pick(SEATS, luck), bidder: -1, bid: 0, since: 0 };
+      const r: Round = { hands, shown: 0, turn: pick(SEATS, luck), bidder: -1, bid: 0, since: 0 };
       for (;;) {
         const bid = decide(hands[r.turn].dice, SEATS, r.bid, luck);
         if (!bid) break;
