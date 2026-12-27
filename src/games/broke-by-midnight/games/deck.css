@@ -31,8 +31,8 @@
 }
 
 /* The felt and rail show through between the controls. */
-:host(.seated) #hud:has(#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])) #ranks { display: none; }
-#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])[data-kind] {
+:host(.seated) #hud:has(#panel:is([data-kind=liars], [data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])) #ranks { display: none; }
+#panel:is([data-kind=liars], [data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])[data-kind] {
   --bar-width: 640px;
   left: 50%; right: auto; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom));
   width: min(var(--bar-width), calc(100vw - 18px)); gap: 7px; padding: 0; border: 0; background: none;
