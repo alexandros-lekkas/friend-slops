@@ -115,7 +115,9 @@ function midnight(rng: Rng) {
 export const FAIR: Record<string, Recipe> = {
   'plaza-hover': { lufs: -34, make: () => blend(0.13, [button(988, 0.13)], [strike([[2080, 1, 0.032]], 0.04, 0.002), 0, 0.55]) },
   'plaza-click': { lufs: -32, make: () => blend(0.23, [button(587, 0.19)], [button(1174, 0.2), 0.02, 0.34]) },
-  'plaza-join': { lufs: -28, make: () => blend(0.68, [button(440, 0.24)], [button(659, 0.26), 0.09], [button(1047, 0.42), 0.2]) },
+  // B, A, then home to the plaza's D, with the soft third underneath.
+  'plaza-join': { lufs: -28, make: () => blend(0.76, [button(494, 0.18)], [button(440, 0.19), 0.105, 0.78],
+    [button(587, 0.46), 0.28], [button(370, 0.41), 0.291, 0.39]) },
   'plaza-leave': { lufs: -28, make: () => blend(0.74, [button(1047, 0.22)], [button(659, 0.26), 0.11], [button(440, 0.5), 0.23], [button(880, 0.28), 0.24, 0.19]) },
   'plaza-shut': { lufs: -29, make: (rng) => blend(0.4, [shape(level(whoosh(rng, 0.34, 310, 2400, 1.2, 0.7)), (t) => Math.min(1, t / 0.08))],
     [shape(tone(line([0, 225], [0.31, 760]), 0.32), swell(0.25, 0.32)), 0, 0.24], [bubble(930, 0.065), 0.304, 0.45]) },

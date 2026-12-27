@@ -265,12 +265,16 @@ it('cuts the walls, but neither people nor their shadows', () => {
   const cutter = new Cutter(renderer as unknown as THREE.WebGLRenderer);
   vi.unstubAllGlobals();
   const plane: Plane = { normal: new THREE.Vector3(0, 0, 1), at: new THREE.Vector3(), left: 1, right: 1, top: 1, bottom: 1, ends: [9, 9], high: 9 };
-  const scene = vi.fn(() => { renderer.shadowMap.render(); for (const o of [wall, body, hat, away]) renderer.renderBufferDirect(null, null, null, null, o, null); });
+  const empty = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 1);
+  empty.count = 0;
+  const scene = vi.fn(() => { renderer.shadowMap.render(); for (const o of [wall, body, hat, away, empty]) renderer.renderBufferDirect(null, null, null, null, o, null); });
   cutter.draw([plane, plane], new THREE.PerspectiveCamera(), scene, [body]);
   expect(drawn).toEqual([['wall', 0], ['wall', 2], ['body', 0], ['hat', 0], ['away', 2]]);
   expect(on.size).toBe(0);
   drawn.length = 0;
+  empty.count = 1;
   cutter.draw([], new THREE.PerspectiveCamera(), scene);
+  expect(drawn).toHaveLength(6);
   expect(drawn.every(([, n]) => n === 0)).toBe(true);
   CUTS.most = 3;
 });

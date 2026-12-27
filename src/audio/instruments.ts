@@ -121,10 +121,13 @@ function fog(notes: [number, number][], rng: Rng): Wave {
   return mix(level(x), level(breath), 0, 0.16);
 }
 
-/** Felt on a tine. A slow attack and a quiet octave, without the metal buzz or the click of the thumb. */
+/** Felt on a tine. The short upper partials die away while the warm fundamental keeps ringing. */
 function tine(note: number): Wave {
   const ring = lerp(1.3, 0.75, clamp01((note - 57) / 24));
-  return shape(tone(midi(note), ring, [1, 0.09, 0.025]), swell(0.045, ring, 5));
+  const f = midi(note);
+  const body = tone(f, ring, [1, 0.13, 0.025]);
+  mix(body, strike([[2.012 * f, 0.25, 0.22], [3.94 * f, 0.1, 0.1]], 0.48, 0.008));
+  return shape(body, swell(0.045, ring, 5));
 }
 
 /** What a hollow in a boulder does to a voice: a few short boxy echoes and a rumble. */

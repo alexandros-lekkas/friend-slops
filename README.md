@@ -2,23 +2,20 @@
 
 Party games for you and your friends, in the browser. Meet on a plaza, walk to a gate, play together.
 
-<!-- PICTURE 1: docs/media/plaza.webp, 1600x800, takes the place of the one below. -->
-![Ten friends and Slop, a stitched star in a party hat, in a forest clearing between two game gates](public/art/share.jpg)
+![Five friends waving with Slop between the stone mouth and the casino](docs/media/plaza.webp)
 
-<!-- PLAY LINK, once it is live: **[Play now](https://friend-slops.aflekkas.com)** -->
-**Play:** soon at `friend-slops.aflekkas.com`. Until then, [run it yourself](#run-it).
+**[Play now](https://friend-slops.aflekkas.com)**
 
 | Gate | |
 |---|---|
 | **Hungry Totem** | Escape the island. Feed the totem. Don't trust what it says. |
 | **[Broke by Midnight](docs/broke-by-midnight.md)** | Five nights at the casino. Pay the shark, or outrun your friends on the leaderboard. |
 
-<!-- PICTURES 2 and 3, side by side:
-<p><img src="docs/media/hungry-totem.gif" width="49%" alt="Friends run from the killer through the jungle at night"> <img src="docs/media/broke-by-midnight.gif" width="49%" alt="Friends cheer round the roulette table"></p>
--->
+<p><img src="docs/media/hungry-totem.gif" width="49%" alt="Friends flee the killer in the jungle at night"> <img src="docs/media/broke-by-midnight.gif" width="49%" alt="Friends laugh after a lost hand of blackjack"></p>
+
 Up to eight friends in a room. Share a code or a link. No account and nothing to install, on a computer or a phone.
 
-<!-- PICTURE 4: docs/media/phone.webp, 1200x554, the plaza on a phone on its side. -->
+![The plaza with touch controls on a phone](docs/media/phone.webp)
 
 ## Run it
 

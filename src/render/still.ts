@@ -9,6 +9,10 @@ const plain = THREE.Object3D.prototype.updateMatrixWorld;
 export function settle(o: Kept): void {
   // Skinned meshes and cameras have more to do.
   if (o.updateMatrixWorld !== plain) return o.updateMatrixWorld(true);
+  place(o);
+}
+
+function place(o: Kept): void {
   const parent = o.parent as Kept | null;
   if (o.matrixAutoUpdate) {
     const { position: p, quaternion: q, scale: s } = o;
@@ -36,7 +40,5 @@ export function settle(o: Kept): void {
 
 /** From now on this scene is worked out that way. */
 export function thriftyScene(scene: THREE.Scene): void {
-  scene.updateMatrixWorld = () => {
-    for (const o of scene.children) if (o.visible) settle(o);
-  };
+  scene.updateMatrixWorld = () => place(scene);
 }

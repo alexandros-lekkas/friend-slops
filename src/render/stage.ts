@@ -257,7 +257,7 @@ export class Actor {
     const { p } = this;
     if (emote === Emote.own && !(this.key in KILLERS)) return;
     p.emote = emote === p.emote && EMOTE_TIME[emote] === Infinity ? 0 : emote;
-    this.enough = time + Math.min(EMOTE_TIME[emote], 14);
+    this.enough = time + (emote === Emote.sit ? Infinity : Math.min(EMOTE_TIME[emote], 14));
   }
 }
 type Habit = 'warm' | 'talk' | 'afraid' | 'cheer';

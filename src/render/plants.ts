@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bow, bundle, crown, heart, leaf, mixed, plumes, roll, spun, stem, step, type Puff } from './leaf';
-import { FOLIAGE, SMOOTH, STONE } from './patterns';
+import { FOLIAGE, GROUND, SMOOTH, STONE } from './patterns';
 import { egg, grow, rand, sculpt, type Shape, type V } from './sculpt';
 
 const { sin, cos, max, min, PI } = Math;
@@ -205,7 +205,7 @@ export function palm(far = false): THREE.BufferGeometry {
   const top: V = [lean(6.1), 6.1, 0];
   const rings = 12;
   // Let the scars bunch up and spread along the bend. The end rings stay at the foot and crown.
-  const scar = (t: number) => t + 0.012 * sin(t * PI * 4);
+  const scar = (t: number) => t + 0.019 * sin(t * PI * 4) + 0.006 * sin(t * PI * 10);
   const parts = [
     // The lip catches a sliver of light above each scar.
     stem(Array.from({ length: 7 }, (_, i) => [lean(i * 1.04 - 0.15), i * 1.04 - 0.15, 0] as V), (t) => {
@@ -214,6 +214,11 @@ export function palm(far = false): THREE.BufferGeometry {
     }, (t, a) => {
       const k = (t * rings) % 1;
       const c = mixed('#533f34', '#6a5344', far ? 0.55 : step(0, 0.65, k)).multiplyScalar(far ? 1 : k < 0.03 ? 0.97 : k > 0.8 ? 1.03 : 1);
+      if (!far) {
+        // Split the old leaf scars into scales, with a pale lip above the seam.
+        const scale = sin(4 * a + 2 * Math.floor(t * rings));
+        c.multiplyScalar(0.96 + 0.17 * scale + (k > 0.8 ? 0.22 : k < 0.03 ? -0.24 : 0));
+      }
       return c.lerp(new THREE.Color(MOSS_LIGHT), (1 - step(0.02, 0.16, t + 0.05 * sin(a * 3) + 0.03 * sin(a * 7 + 1))) * 0.7);
     }, { sides: far ? 7 : 12, rows: 6, along: far ? undefined : scar, stops: far ? undefined : [...Array.from({ length: rings * 5 }, (_, i) => (Math.floor(i / 5) + [0, 0.12, 0.5, 0.84, 0.95][i % 5]) / rings), 1], kind: SMOOTH }),
   ];
@@ -401,7 +406,10 @@ function mossy(lumps: Carved[], color: string, coat: number, from: number, lo: V
     n.setXYZ(i, v.x, v.y, v.z);
     // Each broad face has a tone of its own.
     const k = (0.8 + 0.34 * n.getY(i) + 0.24 * sin(Math.atan2(n.getX(i), n.getZ(i)) * 5 + 1) + 0.6 * edge) * (nearest.length > 1 ? 0.45 + 0.55 * step(0, 0.22, nearest[1] - nearest[0]) : 1);
-    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
+    // Mineral bands dip across the bare faces and fade under the moss.
+    const seam = sin(y * 5 + x * 2 - z * 3 + 0.7 * sin(x * 4 + z * 3));
+    const grain = k * (0.78 + 0.44 * step(-0.6, 0.2, seam) + 0.12 * sin(x * 9 + z * 7 + y * 3));
+    c.setXYZ(i, c.getX(i) * grain, c.getY(i) * grain, c.getZ(i) * grain);
     c.setW(i, STONE + 0.04 + 0.4 * moss(p.getX(i), p.getY(i), p.getZ(i)) * step(-0.2, 0.2, n.getY(i)));
   };
   return g;
@@ -483,4 +491,32 @@ export function withShade(full: THREE.BufferGeometry, simple: THREE.BufferGeomet
   both.setDrawRange(0, n);
   both.userData.shade = [n, simple.index.count];
   return both;
+}
+
+/** A broken escarpment. Sink the toes below the waterline, or overlap copies along a shore. */
+export function cliff(w = 7, h = 4, d = 3, seed = 1) {
+  const outcrop = mossy([
+    carved([-1.35, 0.5, 0], [2.45, 4.2, 1.8], seed, 0.09),
+    carved([1.2, 0.2, -0.3], [2.65, 3.9, 2], seed + 5, 0.11),
+    carved([0.55, 0, 0.85], [1.8, 2.2, 1.1], seed + 9, 0.065),
+  ], '#756e68', 0.15, 1.85, [-3.9, -0.85, -2.35], [4, 4.55, 2.2], 0.28, 0.38);
+  return outcrop.scale(w / 7, h / 4, d / 3);
+}
+
+/** A flat, planted patch centred on the origin. Density is clumps per square metre. */
+export function meadow(w = 6, d = 5, density = 2, seed = 1) {
+  const ground = new THREE.PlaneGeometry(w, d, Math.ceil(w), Math.ceil(d)).rotateX(-PI / 2);
+  const p = ground.attributes.position, colors = [];
+  for (let i = 0; i < p.count; i++) {
+    const c = mixed('#385329', '#829645', 0.5 + 0.3 * sin(p.getX(i) * 1.2 + seed) * cos(p.getZ(i)) + 0.2 * roll(i));
+    colors.push(c.r, c.g, c.b, GROUND);
+  }
+  ground.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  const parts: THREE.BufferGeometry[] = [ground], grass = tuft(5, 3);
+  for (let i = 0; i < w * d * density; i++) {
+    const k = seed + 5 * i, s = 0.5 + roll(k) * 0.8;
+    const g = roll(k + 1) < 0.035 ? flower(true) : grass.clone();
+    parts.push(g.scale(s, s, s).rotateY(roll(k + 2) * 2 * PI).translate((roll(k + 3) - 0.5) * w, 0, (roll(k + 4) - 0.5) * d));
+  }
+  return bundle(parts);
 }

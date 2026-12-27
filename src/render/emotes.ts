@@ -3,6 +3,7 @@
  * out, the planted feet and the limbs that keep their length are motion.ts and person.ts.
  * Heights and reaches are measured in this body's own arm, so the same words work for a child and for the hermit.
  */
+import { Duet } from './company';
 import * as THREE from 'three';
 import { EMOTE_TIME, Emote } from '../sim/emotes';
 import { clamp } from '../sim/island';
@@ -12,6 +13,8 @@ import type { Frame } from './outfits';
 import type { Sign, SignKind } from './signs';
 import { mannerOf, type Manner } from './manners';
 import { C, step } from './motion';
+
+type Performer = Pick<Player, 'id' | 'x' | 'y' | 'z' | 'yaw' | 'aim' | 'tilt' | 'emote' | 'lantern'>;
 
 const { sin, cos, max, min, abs, hypot, PI } = Math;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -47,6 +50,7 @@ const HOPS = 6;
 const FIVE = 1.6;
 
 export class Acting {
+  readonly duet = new Duet();
   /** Everybody in the match, by their number. */
   private static all = new Map<number, Acting>();
   /** Meeting somebody's raised hand: 0 not at all, 1 palm on palm. ownsigns.ts asks too. */
@@ -72,7 +76,7 @@ export class Acting {
   }
 
   /** Those that use the feet too are a way of being, not something the arms do. */
-  static whole(p: Player): '' | 'sit' | 'dance' {
+  static whole(p: Performer): '' | 'sit' | 'dance' {
     return p.emote === Emote.sit ? 'sit' : p.emote === Emote.dance ? 'dance' : '';
   }
 
@@ -80,7 +84,7 @@ export class Acting {
   left = false;
 
   /** Call every frame. */
-  follow(p: Player, dt: number, world?: World): void {
+  follow(p: Performer, dt: number, world?: World): void {
     const emote = p.emote ?? 0;
     this.t = emote === this.now ? this.t + dt : 0;
     this.now = emote;
@@ -114,7 +118,7 @@ export class Acting {
   }
 
   /** Two who wave at each other from close by clap hands. Everybody sees both wave, so every browser finds the same. */
-  private meet(p: Player, world: World): void {
+  private meet(p: Performer, world: World): void {
     for (const q of world.players) {
       if (q === p || q.role === 'killer' || q.emote !== Emote.wave) continue;
       const [x, z] = [q.x - p.x, q.z - p.z];
@@ -135,7 +139,7 @@ export class Acting {
   }
 
   /** What the hands say in the first counts of a dance: the one that points, then the free one. */
-  dances(p: Player): [kind: SignKind, side: number][] {
+  dances(p: Performer): [kind: SignKind, side: number][] {
     if (this.killer || p.lantern) return [['point', 0]];
     const { free } = this.way;
     return [['point', 1], ...(free === 'flex' || free === 'both' ? [[free === 'flex' ? 'thumb' : 'open', 0] as [SignKind, number]] : [])];
@@ -153,7 +157,7 @@ export class Acting {
   }
 
   /** Writes the pose on top of standing. The lantern stays in the right hand, so then the left one speaks. */
-  pose(b: Stagehand, p: Player, time: number): void {
+  pose(b: Stagehand, p: Performer, time: number): void {
     const { t, f, arm: L, killer, way: mine } = this;
     const w = b.want;
     const s = killer || p.lantern || this.left ? 0 : 1;
@@ -174,6 +178,102 @@ export class Acting {
     };
     const breath = sin(time * 1.9 + this.seed);
     switch (this.now) {
+      case Emote.laugh: {
+        // Catch a breath, fold over it, then another small burst on the way up.
+        const fold = within(t, 0.52, 2.48, 0.45);
+        const shake = sin(17 * t * mine.quick) * (0.6 + 0.4 * cos(5 * t));
+        w[C.hp] += 0.32 * fold;
+        w[C.cp] += -0.29 + 0.59 * fold + 0.13 * shake;
+        w[C.hy] -= 0.055 * fold + 0.024 * (1 + shake);
+        w[C.np] = -0.46 + 0.82 * fold + 0.11 * shake;
+        w[C.nr] = 0.15 * k;
+        hand(-0.29, -0.37, 0.37);
+        if (!killer && !p.lantern) hand(-0.22, -0.53, 0.35, 1 - s);
+        this.edge(s, 0.9);
+        break;
+      }
+      case Emote.facepalm: {
+        const drop = snap(t - 0.36);
+        w[C.np] = -0.15 + 0.58 * drop;
+        w[C.nw] = 0.17 * sin(t * 9) * within(t, 0.65, 2.5, 0.4);
+        w[C.cp] += 0.23 * drop;
+        w[C.hy] -= 0.055 * drop;
+        settle(0.9);
+        hand(-0.34, 0.78 - 0.19 * drop, 0.62);
+        w[EL] = 0.48;
+        this.say(s, 'open', [-0.3, 1, -0.1], [0, 0.1, 1], 0.16);
+        break;
+      }
+      case Emote.clap: {
+        const beat = (max(0, t - 0.12) * 2.65) % 1;
+        const open = 1 - within(beat, 0.15, 0.93, 0.34);
+        const high = 0.16 * sin(3 * t);
+        w[C.hy] -= 0.035 * open;
+        w[C.np] = -0.1 + 0.12 * (1 - open);
+        w[C.cr] += 0.07 * sin(4 * t);
+        for (const side of killer ? [s] : [0, 1]) {
+          hand((0.016 - f.shoulder[0]) / L + 0.72 * open, high, 0.78 - 0.17 * open, side);
+          w[side ? C.er : C.el] = 0.9;
+          this.say(side, 'open', [-0.12, 0.86, 0.55], [1, 0, 0], 0.05);
+        }
+        break;
+      }
+      case Emote.bow: {
+        const down = within(t, 0.19, 2.25, 0.61);
+        w[C.hz] -= 0.15 * down;
+        w[C.hp] += 0.81 * down;
+        w[C.cp] += 0.28 * down;
+        w[C.np] = 1.19 * down - 0.12;
+        w[C.hy] -= 0.054 * down;
+        hand(-0.43, -0.23, 0.34);
+        this.edge(s, 1);
+        if (!killer && !p.lantern) hand(0.66 - 0.43 * down, -0.41, -0.57, 1 - s);
+        break;
+      }
+      case Emote.five: {
+        const both = this.duet.t;
+        const hit = within(both, 0.25, 1.16, 0.22);
+        const dip = within(both, 0.02, 0.47, 0.21);
+        w[C.hy] -= 0.09 * dip;
+        w[C.hp] += 0.18 * hit;
+        w[C.np] = -0.13;
+        b.handTo(s, k * (f.shoulder[0] + L * 0.43) * (1 - hit), f.shoulder[1] + 0.51 - 0.09 * hit, 0.09 + 0.37 * hit);
+        w[EL] = 1.2;
+        this.show(s, 1);
+        if (both > 1.16) { hand(0.33, 0.47, 0.35); this.say(s, 'thumb', [0, 0, 1], [1, 0, 0]); }
+        break;
+      }
+      case Emote.hug:
+      case Emote.ride: {
+        const ride = this.now === Emote.ride;
+        const both = this.duet.t;
+        const close = step(0.12, 0.64, both);
+        const lift = step(0.35, 0.79, both);
+        const sway = 0.06 * sin(4 * both) * close;
+        const rider = this.duet.rider;
+        const crouch = within(both, 0.1, 0.83, 0.32);
+        w[C.np] = -0.09 + 0.14 * close + 0.24 * within(both, 1.65, 2.35, 0.33);
+        w[C.nr] = 0.21 * close + sway;
+        w[C.cr] += sway;
+        w[C.hy] -= ride ? 0.25 * crouch + 0.1 * lift : 0.04 * close;
+        w[C.hp] += ride ? (rider ? 0.19 : 0.54) * close : 0.08 * close;
+        if (ride && rider) {
+          w[C.hy] += 0.46 * lift;
+          for (const a of [C.fx, C.gx]) {
+            w[a] += (a === C.fx ? 1 : -1) * 0.25 * lift;
+            w[a + 1] += 0.65 * lift;
+            w[a + 2] += (0.39 + 0.06 * sin(6 * both + a)) * lift;
+          }
+        }
+        for (const side of killer ? [s] : [0, 1]) {
+          if (ride && rider) hand(0.18, -0.32, 0.89, side);
+          else if (ride) hand(0.39, -0.63, 0.5 - 1.11 * close, side);
+          else hand(0.82 - 0.57 * close, (side ? -0.23 : 0.12) + 0.06 * breath, 0.38 + 0.58 * close, side);
+          w[side ? C.er : C.el] = 1.32;
+          this.edge(side, 1);
+        }
+        break;
+      }
       case Emote.wave: {
         // A dip, then up on the toes with the whole arm over the head: three wide swings and a last small one.
         const dip = within(t, 0, 0.26, 0.12);
@@ -298,7 +398,7 @@ export class Acting {
   }
 
   /** What is their own in a gesture that is made standing: the back, the legs and the other arm. */
-  private carry(b: Stagehand, p: Player, much: number, swing: number): void {
+  private carry(b: Stagehand, p: Performer, much: number, swing: number): void {
     const { way: mine, killer, t } = this;
     const w = b.want;
     if (killer || much <= 0) return;
@@ -388,7 +488,7 @@ export class Acting {
   }
 
   /** Fists under the chin, hopping from one foot to the other, and at the end it is shaken off like a wet dog does. */
-  private freeze(b: Stagehand, p: Player): void {
+  private freeze(b: Stagehand, p: Performer): void {
     const { f, t, arm: L, killer } = this;
     const w = b.want;
     const long = EMOTE_TIME[Emote.shiver];
@@ -430,7 +530,7 @@ export class Acting {
   }
 
   /** On the ground, legs stretched out, leaning back on the hands; now and then the palms go out to the warmth. */
-  private sit(b: Stagehand, p: Player, time: number, breath: number): void {
+  private sit(b: Stagehand, p: Performer, time: number, breath: number): void {
     const { f, t, arm: L, killer } = this;
     const w = b.want;
     const leg = f.hip[1] - f.ankle[1];
@@ -483,7 +583,7 @@ export class Acting {
    * The one disco move everybody knows, done with great care: up to the stars, down to the other hip, eight times, then
    * the arms roll round each other for four, and the same with the other arm. Each count is a pose that is struck and held.
    */
-  private dance(b: Stagehand, p: Player): void {
+  private dance(b: Stagehand, p: Performer): void {
     const { f, t, arm: L, killer, way: mine } = this;
     const w = b.want;
     const count = this.beat / BEAT / mine.counts;

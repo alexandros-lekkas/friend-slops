@@ -419,8 +419,11 @@ class Ultra extends Post {
     const u = this.airPass.uniforms;
     u.on.value.set(ON.shafts, ON.shade && quality.now.fine ? 1 : 0, DIAL.side, DIAL.on);
     u.most.value = DIAL.most;
-    if (!this.look(camera, light, glows, o)) return;
-    this.run(this.airPass, this.air);
+    super.draw(camera, light, glows, o);
+  }
+
+  protected override finish(o: Air): void {
+    const u = this.airPass.uniforms;
     const px = [1 / this.air.width, 1 / this.air.height] as const;
     const { calm, join, less, more, film } = this;
     calm.uniforms.from.value = this.air.texture;
@@ -445,7 +448,7 @@ class Ultra extends Post {
       const small = this.wide[i + 1];
       more.uniforms.from.value = small.texture;
       more.uniforms.px.value.set(1 / small.width, 1 / small.height);
-      this.run(more, this.wide[i], false);
+      this.run(more, this.wide[i]);
     }
     const l = film.uniforms;
     const [saturation, contrast, bloom] = gradeShift.value;

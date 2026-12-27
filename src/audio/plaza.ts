@@ -48,14 +48,18 @@ const answers: Record<number, number[]> = {
 };
 
 export function plazaStep(step: number, home: boolean): Step {
+  const lap = Math.floor(step / PLAZA_STEPS);
   const bar = Math.floor(step / 8) % bars.length;
   const n = step % 8;
   const [chord, ...line] = bars[bar];
   const [root, fifth, low, high] = chords[chord];
   const out: Step = { seconds: eighth, notes: [], fog: 0, bad: 0 };
   const lift = [1.16, 1.24, 1.25, 1.06, 1.33][Math.floor(bar / 8)];
+  // The bass player leads the beat. The mallets lean back a little at the end of a phrase.
+  const swing = [0.027, 0.033, 0.023, 0.03][(bar + lap) % 4];
   const play = (layer: Layer, instrument: string, gain: number, note?: number, ring?: number, late = 0) => {
-    out.notes.push({ layer, play: instrument, gain: gain * lift, note, ring, wait: (n % 2 ? 0.027 : 0) + late });
+    const touch = layer === 'wood' ? 0.009 + (bar % 4) * 0.002 : layer === 'other' ? 0.004 : 0;
+    out.notes.push({ layer, play: instrument, gain: gain * lift, note, ring, wait: (n % 2 ? swing : 0) + late + touch });
   };
   const middle = bar >= 16 && bar < 24;
   const bridge = bar >= 24 && bar < 32;
@@ -67,23 +71,28 @@ export function plazaStep(step: number, home: boolean): Step {
     if (middle) play('wood', 'tine', 0.63 * accent, line[n], long);
     else play('other', 'reed', 0.61 * accent, line[n], long);
   }
-  const answer = answers[bar]?.[n];
+  // Sometimes the mallets take the lower harmony or leave the reed's last word alone.
+  const response = (lap + Math.floor(bar / 8)) % 3;
+  let answer = answers[bar]?.[n];
+  if (answer && response === 1) answer = n % 2 ? high + 12 : low + 12;
+  if (answer && response === 2 && n === 5) answer = 0;
   if (answer) play('wood', 'tine', 0.33, answer, 0.2);
   if (n === 0) play('low', 'bass', 0.8, root, 0.52);
-  if (n === (middle || bar % 4 === 1 ? 3 : 4)) play('low', 'bass', 0.63, fifth, 0.42);
+  const spare = (lap + Math.floor(bar / 4)) % 4 === 2;
+  if (n === (middle || bar % 4 === 1 ? 3 : 4) && !(spare && bar % 4 === 2)) play('low', 'bass', 0.63, fifth, 0.42);
   // The little bass walk into each phrase also runs across the loop point.
   if (n === 7 && bar % 4 === 3) {
     const next = chords[bars[(bar + 1) % bars.length][0]][0];
-    play('low', 'bass', 0.46, next - (bar === 15 ? 2 : 1), 0.12);
+    play('low', 'bass', 0.46, next + (spare ? 1 : bar === 15 ? -2 : -1), 0.12);
   }
   if (bridge) {
     if (n === 1 || n === 3 || n === 5) play('wood', 'wood', 0.34, n === 3 ? high : low, 0.29);
   } else if (n === 1 || n === (middle ? 4 : 5) || (!home && n === 3 && bar % 2)) {
     play('wood', 'wood', 0.26, low, 0.13);
-    play('wood', 'wood', 0.24, high, 0.14, 0.012);
+    if (!spare || n === 1) play('wood', 'wood', 0.24, high, 0.14, 0.012);
   }
   if (n === 0 || (n === 4 && !bridge)) play('drum', 'skin-low', 0.5);
   if (!home && !bridge && (n === 2 || n === 6)) play('drum', 'clap', n === 6 ? 0.24 : 0.19, undefined, undefined, 0.013);
-  if (n % 2 || (!home && !bridge)) play('drum', 'seeds', n % 2 ? 0.14 : 0.065);
+  if ((n % 2 || (!home && !bridge)) && !(spare && n < 4)) play('drum', 'seeds', n % 2 ? 0.14 : 0.065);
   return out;
 }

@@ -1,3 +1,4 @@
+import { Emote } from '../sim/emotes';
 /**
  * What shows on a face for a moment. At rest everybody has the two blank ovals of the drawings and nothing else: that is
  * one mesh. A reaction reshapes the ovals and adds lids and a mouth in the skin of that person, a second mesh that is
@@ -82,7 +83,7 @@ export function bold(l: Look, far: number): Look {
 }
 
 /** What each emote looks like. In the order of their numbers, 1 first. */
-const EMOTE_FACE: FeelingName[] = ['smile', 'stern', 'calling', 'shh', 'joy', 'cold', 'cosy', 'joy', 'flare'];
+export const EMOTE_FACE: FeelingName[] = ['smile', 'stern', 'calling', 'shh', 'joy', 'cold', 'cosy', 'joy', 'flare', 'joy', 'caught', 'smile', 'cosy', 'joy', 'cosy', 'joy'];
 const STARES: ReadonlySet<FeelingName> = new Set(['startled', 'scream', 'falling', 'shock', 'flare', 'strike', 'pain']);
 /** Seconds each passing reaction stays before it goes. */
 const LASTS: Partial<Record<FeelingName, number>> = { startled: 1.5, pain: 0.5, scream: 1.0, joy: 1.9, shock: 1.8, accuse: 1.8, relief: 2.4, flare: 0.8, afraid: 1.2 };
@@ -256,6 +257,8 @@ export class Feeling {
     // Speech: as loud as it is heard, over whatever else the face is doing.
     this.since = p.emote === this.emote ? this.since + dt : 0;
     this.emote = p.emote;
+    if (p.emote === Emote.laugh) { want.tall = 0.42 + 0.12 * sin(this.since * 17); want.lid = 0.45; }
+    if (p.emote === Emote.facepalm && this.since > 0.38) { want.tall = 0.18; want.lid = 0.85; }
     const says = this.killer ? 0 : max(mood.loud ?? 0, speaks(this.key, p.emote, this.since));
     this.loud += (says - this.loud) * (1 - exp(-(says > this.loud ? 38 : 20) * dt));
     if (this.loud > 0.04 && name !== 'pain' && name !== 'scream') {

@@ -33,6 +33,8 @@ export class Sound {
   readonly noise: AudioBuffer;
   private table: GainNode;
   private band: GainNode;
+  private vibes: StereoPannerNode;
+  private brushes: StereoPannerNode;
   private duck: GainNode;
   private below: GainNode;
   private master: GainNode;
@@ -56,6 +58,16 @@ export class Sound {
     out.connect(this.master).connect(ctx.destination);
     this.table.connect(into);
     this.band.connect(this.duck).connect(into);
+    this.vibes = new StereoPannerNode(ctx, { pan: -0.36 });
+    this.brushes = new StereoPannerNode(ctx, { pan: 0.27 });
+    this.brushes.connect(this.band);
+    if (!small) {
+      // A single dark reflection from the wall opposite the mallets.
+      this.vibes.connect(new DelayNode(ctx, { delayTime: 0.048 }))
+        .connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 2600, Q: 0.6 }))
+        .connect(new StereoPannerNode(ctx, { pan: 0.72 })).connect(gain(0.16)).connect(this.band);
+    }
+    this.vibes.connect(this.band);
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -69,7 +81,7 @@ export class Sound {
   levels(effects: number, music: number): void {
     this.to(this.table.gain, felt(effects), 0.09);
     // As loud as the music of the island, so that steps and cards stay above it.
-    this.to(this.band.gain, 0.8 * felt(music), 0.09);
+    this.to(this.band.gain, 1.15 * felt(music), 0.09);
   }
   /** Browsers allow sound only from a touch or a key, and may take it away again. */
   wake(): void {
@@ -113,7 +125,13 @@ export class Sound {
     const src = new AudioBufferSourceNode(ctx, { buffer, playbackRate: rate * (1 + (Math.random() * 2 - 1) * vary) });
     const g = new GainNode(ctx, { gain: gain * (band ? 1 : 0.9 + Math.random() * 0.2) });
     const low = dull ? new BiquadFilterNode(ctx, { type: 'lowpass', frequency: dull, Q: 0.4 }) : undefined;
-    (low ? src.connect(low) : src).connect(g).connect(band ? this.band : this.here ?? this.table);
+    let into = this.here ?? this.table;
+    if (band) {
+      into = this.band;
+      if (name.startsWith('casino-vibe-')) into = this.vibes;
+      if (name === 'casino-brush' || name === 'casino-ride') into = this.brushes;
+    }
+    (low ? src.connect(low) : src).connect(g).connect(into);
     this.live.set(src, g);
     src.onended = () => { this.live.delete(src); g.disconnect(); };
     src.start(start);

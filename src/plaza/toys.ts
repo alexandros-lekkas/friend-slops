@@ -339,7 +339,7 @@ export class Toys extends Scraps {
       }
     }
     this.garden(time, yaw, motion, eye);
-    this.pennants(bodies, time, motion);
+    this.pennants(bodies, time, motion, eye);
     this.send();
   }
 
@@ -363,9 +363,10 @@ export class Toys extends Scraps {
     }
   }
 
-  private pennants(bodies: readonly Visitor[], time: number, motion: boolean) {
+  private pennants(bodies: readonly Visitor[], time: number, motion: boolean, eye?: Point) {
     const { play, site } = this, beat = time * PI / 0.52;
     for (const { room, a, b } of site.gates) {
+      if (room > 2 && (!bodies.length || eye && hypot(a.x - eye.x, a.z - eye.z) > 34)) continue;
       const turn = Math.atan2(a.z - b.z, b.x - a.x), span = gap(a, b);
       const height = (u: number) => a.y + (b.y - a.y) * u - 1.35 * u * (1 - u);
       const along = (u: number, tile: number, w: number, h: number, tint?: string) => {

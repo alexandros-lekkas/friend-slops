@@ -61,7 +61,7 @@ export class Fit {
   /** How long the card takes: puts a mark after everything this frame draws, and looks when it gets there. */
   clock(tell: (seconds: number, exact: boolean) => void): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    this.watch ??= PHONE ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    if (this.watch === undefined) this.watch = PHONE ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2');
     if (this.watch) return this.stopwatch(gl, this.watch, tell);
     const from = performance.now();
     queueMicrotask(() => {
@@ -109,8 +109,9 @@ export class Fit {
     const { shadow } = scene.moon;
     const probe = menu && quality.asks && this.frame < 120;
     if (!this.size && !probe) quality.frame(dt, busy);
-    if (!this.size && this.frame++ % (probe ? 2 : quality.curious ? 3 : 12) === 0) this.clock((s, exact) => {
-      if (scene !== this.active) return;
+    const version = quality.version;
+    if (quality.free && !this.size && this.frame++ % (probe ? 2 : quality.curious ? 3 : 12) === 0) this.clock((s, exact) => {
+      if (scene !== this.active || version !== quality.version) return;
       if (probe) quality.menu(exact ? s : Math.min(s, Math.max(dt, 0.004)), this.renderer.domElement.width * this.renderer.domElement.height / 1e6);
       else quality.card(s, exact);
     });

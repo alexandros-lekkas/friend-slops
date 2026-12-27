@@ -28,3 +28,9 @@ export const PLASTER = 17;
 export const CANVAS = 18;
 /** Deep soft moss. */
 export const MOSSY = 19;
+/** Enamel, opaque sky glass, brushed metal, snow and rippling water. Keep below the room bit (32). */
+export const TILES = 20;
+export const GLASS = 21;
+export const METAL = 22;
+export const SNOW = 23;
+export const WATER = 24;

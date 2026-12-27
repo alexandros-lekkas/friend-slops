@@ -68,37 +68,37 @@ it('keeps everybody in place when others come, change or go', () => {
 it('can start a room immediately and shows an empty reply without another wait', () => {
   const games = new Games(() => undefined);
   games.open();
-  expect(page.none.textContent).toBe('Looking for games');
+  expect(page.none.textContent).toBe('Looking for rooms');
   expect(page.roomHint.textContent).toBe('');
   tell([]);
-  expect(page.none.textContent).toBe('No open games');
+  expect(page.none.textContent).toBe('No open rooms');
   expect(page.roomHint.textContent).toBe('');
   vi.advanceTimersByTime(5000);
-  expect(page.none.textContent).toBe('No open games');
+  expect(page.none.textContent).toBe('No open rooms');
   tell([room('PALME')]);
   expect(page.none.textContent).toBe('');
   expect(page.roomHint.textContent).toBe('');
   tell([]);
-  expect(page.none.textContent).toBe('No open games');
+  expect(page.none.textContent).toBe('No open rooms');
   games.close();
   expect(stopped).toBe(1);
 });
 
-it('points offline players to Practice and stops listening on leaving Play', () => {
+it('prompts offline players to reconnect and stops listening on leaving Play', () => {
   const games = new Games(() => undefined);
   games.open();
   Object.assign(navigator, { onLine: false });
   window.dispatchEvent(new Event('offline'));
   tell([]);
   expect(page.none.textContent).toContain('offline');
-  expect(page.roomHint.textContent).toContain('Practice');
+  expect(page.roomHint.textContent).toContain('Reconnect');
   Object.assign(navigator, { onLine: true });
   window.dispatchEvent(new Event('online'));
-  expect(page.none.textContent).toBe('No open games');
+  expect(page.none.textContent).toBe('No open rooms');
   games.close();
   Object.assign(navigator, { onLine: false });
   window.dispatchEvent(new Event('offline'));
-  expect(page.none.textContent).toBe('No open games');
+  expect(page.none.textContent).toBe('No open rooms');
 });
 
 it('keeps the reason a room closed while the list refreshes', () => {

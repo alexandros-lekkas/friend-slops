@@ -42,14 +42,14 @@ export class Games {
     this.close();
     this.rows.clear();
     $('rooms').replaceChildren();
-    // This screen already offers Host a game. Play is on the previous one.
+    // This screen already offers Host a room. Play is on the previous one.
     why = why.replace(' Press Play to open your own.', '');
     let heard = false;
     const status = () => {
       const offline = navigator.onLine === false;
       const looking = !offline && !heard && !why;
-      const words = offline ? 'You’re offline' : why || (looking ? 'Looking for games' : this.rows.size ? '' : 'No open games');
-      const hint = offline ? 'Reconnect or go back for Practice.' : '';
+      const words = offline ? 'You’re offline' : why || (looking ? 'Looking for rooms' : this.rows.size ? '' : 'No open rooms');
+      const hint = offline ? 'Reconnect to join friends.' : '';
       // Repeat replies should not keep announcing the same message.
       if ($('none').textContent !== words) $('none').textContent = words;
       if ($('roomHint').textContent !== hint) $('roomHint').textContent = hint;
