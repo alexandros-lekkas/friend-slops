@@ -167,6 +167,33 @@ gh workflow run deploy.yml --ref main -f target=back
 
 A page opened on the newer version has its files in its own offline copy, except what only a gate or Ultra asks for. Such a page needs a reload.
 
+## Ready for the move: state on 27 December 2026, 07:00 UTC
+
+Read only. Nothing on the original was changed.
+
+* **Live:** `hungry-totem` serves version `3b1430dd-1102-471b-8f40-cafc5abfaf43` at 100%, since 26 December 23:15 UTC. Its page, service worker and all 223 offline files are those of a fresh build of `ed05805c3`.
+* **Settings:** the class `Logs` with SQLite, migration v1, the binding `LOGS`, all five rate-limit IDs, the address, the clock of 15 minutes and the compatibility date are the same as in `cutover`. New are only `FREE_ONLY` and `LIMITS`. The six secrets stay. `/art/cover.mp4` no longer goes through the Worker.
+* **Dry runs:** both uploads pass with the files of both versions, and `verify-pair` too.
+* **Key:** the environment `cutover` takes only main. Its token may only change Workers of this account and ends on 31 December 2026, 00:00 UTC. It has no right to the zone, because neither the uploads nor the switch touch an address. It can read the Worker's deployments. Whether it may upload shows only at the move, before any traffic changes.
+
+The move needs the same build on Friend Slops first. If main has gone on since the last release, run `target=live` before it, or the workflow stops at that check. If the original got another release, `previous` is another ID and the pinned commit no longer fits.
+
+```sh
+gh workflow run deploy.yml --ref main -f target=live   # only if main is newer than the site
+gh workflow run deploy.yml --ref main -f target=cutover -f previous=3b1430dd-1102-471b-8f40-cafc5abfaf43
+gh workflow run deploy.yml --ref main -f target=cutover-back -f version=BACK   # BACK is printed by the move
+```
+
+`3b1430dd…` also works as the version to go back to if `BACK` is not at hand. It lacks the new files, so pages opened after the move may miss some until they reload.
+
+### What players of Hungry Totem lose
+
+* **The relay.** Cloudflare counts 1.2 MB sent through it in the two days it has existed (25 and 26 December), shared by the live site, staging and our own tests. 282 accesses opened a way through it, nearly all with 6 to 8 KB or less, which fits a browser only trying it. The largest used 116 KB, and five used more than 40 KB. The game sends 20 snapshots a second, so even the largest carried a minute or so at most. No whole match went through it. How many joins ended on the relay, or failed without it, is in the private log only, and that needs `LOG_KEY`.
+* **Our own view of problems.** After the move 1 visit in 500 is logged, instead of every one. A fault on some phones can stay unseen. For the first days it may be worth logging more on the original address.
+* **The guard of the relay.** With `FREE_ONLY` the clock does nothing. Accesses given out before the move work for up to four hours without anybody counting. At 1.2 MB in two days that is no risk to the free 1,000 GB.
+* The log itself keeps its history: it is 4 MB now and the new limit is 500 MB.
+* The bigger start, the changed people and the lost film preview are under Differences below.
+
 ## What nobody has tried yet
 
 The rehearsal runs two local Workers and swaps them behind a local proxy. It shows what happens to a player's page, storage and room. It does not run `target=cutover`, `target=cutover-back` or `target=back`, because those need Cloudflare. So these can still go wrong at the real move:
