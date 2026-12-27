@@ -140,8 +140,8 @@ export class Match {
     const host = this.host;
     if (!host) return !!this.guest;
     if (++this.retry % 60 === 0) {
-      if (this.seats.size < this.room.who.length - 1) this.members();
       for (const peer of this.loading) this.room.gate(peer, { t: 'come', round: this.round, seat: this.seats.get(peer)! });
+      if (this.seats.size < this.room.who.length - 1) this.members();
     }
     if (host.world.phase === 'lobby') {
       if (this.loading.size && ++this.waiting < 60 * 20) return false;

@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { sealed } from '../../../../test/sealing';
+import { physicsReady } from '../../../sim/physics';
 import { FakeNet } from '../../../../test/fakenet';
 import { Lobby } from '../../../net/lobby';
 import { Match, invited, type TableSession } from '../match';
 import { idleInput } from '../party/types';
 import { DAYS } from '../sim/world';
+
+vi.mock('../../../net/heir', async (heir) => (await import('../../../../test/sealing')).watched(heir));
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout', 'Date'] }));
 afterEach(() => void vi.useRealTimers());
@@ -151,4 +155,46 @@ it('can hand on the plaza without handing on private casino state', () => {
   advance(guest);
   expect(guest.back).toBe(1);
   expect(guest.session).toBeUndefined();
+});
+
+it('returns both friends to the same plaza when their host hands over', async () => {
+  await physicsReady;
+  const net = new FakeNet();
+  const host = new Friend(net, 0), a = new Friend(net, 1), b = new Friend(net, 2);
+  advance(host);
+  host.open().start();
+  advance(host);
+  const handed = host.room.handOver();
+  await sealed();
+  vi.advanceTimersByTime(100);
+  await sealed();
+  vi.advanceTimersByTime(2500);
+  expect(await handed).toBe(true);
+  expect([a.back, b.back]).toEqual([1, 1]);
+  expect([a, b].filter((f) => f.room.hosting)).toHaveLength(1);
+  for (const f of [a, b]) expect(f.room.who).toHaveLength(2);
+});
+
+it('seats a replacement in a full room as soon as the old bet settles', () => {
+  const net = new FakeNet();
+  const [host, left, ...others] = Array.from({ length: 8 }, (_, i) => new Friend(net, i));
+  advance(host);
+  host.open().start();
+  advance(host);
+  const w = host.session!.world, seat = left.session!.me;
+  const table = w.tables[0];
+  table.bets.push({ p: seat, amt: 10, pick: 0 });
+  left.room.close();
+  advance(host, 5);
+  const next = new Friend(net, 8);
+  const opened = vi.spyOn(next, 'open');
+  advance(host, 30);
+  expect(next.room.who).toHaveLength(8);
+  expect(next.session).toBeUndefined();
+  expect(w.players).toHaveLength(8);
+  table.bets.length = 0;
+  advance(host, 90);
+  expect(next.session?.me).toBe(seat);
+  expect(opened).toHaveBeenCalledOnce();
+  expect(others[0].match?.seatOf(7)).toBe(seat);
 });
