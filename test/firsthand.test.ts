@@ -250,3 +250,25 @@ it('shows small supplies above the fingertips during the portrait pickup', async
     expect(inside.hands!.pair.some(hand => hand.visible)).toBe(false);
   }
 });
+
+it('carries a throw farther across the picture than an offering, then clears both hands', async () => {
+  const { own, m, inside, go, seen, cam } = await eyes();
+  const hand = inside.hands!.pair[1];
+  for (const aspect of [390 / 844, 16 / 9]) {
+    cam.aspect = aspect;
+    cam.updateProjectionMatrix();
+    const follow = (throwing: boolean) => {
+      if (throwing) own.release(true);
+      else inside.hands!.feed();
+      m.toss = 0.2;
+      go();
+      expect(hand.visible).toBe(true);
+      const at = seen(hand.palm);
+      m.toss = 0.43;
+      go();
+      expect(hand.visible).toBe(false);
+      return at;
+    };
+    expect(follow(true).x).toBeLessThan(follow(false).x - 0.1);
+  }
+});
