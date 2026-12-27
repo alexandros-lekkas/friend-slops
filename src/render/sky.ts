@@ -44,10 +44,12 @@ export function uncut<T extends THREE.PointsMaterial | THREE.SpriteMaterial>(mat
   return material;
 }
 
-/** Random numbers for the clouds, which repeat. */
+/** Random numbers for the clouds, which repeat. One for every sky: nobody gives back what stands in the uniforms of a sky that goes. */
+let tile: THREE.DataTexture | undefined;
 function heapTile(): THREE.DataTexture {
+  if (tile) return tile;
   const data = Uint8Array.from({ length: 64 * 64 }, (_, i) => { const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return (v - Math.floor(v)) * 256; });
-  const map = new THREE.DataTexture(data, 64, 64, THREE.RedFormat);
+  const map = (tile = new THREE.DataTexture(data, 64, 64, THREE.RedFormat));
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.minFilter = map.magFilter = THREE.LinearFilter;
   map.needsUpdate = true;
