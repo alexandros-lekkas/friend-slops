@@ -111,10 +111,17 @@ const sites: Site[] = [
 export const PLACES: Place[] = sites.map(site => ({ ...site, area: areaOf(site.kind) }));
 
 const table = ({ x, z }: { x: number; z: number }): Box => ({ x, z: z - 0.4, w: 3.7, d: 1.96, h: 0.86 });
-export const PLANTS = [[-17, 14], [17, 14], [-7.65, -7.8], [7.65, -7.8], [-8.26, 13.5], [8.26, 13.5], [-8.2, 4.6], [8.2, 4.6]];
+export const PLANTS = [[-17, 14], [17, 14], [-7.65, -7.8], [7.65, -7.8], [-8.26, 13.5], [6.15, 14], [-8.2, 4.6], [8.2, 4.6]];
 export const SOFAS = [{ x: -13.25, z: 14 }, { x: 13.25, z: 14 }];
 const wall = (x: number, z: number, w: number, d: number, h = 4): Box => ({ x, z, w, d, h });
+/** Four low corner rails leave broad cross aisles between the games. */
+export const RAILS = [-1, 1].flatMap(side => [PIT.north, PIT.south].flatMap(z => [
+  wall(side * (PIT.x - 2.45), z, 4.9, 0.15, 0.74),
+  wall(side * PIT.x, z + (z < 0 ? 1.33 : -1.33), 0.15, 2.66, 0.74),
+]));
+
 export const BOXES: Box[] = [
+  ...RAILS,
   ...SLOTS.map(({ x, z }) => wall(x, z, 1.3, 1.5, 2.2)),
   ...MINES_Z.map((z) => ({ x: -17.1, z, w: 1.7, d: 1.7, h: 1.9 })),
   { ...ROULETTE, w: 4.2, d: 2.1, h: 0.86 },
@@ -135,8 +142,8 @@ export const BOXES: Box[] = [
   wall(CUPS.x, CUPS.z, 2.2, 1.3, 0.92),
   ...roundBoxes(LIARS),
   // Cloakroom, cage, kitchen, alley and the two sides of the raised salon.
-  ...[-3.78, 3.78].map(x => wall(x, 11.67, 2.1, 3.8, 2.94)),
-  wall(12.65, -12.5, 0.24, 5.25), wall(16.45, -10, 3.1, 0.25), wall(12.85, -10, 0.5, 0.25),
+  ...[-3.78, 3.78].map(x => wall(x, 12.88, 2.1, 3.8, 2.94)),
+  wall(12.65, -12.5, 0.24, 5.25), wall(16.62, -10, 2.76, 0.25), wall(12.73, -10, 0.26, 0.25),
   wall(12.65, -6.94, 0.24, 1.9), wall(15.35, -6.35, 5.3, 0.2),
   ...[-SALON.x, SALON.x].map(x => wall(x, -11.5, 0.16, 7)),
   ...SOFAS.map(({ x, z }) => ({ x, z, w: 4, d: 1.4, h: 0.55 })),

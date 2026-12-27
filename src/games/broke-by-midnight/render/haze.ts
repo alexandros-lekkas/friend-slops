@@ -5,7 +5,7 @@ import { PENDANT } from './lamps';
 
 export function haze(weak: boolean) {
   const lamps = [
-    [ROULETTE.x, 3.6 + PIT.y, ROULETTE.z, 1.24], [JACK.x, 4.14 + PIT.y, JACK.z - 0.4, 1.24], [PENDANT.x, PENDANT.y, PENDANT.z, 0.8],
+    [ROULETTE.x, 3.6 + PIT.y, ROULETTE.z, 1.24], [JACK.x, 5.03 + PIT.y, JACK.z - 1.2, 1.24], [PENDANT.x, PENDANT.y, PENDANT.z, 0.8],
     [LIARS.x, PENDANT.y, LIARS.z, 0.8], [CRAPS.x, 3.35, CRAPS.z - 0.4, 1.25],
     [-4, 4.12, 5.2, 1.58], [4, 4.12, 5.2, 1.58],
     ...[-2.05, 0.05, 2.15].map(z => [BAR.x - 0.1, 2.32, BAR.z + z, 0.46]),

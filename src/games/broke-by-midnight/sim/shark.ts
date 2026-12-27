@@ -88,7 +88,7 @@ export function drag(g: Game, dt: number): void {
   // Side by side in two rows, so that nobody gets up inside somebody else.
   for (const [i, p] of w.players.filter((q) => q.here && q.short).entries()) {
     const { x, z } = p;
-    const remaining = Math.max(dt, w.until - w.clock);
+    const remaining = Math.max(dt, w.until - w.clock - 0.18);
     const to = { x: door.x - 0.8 + (i % 3) * 0.8, z: door.z + Math.floor(i / 3) * 0.85 };
     const speed = Math.max(HAUL, Math.hypot(to.x - x, to.z - z) / remaining * 1.35);
     if (remaining <= dt) Object.assign(p, to);

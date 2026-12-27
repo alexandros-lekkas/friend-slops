@@ -32,12 +32,13 @@ export interface Regular extends Entry {
 /** With one player there are as many people in the room as with six. */
 export const REGULARS = 5;
 export const STROLL = 1.5;
-const HURRY = 3.2;
+const HURRY = 4.1;
 /** So many sit at the poker table as soon as one player does. */
 export const TABLE = 4;
-const DOOR = { x: 0, z: 11.8 };
+const DOOR = { x: 0, z: 10.1 };
+const WAITING = [[-3.1, 6.48], [5.47, 7.3], [11.6, 2.5], [-8.45, 10.1], [6.8, 8.84]];
 /** Spots to stand and look: at the tank, by the sofas, between the tables. */
-const SPOTS = [[-4.6, -9.6], [4.8, -9.4], [-11.6, 9.8], [11.4, 10.6], [-3.4, 9.6], [3.4, 2.4], [-12.2, -8.4], [2.6, 9.8]];
+const SPOTS = [[11.7, -5.42], [6.6, 8.4], [-11.6, 11.7], [12.4, 12.5], [-3.1, 10.3], [9.44, 2.4], [-7.3, 10.5], [2.4, 8.48]];
 export const IDLE: Kind[] = ['sink', 'shop', 'shark', 'bar', 'liars', 'cups'];
 const BAR = PLACES.findIndex((p) => p.kind === 'bar'), POKER = PLACES.findIndex((p) => p.kind === 'poker');
 const SOLO = (s: number) => PLACES[s].seats.length === 1;
@@ -222,7 +223,7 @@ export function regulars(g: Game): void {
   for (let look = GUESTS.length - 1; look >= 0 && w.regulars.length < most; look--) {
     if (worn.has(look) || w.regulars.some((r) => r.look === look)) continue;
     const n = w.regulars.length;
-    w.regulars.push({ look, way: [DOOR.x + (n - 1) * 1.1, DOOR.z], since: w.clock, at: -1, seat: 0, until: w.clock + n * 2.5, down: 0, turns: 0, spilt: 0, ...newcomer(w) });
+    w.regulars.push({ look, way: [...WAITING[n]], since: w.clock, at: -1, seat: 0, until: w.clock + n * 2.5, down: 0, turns: 0, spilt: 0, ...newcomer(w) });
   }
   if (w.phase === 'lobby') for (const r of w.regulars) if (r.cash < PRACTICE / 4 && !plays(w, r)) r.cash = PRACTICE;
   poker(w);
