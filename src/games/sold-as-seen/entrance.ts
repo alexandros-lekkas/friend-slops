@@ -122,7 +122,7 @@ export default game<Market, { do: 'use' }, Bell>({
   },
   sounds: ['steam-jet', 'toy-squeak', 'rubber-squeak', 'wood-knock', 'spring-release', 'glass-shatter', 'wood-tumble', 'crowd-cheer', 'crowd-groan', 'metal-rattle'],
   visible: (w, id) => w.state.guard < 0 || market.over(w) || searches(w.state, id),
-  inside: (x, z, pad) => Math.abs(x) > 9.7 - pad || Math.abs(z) > 6.75 - pad,
+  inside: (x, z, pad) => Math.abs(x) > 9.7 - pad || Math.abs(z) > 7 - pad,
   winner(w) {
     const away = w.players.filter((p) => w.state.owners[p.id] >= 0).map((p) => p.name);
     return !away.length ? 'Sold out!' : away.length > 2 ? away.length + ' got away!' : away.join(' and ') + ' got away!';
@@ -156,7 +156,17 @@ export default game<Market, { do: 'use' }, Bell>({
   // Nothing of the round goes through here. It is how the scene gets at the camera.
   props(_scene, camera) {
     view = camera;
-    return { press() {}, frame: () => undefined, pose() {} };
+    let now: { world: Market; me: number } | undefined;
+    return {
+      press() {},
+      frame(s) { now = s; return undefined; },
+      // Once a picture, after the usual camera and before the names find their places.
+      pose(_actor, id) {
+        if (id || !now || now.world.state.guard < 0) return;
+        const lot = searches(now.world.state, now.me) ? undefined : mine(now.world, now.me);
+        stepBack(camera, lot ? 1.5 : 0.8, lot ? 0.5 : 0.18, lot);
+      },
+    };
   },
   stopped() { bells = []; },
   scene(scene, signal) {
@@ -373,7 +383,6 @@ export default game<Market, { do: 'use' }, Bell>({
         button.toggleAttribute('data-itch', own >= 0 && !black && s.itch[seat] - w.clock < 3.6);
       }
       if (view && !stage && me) {
-        stepBack(view, own >= 0 ? 1.5 : 0.8, own >= 0 ? 0.5 : 0.18);
         // Nothing right before the lens.
         for (const [i, t] of things.entries()) if (i !== own && Math.hypot(t.x - view.position.x, t.z - view.position.z) < 1.2) t.root.visible = false;
       }
@@ -382,9 +391,17 @@ export default game<Market, { do: 'use' }, Bell>({
 });
 
 /** A thing is low and wants to see who comes: farther off, a little from above, and never outside the street. */
-function stepBack(camera: PerspectiveCamera, back: number, up: number) {
+function stepBack(camera: PerspectiveCamera, back: number, up: number, own?: { x: number; z: number }) {
   const e = camera.matrixWorld.elements;
-  camera.position.set(MathUtils.clamp(camera.position.x + e[8] * back, -HALF.x - 0.9, HALF.x + 0.9), Math.max(1.5, camera.position.y + up), MathUtils.clamp(camera.position.z + e[10] * back, -HALF.z - 0.6, HALF.z + 0.6));
-  camera.rotateX(up > 0.3 ? -0.17 : -0.04);
+  camera.position.set(MathUtils.clamp(camera.position.x + e[8] * back, -HALF.x - 1.1, HALF.x + 1.1), Math.max(1.5, camera.position.y + up), MathUtils.clamp(camera.position.z + e[10] * back, -HALF.z - 0.75, HALF.z + 0.75));
+  let down = own ? 0.17 : 0.04;
+  if (own) {
+    // With a wall behind it looks down farther, so that you never slip out of the picture.
+    const far = Math.max(0.5, Math.hypot(own.x - camera.position.x, own.z - camera.position.z));
+    const pitch = Math.asin(MathUtils.clamp(-e[9], -1, 1));
+    const low = Math.atan2(camera.position.y - 0.3, far) - MathUtils.degToRad(camera.fov) * 0.36;
+    down = MathUtils.clamp(low + pitch, down, 0.36);
+  }
+  camera.rotateX(-down);
   camera.updateMatrixWorld();
 }
