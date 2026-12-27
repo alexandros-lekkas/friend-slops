@@ -11,6 +11,15 @@ export function codeIn(text: string): string {
   return cleanCode(linked ?? text);
 }
 
+/** The two production sites use different discovery rooms. A pasted invitation keeps its host. */
+export function inviteSite(text: string, origin: string): string | undefined {
+  const match = /(?:^|\s)(https:\/\/[a-z.-]+)\/(?:\?[^#\s]*)?#([a-z]{5})\b/i.exec(text);
+  if (!match || match[2].toUpperCase() !== codeIn(text)) return;
+  const host = match[1].toLowerCase();
+  const sites = ['https://hungry-totem.aflekkas.com', 'https://friend-slops.aflekkas.com'];
+  if (host !== origin && sites.includes(host) && sites.includes(origin)) return host + '/#' + codeIn(text);
+}
+
 /** The step before: what the back button or gesture does. False when the page may go. */
 export type Back = () => boolean;
 

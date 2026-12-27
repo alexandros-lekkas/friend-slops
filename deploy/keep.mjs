@@ -40,7 +40,8 @@ export async function keep(dir, site, get = fetch, now = Date.now(), required = 
   }
   const kept = await ask('/kept.json').then((a) => a.json()).catch(() => []);
   const mine = new Set(list(readFileSync(join(dir, 'sw.js'), 'utf8')));
-  const wanted = choose(live, kept, mine, now);
+  // A shared lazy file may already belong to this build even though it is absent from FILES.
+  const wanted = choose(live, kept, mine, now).filter(([file]) => !existsSync(join(dir, file)));
   const done = [];
   mkdirSync(join(dir, 'assets'), { recursive: true });
   const queue = [...wanted];

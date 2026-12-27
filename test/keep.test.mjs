@@ -29,16 +29,16 @@ it('takes the files of the version before, and those it kept, for a day', async 
   expect(readFileSync(join(dir, 'assets/same-1.js'), 'utf8')).toBe('mine');
   expect(JSON.parse(readFileSync(join(dir, 'kept.json'), 'utf8'))).toEqual([['/assets/before-2.wasm', NOW + 24 * HOUR], ['/assets/older-3.js', NOW + HOUR]]);
 });
-it('goes on without a file it cannot get, and without a list of kept ones', async () => {
-  expect(await keep(dir, 'https://x', site({ '/sw.js': worker('/assets/a-1.js', '/assets/b-1.js'), '/assets/b-1.js': 'b' }), NOW)).toBe(1);
-});
-it('writes nowhere but among the built files', () => {
-  expect(choose(['/assets/../sw.js', '/index.html', '/assets/x/y.js', '/assets/..', '//evil/assets/a.js'], [['/assets/../../a.js', NOW + HOUR]], new Set(), NOW)).toEqual([]);
-});
 it('refuses a cutover without the previous page or a deferred chunk, and keeps Ultra too', async () => {
   const files = { '/sw.js': worker('/assets/index-before.js'), '/assets/index-before.js': 'import("./ultra-abc.js")' };
   await expect(keep(dir, 'https://x', site({ '/sw.js': 'oops' }), NOW, true)).rejects.toThrow('entry script');
   await expect(keep(dir, 'https://x', site(files), NOW, true)).rejects.toThrow('Missing assets');
   files['/assets/ultra-abc.js'] = 'hi';
   expect(await keep(dir, 'https://x', site(files), NOW, true)).toBe(2);
+});
+it('goes on without a file it cannot get, and without a list of kept ones', async () => {
+  expect(await keep(dir, 'https://x', site({ '/sw.js': worker('/assets/a-1.js', '/assets/b-1.js'), '/assets/b-1.js': 'b' }), NOW)).toBe(1);
+});
+it('writes nowhere but among the built files', () => {
+  expect(choose(['/assets/../sw.js', '/index.html', '/assets/x/y.js', '/assets/..', '//evil/assets/a.js'], [['/assets/../../a.js', NOW + HOUR]], new Set(), NOW)).toEqual([]);
 });

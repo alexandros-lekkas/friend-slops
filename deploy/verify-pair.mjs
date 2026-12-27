@@ -16,6 +16,9 @@ assert.equal(current.assets.binding, legacy.assets.binding);
 
 const old = join(original, 'dist');
 for (const [from, to] of [[old, next], [next, old]]) {
+  const page = readFileSync(join(from, 'index.html'), 'utf8');
+  const entry = /src="(\/assets\/index-[\w-]+\.js)"/.exec(page)?.[1];
+  assert(entry && readFileSync(join(from, entry), 'utf8').includes('hungry-totem.aflekkas.com/15'), 'Missing original discovery application');
   const files = readdirSync(from, { recursive: true }).filter((file) => statSync(join(from, file)).isFile());
   assert(files.length <= 20000, 'Too many files');
   const kept = new Set(JSON.parse(readFileSync(join(from, 'kept.json'), 'utf8')).map(([path]) => path));

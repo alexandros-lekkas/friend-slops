@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Album } from '../src/album';
 import { pack, profile, receiveProfile, unpack } from '../src/carry';
-import { codeIn } from '../src/phone';
+import { codeIn, inviteSite } from '../src/phone';
 import config from '../wrangler.jsonc?raw';
 import manifest from '../public/manifest.webmanifest?raw';
 import sw from '../public/sw.js?raw';
@@ -22,6 +22,17 @@ describe('independent launch and in-place upgrade', () => {
   it('accepts existing and new invitations', () => {
     for (const host of [old, live, '127.0.0.1']) {
       expect(codeIn('Come! https://' + host + '/?test#abcde')).toBe('ABCDE');
+    }
+  });
+
+  it('keeps pasted room links on the host’s site and never follows other domains or arbitrary queries', () => {
+    for (const [from, to] of [[old, live], [live, old]]) {
+      const link = 'https://' + to + '/?test#abcde';
+      expect(inviteSite('Join ' + link, 'https://' + from)).toBe('https://' + to + '/#ABCDE');
+      expect(inviteSite(link, 'https://' + to)).toBeUndefined();
+      expect(inviteSite(link, 'https://' + stage)).toBeUndefined();
+      expect(inviteSite(link.replace(to, to + '.example'), 'https://' + from)).toBeUndefined();
+      expect(inviteSite('ABCDE', 'https://' + from)).toBeUndefined();
     }
   });
 

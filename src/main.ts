@@ -78,7 +78,7 @@ import './plaza/plaza.css';
 import './plaza/neutral.css';
 import { WhatsNew } from './whatsnew';
 import { sure } from './sure';
-import { codeIn, mindBack, watchPhone } from './phone';
+import { codeIn, inviteSite, mindBack, watchPhone } from './phone';
 import { busy, goTo, otherPage, rememberPage, roomPage } from './net/newpage';
 import { heldRoom, holdRoom } from './held';
 import { claimKey, forgetRoom, isHost, longAgo, keepMatch, keepRoom, keptMatch, knowsRoom, remember } from './net/keep';
@@ -1241,17 +1241,21 @@ function enterCode(): void {
   joinCode.select();
 }
 $('joiner').onclick = enterCode;
-// The whole link pasted where the code belongs.
+// The whole link pasted where the code belongs. Only follow it on submit.
+let invitation: string | undefined;
 joinCode.addEventListener('paste', (e) => {
-  const code = codeIn(e.clipboardData?.getData('text') ?? '');
+  const text = e.clipboardData?.getData('text') ?? '';
+  const code = codeIn(text);
   if (code.length !== 5) return;
   e.preventDefault();
   joinCode.value = code;
   joinCode.dispatchEvent(new Event('input', { bubbles: true }));
+  invitation = inviteSite(text, location.origin);
 });
 $('join').onsubmit = (e) => {
   e.preventDefault();
   const code = cleanCode(joinCode.value);
+  if (invitation?.endsWith('#' + code)) return location.assign(invitation);
   if (code.length === 5) return openRoom(code, false, {});
   $('tiles').classList.add('wrong');
   shake($('tiles'));
@@ -1259,6 +1263,7 @@ $('join').onsubmit = (e) => {
   joinCode.focus();
 };
 joinCode.addEventListener('input', () => {
+  invitation = undefined;
   const wrong = /[^a-z]/i.test(joinCode.value);
   $('tiles').classList.toggle('wrong', wrong);
   for (const tile of $('tiles').querySelectorAll('i')) tile.classList.toggle('invalid', /[^a-z]/i.test(tile.textContent ?? ''));
