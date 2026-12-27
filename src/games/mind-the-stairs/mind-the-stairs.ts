@@ -4,7 +4,7 @@ import { game } from '../game';
 import type { Open } from '../load';
 import { FLOORS, height, ITEMS, PROPS } from './course';
 import { house } from './house';
-import { broken, closePhysics, grip, heading, HEAVE, LIMIT, rules, target, wrap, type Heave, type ItemEvent, type State, type World } from './move';
+import { broken, closePhysics, grip, heading, HEAVE, LIMIT, REST, rules, target, wrap, type Heave, type ItemEvent, type State, type World } from './move';
 import { warmPhysics } from './physics';
 import { furniture } from './woodwork';
 
@@ -25,7 +25,7 @@ function rest(s: State) {
 }
 
 const open: Open = (app) => {
-  let shown: State | undefined, lastClock = 0, age = 0, mine = 0, count = 2, now = 0;
+  let shown: State | undefined, lastClock = 0, age = 0, mine = 0, count = 2, now = 0, pressed = -9;
   const lift = { y: 0, roll: 0, pitch: 0 };
   /** Where a blow has thrown the load and the picture, on a spring. */
   const kick = { y: 0, v: 0, roll: 0, w: 0, shake: 0 };
@@ -36,7 +36,11 @@ const open: Open = (app) => {
       bits.spawn(looks[i % looks.length], x + Math.cos(a) * 0.15, y, z + Math.sin(a) * 0.15, Math.cos(a) * v, up * (0.5 + Math.random()), Math.sin(a) * v, 1, floor);
     }
   };
-  const since = (s: State, id: number) => now - (s.heaves[id] ?? -9);
+  /** Seconds since this one threw their weight in. Your own counts from the press, not from when the host has heard of it. */
+  const since = (s: State, id: number) => {
+    const told = now - (s.heaves[id] ?? -9);
+    return id === mine && now - pressed < 1 ? now - pressed : told;
+  };
   return game<World, Heave, ItemEvent>({
     title: 'Mind the Stairs',
     players: [1, 8],
@@ -58,10 +62,19 @@ const open: Open = (app) => {
       const left = Math.ceil(LIMIT - clock);
       return `${s.next ? 'Loaded!' : ITEMS[s.item].name}  ·  ${s.delivered}/3  ·  ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     },
+    props: () => ({
+      press({ world }) {
+        if (world.state.next || now - pressed < REST) return;
+        pressed = now;
+        app.sound.effect('cloth-flap', { gain: 0.8 });
+      },
+      frame: () => undefined,
+      pose() {},
+    }),
     buttons: [{ label: 'Heave', key: 'KeyE', action: { k: 'heave' } }],
     event(event, _me, sound) {
       const s = shown;
-      if (event === 'heave') sound.effect('cloth-flap', { gain: 0.8 });
+      if (event === 'heave' && now - pressed > 0.8) sound.effect('cloth-flap', { gain: 0.8 });
       if (event === 'together') { sound.effect('wood-creak'); sound.effect('soft-thud', { rate: 1.2 }); kick.v += 1.5; }
       if (event === 'loaded') { sound.effect('heavy-thud'); sound.effect('crowd-cheer', { gain: 0.6, wait: 0.12 }); kick.shake = 0.5; }
       if (event === 'break') sound.effect('glass-shatter', { rate: 0.95 + Math.random() * 0.15 });
@@ -81,7 +94,7 @@ const open: Open = (app) => {
       }
     },
     view(camera, w, dt, stage) {
-      if (stage) { shown = undefined; return false; }
+      if (stage) { shown = undefined; pressed = -9; return false; }
       const s = w.state;
       count = w.players.length;
       // Between two snapshots, and over a gap in them, the load goes on the way it was going.
@@ -120,8 +133,8 @@ const open: Open = (app) => {
       Object.assign(runner, { ...at, y: height(at.x, at.z) + Math.max(0, kick.y) * 0.5, yaw: heading(shown.x - at.x, shown.z - at.z) + Math.sin(now * 9 + id * 2) * Math.min(0.12, Math.abs(kick.roll)) });
     },
     arms(w, id, time, actor) {
-      const s = w.state, t = since(s, id), heave = t >= 0 && t < HEAVE ? 0.35 : 0, moving = Math.min(1, Math.hypot(s.vx, s.vz));
-      for (const side of [0, 1]) actor.arms(side, -1.02 - heave + Math.sin(time * 7 + id + side * 2) * 0.05 * moving, (side ? 1 : -1) * 0.12, -0.42 - heave);
+      const s = w.state, t = since(s, id), heave = t >= 0 && t < HEAVE ? 0.35 : 0, moving = Math.min(1, Math.hypot(s.vx, s.vz) + (id === mine && app.controls.pushes ? 0.6 : 0));
+      for (const side of [0, 1]) actor.arms(side, -1.02 - heave - moving * 0.08 + Math.sin(time * 7 + id + side * 2) * 0.05 * moving, (side ? 1 : -1) * 0.12, -0.42 - heave);
     },
     scene(scene) {
       const room = house(), pieces = ITEMS.map((_, i) => furniture(i));
