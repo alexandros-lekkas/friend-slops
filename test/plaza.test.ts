@@ -27,7 +27,8 @@ it('one can walk from the arrival to every gate', () => {
 });
 
 it('walks straight across the open middle into Hungry Totem', () => {
-  expect(GATES.map((g) => g.game)).toEqual(['hungry-totem', 'broke-by-midnight']);
+  expect(GATES[0].game).toBe('hungry-totem');
+  expect(GATES.length).toBe(1 + Object.keys(import.meta.glob('../src/games/broke-by-midnight/entrance.ts')).length);
   const w = somebody();
   for (let i = 0; i < 450; i++) walk(w, { ...still, z: -1 }, 1 / 60);
   expect(w.x).toBe(0);
@@ -83,7 +84,7 @@ it('a place in the world arrives as it was sent, and nonsense does not', () => {
   expect(readPlace(packPlace(somebody(30, 9)))).toBeUndefined();
   expect(readPlace(packPlace(w, 1))!.room).toBe(1);
   expect(got.room).toBe(0);
-  expect(readPlace(packPlace(w, 2))!.room).toBe(2);
+  expect(readPlace(packPlace(w, 2))?.room).toBe(GATES[1] ? 2 : undefined);
   for (const room of [3, 4, 255]) expect(readPlace(packPlace(w, room))).toBeUndefined();
   expect(isPlace(new Uint8Array([2, 0, 0]))).toBe(false);
 });
@@ -141,9 +142,9 @@ it('walks up the old seats one riser at a time', () => {
 
 it('tells a friend how far one has fallen and keeps the room byte intact', () => {
   for (const y of [0, 0.63, 1.49, 1.5, 1.7, 3.45, 5.615, 6.42]) {
-    const bytes = packPlace({ ...somebody(), y, grounded: y === 0 }, 2);
+    const bytes = packPlace({ ...somebody(), y, grounded: y === 0 }, GATES.length);
     expect(bytes.length).toBe(12);
-    expect(bytes[11]).toBe(2);
+    expect(bytes[11]).toBe(GATES.length);
     expect(Math.abs(readPlace(bytes)!.y - y)).toBeLessThan(0.026);
   }
 });
@@ -159,4 +160,20 @@ it('walks up every plank into the oak and keeps the camera outside the hut', () 
   for (let i = 1; i <= steps; i++) expect(seen.has(start + rise * i)).toBe(true);
   expect(clearBehind(w.x, w.z, 0, 5)).toBeLessThan(1.8);
   expect(clearBehind(-11.25, -11.65, 0.79, 4.8)).toBeGreaterThan(3);
+});
+
+it('walks, reverses and jumps like a survivor on level ground, including a tap and a held jump', async () => {
+  const { arena, put } = await import('../tools/feel');
+  const { idleInput, movePlayer } = await import('../src/sim/move');
+  const game = arena(), p = put(game.world.players[1], 0, 0), w = somebody(0, 8);
+  w.yaw = p.yaw;
+  for (let n = 0; n < 135; n++) {
+    const x = n < 15 ? 1 : n < 42 ? -1 : 0, run = n < 30, jump = (n >= 30 && n < 34) || n >= 60;
+    walk(w, { ...still, x, run, jump }, 1 / 60);
+    movePlayer(p, { ...idleInput(), mx: x, jump, sprint: run }, 1 / 60, false, false);
+    expect([w.x, w.speed, w.yaw, w.vy, w.grounded]).toEqual([p.x, p.speed, p.yaw, p.vy, p.grounded]);
+    expect(w.y).toBeCloseTo(p.y - 60, 10);
+  }
+  game.physics.free();
+  expect(w.grounded).toBe(true);
 });

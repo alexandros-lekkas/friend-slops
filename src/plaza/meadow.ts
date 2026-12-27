@@ -10,10 +10,10 @@ const { sin, cos } = Math;
 
 export function bracken() {
   const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < (PLAIN ? 5 : 8); i++) {
-    const a = i * 2.4, h = 0.63 + i * 0.074;
-    parts.push(leaf(bow(a, 1.3 - i * 0.085, h, h * 0.48), oval(0.18), i % 2 ? '#49682b' : '#385424',
-      { splits: PLAIN ? 6 : 11, deep: 0.89, sweep: 0.96, fold: 0.36, root: 0.48, tip: '#a4be46' }));
+  for (let i = 0; i < (PLAIN ? 4 : 5); i++) {
+    const a = i * 2.4, h = 0.75 + i * 0.094;
+    parts.push(leaf(bow(a, 1.04 - i * 0.075, h * 0.72, h * 0.34), oval(0.152), i % 2 ? '#49682b' : '#385424',
+      { splits: PLAIN ? 4 : 6, deep: 0.95, sweep: 0.52, fold: 0.36, root: 0.48, tip: '#a4be46' }));
   }
   return bundle(parts);
 }
@@ -36,11 +36,11 @@ export function blossom() {
 
 /** One storm-felled oak above the skiff. Its hollow, split end faces up the beach. */
 export function deadfall(c: Clay) {
-  c.at([-3.47, 0.89, 11.49], [0, -0.41, -0.11], () => {
-    const end = (a: number) => 1.03 + 0.079 * sin(a * 7) + 0.044 * cos(a * 13);
+  c.at([-3.56, 0.77, 11.45], [0, -0.24, 0.02], () => {
+    const end = (a: number) => 1.03 + 0.035 * sin(a * 7) + 0.021 * cos(a * 13);
     const shell = (u: number, x: number, radius: number): P3 => {
       const a = u * Math.PI * 2;
-      const r = radius * (1 + 0.07 * cos(8 * a + x) + 0.045 * sin(13 * a));
+      const r = radius * (1 + 0.034 * cos(8 * a + x) + 0.027 * sin(13 * a));
       return [x, r * cos(a), r * sin(a)];
     };
     c.sheet((u, v) => shell(u, (1 - v) * -1.32 + v * end(u * Math.PI * 2), 0.46 - 0.087 * v), 32, 6,
@@ -50,10 +50,19 @@ export function deadfall(c: Clay) {
     c.sheet((u, v) => shell(u, end(u * Math.PI * 2) - v * 1.12, 0.247 - 0.24 * v), 32, 3,
       { color: '#45271a', round: true, light: (_, v) => 0.75 - 0.73 * v });
     c.tube([[-0.58, 0.14, 0.29], [-0.74, 0.45, 0.44], [-0.81, 0.67, 0.39]], (t) => 0.18 - 0.11 * t, { color: '#74442b', pattern: LIVING });
+    for (let i = 0; i < 8; i++) {
+      const t = i * 0.23 - 0.98;
+      c.blob([t, 0.36 - 0.06 * t, 0.19 + 0.064 * sin(i)], [0.26, 0.093, 0.17], { color: '#819135', fine: 6 });
+    }
+    for (let i = 0; i < 6; i++) {
+      const u = 0.12 + i * 0.041;
+      c.tube([shell(u, -1.17, 0.45), shell(u + 0.02, -0.31, 0.423), shell(u, 0.91, 0.381)], 0.027,
+        { color: i % 2 ? '#67402b' : '#865938', sides: 4, steps: 5, pattern: WOOD_X });
+    }
     c.moss([-1, 0.42, 0.015], [0.87, 0.37, 0.012], 0.14, 0.09);
     c.moss([-0.5, 0.3, 0.28], [0.51, 0.29, 0.27], 0.14);
   });
-  for (const [x, z] of [[1.99, 11.77], [-2.57, 8.53], [3.71, 2.61]]) {
+  for (const [x, z] of [[1.99, 11.77], [-2.57, 8.53], [-2.27, 11.8], [3.71, 2.61]]) {
     c.at([x, land(x, z), z], x, () => {
       for (let j = 0; j < 3; j++) {
         const a = 2.41 * j, u = 0.18 * cos(a), v = 0.21 * sin(a), h = 0.11 + 0.05 * j;

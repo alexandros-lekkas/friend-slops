@@ -13,6 +13,12 @@ export function crossings() {
   const c = new Clay(803);
   for (const { x, z, top, r } of ROCKS) {
     const h = top + 0.64;
+    for (let j = 0; j < 5; j++) {
+      const a = j * 2.4 + z, width = r * (0.39 + 0.19 * Math.cos(x + j));
+      const height = Math.min(0.74, top * 0.47) * (0.91 + 0.39 * Math.sin(a));
+      c.blob([x + 1.07 * r * Math.cos(a), 0.04, z + 1.07 * r * Math.sin(a)], [width, height, width * 1.12],
+        { color: '#565952', pattern: STONE, lump: 0.14, fine: 6 });
+    }
     if (top > 1.9) {
       // Broken ledges, roots and moss break the waterline at the feet of the taller pillars.
       for (let j = 0; j < 8; j++) {
@@ -23,11 +29,11 @@ export function crossings() {
         c.blob([u, y, v], [size * 0.64, 0.21, size * 0.49], { color: '#606d39', fine: 5 });
       }
     }
-    c.lathe([x, top, z], [[r * 1.33, -h], [r * 1.12, -0.5], [r, -0.15], [r * 0.8, -0.07], [0, -0.07]], 12, { color: '#6b6d65', pattern: STONE, wobble: 0.06 });
-    c.lathe([x, top, z], [[r * 1.04, -0.23], [r, -0.05], [r * 0.82, 0], [0, 0]], 12, { color: '#808139', pattern: MOSSY, wobble: 0.08 });
+    c.lathe([x, top, z], [[r * 1.33, -h], [r * 1.13, -0.48], [r, -0.15], [r * 0.8, -0.07], [0, -0.07]], 12, { color: '#6b6d65', pattern: STONE, wobble: 0.06 });
+    c.lathe([x, top, z], [[r * 1.05, -0.29], [r, -0.05], [r * 0.71, 0], [0, 0]], 12, { color: '#808139', pattern: MOSSY, wobble: 0.18 });
     for (let j = 0; j < 5; j++) {
-      const a = j * 2.4;
-      c.blob([x + r * Math.cos(a), top - 0.23, z + r * Math.sin(a)], [0.35, 0.21, 0.29], { fine: 5, color: '#65702f' });
+      const a = j * 2.4 + x;
+      c.blob([x + r * Math.cos(a), top - 0.3 + 0.08 * Math.sin(a), z + r * Math.sin(a)], [0.39 + 0.11 * Math.sin(a), 0.24, 0.33 + 0.17 * Math.cos(a)], { fine: 5, color: '#65702f' });
     }
   }
   for (const [a, b] of BRIDGES) {
@@ -80,9 +86,9 @@ export function camp() {
   }
   for (let i = 0; i < 10; i++) {
     const x = -17 + i * 0.98;
-    const z = -8.13 - (i - 5) ** 2 * 0.061;
+    const z = -8.13 - (i - 5) ** 2 * 0.061 + 0.38 * Math.sin(i * 2.4);
     const y = 4.56 - 0.44 * Math.cos(i * 1.4);
-    c.box([x, y / 2 - 0.63, z - 1.6], [1.73, y + 0.94, 3.2], { color: '#717168', pattern: STONE, bevel: 0.31, rough: 0.15, turn: [0.1, i / 7, 0] });
+    c.blob([x, y / 2 - 0.54, z - 1.39], [1.41, y * 0.59, 1.94], { color: '#817b6e', pattern: STONE, lump: 0.067, fine: 11, turn: [0.09, i / 7, 0.17 * Math.sin(i * 5)] });
     c.blob([x, y - 0.24, z - 0.95], [1.25, 0.37, 1.45], { color: '#556e31' });
   }
   return c.mesh();
@@ -105,7 +111,7 @@ export function falls() {
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i), t = 0.5 - p.getY(i);
-    p.setXYZ(i, -11.85 + u * (2.65 + 0.87 * t), 4.76 - 4.93 * t * t, -9.27 + t * 3.84 + Math.sin(u * 35) * 0.036);
+    p.setXYZ(i, -11.85 + u * (2.65 + 0.87 * t), 4.76 + 0.077 * Math.cos(u * 24) * (1 - t) - 4.93 * t * t, -9.27 + t * 3.84 + Math.sin(u * 35) * 0.036);
   }
   return new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: water, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -125,7 +131,7 @@ export function falls() {
         float n = texture(grains,p / 32.).r * .7 + texture(grains,p * 2.4 / 32.).r * .3;
         float foam = smoothstep(.83,1.02,t+n*.1);
         vec3 col = mix(vec3(.11,.31,.34),vec3(.99,.97,.86),smoothstep(.21,.89,n)+foam*.43);
-        gl_FragColor=vec4(col, (.37+n*.57)*smoothstep(.5,.36,abs(st.x-.5)));
+        gl_FragColor=vec4(col, (.54+n*.49)*(1.-smoothstep(.36,.5,abs(st.x-.5))));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -134,7 +140,7 @@ export function falls() {
 
 /** Patchy light reflected off ripples. Use the same noise field as the leaves and shore. */
 export function lagoon() {
-  const g = new THREE.PlaneGeometry(112, 112, PLAIN ? 34 : 69, PLAIN ? 34 : 69).rotateX(-Math.PI / 2);
+  const g = new THREE.PlaneGeometry(112, 112, PLAIN ? 34 : 49, PLAIN ? 34 : 49).rotateX(-Math.PI / 2);
   const p = g.getAttribute('position'), depth = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) depth[i] = -inland(p.getX(i), p.getZ(i));
   g.setAttribute('deep', new THREE.BufferAttribute(depth, 1));
@@ -146,7 +152,7 @@ export function lagoon() {
       uniform float time;
       void main() {
         vec3 p = position;
-        p.y = 0.058 + 0.055 * sin(p.x * 2.1 + p.z - time * 1.8) + 0.036 * sin(p.z * 2.1 + time);
+        p.y = 0.058 + 0.023 * sin(p.x * 2.1 + p.z - time * 1.8) + 0.015 * sin(p.z * 2.1 + time);
         shore = vec3(p.x, p.z, deep + p.y * 3.);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.);
       }`,
@@ -160,10 +166,10 @@ export function lagoon() {
         float n = texture(grains, vec3(p * vec2(3.8,9.3) + vec2(time,rip), -0.32*time) / 32.).r;
         float edge = shore.z + 0.25 * sin(p.x * 2. + time) + 0.31 * (n - 0.4);
         vec3 water = mix(vec3(0.086,0.36,0.285), vec3(0.012,0.12,0.16), smoothstep(0.,9.,edge));
-        water += vec3(.98,.87,.61) * (smoothstep(1.27,1.66,n + rip) + 0.24 * smoothstep(0.55,0.94,rip));
-        water = mix(water, vec3(.72,.79,.64), (1. - smoothstep(.05,.23,abs(edge))) * n);
-        water += vec3(.67,.78,.81) * smoothstep(2.9,0.2,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4))) * (0.32+n);
-        water = mix(water,vec3(0.56,0.66,0.64),smoothstep(18.,46.,length(p)));
+        water += vec3(.59,.79,.74) * (smoothstep(1.44,1.81,n + rip) + 0.085 * smoothstep(0.55,0.94,rip));
+        water = mix(water, vec3(.41,.44,.28), (1. - smoothstep(-.45,1.05,edge)) * .78);
+        water += vec3(.77,.88,.91) * (1.-smoothstep(0.64,3.74,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.39+n);
+        water = mix(water,vec3(0.12,0.25,0.28),smoothstep(17.,44.,length(p)+n*3.+4.*sin(p.x*.66+p.y*.23)));
         gl_FragColor = vec4(water,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
