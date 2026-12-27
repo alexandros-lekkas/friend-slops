@@ -6,6 +6,9 @@ import { Lobby } from '../../../net/lobby';
 import { Match, invited, type TableSession } from '../match';
 import { idleInput } from '../party/types';
 import { DAYS, standings } from '../sim/world';
+import { PLACES } from '../sim/room';
+import { RED } from '../games/roulette/rules';
+import type { Game } from '../sim/game';
 
 vi.mock('../../../net/heir', async (heir) => (await import('../../../../test/sealing')).watched(heir));
 
@@ -249,4 +252,144 @@ it('releases the seat when a loading friend backs out, without immediately invit
   expect(host.session!.world.phase).toBe('day');
   expect(host.session!.world.players).toHaveLength(1);
   expect(guest.match).toBeUndefined();
+});
+
+function table(host: Friend): Game {
+  return (host.session as unknown as { game: Game }).game;
+}
+
+function hold(guest: Friend) {
+  return vi.spyOn(guest.room, 'gate').mockImplementation(() => {});
+}
+
+it('gives a returning owner their purse while a newcomer is still loading', () => {
+  const net = new FakeNet();
+  const friends = Array.from({ length: 8 }, (_, i) => new Friend(net, i));
+  const [host, owner, other] = friends;
+  advance(host);
+  host.open().start();
+  advance(host);
+  const seat = owner.session!.me;
+  host.session!.world.players[seat].cash = 123;
+  owner.room.close();
+  other.room.close();
+  advance(host, 5);
+  const slow = new Friend(net, 8);
+  const held = hold(slow);
+  advance(host, 30);
+  expect(host.session!.world.players[seat]).toMatchObject({ cash: 123, here: false });
+  const back = new Friend(net, 9, 'key-1');
+  advance(host, 90);
+  expect(back.session?.me).toBe(seat);
+  expect(back.session?.world.players[seat]).toMatchObject({ cash: 123, name: 'Player 1', here: true });
+  expect(host.session!.world.players[seat].cash).toBe(123);
+  held.mockRestore();
+});
+
+it('gives a returning owner their purse after a reservation expires', () => {
+  const net = new FakeNet();
+  const friends = Array.from({ length: 8 }, (_, i) => new Friend(net, i));
+  const [host, owner, other] = friends;
+  advance(host);
+  host.open().start();
+  advance(host);
+  const seat = owner.session!.me;
+  host.session!.world.players[seat].cash = 123;
+  owner.room.close();
+  other.room.close();
+  advance(host, 5);
+  const slow = new Friend(net, 8);
+  hold(slow);
+  advance(host, 47 * 60);
+  expect(host.session!.world.players[seat]).toMatchObject({ cash: 123, here: false });
+  const back = new Friend(net, 9, 'key-1');
+  advance(host, 90);
+  expect(back.session?.me).toBe(seat);
+  expect(host.session!.world.players[seat]).toMatchObject({ cash: 123, name: 'Player 1', here: true });
+});
+
+it('keeps the present replacement when a newcomer already took the seat', () => {
+  const net = new FakeNet();
+  const friends = Array.from({ length: 8 }, (_, i) => new Friend(net, i));
+  const [host, owner, other] = friends;
+  advance(host);
+  host.open().start();
+  advance(host);
+  const seat = owner.session!.me;
+  host.session!.world.players[seat].cash = 123;
+  owner.room.close();
+  other.room.close();
+  advance(host, 5);
+  const next = new Friend(net, 8);
+  advance(host, 90);
+  expect(next.session?.me).toBe(seat);
+  expect(host.session!.world.players[seat].cash).not.toBe(123);
+  expect(host.session!.world.players[seat].name).toBe('Player 8');
+  const back = new Friend(net, 9, 'key-1');
+  advance(host, 90);
+  expect(host.session!.world.players[seat]).toMatchObject({ name: 'Player 8', here: true });
+  expect(host.session!.world.players[seat].cash).not.toBe(123);
+  expect(back.session?.world.players[seat].cash).not.toBe(123);
+});
+
+it('returns two disconnected owners their own seats when one newcomer is loading', () => {
+  const net = new FakeNet();
+  const friends = Array.from({ length: 8 }, (_, i) => new Friend(net, i));
+  const [host, a, b, c] = friends;
+  advance(host);
+  host.open().start();
+  advance(host);
+  const seatA = a.session!.me, seatB = b.session!.me;
+  host.session!.world.players[seatA].cash = 123;
+  host.session!.world.players[seatB].cash = 77;
+  a.room.close();
+  b.room.close();
+  c.room.close();
+  advance(host, 5);
+  const slow = new Friend(net, 8);
+  const held = hold(slow);
+  advance(host, 30);
+  const backA = new Friend(net, 9, 'key-1');
+  const backB = new Friend(net, 10, 'key-2');
+  advance(host, 90);
+  expect(backA.session?.me).toBe(seatA);
+  expect(backB.session?.me).toBe(seatB);
+  expect(host.session!.world.players[seatA]).toMatchObject({ cash: 123, name: 'Player 1', here: true });
+  expect(host.session!.world.players[seatB]).toMatchObject({ cash: 77, name: 'Player 2', here: true });
+  held.mockRestore();
+});
+
+it('pays a bet that stayed open through a cut once', () => {
+  const net = new FakeNet();
+  const friends = Array.from({ length: 8 }, (_, i) => new Friend(net, i));
+  const [host, owner, other] = friends;
+  advance(host);
+  host.open().start();
+  advance(host);
+  const g = table(host), w = g.world, seat = owner.session!.me;
+  const s = PLACES.findIndex((p) => p.kind === 'roulette');
+  const p = w.players[seat];
+  Object.assign(p, { x: PLACES[s].seats[0].x, z: PLACES[s].seats[0].z });
+  g.act(seat, { k: 'sit', s });
+  g.act(seat, { k: 'bet', amt: 10, pick: RED });
+  expect(w.tables[s].bets).toHaveLength(1);
+  const cash = p.cash;
+  owner.room.close();
+  other.room.close();
+  advance(host, 5);
+  const slow = new Friend(net, 8);
+  const held = hold(slow);
+  advance(host, 30);
+  expect(w.players[seat]).toMatchObject({ cash, here: false });
+  expect(w.tables[s].bets[0]).toMatchObject({ p: seat, amt: 10 });
+  w.until = w.clock + 30;
+  for (let i = 0; i < 20 * 60 && w.tables[s].bets[0]?.pay === undefined; i++) advance(host, 1);
+  const paid = w.tables[s].bets[0]?.pay ?? 0;
+  expect(w.players[seat].cash).toBe(cash + paid);
+  const back = new Friend(net, 9, 'key-1');
+  advance(host, 90);
+  expect(back.session?.me).toBe(seat);
+  expect(w.players[seat].cash).toBe(cash + paid);
+  expect(w.tables[s].bets.filter((b) => b.p === seat && b.pay !== undefined)).toHaveLength(1);
+  held.mockRestore();
 });

@@ -110,16 +110,36 @@ export class Match {
     // An invitation reserves space, without putting anyone in the simulation or changing a purse.
     const vacant = openSeats(host.world);
     const reserved = new Set([...this.loading.values()].map(entry => entry.seat));
-    for (const { peer } of this.room.who.slice(1)) {
-      if (this.seats.has(peer) || this.loading.has(peer) || this.declined.has(peer)) continue;
-      const key = this.room.playerKey(peer);
-      if (!key) continue;
-      const old = [...this.owners].find(([, owner]) => owner === key)?.[0];
-      const seat = old !== undefined && !reserved.has(old) && !host.world.players[old].here ? old : vacant.find(id => !reserved.has(id));
-      if (seat === undefined) continue;
+    const guests = this.room.who.slice(1).filter(({ peer }) => !this.seats.has(peer) && !this.loading.has(peer) && !this.declined.has(peer));
+    const invite = (peer: string, seat: number) => {
       reserved.add(seat);
       this.loading.set(peer, { seat, expires: this.retry + 45 * 60 });
       this.room.gate(peer, { t: 'come', round: this.round, seat });
+    };
+    // A reservation is not a seat. The owner who comes back takes it, and the loader waits or moves.
+    for (const { peer } of guests) {
+      const key = this.room.playerKey(peer);
+      if (!key) continue;
+      const old = [...this.owners].find(([, owner]) => owner === key)?.[0];
+      if (old === undefined || host.world.players[old]?.here) continue;
+      const holder = [...this.loading].find(([, entry]) => entry.seat === old);
+      if (holder) {
+        const [other] = holder;
+        this.loading.delete(other);
+        reserved.delete(old);
+        const next = vacant.find(id => !reserved.has(id) && id !== old);
+        if (next === undefined) this.room.gate(other, { t: 'end', round: this.round });
+        else invite(other, next);
+      }
+      invite(peer, old);
+    }
+    for (const { peer } of guests) {
+      if (this.loading.has(peer) || this.declined.has(peer)) continue;
+      const key = this.room.playerKey(peer);
+      if (!key) continue;
+      const seat = vacant.find(id => !reserved.has(id));
+      if (seat === undefined) continue;
+      invite(peer, seat);
     }
   }
 
@@ -134,7 +154,11 @@ export class Match {
     if (seat !== pending.seat) for (const other of this.loading.values()) if (other.seat === seat) other.seat = pending.seat;
     if (this.owners.get(seat) === key) {
       if (!host.game.back(seat)) return this.expire(peer);
-    } else if (host.game.join(friend.name, friend.look, seat) < 0) return this.expire(peer);
+    } else {
+      const owner = this.owners.get(seat);
+      if (owner && [...this.loading].some(([other, entry]) => entry.seat === seat && this.room.playerKey(other) === owner)) return this.expire(peer);
+      if (host.game.join(friend.name, friend.look, seat) < 0) return this.expire(peer);
+    }
     this.owners.set(seat, key);
     this.seats.set(peer, seat);
     for (const other of this.seats.keys()) this.changed.add(other);

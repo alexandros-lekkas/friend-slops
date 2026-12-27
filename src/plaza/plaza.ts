@@ -67,7 +67,7 @@ export class Plaza {
   ready: (gate: Gate) => boolean = () => false;
 
   constructor(private view: Drawing) {
-    this.scene.background = new THREE.Color(day.zenith);
+    if (day.zenith) this.scene.background = new THREE.Color(day.zenith);
     this.scene.add(this.place.root, this.slop.root);
     this.hands.point = (e) => {
       const ray = new THREE.Raycaster();
