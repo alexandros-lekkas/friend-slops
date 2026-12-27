@@ -21,10 +21,10 @@ const ART = new URL('../public/art/', import.meta.url).pathname;
 const only = args.includes('--shape') ? args[args.indexOf('--shape') + 1] : '';
 /**
  * Name, window, sharpness, quality, and the kind of machine it is for. The title's camera keeps its height, so a window sees the middle
- * of a picture of that height. Under 480 pixels it looks elsewhere: `plain` is for a phone on its side. Phones draw a simpler scene.
+ * of a picture of that height: as wide as the widest screens, and as tablets for `tall`. Under 480 pixels it looks elsewhere: `plain` is for a phone on its side. Phones draw a simpler scene.
  */
 const SHOTS = [
-  ['wide', [1920, 873], 1.5, 58, '&quality=high'], ['plain', [1040, 473], 655 / 473, 80, 'phone'], ['tall', [726, 1170], 1.5, 80, 'phone'],
+  ['wide', [2360, 873], 1.25, 57, '&quality=high'], ['plain', [1230, 473], 655 / 473, 80, 'phone'], ['tall', [960, 1170], 1.5, 76, 'phone'],
 ].filter(([name]) => !only || name === only);
 const looks = check ? [0, 5] : LOOK_IDS;
 const url = await serve(dist);
@@ -35,21 +35,21 @@ const sizes = [];
 async function shape([name, [width, height], sharp, quality, how]) {
   const phone = how === 'phone';
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: sharp, isMobile: phone, hasTouch: phone });
-  const page = await context.newPage();
-  page.setDefaultTimeout(240000);
-  page.on('pageerror', (e) => { console.error('page error', e.message); process.exitCode = 1; });
-  await page.routeWebSocket(/.*/, () => {});
-  await page.addInitScript(() => { localStorage.setItem('friend-slops person', '0'); localStorage.setItem('slop', '1'); });
-  await page.goto(`${url}/?test&hold${phone ? '' : how}`);
   for (const look of looks) {
+    // Each from a start of its own: whoever is chosen with the arrows puts their feet a little differently.
+    const page = await context.newPage();
+    page.setDefaultTimeout(args.includes('--soft') ? 240000 : 40000);
+    page.on('pageerror', (e) => { console.error('page error', e.message); process.exitCode = 1; });
+    await page.routeWebSocket(/.*/, () => {});
+    await page.addInitScript((n) => { localStorage.setItem('friend-slops person', String(n)); localStorage.setItem('slop', '1'); }, look);
+    await page.goto(`${url}/?test&hold${phone ? '' : how}`);
     await page.addStyleTag({ content: 'body > :not(canvas#view) { visibility: hidden !important; } body *:not(canvas#view) { visibility: hidden !important; } canvas#view { visibility: visible !important; }' });
     await page.waitForFunction(() => document.body.dataset.stage === 'menu' && window.game().stage.plaza?.bodies[0]?.actor.ready);
-    // The arrows change who stands there. Everything else holds still.
-    await page.evaluate((n) => { while (Number(localStorage.getItem('friend-slops person')) !== n) document.querySelector('[data-look="1"]').click(); }, look);
     await page.waitForFunction((n) => { const { key, ready, shown } = window.game().stage.plaza.bodies[0].actor; return key === `plaza${n}` && ready && shown; }, look);
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
     const png = join(work, `${name}-${look}.png`);
     await page.screenshot({ path: png });
+    await page.close();
     const file = join(ART, `home-${name}-${look}.webp`);
     if (check) {
       const old = join(work, `${name}-${look}-old.png`);
@@ -65,7 +65,7 @@ async function shape([name, [width, height], sharp, quality, how]) {
     sizes.push([`${name}-${look}`, statSync(file).size]);
     if (name === 'wide') {
       const small = join(ART, `home-half-${look}.webp`);
-      execFileSync('cwebp', ['-quiet', '-m', '6', '-sharp_yuv', '-q', '80', '-resize', '1440', '0', png, '-o', small]);
+      execFileSync('cwebp', ['-quiet', '-m', '6', '-sharp_yuv', '-q', '80', '-resize', '1770', '0', png, '-o', small]);
       sizes.push([`half-${look}`, statSync(small).size]);
     }
   }
@@ -73,5 +73,6 @@ async function shape([name, [width, height], sharp, quality, how]) {
 }
 try { await Promise.all(SHOTS.map(shape)); } finally { await browser.close(); rmSync(work, { recursive: true, force: true }); }
 for (const [name, size] of sizes.sort()) console.log(name, `${(size / 1024).toFixed(0)} KB`);
-if (check && worst > 0.02) { console.error('The home screen has changed: run node tools/still.mjs'); process.exitCode = 1; }
+// Two hundredths are what the compression alone makes of it.
+if (check && worst > 0.025) { console.error('The home screen has changed: run node tools/still.mjs'); process.exitCode = 1; }
 process.exit();
