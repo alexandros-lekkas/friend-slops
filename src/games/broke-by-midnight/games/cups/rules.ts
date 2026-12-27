@@ -1,10 +1,10 @@
-import { buyIn, mayPlay, type Entry } from '../../sim/evening';
+import { buyIn, mayPlay } from '../../sim/evening';
 import type { Game } from '../../sim/game';
 import type { Player, Table, World } from '../../sim/world';
 import { pick, type TableRules } from '../types';
 
 export const SHOW = 1.32, LIFT = 1.65;
-export const eligible = (w: World, p: Player & Entry) => w.phase === 'day' && mayPlay(w, p, 'cups');
+export const eligible = (w: World, p: Player) => w.phase === 'day' && mayPlay(w, p, 'cups');
 /** Nine clean picks, or about fifteen guesses. Never pay for a timeout or let the alley be farmed. */
 export function prize(fee: number, cash: number, found: boolean) {
   return Math.max(0, Math.min(fee - cash, Math.ceil(fee / (found ? 9 : 21))));

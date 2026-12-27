@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { at, dice, goTo, run, started } from '../../test/helpers';
-import { buyIn } from '../../sim/evening';
+import { buyIn, night } from '../../sim/evening';
 import { LIFT, prize, SHOW, speed, swaps } from './rules';
 
 it('follows exactly the public motion, even across a run of faster rounds', () => {
@@ -28,10 +28,11 @@ it('follows exactly the public motion, even across a run of faster rounds', () =
     const before = p.cash;
     for (const tile of [-1, 3, 0.5, ball, ball]) g.act(0, { k: 'open', tile });
     expect(t.result).toEqual([ball]);
-    expect(p.cash - before).toBe(prize(fee, before, true));
+    expect(t.bets[0].pay).toBe(prize(fee, before, true));
     run(g, LIFT + 0.03);
   }
-  expect(p.cash).toBe(fee);
+  expect(p.returned).toBe(true);
+  expect(p.cash).toBe(night(w.day).stake);
   g.act(0, { k: 'roll' });
   expect(t.phase).toBe('open');
 });
