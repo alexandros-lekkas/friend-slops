@@ -3,12 +3,11 @@ import { Kit, Screen } from '../../party/kit';
 import { CRAPS, PLACES } from '../../sim/room';
 import type { World } from '../../sim/world';
 import { CHIP, type Scene, type Tables } from '../../render/tables';
-import { feltCamera } from '../../render/framing';
 import { BODY, BRASS, LEATHER_RED, TOP, betRing, panels, sunburst } from '../../render/furniture';
 import { moved, pad, rounded, stripes, sweep, type Outline } from '../../render/joinery';
 import { INK, cloth, words } from '../../render/prints';
 import { DISPLAY } from '../../render/art';
-import { Stakes, chipColor, closer, ease, nearest, payday, type Spot } from '../chips';
+import { Stakes, chipColor, ease, nearest, payday, type Spot } from '../chips';
 import { SIZE, Throw, faces, type Pose } from './dice';
 import { watch } from '../pins';
 import { PASS, boxes } from './boxes';
@@ -132,17 +131,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
     return t && t.result.length && t.phase !== 'open' ? 1 - ease(0.45, 1.2, since) : 0;
   };
   return {
-    hide(pose, eye) { return Math.hypot(pose.x - eye.x, pose.z - eye.z) < 1.55; },
-    camera(shot) {
-      const near = close() * (shot.portrait ? 1 : closer()), { box, eye } = shot;
-      if (shot.portrait) {
-        eye.set(CRAPS.x, 2.62 + near * 0.6, Z + 0.96 - near * 0.4);
-        shot.target.set(CRAPS.x, TOP, Z - near * 0.25);
-        box(CRAPS.x, TOP, Z - near * 0.25, 2.15 - near * 0.84, 0.14, 1.7 - near * 0.76);
-        return;
-      }
-      feltCamera({ ...shot, box: (_x, y, _z, w, h, d) => box(CRAPS.x, y, Z - 0.22 * near, w * (1 - near * 0.53), h, d * (1 - near * 0.53)) });
-      eye.y += near * 0.36; eye.z -= near * 0.84;
+    camera({ eye, target, portrait }) {
+      const near = close();
+      eye.y = 1.62 + near * 0.1;
+      target.set(CRAPS.x, TOP + 0.08, Z - near * 0.32);
+      return { lens: (portrait ? 86 : 56) - near * (portrait ? 14 : 21), glance: near ? 0.025 : 0.1 };
     },
     frame(w) {
       world = w;

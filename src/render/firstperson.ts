@@ -645,7 +645,7 @@ export class FirstPerson {
     this.cling(p, person, dt, clamp(px(1, 1) / 0.92, 0.55, 1));
     if (!this.hands && this.shape?.ready && filesOf(this.shape.key)) this.root.add(this.hands = new IslandHands(this.shape));
     if (this.hands) {
-      this.hands.draw(eye, p, m, dt, fresh, m.punch - this.late, this.edge, this.hold, this.tall, helm);
+      this.hands.draw(eye, p, m, dt, fresh, m.punch - this.late, this.edge, this.hold, this.tall, helm, this.loaded === 'fuel can');
       const snackMesh = passing ? this.things.get(passing.kind) : this.food[snack];
       if (snackMesh?.visible && free) this.support(snackMesh, person);
       if (p.using) {
@@ -666,12 +666,12 @@ export class FirstPerson {
   support(thing: THREE.Object3D, parent?: THREE.Object3D): void {
     if (!this.hands || !this.eye) return;
     const { middle, long, side } = sizeOf(thing);
-    if (!parent) return this.hands.support(this.eye, thing, middle, side?.y ?? long);
+    if (!parent) return this.hands.support(this.eye, thing, middle, side?.y ?? long, this.loaded === 'fuel can' ? 'handle' : 'base');
     const local = this.local;
     local.position.copy(thing.position).multiply(parent.scale).applyQuaternion(parent.quaternion).add(parent.position);
     local.quaternion.multiplyQuaternions(parent.quaternion, thing.quaternion);
     local.scale.copy(thing.scale).multiply(parent.scale);
-    this.hands.support(this.eye, local, middle, side?.y ?? long);
+    this.hands.support(this.eye, local, middle, side?.y ?? long, 'small');
   }
   private local = new THREE.Object3D();
   private pocket = { at: vec(), ahead: vec(), back: vec(), fist: false };

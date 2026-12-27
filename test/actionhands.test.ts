@@ -152,6 +152,10 @@ it('fans private cards above the controls, lifts them together and lets the othe
       seat.play(action);
       seat.update(view, 0.31, true);
       expect(seat.children.every(c => c.visible)).toBe(true);
+      // Reach past the outside of the fan. On a phone the two hands used to
+      // meet behind the right-hand card, hiding the whole push and all-in.
+      const chipSide = seat.right.palm.position.clone().project(view).x;
+      expect(chipSide, action).toBeGreaterThan(at(b).x + (aspect < 1 ? 0.3 : 0.15));
       seat.update(view, 1, true);
       expect(seat.right.visible).toBe(false);
       expect(rest.distanceTo(at(a))).toBeLessThan(0.0001);
@@ -165,6 +169,81 @@ it('fans private cards above the controls, lifts them together and lets the othe
       expect(Math.cos(a.rotation.x) < 0).toBe(action === 'fold');
       seat.update(view, 0.2, false);
       expect(seat.children.every(c => !c.visible)).toBe(true);
+    }
+  }
+  seat.dispose();
+});
+
+it('keeps the edges of moving cards and the poker wrist behind the near plane at a shifted seat', () => {
+  const seat = new PokerHands(hoodie);
+  const v = new THREE.Vector3();
+  for (const [fov, aspect] of [[48, 21 / 9], [62, 16 / 9], [85, 390 / 844], [98, 1]]) {
+    const view = new THREE.PerspectiveCamera(fov, aspect, 0.1, 200);
+    view.setViewOffset(900 * aspect, 900, -22, 100, 900 * aspect, 900);
+    for (const action of ['fold', 'open'] as const) {
+      seat.cancel();
+      let nearest = Infinity;
+      for (let frame = 0; frame < 60; frame++) {
+        if (frame === 32) seat.play(action);
+        seat.update(view, 1 / 30, frame < 32, frame >= 16);
+        seat.updateMatrixWorld(true);
+        if (!seat.left.visible) continue;
+        for (const card of seat.cards) {
+          for (const x of [-0.1, 0.1]) for (const y of [-0.14, 0.14]) {
+            nearest = Math.min(nearest, -v.set(x, y, 0).applyMatrix4(card.matrixWorld).z);
+          }
+        }
+        for (const mesh of [seat.left.palm, seat.left.arm]) {
+          for (let i = 0; i < mesh.geometry.attributes.position.count; i += 29) {
+            nearest = Math.min(nearest, -mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).z);
+          }
+        }
+      }
+      expect(nearest, action + ' at ' + fov).toBeGreaterThan(view.near);
+    }
+  }
+  seat.dispose();
+});
+
+it('fits two sleeves and a single skin per body, with independent hands and one final release', () => {
+  const view = new THREE.PerspectiveCamera();
+  const a = new ActionHands(hoodie), b = new ActionHands(hoodie);
+  expect(a.palm.geometry).toBe(b.palm.geometry);
+  expect(a.arm.geometry).toBe(b.arm.geometry);
+  expect(a.palm.skeleton).not.toBe(b.palm.skeleton);
+  a.sample(view, ACTIONS.wave, 0.2, 0);
+  b.sample(view, ACTIONS.thumb, 0.3);
+  expect(a.palm.morphTargetInfluences).not.toEqual(b.palm.morphTargetInfluences);
+  const skin = vi.spyOn(a.palm.geometry, 'dispose'), cuff = vi.spyOn(a.arm.geometry, 'dispose');
+  a.dispose();
+  a.dispose();
+  expect(skin).not.toHaveBeenCalled();
+  expect(cuff).not.toHaveBeenCalled();
+  b.dispose();
+  expect(skin).toHaveBeenCalledOnce();
+  expect(cuff).toHaveBeenCalledOnce();
+});
+
+it('keeps the finger behind both ranks and suits from the deal through the lift', () => {
+  const seat = new PokerHands(hoodie);
+  const point = new THREE.Vector3(), local = new THREE.Matrix4();
+  for (const [fov, aspect] of [[55, 16 / 9], [87, 390 / 844], [55, 844 / 390]]) {
+    const view = new THREE.PerspectiveCamera(fov, aspect, 0.06, 80);
+    seat.cancel();
+    seat.update(view, 0.4, true);
+    for (let frame = 0; frame <= 8; frame++) {
+      seat.update(view, 0.033, true, frame >= 1);
+      seat.updateMatrixWorld(true);
+      const hand = seat.left.palm;
+      for (const card of seat.cards) {
+        local.copy(card.matrixWorld).invert().multiply(hand.matrixWorld);
+        let front = -Infinity;
+        for (let i = 0; i < hand.geometry.attributes.position.count; i++) {
+          hand.getVertexPosition(i, point).applyMatrix4(local);
+          if (Math.abs(point.x) <= 0.1 && point.y >= -0.035 && point.y <= 0.14) front = Math.max(front, point.z);
+        }
+        expect(front, 'card at ' + aspect + ' frame ' + frame).toBeLessThan(0);
+      }
     }
   }
   seat.dispose();

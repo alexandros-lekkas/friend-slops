@@ -12,14 +12,17 @@ import { PLACES, ROUND_ANGLES } from '../sim/room';
 import { watch } from './pins';
 import type { Spot } from './chips';
 
-export function roundTable(tables: Tables, s: number, colour = '#124637') {
+export function roundTable(tables: Tables, s: number, colour = '#123329') {
   const { x, z } = PLACES[s], top = circle(1.34, 96), k = tables.side.from(x, 0, z);
-  rail(k, top, { wide: 0.21, high: 0.174, swell: ([u, v]) => {
+  rail(k, top, { wide: 0.21, high: 0.174, color: 0x441323, swell: ([u, v]) => {
     const seam = Math.max(0, -Math.cos(8 * Math.atan2(u, v))) ** 12;
-    return [0, seam * 0.47];
+    return [0, seam * 0.77];
   } });
   base(k, circle(1.26, 48), { lean: 0.23 });
   const print = cloth(2.7, 2.7, colour, (g) => {
+    const pool = g.createRadialGradient(0, 0, 0.13, 0, 0, 1.34);
+    pool.addColorStop(0, '#ffda7610'); pool.addColorStop(0.52, '#041c1918'); pool.addColorStop(1, '#0710128a');
+    g.save(); g.fillStyle = pool; g.fillRect(-1.35, -1.35, 2.7, 2.7); g.restore();
     for (const radius of [1.18, 1.195]) {
       g.lineWidth = radius === 1.18 ? 0.006 : 0.002;
       g.beginPath(); g.arc(0, 0, radius, 0, 2 * Math.PI); g.stroke();
@@ -41,8 +44,8 @@ export function roundTable(tables: Tables, s: number, colour = '#124637') {
 
 export const roundCamera: CameraSetup = ({ eye, target, x, z, portrait }) => {
   eye.y = 1.54;
-  target.set(x, 0.82, z);
-  return { lens: portrait ? 87 : 55, glance: portrait ? 0.31 : 0.23 };
+  target.set(x, 0.966, z);
+  return { lens: portrait ? 91 : 59, glance: portrait ? 0.31 : 0.23 };
 };
 
 /** The object belongs to one camera and one outfit. Cancel it as soon as the seat is left. */

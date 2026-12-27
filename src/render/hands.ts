@@ -27,7 +27,7 @@ export const ACTIONS = {
   dig: [low, [0.14,'open',0.43,-0.44,0.43,38,7,18], [0.25,'palm',0.31,-0.67,0.53,78,15,23], [0.35,'grip',0.33,-0.76,0.51,81,35,21], [0.5,'grip',0.59,-0.59,0.38,33,58,14], out(0.71)],
   strike: [low, [0.09,'fist',0.51,-0.7,0.34,46,32,19], [0.17,'fist',0.14,-0.43,0.54,58,11,25], [0.23,'fist',0.13,-0.44,0.53,61,7,27], out(0.49)],
   wave: [low, [0.2,'open',0.53,-0.46,0.44,10,7,21], [0.39,'open',0.6,-0.45,0.46,13,16,-7], [0.65,'open',0.45,-0.47,0.45,9,-7,31], [0.91,'open',0.57,-0.44,0.45,11,12,-4], [1.15,'open',0.48,-0.5,0.44,10,2,26],out(1.44)],
-  thumb: [low, [0.16,'fist',0.5,-0.62,0.44,30,122,57], [0.28,'thumb',0.49,-0.4,0.44,12,174,88], [0.42,'thumb',0.49,-0.5,0.45,17,163,81], [0.73,'thumb',0.49,-0.46,0.45,15,170,86],out(1.02)],
+  thumb: [low, [0.16,'fist',0.5,-0.62,0.44,30,122,57], [0.28,'thumb',0.49,-0.4,0.44,9,155,91], [0.42,'thumb',0.49,-0.5,0.45,14,160,84], [0.73,'thumb',0.49,-0.46,0.45,12,158,88],out(1.02)],
 } as const satisfies Record<string, HandAction>;
 export type HandName = keyof typeof ACTIONS;
 
@@ -41,11 +41,20 @@ const GRASP = {
   fan: [-0.043, 0.125, -0.081],
   grip: [0, 0.09, -0.06],
   palm: [0, 0.107, -0.048],
-  point: [-0.053, 0.196, -0.008],
+  point: [-0.053, 0.214, -0.008],
 } as const;
 
 // A turn stops one component, e.g. height at the top of an arc, while the others carry on.
 const tangent = (a: number, b: number) => a * b <= 0 ? 0 : 2 * a * b / (a + b);
+
+// The two hands of a person have independent bones and pose weights, but the
+// same skin and the same two sleeve cutouts. Upload each shape only once.
+interface Parts {
+  palm: THREE.BufferGeometry;
+  sleeves: THREE.BufferGeometry[];
+  users: number;
+}
+const fitted = new WeakMap<Body, Parts>();
 
 /** Give a game control over the time (e.g. at the moment a slot handle reaches its stop). */
 export class ActionHands extends THREE.Group {
@@ -55,20 +64,27 @@ export class ActionHands extends THREE.Group {
   private elapsed = 0;
   private side = 1;
   private readonly width: number;
-  private readonly sleeves: THREE.BufferGeometry[];
+  private readonly parts: Parts;
+  private disposed = false;
 
   /** A finished cast body, e.g. makeBody(wearing('island', look)) once ready. */
-  constructor(body: Body) {
+  constructor(private readonly body: Body) {
     super();
     const who = filesOf(body.key)?.who;
     if (!who || !body.ready) throw new Error('ActionHands needs a finished cast body');
     this.width = CAST_WRIST[3] * (body.outfit.build?.slim ?? 1);
-    this.palm = new THREE.SkinnedMesh(fingers(new THREE.Color(who.skin)), body.material);
+    let parts = fitted.get(body);
+    if (!parts) {
+      parts = { palm: fingers(new THREE.Color(who.skin)), sleeves: [sleeve(body, 0), sleeve(body, 1)], users: 0 };
+      fitted.set(body, parts);
+    }
+    this.parts = parts;
+    parts.users++;
+    this.palm = new THREE.SkinnedMesh(parts.palm, body.material);
     const bones = [new THREE.Bone(), new THREE.Bone()];
     this.palm.add(...bones);
     this.palm.bind(new THREE.Skeleton(bones));
-    this.sleeves = [sleeve(body, 0), sleeve(body, 1)];
-    this.arm = new THREE.Mesh(this.sleeves[1], body.material);
+    this.arm = new THREE.Mesh(parts.sleeves[1], body.material);
     this.add(this.arm, this.palm);
     for (const mesh of [this.palm, this.arm]) {
       mesh.receiveShadow = true;
@@ -124,7 +140,7 @@ export class ActionHands extends THREE.Group {
     weights.fill(0);
     if (pose !== 'open') weights[POSES.indexOf(pose) - 1] = 1 - mix;
     if (to !== 'open') weights[POSES.indexOf(to) - 1] += mix;
-    arm.geometry = this.sleeves[side];
+    arm.geometry = this.parts.sleeves[side];
     arm.visible = !!arm.geometry.index?.count;
     arm.position.copy(palm.position);
     arm.scale.setScalar(scale);
@@ -145,9 +161,13 @@ export class ActionHands extends THREE.Group {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.cancel();
-    this.palm.geometry.dispose();
     this.palm.skeleton.dispose();
-    for (const g of this.sleeves) g.dispose();
+    if (--this.parts.users) return;
+    fitted.delete(this.body);
+    this.parts.palm.dispose();
+    for (const g of this.parts.sleeves) g.dispose();
   }
 }

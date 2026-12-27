@@ -143,12 +143,12 @@ export class Game {
       this.events.push({ k: 'ready', p: id });
       return;
     }
-    if (w.clock < p.down) return;
+    // The shark can leave the host down when the last night ends. A new match resets everyone.
     if (a.k === 'start') {
-      if (w.phase === 'lobby') this.morning(1);
-      else if (w.phase === 'over') this.morning(1);
+      if (w.phase === 'lobby' || w.phase === 'over') this.morning(1);
       return;
     }
+    if (w.clock < p.down) return;
     if (w.phase === 'night' || w.phase === 'over' || w.phase === 'final' || w.dragging) return;
     // Finish hands already in play. Nobody changes seats or knocks another player off after the bell.
     if (w.phase === 'last' && (w.clock - w.until >= 5 || a.k === 'sit' || a.k === 'throw' || a.k === 'shove')) return;
