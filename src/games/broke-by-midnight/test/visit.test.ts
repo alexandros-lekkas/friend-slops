@@ -13,7 +13,7 @@ it('bets on the current visit’s cloth even after leaving mid-bet and returning
     replaceChildren() {}, querySelector: () => null,
   };
   let floor = new EventTarget();
-  vi.stubGlobal('document', { createElement: () => ({ attachShadow: () => shadow, remove() {} }), body: { append() {} } });
+  vi.stubGlobal('document', { createElement: () => ({ dataset: {}, toggleAttribute() {}, attachShadow: () => shadow, remove() {} }), body: { append() {} } });
   vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
   vi.stubGlobal('HTMLInputElement', class {});
   const { openHall, closeHall, hall } = await import('../screen');
