@@ -16,7 +16,7 @@ const shot = async (p, name) => {
   if (process.argv[2]) await p.screenshot({ path: process.argv[2] + '/' + name + '.png' });
 };
 async function open(name, hash = '') {
-  const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] });
   browsers.push(browser);
   const p = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   pages.push(p);
@@ -39,8 +39,13 @@ async function open(name, hash = '') {
 const plaza = () => all(p => wait(p, () => window.game().stage.plaza?.at?.room === 0 && window.game().stage.plaza.walking));
 async function enter(turn) {
   await plaza();
-  await all(p => p.evaluate(t => Object.assign(window.game().stage.plaza.walking, { x: 17 * Math.sin(t), z: -17 * Math.cos(t) }) && true, turn));
-  await all(p => wait(p, () => window.game().stage.plaza.inside));
+  await all(p => wait(p, t => {
+    const plaza = window.game().stage.plaza;
+    if (plaza.inside) return true;
+    // Joining can replace the plaza's initial body while its first roster arrives.
+    if (plaza.walking) Object.assign(plaza.walking, { x: 17 * Math.sin(t), z: -17 * Math.cos(t) });
+    return false;
+  }, turn));
 }
 const playing = p => wait(p, () => window.game?.().doing === 'match' && window.game().session.world.phase === 'play');
 async function start(host) {
@@ -110,6 +115,7 @@ try {
   await Promise.any([a, b].map(p => wait(p, () => window.game().lobby?.hosting && window.game().lobby.guests.size === 1 && !window.game().lobby.awaited)));
   assert.deepEqual(await Promise.all([a, b].map(p => p.evaluate(() => window.game().session.me))), seats);
   const heir = await a.evaluate(() => window.game().lobby.hosting) ? a : b;
+  log('handoff before return', await all(p => p.evaluate(() => { const { lobby: l } = window.game(); return { host: l?.hosting, guests: l?.guests.size, secret: !!sessionStorage.getItem('room'), own: Object.keys(localStorage).filter(k => k.startsWith('own ')), rejoin: !document.querySelector('#rejoin').hidden }; })));
   await h.goto(url + '/?test' + hash);
   await playing(h);
   await wait(heir, () => window.game().lobby.guests.size === 2);
@@ -138,7 +144,7 @@ try {
 } catch (e) {
   log(await all(p => p.evaluate(() => {
     const g = window.game?.();
-    return [g?.doing, g?.where, g?.stage.plaza?.at, g?.ears, g?.session?.world.players.map(q => [q.role, q.status]), document.body.innerText.slice(0, 200)];
+    return [g?.doing, { hosting: g?.lobby?.hosting, guests: g?.lobby?.guests.size, closed: g?.lobby?.closed, hostPeer: g?.lobby?.hostPeer, proved: g?.lobby?.proved, found: g?.lobby?.found, resting: g?.lobby?.resting }, g?.where, g?.stage.plaza?.at, g?.ears, g?.session?.world.players.map(q => [q.role, q.status]), document.body.innerText.slice(0, 200)];
   }).catch(String)));
   throw e;
 } finally {
