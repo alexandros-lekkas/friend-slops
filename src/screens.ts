@@ -1,5 +1,5 @@
 /** The screens around a match: name signs over the live scene, the room, pause and results. */
-import { oneName, type NameBox, type Spot } from './render/onename';
+import { clearOf, oneName, type NameBox, type Spot } from './render/onename';
 import { cleanLook } from './safe';
 import { pictureHeight } from './glass';
 import { mark } from './still';
@@ -128,8 +128,16 @@ function inspectCamper(e: MouseEvent): void {
 }
 /** When two friends line up, keep the nearer name, as in a match. */
 const gone = new Set<number>();
+const covered = new Set<number>();
+/** Buttons, news of the connection and what Slop says go before every name. */
+const inFront = () => [
+  ...controls(),
+  ...[...document.querySelectorAll<HTMLElement>('#lobby #wait:not(:empty), #self, #hop, #slop:not([hidden])')].filter((e) => e.style.opacity !== '0').map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x + r.width / 2, y: r.bottom, w: r.width, h: r.height })),
+].map(({ x, y, w, h }) => ({ x, y: y - h / 2, w: w / 2, h: h / 2 }));
 export function hangOnPlaza(rows: HTMLElement[], spots: Spot[]): void {
-  const names: NameBox[] = [];
+  // Read these places before moving a name, or the page is laid out twice.
+  const front = rows.length > 1 ? inFront() : [];
+  let names: NameBox[] = [];
   rows.forEach((row, id) => {
     const s = spots[id];
     if (!s || s.hidden || row.classList.contains('mine')) return;
@@ -141,6 +149,7 @@ export function hangOnPlaza(rows: HTMLElement[], spots: Spot[]): void {
     row.style.scale = scale.toFixed(2);
     row.style.translate = `${s.x.toFixed(1)}px ${s.y.toFixed(1)}px`;
   });
+  names = clearOf(front, names, covered);
   oneName(names, gone);
   rows.forEach((row, i) => row.classList.toggle('off', gone.has(i) || !names.some(n => n.id === i)));
 }

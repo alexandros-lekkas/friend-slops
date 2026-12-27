@@ -1,6 +1,6 @@
 /** Two names never lie on one another: friends in a row on the pier. */
 import { expect, it } from 'vitest';
-import { oneName, type NameBox } from '../src/render/onename';
+import { clearOf, oneName, type NameBox } from '../src/render/onename';
 
 const at = (id: number, x: number, y: number, far: number): NameBox => ({ id, x, y, w: 80, h: 12, far });
 
@@ -34,4 +34,14 @@ it('does not flicker while people sway, and comes back once there is room', () =
   gone.add(4);
   oneName([], gone);
   expect(gone.size).toBe(0);
+});
+
+it('a name behind a button or a bubble goes, and comes back beside its neighbour', () => {
+  const covered = new Set<number>();
+  // These two just touch, which is allowed.
+  const pair = [at(1, 400, 300, 5), at(2, 555, 300, 6)];
+  const bubble = { x: 580, y: 295, w: 60, h: 20 };
+  expect(clearOf([bubble], pair, covered).map((n) => n.id)).toEqual([1]);
+  expect(clearOf([{ ...bubble, y: 200 }], pair, covered)).toEqual(pair);
+  expect(covered.size).toBe(0);
 });
