@@ -21,3 +21,13 @@
   #panel .pays .two { grid-column: span 2; }
   #panel .pays img { width: 32px; }
 }
+#panel[data-kind=slots]:has(.pays) {
+  --bar-width: 580px;
+  & .pays { border-radius: 15px; }
+  & .only { font-size: 20px; height: 48px; }
+  @media (min-width: 600px) {
+    grid-template-columns: minmax(0, 1fr) 185px;
+    & .pays { grid-column: 1 / -1; grid-template-columns: repeat(5, minmax(0, 1fr)) 86px 94px; }
+    & .pays .two { grid-column: auto; }
+  }
+}
