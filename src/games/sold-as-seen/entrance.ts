@@ -45,14 +45,14 @@ function cry(words: string, color: string) {
     ctx.lineWidth = 9;
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.stroke();
-    ctx.font = '900 78px Nunito, sans-serif';
+    ctx.font = '900 92px Nunito, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(words, 256, 134, 340);
+    ctx.fillText(words, 256, 134, 380);
     map.needsUpdate = true;
   };
   paint();
-  void document.fonts.load('900 78px Nunito').then(paint);
+  void document.fonts.load('900 92px Nunito').then(paint);
   const sprite = new Sprite(new SpriteMaterial({ map, depthFunc: AlwaysDepth, depthWrite: true, alphaTest: 0.5, fog: false, toneMapped: false }));
   sprite.renderOrder = 9;
   sprite.raycast = () => {};
@@ -65,8 +65,8 @@ function puffs() {
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!;
   canvas.width = canvas.height = 64;
   const soft = ctx.createRadialGradient(32, 32, 4, 32, 32, 31);
-  soft.addColorStop(0, '#fff3dcdd');
-  soft.addColorStop(0.55, '#f1dfc088');
+  soft.addColorStop(0, '#fff3dcaa');
+  soft.addColorStop(0.55, '#f1dfc066');
   soft.addColorStop(1, '#f1dfc000');
   ctx.fillStyle = soft;
   ctx.fillRect(0, 0, 64, 64);
@@ -108,6 +108,7 @@ interface Tower { key: string; tiers: Group[]; root: Group }
 
 /** The scene knows the view, the sounds and the clock only through what the game hands to each part. */
 let view: PerspectiveCamera | undefined;
+let tap: Library['sound'] | undefined;
 let bells: { e: Bell; sound: Library['sound'] }[] = [];
 
 export default game<Market, { do: 'use' }, Bell>({
@@ -149,6 +150,7 @@ export default game<Market, { do: 'use' }, Bell>({
     return (watched(w, lot) ? 'Stand still!' : 'You’re a' + (/^[aeiou]/.test(titles[lot.kind]) ? 'n ' : ' ') + titles[lot.kind]) + time;
   },
   event(e, _me, sound) {
+    tap = sound;
     bells.push({ e, sound });
   },
   // Nothing of the round goes through here. It is how the scene gets at the camera.
@@ -178,9 +180,14 @@ export default game<Market, { do: 'use' }, Bell>({
     const style = document.createElement('style');
     style.textContent = '[data-inside=sold-as-seen] .gate-play > .move[data-off] { visibility: hidden } [data-inside=sold-as-seen] .gate-play > .move[data-itch] { background: #b8473a; animation: sold-itch .12s infinite alternate } @keyframes sold-itch { to { rotate: 2deg; translate: 2px 0 } }';
     document.head.append(style);
-    signal.addEventListener('abort', () => { style.remove(); view = undefined; });
+    signal.addEventListener('abort', () => { style.remove(); view = tap = undefined; });
     const blow = (x: number, y: number, z: number, now: number, n = 9) => {
       for (const d of [...dust].sort((a, b) => a.at - b.at).slice(0, n)) Object.assign(d, { at: now, x, y, z });
+    };
+    const pan = (x: number, z: number) => {
+      if (!view) return { pan: 0, gain: 1 };
+      const dx = x - view.position.x, dz = z - view.position.z, d = Math.hypot(dx, dz);
+      return { pan: MathUtils.clamp((dx * view.matrixWorld.elements[0] + dz * view.matrixWorld.elements[2]) / Math.max(d, 1), -1, 1) * 0.85, gain: 1.15 - Math.min(0.75, d / 18) };
     };
     let last = 0, heard = -9, calm = 0;
 
@@ -233,6 +240,11 @@ export default game<Market, { do: 'use' }, Bell>({
         const itch = i === own && !black ? MathUtils.clamp(1 - (s.itch[seat] - w.clock) / 3.6, 0, 1) : 0;
         const hop = a < 0.55 ? Math.sin(a / 0.55 * Math.PI) * (sneeze!.big ? 0.8 : 0.45) : 0;
         const squash = a < 0.16 ? 0.62 + a * 2.4 : 1 + itch * 0.1 * Math.sin(now * 40) + (a < 1.1 ? Math.sin(a * 24) * 0.12 * Math.exp(-a * 4) : 0);
+        if (walking && !stage && Math.floor(swing / Math.PI) !== Math.floor((swing - dt * 17) / Math.PI) && Math.floor(swing / Math.PI) % 2) {
+          // Tiptoe can be heard, a little.
+          const from = pan(t.x, t.z);
+          tap?.effect('wood-knock', { pan: from.pan, gain: from.gain * 0.16, rate: 1.7 });
+        }
         root.visible = true;
         root.position.set(t.x, 0.012, t.z);
         root.rotation.y = lot.turn;
@@ -321,17 +333,12 @@ export default game<Market, { do: 'use' }, Bell>({
           const e = now3[i], age = e ? w.clock - e.at : 9;
           c.visible = age < 1.5;
           if (!c.visible) return;
-          const size = (big ? 1.7 : 1.25) * MathUtils.clamp(age * 7, 0.2, 1) * (1 + 0.25 * Math.exp(-age * 7) * Math.sin(age * 30)) * Math.min(1, (1.5 - age) * 6);
+          const size = (big ? 1.9 : 1.5) * MathUtils.clamp(age * 7, 0.2, 1) * (1 + 0.25 * Math.exp(-age * 7) * Math.sin(age * 30)) * Math.min(1, (1.5 - age) * 6);
           c.scale.set(size, size / 2, 1);
-          c.position.set(e.x, (e.lot >= 0 ? TALL[s.lots[e.lot].kind] + 0.55 : 1.9) + age * 0.25, e.z);
+          c.position.set(e.x, (e.lot >= 0 ? TALL[s.lots[e.lot].kind] + 0.75 : 1.9) + age * 0.25, e.z);
         });
       }
-      for (const e of s.sneezes) if (e.at > heard && e.lot >= 0) blow(e.x, 0.6, e.z, now);
-      const pan = (x: number, z: number) => {
-        if (!view) return { pan: 0, gain: 1 };
-        const dx = x - view.position.x, dz = z - view.position.z, d = Math.hypot(dx, dz);
-        return { pan: MathUtils.clamp((dx * view.matrixWorld.elements[0] + dz * view.matrixWorld.elements[2]) / Math.max(d, 1), -1, 1) * 0.85, gain: 1.15 - Math.min(0.75, d / 18) };
-      };
+      for (const e of s.sneezes) if (e.at > heard && e.lot >= 0) blow(e.x, 0.25, e.z, now);
       for (const { e, sound } of bells.splice(0)) {
         if (e === 'lights') sound.effect('metal-rattle', { gain: 0.8 });
         else if (e === 'sneeze' || e === 'burst') {
@@ -354,9 +361,9 @@ export default game<Market, { do: 'use' }, Bell>({
         const age = now - d.at;
         d.puff.visible = age >= 0 && age < 0.7;
         if (!d.puff.visible) continue;
-        const r = 0.25 + (1 - Math.exp(-age * 5)) * 0.75;
-        d.puff.position.set(d.x + Math.sin(d.a) * r, d.y + Math.sin(d.a * 1.7) * 0.25 + age * 0.4, d.z + Math.cos(d.a) * r);
-        d.puff.scale.setScalar((0.5 + age * 0.7) * Math.min(1, (0.7 - age) * 3));
+        const r = 0.45 + (1 - Math.exp(-age * 5)) * 0.65;
+        d.puff.position.set(d.x + Math.sin(d.a) * r, d.y + Math.sin(d.a * 1.7) * 0.15 + age * 0.25, d.z + Math.cos(d.a) * r);
+        d.puff.scale.setScalar((0.34 + age * 0.45) * Math.min(1, (0.7 - age) * 3));
       }
 
       const button = document.querySelector<HTMLButtonElement>('.gate-play > .move');
@@ -366,7 +373,11 @@ export default game<Market, { do: 'use' }, Bell>({
         button.toggleAttribute('data-off', !ready);
         button.toggleAttribute('data-itch', own >= 0 && !black && s.itch[seat] - w.clock < 3.6);
       }
-      if (view && !stage && me) stepBack(view, own >= 0 ? 1.5 : 0.8, own >= 0 ? 0.5 : 0.18);
+      if (view && !stage && me) {
+        stepBack(view, own >= 0 ? 1.5 : 0.8, own >= 0 ? 0.5 : 0.18);
+        // Nothing right before the lens.
+        for (const [i, t] of things.entries()) if (i !== own && Math.hypot(t.x - view.position.x, t.z - view.position.z) < 1.2) t.root.visible = false;
+      }
     };
   },
 });
@@ -375,5 +386,6 @@ export default game<Market, { do: 'use' }, Bell>({
 function stepBack(camera: PerspectiveCamera, back: number, up: number) {
   const e = camera.matrixWorld.elements;
   camera.position.set(MathUtils.clamp(camera.position.x + e[8] * back, -HALF.x - 0.9, HALF.x + 0.9), Math.max(1.5, camera.position.y + up), MathUtils.clamp(camera.position.z + e[10] * back, -HALF.z - 0.6, HALF.z + 0.6));
+  camera.rotateX(up > 0.3 ? -0.17 : -0.04);
   camera.updateMatrixWorld();
 }
