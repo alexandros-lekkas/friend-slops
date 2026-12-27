@@ -23,10 +23,10 @@ const EVENTS: Record<Event['k'], Event> = {
   paid: { k: 'paid', p: 0, amt: 9 }, dragged: { k: 'dragged', p: 0, amt: 9 }, take: { k: 'take', p: 0 }, drop: { k: 'drop', p: 0 }, ready: { k: 'ready', p: 0 }, toast: { k: 'toast', p: 0 },
   spot: { k: 'spot', s }, nolimit: { k: 'nolimit' }, prowl: { k: 'prowl' }, burst: { k: 'burst' }, golden: { k: 'golden' }, parcel: { k: 'parcel' },
   bell: { k: 'bell' }, morning: { k: 'morning' }, night: { k: 'night' }, over: { k: 'over' },
-  result: { k: 'result', p: 0, s, stake: 5, pay: 10 }, guest: { k: 'guest', look: 1, amt: 5 },
+  result: { k: 'result', p: 0, s, stake: 5, pay: 10 }, welcome: { k: 'welcome', p: 0, amt: 65 }, guest: { k: 'guest', look: 1, amt: 5 },
 };
 /** `net` says it once for all results. What the guests of the house win is their own business. */
-const SILENT = ['result', 'guest'];
+const SILENT = ['result', 'welcome', 'guest'];
 
 /** Two friends beside each other. */
 function room() {
