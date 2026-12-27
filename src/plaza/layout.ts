@@ -3,7 +3,7 @@ import { barAt, LOG, onLog } from './pond';
  * The round place everybody stands on between two games: what is where, and how one walks about on it.
  * x goes right, z towards you as you arrive. The middle is 0, 0. No three.js, so tests can walk here too.
  */
-import { paved, SLAB } from './square';
+import { HALF, paved, SLAB } from './square';
 import { RUN, slide, stride, TICK, type Walker } from '../sim/stride';
 import { GATES, type Gate } from '../games/load';
 export { GATES, type Gate };
@@ -115,7 +115,9 @@ export function land(x: number, z: number): number {
     : 0;
   const height = LEVEL + bank + hills * (0.86 + 0.46 * sin(x * 0.59 + z * 0.4) + 0.34 * cos(z * 0.96));
   const rise = fade(max(abs(x - 10.1) - 2.3, abs(z - 3.4) - 3.36) / 2.6);
-  return (LEVEL + (height - LEVEL) * rise) * fade(shore / 3.8) + min(0, shore * 0.28);
+  // The square lies level right up to the water.
+  const dry = max(fade(shore / 3.8), 1 - fade((max(abs(x), abs(z)) - HALF - 0.1) / 1.3));
+  return (LEVEL + (height - LEVEL) * rise) * dry + min(0, shore * 0.28);
 }
 
 export interface Rock { x: number; z: number; r: number; top: number }
