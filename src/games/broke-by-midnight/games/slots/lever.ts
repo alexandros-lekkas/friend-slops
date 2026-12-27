@@ -28,9 +28,9 @@ export const spins = (pull: number, moved: number) => pull >= ENOUGH || moved < 
 const can = () => performance.now() - lever.ready < FRESH;
 const over = (e: PointerEvent) => can() && Math.hypot(e.clientX - lever.x, e.clientY - lever.y) < Math.max(34, lever.size * 1.25);
 
-let from = 0, moved = 0, id = -1;
 /** Listens to the picture itself, since the arm is part of it. */
 export function listen(canvas: HTMLElement): void {
+  let from = 0, moved = 0, id = -1;
   canvas.addEventListener('pointerdown', (e) => {
     if (id >= 0 || !over(e)) return;
     [id, from, moved] = [e.pointerId, e.clientY, 0];

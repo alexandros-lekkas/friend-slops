@@ -1,10 +1,9 @@
-import { screen } from '../screen';
 /** Two printed boxes on a cloth that are the buttons themselves: a click, a finger or the arrow keys put my stake there. */
 import * as THREE from 'three';
 import { el } from '../ui/dom';
 import type { Tables } from '../render/tables';
 import { boxAt, nextBox, type Box } from './boxat';
-import { keys } from '../screen';
+import { keys, screen } from '../screen';
 import { cursor } from './cursor';
 import { pin, under } from './pins';
 
@@ -39,6 +38,14 @@ export class Boxes {
     this.show(-1);
     const canvas = screen.getElementById('view');
     if (canvas) cursor(canvas, this.kind, '');
+  }
+
+  /** The next visit has a new canvas, HUD and set of lights. */
+  dispose(): void {
+    this.close();
+    this.go = () => {};
+    this.label = undefined;
+    this.lights.length = 0;
   }
 
   private show(pick: number): void { this.over = pick; this.tell(); }

@@ -267,9 +267,13 @@ export class View {
     this.tables.chairs.sort(this.camera);
     const display = w && !cast && seat >= 0 ? this.tables.byKind.get(PLACES[seat].kind)?.counter?.(w, this.camera) : undefined;
     if (display !== this.counter) {
-      this.counter?.removeFromParent();
+      // Keep both displays in the scene so leaving the casino releases their GPU resources.
+      if (this.counter) this.counter.visible = false;
       this.counter = display;
-      if (display) this.camera.add(display);
+      if (display) {
+        display.visible = true;
+        if (!display.parent) this.camera.add(display);
+      }
     }
     drawing.draw(scene, camera, performance.now() / 1000, { every: this.weak ? 6 : 1 });
   }

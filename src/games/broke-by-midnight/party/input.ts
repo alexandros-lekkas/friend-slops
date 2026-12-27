@@ -28,7 +28,8 @@ export class Controls extends Steering {
     this.pitch = 0;
     const thumb = this.thumb = new Thumb(knob);
     addEventListener('keydown', (e) => {
-      if (!this.owns() || e.metaKey || e.ctrlKey || e.altKey || e.composedPath()[0] instanceof HTMLInputElement) return;
+      // Escape belongs to the visit, including the lobby and pause menu.
+      if (e.code === 'Escape' || !this.owns() || e.metaKey || e.ctrlKey || e.altKey || e.composedPath()[0] instanceof HTMLInputElement) return;
       const key = meant(e);
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(key)) e.preventDefault();
       if (!e.repeat) this.press(key);
