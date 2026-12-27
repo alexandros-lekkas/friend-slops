@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { closing, displays, goose, heist } from '../src/games/heist/rules';
+import { closing, displays, goose, heist, loot } from '../src/games/heist/rules';
 
 function start() {
   const g = heist.create();
@@ -14,10 +14,10 @@ it('steals only carried loot, then locks it in at the door', () => {
   for (const p of players) Object.assign(p, displays[8]);
   g.act(0, take);
   g.act(1, take);
-  expect(state.bags.map(b => b.loot).slice(0, 2)).toEqual([1, 2]);
+  expect(state.bags.map(loot).slice(0, 2)).toEqual([0, 3]);
   Object.assign(players[1], { x: 0, z: 5 });
   g.step();
-  expect(state.bags[1]).toMatchObject({ safe: 2, loot: 0 });
+  expect(state.bags[1]).toMatchObject({ safe: 3, things: [] });
   g.world.clock = closing;
   Object.assign(players[0], { x: 0, z: 5 });
   g.step();
@@ -49,10 +49,10 @@ it('breaks the carry when a partner leaves', () => {
 
 it('lets a jumper clear the beam and wakes a guard on the boards', () => {
   const g = start(), { players, state } = g.world;
-  players.forEach(p => { p.z = -6; state.bags[p.id].loot = 4; });
+  players.forEach(p => { p.z = -6; state.bags[p.id].things = [0, 1, 2, 3]; });
   players[1].y = 1;
   g.step();
-  expect(state.bags.slice(0, 2).map(b => b.loot)).toEqual([2, 4]);
+  expect(state.bags.slice(0, 2).map(loot)).toEqual([2, 4]);
   Object.assign(players[1], { x: 8, y: 0, speed: 3 });
   g.step();
   expect(state.guards[0].target).toBe(1);

@@ -1,0 +1,8 @@
+.heist-hud { position: fixed; z-index: 3; top: 72px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 7px 15px; border-radius: 18px; color: #ffe9bd; background: #14302fe8; font: 800 19px/1 Nunito, sans-serif; pointer-events: none; box-shadow: 0 3px 12px #06161866; }
+.heist-hud[hidden] { display: none; }
+.heist-hud span { display: flex; align-items: center; gap: 6px; }
+.heist-hud svg { width: 27px; height: 22px; color: #f6b42c; }
+.heist-hud b, .heist-hud time { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 2ch; }
+.heist-hud time { text-align: right; }
+.heist-hud time.late { color: #ff9f6b; }
+@media (max-height: 450px) { .heist-hud { top: 62px; scale: .85; transform-origin: left top; } }
