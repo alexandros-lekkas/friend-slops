@@ -38,7 +38,7 @@ const COINS = 420;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
-  private wardrobe = new Wardrobe();
+  private wardrobe = new Wardrobe(['casino', 'guest', 'staff']);
   readonly scene = new LitScene(casino, this.wardrobe.signal);
   private counter?: THREE.Group;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
