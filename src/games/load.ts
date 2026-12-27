@@ -22,6 +22,7 @@ export const PLACES = [0, 0.84, 1.37, 2.42];
 const GAMES: Omit<Gate, 'turn'>[] = [
   { game: 'hungry-totem', name: 'Totem', color: '#e0762a' },
   { game: 'broke-by-midnight', name: 'Casino', color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
+  { game: 'tied-to-time', name: 'Rope', color: '#ae915d', model: () => import('./tied-to-time/gate'), load: () => import('./tied-to-time/entrance') },
   // Append yours here. Room numbers follow this order, so never reorder.
 ];
 
@@ -30,6 +31,7 @@ export const GATES: Gate[] = GAMES.map((game, i) => ({ ...game, turn: PLACES[i] 
 
 /** Register each GateGame's import here. Its offline file list lives in tools/packs.mjs. */
 export const gamesAt = {
+  'tied-to-time': () => import('./tied-to-time/entrance'),
   'hungry-totem': () => import('./hungry-totem'),
   'broke-by-midnight': () => import('./broke-by-midnight/entrance'),
 };

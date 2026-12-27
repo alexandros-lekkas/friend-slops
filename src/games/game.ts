@@ -2,7 +2,7 @@
 import { Box3, Group, MathUtils, Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { pictureHeight } from '../glass';
 import { wearing, type Wear } from '../render/cast';
-import { Follow } from '../render/follow';
+import { Follow, type Framing } from '../render/follow';
 import { day, LitScene, type Mood } from '../render/light';
 import { clearTo, fadeTo, freeCamera, hides, inWay, type Inside } from '../render/makeway';
 import { nameAt, oneName, type NameBox } from '../render/onename';
@@ -38,6 +38,8 @@ export interface Game<W extends World, A, E> {
   style?: Style;
   music?: Library['sound']['tune'];
   outfit?: Wear;
+  /** Room to see a vertical route and friends above or below. */
+  framing?: Framing;
   /** Points or the like by seat, for the results. */
   scores?(w: W): number[];
   /** Whether this viewer can draw a person and their name, including on the host. */
@@ -314,9 +316,9 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       camera.lookAt(0, 0.9, 0);
       camera.updateProjectionMatrix();
     } else if (!stage && p) {
-      if (!framed) this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, this.reach);
+      if (!framed) this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, this.reach, false, spec.framing);
       if (spec.inside) freeCamera(camera.position, p, spec.inside);
-      const grounded = spec.floor || p.y <= 0.001;
+      const grounded = spec.floor || s!.world.players[s!.me].grounded;
       if (grounded !== this.grounded) app.sound.effect(grounded ? 'land' : 'jump');
       this.grounded = grounded;
       if (grounded && (this.walked += Math.hypot(p.vx, p.vz) * dt) >= 1.35) {
@@ -338,7 +340,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       }
       const actor = actors[id], pose = s?.poses[id];
       const body = stage || !pose ? walker((id - (people.length - 1) / 2) * 1.35, 0, 0)
-        : { ...pose, grounded: spec.floor || pose.y <= 0.001, speed: Math.hypot(pose.vx, pose.vz) };
+        : { ...pose, grounded: spec.floor || s!.world.players[id].grounded, speed: Math.hypot(pose.vx, pose.vz) };
       if (!stage) spec.pose?.(id, people.length, body);
       const away = s && (!s.world.players[id].here || spec.visible?.(s.world, id, s.me) === false);
       actor.mood.act = this.winner === id ? 'win' : undefined;
