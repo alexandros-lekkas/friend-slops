@@ -564,10 +564,17 @@ export function reweigh(m: Mould, o: Outfit, killer: boolean, key: string, again
         const cloth = skirt(i);
         if (cloth) {
           // A skirt or the tail of a coat hangs from the hips, swings, and is pushed by both legs. No more bones than four, or it would jump.
-          const left = smooth(-f.hip[0] * 2.2, f.hip[0] * 2.2, x);
-          add(SKIRT, legs * 0.4);
-          add(THIGH, legs * 0.6 * left);
-          add(THIGH + 1, legs * 0.6 * (1 - left));
+          // Below the knees an evening skirt falls with the shins, or its hem stands out like a board on a chair.
+          // It lets go of the skirt bone before that: five bones on one point would be one too many.
+          const lap = o.skirted ? smooth(f.knee[1] + 0.07, f.knee[1] - 0.05, y) : 0;
+          const low = o.skirted ? smooth(f.knee[1] - 0.05, f.knee[1] - 0.17, y) : 0;
+          // Between two knees set apart the cloth is drawn evenly, not all in the middle.
+          const wide = f.hip[0] * (2.2 + 2.2 * lap), left = smooth(-wide, wide, x);
+          add(SKIRT, legs * 0.4 * (1 - lap));
+          for (const [t, w] of [[0, left], [1, 1 - left]]) {
+            add(THIGH + t, legs * (0.6 + 0.4 * lap) * w * (1 - low));
+            add(SHIN + t, legs * w * low);
+          }
           add(HIPS, (1 - legs) * (1 - up));
           add(CHEST, (1 - legs) * up);
           if (key === '7') flap(row, x, z, f.hip[0]);

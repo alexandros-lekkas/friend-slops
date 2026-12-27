@@ -154,10 +154,10 @@ function plumage(under: Shape, n: number): Shape {
     if (far <= 0.08) continue;
     const from: V = [ox * far, y, oz * far], e = 0.004, d = under(...from);
     const out = [under(from[0] + e, y, from[2]) - d, under(from[0], y + e, from[2]) - d, under(from[0], y, from[2] + e) - d].map(v => v / e);
-    const long = 0.034 + 0.022 * rand(i * 13), droop = 0.85 + 0.5 * rand(i * 5 + 1), side = 0.9 * (rand(i * 7 + 2) - 0.5);
+    const long = 0.038 + 0.026 * rand(i * 13), droop = 0.85 + 0.5 * rand(i * 5 + 1), side = 0.9 * (rand(i * 7 + 2) - 0.5);
     const way = [out[0] - out[2] * side, out[1] - droop, out[2] + out[0] * side], l = hypot(way[0], way[1], way[2]);
     const to = from.map((v, k) => v + way[k] / l * long) as unknown as V;
-    const shape = limb(from, to, 0.031, 0.0205);
+    const shape = limb(from, to, 0.0235, 0.0125);
     const reach = (k: number) => [min(from[k], to[k]) - 0.07, max(from[k], to[k]) + 0.07 + CELL];
     const [[x0, x1], [y0, y1], [z0, z1]] = [reach(0), reach(1), reach(2)];
     for (let x = x0; x < x1; x += CELL) for (let v = y0; v < y1; v += CELL) for (let z = z0; z < z1; z += CELL) {
@@ -264,7 +264,7 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
     [0.545, 0.18, 0.149], [0.62, 0.172, 0.144], [0.705, dress ? 0.147 : 0.17, dress ? 0.128 : 0.145], [0.8, 0.165, 0.144], [0.89, 0.156, 0.127], [0.953, 0.128, 0.102], [1.01, 0.079, 0.085]], 2.2, 0.014);
   const ease = cut === 'shark' ? [0.048, 0.05, 0.049, 0.043, 0.036, 0.03]
     : cut === 'wrap' ? [0.057, 0.055, 0.055, 0.049, 0.048, 0.044]
-    : cut === 'bowling' ? [0.022, 0.036, 0.044, 0.046, 0.046, 0.046]
+    : cut === 'bowling' ? [0.022, 0.034, 0.036, 0.032, 0.027, 0.024]
     : suit ? [0.024, 0.041, 0.056, 0.063, 0.061, 0.057]
     : cut === 'boater' ? [0.043, 0.047, 0.044, 0.039, 0.036, 0.03]
     : [0.018, 0.022, 0.024, 0.025, 0.025, 0.023];
@@ -360,8 +360,9 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
     if (stole) {
       // The skirt wraps over from the left hip, edged in gold.
       const side = (y: number) => 0.12 - 0.12 * (0.64 - y) - 0.75 * (0.64 - y) ** 2;
-      add(INK, (x, y, z) => max(skirt(x, y, z) - 0.011, (side(y) - x) * 0.8, y - 0.65, hem + 0.012 - y, -z), 'legs');
-      add(BRASS, (x, y, z) => max(skirt(x, y, z) - 0.015, (abs(x - side(y)) - 0.0075) * 0.9, y - 0.65, hem + 0.012 - y, -z), 'legs', 'leather');
+      // Both lie on the cloth only: inside it they would show when somebody sits.
+      add(INK, (x, y, z) => max(skirt(x, y, z) - 0.011, -0.012 - skirt(x, y, z), (side(y) - x) * 0.8, y - 0.65, hem + 0.012 - y, -z), 'legs');
+      add(BRASS, (x, y, z) => max(skirt(x, y, z) - 0.015, -0.008 - skirt(x, y, z), (abs(x - side(y)) - 0.0075) * 0.9, y - 0.65, hem + 0.012 - y, -z), 'legs', 'leather');
     }
     if (cut === 'coral') {
       // Droop the piping with each fold. A flounce widens from the waist to its lip.
@@ -396,7 +397,7 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
       add(plume, under, 'chest');
       // Deep between the tufts and pale at their tips.
       const tint = (t: number) => { const [a, b] = [plume, cut === 'plume' ? '#4fa59c' : '#ffd0db']; return '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join(''); };
-      parts.push({ color: (x, y, z) => tint(max(0, min(1, (under(x, y, z) - 0.018) / 0.04))), shape: plumage(under, 260), on: 'chest', stuff: 'cloth', fine: 0.64 });
+      parts.push({ color: (x, y, z) => tint(max(0, min(1, (under(x, y, z) - 0.018) / 0.04))), shape: plumage(under, 430), on: 'chest', stuff: 'cloth', fine: 0.64 });
     } else if (!tiers) {
       for (const y of [0.81, 0.865, 0.92]) {
         const pearls = Array.from({ length: 13 }, (_, i) => { const x = (i - 6) * 0.017; return [...on(body, x, y + 6.2 * x * x, 0.014), 0.016]; });
@@ -430,7 +431,7 @@ export function evening(cut: Cut, { main, deep }: Someone['tint'], f: Frame, sku
   const follows = suit ? (x: number, y: number, z: number) => (y > 0.42 ? hypot(x / 0.25, z / 0.2) > 1 : y > (cut === 'tux' ? 0.34 : 0.29) && z < -0.05 && hypot(x / 0.25, z / 0.155) > (cut === 'tux' ? 0.86 : 1)) ? 0.18 + 0.82 * max(0, min(1, (z + 0.06) / 0.12)) : 1
     : stole ? (x: number, y: number, z: number) => y > 0.44 && hypot(x / 0.26, z / 0.21) > 1 ? 0 : 1
     : tiers ? (_x: number, y: number, z: number) => y > 0.5 && z < -0.17 ? 0.35 : 1 : undefined;
-  return { parts, loose, follows, most: { jade: 9700, tux: 11600, coral: 13050, gold: 12400, wrap: 12100, bowling: 12500, copper: 12700, boa: 13200, plume: 13200 }[cut as string], skirted: dress, paint(c: Brush, back: boolean) {
+  return { parts, loose, follows, most: { jade: 9700, tux: 11600, coral: 13050, gold: 12400, wrap: 12100, bowling: 12500, copper: 12700, boa: 13900, plume: 13200 }[cut as string], skirted: dress, paint(c: Brush, back: boolean) {
     rect(c, coat, -1, 0, 1, RAISED);
     rect(c, cut === 'boater' ? deep : trousersColor, -1, RAISED, 1, 2);
     if (cut === 'bar') {

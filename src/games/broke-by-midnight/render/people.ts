@@ -134,6 +134,17 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
             float most = mix(0.75, 0.45, smoothstep(0.1, 0.8, deep));
           #endif
           outgoingLight *= most * (1.0 - exp(-level / most)) / level * mix(0.5, 1.1, key);
+          if (hair) {
+            // Fine strands fall from the crown. They fade before they get smaller than a pixel. A soft band of light crosses them.
+            vec3 from = vRest - vec3(0.0, 1.2, -0.02);
+            float lane = atan(from.x, from.z) * 34.0 + 1.4 * sin(from.y * 17.0 + from.x * 9.0), crown = smoothstep(0.02, 0.12, length(from.xz));
+            float strand = sin(lane) * 0.6 + sin(lane * 2.37 + 1.3) * 0.4;
+            strand *= crown * (1.0 - smoothstep(0.9, 2.4, length(vec2(dFdx(from.x), dFdy(from.y))) * 34.0 / max(length(from.xz), 0.1)));
+            float band = max(dot(normal, normalize(over + eyeward * 0.7)), 0.0);
+            band *= band; band *= band;
+            outgoingLight *= 1.3 * (1.0 + 0.24 * strand);
+            outgoingLight += (pigment * 0.32 + vec3(0.024, 0.017, 0.011)) * band * (0.75 + 0.6 * strand) * mix(0.5, 1.0, 1.0 - exp(-level * 2.2)) * open;
+          }
           outgoingLight *= min(1.0, 0.42 / max(max3(outgoingLight), 1e-4));
         }
         // A lit table throws warm light up at whoever sits round it: on hands, chest and chin, and on nothing behind them.
