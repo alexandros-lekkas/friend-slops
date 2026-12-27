@@ -210,7 +210,7 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
   }
   // Follow the actual strand. Each rush grows from the mud, clear of the jumps.
   for (const z of [-4.6, -4.25, -2.35, -1.9, 0.8, 1.22, 7.56, 8.04, 8.42, 9.84]) {
-    const x = -inland(0, z) + 0.24;
+    const x = -8 - inland(-8, z) + 0.24;
     for (let j = 0; j < 11; j++) {
       const a = j * 2.4, u = x + 0.26 * cos(a), v = z + 0.29 * sin(a);
       const h = 0.31 + 0.52 * rand(z + j), lean = 0.13 + 0.21 * rand(j);
@@ -223,6 +223,10 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
         verge.blob([u, h, v], [0.033, 0.109, 0.033], { color: '#683b22', fine: 5 });
       }
     }
+  }
+  for (const [x, z] of [[-2.85, 1.74], [2.77, -1.32], [-3.23, -2.43], [2.8, 2.86]]) {
+    add('fern', x, z, 0.63);
+    add('fern', x + 0.4, z - 0.26, 0.42);
   }
   const edges = wetFeet(verge.mesh());
   edges.castShadow = false;

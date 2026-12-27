@@ -46,7 +46,7 @@ export async function horizon() {
     for (let x = 0; x <= 4096; x += 8) c.lineTo(x, hill(x));
     c.lineTo(4096, 720);
     c.fill();
-    for (let x = 0; x < 4096; x += 5) {
+    for (let x = 0; x < 4096; x += 8) {
       const y = hill(x), r = (7 + i * 3) * (0.45 + luck(x + 16));
       c.fillStyle = tone;
       if (luck(x + i) > 0.87) {
@@ -56,7 +56,7 @@ export async function horizon() {
       }
       arc(x, y + 3, r);
       c.fillStyle = '#b7c38524';
-      for (let j = 0; j < 3; j++) arc(x + j - 3, y - 0.78 * r + 5 * luck(j + x), 1.2 + 2.6 * luck(j * 7 + x));
+      for (let j = 0; j < 2; j++) arc(x + j - 3, y - 0.78 * r + 5 * luck(j + x), 1.2 + 2.6 * luck(j * 7 + x));
       c.fillStyle = '#d4c68620';
       arc(x - r * 0.33, y - r * 0.58, r * 0.41);
     }
@@ -66,13 +66,13 @@ export async function horizon() {
     c.fillStyle = mist;
     c.fillRect(0, 0, 4096, 740);
   }
-  // The farther bank disappears into cool mist down to the waterline.
+  // Paint overlapping headlands, then let them fade to the lagoon colour.
+  const bank = c.createLinearGradient(0, 463, 0, 567);
+  bank.addColorStop(0, '#648486');
+  bank.addColorStop(1, '#547c85');
   for (let x = 0; x < 4096; x += 8) {
     const a = x * TAU / 4096;
-    const h = 504 + 16 * Math.sin(a * 6) + 10 * Math.cos(a * 14) + 6 * Math.sin(a * 27) + 4 * Math.cos(a * 53);
-    const bank = c.createLinearGradient(0, h, 0, 600);
-    bank.addColorStop(0, '#648486');
-    bank.addColorStop(1, '#547c85');
+    const h = 512 - 48 * Math.max(0, Math.cos(a * 7.0 + 1.9)) ** 4 + 16 * Math.sin(a * 6) + 10 * Math.cos(a * 14) + 6 * Math.sin(a * 27) + 4 * Math.cos(a * 53);
     c.fillStyle = bank;
     c.fillRect(x, h, 9, 170);
     for (let j = 0; j < 3; j++) {
@@ -81,6 +81,11 @@ export async function horizon() {
       arc(x + j * 2, h + j * 6 - r * 0.48, r);
     }
   }
+  const reflection = c.createLinearGradient(0, 502, 0, 562);
+  reflection.addColorStop(0, '#547c8500');
+  reflection.addColorStop(1, '#547c85');
+  c.fillStyle = reflection;
+  c.fillRect(0, 502, 4096, 188);
   const sun = c.createRadialGradient(2770, 245, 6, 2770, 245, 361);
   sun.addColorStop(0, '#fffada');
   sun.addColorStop(0.35, '#ffefcc52');

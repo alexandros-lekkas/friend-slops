@@ -16,8 +16,8 @@ export function wetFeet(mesh: THREE.Mesh) {
     if (Math.floor(color.getW(i)) !== STONE) continue;
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
     const spray = Math.max(0, 1 - Math.hypot(x + 11.85, z + 6.4) / 5.2);
-    const wet = 1 - THREE.MathUtils.smoothstep(y, 0.13, 0.48 + 1.35 * spray + 0.11 * Math.sin(x * 5 + z));
-    color.setXYZ(i, color.getX(i) * (1 - 0.76 * wet), color.getY(i) * (1 - 0.65 * wet), color.getZ(i) * (1 - 0.47 * wet));
+    const wet = 1 - THREE.MathUtils.smoothstep(y, 0.28, 0.75 + 1.71 * spray + 0.11 * Math.sin(x * 5 + z));
+    color.setXYZ(i, color.getX(i) * (1 - 0.91 * wet), color.getY(i) * (1 - 0.83 * wet), color.getZ(i) * (1 - 0.68 * wet));
   }
   return mesh;
 }
@@ -42,8 +42,8 @@ export function crossings() {
         c.blob([u, y, v], [size * 0.64, 0.21, size * 0.49], { color: '#606d39', fine: 5 });
       }
     }
-    c.lathe([x, top, z], [[r * 1.33, -h], [r * 1.13, -0.48], [r, -0.15], [r * 0.8, -0.07], [0, -0.07]], 12, { color: '#6b6d65', pattern: STONE, wobble: 0.06 });
-    c.lathe([x, top, z], [[r * 1.05, -0.29], [r, -0.05], [r * 0.71, 0], [0, 0]], 12, { color: '#808139', pattern: MOSSY, wobble: 0.18 });
+    c.lathe([x, top, z], [[r * 1.33, -h], [r * 1.25, 0.23 - top], [r * 1.13, -0.48], [r, -0.15], [r * 0.8, -0.07], [0, -0.07]], 12, { color: '#6b6d65', pattern: STONE, wobble: 0.06 });
+    c.lathe([x, top, z], [[r * 1.05, -0.29], [r, -0.05], [r * 0.71, 0], [0, 0]], 12, { color: x < -13 ? '#637235' : '#798039', pattern: MOSSY, wobble: 0.14 });
     for (let j = 0; j < 5; j++) {
       const a = j * 2.4 + x;
       c.blob([x + r * Math.cos(a), top - 0.3 + 0.08 * Math.sin(a), z + r * Math.sin(a)], [0.39 + 0.11 * Math.sin(a), 0.24, 0.33 + 0.17 * Math.cos(a)], { fine: 5, color: '#65702f' });
@@ -100,6 +100,9 @@ export function camp() {
   for (let i = 0; i < 10; i++) {
     const x = -17 + i * 0.98;
     const z = -8.13 - (i - 5) ** 2 * 0.061 + 0.38 * Math.sin(i * 2.4);
+    // Separate blocks catch the spray below the cliff and interrupt the vertical wall.
+    const toe = 0.52 + 0.44 * Math.sin(i * 2.4) ** 2;
+    c.blob([x, 0.18, z + 0.61], [1.01, toe, 1.24], { color: '#525750', pattern: STONE, lump: 0.11, fine: 7 });
     const y = 4.56 - 0.44 * Math.cos(i * 1.4);
     c.blob([x, y / 2 - 0.54, z - 1.39], [1.41, y * 0.59, 1.94], { color: '#817b6e', pattern: STONE, lump: 0.067, fine: 11, turn: [0.09, i / 7, 0.17 * Math.sin(i * 5)] });
     c.blob([x, y - 0.24, z - 0.95], [1.25, 0.37, 1.45], { color: '#556e31' });
@@ -185,7 +188,8 @@ export function lagoon() {
         water = mix(water, vec3(.49,.45,.26), (1. - smoothstep(-.48,1.26,edge)) * (.57 + .27*n));
         water += vec3(.19,.21,.15) * (1.-smoothstep(.0,.103,abs(edge-.3))) * (.32+.6*rip);
         water += vec3(.77,.88,.91) * (1.-smoothstep(0.64,3.74,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.39+n);
-        water = mix(water,vec3(0.12,0.25,0.28),smoothstep(17.,44.,length(p)+n*3.+4.*sin(p.x*.66+p.y*.23)));
+        float haze = smoothstep(18.,48.,length(p)+n*3.+4.*sin(p.x*.66+p.y*.23));
+        water = mix(water,vec3(.088,.201,.235),haze);
         gl_FragColor = vec4(water,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
