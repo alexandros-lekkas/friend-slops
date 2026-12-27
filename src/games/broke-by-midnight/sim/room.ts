@@ -21,7 +21,15 @@ const facing = (x: number, z: number, tx: number, tz: number): Seat => ({ x, z, 
 const row = (from: number, step: number, n: number, seat: (at: number) => Seat) => Array.from({ length: n }, (_, i) => seat(from + step * i));
 /** Six chairs around the front of a card table. */
 export const SEAT_ANGLES = [-68, -41, -14, 14, 41, 68];
-export const POKER_ANGLES = [0, -45, -90, -135, 180, 135, 90, 45];
+export const ROUND_ANGLES = [0, -45, -90, -135, 180, 135, 90, 45];
+export const POKER_ANGLES = ROUND_ANGLES;
+export const roundSeats = ({ x, z }: { x: number; z: number }) => ROUND_ANGLES.map((deg) => {
+  const a = deg * Math.PI / 180;
+  return facing(x + 1.91 * Math.sin(a), z + 1.91 * Math.cos(a), x, z);
+});
+// Crossed strips follow the round rail, leaving room for the four diagonal stools.
+export const roundBoxes = ({ x, z }: { x: number; z: number }) =>
+  [[2.96, 1.02], [2.04, 2.04], [1.02, 2.96]].map(([w, d]) => ({ x, z, w, d, h: 0.89 }));
 const arc = (x: number, z: number, angles = SEAT_ANGLES) => angles.map((deg) => {
   const a = (deg * Math.PI) / 180;
   return facing(x + Math.sin(a) * 2.5, z - 0.4 + Math.cos(a) * 1.75, x, z - 0.5);
@@ -52,10 +60,7 @@ export const PLACES: Place[] = [
     seats: [[-1.5, 1.62], [0, 1.62], [1.5, 1.62], [-1.5, -1.62], [0, -1.62], [1.5, -1.62]].map(([x, z]) => facing(ROULETTE.x + x, ROULETTE.z + z, ROULETTE.x, ROULETTE.z)),
   },
   { kind: 'blackjack', name: 'Blackjack', ...JACK, look: [JACK.x, 0.9, JACK.z - 0.6], seats: arc(JACK.x, JACK.z) },
-  { kind: 'poker', name: 'Poker', ...POKER, look: [POKER.x, 0.9, POKER.z], seats: POKER_ANGLES.map((deg) => {
-    const a = deg * Math.PI / 180;
-    return facing(POKER.x + 1.91 * Math.sin(a), POKER.z + 1.91 * Math.cos(a), POKER.x, POKER.z);
-  }) },
+  { kind: 'poker', name: 'Poker', ...POKER, look: [POKER.x, 0.9, POKER.z], seats: roundSeats(POKER) },
   { kind: 'rocket', name: 'Rocket', ...ROCKET, look: [ROCKET.x, 2.1, ROCKET.z], seats: row(ROCKET.x - 2.9, 1.16, 6, (x) => facing(x, ROCKET.z + 3.4, ROCKET.x, ROCKET.z)) },
   { kind: 'plinko', name: 'Plinko', ...PLINKO, look: [PLINKO.x, 2.05, PLINKO.z], seats: row(PLINKO.x - 2.9, 1.16, 6, (x) => facing(x, PLINKO.z + 3.6, PLINKO.x, PLINKO.z)) },
   { kind: 'horses', name: 'Horses', ...TRACK, look: [TRACK.x + 0.3, 0.4, TRACK.z], seats: row(-3.7, 1.48, 6, (z) => facing(12.5, z, TRACK.x, z * 0.5)) },
@@ -77,8 +82,7 @@ export const BOXES: Box[] = [
   ...MINES_Z.map((z) => ({ x: -17.1, z, w: 1.7, d: 1.7, h: 1.9 })),
   { ...ROULETTE, w: 4.2, d: 2.1, h: 0.86 },
   table(JACK), table(CRAPS), table(HILO),
-  // Crossed strips follow the round rail, leaving room for the four diagonal stools.
-  ...[[2.96, 1.02], [2.04, 2.04], [1.02, 2.96]].map(([w, d]) => ({ ...POKER, w, d, h: 0.89 })),
+  ...roundBoxes(POKER),
   { ...MONEY_WHEEL_AT, w: 3, d: 1.4, h: 3.3 },
   { ...ROCKET, w: 3, d: 2.4, h: 1 },
   { ...PLINKO, w: 4.6, d: 1.6, h: 3 },

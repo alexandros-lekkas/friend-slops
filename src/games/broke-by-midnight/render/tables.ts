@@ -17,6 +17,7 @@ import { fine } from './fittings';
 
 export interface Scene {
   camera: CameraSetup;
+  held?(canvas: HTMLCanvasElement): import('../games/roundtable').Held;
   still?(floor: Floor): void;
   rug?(flat: Floor['flat']): void;
   frame?(w: World): void;

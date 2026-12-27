@@ -22,6 +22,7 @@ import { Stage, type Cast } from './stage';
 import { Tonight } from './tonight';
 import { flight } from '../flight';
 import { GOLD, light, SOFT } from './light';
+import type { Held } from '../games/roundtable';
 import { babble } from '../people/feelings';
 import { deeds, duty, stance } from './stances';
 import { gaze, mood, stirs, weight, windfall as isWindfall } from './moods';
@@ -60,10 +61,18 @@ export class View {
   private hemi: THREE.HemisphereLight;
   private look = new THREE.Vector3();
   /** -1 to 1, where the mouse is while you sit. */
+  private held = new Map<number, Held>();
+  private showing?: Held;
+  private glance = { x: 0, y: 0 };
   readonly mouse = { x: 0, y: 0 };
 
   constructor(canvas: HTMLCanvasElement, readonly weak: boolean) {
     detail.low = weak;
+
+    canvas.addEventListener('pointermove', (e) => {
+      this.glance.x = e.clientX * 2 / innerWidth - 1;
+      this.glance.y = e.clientY * 2 / innerHeight - 1;
+    });
     this.tables = new Tables();
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: weak, powerPreference: 'high-performance' }));
     r.info.autoReset = false;
@@ -223,7 +232,7 @@ export class View {
         one.human.root.visible = (!mine || this.following) && !inShot && !inside;
         one.tag.position.set(pose.x, pose.y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
-        one.tag.visible = !mine && !inShot && away > 1.2;
+        one.tag.visible = !mine && !inShot && away > 1.2 && !(p.at === mySeat && PLACES[mySeat]?.kind === 'poker' && w.tables[mySeat].poker?.hands.length);
         // No larger on the screen than from five metres.
         one.tag.scale.set(1.28, 0.24, 1).multiplyScalar(Math.min(1, away / 5));
         one.wave.visible = !mine && talking.has(i);
@@ -249,6 +258,15 @@ export class View {
     this.regulars.frame(dt, cast ? undefined : w, this.camera.position, (at, pose) => seat >= 0 && at === seat && !!this.tables.byKind.get(PLACES[seat].kind)?.hide?.(pose as Body, this.camera.position));
     this.bits(dt);
     this.camera.updateProjectionMatrix();
+    const at = !cast && w && session ? w.players[session.me]?.at : undefined;
+    let prop = at === undefined ? undefined : this.held.get(at);
+    if (!prop && at !== undefined && PLACES[at]) {
+      prop = this.tables.byKind.get(PLACES[at].kind)?.held?.(this.renderer.domElement);
+      if (prop) this.held.set(at, prop);
+    }
+    if (this.showing !== prop) this.showing?.cancel();
+    this.showing = prop;
+    if (w && session) prop?.frame(this.camera, dt, w, session.me);
     lightRoom(this.scene);
     this.renderer.info.reset();
     if (this.composer) this.composer.render(dt);
@@ -314,7 +332,9 @@ export class View {
     this.lean += ((down ? 0.3 : 0) - this.lean) * (1 - Math.exp(-10 * dt));
     const eye = down ? 0.8 : HIGH - this.seatedness * 0.08;
     const want = new THREE.Vector3(pose.x, pose.y + eye + (options.shake ? Math.cos(this.bob) ** 2 * 0.03 * Math.min(1, speed / 4) : 0), pose.z);
-    const framing = place && !down ? frameTable(place, want, this.tables.byKind.get(place.kind)!.camera, this.mouse) : undefined;
+    const framing = place && !down ? frameTable(place, want, this.tables.byKind.get(place.kind)!.camera, this.mouse, this.glance) : undefined;
+    this.glance.x *= Math.exp(-3.2 * dt);
+    this.glance.y *= Math.exp(-3.2 * dt);
     // Following on foot is exact. Sitting down and falling glide.
     const glide = place || down || this.seatedness > 0.05 ? 1 - Math.exp(-13 * dt) : 1;
     cam.position.lerp(want, cam.position.distanceTo(want) > 4 ? 1 : glide);

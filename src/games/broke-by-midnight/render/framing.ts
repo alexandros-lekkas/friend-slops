@@ -6,7 +6,7 @@ import type { Place } from '../sim/room';
 export type CameraSetup = (shot: {
   x: number; z: number; eye: THREE.Vector3; target: THREE.Vector3; portrait: boolean;
   box(cx: number, cy: number, cz: number, width: number, height: number, depth: number): void;
-}) => number | void;
+}) => number | void | { lens: number; glance?: number };
 
 export const feltCamera: CameraSetup = ({ eye, box, x, z }) => {
   eye.set(x + (eye.x - x) * 0.6, 2.34, z + 1.98);
@@ -21,7 +21,7 @@ export const counterCamera: CameraSetup = ({ eye, target, box, x }) => {
 
 // Frame the playable part of each machine inside the space between the bank and the controls.
 // Bounds are in world units, so a side seat and a centre seat can use the same composition.
-export function frameTable(place: Place, eye: THREE.Vector3, setup: CameraSetup, mouse: { x: number; y: number }) {
+export function frameTable(place: Place, eye: THREE.Vector3, setup: CameraSetup, mouse: { x: number; y: number }, glance = mouse) {
   const { x, z } = place;
   const target = new THREE.Vector3(...place.look);
   const points: THREE.Vector3[] = [];
@@ -34,6 +34,12 @@ export function frameTable(place: Place, eye: THREE.Vector3, setup: CameraSetup,
 
   const dir = target.sub(eye).normalize();
   const right = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+  if (typeof free === 'object') {
+    // At eye level the player can glance along the rail without recentering on a box.
+    dir.addScaledVector(right, glance.x * (free.glance ?? 0.24));
+    dir.y -= glance.y * (free.glance ?? 0.24) * 0.32;
+    return { dir: dir.normalize(), fov: free.lens, dx: 0, dy: 0 };
+  }
   dir.addScaledVector(right, mouse.x * 0.035);
   dir.y -= mouse.y * 0.025;
   dir.normalize();
