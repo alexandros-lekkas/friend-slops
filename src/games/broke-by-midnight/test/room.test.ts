@@ -7,7 +7,6 @@ import { Match, invited, type TableSession } from '../match';
 import { idleInput } from '../party/types';
 import { DAYS, standings } from '../sim/world';
 import { PLACES } from '../sim/room';
-import { RED } from '../games/roulette/rules';
 import type { Game } from '../sim/game';
 
 vi.mock('../../../net/heir', async (heir) => (await import('../../../../test/sealing')).watched(heir));
@@ -373,11 +372,11 @@ it('pays a bet that stayed open through a cut once', () => {
   host.open().start();
   advance(host);
   const g = table(host), w = g.world, seat = owner.session!.me;
-  const s = PLACES.findIndex((p) => p.kind === 'roulette');
+  const s = PLACES.findIndex((p) => p.kind === 'hilo');
   const p = w.players[seat];
   Object.assign(p, { x: PLACES[s].seats[0].x, z: PLACES[s].seats[0].z });
   g.act(seat, { k: 'sit', s });
-  g.act(seat, { k: 'bet', amt: 10, pick: RED });
+  g.act(seat, { k: 'bet', amt: 10, pick: 0 });
   expect(w.tables[s].bets).toHaveLength(1);
   const cash = p.cash;
   owner.room.close();
