@@ -1,4 +1,4 @@
-// The game stands in a page of its own inside Friend Slops and has no address (about:srcdoc). The build puts
+// The game stands in a page of its own inside Friend Slops and has no address (it is written into an empty frame). The build puts
 // `raceAddress` wherever the game says `location` (tools/athens-racing/vite.mjs), so its switches after the # still work.
 export const friends=(()=>{try{return window.frameElement?.friends??null;}catch{return null;}})();
 let hash=friends?.hash??'';
