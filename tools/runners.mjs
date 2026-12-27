@@ -11,7 +11,8 @@ import { serve } from './serve.mjs';
 
 const out = process.argv[2] ?? 'out';
 mkdirSync(out, { recursive: true });
-if (!process.argv.includes('--built')) await build({ configFile: false, logLevel: 'error', build: { target: 'es2023', outDir: `${out}/dist`, emptyOutDir: true, rollupOptions: { input: 'tools/runners.html' } } });
+// The shape loader reads the build ID from the page entry, just like the game (net/newpage.ts).
+if (!process.argv.includes('--built')) await build({ configFile: false, logLevel: 'error', build: { target: 'es2023', outDir: `${out}/dist`, emptyOutDir: true, rollupOptions: { input: 'tools/runners.html', output: { entryFileNames: 'assets/index-[hash].js' } } } });
 if (process.argv.includes('--build')) process.exit(0);
 const { chromium } = createRequire('/usr/local/lib/node_modules/')('playwright');
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=vulkan', '--ignore-gpu-blocklist'] });
