@@ -3,10 +3,11 @@
  * Their money is in rivals.ts. A walk is one line in the world, and where they are on it follows from the clock.
  */
 import { BOXES, HALF_X, HALF_Z, PLACES, type Kind } from './room';
-import { GUESTS, LIMITS, PRACTICE, newcomer, type World } from './world';
+import { DAY, GUESTS, LIMITS, PRACTICE, newcomer, type World } from './world';
+import { mayPlay, type Entry } from './evening';
 import type { Game } from './game';
 
-export interface Regular {
+export interface Regular extends Entry {
   look: number;
   /** The way they walk, or the spot where they stand: x, z, x, z... */
   way: number[];
@@ -165,7 +166,7 @@ function poker(w: World): void {
     if (!drink(w, r)) stand(w, r);
   } else if (ours) r.until = w.clock + 90;
   const { x, z } = PLACES[POKER], far = (r: Regular) => { const q = whereabouts(r, w.clock); return Math.hypot(q.x - x, q.z - z); };
-  for (const r of w.regulars!.filter((q) => q.at !== POKER && w.clock >= q.down && flush(w, q)).sort((a, b) => far(a) - far(b))) {
+  for (const r of w.regulars!.filter((q) => mayPlay(w, q, PLACES[POKER]) && q.at !== POKER && w.clock >= q.down && flush(w, q)).sort((a, b) => far(a) - far(b))) {
     if (more <= 0) break;
     const seats = PLACES[POKER].seats.map((_, i) => i).filter((i) => !sits(w, POKER, i) && !w.regulars!.some((o) => o.at === POKER && o.seat === i));
     // Fill the far arc first so even one player looks across at company.
@@ -191,7 +192,7 @@ function decide(w: World, r: Regular): void {
   r.turns++;
   // After a game they stretch their legs now and then.
   if (!rests || chance(r, 1) < 0.65) {
-    const games = PLACES.map((_, s) => s).filter((s) => s !== r.at && !IDLE.includes(PLACES[s].kind) && roomy(w, s, r));
+    const games = PLACES.map((_, s) => s).filter((s) => s !== r.at && mayPlay(w, r, PLACES[s]) && !IDLE.includes(PLACES[s].kind) && roomy(w, s, r));
     const s = games[Math.floor(chance(r, 2) * games.length)];
     if (s !== undefined) {
       const seats = PLACES[s].seats.map((_, i) => i).filter((i) => !sits(w, s, i));
@@ -225,7 +226,10 @@ export function regulars(g: Game): void {
   }
   if (w.phase === 'lobby') for (const r of w.regulars) if (r.cash < PRACTICE / 4 && !plays(w, r)) r.cash = PRACTICE;
   poker(w);
+  if (!w.demo && w.phase === 'day' && w.day === 1 && w.until - w.clock < DAY - 5) demonstrate(g);
   for (const r of w.regulars) {
+    if (r.out) continue;
+    if (r.at >= 0 && !mayPlay(w, r, PLACES[r.at])) stand(w, r);
     if (w.clock < r.down || (r.at === POKER && (plays(w, r) || players(w).some((p) => p.at === POKER)))) continue;
     if (w.clock >= r.until || wanted(w, r)) decide(w, r);
     else if (PLACES[r.at]?.kind === 'slots' && whereabouts(r, w.clock).there) spin(g, r);
@@ -241,8 +245,9 @@ function spin(g: Game, r: Regular): void {
 }
 
 /** A shove finds a guest if it finds nobody else. */
-export function bump(w: World, p: { x: number; z: number; yaw: number }): Regular | undefined {
+export function bump(w: World, p: { x: number; z: number; yaw: number }, self?: Regular): Regular | undefined {
   for (const r of w.regulars ?? []) {
+    if (r === self || r.out) continue;
     const at = whereabouts(r, w.clock);
     const dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz) || 1;
     if ((r.down && w.clock < r.down + 2) || far > 1.9 || (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / far < 0.6) continue;
@@ -254,4 +259,24 @@ export function bump(w: World, p: { x: number; z: number; yaw: number }): Regula
     return r;
   }
   return undefined;
+}
+
+/** One harmless example before the room gets busy. Never interrupt a player's hand or spill their chips. */
+function demonstrate(g: Game) {
+  const w = g.world, guest = w.regulars?.[0];
+  if (!guest || w.clock < guest.down) return;
+  const from = whereabouts(guest, w.clock);
+  const target = w.players.find((p) => p.here && p.at < 0 && !p.out && w.clock > p.down + 2);
+  const friend = w.regulars?.[1];
+  const to = target ?? (friend && whereabouts(friend, w.clock));
+  if (!to) return;
+  const dx = to.x - from.x, dz = to.z - from.z;
+  if (Math.hypot(dx, dz) > 1.8) {
+    if (guest.at >= 0 || from.there) walk(w, guest, to, -1, 0, 1, HURRY);
+    return;
+  }
+  if (target) g.topple(target, dx, dz, 6);
+  else if (!bump(w, { ...from, yaw: Math.atan2(dx, dz) }, guest)) return;
+  w.demo = true;
+  g.events.push({ k: 'shove', p: -1 - guest.look, hit: target?.id ?? -1, r: target ? undefined : friend?.look });
 }

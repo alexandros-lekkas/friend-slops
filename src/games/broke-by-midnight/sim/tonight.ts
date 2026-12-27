@@ -1,4 +1,5 @@
 /** The moving light, and some nights the envelopes. */
+import { mayPlay } from './evening';
 import { PARCEL, PARCEL_GAP, SPOT, share, twist, type Player } from './world';
 import { PLACES, SHARK } from './room';
 import type { Game } from './game';
@@ -22,7 +23,8 @@ function light(g: Game): void {
   // It lets a round finish, but not a queue of rounds.
   const t = w.tables[n.spot];
   if (t?.bets.some((b) => b.pay === undefined) && w.clock < n.spotUntil + 20) return;
-  const others = SPOTS.filter((s) => s !== n.spot);
+  const others = SPOTS.filter((s) => s !== n.spot && mayPlay(w, {}, PLACES[s]));
+  if (!others.length) return;
   n.spot = others[Math.floor(g.luck() * others.length)];
   n.spotUntil = w.clock + SPOT;
   g.events.push({ k: 'spot', s: n.spot });
@@ -38,7 +40,7 @@ function carry(g: Game): void {
   }
   const it = n.parcel;
   if (it.by < 0) {
-    const p = w.players.find((q) => q.here && q.at < 0 && w.clock >= q.down && Math.hypot(q.x - it.x, q.z - it.z) < REACH);
+    const p = w.players.find((q) => !q.out && q.here && q.at < 0 && w.clock >= q.down && Math.hypot(q.x - it.x, q.z - it.z) < REACH);
     if (!p) return;
     it.by = p.id;
     g.events.push({ k: 'take', p: p.id });

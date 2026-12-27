@@ -94,7 +94,7 @@ export function panel(): Panel {
         if (picking) {
           const next = el('span', 'prospect');
           ui.live.push((n) => {
-            const amount = quoteMines(n, p.at, bet.amt, bet.cards!.length + 1);
+            const amount = quoteMines(n, p.at, bet.amt, bet.cards!.length + 1, bet.p);
             const label = `Next ◆ ${money(amount)}`;
             if (next.textContent !== label) {
               next.textContent = label;

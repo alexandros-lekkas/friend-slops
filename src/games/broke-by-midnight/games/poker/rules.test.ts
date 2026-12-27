@@ -212,6 +212,8 @@ describe('Texas Hold’em', () => {
 
 function table(seed: number, play: (g: Game, h: Hand, k: Poker) => 'call' | 'raise' | 'fold', seconds: number, watch?: (g: Game) => void): Game {
   const g = started(seed, 1), w = g.world;
+  w.day = 4;
+  w.players[0].cash = 2500;
   goTo(g, 0, S);
   g.act(0, { k: 'again' });
   for (let i = 0; i < seconds * 60; i++) {
@@ -228,6 +230,8 @@ function table(seed: number, play: (g: Game, h: Hand, k: Poker) => 'call' | 'rai
 describe('the guests of the house', () => {
   it('come over when a player sits down, and go back when the player leaves', () => {
     const g = started(1, 1), w = g.world;
+    g.world.day = 4;
+    for (const p of g.world.players) p.cash = 2500;
     run(g, 5);
     goTo(g, 0, S);
     g.act(0, { k: 'again' });
@@ -241,6 +245,8 @@ describe('the guests of the house', () => {
   });
   it('make room for friends and always leave a stool', () => {
     const g = started(2, 3), w = g.world;
+    g.world.day = 4;
+    for (const p of g.world.players) p.cash = 2500;
     for (const i of [0, 1, 2]) {
       goTo(g, i, S);
       g.act(i, { k: 'again' });
@@ -252,6 +258,8 @@ describe('the guests of the house', () => {
   });
   it('do not leave me waiting when my friends only sit there', () => {
     const g = started(5, 4);
+    g.world.day = 4;
+    for (const p of g.world.players) p.cash = 2500;
     for (let i = 0; i < 4; i++) goTo(g, i, S);
     g.act(0, { k: 'again' });
     until(g, () => K(g).hands.length === 2, 40);
@@ -294,7 +302,7 @@ describe('the guests of the house', () => {
         let was = 0;
         table(seed, play, 500, (g) => {
           const w = g.world, h = K(g).hands.find((q) => q.p === 0);
-          for (const p of [w.players[0], ...(w.regulars ?? [])]) if (K(g)?.round === 0 && p.cash < 200) p.cash = 250;
+          for (const p of [w.players[0], ...(w.regulars ?? [])]) if (K(g)?.round === 0 && p.cash < 2000) p.cash = 2500;
           if (K(g).round === 5 && was !== 5 && h) { won += (h.won! - h.all) / smallBlind(w); hands++; }
           was = K(g).round;
         });
