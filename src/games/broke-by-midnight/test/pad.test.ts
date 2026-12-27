@@ -4,7 +4,7 @@ import { at, started } from './helpers';
 
 const { screen, nodes, node } = vi.hoisted(() => {
   const node = () => ({
-    hidden: false, style: {}, offsetWidth: 40, classList: { add() {}, toggle() {}, contains: () => false },
+    hidden: false, style: {}, offsetWidth: 40, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     addEventListener() {}, setAttribute() {}, append() {}, replaceChildren() {}, focus: vi.fn(), click: vi.fn(),
     onclick: undefined as (() => void) | undefined,
   });
