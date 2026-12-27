@@ -5,7 +5,7 @@ import type { Input } from '../party/types';
 import { walking, type Field, type Runner } from '../party/walking';
 
 export const BEAM = 5.25, LENGTH = 4.5, STRIP = 1.15;
-/** Seconds into a round: nobody shoves before GO, nobody climbs back after LAST, the sides break off, and at KEEL it all goes over. */
+/** Seconds into a round: nobody shoves before GO (the first round has had its 3, 2, 1), nobody climbs back after LAST, the sides break off, and at KEEL it all goes over. */
 export const GO = 1.5, LAST = 26, BREAKS = [LAST, 34], KEEL = 42;
 export const SEA = -0.86;
 const CLIMB = 0.7, GRAB = 1.9;
@@ -69,11 +69,12 @@ export function ankle(w: Voyage, id: number) {
   const q = closest(w, w.players[id], GRAB);
   return q && Math.abs(q.y - deck(w, q.x, q.z)) < 0.5 ? q : undefined;
 }
+const whistle = (w: Voyage) => w.state.round === 1 ? 0 : GO;
 /** From 0 to 1, how far the arms have recovered. */
-export const rested = (w: Voyage, id: number) => age(w) < GO ? 0 : 1 - (w.state.ready[id] - w.clock) / (w.state.wet[id] ? 1.8 : 0.95);
+export const rested = (w: Voyage, id: number) => age(w) < whistle(w) ? 0 : 1 - (w.state.ready[id] - w.clock) / (w.state.wet[id] ? 1.8 : 0.95);
 function press(w: Voyage, id: number, sounds: Noise[]) {
   const s = w.state, p = w.players[id];
-  if (!p?.here || s.rest || s.done || age(w) < GO || w.clock < s.ready[id]) return;
+  if (!p?.here || s.rest || s.done || age(w) < whistle(w) || w.clock < s.ready[id]) return;
   if (!s.wet[id]) {
     s.ready[id] = w.clock + 0.95;
     s.wind[id] = w.clock;
@@ -207,7 +208,7 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
       return;
     }
     const now = age(w);
-    if (now >= GO && now - TICK < GO) say(sounds, undefined, 'ref-whistle');
+    if (now >= whistle(w) && now - TICK < whistle(w)) say(sounds, undefined, 'ref-whistle');
     // One surprise before the middle of the round and one after it.
     const k = now >= 17 ? 1 : 0, due = k ? 17 : 9;
     if (now >= due && now - TICK < due) {

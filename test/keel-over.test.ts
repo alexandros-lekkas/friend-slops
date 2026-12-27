@@ -49,6 +49,7 @@ it('gives a newcomer who stands still time to look around before anybody shoves'
 });
 it('shoves nobody before the whistle, once each cooldown after it, and a running shove throws further', () => {
   const game = sail(), w = game.world, speeds: number[] = [];
+  w.state.round = 2;
   game.act(0, { k: 'shove' });
   expect(w.state.wind[0]).toBe(-1);
   until(game, () => age(w) > GO);

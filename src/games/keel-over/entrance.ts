@@ -28,7 +28,7 @@ export default game({
     // Nearer as the raft gets smaller. An upright phone looks from higher up and goes along with you.
     const tall = camera.aspect < 0.9, me = w.players[mine], ease = 1 - Math.exp(-dt * 1.6);
     zoom += (1 - w.state.broken * 0.11 - zoom) * ease;
-    pan += ((tall && me ? Math.max(-3, Math.min(3, me.x * 0.55)) : 0) - pan) * ease;
+    pan += ((tall && me ? Math.max(-4.4, Math.min(4.4, me.x * 0.72)) : 0) - pan) * (1 - Math.exp(-dt * 2.6));
     const far = tall ? 8.2 / camera.aspect * zoom : Math.max(11.2, 12.4 / camera.aspect) * zoom;
     camera.position.set(pan, far * (tall ? 0.5 : 0.47), far * (tall ? 0.9 : 1));
     camera.lookAt(pan, tall ? 1.6 : 0.5, -0.35);
