@@ -166,7 +166,8 @@ const EXTRAS = {
   beard: (color: string): Part[] => {
     const chin = melt(0.049, grow(SKULL, 0.031), egg([0, 1.075, 0.104], [0.158, 0.085, 0.104]));
     const line: Shape = (x, y, z) => y - (1.134 + 0.047 * ease(0.018, 0.108, abs(x)) + 0.056 * ease(0.167, 0.214, abs(x))) + 0.6 * max(0, -z);
-    return [{ color, stuff: 'hair', on: 'head', shape: (x, y, z) => edge(chin(x, y, z), line(x, y, z), 0.024) }];
+    return [{ color, stuff: 'hair', on: 'head', // It ends at the ears. Behind them the nape stays bare.
+      shape: (x, y, z) => edge(edge(chin(x, y, z), line(x, y, z), 0.024), -0.004 - z, 0.03) }];
   },
 };
 export type Extra = keyof typeof EXTRAS;
@@ -180,7 +181,7 @@ const headOf = (skin: string): Part => ({ color: skin, stuff: 'skin', on: 'head'
 
 // --- What they wear --------------------------------------------------------------------------------------------
 
-interface Clothes { parts: Part[]; paint: (c: Brush, back: boolean) => void }
+interface Clothes { most?: number; follows?: Outfit['follows']; parts: Part[]; paint: (c: Brush, back: boolean) => void }
 /** Marks in baked clothes: the colour of whoever wears them, and a darker one. */
 const [MAIN, DEEP] = ['#ff00ff', '#00ffff'];
 const WHITE = '#ffffff';
@@ -437,12 +438,12 @@ export function castOutfit(key: string): Outfit | undefined {
     const hair = hairOf(who);
     if (key.startsWith('personBare')) uncover(who, hair, SKULL);
     if (role) for (const part of hair) part.shape = below(part.shape, role.crown);
-    return { ...plain, most: role ? 9800 : 23500, parts: [headOf(who.skin), ...hair, ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
+    return { ...plain, most: role ? 9800 : key.startsWith('personBare') ? 5100 : 23500, parts: [headOf(who.skin), ...hair, ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
   }
   const cut = patterns.get(key);
   if (cut) {
     const { parts, paint, ...cutDetails } = CLOTHES[cut.wear](marks, PEOPLE[cut.look].print, cut.look);
-    return { ...(key === 'staffshark' ? lender : plain), ...cutDetails, most: cut.wear in cuts ? 13500 : 23500, paint, parts: [...parts, { color: WHITE, ghost: true, on: 'head', shape: SKULL }] };
+    return { ...(key === 'staffshark' ? lender : plain), ...cutDetails, most: cutDetails.most ?? (cut.wear in cuts ? 13500 : 23500), paint, parts: [...parts, { color: WHITE, ghost: true, on: 'head', shape: SKULL }] };
   }
   const files = filesOf(key);
   if (!files) return undefined;

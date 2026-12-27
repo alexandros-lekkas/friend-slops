@@ -67,6 +67,8 @@ export interface Outfit {
   /** What a thing that bangs on his back (PACK) turns about. */
   strap?: V;
   bolted?: Bolted[];
+  /** The most that cloth at a point follows a thigh, 0 to 1. The back of a jacket stays with the hips when somebody sits. */
+  follows?: (x: number, y: number, z: number) => number;
   /** No more triangles than this in the end. */
   most?: number;
   /** Changes the proportions after sculpting: taller and slimmer bodies, smaller heads. */
