@@ -126,8 +126,8 @@ export class Shell {
     const gate = this.active?.match ? this.gate : stage.showing === 'lobby' ? plaza?.inside : undefined;
     if (gate?.load && this.page.room() && !this.page.island() && this.ready.has(gate)) {
       const game = this.open(gate);
-      // Called in by a friend: the plaza goes on until there is something to see.
-      if (!this.there(game)) return false;
+      // Called in by a friend: the plaza goes on until there is something to see. Before the plaza is there, nothing moves anyway.
+      if (plaza && !this.there(game)) return false;
       if (!game.visible) {
         if (plaza) plaza.hands.on = false;
         stage.onPlaza = false;
