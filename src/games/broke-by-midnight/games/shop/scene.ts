@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { HALF_Z, SHOP } from '../../sim/room';
-import type { Kit } from '../../party/kit';
+import { Kit } from '../../party/kit';
 import type { Scene } from '../../render/tables';
+import { screen } from '../../screen';
+import { onCounter } from '../counter';
 import { counterCamera } from '../../render/framing';
 import { PAWN } from '../../render/people';
 import { board, loft, outline, pipe } from '../../render/deco';
@@ -86,8 +88,56 @@ const PLEDGES: ((k: Kit) => void)[] = [
   },
 ];
 
+/** The four goods from the shop window, in the same order as the tags. */
+function display() {
+  const tray = new THREE.Group();
+  const goods = [
+    (k: Kit) => {
+      k.add('matte', IVORY, loft([[0, 0.34, -0.07, 0.07], [0.048, 0.345, -0.072, 0.072]], 0.046, 0.009));
+      k.add('satin', 0xbd212d, loft([[0.043, 0.33, -0.065, 0.065], [0.09, 0.30, -0.062, 0.062], [0.18, 0.145, -0.058, 0.058]], 0.04, 0.012), { rz: 0.07 });
+      k.ball('matte', 0xe44530, 0.055, { x: -0.119, y: 0.059, sx: 0.74, sy: 0.55 }, 12);
+      k.ball('matte', 0x6f1925, 0.058, { x: 0.03, y: 0.184, sy: 0.17, sz: 0.75 }, 12);
+      for (let i = 0; i < 3; i++) k.pill('matte', IVORY, 0.011, 0.09, { x: -0.112 + i * 0.025, y: 0.093 + i * 0.026, rx: Math.PI / 2 });
+    },
+    (k: Kit) => WARES[4](k, 0, 0),
+    (k: Kit) => {
+      for (const x of [-0.13, 0.13]) {
+        k.turned('metal', BRASS, [[0, 0], [0.056, 0], [0.056, 0.018], [0.015, 0.04], [0.015, 0.2]], { x }, 16);
+        k.ball('metal', 0xffc749, 0.041, { x, y: 0.2 }, 14);
+      }
+      k.add('felt', 0xce1334, pipe([[-0.13, 0.17, 0], [0, 0.096, 0], [0.13, 0.17, 0]], 0.019, 12, 8));
+    },
+    (k: Kit) => WARES[3](k, 0, 0),
+  ].map((draw) => {
+    const k = new Kit();
+    draw(k);
+    const model = k.build(false);
+    tray.add(model);
+    return model;
+  });
+  return (camera: THREE.PerspectiveCamera) => {
+    const items = screen.querySelectorAll<HTMLElement>('#panel .ware i');
+    if (items.length !== goods.length) return;
+    items.forEach((item, i) => {
+      const goodsButton = item.parentElement!;
+      const box = item.getBoundingClientRect();
+      const lifted = goodsButton.matches(':enabled:is(:hover, :focus-visible)');
+      const size = Math.min(box.width, box.height * 1.24);
+      const model = goods[i];
+      onCounter(camera, model, box.left + box.width / 2, box.bottom - (lifted ? 0.27 : 0.17) * size, size * [2.3, 2.15, 2.22, 3.03][i]);
+      model.rotation.set(0, -Math.atan2(model.position.x, -model.position.z), 0);
+      model.rotateX(0.22 + Math.atan2(model.position.y, -model.position.z));
+      if (i === 0) model.rotateY(-0.2);
+      if (goodsButton.matches(':disabled')) model.scale.multiplyScalar(0.68);
+    });
+    return tray;
+  };
+}
+
 export function scene(): Scene {
+  const shelf = display();
   return {
+    counter: (_w, camera) => shelf(camera),
     staff: [PAWN, SHOP.x, SHOP.z + 0.75, Math.PI, 0],
     still({ k, calm, sign }) {
       k.from(SHOP.x, 0, SHOP.z, Math.PI);
@@ -104,12 +154,12 @@ export function scene(): Scene {
       for (const s of [-1, 1]) for (const [d, w] of [[s * 0.13, 0.48]]) { k.from(SHOP.x - s * 2.43, 0, SHOP.z, Math.PI + s * Math.PI / 2); panel(k, d, 0.53, 0, w, 0.68); }
       k.from(SHOP.x, 0, SHOP.z, Math.PI);
       // Everything he sells, on trays, clear of the man himself.
-      [-2.02, -1.36, -0.7, 0.7, 1.36, 2.02].forEach((x, i) => {
+      [-2.02, -1.55, 1.55, 2.02].forEach((x, i) => {
         k.box('wood', DEEP, 0.54, 0.03, 0.42, { x, y: 1.05, z: 0.1 }, 0.012);
         k.box('metal', BRASS, 0.5, 0.014, 0.38, { x, y: 1.069, z: 0.1 }, 0);
         k.box('felt', 0x6a1626, 0.475, 0.014, 0.355, { x, y: 1.076, z: 0.1 }, 0);
         k.from(SHOP.x, 0, SHOP.z - 0.1, Math.PI);
-        WARES[i](k, x, 1.083);
+        WARES[[0, 1, 4, 5][i]](k, x, 1.083);
         k.from(SHOP.x, 0, SHOP.z, Math.PI);
       });
       // What people left with him, on one lit shelf.
@@ -135,6 +185,11 @@ export function scene(): Scene {
       calm.box('glow', 0xffc878, 4.9, 0.02, 0.06, { y: 2.85, z: -0.85, bright: 1.6 }, 0);
       sign('PAWN', 0xffd23c, 1, SHOP.x, 4.02, HALF_Z - 0.7, Math.PI);
     },
-    camera: counterCamera,
+    camera(shot) {
+      counterCamera(shot);
+      shot.eye.x = shot.x;
+      shot.target.x = shot.x;
+      shot.eye.y = 1.72;
+    },
   };
 }

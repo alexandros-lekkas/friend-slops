@@ -1,6 +1,5 @@
 import type { Panel } from '../../ui/panels';
 import { button, el } from '../../ui/dom';
-import { iconSvg } from '../../ui/icons';
 import { money } from '../../money';
 import { ITEMS, price, type Ware } from '../../sim/world';
 
@@ -15,8 +14,9 @@ export const panel = (): Panel => ({
       b.dataset.item = k;
       const art = el('i');
       const owned = k === 'coffee' && p.coffee;
-      art.innerHTML = iconSvg(k);
-      b.append(art, el('b', '', item.name), el('span', '', item.does), el('em', '', owned ? 'Active' : w.stock[k] ? money(cost) : 'Sold out'));
+      art.setAttribute('aria-hidden', 'true');
+      b.setAttribute('aria-label', [item.name, item.does, owned ? 'Active' : w.stock[k] ? money(cost) : 'Sold out'].join(', '));
+      b.append(art, el('em', '', owned ? 'Active' : w.stock[k] ? money(cost) : 'Sold out'), el('span', '', item.does));
       if (owned) b.classList.add('owned');
       b.disabled = w.phase !== 'day' || p.cash < cost || !w.stock[k] || owned;
       list.append(b);

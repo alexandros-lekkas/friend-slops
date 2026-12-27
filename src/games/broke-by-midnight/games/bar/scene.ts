@@ -1,3 +1,4 @@
+import { glasses } from './glasses';
 import * as THREE from 'three';
 import { BAR, HALF_Z } from '../../sim/room';
 import { Kit, paint } from '../../party/kit';
@@ -24,6 +25,8 @@ const DRINKS = [0xe89a28, 0xc3263c, 0x35a05c, 0x3566d8, 0xf0c25a, 0xb4581c, 0xe8
 const steps = (o: Outline, step: number): Outline => { const long = length(o), n = Math.round(long / step); return Array.from({ length: n + 1 }, (_, i) => cut(o, Math.min(long - 1e-4, (i / n) * long), long)[0]); };
 
 export function scene(tables: Tables, [place]: number[]): Scene {
+  const clink = glasses();
+  let raised = -1;
   // The light behind the bottles: one soft lamp under every shelf.
   const glow = paint(256, 256, (g, w, h) => {
     g.fillStyle = '#3a1406'; g.fillRect(0, 0, w, h);
@@ -37,6 +40,10 @@ export function scene(tables: Tables, [place]: number[]): Scene {
   tables.add(lit, MID, 2.1, -HALF_Z + 0.07);
 
   return {
+    event(_view, e, w, me) {
+      if (e.k === 'toast' && e.p === me) raised = w.clock;
+    },
+    counter: (w, camera) => clink(camera, w.clock - raised),
     staff: [BARMAN, BAR.x - 0.5, BAR.z - 0.75, 0, 0],
     still({ k, calm, stools }) {
       stools(place);

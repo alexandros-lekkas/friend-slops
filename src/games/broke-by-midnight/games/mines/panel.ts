@@ -6,7 +6,13 @@ import { keys } from '../keys';
 import { BOMBS, takeMines } from './rules';
 import { board, listen, step } from './touch';
 
-const BOMB = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="14.5" r="7.5" fill="currentColor"/><path d="m15.5 9 2-2" stroke="currentColor" stroke-width="4"/><path d="M17.8 6.6c.6-2 2-2.8 3.4-2.4" fill="none" stroke="#ffd23c" stroke-width="2" stroke-linecap="round"/><path d="M6.4 13.4a4.4 4.4 0 0 1 3-3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/></svg>';
+const BOMB = `<svg viewBox="0 0 56 60" aria-hidden="true">
+  <path d="M30 22Q29 9 44 10" fill="none" stroke="#f6b549" stroke-width="4"/>
+  <rect x="22" y="13" width="17" height="10" rx="3" transform="rotate(16 30 18)" fill="#ffc766"/>
+  <circle cx="25" cy="37" r="21" fill="url(#bomb)" stroke="#d99045" stroke-width="1.5"/>
+  <path d="M12 32q2-6 9-7" stroke="#fff4dd" stroke-width="3" stroke-linecap="round" fill="none" opacity=".8"/>
+  <path fill="#fff3a7" d="M45 0l1 7 7-5-4 7 7 2-8 1 4 7-7-5-3 7v-8l-8 2 7-5-5-6 7 3z"/>
+</svg>`;
 
 /** The tiles are on the machine: see touch.ts. */
 export function panel(): Panel {
@@ -28,10 +34,13 @@ export function panel(): Panel {
       live = board.keyed = board.held = false;
       board.s = board.over = -1;
     },
-    build({ ui, p, t, bet, body, open, big, place1, line }) {
+    build({ ui, p, t, bet, body, head, open, big, place1, line }) {
       const status = el('div', 'danger');
       const bombs = el('span');
-      bombs.innerHTML = BOMB.repeat(BOMBS);
+      bombs.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+        <radialGradient id="bomb" cx=".34" cy=".27" r=".7">
+          <stop stop-color="#857573"/><stop offset=".45" stop-color="#382d32"/><stop offset="1" stop-color="#100a14"/>
+        </radialGradient></defs></svg>` + BOMB.repeat(BOMBS);
       bombs.setAttribute('role', 'img');
       bombs.setAttribute('aria-label', `${BOMBS} bombs`);
       status.append(bombs);
@@ -42,26 +51,26 @@ export function panel(): Panel {
         board.can = (tile) => !bet.cards!.includes(tile);
         board.go = (tile) => ui.act({ k: 'open', tile });
         if (t.phase === 'run') {
-          const left = el('b');
+          const left = el('b', 'timer');
           ui.live.push((n) => {
             const s = Math.max(0, Math.ceil(n.tables[p.at].until - n.clock));
             left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
             left.classList.toggle('soon', s <= 10);
           });
-          status.append(left);
+          head.push(left);
         }
         const take = big('Pick a tile', 'gold only', () => ui.act({ k: 'grab' }));
         take.disabled = t.phase !== 'run' || !bet.cards!.length;
-        if (bet.cards!.length) ui.live.push((n) => {
-          const label = `${bet.pay === undefined ? 'Take' : 'Took'} ${money(takeMines(n, p.at, bet))}`;
+        if (bet.cards!.length || bet.pay !== undefined) ui.live.push((n) => {
+          const label = bet.pay === 0 ? 'Boom!' : `${bet.pay === undefined ? 'Take' : 'Took'} ${money(takeMines(n, p.at, bet))}`;
           if (take.textContent !== label) take.textContent = label;
         });
         const stake = line();
-        if (bet.pay !== undefined && stake.firstElementChild) stake.firstElementChild.textContent = `Bet ${money(bet.amt)}`;
+        if (stake.firstElementChild) stake.firstElementChild.textContent = `Bet ${money(bet.amt)}`;
         body.push(status, stake, take);
       } else {
         const dig = place1(ui.amount() ? `Dig ${money(ui.amount())}` : 'No cash');
-        board.can = () => true;
+        board.can = () => !dig.disabled;
         // The first tile places the stake too.
         board.go = (tile) => { dig.click(); ui.act({ k: 'open', tile }); };
         body.push(status, line(), dig);

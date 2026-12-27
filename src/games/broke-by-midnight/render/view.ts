@@ -34,6 +34,7 @@ const COINS = 420;
 export class View {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
+  private counter?: THREE.Group;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
   readonly tables: Tables;
   private composer?: EffectComposer;
@@ -246,6 +247,12 @@ export class View {
     this.regulars.frame(dt, cast ? undefined : w, this.camera.position, (at, pose) => seat >= 0 && at === seat && !!this.tables.byKind.get(PLACES[seat].kind)?.hide?.(pose as Body, this.camera.position));
     this.bits(dt);
     this.camera.updateProjectionMatrix();
+    const display = w && !cast && seat >= 0 ? this.tables.byKind.get(PLACES[seat].kind)?.counter?.(w, this.camera) : undefined;
+    if (display !== this.counter) {
+      this.counter?.removeFromParent();
+      this.counter = display;
+      if (display) this.camera.add(display);
+    }
     lightRoom(this.scene);
     this.renderer.info.reset();
     if (this.composer) this.composer.render(dt);
