@@ -172,6 +172,8 @@ const FROTH = `
     return vec2(smoothstep(line, line + soft, v) * (1.0 - hole) * (1.0 - 0.6 * thin),mix(lit, 0.95, 0.7 * old));
   }`;
 
+/** The ground of a game of its own, a point every metre from -edge to edge. */
+export interface Bed { edge: number; heights: Float32Array }
 const LAMPS_SEEN = PLAIN ? 3 : 8;
 const MOVERS = 24;
 
@@ -192,9 +194,11 @@ export class Sea {
   private fixed: THREE.Vector4[] = [];
   private fresh = new Fresh(this.uniforms);
 
-  constructor() {
+  /** Without a bed it is the sea round the island. */
+  constructor(private own?: Bed, { color = '#092636', way = MOON_WAY } = {}) {
+    this.uniforms.moonWay.value = way;
     // No factor: it grows with the slope, and the depth it leaves behind showed as a row of dark dashes along a crest.
-    const mat = new THREE.MeshStandardMaterial({ color: '#092636', roughness: 0.75, transparent: true, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 });
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.75, transparent: true, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 });
     if (PLAIN) mat.defines = { ...mat.defines, PLAIN: '', MISTED: '' };
     mat.customProgramCacheKey = () => 'sea';
     mat.onBeforeCompile = (s) => {
@@ -522,7 +526,7 @@ export class Sea {
     this.water = new THREE.Mesh(sheet(PLAIN ? 1 : 0.5), mat);
     this.water.renderOrder = 1;
     // Only where there is water, or beyond the map.
-    this.patches = new Patches(this.water, (x, z, r) => Math.max(Math.abs(x), Math.abs(z)) + r > EDGE - 8 || !!this.wet?.near(x, z, r + 8));
+    this.patches = new Patches(this.water, (x, z, r) => Math.max(Math.abs(x), Math.abs(z)) + r > (own?.edge ?? EDGE) - 8 || !!this.wet?.near(x, z, r + 8));
 
     const foam = new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10 });
     if (PLAIN) foam.defines = { ...foam.defines, PLAIN: '' };
@@ -600,10 +604,18 @@ export class Sea {
   private stirred = MOVERS;
 
   *raise(): Generator<void, void> {
-    const maps = yield* seabed();
+    const { own } = this;
+    const maps = yield* seabed(own);
     for (const old of [this.uniforms.bed, this.uniforms.sand]) old.value?.dispose();
     [this.uniforms.bed.value, this.uniforms.sand.value] = maps;
-    this.uniforms.edge.value = EDGE;
+    this.uniforms.edge.value = own?.edge ?? EDGE;
+    if (own) {
+      this.wet = new Shallows(own.heights, own.edge * 2 + 1, own.edge);
+      this.patches.renew();
+      this.rings.visible = this.fresh.mesh.visible = false;
+      (this.water.material as THREE.Material).addEventListener('dispose', () => maps.forEach((map) => map.dispose()));
+      return;
+    }
     this.uniforms.berth.value.set(PIER.x, PIER.z, Math.sin(PIER.yaw), Math.cos(PIER.yaw));
     this.fresh.build();
     yield;
@@ -647,7 +659,7 @@ export class Sea {
 
     const lamps = [...this.fixed, ...lights.filter((l) => l.intensity > 0).map((l) => new THREE.Vector4(l.position.x, l.position.y, l.position.z, Math.min(1, l.intensity / 16)))]
       // Lamps over the water first: those are the ones you see in it.
-      .map((l) => ({ l, far: Math.hypot(l.x - x, l.z - z) + (landHeight(l.x, l.z) > 0 ? 14 : 0) }))
+      .map((l) => ({ l, far: Math.hypot(l.x - x, l.z - z) + (!this.own && landHeight(l.x, l.z) > 0 ? 14 : 0) }))
       .sort((a, b) => a.far - b.far);
     u.lamps.value.forEach((l, i) => (lamps[i] ? l.copy(lamps[i].l) : l.set(0, 1, 0, 0)));
 
@@ -692,57 +704,58 @@ export class Sea {
 }
 
 /** The ground under the sea as pictures: height without corners, sea or still water, and the way to the shore; and the exact height. */
-export function* seabed(): Generator<void, THREE.DataTexture[]> {
+export function* seabed(own?: Bed): Generator<void, THREE.DataTexture[]> {
+  const edge = own?.edge ?? EDGE, grid = own ? edge * 2 + 1 : GRID, heights = own?.heights ?? HEIGHTS;
   // The sea is all low ground you can reach from the edge of the map.
-  const open = new Uint8Array(GRID * GRID);
+  const open = new Uint8Array(grid * grid);
   const next = [0];
   open[0] = 1;
   while (next.length) {
     const at = next.pop()!;
-    const i = at % GRID;
+    const i = at % grid;
     for (let k = 0; k < 4; k++) {
-      const to = k === 0 ? (i > 0 ? at - 1 : -1) : k === 1 ? (i < GRID - 1 ? at + 1 : -1) : k === 2 ? at - GRID : at + GRID;
-      if (to < 0 || to >= open.length || open[to] || HEIGHTS[to] > 0.6) continue;
+      const to = k === 0 ? (i > 0 ? at - 1 : -1) : k === 1 ? (i < grid - 1 ? at + 1 : -1) : k === 2 ? at - grid : at + grid;
+      if (to < 0 || to >= open.length || open[to] || heights[to] > 0.6) continue;
       open[to] = 1;
       next.push(to);
     }
   }
   yield;
-  const data = new Uint16Array(GRID * GRID * 4);
-  const exact = new Uint16Array(GRID * GRID);
+  const data = new Uint16Array(grid * grid * 4);
+  const exact = new Uint16Array(grid * grid);
   const half = THREE.DataUtils.toHalfFloat;
   // Rounded off, so that the waterline does not run along the triangles of the sand.
-  let round = Float32Array.from(HEIGHTS);
-  for (const step of [1, GRID, 1, GRID]) {
+  let round = Float32Array.from(heights);
+  for (const step of [1, grid, 1, grid]) {
     yield;
     const last = round;
-    round = last.map((v, at) => (at < GRID * 2 || at >= last.length - GRID * 2 || v > 4 ? v : (last[at - step] + 2 * v + last[at + step]) / 4));
+    round = last.map((v, at) => (at < grid * 2 || at >= last.length - grid * 2 || v > 4 ? v : (last[at - step] + 2 * v + last[at + step]) / 4));
   }
-  [bed, bedOf] = [round, HEIGHTS];
-  const h = (i: number, j: number) => Math.max(-6.9, HEIGHTS[Math.min(GRID - 1, Math.max(0, j)) * GRID + Math.min(GRID - 1, Math.max(0, i))]);
-  for (let j = 0, at = 0; j < GRID; j++) {
+  if (!own) [bed, bedOf] = [round, HEIGHTS];
+  const h = (i: number, j: number) => Math.max(-6.9, heights[Math.min(grid - 1, Math.max(0, j)) * grid + Math.min(grid - 1, Math.max(0, i))]);
+  for (let j = 0, at = 0; j < grid; j++) {
     if (j % 24 === 0) yield;
-    for (let i = 0; i < GRID; i++, at++) {
+    for (let i = 0; i < grid; i++, at++) {
     // In deep water there is no slope to follow: head for the middle of the island.
-    const deep = HEIGHTS[at] < -6;
-    const gx = deep ? EDGE - i : h(i + 3, j) - h(i - 3, j);
-    const gz = deep ? EDGE - j : h(i, j + 3) - h(i, j - 3);
+    const deep = heights[at] < -6;
+    const gx = deep ? edge - i : h(i + 3, j) - h(i - 3, j);
+    const gz = deep ? edge - j : h(i, j + 3) - h(i, j - 3);
     const l = Math.sqrt(gx * gx + gz * gz) || 1;
     data[at * 4] = half(round[at]);
-    exact[at] = half(HEIGHTS[at]);
-    data[at * 4 + 1] = half(open[at] || nearSea(open, i, j) ? 1 : 0);
+    exact[at] = half(heights[at]);
+    data[at * 4 + 1] = half(open[at] || nearSea(open, i, j, grid) ? 1 : 0);
     data[at * 4 + 2] = half(gx / l);
     data[at * 4 + 3] = half(gz / l);
   }
   }
-  const maps = [new THREE.DataTexture(data, GRID, GRID, THREE.RGBAFormat, THREE.HalfFloatType), new THREE.DataTexture(exact, GRID, GRID, THREE.RedFormat, THREE.HalfFloatType)];
+  const maps = [new THREE.DataTexture(data, grid, grid, THREE.RGBAFormat, THREE.HalfFloatType), new THREE.DataTexture(exact, grid, grid, THREE.RedFormat, THREE.HalfFloatType)];
   maps[0].minFilter = maps[0].magFilter = THREE.LinearFilter;
   for (const map of maps) map.needsUpdate = true;
   return maps;
 }
-const nearSea = (open: Uint8Array, i: number, j: number) => {
-  const at = j * GRID + i;
-  return open[at + 2] || open[at - 2] || open[at + 2 * GRID] || open[at - 2 * GRID];
+const nearSea = (open: Uint8Array, i: number, j: number, grid: number) => {
+  const at = j * grid + i;
+  return open[at + 2] || open[at - 2] || open[at + 2 * grid] || open[at - 2 * grid];
 };
 
 /** A picture that repeats: round lumps of foam, soft clouds, and the slope of smooth ripples. */

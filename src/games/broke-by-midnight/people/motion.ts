@@ -322,9 +322,9 @@ export class Motion {
       const over = cos(a - PI * duty) * m;
       const follow = cos(a - PI * duty - 0.34) * m;
       const { sway } = this.manner;
-      w[C.hx] = over * lerp(0.054, 0.023, soar) * sway * size - roll * 0.12;
+      w[C.hx] = over * lerp(0.06, 0.023, soar) * (0.34 + 0.66 * sway) * size - roll * 0.12;
       const land = m * size * step(0.52, 0.65, q) * step(0.95, 0.65, q);
-      w[C.hy] = tall - way[W.crouch] * size - 0.017 * land + bob * this.manner.bounce - dip + breath * 0.005 * still;
+      w[C.hy] = tall - way[W.crouch] * size - 0.028 * land + bob * this.manner.bounce - dip + breath * 0.005 * still;
       w[C.hz] = post - dip * 0.15;
       w[C.hp] = way[W.lean] * m + lean + dip * 0.5;
       w[C.hw] = -lead * way[W.hips] - this.spin * 0.02;
@@ -390,7 +390,11 @@ export class Motion {
     }
     for (const i of [0, 1]) {
       const side = i ? -1 : 1, rest = rests[i];
-      if (rest) this.rest(i, rest.high, rest.ahead, rests[1 - i]?.ahead);
+      if (rest && s.at === 'poker' && s.hold === 'cards' && i === 1) {
+        // Anchor the betting hand at the near edge while the other one reads.
+        b.palm(i, -0.13 - 0.06 * own, rest.high + 0.046, rest.ahead + 0.014, 1, 0.13, 0.45);
+        b.elbow(i, 0.55 + 0.63 * own); b.grip(i, 0.24);
+      } else if (rest) this.rest(i, rest.high, rest.ahead, rests[1 - i]?.ahead);
       else {
         // On the thigh, near the knee.
         b.palm(i, side * (f.hip[0] + 0.035 * size), hip + 0.115 * size, 0.2 * size, 1, 0.16, 0.3, 0.12);

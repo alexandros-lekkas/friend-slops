@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { namedTitle } from './cutover-title.mjs';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   dist: { type: 'string' }, old: { type: 'boolean' }, baseline: { type: 'boolean' }, retry: { type: 'boolean' },
@@ -53,7 +54,8 @@ async function file(path) {
 async function check() {
   const home = await get('/');
   const page = await home.text(), entry = index(page);
-  assert(page.includes('<title>' + name + '</title>') && entry, 'Wrong game or missing entry script');
+  const title = /<title>([^<]*)<\/title>/.exec(page)?.[1];
+  assert(namedTitle(title, name) && entry, 'Wrong game or missing entry script');
   if (values.dist) assert.equal(entry, index(readFileSync(join(values.dist, 'index.html'), 'utf8')), 'Different build');
   for (const [header, rule] of Object.entries({
     'content-type': /text\/html/, 'x-content-type-options': /nosniff/, 'x-frame-options': /DENY/,
@@ -94,6 +96,13 @@ async function check() {
     }
   }
   assert.equal(digest.update(page).digest('hex').slice(0, 12), version, 'Mixed or modified assets');
+  // Cloudflare may add its own lines to robots.txt. The file is not in the offline copy, and our lines must still be there.
+  if (!values.old) {
+    if (values.dist) assert(!files.includes('/robots.txt'), 'robots.txt is in the offline copy');
+    const robots = await (await get('/robots.txt')).text();
+    const ours = values.dist ? readFileSync(join(values.dist, 'robots.txt'), 'utf8') : 'User-agent: *\nAllow: /\nSitemap: https://friend-slops.aflekkas.com/sitemap.xml\n';
+    for (const line of ours.split(/\n/).map((line) => line.trim()).filter(Boolean)) assert(robots.includes(line), 'robots.txt lost our lines');
+  }
   assert.equal(manifest.name, name);
   for (const key of ['id', 'scope', 'start_url']) assert.equal(manifest[key], '/');
   for (const path of [...manifest.icons.map((i) => i.src), '/art/share.jpg', '/apple-touch-icon.png']) await file(path);
@@ -104,7 +113,7 @@ async function check() {
   } else if (values.baseline) {
     // Exact pre-cutover main has no transfer page and still links to the original home.
     assert(page.includes('property="og:url" content="https://hungry-totem.aflekkas.com/"'));
-    await file('/art/share-v1.jpg');
+    await file('/art/share-v2.jpg');
   } else {
     const image = /property="og:image" content="https:\/\/friend-slops\.aflekkas\.com(\/art\/share(?:-v\d+)?\.jpg)"/.exec(page);
     assert(image && page.includes('property="og:url" content="https://friend-slops.aflekkas.com/"'), 'Wrong link preview');

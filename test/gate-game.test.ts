@@ -20,7 +20,7 @@ it('approaching downloads once, crossing opens once, walking out releases the vi
   const menu = { hidden: true };
   vi.stubGlobal('document', { getElementById: () => menu });
   const shell = new Shell({
-    stage: { plaza, showing: 'lobby' }, room: () => ({}), island: () => false, sound: { levels: vi.fn() },
+    stage: { plaza, showing: 'lobby' }, room: () => ({}), island: () => false, sound: { levels: vi.fn(), need: vi.fn() },
   } as unknown as ConstructorParameters<typeof Shell>[0]);
   shell.connect(plaza);
   expect(plaza.ready(GATES[0])).toBe(true);
@@ -92,7 +92,8 @@ it('starts without a slow friend, who may still walk in, but never with too few'
   expect(slow.host.ready()).toBe(true);
   slow.s.tick(idleInput());
   slow.host.receive('b', slow.here);
-  expect(slow.s.world.players.map(p => p.name)).toEqual(['A', 'B']);
+  // The bot that had the seat makes room.
+  expect(slow.s.world.players.map(p => p.name)).toEqual(['A', 'B', 'Linda', 'Kevin']);
   slow.host.end();
   // The round can be over before the download is.
   const late = play([1, 8]);

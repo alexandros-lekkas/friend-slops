@@ -50,6 +50,8 @@ export interface Visit {
   tick(): void;
   frame(dt: number, seconds: number): void;
   sound?(effects: number, music: number): void;
+  /** A friend speaks: how far a game with its own sound steps back, 1 is not at all. */
+  dip?(to: number): void;
   dispose(): void;
 }
 

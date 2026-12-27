@@ -34,7 +34,6 @@ class Casino extends Round<World, Act, Event> {
   private hud: Hud;
   private results = new Results((a) => this.act(a));
   private audio?: Sound;
-  private walked = 0;
   private wasBusy = false;
   private board = '';
   private lastVoice?: boolean;
@@ -91,7 +90,10 @@ class Casino extends Round<World, Act, Event> {
       if (e.code === 'Tab') this.hud.panels.tab(e.shiftKey);
       if (e.code === 'Enter') { e.preventDefault(); this.hud.panels.press(); }
     }, { signal });
-    hall.addEventListener('pointerdown', () => this.wake(), { capture: true, signal });
+    // An iPhone counts the lifted finger as the touch that allows sound, not the one put down.
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => this.wake(), { capture: true, passive: true, signal });
+    hall.addEventListener('click', (e) => { if (e.composedPath().some((n) => n instanceof HTMLButtonElement)) this.audio?.click(); }, { capture: true, signal });
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.hidden ? this.audio?.rest() : this.wake(), { signal });
   }
 
   gamepad(pad: Gamepad | undefined, now: number, dt: number): void { this.controls.gamepad(pad, now, dt); }
@@ -101,17 +103,17 @@ class Casino extends Round<World, Act, Event> {
   private get intermission(): boolean { return this.current?.world.phase === 'night' || this.current?.world.phase === 'final' || this.current?.world.phase === 'over'; }
   private get busy(): boolean { return this.seated || this.intermission; }
 
-  sound(effects: number, music: number): void {
-    if (!this.audio) return;
-    this.audio.volume = effects;
-    this.audio.music = music;
-    this.audio.muted = !this.visible;
-  }
+  sound(effects: number, music: number): void { this.audio?.levels(effects, music); }
+  /** Voice chat, 1 is nobody speaking. */
+  dip(to: number): void { this.audio?.dip(to); }
   private wake(): void {
-    this.audio ??= new Sound();
-    this.sound(settings.sounds, settings.music);
-    // Leaving before the first tap closes it while it still waits.
-    if (this.audio.ctx.state === 'suspended') this.audio.ctx.resume().catch(() => undefined);
+    if (!this.visible || (typeof document !== 'undefined' && document.hidden)) return;
+    if (!this.audio) {
+      this.audio = new Sound((name) => this.app.sound.piece(name), this.controls.touch || PLAIN);
+      this.sound(settings.sounds, settings.music);
+      this.dip(this.app.sound.dipped);
+    }
+    this.audio.wake();
   }
 
   private pause(): void {
@@ -134,15 +136,12 @@ class Casino extends Round<World, Act, Event> {
     this.controls.unlock();
     leaveTables();
     closeHall();
-    if (this.audio) {
-      this.audio.muted = true;
-      void this.audio.ctx.close();
-      this.audio = undefined;
-    }
+    this.audio?.close();
+    this.audio = undefined;
     this.view.dispose();
   }
   private act(a: Act): void { this.audio?.click(); this.current?.act(a); }
-  protected stopped(): void { this.controls.unlock(); }
+  protected stopped(): void { this.audio?.clear(); this.controls.unlock(); }
   session(_next: Session<World, Act, Event>): void {
     this.wake();
     if (this.app.room()?.hosting) void this.controls.lock();
@@ -151,7 +150,6 @@ class Casino extends Round<World, Act, Event> {
     this.controls.pitch = 0;
     this.hud.reset();
     this.board = '';
-    this.walked = 0;
     if (this.controls.touch) void this.controls.lock();
     else if (!this.controls.active && !this.controls.locking) this.controls.free = true;
   }
@@ -219,7 +217,7 @@ class Casino extends Round<World, Act, Event> {
     if (!s || !this.match?.ready()) return;
     const me = s.world.players[s.me];
     s.tick(me.at >= 0 ? idleInput(PLACES[me.at].seats[me.seat].yaw) : this.paused || this.intermission ? idleInput(this.controls.yaw) : this.controls.read());
-    if (document.hidden) s.take();
+    if (typeof document !== 'undefined' && document.hidden) s.take();
   }
 
   /** At the rail before the start, and on the podium after each night. */
@@ -256,7 +254,7 @@ class Casino extends Round<World, Act, Event> {
       }
     }
     this.view.frame(dt, s, new Set(), 0, 0, { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, podium: !!ranks.length && ranks[0].worth !== ranks[1]?.worth });
-    this.audio?.frame(undefined);
+    this.audio?.frame(w?.phase === 'lobby' ? undefined : w, s?.poses, s?.me);
   }
 
   frame(dt: number, now: number): void {
@@ -287,7 +285,7 @@ class Casino extends Round<World, Act, Event> {
     if (this.paused && controls.active && !controls.forced) controls.unlock();
     const talking = this.app.talking(), seat = this.reach();
     const use = keyOf('KeyE').replace(/^Key/, '');
-    const hint = this.guide || seat >= 0 ? (controls.touch ? '' : use + '  ') + (this.guide || PLACES[seat].name) : controls.free ? 'Click to look around' : '';
+    const hint = this.guide || seat >= 0 ? (controls.touch ? '' : use + '  ') + (this.guide.replace('Sit · ', '') || PLACES[seat].name) : controls.free ? 'Click to look around' : '';
     this.hud.frame(s, hint, dt, talking);
     hall.classList.toggle('seated', this.seated);
     $('cue-walk').hidden = controls.walked || this.seated;
@@ -301,12 +299,7 @@ class Casino extends Round<World, Act, Event> {
     const wash = seat < 0 && w.players[me] && queued(w, w.players[me]);
     $('t-use').classList.toggle('on', seat >= 0 || wash);
     if (controls.touch) $('t-use').textContent = wash ? 'Wash' : 'Sit';
-    const mine = poses[me];
-    if (mine && !this.seated && mine.y < 0.05) {
-      this.walked += Math.hypot(mine.vx, mine.vz) * dt;
-      if (this.walked > 1.35) { this.walked = 0; this.audio?.step(1); }
-    }
-    this.audio?.frame(w, mine);
+    this.audio?.frame(w, poses, me);
     this.view.frame(dt, s, talking, controls.yaw, controls.pitch);
   }
 }

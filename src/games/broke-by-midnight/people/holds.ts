@@ -60,8 +60,8 @@ function reading(b: Posing, now: number, own: number): void {
   const near = peek(now, own);
   b.add(C.cp, 0.015 + 0.04 * near); b.add(C.np, 0.025 + 0.18 * near);
   b.add(C.nw, 0.2 * near); b.add(C.nr, 0.05 * near);
-  b.hand(0, (0.18 - 0.045 * near) * size, f.waist + (0.235 + 0.103 * near) * size, (0.375 - 0.046 * near) * size);
-  b.lay(0, 1, -0.62 - 0.28 * near, 0.47, 1.18); b.grip(0, 0.74); b.elbow(0, 0.65);
+  b.hand(0, (0.2 - 0.043 * near) * size, f.waist + (0.253 + 0.093 * near) * size, (0.309 + 0.028 * own + 0.042 * near) * size);
+  b.lay(0, 1, -0.62 - 0.28 * near, 0.47, 1.18); b.grip(0, 0.74); b.elbow(0, 0.2 + 0.38 * own);
 }
 /** Bent over somebody, a palm out, and he has time. Now and then the fingers ask again. */
 function waiting(b: Posing, now: number, own: number): void {

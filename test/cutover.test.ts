@@ -1,5 +1,7 @@
 /** Things that must be true on both sides of a switch. The real Worker and service worker run in the local rehearsal. */
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error plain JavaScript
+import { namedTitle } from '../tools/cutover-title.mjs';
 import { Album } from '../src/album';
 import { pack, profile, receiveProfile, unpack } from '../src/carry';
 import { codeIn } from '../src/phone';
@@ -7,6 +9,9 @@ import { inviteSite } from '../src/net/invite';
 import config from '../wrangler.jsonc?raw';
 import manifest from '../public/manifest.webmanifest?raw';
 import sw from '../public/sw.js?raw';
+import page from '../index.html?raw';
+import robots from '../public/robots.txt?raw';
+import vite from '../vite.config.ts?raw';
 
 const old = 'hungry-totem.aflekkas.com', live = 'friend-slops.aflekkas.com', stage = 'staging-' + live;
 const worker = JSON.parse(config.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'));
@@ -20,6 +25,26 @@ const store = (from: Record<string, string> = {}) => {
 };
 
 describe('independent launch and in-place upgrade', () => {
+  it('reads the real page title as Friend Slops, not Hungry Totem', () => {
+    const title = /<title>([^<]*)<\/title>/.exec(page)?.[1];
+    expect(namedTitle(title, 'Friend Slops')).toBe(true);
+    expect(namedTitle(title, 'Hungry Totem')).toBe(false);
+    expect(namedTitle('Hungry Totem', 'Hungry Totem')).toBe(true);
+    expect(namedTitle('Hungry Totem: escape the island', 'Hungry Totem')).toBe(true);
+    expect(namedTitle('Friend Slops: party games in your browser', 'Hungry Totem')).toBe(false);
+    expect(namedTitle('Friend Slops Extra', 'Friend Slops')).toBe(false);
+  });
+
+  it('leaves robots.txt out of the offline copy, and still keeps our own lines', () => {
+    const unused = /const UNUSED = \/(.+)\/;/.exec(vite)![1];
+    expect(new RegExp(unused).test('robots.txt')).toBe(true);
+    expect(robots).toContain('User-agent: *');
+    expect(robots).toContain('Allow: /');
+    expect(robots).toContain('Sitemap: https://friend-slops.aflekkas.com/sitemap.xml');
+    const served = '# BEGIN Cloudflare Managed content\nUser-agent: *\nAllow: /\n# END Cloudflare Managed Content\n\n' + robots;
+    for (const line of robots.trim().split('\n')) expect(served).toContain(line);
+  });
+
   it('accepts existing and new invitations', () => {
     for (const host of [old, live, '127.0.0.1']) {
       expect(codeIn('Come! https://' + host + '/?test#abcde')).toBe('ABCDE');

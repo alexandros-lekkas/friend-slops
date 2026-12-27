@@ -8,6 +8,7 @@ export class Wipe {
   private late = 0;
   /** Closed all the way: whatever is behind it may change now. */
   shut = false;
+  cue?: (way: 'shut' | 'open') => void;
   constructor() { document.body.append(this.el); }
   get busy(): boolean { return !this.el.hidden; }
   close(color: string, then: () => void): void {
@@ -19,6 +20,7 @@ export class Wipe {
     // Once wide open, so that there is something to close.
     void el.offsetWidth;
     el.className = 'shut';
+    this.cue?.('shut');
     setTimeout(() => {
       this.shut = true;
       then();
@@ -31,6 +33,7 @@ export class Wipe {
     this.shut = false;
     clearTimeout(this.late);
     this.el.className = '';
+    this.cue?.('open');
     setTimeout(() => { if (!this.shut) this.el.hidden = true; }, SHUT + 60);
   }
 }

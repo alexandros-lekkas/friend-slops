@@ -5,19 +5,13 @@ import { $, button, el } from '../../ui/dom';
 import type { Panel } from '../../ui/panels';
 import { onPage } from '../pins';
 import { eligible, prize } from './rules';
-import { shuffle } from './sound';
 
 export function panel(): Panel {
-  let last = '';
   return {
     service: true,
     key: (w, p, t) => [eligible(w, p), p.cash, t.result],
     build({ ui, p, w, t, bet, head, body, big }) {
       const fee = buyIn(w), ready = eligible(w, p) && p.cash < fee;
-      const key = t.phase + t.since;
-      const sound = ui.sound();
-      if (key !== last && sound && w.clock - t.since < 0.18) shuffle(sound, t);
-      last = key;
       head.push(el('b', '', `${money(fee - p.cash)} to enter`));
       const open = t.phase === 'open';
       const picking = t.phase === 'deal' && !!bet;

@@ -60,7 +60,7 @@ let rares: Promise<Shelf | undefined> | undefined;
 /** One sound, thin enough for what it holds. */
 function made(name: string, take: number): Extract<Made, { t: 'sound' }> {
   const wave = render(name, take, seeded(take * 101 + name.length * 13 + name.charCodeAt(0) * 7 + name.charCodeAt(name.length - 1)));
-  const by = BANK[name].dull || !bright(wave) ? 2 : small ? 1.5 : 1;
+  const by = small && BANK[name].narrow ? 4 : BANK[name].dull || !bright(wave) ? 2 : small ? 1.5 : 1;
   return { t: 'sound', name, take, rate: RATE / by, wave: thinned(wave, by, !!BANK[name].loop) };
 }
 async function make(list: [name: string, take: number][], keep?: Kept[]): Promise<void> {

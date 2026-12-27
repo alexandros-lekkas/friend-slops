@@ -521,6 +521,9 @@ function valid(a: Act): boolean {
   switch (a.k) {
     case 'sit': return Number.isInteger(a.s) && !!PLACES[a.s];
     case 'start': return false;
+    case 'perk': return typeof a.perk === 'string' && Object.hasOwn(PERKS, a.perk);
+    case 'support': return Number.isSafeInteger(a.p);
+    case 'final': return Number.isSafeInteger(a.pick) && Number.isSafeInteger(a.amt);
     case 'buy': return typeof a.item === 'string' && Object.hasOwn(ITEMS, a.item);
     case 'perk': return typeof a.perk === 'string' && Object.hasOwn(PERKS, a.perk);
     case 'support': return Number.isSafeInteger(a.p);

@@ -154,7 +154,7 @@ const pace = new Pace();
 /** Voice chat. It looks after itself, buttons included. */
 const voice = new Voice({
   around: () => ({ lobby, session, loading, playing: playing && !finished, calling: !!session && !document.hidden && controls.pocketed && controls.held('KeyR') && !controls.wheel?.open }),
-  dip: (to) => sound.dip(to),
+  dip: (to) => { sound.dip(to); gates.active?.dip?.(to); },
   see: view.spot,
   talkers: view.talkers,
   levels: view.levels,
@@ -1427,6 +1427,8 @@ const gates = new Shell({
 });
 
 stage.onFound = (plaza) => {
+  plaza.listen = (list, me, yaw, title) => sound.park?.update(list, me, yaw, title);
+  plaza.wipe.cue = (way) => sound.wipe(way);
   gates.connect(plaza);
   plaza.tell = (bytes) => lobby?.place(bytes);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);

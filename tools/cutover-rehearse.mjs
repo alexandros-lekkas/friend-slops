@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { blind, browser, close, publish, site } from './cutover-browser.mjs';
+import { namedTitle } from './cutover-title.mjs';
 
 const game = site + '/?test&quality=low&step=10&map=7&seed=13&players=5';
 const state = (p) => p.evaluate(() => ['name', 'look', 'settings', 'school', 'evenings'].map((key) => localStorage.getItem(key)));
@@ -16,7 +17,7 @@ async function open(p, title, offline = false) {
   const at = Date.now();
   await p.goto(game, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => !!window.game, null, { polling: 150 });
-  assert.equal(await p.title(), title);
+  assert(namedTitle(await p.title(), title));
   console.log(title, offline ? 'offline' : 'online', 'ready in', Date.now() - at, 'ms');
 }
 
@@ -94,7 +95,7 @@ try {
     await open(p, title, true);
     assert.deepEqual(await state(p), saved);
     await browser.setOffline(false);
-    assert.equal(await first.title(), 'Hungry Totem');
+    assert(namedTitle(await first.title(), 'Hungry Totem'));
     assert.equal(await first.evaluate(() => !!window.game), true);
     console.log('Online switch', elapsed, 'ms. Name, person, settings, school and album intact. Open tabs',
       await Promise.all(browser.pages().map((p) => p.title())));

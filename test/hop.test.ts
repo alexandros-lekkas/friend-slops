@@ -58,3 +58,36 @@ it('keeps secrets private, checks actions, and preserves seats on return', () =>
   expect(host.game.back(1)).toBe(true);
   expect(host.world.players[1]).toMatchObject({ name: 'Lou', look: 1, here: true });
 });
+
+it('bots fill the empty seats, stay inside and make room for a friend', () => {
+  const rules = walking({ create: () => ({}), bots: 4, fence: (p) => { p.x = Math.min(3, p.x); }, step() {}, over: () => false });
+  const game = rules.create();
+  game.join('Kit', 7);
+  rules.start!(game);
+  const { players } = game.world;
+  expect(players.map((p) => !!p.bot)).toEqual([false, true, true, true]);
+  expect(new Set(players.map((p) => p.look)).size).toBe(4);
+  let far = 0;
+  for (let i = 0; i < 1200; i++) {
+    game.step();
+    for (const p of players.slice(1)) {
+      expect(p.x).toBeLessThanOrEqual(3);
+      far = Math.max(far, Math.hypot(p.x, p.z));
+    }
+  }
+  expect(far).toBeGreaterThan(3);
+  expect(far).toBeLessThan(7);
+  expect(Math.hypot(players[0].x, players[0].z)).toBe(0);
+  expect(game.join('Lou', 1, 2)).toBe(2);
+  expect(players[2]).toMatchObject({ name: 'Lou', here: true });
+  expect(players[2].bot).toBeUndefined();
+  expect(game.join('Max', 2, 2)).toBe(-1);
+});
+
+it('Hop the Line can be lost to a bot', () => {
+  const game = hop.create();
+  game.join('Kit', 0);
+  hop.start!(game);
+  while (!hop.over(game.world)) game.step();
+  expect(game.world.state.winner).toBe(1);
+});

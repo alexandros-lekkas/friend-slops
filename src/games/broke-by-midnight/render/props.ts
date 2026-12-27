@@ -40,9 +40,10 @@ const PROPS: Partial<Record<Hold, () => THREE.Group>> = {
     const k = new Kit();
     for (let i = 0; i < 2; i++) {
       const a = (i - 0.5) * 0.42;
-      const card = (w: number, h: number) => new THREE.PlaneGeometry(w, h).translate(0, 0.15, 0).rotateZ(-a);
+      const card = (w: number, h: number, face = false) => new THREE.PlaneGeometry(w, h)
+        .rotateY(face ? Math.PI : 0).translate(0, 0.15, 0).rotateZ(-a);
       k.add('matte', 0xf4ead2, card(0.1, 0.15), { z: i * 0.0016 }).add('matte', 0x7a1526, card(0.082, 0.132), { z: i * 0.0016 + 0.0006 });
-      k.add('matte', 0xf4ead2, card(0.1, 0.15).rotateY(Math.PI), { z: i * 0.0016 - 0.0004 });
+      k.add('matte', 0xf4ead2, card(0.1, 0.15, true), { z: i * 0.0016 - 0.0004 });
     }
     return k.build(false);
   },
@@ -91,7 +92,10 @@ export class Prop {
     } else {
       this.palm(rig, 0, 0.06 * size, 0.034 * size);
       mesh.position.copy(AT);
-      mesh.position.y -= 0.04 * size;
+      // Pinch the bottom corners between the thumb and palm. Keep the high
+      // corners clear of the chin even when the owner leans in to read.
+      mesh.position.y -= 0.019 * size;
+      mesh.position.z += 0.022 * size;
       // A folded pair lands face down. At showdown the table takes over with the
       // public faces. Neither side of the held prop contains a rank or suit.
       const u = release ? step(release.show ? 0.11 : 0.17, 0.4, release.t) : 0;
@@ -100,7 +104,7 @@ export class Prop {
         mesh.position.z += ((release.show ? 0.668 : 0.89) - mesh.position.z) * u;
         mesh.position.x *= 1 - u;
       }
-      mesh.quaternion.setFromEuler(E.set(-0.25 + (release?.show ? 1.82 : -1.32) * u, 0.2 * (1 - u), 0.12 + (release?.show ? 0.05 : 0.68) * u));
+      mesh.quaternion.setFromEuler(E.set(0.1 + (release?.show ? 1.47 : -1.67) * u, 0.2 * (1 - u), 0.12 + (release?.show ? 0.05 : 0.68) * u));
     }
   }
   /** The middle of a hand, in the room of the body: along the hand, and on the inner side of it. */

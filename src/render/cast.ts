@@ -224,7 +224,7 @@ const arms = {
   slim: armRows(BASE, [0.067, 0.064, 0.059, 0.056, 0.049], HAND),
 };
 const night = (wear: keyof typeof cuts) => (tint: Tint, _print: Print, look: number) =>
-  evening(cuts[wear](look), tint, BASE, SKULL, ARM, HAND);
+  evening(cuts[wear](look), tint, BASE, SKULL, ARM, HAND, wear === 'guest');
 const armsOf = (cut: Cut) => cut === 'broad' ? arms.strong : cut === 'tee' || cut === 'blouse' || cut === 'sport' ? arms.slim : arms.regular;
 export const CAST_WRIST = arms.regular[5];
 export function wristOf(key: string): number[] {
