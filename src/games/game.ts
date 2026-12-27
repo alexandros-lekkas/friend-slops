@@ -196,6 +196,12 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.follow = new Follow();
     this.resume();
   }
+  protected winnerSeat(): number | undefined {
+    if (!this.current?.finished) return undefined;
+    const result = this.spec.winner(this.current.world);
+    return typeof result === 'number' && Number.isInteger(result) && result >= 0 ? result : undefined;
+  }
+
   protected stopped(): void { this.app.controls.unlock(); this.spec.stopped?.(); }
   emote(row: number, emote: number): void {
     const actor = this.actors[this.match?.seatOf(row) ?? row];

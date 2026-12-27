@@ -205,3 +205,29 @@ it('rechecks the player limit even when a friend leaves or joins just before Sta
   for (const peer of ['c', 'b']) game.receive(room, peer, { t: 'here', game: 'hop', round });
   expect(game.current!.world.players).toHaveLength(2);
 });
+
+it('returns the winning friend’s current room row, and no winner for an unfinished round', () => {
+  const who = [{ peer: '', name: 'A', look: 0 }, { peer: 'b', name: 'B', look: 1 }, { peer: 'c', name: 'C', look: 2 }];
+  const tell = vi.fn();
+  const room = { hosting: true, who, gate: tell, playerKey: (id: string) => id } as unknown as Lobby;
+  const finish = vi.fn();
+  class Game extends Round<Field<{ winner: number }>, never, never> {
+    session() {}
+    stopped() {}
+    protected winnerSeat() { return this.current!.world.state.winner; }
+  }
+  const game = new Game({ id: 'hop', finish } as unknown as Library, hop);
+  game.start(room);
+  const { round } = tell.mock.calls[0][1];
+  for (const peer of ['b', 'c']) game.receive(room, peer, { t: 'here', game: 'hop', round });
+  const seat = game.match!.seatOf(2)!;
+  who.splice(1, 1);
+  game.current!.world.state.winner = seat;
+  game.current!.tick(idleInput());
+  game.end();
+  expect(finish).toHaveBeenLastCalledWith(1);
+
+  game.start(room);
+  game.end();
+  expect(finish).toHaveBeenLastCalledWith(undefined);
+});

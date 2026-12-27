@@ -24,7 +24,7 @@ export interface Library {
   sound: Sound;
   room(): Lobby | undefined;
   outside(): void;
-  finish(): void;
+  finish(winnerRow?: number): void;
   leave(): void;
   invite(): void;
   settings(): void;
@@ -72,6 +72,8 @@ export abstract class Round<W extends PartyWorld, A, E> {
   protected abstract stopped(): void;
   /** The host has changed in the middle of a round. Nothing on the screen has to begin anew. */
   protected moved?(): void;
+  /** A finished round may identify a winning seat for the plaza. */
+  protected winnerSeat?(): number | undefined;
 
   private make(room: Lobby): Match<W, A, E> {
     return this.match = new Match(room, this.rules, (s, goesOn) => {
@@ -79,9 +81,11 @@ export abstract class Round<W extends PartyWorld, A, E> {
       if (goesOn) this.moved?.();
       else this.session(s);
     }, (again) => {
+      const seat = !again && this.current?.finished ? this.winnerSeat?.() : undefined;
+      const winner = seat === undefined ? undefined : room.who.findIndex((_, row) => this.match?.seatOf(row) === seat);
       this.current = this.match = undefined;
       this.stopped();
-      if (!again) this.app.finish();
+      if (!again) this.app.finish(winner !== undefined && winner >= 0 ? winner : undefined);
     }, this.app.id, this.players);
   }
 

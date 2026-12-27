@@ -67,6 +67,26 @@ it('stays clear of the lens through a cut, a wall and a return from a gate', () 
   } finally { vi.unstubAllGlobals(); }
 });
 
+it('keeps celebrating the winner when another friend jumps', () => {
+  const part = () => ({ append() {} });
+  vi.stubGlobal('document', { createElement: part, body: part(), getElementById: () => null });
+  try {
+    const s = new Slop(), camera = new THREE.PerspectiveCamera();
+    camera.position.z = 6;
+    camera.updateMatrixWorld();
+    const friend = (peer: string) => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, yaw: 0, room: 0, actor: { p: { emote: 0 } }, peer });
+    const winner = friend('winner'), other = friend('other');
+    const me: Around = { x: 0, z: 0, yaw: 0, title: false, tall: false, camera, mine: winner, host: winner, people: [winner, other] };
+    const step = () => s.update(1 / 60, 0, me, (x, y, z, v) => v.set(x, y, z));
+    step();
+    s.cheer(winner);
+    other.grounded = false;
+    for (let i = 0; i < 60; i++) step();
+    expect(s['trick']?.kind).toBe('spin');
+    expect(s['focus']).toBe(winner);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('sounds each letter when it appears, pauses for punctuation and stops when hushed', () => {
   const part = () => ({ append() {}, textContent: '' });
   const bubble = part(), words = part(), rest = part(), parts = [bubble, words, rest];

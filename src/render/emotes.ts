@@ -43,7 +43,8 @@ const turnOf = (q: THREE.Quaternion, x: number, y: number, z: number) => q.setFr
 const FINGER = 0.11;
 
 /** Seconds for one count of the dance; the sound of the steps (audio/foley.ts) has the same. */
-const BEAT = 0.52;
+export const DANCE_BEAT = 0.52;
+const BEAT = DANCE_BEAT;
 /** Hops from foot to foot, both feet each, while somebody is cold. */
 const HOPS = 6;
 /** As far as two people reach each other's hand. */
@@ -61,6 +62,8 @@ export class Acting {
   t = 0;
   /** Where in the dance. */
   private beat = 0;
+  /** Elapsed dance time, shared with companions who follow the steps. */
+  get danceBeat(): number { return this.beat; }
   /** What each hand says, left and right. Empty when nothing is going on. */
   readonly signs: (Sign | undefined)[] = [undefined, undefined];
   private spare: Sign[] = [];
