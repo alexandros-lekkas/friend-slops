@@ -46,6 +46,46 @@ it('approaching downloads once, crossing opens once, walking out releases the vi
   expect(view.dispose).toHaveBeenCalledOnce();
 });
 
+it('keeps a late arrival hidden until its current snapshot has been prepared', async () => {
+  let ready!: () => void;
+  const warm = new Promise<void>((done) => { ready = done; });
+  const visit = {
+    visible: false,
+    match: {},
+    current: undefined as Visit['current'],
+    prepareRound: vi.fn(() => warm),
+    frame: vi.fn(() => { visit.visible = true; }),
+    dispose: vi.fn(),
+  };
+  const gate = { game: 'hop', color: '#ffc', turn: 1.55, load: async () => ({ default: () => visit as unknown as Visit }) };
+  const plaza = { ready: () => true, inside: gate, hands: { on: true }, wipe: { open: vi.fn() } } as unknown as Plaza;
+  const menu = { hidden: false };
+  vi.stubGlobal('document', { body: { dataset: {} }, getElementById: () => menu });
+  const shell = new Shell({
+    stage: { plaza, showing: 'lobby' }, room: () => ({}), island: () => false, sound: { levels: vi.fn(), need: vi.fn() },
+  } as unknown as ConstructorParameters<typeof Shell>[0]);
+  shell.connect(plaza);
+  plaza.nearGate!(gate);
+  await new Promise((done) => setTimeout(done));
+
+  expect(shell.frame(0.01, 1)).toBe(false);
+  expect(shell.called).toBe(true);
+  expect(visit.prepareRound).not.toHaveBeenCalled();
+  expect(menu.hidden).toBe(false);
+
+  visit.current = { finished: false };
+  for (let i = 0; i < 3; i++) expect(shell.frame(0.01, 2)).toBe(false);
+  expect(visit.prepareRound).toHaveBeenCalledOnce();
+  expect(visit.frame).not.toHaveBeenCalled();
+  ready();
+  await new Promise((done) => setTimeout(done));
+
+  expect(shell.frame(0.01, 3)).toBe(true);
+  expect(shell.called).toBe(false);
+  expect(menu.hidden).toBe(true);
+  expect(visit.frame).toHaveBeenCalledOnce();
+});
+
 it('the gate opens when the first picture is ready, and whoever leaves the room before that leaves nothing behind', async () => {
   const visits: (Visit & { done(): void })[] = [];
   const open = vi.fn((_app: Library) => {

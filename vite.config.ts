@@ -110,7 +110,7 @@ const earlyFiles: Plugin = {
   apply: 'build',
   transformIndexHtml: {
     order: 'post',
-    handler(_html, { bundle, path }) {
+    handler(html, { bundle, path }) {
       if (path.startsWith('/carry/')) return [];
       const first = new Set(['totem.bin']);
       const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => first.has(n))).map((f) => f.fileName).sort();
@@ -120,8 +120,11 @@ const earlyFiles: Plugin = {
       const chunks = Object.values(bundle ?? {}).filter((f) => f.type === 'chunk');
       const plaza = chunks.find((f) => f.facadeModuleId?.endsWith('/src/plaza/plaza.ts')), page = chunks.find((f) => f.isEntry);
       if (!plaza) return this.error('The plaza has no file of its own any more. Look at earlyFiles in vite.config.ts.');
-      const ahead = [plaza.fileName, ...plaza.imports.filter((f) => !page?.imports.includes(f))].map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${f}` }, injectTo: 'head' as const }));
-      return [...ahead, { tag: 'script', children, injectTo: 'body' as const }];
+      const ahead = [plaza.fileName, ...plaza.imports.filter((f) => !page?.imports.includes(f))].map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, fetchpriority: 'low', href: `/${f}` }, injectTo: 'head' as const }));
+      // The title picture and the script are both urgent to a browser, and the picture came last. Asked for all the same, but after it.
+      const after = html.replace(/<(?:link rel="modulepreload"|script type="module")/g, '$& fetchpriority="low"');
+      if (after === html) return this.error('The page asks for its script in another way now. Look at earlyFiles in vite.config.ts.');
+      return { html: after, tags: [...ahead, { tag: 'script', children, injectTo: 'body' as const }] };
     },
   },
 };

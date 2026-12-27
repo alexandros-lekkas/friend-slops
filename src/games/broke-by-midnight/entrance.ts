@@ -6,6 +6,7 @@ import { Sound } from './audio';
 import type { Session } from '../party/session';
 import { RULES } from './sim/game';
 import type { World, Act, Event } from './sim/world';
+import { padMenu } from '../../padmenu';
 import { Results } from './ui/results';
 import { Stake } from './ui/stake';
 import { Controls } from './party/input';
@@ -80,6 +81,7 @@ class Casino extends Round<World, Act, Event> {
       else if (this.current?.world.phase === 'over' && app.room()?.hosting) this.end();
     };
     $('again').onclick = () => this.again();
+    $('next-match').onclick = () => app.nextGame?.open();
     $('talk').onclick = app.mic;
     $('t-menu').onclick = () => this.pause();
     $('t-menu').append(icon('menu'));
@@ -111,13 +113,28 @@ class Casino extends Round<World, Act, Event> {
   }
 
   prepare(waited: () => boolean): Promise<void> {
-    return this.view.prepare(() => this.crowd(), waited);
+    return this.view.prepare(() => this.stageFirst(), waited);
   }
-  private crowd(): Cast {
-    return { rail: 0.68, choosing: false, crew: this.app.room()?.who.map(({ look }, id) => ({ id, look })) ?? [], podium: false };
+
+  async prepareRound(): Promise<void> {
+    const s = this.current;
+    let phase: World['phase'] | undefined;
+    do {
+      phase = s?.world.phase;
+      await this.view.prepare(() => this.stageFirst(), () => true, () => this.current === s);
+    } while (this.current === s && s?.world.phase !== phase);
+  }
+
+  private stageFirst(): void {
+    const s = this.current;
+    s?.frame(1);
+    const cast = !s || s.world.phase === 'lobby' || this.intermission ? this.cast(s?.world) : undefined;
+    this.view.frame(0.016, s, new Set(), this.controls.yaw, this.controls.pitch, cast, false);
   }
 
   gamepad(pad: Gamepad | undefined, now: number, dt: number): void {
+    if (this.current?.world.phase === 'over') return padMenu(pad, now, undefined, $('receipt'));
+    if (!this.match) return padMenu(pad, now, undefined, $('door'));
     this.controls.gamepad(pad, now, dt);
     if (this.current?.world.phase === 'final') this.stake.gamepad(pad, now);
   }
@@ -247,6 +264,17 @@ class Casino extends Round<World, Act, Event> {
     if (typeof document !== 'undefined' && document.hidden) s.take();
   }
 
+  private cast(w?: World, ranks = w && this.intermission ? standings(w) : [], showing = false): Cast {
+    // The last wheel stands before everybody still in, also while the receipt is read.
+    const last = Boolean(w?.final && ranks.some((a) => !a.out)), seen = !last || stands(w!);
+    const crew = ranks.length ? ranks.filter((a) => !last || !a.out).map((a): Actor => {
+      const crown = seen && shares(w!, ranks, a.p);
+      const sad = !crown && (a.out || a.worth < 0);
+      return { id: a.p < 0 ? 200 + a.look : a.p, look: a.look, crown, mood: sad ? 'sad' : crown ? 'glad' : undefined };
+    }) : (this.app.room()?.who ?? []).map(({ look }, id) => ({ id, look }));
+    return { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, last: last ? { free: showing ? this.stake.free : 0, sign: showing ? this.stake.sign : () => undefined } : undefined, podium: !!ranks.length && ranks[0].worth !== ranks[1]?.worth };
+  }
+
   /** At the rail before the start, and on the podium after each night. */
   lobby(dt: number, _seconds: number): void {
     const room = this.app.room();
@@ -255,23 +283,16 @@ class Casino extends Round<World, Act, Event> {
     const s = this.current, w = s?.world;
     const over = w?.phase === 'over', night = w?.phase === 'night' || w?.phase === 'final';
     const ranks = w && (night || over) ? standings(w) : [];
-    // The last wheel stands before everybody still in, also while the receipt is read.
-    const last = Boolean(w?.final && ranks.some((a) => !a.out)), seen = !last || stands(w!);
-    const crew = ranks.length ? ranks.filter((a) => !last || !a.out).map((a): Actor => {
-      const crown = seen && shares(w!, ranks, a.p);
-      const sad = !crown && (a.out || a.worth < 0);
-      return { id: a.p < 0 ? 200 + a.look : a.p, look: a.look, crown, mood: sad ? 'sad' : crown ? 'glad' : undefined };
-    }) : room.who.map(({ look }, id) => ({ id, look }));
     if (w && s && (night || over)) {
       $('pause').hidden = $('door').hidden = true;
       $('hud').inert = false;
       this.board = '';
       if (w.phase === 'final') { this.results.hide(); this.stake.frame(w, s.me, ranks); }
-      else { this.stake.hide(); this.results.frame(w, s.me, room.hosting, ranks); }
+      else { this.stake.hide(); this.results.frame(w, s.me, room.hosting, ranks, !!this.app.nextGame); ($('again') as HTMLButtonElement).disabled = !!this.app.nextGame?.holding(); }
     } else {
       this.results.hide();
       this.stake.hide();
-      const key = JSON.stringify([room.hosting, room.who.length, !!this.match]);
+      const key = JSON.stringify([room.hosting, room.who.length, !!this.match, this.app.nextGame?.holding()]);
       if (key !== this.board) {
         this.board = key;
         $('door').hidden = false;
@@ -279,12 +300,14 @@ class Casino extends Round<World, Act, Event> {
         const front = $('front');
         front.replaceChildren();
         if (this.match) front.append(el('strong', '', 'Waiting for friends…'));
-        else for (const { label, main, press } of this.lobbyChoices(room)) {
-          front.append(press ? button(label, main ? 'btn main' : 'btn', press) : el('strong', '', label));
+        else for (const { label, main, press, disabled } of this.lobbyChoices(room)) {
+          const item = press ? button(label, main ? 'btn main' : 'btn', press) : el('strong', '', label);
+          if (item instanceof HTMLButtonElement) item.disabled = !!disabled;
+          front.append(item);
         }
       }
     }
-    this.view.frame(dt, s, new Set(), 0, 0, { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, last: last ? { free: this.stake.free, sign: this.stake.sign } : undefined, podium: !!ranks.length && ranks[0].worth !== ranks[1]?.worth });
+    this.view.frame(dt, s, new Set(), 0, 0, this.cast(w, ranks, true));
     this.audio?.frame(w?.phase === 'lobby' ? undefined : w, s?.poses, s?.me);
   }
 

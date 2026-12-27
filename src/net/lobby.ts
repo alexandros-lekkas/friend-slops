@@ -155,6 +155,7 @@ export interface LobbyEvents {
   /** Ordered game messages. Only between the current host and admitted members. */
   gatePlaying?(): boolean;
   gate?(peer: string, data: unknown): void;
+  nextGame?(peer: string, data: unknown): void;
   /** What is played behind the gate, for the next host. `whole`: with every secret. */
   gateSave?(whole: boolean): unknown;
   /** Whether that friend has a place in it. '' is me. */
@@ -444,7 +445,14 @@ export class Lobby {
       told: (peer, message) => {
         // Not even a late word from somebody who has left: they would sit here for ever.
         if (!open() || !this.near.has(peer) || !message || typeof message !== 'object') return;
-        if ((message as { t?: string }).t === 'gate') {
+        const kind = (message as { t?: string }).t;
+        if (kind === 'next-game') {
+          if (this.hosting ? this.guests.has(peer) && this.limit(peer).told.ok() : peer === this.hostPeer && peer === this.proved) {
+            this.on.nextGame?.(peer, (message as { data?: unknown }).data);
+          }
+          return;
+        }
+        if (kind === 'gate') {
           if (this.hosting ? this.guests.has(peer) && this.limit(peer).tossed.ok() : peer === this.hostPeer && peer === this.proved) {
             this.heard = true;
             this.on.gate?.(peer, (message as { data?: unknown }).data);
@@ -1475,9 +1483,16 @@ export class Lobby {
 
   /** Guests can write only to the host. Passing the empty string addresses the host. */
   gate(peer: string, data: object): void {
-    if (this.closed || this.host || this.guest) return;
-    if (this.hosting ? !this.guests.has(peer) : peer || !this.hostPeer) return;
-    this.link.tell(peer || this.hostPeer, { t: 'gate', data });
+    if (!this.host && !this.guest) this.toGame(peer, 'gate', data);
+  }
+
+  nextGame(peer: string, data: object): void {
+    this.toGame(peer, 'next-game', data);
+  }
+
+  private toGame(peer: string, t: 'gate' | 'next-game', data: object): void {
+    if (this.closed || (this.hosting ? !this.guests.has(peer) : peer || !this.hostPeer)) return;
+    this.link.tell(peer || this.hostPeer, { t, data });
   }
 
   /** What is special about each match of this room (deck.ts). */
