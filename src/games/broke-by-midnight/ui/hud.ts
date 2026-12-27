@@ -1,6 +1,7 @@
 import type { Sound } from '../audio';
 import { money } from '../money';
 import type { Session } from '../party/session';
+import { buyIn, lightCap, night } from '../sim/evening';
 import { BOOST, DAY, GOLDEN, ITEMS, price, due, share, type Act, type Event, type World } from '../sim/world';
 import { $, el, icon } from './dom';
 import { PLACES } from '../sim/room';
@@ -86,15 +87,16 @@ export class Hud {
         const to = Math.atan2(w.shark.x - pose.x, w.shark.z - pose.z);
         debt.style.setProperty('--bearing', `${pose.yaw - to}rad`);
       }
-      label('owed', p.paid ? 'Paid' : `${money(want)} due`);
+      label('owed', p.out === 'alley' ? `${money(buyIn(w))} to return` : p.out ? 'House · F Throw' :
+        p.paid ? `✓ ${money(want)} paid` : p.cash >= want ? `✓ ${money(want)} safe` : `${money(want)} by midnight`);
     }
     const left = Math.max(0, w.until - w.clock);
     // The day runs from eight in the evening to midnight.
     const mins = w.phase === 'last' ? 240 : Math.min(239, Math.floor((1 - left / DAY) * 240));
     label('clock', playing ? `${((8 + Math.floor(mins / 60) - 1) % 12) + 1}:${String(mins % 60).padStart(2, '0')}` : '');
     $('clock').classList.toggle('late', w.phase === 'last' || (w.phase === 'day' && left < 30));
-    label('day', playing ? `Night ${w.day}` : w.phase === 'lobby' ? 'Practice' : '');
-    $('golden').hidden = !(playing && w.clock < w.golden);
+    label('day', playing ? `Night ${w.day}${p?.out ? ' · ' + money(due(w)) : ''}` : w.phase === 'lobby' ? 'Practice' : '');
+    $('golden').hidden = !(playing && w.clock < w.golden && !p?.out && (p?.lit ?? 0) < lightCap(w.day));
     if (!$('golden').hidden) $('golden').style.setProperty('--left', String((w.golden - w.clock) / GOLDEN));
 
     const bag = $('bag');
@@ -129,7 +131,8 @@ export class Hud {
       this.flash(ITEMS[e.item].name, '', money(-price(e.item, w.day)));
     }
     if (e.k === 'plate' && my) this.gain(e.amt, 'Clean plate');
-    if ((e.k === 'shove' || e.k === 'throw') && e.hit === me) this.say(e.p, w, e.k === 'shove' ? 'shoved you' : 'hit you with a shoe');
+    if (e.k === 'shove' && e.p < 0) this.flash('Click to shove', '');
+    else if ((e.k === 'shove' || e.k === 'throw') && e.hit === me) this.say(e.p, w, e.k === 'shove' ? 'shoved you' : 'hit you with a shoe');
     if (e.k === 'bounce') { if (e.hit === me) this.say(e.p, w, 'has a rope: you bounced'); else if (my) this.say(e.hit, w, 'bounced off you'); }
     if (e.k === 'spill' && my) this.gain(-e.amt, 'Dropped');
     if (e.k === 'pick') {
@@ -150,7 +153,7 @@ export class Hud {
     if (e.k === 'nolimit') this.flash('No limit', 'win');
     if (e.k === 'bell' || e.k === 'morning' || e.k === 'night' || e.k === 'over') this.news.clear();
     if (e.k === 'bell') this.flash('Midnight', 'lose');
-    if (e.k === 'morning') this.flash(`${money(due(w))} by midnight`, '');
+    if (e.k === 'morning') this.flash(w.players[me]?.out === 'alley' ? `Earn ${money(buyIn(w))} to return` : w.players[me]?.out ? 'House duty · Throw shoes' : `${money(due(w))} by midnight`, '', night(w.day).opens);
   }
   private gain(amt: number, what: string, none = ''): void {
     this.flash(none || `${amt > 0 ? '+' : ''}${money(amt)}`, amt > 0 ? 'win' : amt < 0 ? 'lose' : '', what);

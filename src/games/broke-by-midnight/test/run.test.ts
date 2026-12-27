@@ -20,6 +20,7 @@ function night(day: number, people = 1, luck = dice(1)) {
   return h;
 }
 function sitAt(g: Game, id: number, kind: string, seat: number) {
+  g.world.day = 3;
   const s = at(kind), { x, z } = PLACES[s].seats[seat];
   g.act(id, { k: 'leave' });
   Object.assign(g.world.players[id], { x, z });
@@ -43,6 +44,7 @@ describe('settling a round', () => {
 
   it('pays everybody from their own bets only, and the light doubles what was won', () => {
     const g = started(1, 3), w = g.world, s = at('roulette');
+    w.day = 2;
     for (const p of w.players) p.cash = 0;
     const spin = (n: number) => {
       w.tables[s] = { phase: 'run', since: 0, until: 0, result: [n], bets: [{ p: 0, amt: 100, pick: RED }, { p: 1, amt: 40, pick: BLACK }] };
@@ -92,8 +94,8 @@ describe('waiting for friends', () => {
 
 describe('golden hour', () => {
   const count = (g: Game) => g.events.filter((e) => e.k === 'golden').length;
-  it.each([[30, 1], [100, 1], [130, 0], [200, 0]])('comes once when the host changes after %i seconds', (when, after) => {
-    // This host has it at 120 seconds.
+  it.each([[30, 1], [60, 1], [90, 0], [130, 0]])('comes once when the host changes after %i seconds', (when, after) => {
+    // This host has it at 72 seconds.
     const g = night(2, 1, () => 0.5);
     run(g, when);
     expect(count(g)).toBe(1 - after);
@@ -301,7 +303,7 @@ describe('the ranking', () => {
   it('ends after the last night, and a new game starts even', () => {
     const g = night(DAYS, 2), w = g.world;
     w.players[1].cash = 90000;
-    run(g, DAY + 6);
+    run(g, DAY + 26);
     expect(w.phase).toBe('over');
     expect(leader(w)).toBe(1);
     g.act(0, { k: 'start' });
@@ -319,7 +321,7 @@ describe('a new host', () => {
     const h = new Game(JSON.parse(JSON.stringify(g.world)));
     run(h, DAY - when + 6);
     expect(h.world).toMatchObject({ phase: 'night', dragging: false });
-    expect(h.world.players.map((p) => [p.short, p.owes > 0])).toEqual([[true, true], [true, true], [true, true]]);
+    expect(h.world.players.map((p) => [p.short, p.owes > 0])).toEqual([[true, false], [true, false], [true, false]]);
   });
 });
 
