@@ -42,6 +42,7 @@ function swing(root: THREE.Group): Playground['swing'] {
       t => 0.012 - 0.01 * t, { color: '#563421', sides: 4, steps: 4 });
   }
   const bough = oak.mesh(), board = seat.mesh();
+  bough.castShadow = board.castShadow = false;
   bough.position.set(x, y + length, z);
   bough.rotation.y = yaw;
   bough.scale.x = -1;
@@ -74,7 +75,7 @@ export async function build() {
     }),
   };
   const torches = new THREE.InstancedMesh(shapeOf('torch', false), clayed, TORCHES.length);
-  torches.receiveShadow = torches.castShadow = true;
+  torches.receiveShadow = true;
   root.add(torches);
   const fires = TORCHES.map(([x, z], i) => {
     const size = 1.17, y = land(x, z);

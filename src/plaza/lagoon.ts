@@ -105,7 +105,7 @@ export function falls() {
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i), t = 0.5 - p.getY(i);
-    p.setXYZ(i, -11.85 + u * (2.65 + 0.87 * t), 4.76 - 4.93 * t * t, -9.27 + t * 3.84 + Math.sin(u * 35) * 0.036);
+    p.setXYZ(i, -11.85 + u * (2.65 + 0.87 * t), 4.76 + 0.077 * Math.cos(u * 24) * (1 - t) - 4.93 * t * t, -9.27 + t * 3.84 + Math.sin(u * 35) * 0.036);
   }
   return new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: water, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -125,7 +125,7 @@ export function falls() {
         float n = texture(grains,p / 32.).r * .7 + texture(grains,p * 2.4 / 32.).r * .3;
         float foam = smoothstep(.83,1.02,t+n*.1);
         vec3 col = mix(vec3(.11,.31,.34),vec3(.99,.97,.86),smoothstep(.21,.89,n)+foam*.43);
-        gl_FragColor=vec4(col, (.37+n*.57)*smoothstep(.5,.36,abs(st.x-.5)));
+        gl_FragColor=vec4(col, (.54+n*.49)*(1.-smoothstep(.36,.5,abs(st.x-.5))));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -163,7 +163,7 @@ export function lagoon() {
         water += vec3(.59,.79,.74) * (smoothstep(1.44,1.81,n + rip) + 0.085 * smoothstep(0.55,0.94,rip));
         water = mix(water, vec3(.41,.44,.28), (1. - smoothstep(-.45,1.05,edge)) * .78);
         water += vec3(.77,.88,.91) * (1.-smoothstep(0.4,3.35,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.39+n);
-        water = mix(water,vec3(0.12,0.25,0.28),smoothstep(20.,48.,length(p)));
+        water = mix(water,vec3(0.12,0.25,0.28),smoothstep(19.,46.,length(p)+n*2.));
         gl_FragColor = vec4(water,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -23,14 +23,14 @@ function lit(land: boolean) {
         float dap = noise3(vec3(under*vec2(.51,.91),2.4)) + .66*noise3(vec3(under*vec2(1.91,3.3),3.8))
                   + .71*noise3(vec3(under*vec2(3.2,5.9),8.35));
         float openSky = 1.-smoothstep(4.,12.,length(garden.xz));
-        float pool = mix(smoothstep(1.07,1.31,dap),1.,.31*openSky);
+        float pool = mix(smoothstep(1.13,1.36,dap),1.,.31*openSky);
         pool = max(pool, .66 * (1.-smoothstep(.49,1.87,length(garden.xz-vec2(.36,11.44)))));
-        float shade = mix(.62+1.13*pool,1.,smoothstep(5.,12.,garden.y));
+        float shade = mix(.56+1.27*pool,1.,smoothstep(5.,12.,garden.y));
         vec3 sun = mix(vec3(.89,.95,1.06),vec3(1.18,1.08,.94),pool);
         outgoingLight *= mix(sun * shade,vec3(1.),shine);
         #ifdef LAND
-          float grit = noise3(vRest * 26.) + .6 * noise3(vRest * 49.);
-          outgoingLight *= .76 + .31 * grit;
+          float grit = noise3(vRest * 23.) + .55 * noise3(vRest * 43.);
+          outgoingLight *= .84 + .21 * grit;
           outgoingLight *= mix(vec3(.94,1.,.98),vec3(1.53,1.15,.99),vSoil.x);
           outgoingLight += vec3(.034,.026,.008)*pool*openSky;
         #else

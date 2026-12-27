@@ -5,7 +5,7 @@ import { rand } from '../render/kit';
 import { shapeOf } from '../render/land';
 import { FOLIAGE, GROUND, STONE, LIVING, WOOD_X } from '../render/patterns';
 import { PLAIN } from '../render/surface';
-import { draws, shades, slim, whole } from '../render/thrift';
+import { draws, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
 import { blossom, bracken, deadfall } from './meadow';
 import { daylight, earth } from './day';
@@ -54,14 +54,14 @@ export function island() {
 /** Bent blades with tapered tips. The upward normals keep a patch lit as one. */
 function turf() {
   const pos: number[] = [], colors: number[] = [], normals: number[] = [], indices: number[] = [];
-  for (let i = 0; i < (PLAIN ? 7 : 10); i++) {
-    const a = i * 2.4, r = 0.26 * Math.sqrt(rand(i)), h = 0.16 + 0.17 * rand(i + 34);
+  for (let i = 0; i < (PLAIN ? 6 : 9); i++) {
+    const a = i * 2.4, r = 0.26 * Math.sqrt(rand(i)), h = 0.125 + 0.145 * rand(i + 34);
     const n = pos.length / 3;
     for (const [t, s] of [[0, -1], [0, 1], [0.61, -1], [0.61, 1], [1, 0]]) {
-      const along = r + t * t * (0.09 + r * 0.5), w = s * (0.052 - t * 0.027);
+      const along = r + t * t * (0.09 + r * 0.5), w = s * (0.035 - t * 0.018);
       pos.push(along * sin(a) + w * cos(a), t * h - 0.074 * (1 - t), along * cos(a) - w * sin(a));
       const l = 0.53 + 0.49 * rand(i + 89);
-      colors.push((0.024 + 0.088 * t) * l, (0.05 + 0.16 * t) * l, 0.019 + 0.006 * t, FOLIAGE + 0.28 * t);
+      colors.push((0.024 + 0.083 * t) * l, (0.05 + 0.136 * t) * l, 0.019 + 0.006 * t, FOLIAGE + 0.28 * t);
       normals.push(sin(a) * 0.21, 0.978, cos(a) * 0.21);
     }
     indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3, n + 2, n + 4, n + 3);
@@ -117,10 +117,10 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
       });
     }
   }
-  for (let i = 0; i < (PLAIN ? 120 : 228); i++) {
+  for (let i = 0; i < (PLAIN ? 90 : 160); i++) {
     const x = rand(i + 312) * 24 - 9, z = rand(i + 901) * 28 - 15, edge = inland(x, z);
     if (traffic(x, z) > 0.74 || edge < 0 || (edge > 3 && traffic(x, z) < 0.15)) continue;
-    const r = 0.11 + 0.4 * rand(i);
+    const r = 0.075 + 0.25 * rand(i);
     verge.blob([x, land(x, z) - r * 0.23, z], [r * 1.14, r * 0.48, r], { pattern: STONE, color: '#887159', fine: 5 });
     verge.blob([x + r, land(x + r, z), z], [r * 0.41, r * 0.18, r * 0.33], { pattern: STONE, color: '#726454', fine: 4 });
   }
@@ -177,7 +177,7 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
   for (const rock of ROCKS) add('fern', rock.x - 0.75 * rock.r, rock.z + 0.13, rock.r * 0.66, rock.top - 0.2);
 
   for (const side of [-1, 1]) {
-    if (!GATES[1]) continue;
+    if (!GATES[1]) break;
     const a = GATES[1].turn;
     for (let i = 0; i < 3; i++) {
       const x = (18.2 - i) * sin(a) + side * (6.6 - i * 0.43) * cos(a);
@@ -192,7 +192,7 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
       const x = -11.85 + side * (2.79 + rand(i) * 1.75), z = -6.84 - 0.58 * i;
       const h = 0.17 + i * 0.62, r = 1.01 + rand(i + 1) * 0.54;
       verge.blob([x, h, z], [r, r * 0.86, r * 1.15], { color: '#88806e', pattern: STONE, lump: 0.07, fine: 9 });
-      verge.blob([x, h + 0.69 * r, z], [0.88 * r, 0.22 * r, 0.89 * r], { color: '#7c8936', fine: 7 });
+      verge.blob([x, h + 0.61 * r, z], [0.72 * r, 0.28 * r, 0.73 * r], { color: '#6e7c37', fine: 8, lump: 0.064 });
       add('fern', x - side * 0.66, z, 0.69, h + r * 0.76);
       if (i % 3 === 0) add('blossom', x - side * 0.48, z + 0.17, 0.79, h + r * 0.82);
     }
@@ -219,14 +219,14 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
   }
   for (let i = 0; i < (PLAIN ? 570 : 1340); i++) {
     const x = rand(i + 23) * 30 - 11, z = rand(i + 4716) * 31 - 17, r = hypot(x, z);
-    if (terraceAt(x, z) || inland(x, z) < 3.4 || traffic(x, z) > rand(i - 88) * 0.78) continue;
+    if (terraceAt(x, z) || inland(x, z) < 3.4 || traffic(x, z) > rand(i - 88) * 0.59) continue;
     if (r > 9.5 && abs(x) > 4 && i % 6 === 1) add(i % 18 === 1 ? 'blossom' : 'fern', x, z, 0.37 + rand(i) * 0.45);
     else add('grass', x, z, 0.28 + rand(i) * (r < 6 ? 0.21 : 0.63));
   }
   // Islands of soft turf follow the fork. More shoots grow in the shade and along the verge.
   for (let i = 0; i < (PLAIN ? 320 : 1000); i++) {
     const x = rand(i + 773) * 20 - 7, z = rand(i + 1199) * 28 - 15;
-    if (terraceAt(x, z) || inland(x, z) < 0.86 || traffic(x, z) > 0.59) continue;
+    if (terraceAt(x, z) || inland(x, z) < 0.86 || traffic(x, z) > 0.44) continue;
     if (i % 9 === 0 && traffic(x, z) > 0.015) add('blossom', x, z, 0.53 + 0.44 * rand(i));
     const patch = 0.5 + 0.25 * sin(x * 1.5 + z * 1.93) + 0.25 * cos(z * 0.85 - x * 1.6);
     const scale = 0.36 + 0.67 * patch + 0.12 * rand(i + 4);
@@ -256,14 +256,12 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
         e[6] = dz * height;
       } });
     }
-    mesh.castShadow = !PLAIN && kind === 'rock';
+    mesh.castShadow = false;
     mesh.receiveShadow = true;
     mesh.onBeforeRender = () => draws(g, kind === 'boulder' ? 68 : kind === 'rock' ? 33 : PLAIN ? 24 : 15);
-    mesh.onBeforeShadow = () => shades(g);
-    mesh.onAfterShadow = mesh.onAfterRender = () => whole(g);
+    mesh.onAfterRender = () => whole(g);
     if (!g.boundingSphere) g.computeBoundingSphere();
     const bounds = matrices.map((v) => g.boundingSphere!.clone().applyMatrix4(v));
-    if (mesh.castShadow) for (const b of bounds) b.radius += 1.65;
     const patches = kind === 'grass' ? matrices.map(m => cell(m.elements[12], m.elements[14])) : undefined;
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -271,9 +269,9 @@ export async function grove(root: THREE.Group, flowers: Sway[]) {
       let n = 0;
       for (let i = 0; i < matrices.length; i++) {
         if (!frustum.intersectsSphere(bounds[i])) continue;
-        if (kind === 'fern' && i % 3 && bounds[i].center.distanceToSquared(eye) > (PLAIN ? 86 : 255) / Math.max(1, party)) continue;
+        if ((kind === 'fern' || kind === 'blossom') && i % 3 && bounds[i].center.distanceToSquared(eye) > (PLAIN ? 78 : 240) / Math.max(1, party)) continue;
         if (kind === 'grass') {
-          const reach = (PLAIN ? 94 : 234) / Math.max(1, party * 0.8);
+          const reach = (PLAIN ? 90 : 215) / Math.max(1, party * 0.8);
           if (bounds[i].center.distanceToSquared(eye) > reach && i % 4) continue;
         }
         mesh.setMatrixAt(n, matrices[i]);
