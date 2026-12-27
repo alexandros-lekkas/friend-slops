@@ -30,6 +30,8 @@ const [HEAD_Y, HEAD_R] = [1.24, 0.222];
 export const SKULL = ball(HEAD_Y, HEAD_R);
 const HAND = 0.84;
 const ARM = armRows(BASE, [0.055, 0.055, 0.052, 0.049, 0.039], HAND);
+/** The ring where the hand joins the sleeve, before the outfit's proportions are applied. */
+export const CAST_WRIST = ARM[5];
 const EYES = eyesOn(SKULL, 0.078, 1.238, 0.0265, 0.05);
 
 // --- Who there is ----------------------------------------------------------------------------------------------

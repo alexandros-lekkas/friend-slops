@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { beforeAll, expect, it, vi } from 'vitest';
 import './measure';
+import type { IslandHands } from '../src/render/islandhands';
 import type { Player } from '../src/sim/game';
 import { Emote } from '../src/sim/emotes';
 
@@ -9,10 +10,9 @@ const { FirstPerson, leaving, sizeOf, EYE_AT } = await import('../src/render/fir
 const { makeBody, bodiesReady } = await import('../src/render/person');
 const { Motion } = await import('../src/render/motion');
 const { outfitFor } = await import('../src/render/mould');
-const { fetched } = await import('../src/render/signs');
 
 const DT = 1 / 60;
-type Inside = { arms?: { parts: THREE.Mesh[]; root?: THREE.Group }; things?: Map<string, THREE.Object3D>; food: Record<string, THREE.Object3D>; pass?: (...a: unknown[]) => void };
+type Inside = { hands?: IslandHands; things?: Map<string, THREE.Object3D>; food: Record<string, THREE.Object3D>; pass?: (...a: unknown[]) => void };
 async function eyes(more: Partial<Player> = {}) {
   const body = makeBody('0');
   while (!bodiesReady()) await new Promise((r) => setTimeout(r, 5));
@@ -24,12 +24,12 @@ async function eyes(more: Partial<Player> = {}) {
   cam.position.set(0, 1.5, 0.1);
   cam.rotation.y = Math.PI;
   cam.updateMatrixWorld(true);
-  const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, status: 'up', role: 'survivor', limp: 0, carry: -1, grip: -1, lantern: false, food: 0, stun: 0, windup: 0, hold: 0, grounded: true, pose: 0, emote: 0, fuse: 0, ...more } as unknown as Player;
+  const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, aim: 0, speed: 0, status: 'up', role: 'survivor', limp: 0, carry: -1, grip: -1, lantern: false, food: 0, stun: 0, windup: 0, hold: 0, grounded: true, pose: 0, emote: 0, fuse: 0, ram: 0, ...more } as unknown as Player;
   let time = 0;
   const go = () => { time += DT; m.punch += DT; own.update(p, m, person, cam, DT, time, 'coconut'); person.updateMatrixWorld(true); };
   const inside = own as unknown as Inside;
   go();
-  for (let i = 0; i < 400 && !inside.arms?.parts[3].geometry.index; i++) { await new Promise((r) => setTimeout(r, 5)); go(); }
+  expect(inside.hands).toBeDefined();
   for (let i = 0; i < 60; i++) go();
   const seen = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3()).project(cam);
   return { own, m, p, go, cam, person, inside, seen };
@@ -51,11 +51,10 @@ it('a punch is drawn back, lands in the middle, stays there and never shows the 
   const at: (THREE.Vector3 | undefined)[] = [];
   for (let i = 0; i < 26; i++) {
     go();
-    const fist = inside.arms!.parts[3];
-    at.push(fist.visible ? seen(fist) : undefined);
-    if (!fist.visible) continue;
-    fist.geometry.computeBoundingBox();
-    const end = new THREE.Vector3(0, 0, fist.geometry.boundingBox!.min.z).applyMatrix4(fist.matrixWorld).project(cam);
+    const hand = inside.hands!.pair[1];
+    at.push(hand.visible ? seen(hand.palm) : undefined);
+    if (!hand.visible) continue;
+    const end = new THREE.Vector3(0, -0.29, 0).applyMatrix4(hand.arm.matrixWorld).project(cam);
     expect(end.z < 1 && Math.abs(end.x) < 1.05 && Math.abs(end.y) < 1.05).toBe(false);
   }
   // Two pictures low on the right, before it goes.
@@ -68,17 +67,16 @@ it('a punch is drawn back, lands in the middle, stays there and never shows the 
 
 it('waving, pointing, beckoning, hushing and thumb up have a hand of their own', async () => {
   const { p, go, inside } = await eyes();
-  // Until the shapes of the hands are there, however slow the machine is.
-  while (!fetched()) await new Promise((r) => setTimeout(r, 5));
+  const pair = inside.hands!.pair;
   for (const emote of [Emote.wave, Emote.point, Emote.come, Emote.hush, Emote.thumb]) {
     p.emote = emote;
     for (let i = 0; i < 40; i++) go();
-    const shown = (inside.arms!.root?.children ?? []).filter((o) => o.visible && (o as THREE.Mesh).isMesh);
-    expect(shown.length, `emote ${emote}`).toBe(2);
-    expect(inside.arms!.parts.some((o) => o.visible)).toBe(false);
+    expect(pair.map(o => o.visible), `emote ${emote}`).toEqual([false, true]);
+    const pose = pair[1].palm.morphTargetInfluences!;
+    expect(pose.every(Number.isFinite)).toBe(true);
     p.emote = 0;
     for (let i = 0; i < 60; i++) go();
-    expect(inside.arms!.root!.children.some((o) => o.visible && (o as THREE.Mesh).isMesh)).toBe(false);
+    expect(pair.some(o => o.visible)).toBe(false);
   }
 });
 
@@ -135,4 +133,71 @@ it('whoever is punched jerks in the same picture, away from the fist', () => {
   const side = still();
   side.takes(1, 0);
   expect(side.hitR.x).toBeLessThan(-0.05);
+});
+
+
+it('walking, floating and lying still never summon hands, even after an action', async () => {
+  const { p, go, own, inside } = await eyes();
+  const shown = () => inside.hands!.pair.some(o => o.visible);
+  for (const [status, pose] of [['up', 0], ['up', 5], ['down', 0], ['ghost', 0]] as const) {
+    Object.assign(p, { status, pose, speed: 0, heldBy: -1 });
+    go();
+    expect(shown()).toBe(false);
+    p.speed = 2;
+    for (let i = 0; i < 20; i++) go();
+    expect(shown()).toBe(pose === 5 || status === 'down');
+  }
+  own.hide();
+  expect(shown()).toBe(false);
+});
+
+it('rests a load low at the side and frees the hand after the pickup', async () => {
+  const { own, inside, p, go, cam } = await eyes();
+  p.carry = 0;
+  let showed = false;
+  for (const aspect of [390 / 844, 844 / 390, 16 / 9]) {
+    cam.aspect = aspect;
+    cam.updateProjectionMatrix();
+    for (const kind of ['fuel can', 'battery', 'propeller', 'totem', 'cake', 'musket'] as const) {
+      own.take(kind);
+      for (let i = 0; i < 80; i++) {
+        go();
+        showed ||= inside.hands!.pair.some(hand => hand.visible);
+      }
+      const centre = own.load.clone().project(cam);
+      expect(centre.x, kind).toBeGreaterThan(0.35);
+      expect(centre.x, kind).toBeLessThan(0.8);
+      expect(centre.y, kind).toBeLessThan(-0.25);
+      expect(centre.y, kind).toBeGreaterThan(aspect < 1 ? -0.5 : -0.85);
+      expect(inside.hands!.pair.some(hand => hand.visible)).toBe(false);
+    }
+  }
+  expect(showed).toBe(true);
+});
+
+it('a heavy load lags a turn, swings with the step and comes to rest', async () => {
+  const { own, m, p, go, cam } = await eyes();
+  p.carry = 0;
+  own.take('battery');
+  const at = () => own.load.clone().project(cam);
+  for (let i = 0; i < 80; i++) go();
+  const rest = at(), swing: number[] = [];
+  let phase = 0;
+  vi.spyOn(m, 'cycle', 'get').mockImplementation(() => phase);
+  p.speed = 4;
+  for (let i = 0; i < 60; i++) {
+    phase += DT;
+    go();
+    swing.push(at().x);
+  }
+  expect(Math.max(...swing) - Math.min(...swing)).toBeGreaterThan(0.04);
+  p.speed = 0;
+  for (let i = 0; i < 18; i++) {
+    cam.rotation.y += 0.045;
+    cam.updateMatrixWorld(true);
+    go();
+  }
+  expect(Math.abs(at().x - rest.x)).toBeGreaterThan(0.035);
+  for (let i = 0; i < 100; i++) go();
+  expect(Math.abs(at().x - rest.x)).toBeLessThan(0.01);
 });
