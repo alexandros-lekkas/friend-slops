@@ -11,12 +11,12 @@ button { border: none; cursor: pointer; }
 #back { position: absolute; left: 20px; top: 18px; --h: 48px; }
 #front { position: absolute; bottom: 7%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 #front .btn { --h: clamp(52px, 10vh, 80px); }
-@media (max-width: 650px) { #back { top: auto; bottom: 18px; left: 12px; --h: 40px; } #front { bottom: 12%; } }
+@media (max-width: 650px) { #back { top: auto; bottom: 18px; left: 12px; --h: 44px; } #front { bottom: 12%; } }
 #pause { position: absolute; inset: 0; display: grid; place-items: center; background: #15080cc4; }
 #actions { display: grid; justify-items: center; gap: 18px; }
 #actions .btn { --h: clamp(44px, 10vh, 70px); }
 #front strong { font-size: clamp(18px, 3.1vh, 28px); text-shadow: 0 2px 4px #000; }
-@media(max-height: 520px) { #front { bottom: 4%; gap: 5px; } #front .btn { --h: 38px; } #front strong { font-size: 15px; } }
+@media(max-height: 520px) { #front { bottom: 4%; gap: 5px; } #front .btn { --h: 44px; } #front strong { font-size: 15px; } }
 
 #stick:not(.on) { display: none; }
 #stick { width: 120px; height: 120px; margin: -60px; --x: 0px; --y: 0px; }

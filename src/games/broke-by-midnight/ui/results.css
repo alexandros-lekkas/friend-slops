@@ -47,5 +47,5 @@
 #totals .winner:not(.me) em { color: #ffda7c; }
 #choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; }
 #choices:empty { display: none; }
-#choices .btn { --h: 34px; font-size: 15px; padding-inline: 8px; }
+#choices .btn { --h: 44px; font-size: 15px; padding-inline: 8px; }
 #receipt article { overflow-y: auto; }
