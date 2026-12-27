@@ -134,6 +134,8 @@ const stage = new Stage(display);
 /** The end of a match, one thing at a time. */
 let ending: ShowTime | undefined;
 const duelScreens = new DuelScreens((look) => waiting.alone(look));
+const gateWait = 'Loading…';
+const gateOffline = 'Reconnect to load Hungry Totem.';
 let prepared: Promise<void> | undefined;
 let view: View;
 let hud: Hud;
@@ -154,13 +156,25 @@ function hungry(): Promise<void> {
     ({ view, hud, quiet, reel, opening, aiming, interact, hunter, reactions, portrait, tutorial, bargain } = game.setUp(display, sound, voice, controls));
     if ($('wait').textContent === gateOffline) $('wait').textContent = '';
     stage.matchView = view;
-    stage.prepareCamp();
+    void stage.prepareCamp().then(() => waiting.ahead(look));
     void theShow().catch(() => undefined);
   }).catch((error) => {
     prepared = undefined;
     $('wait').textContent = gateOffline;
     throw error;
   });
+}
+
+/** The line may be gone for a moment. Asks every two seconds, until nobody wants it any more or it has been too often. */
+async function again(what: () => Promise<unknown>, wanted: () => boolean, tries = Infinity): Promise<void> {
+  for (let left = tries; ; ) {
+    try { return void await what(); } catch (error) {
+      if (!wanted()) return;
+      if (--left <= 0) throw error;
+    }
+    await new Promise((done) => setTimeout(done, 2000));
+    if (!wanted()) return;
+  }
 }
 
 const theShow = () => import('./show/show');
@@ -259,7 +273,7 @@ type Screen = 'home' | 'games' | 'join' | 'solo' | 'school' | 'lobby';
 let hero = '';
 /** Who stands on the card: your own body, or the killer you play. */
 function pose(key: string): void {
-  void hungry();
+  void hungry().catch(() => undefined);
   if (key !== hero) stage.hero((hero = key));
   stage.show('card');
 }
@@ -321,7 +335,7 @@ function showMenu(screen: Screen = 'home', note = ''): void {
 async function play(next: Session): Promise<void> {
   if (!view) {
     const room = lobby;
-    await hungry();
+    await again(hungry, () => room === lobby);
     if (room !== lobby) return;
   }
   const goesOn = playing && !loading && !!session && mended(session, next, finished);
@@ -475,7 +489,18 @@ async function raiseFor(isle: number, size: number, running = true): Promise<boo
   controls.lay();
   // Browsers allow this only right after a click.
   void controls.lock();
-  await Promise.all([hungry(), raiseIsland(isle, size), running && engine()]);
+  const wanted = () => turn === asked;
+  // A friend's match goes on meanwhile, so whoever was called keeps trying. Alone or as host one is back where the button is.
+  const tries = running ? 4 : Infinity;
+  try {
+    await Promise.all([again(hungry, wanted, tries), raiseIsland(isle, size), running && again(engine, wanted, tries)]);
+  } catch {
+    if (wanted()) {
+      showMenu(lobby ? 'lobby' : 'home', lobby ? '' : gateOffline);
+      if (lobby) $('wait').textContent = gateOffline;
+    }
+    return false;
+  }
   if (running && turn === asked && !session) await prepareHost(() => turn === asked && !session);
   if (turn === asked) raising = false;
   return turn === asked && !session;
@@ -1042,7 +1067,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
   // A match that was on goes on at once.
   if (old) {
     $('wait').textContent = gateWait;
-    await Promise.all([hungry(), engine()]);
+    await again(() => Promise.all([hungry(), engine()]), () => turn === entering);
   }
   if (turn !== entering) return;
   lobby?.close();
@@ -1368,8 +1393,6 @@ const totem: GateGame<Session> = {
   sound: (effects, music) => sound.levels(effects, music),
   end: finish,
 };
-const gateWait = 'Loading…';
-const gateOffline = 'Reconnect to load Hungry Totem.';
 /** Coming near a gate brings its game. Only crossing the threshold or joining a round opens it. */
 const doors: Record<GameName, { come(): Promise<unknown>; here(): boolean }> = {
   'hungry-totem': { come: () => { if (lobby?.hosting) void engine().catch(() => undefined); return hungry(); }, here: () => stage.camped },

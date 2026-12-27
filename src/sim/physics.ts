@@ -9,22 +9,21 @@ import { PROP_SIZE, type Prop, type Quat } from './props';
 import { TIED } from './knots';
 
 let RAPIER: typeof Rapier;
-let start: (() => void) | undefined;
-/** Resolves when the physics engine can be used. */
-export const physicsReady = new Promise<void>((done, failed) => {
-  start = () => void import('@dimforge/rapier3d-compat').then((m) => {
-    RAPIER = m.default;
-    return RAPIER.init();
-  }).then(() => { here = true; done(); }, failed);
-  if (typeof self === 'undefined' || location.pathname.startsWith('/tools/')) { start(); start = undefined; }
-});
-/** Fetches it, when nobody has yet. */
-export function engine(): Promise<void> {
-  start?.();
-  start = undefined;
-  return physicsReady;
-}
 let here = false;
+let ready!: () => void;
+/** Resolves when the physics engine can be used. */
+export const physicsReady = new Promise<void>((done) => (ready = done));
+let coming: Promise<void> | undefined;
+/** Fetches it, when nobody has yet. After a lost line, ask again. */
+export function engine(): Promise<void> {
+  return coming ??= import('@dimforge/rapier3d-compat').then(async (m) => {
+    await m.default.init();
+    RAPIER = m.default;
+    here = true;
+    ready();
+  }).catch((error) => { coming = undefined; throw error; });
+}
+if (typeof self === 'undefined' || location.pathname.startsWith('/tools/')) void engine();
 /** Whether it can be used right now. */
 export const physicsHere = (): boolean => here;
 

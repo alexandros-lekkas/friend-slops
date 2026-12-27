@@ -405,11 +405,13 @@ export class Stage {
 
   private preparing = false;
   private seating?: { look: number; name: string }[];
-  prepareCamp(): void {
-    if (this.preparing) return;
+  private preparation?: Promise<void>;
+  /** Resolves when the set behind the totem's gate stands. */
+  prepareCamp(): Promise<void> {
+    if (this.preparation) return this.preparation;
     this.preparing = true;
     if (this.seating) this.setFriends(this.seating);
-    void this.build();
+    return this.preparation = this.build();
   }
 
   private async build(): Promise<void> {
