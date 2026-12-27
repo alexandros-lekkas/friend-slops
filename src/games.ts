@@ -1,5 +1,6 @@
 /** Play: the games that are open now, one tap each, and one of your own. Who is in the list comes from strangers' browsers (net/open.ts). */
 import './games.css';
+import { checkRelease } from './net/newpage';
 import { cleanCode } from './net/lobby';
 import { watchRooms, type OpenRoom } from './net/open';
 import { cleanLook, plain } from './safe';
@@ -57,12 +58,16 @@ export class Games {
     status();
     window.addEventListener('offline', status);
     window.addEventListener('online', status);
+    const check = checkRelease();
+    let open = true;
     const stop = watchRooms((rooms) => {
       heard = true;
       this.fill(readable(rooms));
+      if (!this.rows.size && navigator.onLine !== false) void check(() => open && !this.rows.size);
       status();
     });
     this.stop = () => {
+      open = false;
       window.removeEventListener('offline', status);
       window.removeEventListener('online', status);
       stop();

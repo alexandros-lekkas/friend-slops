@@ -15,6 +15,7 @@ import { Emote } from '../sim/emotes';
 import { reachOf, struckBy } from '../sim/prowl';
 import type { GameEvent, Player, SoundName, World } from '../sim/game';
 import { HIMSELF } from '../sim/gimmick';
+import { mannerOf, type Manner } from './manners';
 import { Acting } from './emotes';
 import type { Frame } from './outfits';
 import { Startle, banged, type Jolt } from './startle';
@@ -563,7 +564,9 @@ export class Motion {
   /** From shoulder to hand. */
   get long(): number { const { shoulder: a, elbow: b, hand: c } = this.f; return hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]); }
 
+  private readonly stance: Manner['rest'];
   constructor(readonly f: Frame, private key: string, readonly size: number) {
+    if (/^(plaza|island)/.test(key)) this.stance = mannerOf(key).rest;
     this.killer = key in GAITS;
     if (this.killer && key !== 'clown') this.lean = new Spring(0, 8.5, 0.6);
     this.clown = key === 'clown';
@@ -946,6 +949,7 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     }
 
     // --- What the arms are busy with ---
+    this.wantedTouch = 0;
     let busy = '';
     if (p.emote && (mode === 'ground' || mode === 'bench' || mode === 'sit' || mode === 'dance' || mode === 'ghost')) {
       if (mode === 'ground') this.lamp(p, 0, 0);
@@ -969,8 +973,9 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     if (this.clown && !(this.grasp && mode === 'climb') && !p.emote && p.carry < 0 && p.grip < 0 && busy !== 'win' && busy !== 'stun' && busy !== 'toil' && mode !== 'loose' && mode !== 'rise') { this.secondHand(p); this.twoHanded = true; } else this.twoHanded = false;
 
     // --- From one thing to the next without a jump ---
+    this.touch = clamp(this.wantedTouch, this.touch - dt * 0.85, this.touch + dt * 0.95);
     const quick = busy === 'punch' || busy === 'swing' || busy === 'cast' || busy === 'throw';
-    if (!fresh && (mode !== was || (loose && this.rolling === 0))) this.carryOver(0, CHANNELS, mode === 'loose' ? 16 : mode === 'kick' ? 60 : mode === 'climb' ? 26 : mode === 'sit' ? 6.5 : mode === 'dive' ? 17 : was === 'loose' ? (mode === 'rise' ? 13 : 7.5) : was === 'swim' ? 5 : was === 'climb' ? 12 : mode === 'ground' && was === 'air' ? 18 : 12, was === 'swim');
+    if (!fresh && (mode !== was || (loose && this.rolling === 0))) this.carryOver(0, CHANNELS, mode === 'loose' ? 16 : mode === 'kick' ? 60 : mode === 'climb' ? 26 : mode === 'sit' ? 6.5 : mode === 'dive' ? 17 : was === 'loose' ? (mode === 'rise' ? 13 : 7.5) : was === 'swim' ? 5 : was === 'climb' ? 12 : mode === 'ground' && was === 'air' ? 18 : was === 'dance' ? 10 : 12, was === 'swim');
     else if (!fresh && busy !== this.arms) {
       if (quick) this.carryOver(0, CHANNELS, busy === 'punch' || busy === 'throw' ? 34 : 15, true);
       else if (busy === 'jump') this.carryOver(0, CHANNELS, 30, true);
@@ -3352,11 +3357,47 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     return what;
   }
 
+  /** How deeply a resting mitten may settle into its pocket or around a strap. */
+  private touch = 0;
+  private wantedTouch = 0;
+  contact(side: number): number {
+    return side || this.stance === 'pouch' || this.stance === 'pockets' ? this.touch : 0;
+  }
+
+  /** Settle onto one leg. The chest counters the slope of the hips and the hands find the clothes. */
+  private resting(amount: number): void {
+    const { want: w, stance: rest } = this;
+    this.wantedTouch = amount * (rest === 'pouch' ? 0.125 : rest === 'pockets' ? 0.097 : rest === 'strap' ? 0.044 : 0);
+    const weight = rest === 'hip' ? -1 : rest === 'strap' ? -0.24 : rest === 'hips' || rest === 'pouch' ? 0.22 : 1;
+    w[C.hx] += 0.036 * weight * amount;
+    w[C.hr] += 0.065 * weight * amount;
+    w[C.cr] -= 0.129 * weight * amount;
+    w[C.nr] += 0.054 * weight * amount;
+    w[C.cw] -= 0.1 * weight * amount;
+    const place = (side: number, x: number, y: number, z: number, elbow: number) => {
+      const h = side ? C.rx : C.lx, bend = side ? C.er : C.el;
+      w[h] = lerp(w[h], side ? -x : x, amount);
+      w[h + 1] = lerp(w[h + 1], y, amount);
+      w[h + 2] = lerp(w[h + 2], z, amount);
+      w[bend] = lerp(w[bend], elbow, amount);
+    };
+    switch (rest) {
+      case 'hip': place(1, 0.197, 0.661, 0.102, 2.05); break;
+      case 'strap': place(1, 0.119, 0.91, 0.199, 0.13); break;
+      case 'bag': place(1, 0.128, 0.687, 0.189, 1.85); break;
+      case 'hips': for (const s of [0, 1]) place(s, 0.242, 0.655, 0.092, 2.08); break;
+      case 'pockets': for (const s of [0, 1]) place(s, 0.141, 0.586, 0.072, 1.42); break;
+      case 'back': for (const s of [0, 1]) place(s, 0.138, 0.588, -0.164, 1.68); break;
+      case 'pouch': for (const s of [0, 1]) place(s, 0.092, 0.69, 0.118, 1.82); break;
+    }
+  }
+
   /** What people do while they wait: look round, look at their feet, a hand on the hip, a deep breath, rock on their heels. Returns how far the lantern is lifted. */
   private habit(p: Player, time: number, dt: number): number {
     const { want: w, f } = this;
     this.eased = clamp(this.eased + (this.going < 0.05 && p.hold <= 0 ? dt : -dt * 5), 0, 1.6);
     this.glance = 0;
+    if (this.stance && this.eased > 0) this.resting(step(0, 0.41, this.eased) * (1 - this.going));
     const calm = step(0.8, 1.6, this.eased);
     if (calm <= 0) return 0;
     const n = time / 3.7 + this.seed * 17 + p.id * 0.37;
@@ -3378,7 +3419,7 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
       w[C.nr] += side * 0.08 * k;
       return 0.07 * k;
     }
-    if (kind < 0.62) {
+    if (kind < 0.62 && !this.stance) {
       const h = calm * step(0.1, 0.6, u) * (1 - step(3, 3.6, u));
       this.hand(0, lerp(w[C.lx], this.girth + 0.07, h), lerp(w[C.ly], f.waist + 0.05, h), lerp(w[C.lz], 0.05, h) + 0.1 * sin(h * PI));
       w[C.el] = lerp(w[C.el], 1.25, h);
