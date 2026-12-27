@@ -1,4 +1,5 @@
 import * as room from './room';
+import { visible as diceFor } from '../games/liars/rules';
 import { PERKS, buyIn, inAlley, mayPlay, stake } from './evening';
 import { offer, spin, startSpin } from './final';
 /** The rules. No drawing, no network, no real clock: tests play whole games with it. */
@@ -171,6 +172,7 @@ export class Game {
     const taken = new Set(this.world.players.filter((q) => q.here && q.at === s).map((q) => q.seat));
     // A house guest playing a live hand keeps their place until it ends.
     for (const h of this.world.tables[s].poker?.hands ?? []) if (h.p < 0 && !h.out && h.won === undefined) taken.add(h.seat);
+    for (const h of this.world.tables[s].liars?.hands ?? []) if (h.p !== p.id) taken.add(h.seat);
     let best = -1, near = 5;
     place.seats.forEach((seat, i) => {
       // A guest's stool is the last choice, but they do give it up.
@@ -493,8 +495,9 @@ export const RULES: Rules<World, Act, Event> = {
   valid: (a) => a.k !== 'start',
   create: (world) => new Game(world),
   visible(w, key, seat) {
-    if (key !== 'tables' || !w.tables.some((t) => t.poker?.hands.length)) return;
+    if (key !== 'tables' || !w.tables.some((t) => t.liars || t.poker?.hands.length)) return;
     return w.tables.map((t) => {
+      if (t.liars) return diceFor(t, seat);
       const k = t.poker;
       if (!k) return t;
       const hands = k.hands.map((h) => h.p === seat || (k.showing && !h.out) ? h : { ...h, cards: [52, 52] });

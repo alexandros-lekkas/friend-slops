@@ -26,7 +26,7 @@
 @media (prefers-reduced-motion: reduce) { .clink use, .clink .spark, .riders .last .who { animation: none; } }
 
 /* The walnut cabinet runs around the controls, with a bright lip above each key. */
-#panel:is([data-kind=cups], [data-kind=pusher], [data-kind=bar], [data-kind=shark], [data-kind=shop], [data-kind=sink], [data-kind=rocket], [data-kind=mines], [data-kind=hilo], [data-kind=plinko]) {
+#panel:is([data-kind=liars], [data-kind=cups], [data-kind=pusher], [data-kind=bar], [data-kind=shark], [data-kind=shop], [data-kind=sink], [data-kind=rocket], [data-kind=mines], [data-kind=hilo], [data-kind=plinko]) {
   grid-template-columns: minmax(0, 1fr);
   border: 3px solid transparent;
   background: repeating-linear-gradient(175deg, #ffc88606, transparent 3px, #12020a22 5px) padding-box,

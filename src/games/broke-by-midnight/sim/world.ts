@@ -102,6 +102,7 @@ export interface Table {
   shooter?: number;
   /** Poker: the hand being played, and the seat with the dealer button. */
   poker?: Poker;
+  liars?: import('../games/liars/rules').Round;
   button?: number;
   rank?: number;
 }

@@ -15,3 +15,4 @@ export { rules as shark } from './shark/rules';
 export { rules as bar } from './bar/rules';
 export { rules as pusher } from './pusher/rules';
 export { rules as cups } from './cups/rules';
+export { rules as liars } from './liars/rules';

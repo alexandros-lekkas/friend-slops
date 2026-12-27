@@ -54,6 +54,7 @@ export const BAR = { x: 14.35, z: -11 };
 
 export const PUSHER = { x: -12.9, z: -10.6 };
 export const CUPS = { x: -12.9, z: 5.1 };
+export const LIARS = { x: 4.2, z: -5.3 };
 export const PLACES: Place[] = [
   ...SLOT_Z.map((z): Place => ({ kind: 'slots', name: 'Slots', x: -16.9, z, look: [-16.9, 1.4, z], seats: [{ x: -15.3, z, yaw: -Math.PI / 2 }] })),
   ...MINES_Z.map((z): Place => ({ kind: 'mines', name: 'Mines', x: -16.9, z, look: [-16.9, 1.3, z], seats: [{ x: -15.1, z, yaw: -Math.PI / 2 }] })),
@@ -76,12 +77,14 @@ export const PLACES: Place[] = [
   { kind: 'bar', name: 'Bar', ...BAR, look: [BAR.x, 1.6, BAR.z - 1.8], seats: row(11.9, 0.98, 6, (x) => ({ x, z: BAR.z + 1, yaw: Math.PI })) },
   { kind: 'pusher', name: 'Coin Pusher', ...PUSHER, look: [PUSHER.x, 1.5, PUSHER.z], seats: [facing(PUSHER.x, PUSHER.z + 1.6, PUSHER.x, PUSHER.z)] },
   { kind: 'cups', name: 'Cups', ...CUPS, look: [CUPS.x, 1.1, CUPS.z], seats: [facing(CUPS.x, CUPS.z + 1.25, CUPS.x, CUPS.z)] },
+  { kind: 'liars', name: "Liar's Dice", ...LIARS, look: [LIARS.x, 0.9, LIARS.z], seats: roundSeats(LIARS) },
 ];
 
 const table = ({ x, z }: { x: number; z: number }): Box => ({ x, z: z - 0.4, w: 3.7, d: 2.2, h: 0.86 });
 export const PLANTS = [[-17, -12], [17.3, -7.4], [-17, 12], [17, 12], [-3.6, -12.2], [3.6, -12.2]];
 export const SOFAS = [{ x: -13, z: 12 }, { x: 14, z: 12 }];
 export const BOXES: Box[] = [
+  ...roundBoxes(LIARS),
   { ...CUPS, w: 2.2, d: 1.3, h: 0.92 },
   { ...PUSHER, w: 3.2, d: 1.8, h: 2.6 },
   ...SLOT_Z.map((z) => ({ x: -17.1, z, w: 1.6, d: 1.5, h: 2.2 })),
