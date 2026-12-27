@@ -4,6 +4,7 @@ import { PLACES, SHARK } from '../sim/room';
 import { REGULARS, inside, route, whereabouts } from '../sim/regulars';
 import { TICK } from '../sim/move';
 import { standings } from '../sim/world';
+import { ANTE } from '../games/liars/rules';
 import { at, goTo, run, started } from './helpers';
 
 const solo = PLACES.flatMap((p, s) => (p.seats.length === 1 ? [s] : []));
@@ -47,7 +48,9 @@ describe('guests of the house', () => {
       g.step();
       const there = w.regulars!.filter((r) => r.at >= 0 && whereabouts(r, w.clock).there && PLACES[r.at].kind !== 'bar').map((r) => r.at);
       there.forEach((s) => seen.add(PLACES[s].kind));
-      expect(new Set(there).size).toBe(there.length);
+      const shared = there.filter((s) => PLACES[s].kind !== 'poker');
+      expect(new Set(shared).size).toBe(shared.length);
+      expect(there.filter((s) => PLACES[s].kind === 'poker').length).toBeLessThanOrEqual(3);
       for (const kind of ['slots', 'mines']) expect(solo.some((s) => PLACES[s].kind === kind && !there.includes(s))).toBe(true);
       spins += w.tables.filter((q, s) => PLACES[s].kind === 'slots' && q.phase === 'run' && q.since === w.clock).length;
     }
@@ -114,4 +117,72 @@ it('keeps a house guest and their purse until the hand ends when a friend joins 
   expect(hand.won).toBeDefined();
   run(g, 0.3);
   expect(w.regulars).not.toContain(guest);
+});
+
+const posted = (g: Game, s: number) => g.world.regulars!.filter((r) => r.at === s && whereabouts(r, g.world.clock).there);
+
+it('keeps company at poker, and a lone player is dealt in within two seconds', () => {
+  const times: number[] = [];
+  for (const seed of [1, 2, 3, 5, 8, 13, 21]) {
+    const g = started(seed, 1), w = g.world, s = at('poker'), t = w.tables[s];
+    w.day = 4;
+    w.until = w.clock + 200;
+    w.players[0].cash = 2500;
+    run(g, 8);
+    expect(posted(g, s).length, `seed ${seed} before sitting`).toBeGreaterThanOrEqual(2);
+    expect(posted(g, s).length).toBeLessThanOrEqual(3);
+    goTo(g, 0, s);
+    g.act(0, { k: 'again' });
+    const sat = w.clock;
+    let dealt = -1;
+    for (let i = 0; i < 60 * 2 && dealt < 0; i++) {
+      g.step();
+      if (t.poker?.hands.length) dealt = w.clock - sat;
+    }
+    expect(dealt, `seed ${seed} deal`).toBeGreaterThan(0);
+    expect(dealt).toBeLessThanOrEqual(2);
+    expect(posted(g, s).length).toBeGreaterThanOrEqual(2);
+    expect(t.poker!.hands.some((h) => h.p === 0)).toBe(true);
+    times.push(dealt);
+  }
+  expect(times).toHaveLength(7);
+});
+
+it('never lets a house guest keep a stool a person wants, even in a full room', () => {
+  const g = started(2, 8), w = g.world, s = at('poker');
+  w.day = 4;
+  run(g, 1);
+  expect(w.regulars ?? []).toHaveLength(0);
+  for (let i = 0; i < 8; i++) {
+    goTo(g, i, s);
+    expect(w.players[i].at).toBe(s);
+  }
+  expect(new Set(w.players.map((p) => p.seat)).size).toBe(8);
+  expect((w.regulars ?? []).some((r) => r.at === s)).toBe(false);
+
+  const one = started(4, 1), poker = at('poker');
+  one.world.day = 4;
+  one.world.players[0].cash = 2500;
+  run(one, 8);
+  const guest = posted(one, poker)[0];
+  expect(guest).toBeDefined();
+  const seat = guest.seat;
+  Object.assign(one.world.regulars!.find((r) => r.look === guest.look)!, { seat });
+  goTo(one, 0, poker);
+  expect(one.world.players[0].at).toBe(poker);
+  if (one.world.players[0].seat === seat) expect(posted(one, poker).some((r) => r.seat === seat)).toBe(false);
+});
+
+it('still fills liar\'s dice with house guests while poker keeps its company', () => {
+  const g = started(6, 1), w = g.world, poker = at('poker'), dice = at('liars');
+  w.day = 4;
+  w.until = w.clock + 200;
+  w.players[0].cash = 2500;
+  run(g, 8);
+  expect(posted(g, poker).length).toBeGreaterThanOrEqual(2);
+  goTo(g, 0, dice);
+  g.act(0, { k: 'bet', amt: ANTE, pick: 0 });
+  run(g, 1.4);
+  expect(w.tables[dice].liars!.hands.filter((h) => h.p < 0).length).toBeGreaterThanOrEqual(1);
+  expect(w.tables[dice].liars!.hands).toHaveLength(6);
 });

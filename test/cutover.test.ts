@@ -10,6 +10,8 @@ import config from '../wrangler.jsonc?raw';
 import manifest from '../public/manifest.webmanifest?raw';
 import sw from '../public/sw.js?raw';
 import page from '../index.html?raw';
+import robots from '../public/robots.txt?raw';
+import vite from '../vite.config.ts?raw';
 
 const old = 'hungry-totem.aflekkas.com', live = 'friend-slops.aflekkas.com', stage = 'staging-' + live;
 const worker = JSON.parse(config.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'));
@@ -31,6 +33,16 @@ describe('independent launch and in-place upgrade', () => {
     expect(namedTitle('Hungry Totem: escape the island', 'Hungry Totem')).toBe(true);
     expect(namedTitle('Friend Slops: party games in your browser', 'Hungry Totem')).toBe(false);
     expect(namedTitle('Friend Slops Extra', 'Friend Slops')).toBe(false);
+  });
+
+  it('leaves robots.txt out of the offline copy, and still keeps our own lines', () => {
+    const unused = /const UNUSED = \/(.+)\/;/.exec(vite)![1];
+    expect(new RegExp(unused).test('robots.txt')).toBe(true);
+    expect(robots).toContain('User-agent: *');
+    expect(robots).toContain('Allow: /');
+    expect(robots).toContain('Sitemap: https://friend-slops.aflekkas.com/sitemap.xml');
+    const served = '# BEGIN Cloudflare Managed content\nUser-agent: *\nAllow: /\n# END Cloudflare Managed Content\n\n' + robots;
+    for (const line of robots.trim().split('\n')) expect(served).toContain(line);
   });
 
   it('accepts existing and new invitations', () => {
