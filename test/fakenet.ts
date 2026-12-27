@@ -66,11 +66,15 @@ export class FakeNet {
     add(from, 'up');
     const { delay = 1, jitter = 0, loss = 0 } = this.weather;
     let wait = delay + this.rng() * jitter;
+    let again = false;
     // What must arrive is sent again when it is lost, and holds up what follows it.
     while (this.rng() < loss) {
       if (!sure) return;
       wait += 2 * delay + 200;
+      again = true;
     }
+    // Whoever has closed the line sends nothing again.
+    const mine = room.get(from);
     const line = `${from}>${to}${sure}`;
     const now = performance.now();
     if (sure) {
@@ -79,7 +83,7 @@ export class FakeNet {
     }
     setTimeout(() => {
       const on = room.get(to);
-      if (!on || !room.has(from) && !sure || this.cut.has(from) || this.cut.has(to) || this.silent.has(`${from}>${to}`)) return;
+      if (!on || again && room.get(from) !== mine || !room.has(from) && !sure || this.cut.has(from) || this.cut.has(to) || this.silent.has(`${from}>${to}`)) return;
       add(to, 'down');
       arrive(on);
     }, wait);

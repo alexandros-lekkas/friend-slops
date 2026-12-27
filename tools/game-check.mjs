@@ -1,6 +1,6 @@
 /** Run the checks a new game needs and leave a picture sheet outside the public repository. */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -32,15 +32,17 @@ export async function check(root, name) {
   good = note(existsSync(art) && statSync(art).size < 30000, `Gate picture: ${existsSync(art) ? mb(statSync(art).size) : 'missing'}`, 'Make a square WebP under 30 KiB at src/games/gates/<name>.webp.') && good;
   command(root, 'npm', ['run', 'build']);
   command(root, 'npx', ['vitest', 'run', '--maxWorkers=2', `test/${name}.test.ts`, 'test/newgate.test.ts']);
-  const assets = join(root, 'dist/assets');
-  const title = name.split('-').map((part) => part[0].toUpperCase() + part.slice(1)).join(' ');
-  const chunks = readdirSync(assets).filter((f) => f.endsWith('.js') &&
-    (f.startsWith('gate-') || (f.startsWith('entrance-') && readFileSync(join(assets, f), 'utf8').includes(title))));
-  for (const file of chunks) {
-    const size = statSync(join(assets, file)).size;
-    good = note(size < 100000, `Downloaded code ${file}: ${mb(size)}`, 'Reuse shared game and render pieces; keep the plaza gate light.') && good;
+  const read = (file) => readFileSync(join(root, 'dist', file));
+  const pack = JSON.parse(/const PACKS = (\{.*\});/.exec(read('sw.js'))[1])[name];
+  if (!pack) throw Error(`${name} is not in src/games/load.ts.`);
+  let bytes = 0;
+  for (const file of pack.files) {
+    const size = read(file).length;
+    bytes += size;
+    if (/\.(js|css)$/.test(file)) good = note(size < 100000, `Downloaded code ${file.slice(8)}: ${mb(size)}`, 'Reuse shared game and render pieces; keep the plaza gate light.') && good;
   }
-  const { module: { GATES, RADIUS, along } } = await runnerImport('./src/plaza/layout.ts', { configFile: false });
+  note(true, `Offline pack: ${pack.files.length} files, ${mb(bytes)} before compression. The build has checked its limit.`);
+  const { module: { GATES, RADIUS, gatePoint } } = await runnerImport('./src/plaza/layout.ts', { configFile: false });
   const gate = GATES.find((g) => g.game === name);
   if (!gate) throw Error(`${name} is not in src/games/load.ts.`);
   const server = await createServer({ root, configFile: false, server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
@@ -63,7 +65,7 @@ export async function check(root, name) {
         await page.evaluate(() => { document.getElementById('host').click(); document.getElementById('make').click(); });
         console.log(`${phone ? 'Phone' : 'Desktop'}: hosting`);
         await page.waitForFunction(() => !!window.game().lobby?.hosting && !!window.game().stage.plaza?.hands.on);
-        const before = along(gate.turn, RADIUS - 9);
+        const before = gatePoint(gate, RADIUS - 9);
         await page.evaluate(([x, z, yaw]) => {
           const plaza = window.game().stage.plaza;
           Object.assign(plaza.bodies[plaza.me], { x, z, yaw, vx: 0, vz: 0 });
@@ -76,7 +78,7 @@ export async function check(root, name) {
           await page.waitForTimeout(700);
           frames.push(['Gate', await page.screenshot()]);
         }
-        const pad = along(gate.turn, RADIUS - 1.6);
+        const pad = gatePoint(gate, RADIUS - 1.6);
         await page.evaluate(([x, z]) => { Object.assign(window.game().stage.plaza.bodies[0], { x, z, vx: 0, vz: 0 }); }, pad);
         console.log(`${phone ? 'Phone' : 'Desktop'}: waiting for gate lobby`);
         await page.waitForFunction((n) => document.body.dataset.inside === n && !!document.querySelector('#gate-menu .main'), name);

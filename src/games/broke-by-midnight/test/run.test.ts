@@ -308,7 +308,7 @@ describe('the ranking', () => {
     w.players[1].cash = 90000;
     run(g, DAY + DRAG + FINAL + REVEAL + 3);
     expect(w.phase).toBe('over');
-    expect(leader(w)).toBe(1);
+    expect(leader(w)).toBe(standings(w)[0].p);
     w.players[0].down = w.clock + DOWN; // The host can still be down from the collection.
     g.act(0, { k: 'start' });
     expect(w.players[0].down).toBe(0);

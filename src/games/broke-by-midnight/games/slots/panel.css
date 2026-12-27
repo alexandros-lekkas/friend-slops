@@ -7,7 +7,7 @@
 .pays .hit { background: var(--gold); color: #2a1408; }
 .pays .skull.hit { background: #c62a40; color: #fff; }
 @media (max-width: 640px), (max-height: 520px) {
-  .pays { gap: 2px; font-size: 13px; }
+  .pays { gap: 2px; font-size: calc((13px) * var(--text-scale, 1)); }
   .pays { flex-wrap: wrap; justify-content: center; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
@@ -17,14 +17,14 @@
 #panel .pays div { justify-content: center; padding: 2px; }
 #panel .pays img { width: 36px; }
 @media (max-width: 640px), (max-height: 520px) {
-  #panel[data-kind=slots] .pays { grid-template-columns: repeat(4, 1fr); font-size: 14px; }
+  #panel[data-kind=slots] .pays { grid-template-columns: repeat(4, 1fr); font-size: calc((14px) * var(--text-scale, 1)); }
   #panel .pays .two { grid-column: span 2; }
   #panel .pays img { width: 32px; }
 }
 #panel[data-kind=slots]:has(.pays) {
   --bar-width: 580px;
   & .pays { border-radius: 15px; }
-  & .only { font-size: 20px; height: 48px; }
+  & .only { font-size: calc((20px) * var(--text-scale, 1)); height: 48px; }
   @media (min-width: 600px) {
     grid-template-columns: minmax(0, 1fr) 185px;
     & .pays { grid-column: 1 / -1; grid-template-columns: repeat(5, minmax(0, 1fr)) 86px 94px; }

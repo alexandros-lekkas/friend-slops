@@ -1,4 +1,5 @@
 /** The casino's own speakers. What sounds is made by the shared worker (src/audio/casino.ts); the end of the chain is shared as well. */
+import { caption } from '../../captions';
 import { desk, felt } from '../../audio/desk';
 import { Band } from './band';
 import { hear } from './games/sounds';
@@ -115,7 +116,10 @@ export class Sound {
     setTimeout(() => { if (this.ctx.state !== 'closed') void this.ctx.close(); }, 200);
   }
 
+  private signSpot = { gain: 1, pan: 0 };
+
   play(name: string, { gain = 1, rate = 1, at = 0, vary = 0.05, dull = 0, band = false }: Play = {}): void {
+    if (!band && gain * this.signSpot.gain >= 0.02) caption(`casino-${name}`, this.signSpot.pan);
     if (!this.running || gain < 0.01) return;
     // A full room of eight must not choke a phone.
     if (!band && this.live.size > (this.small ? 26 : 48)) return;
@@ -154,13 +158,16 @@ export class Sound {
   /** All that `does` plays comes from one spot in the room. */
   at(x: number, z: number, does: () => void): void {
     const h = this.from(x, z);
-    if (!this.running || h.gain < 0.02) return;
+    if (h.gain < 0.02) return;
+    const previous = this.signSpot;
+    this.signSpot = h;
+    if (!this.running) { try { does(); } finally { this.signSpot = previous; } return; }
     const { ctx } = this;
     const into = new GainNode(ctx, { gain: h.gain });
     into.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: h.tune, Q: 0.4 })).connect(new StereoPannerNode(ctx, { pan: h.pan })).connect(this.table);
     const was = this.here;
     this.here = into;
-    try { does(); } finally { this.here = was; }
+    try { does(); } finally { this.here = was; this.signSpot = previous; }
   }
 
   /** The same button as on every menu inside a game. */

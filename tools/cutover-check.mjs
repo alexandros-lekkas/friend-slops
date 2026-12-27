@@ -64,7 +64,7 @@ async function check() {
     'permissions-policy': /camera=\(\)/, 'strict-transport-security': /max-age=\d+/,
   })) assert.match(home.headers.get(header) ?? '', rule, header);
   const policy = home.headers.get('content-security-policy') ?? '';
-  for (const part of ["default-src 'none'", "frame-ancestors 'none'", "connect-src 'self' data: wss://", "worker-src 'self' blob:"]) assert(policy.includes(part), 'Missing CSP ' + part);
+  for (const part of ["default-src 'none'", "frame-ancestors 'none'", "connect-src 'self' data: blob: wss://", "worker-src 'self' blob:"]) assert(policy.includes(part), 'Missing CSP ' + part);
   for (const [, script] of page.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
     assert(policy.includes("'sha256-" + hash().update(script).digest('base64') + "'"), 'Inline script blocked by CSP');
   }
@@ -81,7 +81,8 @@ async function check() {
   const packs = JSON.parse(/const PACKS = (\{.*\});/.exec(sw)?.[1] ?? 'null');
   if (packs) for (const id of ['plaza', 'people', ...values.dist ? Object.keys(games) : []]) assert(packs[id]?.files.length && /^[a-f0-9]{16}$/.test(packs[id].version), 'No pack ' + id);
   else assert(first[0] === '/', 'The page is not first in the list');
-  const files = [...first, ...Object.values(packs ?? {}).flatMap((pack) => pack.files)];
+  // Two games may share a file, and then it is in the pack of each.
+  const files = [...first, ...new Set(Object.values(packs ?? {}).flatMap((pack) => pack.files))];
   assert(version && first.includes('/') && first.includes(entry) && first.includes('/playlog.js') && first.includes('/manifest.webmanifest'), 'Incomplete service worker');
   assert(files.length < 2000 && files.length === new Set(files).size && files.some((f) => f.endsWith('.wasm')), 'Bad offline file list');
   for (const [, path] of page.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g)) assert(first.includes(path) || packs?.plaza.files.includes(path), 'Missing offline file ' + path);
@@ -96,13 +97,11 @@ async function check() {
       got.set(batch[j], body);
       bytes += body.length;
       if (batch[j] === '/manifest.webmanifest') manifest = JSON.parse(body);
-      if (batch[j] === entry) {
-        const original = values.old || new URL(site).hostname === 'hungry-totem.aflekkas.com';
-        const app = original ? 'hungry-totem.aflekkas.com/15' : 'friend-slop-collection/1';
-        assert(body.includes(app), 'Missing discovery ID for this origin');
-      }
     }
   }
+  // In the page's own script or in one it shares with the straight door of a game.
+  const app = values.old || new URL(site).hostname === 'hungry-totem.aflekkas.com' ? 'hungry-totem.aflekkas.com/15' : 'friend-slop-collection/1';
+  assert(first.some((path) => /\.js$/.test(path) && got.get(path)?.includes(app)), 'Missing discovery ID for this origin');
   if (packs) for (const [id, pack] of Object.entries({ page: { version, files: first }, ...packs })) {
     const digest = hash();
     for (const path of pack.files) digest.update(path === '/' ? 'index.html' : path.slice(1)).update('\0').update(got.get(path));

@@ -1,5 +1,5 @@
 /* The whole crew on a single board, only when asked. */
-#numbers { margin: auto 0; width: min(750px, 100%); min-height: 0; flex: 0 1 auto; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 32px 58px 38px; list-style: none; text-align: left; font: 500 20px/1.15 Cabin, sans-serif; scrollbar-width: thin; }
+#numbers { margin: auto 0; width: min(750px, 100%); min-height: 0; flex: 0 1 auto; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 32px 58px 38px; list-style: none; text-align: left; font: 500 calc(20px * var(--text-scale, 1))/1.15 Cabin, sans-serif; scrollbar-width: thin; }
 #end:has(#numbers:not([hidden])) :is(#results, #tale) { display: none; }
 #end #numbers:not([hidden]) + .row { margin-top: 0; }
 #numbers li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 125px 1.4fr; align-items: center; gap: 12px; min-height: 54px; text-shadow: var(--ui-cutout); }
@@ -7,21 +7,21 @@
 #numbers img { border-radius: 50%; background: var(--ui-disc); }
 #numbers b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #numbers .me { color: #ffce80; }
-#numbers .role { font: 400 20px/1 var(--ui-hand); }
+#numbers .role { font: 400 calc(20px * var(--text-scale, 1))/1 var(--ui-hand); }
 #numbers .killer .role { color: #ffa391; }
 #numbers .traitor .role { color: #d7b6f5; }
 #numbers .fact { text-align: right; }
 @media (max-width: 650px) {
-  #numbers { width: calc(100% + 24px); padding: 32px 36px 36px; border-image-width: 64px 36px; font-size: 16px; }
+  #numbers { width: calc(100% + 24px); padding: 32px 36px 36px; border-image-width: 64px 36px; font-size: calc((16px) * var(--text-scale, 1)); }
   #numbers li { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 1px 9px; padding: 6px 0; }
   #numbers img { grid-row: span 2; }
-  #numbers .role { font-size: 17px; }
+  #numbers .role { font-size: calc((17px) * var(--text-scale, 1)); }
   #numbers .fact { grid-column: 2 / -1; text-align: left; }
 }
 @media (max-height: 520px) {
-  #numbers { width: min(792px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 50px; padding: 20px 46px; border-image-width: 56px 44px; font-size: 17px; }
+  #numbers { width: min(792px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 50px; padding: 20px 46px; border-image-width: 56px 44px; font-size: calc((17px) * var(--text-scale, 1)); }
   #numbers li { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 0 8px; min-height: 45px; }
   #numbers img { grid-row: span 2; width: 34px; height: 34px; }
-  #numbers .role { font-size: 17px; }
+  #numbers .role { font-size: calc((17px) * var(--text-scale, 1)); }
   #numbers .fact { grid-column: 2 / -1; text-align: left; }
 }

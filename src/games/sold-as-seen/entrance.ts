@@ -133,7 +133,7 @@ export default game<Market, { do: 'use' }, Bell>({
     const lot = mine(w, seat);
     return lot && { x: lot.x, y: 0, z: lot.z };
   },
-  buttons: [{ label: 'Grab', key: 'KeyE', action: { do: 'use' } }],
+  buttons: [{ label: verb, key: 'KeyE', action: { do: 'use' } }],
   prompt(w, seat) {
     const s = w.state, wait = Math.ceil(DARK - w.clock), time = '  ·  ' + seconds(w);
     if (searches(s, seat)) {
@@ -379,7 +379,6 @@ export default game<Market, { do: 'use' }, Bell>({
       const button = document.querySelector<HTMLButtonElement>('.gate-play > .move');
       if (button && !stage) {
         const words = verb(w, seat), ready = !!words && (!searches(s, seat) || nearest(w, seat) >= 0);
-        if (words && button.textContent !== words) button.textContent = words;
         button.toggleAttribute('data-off', !ready);
         button.toggleAttribute('data-itch', own >= 0 && !black && s.itch[seat] - w.clock < 3.6);
       }

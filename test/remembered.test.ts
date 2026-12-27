@@ -15,7 +15,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 /** Another value than the one there is, whatever the setting is called. */
 const other = (key: string, v: unknown): unknown =>
-  typeof v === 'boolean' ? !v : typeof v === 'number' ? (v === 1 ? 0.75 : v === 0 ? 0.5 : v + 1) : typeof v === 'string' ? 'other' : v === undefined ? true
+  key === 'motion' ? 'reduced' : key === 'text' ? 1.3 : typeof v === 'boolean' ? !v : typeof v === 'number' ? (v === 1 ? 0.75 : v === 0 ? 0.5 : v + 1) : typeof v === 'string' ? 'other' : v === undefined ? true
     : Array.isArray(v) ? v.map(() => 0.25) : key === 'keys' ? { KeyE: 'KeyR' } : { other: 'other' };
 
 describe('everything that can be chosen', () => {
@@ -47,7 +47,7 @@ describe('everything that can be chosen', () => {
     const rows = board.split('\n').filter((l) => /this\.(pick|toggle)\('/.test(l) && !/private/.test(l));
     expect(rows.length).toBeGreaterThan(4);
     // `hush` chooses two at once. The whole screen is the one thing browsers give only for a touch, every time.
-    for (const row of rows) expect(/choose\(|hush\(/.test(row) || /requestFullscreen/.test(row), row.trim()).toBe(true);
+    for (const row of rows) expect(/choose\(|hush\(|lessMotion/.test(row) || /requestFullscreen/.test(row), row.trim()).toBe(true);
   });
   it('is on one of the two lists of what the page remembers', () => {
     const known = [...KEYS, ...STAYS];

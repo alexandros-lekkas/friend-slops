@@ -17,7 +17,7 @@
 }
 #panel .runner { min-height: 44px; padding-block: 4px; border-left-width: 12px; box-shadow: inset 0 1px 0 #fbc28938, 0 2px 3px #160605; }
 #panel .runner.backed:not(.lost, .won) { opacity: 1; background: #663626; box-shadow: inset 0 0 0 2px #f4c578; }
-#panel .runner em { position: static; margin-left: auto; font-size: 14px; }
+#panel .runner em { position: static; margin-left: auto; font-size: calc((14px) * var(--text-scale, 1)); }
 .runner em + .friends { margin-left: 0; }
 @media (max-height: 520px) { #panel[data-kind=horses] .runner { min-height: 38px; } }
 @media (max-height: 680px) and (orientation: portrait) {
@@ -28,7 +28,7 @@
 #panel[data-kind=horses]:has(.runners) {
   --bar-width: 850px;
   & .runners { width: 100%; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
-  & .runner { display: grid; justify-items: center; justify-content: center; gap: 1px; min-height: 50px; padding: 3px; border-radius: 24px; border-left-width: 9px; font-size: clamp(13px,1.8vw,16px); }
+  & .runner { display: grid; justify-items: center; justify-content: center; gap: 1px; min-height: 50px; padding: 3px; border-radius: 24px; border-left-width: 9px; font-size: calc((clamp(13px,1.8vw,16px)) * var(--text-scale, 1)); }
   & .runner > span:first-child { white-space: nowrap; }
   & .runner em { position: absolute; top: -14px; right: 0; background: #ffe4a0; border-radius: 12px; color: #28100b; padding: 1px 5px; }
   & .friends { position: absolute; top: -10px; left: 0; }

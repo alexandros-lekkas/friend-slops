@@ -2,241 +2,327 @@ import { clamp, hypot } from '../../sim/exact';
 import { TICK } from '../../sim/stride';
 import { walking, type Field, type Runner } from '../party/walking';
 
+/** Half the breadth of the hull, and where its ends are. */
 export const WIDTH = 4.85, BOW = -8.4, STERN = 8.2;
+/** Where one stands to do something: helm, scope, pump, breaker, then the red, yellow, blue and green pipe. */
 export const stations = [
-  { name: 'Helm', x: -2.5, z: -6.1 },
-  { name: 'Scope', x: 2.5, z: -6.1 },
-  { name: 'Pump', x: -2.9, z: 4.4 },
-  { name: 'Breaker', x: 2.9, z: 4.4 },
-  { name: 'Red pipe', x: -3.4, z: -2.4 },
-  { name: 'Yellow pipe', x: 3.4, z: -2.4 },
-  { name: 'Blue pipe', x: -3.4, z: 1.15 },
-  { name: 'Green pipe', x: 3.4, z: 1.15 },
+  { x: -2.5, z: -6.1 }, { x: 2.5, z: -6.1 }, { x: -2.9, z: 4.4 }, { x: 2.9, z: 4.4 },
+  { x: -3.4, z: -2.4 }, { x: 3.4, z: -2.4 }, { x: -3.4, z: 1.15 }, { x: 3.4, z: 1.15 },
 ] as const;
-export const PIPE_COLORS = [0xc04736, 0xd2a646, 0x428eae, 0x6f9560];
-export const COURSE = ['Port', 'Straight', 'Starboard'] as const;
+export const HELM = 0, SCOPE = 1, PUMP = 2, BREAKER = 3, PIPES = 4;
+/** Port, straight or starboard. Also the open one of the three lanes of a reef. */
 export type Turn = -1 | 0 | 1;
-type Control = 'use' | 'port' | 'starboard';
-export type Action = { control: Control };
-export type Event = 'burst' | 'switch' | 'pump' | 'squid' | 'metal' | 'dark';
-type Incident = { at: number; part: number };
-type Plan = { changes: Incident[]; turns: Turn[]; next: number };
+export type Action = { control: 'use' | 'port' | 'starboard' };
+export type Event = {
+  k: 'burst' | 'sealed' | 'tight' | 'hiss' | 'dark' | 'light' | 'squid' | 'knock' | 'ring' | 'wheel' | 'stroke' | 'crash' | 'pass' | 'sunk' | 'home';
+  /** Which pipe, turn, seat or the like. */
+  i?: number;
+};
+/** Pipes 0 to 3, 4 is the power, 5 the squid. */
+interface Trouble { at: number; part: number }
+interface Plan { reefs: Turn[]; troubles: Trouble[]; next: number; /** Runs faster with a larger crew. */ now: number }
+export interface Reef { turn: Turn; at: number }
 interface State {
   water: number;
-  distance: number;
+  /** How far the boat has come, and how many reefs are behind it. */
+  along: number;
+  passed: number;
   wheel: Turn;
-  pumpUntil: number;
+  /** The telegraph from the scope to the helm. */
+  call?: Turn;
+  called: number;
   lamp: boolean;
   squid: number;
   leaks: number;
   fixing: number[];
+  fixer: number[];
   ready: number[];
+  /** Who pumped last, and when. Two who take turns pump far more than one. */
+  stroke: { by: number; at: number; good: boolean };
+  /** A pipe that shakes, for everybody to see. The helm knows it earlier. */
+  shaking: number;
+  bumps: number;
+  hit: number;
+  fate?: 'home' | 'sunk';
+  end: number;
+  /** Only the host has it. */
   plan?: Plan;
-  report?: string;
-  call?: Turn;
+  /** Only for whoever stands at the scope or the helm. */
+  ahead?: Reef[];
+  strain?: { pipe: number; left: number };
 }
 export type World = Field<State>;
 
-const LENGTH = 90, DEADLINE = 162, LEG = 14, REACH = 1.65;
-export const waterline = (water: number) => water * 2.55;
-const leg = (time: number) => Math.floor(time / LEG);
+export const LEG = 11.5, REEFS = 8, LENGTH = LEG * (REEFS + 0.6), SIGHT = 10;
+/** How fast it comes in: by itself, through each burst pipe, and at once when the bow hits rock. */
+const SEEP = 0.0048, JET = 0.0165, CRASH = 0.12;
+const REACH = 1.65, STRAIN = 5.5, SHAKE = 2.2, FINALE = 3.6, SEAL = 1.7;
+export const waterline = (water: number) => water * 2.75;
+export const pipeSide = (i: number) => i % 2 ? 1 : -1;
 
-function plan(random: () => number, now = 0, wheel: Turn = 0): Plan {
-  const turns: Turn[] = [wheel];
-  for (let i = 1; i < Math.ceil(DEADLINE / LEG) + 1; i++) {
-    const last = turns[i - 1];
-    turns.push((((last + 1 + (random() < 0.5 ? 1 : 2)) % 3) - 1) as Turn);
+function plan(random: () => number, from = 0): Plan {
+  const reefs: Turn[] = [];
+  for (let i = 0; i < REEFS; i++) {
+    const last = i ? reefs[i - 1] : 0;
+    reefs.push((((last + 1 + (random() < 0.5 ? 1 : 2)) % 3) - 1) as Turn);
   }
-  turns[leg(now)] = wheel;
-  const changes: Incident[] = [];
-  let parts: number[] = [];
-  let last = -1;
-  for (let at = now + 9; at < DEADLINE; at += 7.3 + random() * 3.4) {
-    if (!parts.length) parts = [0, 1, 2, 3, 4, 5];
-    const choices = parts.length > 1 ? parts.filter((part) => part !== last) : parts;
-    const part = choices[Math.floor(random() * choices.length)];
-    parts.splice(parts.indexOf(part), 1);
-    changes.push({ at, part });
+  const troubles: Trouble[] = [];
+  let bag: number[] = [], last = -1;
+  for (let at = 8; at < 400; at += Math.max(3.6, 7.4 - at * 0.026) + random() * 2) {
+    if (!bag.length) bag = [0, 1, 2, 3, 0, 1, 2, 3, 4, 5];
+    // The first two are pipes. Whoever has seen those has understood it.
+    const choices = bag.filter((part) => part !== last && (troubles.length > 1 || part < 4));
+    const part = choices.length ? choices[Math.floor(random() * choices.length)] : bag[0];
+    bag.splice(bag.indexOf(part), 1);
+    if (at > from) troubles.push({ at, part });
     last = part;
   }
-  return { turns, changes, next: 0 };
+  return { reefs, troubles, next: 0, now: from };
 }
 
-const reach = (p: Runner, id: number) => hypot(p.x - stations[id].x, p.z - stations[id].z);
-export function nearby(p: Runner) {
+const reach = (p: { x: number; z: number }, id: number) => hypot(p.x - stations[id].x, p.z - stations[id].z);
+export function nearby(p: { x: number; y: number; z: number }): number {
   return stations.findIndex((_, id) => reach(p, id) <= REACH && p.y < 1.1);
 }
+const pace = (w: World) => 0.86 + 0.07 * Math.max(0, w.players.filter((p) => p.here).length - 2);
 
-// Bots cover missing equipment, including stations a disconnected crew member left empty.
-function job(p: Runner, w: World) {
-  const { state: s, players, clock } = w;
-  const covered = (id: number) => players[id]?.here && !players[id]?.bot;
-  if (p.id === 1) {
-    if (!covered(0)) return 0;
-    return 1;
-  }
-  if (p.id === 2) {
-    if (!covered(2) && s.pumpUntil - clock < 2.5) return 2;
-    if (!covered(1) && s.squid && !players[1]?.bot) return 1;
-  }
-  if (p.id === 3 && !covered(3) && !s.lamp) return 3;
-  if (p.id > 3 && s.leaks & (1 << (p.id - 4))) return p.id;
-  if (p.id === 2 || p.id === 3) {
-    for (let n = 0; n < 4; n++) {
-      const i = p.id === 2 ? n : 3 - n;
-      if ((s.leaks & (1 << i)) && !players[i + 4]?.here) return i + 4;
-    }
-  }
-  return p.id;
+/** What is seen through the scope. Nobody else gets it, not even over the line. */
+export function ahead(w: World, seat: number): Reef[] | undefined {
+  const { state: s, players } = w;
+  if (nearby(players[seat]) !== SCOPE) return undefined;
+  return s.plan ? s.plan.reefs.map((turn, i) => ({ turn, at: (i + 1) * LEG })).filter(({ at }, i) => i >= s.passed - 1 && at - s.along < SIGHT) : s.ahead;
+}
+/** The lamps on the helm: which pipe gives way next. */
+export function strain(w: World, seat: number): State['strain'] {
+  const { state: s, players } = w;
+  if (nearby(players[seat]) !== HELM) return undefined;
+  if (!s.plan) return s.strain;
+  const next = s.plan.troubles[s.plan.next], left = next ? (next.at - s.plan.now) / pace(w) : 99;
+  return next && next.part < 4 && left < STRAIN ? { pipe: next.part, left: Math.ceil(left) } : undefined;
 }
 
-function use(w: World, id: number, action: Control, events: Event[]) {
+export const over = ({ clock, state: s }: World) => s.fate !== undefined && clock >= s.end + FINALE;
+export const docked = ({ state }: World) => state.fate === 'home';
+export const voyage = ({ state }: World) => clamp(state.along / LENGTH, 0, 1);
+const leaking = (s: State, i: number) => !!(s.leaks & (1 << i));
+/** Whether pressing something here does anything now. */
+export function wanted(w: World, at: number): boolean {
+  const { state: s, clock } = w;
+  if (s.fate) return false;
+  if (at === BREAKER) return !s.lamp;
+  if (at === PUMP) return s.water > 0.05;
+  if (at >= PIPES) return (leaking(s, at - PIPES) && !(s.fixing[at - PIPES] > clock)) || s.shaking === at - PIPES;
+  return at >= 0;
+}
+
+/** Somebody who is not a bot stands here. */
+const manned = (w: World, id: number) => w.players.some((p) => p.here && !p.bot && reach(p, id) < 2.1);
+
+/** One bot looks after the bow, taking the helm or the scope, whichever nobody has. The others run about with the water. */
+function job(p: Runner, w: World): number {
+  const { state: s, players } = w;
+  const bots = players.filter((q) => q.here && q.bot), helm = manned(w, HELM), scope = manned(w, SCOPE);
+  let hand = bots.indexOf(p);
+  if (!helm || !scope) {
+    if (!hand) return helm || (s.squid && !scope) ? SCOPE : HELM;
+    hand--;
+  }
+  const work = [0, 1, 2, 3].filter((i) => leaking(s, i) && !manned(w, i + PIPES)).map((i) => i + PIPES);
+  if (!s.lamp && !manned(w, BREAKER)) work.unshift(BREAKER);
+  if (work.length > hand) return work[hand];
+  return PUMP;
+}
+
+function use(w: World, id: number, { control }: Action, events: Event[]) {
   const p = w.players[id], { state: s, clock } = w;
-  if (!p?.here || over(w)) return;
+  if (!p?.here || s.fate) return;
   const at = nearby(p);
   if (at < 0 || clock < s.ready[at]) return;
-  if (at === 0) {
-    s.wheel = action === 'port' ? -1 : action === 'starboard' ? 1 : 0;
-    s.ready[at] = clock + 0.2;
-    events.push('metal');
-  } else if (action !== 'use') {
-    return;
-  } else if (at === 1 && s.squid) {
-    s.squid--;
-    s.ready[at] = clock + 1.25;
-    events.push('squid');
-  } else if (at === 2 && s.pumpUntil - clock < 1.6) {
-    s.pumpUntil = clock + 6;
-    events.push('pump');
-  } else if (at === 3 && !s.lamp) {
+  const turn: Turn = control === 'port' ? -1 : control === 'starboard' ? 1 : 0;
+  if (at === HELM) {
+    s.wheel = turn;
+    s.ready[at] = clock + 0.15;
+    events.push({ k: 'wheel', i: turn });
+  } else if (at === SCOPE) {
+    if (s.squid) {
+      s.squid--;
+      s.ready[at] = clock + 0.45;
+      events.push({ k: 'knock', i: s.squid });
+    } else {
+      s.call = turn;
+      s.called = clock;
+      s.ready[at] = clock + 0.15;
+      events.push({ k: 'ring', i: turn });
+    }
+  } else if (at === PUMP) {
+    const good = s.stroke.by !== id && clock - s.stroke.at < 0.9 && !!w.players[s.stroke.by]?.here;
+    s.water = Math.max(0.03, s.water - (good ? 0.0115 : 0.0058));
+    s.stroke = { by: id, at: clock, good };
+    s.ready[at] = clock + 0.26;
+    events.push({ k: 'stroke', i: id });
+  } else if (at === BREAKER) {
+    if (s.lamp) return;
     s.lamp = true;
-    events.push('switch');
-  } else if (at >= 4 && (s.leaks & (1 << (at - 4))) && !s.fixing[at - 4]) {
-    s.fixing[at - 4] = clock + 1.8;
-    events.push('metal');
+    events.push({ k: 'light' });
+  } else {
+    const i = at - PIPES, next = s.plan?.troubles[s.plan.next];
+    if (leaking(s, i)) {
+      if (s.fixing[i] > clock) return;
+      s.fixing[i] = clock + SEAL;
+      s.fixer[i] = id;
+      events.push({ k: 'wheel' });
+    } else if (s.plan && next?.part === i && (next.at - s.plan.now) / pace(w) < STRAIN) {
+      // In time, as somebody shouted the colour.
+      s.plan.next++;
+      s.ready[at] = clock + 0.5;
+      s.shaking = -1;
+      events.push({ k: 'tight', i });
+    }
   }
 }
 
-const over = ({ clock, state: s }: World) => s.distance >= LENGTH || s.water >= 1 || clock >= DEADLINE;
-export const docked = ({ state }: World) => state.distance >= LENGTH;
-export const voyage = ({ state }: World) => Math.min(100, Math.floor(state.distance / LENGTH * 100));
-const bearing = (w: World) => w.state.plan?.turns[leg(w.clock)];
-const atName = (turn: Turn) => COURSE[turn + 1];
-export function report(w: World, seat: number) {
-  const { state: s, clock } = w;
-  const itinerary = s.plan;
-  if (!itinerary) return s.report ?? '';
-  const next = itinerary.turns[leg(clock) + 1];
-  const seconds = Math.ceil(LEG - (clock % LEG));
-  const course = bearing(w)!;
-  if (seat === 1) return s.squid ? 'Scope · CLEAR THE GLASS' : seconds <= 5 ? `Scope · Call ${atName(next)} in ${seconds}s` : `Scope · Call ${atName(course)} now`;
-  if (seat === 0) return `Helm · Wheel ${atName(s.wheel).toLowerCase()}`;
-  const part = itinerary.changes[itinerary.next];
-  const mine = seat === 2 ? part && part.part < 4 : seat === 3 ? part?.part === 4 : part?.part === seat - 4;
-  if (mine && part && part.at - clock <= 5) {
-    const name = part.part < 4 ? stations[part.part + 4].name : 'Breaker';
-    return `${name} · Pressure spike in ${Math.ceil(part.at - clock)}s`.replace('Breaker · Pressure spike', 'Breaker · Brownout');
+/** Everybody is thrown to one side and off their feet. */
+function crash(w: World, open: Turn, events: Event[]) {
+  const { state: s, clock, players } = w;
+  s.water = Math.min(1, s.water + CRASH);
+  s.bumps++;
+  s.hit = clock;
+  const pipe = (s.passed + s.bumps) % 4;
+  s.leaks |= 1 << pipe;
+  s.fixing[pipe] = 0;
+  for (const p of players) {
+    if (!p.here) continue;
+    p.vx += (open > s.wheel ? -1 : 1) * 6.5;
+    p.vz -= 4;
+    p.vy = 5.2;
+    p.grounded = false;
   }
-  if (seat === 2) return s.pumpUntil > clock ? `Pump · ${Math.ceil(s.pumpUntil - clock)}s of suction` : 'Pump · Suction empty';
-  if (seat === 3) return s.lamp ? 'Breaker · Power steady' : 'Breaker · RESET POWER';
-  return stationVerb(w, seat);
-}
-
-export function stationVerb({ state: s, clock }: World, id: number) {
-  if (id === 0) return 'Steer';
-  if (id === 1) return s.squid ? `Knock squid off · ${s.squid}` : 'Clear glass';
-  if (id === 2) return s.pumpUntil > clock + 1.6 ? 'Pumping' : 'Prime pump';
-  if (id === 3) return s.lamp ? 'Power on' : 'Reset breaker';
-  if (s.fixing[id - 4]) return 'Gasket sealing…';
-  return (s.leaks & (1 << (id - 4))) ? `Plug ${stations[id].name.toLowerCase()}` : stations[id].name;
+  events.push({ k: 'crash', i: open }, { k: 'burst', i: pipe });
 }
 
 export function makeRules(random: () => number = Math.random) {
   return walking<State, Action, Event>({
     bots: 4,
     create: () => ({
-      water: 0.07, distance: 0, wheel: 0, pumpUntil: 0, lamp: true, squid: 0, leaks: 0,
-      fixing: [0, 0, 0, 0], ready: stations.map(() => 0), plan: plan(random),
+      water: 0.05, along: 0, passed: 0, wheel: 0, called: -9, lamp: true, squid: 0, leaks: 0, fixing: [0, 0, 0, 0], fixer: [-1, -1, -1, -1],
+      ready: stations.map(() => 0), stroke: { by: -1, at: -9, good: false }, shaking: -1, bumps: 0, hit: -9, end: 0, plan: plan(random),
     }),
     spawn(p) {
       const { x, z } = stations[p.id];
       p.x = x;
-      p.yaw = Math.PI;
-      p.z = z + (p.id < 2 ? 0.95 : 0);
+      p.z = z + (p.id < 2 ? 0.6 : 0);
+      p.yaw = p.id < 2 ? Math.PI : x > 0 ? Math.PI / 2 : -Math.PI / 2;
     },
-    fence(p, { state: { water } }) {
-      const drag = Math.min(0.76, water * 0.84);
+    fence(p, { state: s, clock }) {
+      const drag = Math.min(0.68, s.water * 0.8);
       p.x -= p.vx * TICK * drag;
       p.z -= p.vz * TICK * drag;
+      // A burst pipe blows whoever stands before it across the boat.
+      for (let i = 0; i < 4; i++) {
+        const { x, z } = stations[i + PIPES], side = pipeSide(i), off = side * (x - p.x);
+        if (leaking(s, i) && Math.abs(p.z - z) < 0.75 && off > -1 && off < 4 && p.y < 1.4) p.x -= side * TICK * (s.fixing[i] > clock ? 0.4 : 3.5) * (1 - Math.max(0, off) / 5);
+      }
       p.x = clamp(p.x, -WIDTH + 0.7, WIDTH - 0.7);
-      p.z = clamp(p.z, BOW + 0.75, STERN - 0.75);
-      // The submarine has overhead pipework. There is little clearance above head height.
-      if (p.y > 0.6) {
-        p.y = 0.6;
+      p.z = clamp(p.z, BOW + 1.75, STERN - 0.9);
+      if (p.y > 0.75) {
+        p.y = 0.75;
         p.vy = Math.min(0, p.vy);
       }
     },
     bot(p, w) {
-      if (!p.here || over(w)) return {};
+      if (!p.here || w.state.fate) return {};
       const at = job(p, w), { x, z } = stations[at], d = reach(p, at);
-      if (d < 0.95) return {};
-      return { mx: (x - p.x) / d, mz: (z - p.z) / d, sprint: true };
+      // Two at the pump stand side by side.
+      const stop = at === PUMP ? 0.5 + (p.id % 2) * 0.7 : 0.75;
+      return d < stop ? {} : { mx: (x - p.x) / d, mz: (z - p.z) / d, sprint: d > 2.5 };
     },
-    valid: ({ control }) => control === 'use' || control === 'port' || control === 'starboard',
-    act: (w, id, { control }, events) => use(w, id, control, events),
+    valid: (a) => !!a && (a.control === 'use' || a.control === 'port' || a.control === 'starboard'),
+    act: use,
     step(w, events) {
       const { state: s, clock, players } = w;
-      if (over(w) || !s.plan) return;
-      const incident = s.plan.changes[s.plan.next];
-      if (incident && clock >= incident.at) {
-        const { part } = incident;
+      if (s.fate || !s.plan) return;
+      s.plan.now += TICK * pace(w);
+      const next = s.plan.troubles[s.plan.next], left = next ? (next.at - s.plan.now) / pace(w) : 99;
+      s.shaking = next && next.part < 4 && left < SHAKE ? next.part : -1;
+      if (left <= 0) {
         s.plan.next++;
-        if (part < 4) {
-          s.leaks |= 1 << part;
-          s.fixing[part] = 0;
-          events.push('burst');
-        } else if (part === 4) {
+        s.shaking = -1;
+        if (next.part < 4) {
+          s.leaks |= 1 << next.part;
+          s.fixing[next.part] = 0;
+          events.push({ k: 'burst', i: next.part });
+        } else if (next.part === 4) {
           s.lamp = false;
-          events.push('dark');
+          events.push({ k: 'dark' });
         } else {
-          s.squid = 3;
-          events.push('squid');
+          s.squid = 4;
+          events.push({ k: 'squid' });
         }
       }
-      for (let i = 0; i < s.fixing.length; i++) {
-        if (!s.fixing[i] || clock < s.fixing[i]) continue;
-        s.fixing[i] = 0;
-        s.leaks &= ~(1 << i);
-        events.push('switch');
+      let leaks = 0;
+      for (let i = 0; i < 4; i++) {
+        if (!leaking(s, i)) continue;
+        leaks++;
+        if (!s.fixing[i]) continue;
+        const who = players[s.fixer[i]];
+        // Whoever lets go starts again.
+        if (!who?.here || nearby(who) !== i + PIPES) s.fixing[i] = 0;
+        else if (clock >= s.fixing[i]) {
+          s.fixing[i] = 0;
+          s.leaks &= ~(1 << i);
+          leaks--;
+          events.push({ k: 'sealed', i });
+        }
       }
-      const target = bearing(w)!;
-      const scope = players[1];
-      s.call = (!scope?.here || scope.bot) && !s.squid ? target : undefined;
+      if (leaks && Math.floor(clock / 0.5) !== Math.floor((clock - TICK) / 0.5)) events.push({ k: 'hiss', i: leaks });
+
+      const at = (s.passed + 1) * LEG, open = s.plan.reefs[s.passed];
       for (const p of players) {
-        if (!p.here || !p.bot) continue;
-        const at = nearby(p);
-        if (at < 0 || at !== job(p, w)) continue;
-        if (at === 0) {
-          if (s.wheel !== target && !s.squid) use(w, p.id, target === -1 ? 'port' : target === 1 ? 'starboard' : 'use', events);
-        } else {
-          use(w, p.id, 'use', events);
-        }
+        // Hands of rubber: each bot does one thing about every 1.3 seconds.
+        if (!p.here || !p.bot || Math.round(clock * 60) % 78 !== (p.id * 29) % 78) continue;
+        const place = nearby(p);
+        if (place < 0 || place !== job(p, w)) continue;
+        if (place === HELM) {
+          // It does as it is told. With nobody at the scope it looks out of the window, late.
+          const to = manned(w, SCOPE) ? s.call : at - s.along < 5 ? open : undefined;
+          if (to !== undefined && to !== s.wheel && clock > s.called + 0.4) use(w, p.id, { control: to < 0 ? 'port' : to > 0 ? 'starboard' : 'use' }, events);
+        } else if (place === SCOPE) {
+          if (s.squid || (s.lamp && open !== undefined && s.call !== open && at - s.along < 7)) use(w, p.id, { control: open < 0 ? 'port' : open > 0 ? 'starboard' : 'use' }, events);
+        } else if (wanted(w, place) && (place !== PUMP || s.water > 0.09)) use(w, p.id, { control: 'use' }, events);
       }
-      const offCourse = s.wheel !== target;
-      const pumping = s.pumpUntil > clock && s.lamp;
-      let leaking = 0;
-      for (let i = 0; i < 4; i++) leaking += (s.leaks >> i) & 1;
-      s.water = clamp(s.water + TICK * (0.0024 + leaking * 0.018 + (offCourse ? 0.006 : 0) - (pumping ? 0.019 : 0)), 0.035, 1);
-      s.distance += TICK * (offCourse ? 0.45 : 1.05) * (s.squid ? 0.65 : 1) * (1 - s.water * 0.45);
+
+      s.water = clamp(s.water + TICK * (SEEP + leaks * JET + Math.max(0, clock - 170) * 0.0004), 0.03, 1);
+      if (clock > s.hit + 1.4) s.along += TICK * 1.06 * (1 - s.water * 0.35);
+      if (open !== undefined && s.along >= at) {
+        if (s.wheel === open) events.push({ k: 'pass' });
+        else crash(w, open, events);
+        s.passed++;
+        s.call = undefined;
+      }
+      if (s.water >= 1 || s.along >= LENGTH) {
+        s.fate = s.water >= 1 ? 'sunk' : 'home';
+        s.end = clock;
+        s.squid = 0;
+        if (s.fate === 'home') { s.leaks = 0; s.lamp = true; } else s.lamp = false;
+        events.push({ k: s.fate });
+      }
     },
     over,
     visible(w, seat) {
       const { plan: _, ...shared } = w.state;
-      return { ...shared, report: report(w, seat) };
+      return { ...shared, ahead: ahead(w, seat), strain: strain(w, seat) };
     },
     mend(w) {
-      w.state.plan = plan(random, w.clock, w.state.wheel);
-      w.state.report = undefined;
+      const { state: s } = w, known = s.ahead;
+      s.plan = plan(random, w.clock * pace(w));
+      // The reef before the bow is the one they saw, or else the one they steer for.
+      for (let i = s.passed; i < REEFS; i++) {
+        const seen = known?.find(({ at }) => at === (i + 1) * LEG);
+        if (seen) s.plan.reefs[i] = seen.turn;
+        else if (i === s.passed) s.plan.reefs[i] = s.call ?? s.wheel;
+      }
+      s.ahead = s.strain = undefined;
+      s.shaking = -1;
     },
   });
 }

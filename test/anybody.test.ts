@@ -113,8 +113,8 @@ it('the button in the room does the same with a finger, and with a gamepad', () 
   b.onclick!();
   expect(said.length).toBe(2);
 });
-it('down on the cross is B in the room, and only there', () => {
-  const pad = (down: boolean, x = 0, y = 0) => ({ axes: [x, y, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down && i === 13 })) });
+it('the left face button is B in the room, and only there', () => {
+  const pad = (down: boolean, x = 0, y = 0) => ({ axes: [x, y, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down && i === 2 })) });
   expect(wheel.pad(pad(false))).toBe(false);
   expect(wheel.pad(pad(true))).toBe(true);
   vi.advanceTimersByTime(90);

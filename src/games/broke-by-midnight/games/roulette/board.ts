@@ -79,7 +79,7 @@ export class Board {
   frame(): void {
     const { pick } = aim;
     if (pick < 0) return;
-    const said = `${nameOf(pick)}|${worth(pick)}×|${this.more(pick)}`;
+    const said = `${nameOf(pick)}${pick <= 36 ? ` · ${colorName(pick)}` : ''}|${worth(pick)}×|${this.more(pick)}`;
     if (said !== this.said) {
       this.said = said;
       const [name, pays, mine] = said.split('|');

@@ -1,7 +1,8 @@
 /** The place between the games: walking about, everybody before one gate, and what goes over the line. */
+import { paved, SLAB, slabs } from '../src/plaza/square';
 import { expect, it } from 'vitest';
 import { hunterOf } from '../src/plaza/roles';
-import { destination, towards, LEVEL, ARRIVE, BLOCKS, BRIDGES, GATES, LADDER, inside, ROCKS, SEATS, TERRACES, ground, land, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
+import { destination, towards, LEVEL, ARRIVE, BLOCKS, BRIDGES, GATES, LADDER, inside, ROCKS, SEATS, TERRACES, ground, land, arrival, gatePoint, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
 
 const somebody = (x = 0, z = ARRIVE): Walker => ({ x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, speed: 0, grounded: true });
 const still = { x: 0, z: 0, run: false, jump: false };
@@ -190,13 +191,13 @@ it('walks, reverses and jumps like a survivor on level ground, including a tap a
 });
 
 it('a tap on the mouth walks through the gate and a ground tap stops there', () => {
-  for (const [x, y, z] of [[0, 3, -19], [4, 0, 2]]) {
+  for (const [x, y, z] of [[0, 3, -19], [4, SLAB, 2]]) {
     const target = destination({ x: 0, y: LEVEL + 2, z: 15 }, { x, y: y - 2, z: z - 15 });
     expect(target).toBeDefined();
     for (let i = 0; i < 8; i++) {
       const start = arrival(i), w = somebody(start.x, start.z);
       for (let j = 0; j < 420; j++) walk(w, towards(w, target!) ?? still, 1 / 60);
-      if (y) expect(throughGate(w.x, w.z)).toBe(GATES[0]);
+      if (y > 1) expect(throughGate(w.x, w.z)).toBe(GATES[0]);
       else expect(Math.hypot(w.x - x, w.z - z)).toBeLessThan(0.2);
     }
   }
@@ -208,4 +209,10 @@ it('finds a raised stepping stone before the lower beach on the same ray', () =>
   const hit = destination({ x, y: top + 3, z: z + 2 }, { x: 0, y: -3, z: -2 });
   expect(hit?.x).toBeCloseTo(x, 2);
   expect(hit?.z).toBeCloseTo(z, 2);
+});
+
+it('paves a level square and a way to every gate, and nothing stands on them', () => {
+  for (let x = -5; x <= 5; x += 0.5) for (let z = -5; z <= 5; z += 0.5) if (!SEATS.some((s) => Math.hypot(s.x - x, s.z - z) < 0.6)) expect(ground(x, z)).toBeCloseTo(LEVEL + SLAB, 1);
+  for (const gate of GATES) for (let far = 9; far < 13; far++) if (!gate.clearing) { const [x, z] = gatePoint(gate, far); expect(paved(x, z)).toBe(true); }
+  for (const { x, z } of slabs()) for (const b of BLOCKS) expect(Math.hypot(b.x - x, b.z - z)).toBeGreaterThan(b.r);
 });

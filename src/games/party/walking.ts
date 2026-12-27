@@ -9,7 +9,9 @@ export interface Field<S> { players: Runner[]; clock: number; state: S }
 interface Play<S, A, E> {
   create(): S;
   spawn?(p: Runner, w: Field<S>): void;
-  floor?(w: Field<S>, x: number, z: number): number;
+  /** How high the ground is there for that seat. Up to half a metre is a step, more is a wall or a drop. Host and guest both ask,
+   *  so no luck in here, and what moves goes by `w.clock`. Without it the ground is level at 0. */
+  floor?(w: Field<S>, x: number, z: number, seat: number): number;
   fence?(p: Runner, w: Field<S>): void;
   step(w: Field<S>, events: E[]): void;
   /** With fewer people than this, bots take the seats that are left. */
@@ -35,7 +37,8 @@ function stroll({ id, x, z }: Runner, { clock }: { clock: number }): Partial<Inp
 /** Fixed seats, the plaza walk and the same collisions in prediction and play. */
 export function walking<S, A = never, E = never>(play: Play<S, A, E>): Rules<Field<S>, A, E> {
   const move = (body: Body, input: Input, w: Field<S>) => {
-    stride(body as Runner, input, TICK, play.fence && (() => play.fence!(body as Runner, w)), play.floor?.(w, body.x, body.z));
+    stride(body as Runner, input, TICK, play.fence && (() => play.fence!(body as Runner, w)),
+      play.floor && ((x, z) => play.floor!(w, x, z, (body as Runner).id)));
     body.pitch = input.pitch;
   };
   const rules: Rules<Field<S>, A, E> = {
@@ -48,7 +51,7 @@ export function walking<S, A = never, E = never>(play: Play<S, A, E>): Rules<Fie
         players[join(NAMES[id - 1], look)].bot = true;
       }
     } : undefined,
-    over: play.over, valid: play.valid,
+    over: play.over, valid: play.valid, floor: play.floor,
     // Newcomers wait for the next round. Whoever was invited before the start may still arrive.
     open: (w) => w.clock ? [] : undefined,
     visible: play.visible ? (w, key, seat) => key === 'state' ? play.visible!(w, seat) : undefined : undefined,
@@ -66,6 +69,7 @@ export function walking<S, A = never, E = never>(play: Play<S, A, E>): Rules<Fie
           const p = { ...walker((id % 2 ? 1 : -1) * Math.ceil(id / 2) * 1.3), id, name, look, here: true, pitch: 0 };
           world.players[id] = p;
           play.spawn?.(p, world);
+          if (play.floor) p.y = play.floor(world, p.x, p.z, id);
           return id;
         },
         back(id) {

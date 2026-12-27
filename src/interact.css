@@ -28,7 +28,7 @@
 #signs .cue.dark em { background: #3b2560; box-shadow: 0 0 0 2px #8258b8, 0 0 0 3.5px #17110f; }
 [data-role=killer] #signs .cue em { background: #471a1a; box-shadow: 0 0 0 2px #a03a32, 0 0 0 3.5px #17110f; }
 #signs .cue em:empty, #signs .cue u:empty, #signs .cue.goes kbd { display: none; }
-#signs .cue kbd { position: absolute; left: 50%; bottom: -29px; min-width: 38px; height: 39px; transform: translateX(-50%); display: grid; place-items: center; padding: 0 8px 5px; border: 0 solid transparent; border-image: url(./ui/key.svg) 22 20 25 20 fill / 17px 15px 19px 15px; font: 400 21px / 1 var(--ui-cut); color: var(--ui-edge); text-shadow: none; box-sizing: border-box; }
+#signs .cue kbd { position: absolute; left: 50%; bottom: -29px; min-width: 38px; height: 39px; transform: translateX(-50%); display: grid; place-items: center; padding: 0 8px 5px; border: 0 solid transparent; border-image: url(./ui/key.svg) 22 20 25 20 fill / 17px 15px 19px 15px; font: 400 calc(21px * var(--text-scale, 1)) / 1 var(--ui-cut); color: var(--ui-edge); text-shadow: none; box-sizing: border-box; }
 #signs .cue kbd svg { width: 23px; height: 25px; }
 #signs .cue kbd[data-key=Space] { min-width: 88px; }
 #signs .cue kbd[data-key=Space]::before { content: ''; width: 46px; height: 9px; border: 4px solid var(--ui-edge); border-top: 0; border-radius: 0 0 5px 5px; }
@@ -52,7 +52,7 @@
 #signs .cue.ticks p { bottom: -34px; }
 #signs .cue.radio.ticks q { top: 100px; }
 #signs .cue.radio q svg { width: 1em; height: 1em; vertical-align: middle; }
-.fingers #signs .cue.radio.ticks q { display: block; font-size: 17px; }
+.fingers #signs .cue.radio.ticks q { display: block; font-size: calc((17px) * var(--text-scale, 1)); }
 #hud:has(#signs .cue.radio:not([hidden])) #thumbs .how.look { visibility: hidden; }
 #signs .cue:not(.radio) p :is(svg, img, .person) { width: 100%; height: 100%; }
 #signs .cue.come > div { animation: cue-come 0.2s ease-out; }

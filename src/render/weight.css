@@ -9,7 +9,7 @@
 /* You stand left of the middle, seen from behind: what is asked of you hangs to the right of you. */
 #bargain .offer { position: absolute; left: 68%; bottom: max(14%, 122px); translate: -50% 0; display: flex; gap: 30px; animation: bargain-in 0.35s cubic-bezier(0.2, 1.5, 0.4, 1); }
 #bargain .offer::after { content: ''; position: absolute; left: 50%; bottom: -26px; width: 340px; height: 8px; border-radius: 5px 3px 6px 4px; translate: -50% 0; transform: scaleX(var(--left)); background: var(--ui-lamp); box-shadow: 0 0 0 3px var(--ui-edge); }
-#bargain button { position: relative; display: grid; justify-items: center; align-content: center; gap: 7px; width: 216px; height: 214px; padding: 12px 12px 68px; pointer-events: auto; border: 0 solid transparent; border-image: url(../ui/dark.webp) 34 44 fill / 20px 26px; font: 400 25px / 1 var(--ui-cut); color: var(--ui-paper); text-shadow: 0 2px 0 var(--ui-edge); }
+#bargain button { position: relative; display: grid; justify-items: center; align-content: center; gap: 7px; width: 216px; height: 214px; padding: 12px 12px 68px; pointer-events: auto; border: 0 solid transparent; border-image: url(../ui/dark.webp) 34 44 fill / 20px 26px; font: 400 calc(25px * var(--text-scale, 1)) / 1 var(--ui-cut); color: var(--ui-paper); text-shadow: 0 2px 0 var(--ui-edge); }
 #bargain .yes { color: #c3d47c; }
 #bargain .no { padding-bottom: 20px; }
 #bargain .deaf button { opacity: 0.6; }
@@ -26,7 +26,7 @@
 #bargain button > s > i { box-sizing: border-box; padding: 5px; border-radius: 50%; background: #e9b04a; box-shadow: 0 0 0 2px var(--ui-edge); }
 #bargain button > s::after { content: ''; position: absolute; left: calc(50% - 27px); width: 54px; top: 23px; height: 6px; border-radius: 3px; rotate: -40deg; background: #ffe7d0; box-shadow: 0 0 0 2px var(--ui-edge); }
 #bargain kbd { position: absolute; left: -14px; top: -16px; }
-#bargain .owes { position: absolute; right: max(2.5%, env(safe-area-inset-right)); bottom: 7%; display: flex; align-items: center; gap: 8px; padding: 8px 22px 9px; border: 0 solid transparent; border-image: url(../ui/dark.webp) 34 44 fill / 17px 22px; font: 400 22px / 1 var(--ui-cut); color: var(--ui-paper); }
+#bargain .owes { position: absolute; right: max(2.5%, env(safe-area-inset-right)); bottom: 7%; display: flex; align-items: center; gap: 8px; padding: 8px 22px 9px; border: 0 solid transparent; border-image: url(../ui/dark.webp) 34 44 fill / 17px 22px; font: 400 calc(22px * var(--text-scale, 1)) / 1 var(--ui-cut); color: var(--ui-paper); }
 #bargain .owes i { width: 38px; height: 38px; }
 /* A part on its way out of the boat. */
 #bargain .owes i.out { position: relative; width: 58px; }
@@ -35,12 +35,12 @@
 .fingers #bargain .owes i.out { width: 46px; }
 .fingers #hud #bargain .owes i.out > :first-child { width: 26px; height: 26px; }
 .fingers #hud #bargain .owes i.out > :last-child { width: 32px; height: 32px; }
-.fingers #bargain .owes { gap: 6px; font-size: 18px; }
+.fingers #bargain .owes { gap: 6px; font-size: calc((18px) * var(--text-scale, 1)); }
 #bargain .owes span { white-space: nowrap; }
 #hud #bargain .owes > svg { width: 20px; height: 20px; color: var(--ui-paper); }
 #bargain .owes kbd { position: static; }
 .fingers #bargain .offer { left: 58%; gap: 12px; bottom: 30%; }
-.fingers #bargain button { width: 138px; height: 164px; padding: 6px 6px 54px; gap: 4px; font-size: 17px; }
+.fingers #bargain button { width: 138px; height: 164px; padding: 6px 6px 54px; gap: 4px; font-size: calc((17px) * var(--text-scale, 1)); }
 .fingers #bargain i { width: 38px; height: 38px; }
 .fingers #bargain .no { padding-bottom: 14px; }
 .fingers #bargain button > div { height: 40px; }
