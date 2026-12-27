@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenery · Friend Slops</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#23313a;color:#fff4db;font:14px system-ui}canvas{display:block;width:100vw;height:100dvh;touch-action:none}header{position:fixed;top:18px;left:20px;right:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;pointer-events:none}h1{font-size:22px;margin:0 14px 0 0}select,button{font:inherit;color:inherit;background:#243135ed;border:1px solid #a2ac9d77;border-radius:7px;padding:10px;min-height:44px;pointer-events:auto}button{cursor:pointer}select:focus-visible,button:focus-visible{outline:3px solid #ffd88b;outline-offset:3px}output{position:fixed;left:20px;bottom:16px;font-variant-numeric:tabular-nums;padding:8px 10px;background:#18242bca;border-radius:7px;font-size:12px}#error{position:fixed;inset:35% 10%;background:#283239;padding:20px;border-radius:12px}#error:empty{display:none}@media(max-width:600px){header{left:12px;right:12px;top:12px;gap:6px}h1{width:100%}select{max-width:47%}output{left:12px;bottom:12px}}
+</style>
+<canvas aria-label="Scenery workshop. Drag to orbit, pinch or scroll to zoom."></canvas>
+<header><h1>Scenery</h1><select id="mood" aria-label="Light"></select><select id="part" aria-label="Scenery part"></select><button id="reset">Reset view</button></header>
+<output>Loading…</output><div id="error" role="alert"></div>
+<script type="module" src="./scenery.ts"></script>
+</html>
