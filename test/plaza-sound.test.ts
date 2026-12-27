@@ -134,6 +134,7 @@ it('turns towards the falls, hears only the nearest door and leaves the clearing
   me.x = LADDER.x; me.z = LADDER.z - 2;
   step();
   expect(names()).toContain('plaza-creak');
+  expect(p.music).toBeCloseTo(0.46);
   expect(water.opts.gain!).toBeLessThan(pool / 3);
   const live = () => heard.filter((v) => BANK[v.name].loop && !v.stop.mock.calls.length).map((v) => v.name);
   for (const gate of gates) {
@@ -146,7 +147,7 @@ it('turns towards the falls, hears only the nearest door and leaves the clearing
     const casino = gate.game === 'broke-by-midnight';
     expect(live().filter((name) => !['falls', 'plaza-fair'].includes(name))).toEqual(
       casino ? ['plaza-midnight', 'plaza-chips'] : ['fire', 'plaza-temple']);
-    expect(p.music).toBeCloseTo(casino ? 0.43 : 0.65);
+    expect(p.music).toBeCloseTo(casino ? 0.43 : 0.49);
   }
   expect(names()).not.toContain('plaza-laugh');
   for (let i = 0; i < 6; i++) step();
@@ -180,6 +181,8 @@ it('places birds in the trees and keeps them quieter across the clearing', () =>
   const bird = (x: number, z: number) => {
     const { step, heard } = park(undefined, [], [[x, z]]);
     for (let i = 0; i < 10; i++) step();
+    expect(heard.some((v) => v.name === 'plaza-bird')).toBe(false);
+    for (let i = 0; i < 3; i++) step();
     return heard.find((v) => v.name === 'plaza-bird')!.opts;
   };
   const near = bird(-4, ARRIVE), far = bird(12, -12);
@@ -214,8 +217,17 @@ it('ducks music through a word, honours muted effects and leaves the deeper voic
   expect(mix.duck).toHaveBeenCalledTimes(2);
   expect(mix.duck).toHaveBeenCalledWith(0.65, 0.34);
   expect(mix.play).toHaveBeenLastCalledWith('chirp-o', expect.objectContaining({ gain: 0.38 }));
-  expect(mix.lean).toHaveBeenLastCalledWith(0.75);
-  expect(mix.beneath).toHaveBeenLastCalledWith(0.36);
+  expect(mix.lean).toHaveBeenLastCalledWith(0.75, 1);
+  expect(mix.beneath).toHaveBeenLastCalledWith(0.36, 1);
+  const { p, step } = park();
+  sound.park = p;
+  step();
+  sound.dip(1);
+  expect(mix.beneath).toHaveBeenLastCalledWith(1, 0.2);
+  expect(mix.lean).toHaveBeenLastCalledWith(1, 0.2);
+  p.stop();
+  sound.dip(1);
+  expect(mix.beneath).toHaveBeenLastCalledWith(1, 1);
   Object.assign(sound, { chosen: [0, 1] });
   mix.now++;
   sound.chirp('chirp-e', 1, 1);

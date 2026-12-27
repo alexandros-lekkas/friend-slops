@@ -32,6 +32,8 @@ export class Park {
 
   constructor(private mix: Mixer, private band: { plazaStart: number }, private map = SOUNDMAP) {}
 
+  get active(): boolean { return this.frame > 0; }
+
   stop(): void {
     if (!this.frame) return;
     for (const v of this.loops.values()) v.stop(0.22);
@@ -57,7 +59,7 @@ export class Park {
     const { now } = this.mix;
     this.frame++;
     if (this.frame === 1) {
-      this.bird = now + 1.2;
+      this.bird = now + 2.2;
       this.leaves = now + 3.6;
       this.woodpecker = now + 12 + Math.random() * 10;
     }
@@ -160,8 +162,9 @@ export class Park {
     for (const sound of Object.keys(layers) as (keyof typeof layers)[]) {
       const { gain = 0, pan = 0 } = hear.get(sound) ?? {};
       if (sound === 'treehouse') {
+        this.music = Math.min(this.music, 1 - 0.54 * gain);
         if (!gain) this.reply = false;
-        if (gain > 0.5 && now >= this.creak) {
+        if (gain > 0.8 && now >= this.creak) {
           this.play('plaza-creak', { gain: this.reply ? 0.74 * gain : gain, pan, rate: (this.reply ? 1.06 : 0.85) + Math.random() * 0.12 });
           this.creak = now + (this.reply ? 7 + Math.random() * 8 : 1.9 + Math.random() * 1.8);
           this.reply = !this.reply;
@@ -177,7 +180,7 @@ export class Park {
         }
       }
       if (sound === 'totem' || sound === 'midnight') {
-        this.music = Math.min(this.music, 1 - (sound === 'totem' ? 0.35 : 0.57) * gain);
+        this.music = Math.min(this.music, 1 - (sound === 'totem' ? 0.51 : 0.57) * gain);
       }
       for (const name of layers[sound]) {
         const band = name === 'plaza-midnight';

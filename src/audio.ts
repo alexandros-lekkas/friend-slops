@@ -297,8 +297,10 @@ export class Sound {
   private low = 1;
   /** Everything makes room, and what is always there makes a little more. */
   private under(to: number): void {
-    this.mix?.beneath(to);
-    this.mix?.lean(to < 0.8 ? 0.75 : 1);
+    // Voice chat already holds through pauses. Let the clearing return promptly afterwards.
+    const release = this.park?.active ? 0.2 : 1;
+    this.mix?.beneath(to, release);
+    this.mix?.lean(to < 0.8 ? 0.75 : 1, release);
   }
 
   private open(ctx: BaseAudioContext, light: boolean, hand?: { now: number }): void {

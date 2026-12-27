@@ -249,16 +249,16 @@ export class Mixer {
   private ducks: { to: number; from: number; until: number }[] = [];
 
   /** All of the game under a voice. Down at once, up again slowly, so it does not pump between two words. */
-  beneath(to: number): void {
-    this.below.gain.setTargetAtTime(to, this.now, to < this.under ? 0.05 : 1);
+  beneath(to: number, release = 1): void {
+    this.below.gain.setTargetAtTime(to, this.now, to < this.under ? 0.05 : release);
     this.under = to;
   }
   private under = 1;
 
   /** Everything steady steps back for as long as a friend is speaking. */
-  lean(to: number): void {
+  lean(to: number, release = 1): void {
     this.rest = to;
-    this.settle(to < 1 ? 0.05 : 1);
+    this.settle(to < 1 ? 0.05 : release);
   }
 
   /** Whether the clock is going. Nothing may be started on a stopped one, or it would all come out at once later. */
