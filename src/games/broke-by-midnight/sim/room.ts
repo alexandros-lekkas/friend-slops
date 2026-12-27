@@ -44,6 +44,7 @@ export const SHOP = { x: 8.5, z: 11.4 };
 /** The middle of the bar's counter. It runs from x 10.7 to the wall, and the man behind it has the corner to himself. */
 export const BAR = { x: 14.35, z: -11 };
 
+export const PUSHER = { x: 4.7, z: 7.6 };
 export const PLACES: Place[] = [
   ...SLOT_Z.map((z): Place => ({ kind: 'slots', name: 'Slots', x: -16.9, z, look: [-16.9, 1.4, z], seats: [{ x: -15.3, z, yaw: -Math.PI / 2 }] })),
   ...MINES_Z.map((z): Place => ({ kind: 'mines', name: 'Mines', x: -16.9, z, look: [-16.9, 1.3, z], seats: [{ x: -15.1, z, yaw: -Math.PI / 2 }] })),
@@ -64,12 +65,14 @@ export const PLACES: Place[] = [
   { kind: 'shop', name: 'Shop', ...SHOP, look: [SHOP.x, 1.35, SHOP.z + 0.9], seats: row(SHOP.x - 1.5, 1, 4, (x) => ({ x, z: 9.95, yaw: 0 })) },
   { kind: 'shark', name: 'The Shark', ...SHARK, look: [SHARK.x, 1.5, SHARK.z - 0.8], seats: row(-1.5, 1.5, 3, (x) => facing(x, SHARK.z + 2, 0, SHARK.z - 0.8)) },
   { kind: 'bar', name: 'Bar', ...BAR, look: [BAR.x, 1.6, BAR.z - 1.8], seats: row(11.9, 0.98, 6, (x) => ({ x, z: BAR.z + 1, yaw: Math.PI })) },
+  { kind: 'pusher', name: 'Coin Pusher', ...PUSHER, look: [PUSHER.x, 1.5, PUSHER.z], seats: [facing(PUSHER.x, PUSHER.z + 1.6, PUSHER.x, PUSHER.z)] },
 ];
 
 const table = ({ x, z }: { x: number; z: number }): Box => ({ x, z: z - 0.4, w: 3.7, d: 2.2, h: 0.86 });
 export const PLANTS = [[-17, -12], [17.3, -7.4], [-17, 12], [17, 12], [-3.6, -12.2], [3.6, -12.2]];
 export const SOFAS = [{ x: -13, z: 12 }, { x: 14, z: 12 }];
 export const BOXES: Box[] = [
+  { ...PUSHER, w: 3.2, d: 1.8, h: 2.6 },
   ...SLOT_Z.map((z) => ({ x: -17.1, z, w: 1.6, d: 1.5, h: 2.2 })),
   ...MINES_Z.map((z) => ({ x: -17.1, z, w: 1.7, d: 1.7, h: 1.9 })),
   { ...ROULETTE, w: 4.2, d: 2.1, h: 0.86 },

@@ -13,3 +13,4 @@ export { panel as sink } from './sink/panel';
 export { panel as shop } from './shop/panel';
 export { panel as shark } from './shark/panel';
 export { panel as bar } from './bar/panel';
+export { panel as pusher } from './pusher/panel';

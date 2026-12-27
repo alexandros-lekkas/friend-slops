@@ -54,7 +54,7 @@ export function panel(): Panel {
       live = board.keyed = board.held = false;
       board.s = board.over = -1;
     },
-    build({ ui, w, p, t, bet, body, head, open, big, place1, line }) {
+    build({ ui, p, t, bet, body, head, open, big, place1, line }) {
       const status = el('div', 'danger');
       const bombs = el('span');
       bombs.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -84,11 +84,9 @@ export function panel(): Panel {
         takeButton = take;
         if (pad) take.dataset.pad = 'true';
         take.disabled = t.phase !== 'run' || !bet.cards!.length;
-        // The sign counts up to the new quote. Don't show two different amounts during the turn.
-        const revealed = w.clock;
         if (bet.cards!.length || bet.pay !== undefined) ui.live.push((n) => {
-          const label = bet.pay === 0 ? 'Boom!' : bet.pay === undefined && n.clock - revealed < 0.3 ? 'Take'
-            : `${bet.pay === undefined ? 'Take' : 'Took'} ${money(takeMines(n, p.at, bet))}`;
+          const label = bet.pay === 0 ? 'Boom!' : bet.pay === undefined ? `Take ${money(takeMines(n, p.at, bet))} now`
+            : `Took ${money(bet.pay)}`;
           if (take.textContent !== label) take.textContent = label;
         });
         const stake = line();
@@ -97,7 +95,7 @@ export function panel(): Panel {
           const next = el('span', 'prospect');
           ui.live.push((n) => {
             const amount = quoteMines(n, p.at, bet.amt, bet.cards!.length + 1);
-            const label = `◆ ${money(amount)}`;
+            const label = `Next ◆ ${money(amount)}`;
             if (next.textContent !== label) {
               next.textContent = label;
               next.setAttribute('aria-label', `Next safe tile pays ${money(amount)}`);

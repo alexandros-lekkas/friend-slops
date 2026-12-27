@@ -1,0 +1,7 @@
+#panel:is([data-kind=pusher], [data-kind=cups]) {
+  width: min(390px, calc(100vw - 16px));
+  & .lanes { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  & .lanes .big { min-height: 48px; padding: 6px 2px; font-size: clamp(16px, 4vw, 20px); }
+  & .lanes .gold:disabled { background: var(--cream); color: var(--cocoa); opacity: 1; }
+  & header b { text-align: center; font-variant-numeric: tabular-nums; }
+}
