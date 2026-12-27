@@ -121,7 +121,7 @@ export class Park {
       this.play('plaza-woodpecker', { pan: Math.random() * 1.4 - 0.7, rate: 0.9 + Math.random() * 0.2 });
       this.woodpecker = now + 25 + Math.random() * 32;
       this.bird = Math.max(this.bird, now + 1.6);
-    } else if (now >= this.bird) {
+    } else if (now >= this.bird && this.map.trees.length) {
       const trees = this.map.trees;
       const [x, z] = trees[Math.floor(Math.random() * trees.length)];
       const dx = x - me.x, dz = z - me.z;

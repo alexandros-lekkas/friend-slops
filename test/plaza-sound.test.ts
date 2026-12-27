@@ -9,7 +9,7 @@ import { ARRIVE, BRIDGES, FALLS, GATES, LADDER, ROCKS, SEATS, TERRACES, padOf } 
 import { SOUNDMAP, type SoundMap, type Surface } from '../src/plaza/soundmap';
 
 const body = (peer: string) => ({ peer, room: 0, x: 0, z: ARRIVE, speed: 4, grounded: true, actor: { person: { steps: 0 } } });
-function park(surface = SOUNDMAP.surface, sources: SoundMap['sources'] = SOUNDMAP.sources) {
+function park(surface = SOUNDMAP.surface, sources: SoundMap['sources'] = SOUNDMAP.sources, trees = SOUNDMAP.trees) {
   const heard: { name: string; opts: Options; stop: ReturnType<typeof vi.fn> }[] = [];
   const mix = {
     live: true, now: 0,
@@ -20,7 +20,7 @@ function park(surface = SOUNDMAP.surface, sources: SoundMap['sources'] = SOUNDMA
       return v;
     },
   };
-  const p = new Park(mix as unknown as Mixer, { plazaStart: 0 }, { sources, surface, trees: SOUNDMAP.trees });
+  const p = new Park(mix as unknown as Mixer, { plazaStart: 0 }, { sources, surface, trees });
   const me = body('me');
   const step = (friends: typeof me[] = [], yaw = Math.PI, home = false) => {
     mix.now += 0.2;
@@ -127,10 +127,35 @@ it('turns towards the falls, hears only the nearest door and leaves the clearing
   expect(names().filter((n) => n === 'plaza-woodpecker')).toHaveLength(1);
   expect(names()).toContain('plaza-bird');
   expect(names()).toContain('plaza-leaves');
-  p.stop();
+  me.room = 2;
+  step();
   p.stop();
   for (const v of heard) expect(v.stop).toHaveBeenCalledTimes(1);
   expect(p.music).toBe(1);
+});
+
+it('places birds in the trees and keeps them quieter across the clearing', () => {
+  const bird = (x: number, z: number) => {
+    const { step, heard } = park(undefined, [], [[x, z]]);
+    for (let i = 0; i < 10; i++) step();
+    return heard.find((v) => v.name === 'plaza-bird')!.opts;
+  };
+  const near = bird(-4, ARRIVE), far = bird(12, -12);
+  expect(near.pan).toBeLessThan(0);
+  expect(far.pan).toBeGreaterThan(0);
+  expect(near.gain!).toBeGreaterThan(2 * far.gain!);
+});
+
+it('keeps a building site silent until a map includes one', () => {
+  const { me, step, heard, names } = park(undefined, [{ at: [0, 0], near: 2, far: 6, sound: 'hammer' }], []);
+  for (let i = 0; i < 10; i++) step();
+  expect(names()).toEqual(['plaza-fair']);
+  me.z = 1;
+  step();
+  expect(names()).toContain('plaza-hammer');
+  me.z = 7;
+  step();
+  expect(heard.find((v) => v.name === 'plaza-hammer')!.stop).toHaveBeenCalledOnce();
 });
 
 it('ducks music through a word, honours muted effects and leaves the deeper voice-chat dip alone', () => {
@@ -155,11 +180,12 @@ it('ducks music through a word, honours muted effects and leaves the deeper voic
 
 it('keeps the plaza below Slop and its loops continuous at both sample rates', () => {
   const phone = new Set(order(2).map(([n]) => n));
-  for (const [name, recipe] of Object.entries(FAIR)) {
+  for (const [name, recipe] of Object.entries({ ...FAIR, falls: BANK.falls, fire: BANK.fire })) {
     expect(phone.has(name), name).toBe(true);
     const x = render(name, 0, seeded(name.length * 13 + name.charCodeAt(0) * 7 + name.charCodeAt(name.length - 1)));
     expect(peak(x), name).toBeLessThan(0.94);
-    expect(loudness(x), name).toBeLessThan(BANK['chirp-a'].lufs - 2);
+    const gain = name === 'falls' ? 0.46 : name === 'fire' ? 0.38 : 1;
+    expect(loudness(x) + 20 * Math.log10(gain), name).toBeLessThan(BANK['chirp-a'].lufs - 2);
     expect(loudness(x), name).toBeCloseTo(recipe.lufs, 0);
     if (!recipe.loop) continue;
     for (const y of [x, thinned(x, 2, true)]) {
