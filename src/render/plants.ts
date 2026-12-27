@@ -205,7 +205,7 @@ export function palm(far = false): THREE.BufferGeometry {
   const top: V = [lean(6.1), 6.1, 0];
   const rings = 12;
   // Let the scars bunch up and spread along the bend. The end rings stay at the foot and crown.
-  const scar = (t: number) => t + 0.012 * sin(t * PI * 4);
+  const scar = (t: number) => t + 0.019 * sin(t * PI * 4) + 0.006 * sin(t * PI * 10);
   const parts = [
     // The lip catches a sliver of light above each scar.
     stem(Array.from({ length: 7 }, (_, i) => [lean(i * 1.04 - 0.15), i * 1.04 - 0.15, 0] as V), (t) => {
@@ -214,6 +214,11 @@ export function palm(far = false): THREE.BufferGeometry {
     }, (t, a) => {
       const k = (t * rings) % 1;
       const c = mixed('#533f34', '#6a5344', far ? 0.55 : step(0, 0.65, k)).multiplyScalar(far ? 1 : k < 0.03 ? 0.97 : k > 0.8 ? 1.03 : 1);
+      if (!far) {
+        // Split the old leaf scars into scales, with a pale lip above the seam.
+        const scale = sin(4 * a + 2 * Math.floor(t * rings));
+        c.multiplyScalar(0.96 + 0.17 * scale + (k > 0.8 ? 0.22 : k < 0.03 ? -0.24 : 0));
+      }
       return c.lerp(new THREE.Color(MOSS_LIGHT), (1 - step(0.02, 0.16, t + 0.05 * sin(a * 3) + 0.03 * sin(a * 7 + 1))) * 0.7);
     }, { sides: far ? 7 : 12, rows: 6, along: far ? undefined : scar, stops: far ? undefined : [...Array.from({ length: rings * 5 }, (_, i) => (Math.floor(i / 5) + [0, 0.12, 0.5, 0.84, 0.95][i % 5]) / rings), 1], kind: SMOOTH }),
   ];
@@ -401,7 +406,10 @@ function mossy(lumps: Carved[], color: string, coat: number, from: number, lo: V
     n.setXYZ(i, v.x, v.y, v.z);
     // Each broad face has a tone of its own.
     const k = (0.8 + 0.34 * n.getY(i) + 0.24 * sin(Math.atan2(n.getX(i), n.getZ(i)) * 5 + 1) + 0.6 * edge) * (nearest.length > 1 ? 0.45 + 0.55 * step(0, 0.22, nearest[1] - nearest[0]) : 1);
-    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
+    // Mineral bands dip across the bare faces and fade under the moss.
+    const seam = sin(y * 5 + x * 2 - z * 3 + 0.7 * sin(x * 4 + z * 3));
+    const grain = k * (0.78 + 0.44 * step(-0.6, 0.2, seam) + 0.12 * sin(x * 9 + z * 7 + y * 3));
+    c.setXYZ(i, c.getX(i) * grain, c.getY(i) * grain, c.getZ(i) * grain);
     c.setW(i, STONE + 0.04 + 0.4 * moss(p.getX(i), p.getY(i), p.getZ(i)) * step(-0.2, 0.2, n.getY(i)));
   };
   return g;
