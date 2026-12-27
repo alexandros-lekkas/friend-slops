@@ -47,7 +47,7 @@ export async function horizon() {
     c.lineTo(4096, 720);
     c.fill();
     for (let x = 0; x < 4096; x += 8) {
-      const y = hill(x), r = (7 + i * 3) * (0.45 + luck(x + 16));
+      const y = hill(x) + 4 * Math.sin(x * 0.061 + i), r = (6 + i * 2.7) * (0.31 + luck(x + 16));
       c.fillStyle = tone;
       if (luck(x + i) > 0.87) {
         const h = 1.23 * r;

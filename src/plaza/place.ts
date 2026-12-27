@@ -20,8 +20,8 @@ function swing(root: THREE.Group): Playground['swing'] {
   const [tx, tz] = TREES[0], yaw = 1.13, length = 3.08;
   const x = tx + 2.45 * Math.cos(yaw), z = tz - 2.45 * Math.sin(yaw), y = ground(x, z) + 0.49;
   const oak = new Clay(37), seat = new Clay(53);
-  oak.tube([[2.45, -1.26, 0], [1.73, -0.37, 0], [0.83, 0, 0], [-0.73, 0, 0], [-1.44, 0.39, 0.1]],
-    t => 0.34 - t * 0.25, { sides: 10, pattern: LIVING, color: '#674831' });
+  oak.tube([[2.64, -1.57, 0], [2.12, -0.66, 0.04], [1.73, -0.37, 0], [0.83, 0, 0], [-0.73, 0, 0], [-1.44, 0.39, 0.1]],
+    t => 0.42 - t * 0.34, { sides: 10, pattern: LIVING, color: '#674831' });
   oak.tube([[1.74, -0.38, 0], [1.25, 0.52, -0.24], [0.89, 0.79, -0.3]], t => 0.15 - t * 0.1, { pattern: LIVING, color: '#65472d' });
   oak.moss([1.98, -0.34, 0.06], [1.34, 0.14, 0.02], 0.091);
   oak.moss([-0.76, 0.17, 0.05], [-1.34, 0.42, 0.09], 0.084);

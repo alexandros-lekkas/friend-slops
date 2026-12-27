@@ -161,7 +161,7 @@ export function lagoon() {
   for (let i = 0; i < p.count; i++) depth[i] = -inland(p.getX(i), p.getZ(i));
   g.setAttribute('deep', new THREE.BufferAttribute(depth, 1));
   return new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: water,
+    uniforms: { ...water, stones: { value: ROCKS.map(({ x, z, r }) => new THREE.Vector3(x, z, r)) } },
     vertexShader: `
       attribute float deep;
       varying vec3 shore;
@@ -176,6 +176,7 @@ export function lagoon() {
       uniform highp sampler3D grains;
       varying vec3 shore;
       uniform float time;
+      uniform vec3 stones[${ROCKS.length}];
       void main() {
         vec2 p = shore.xy;
         float rip = texture(grains, vec3(p * vec2(2.4,6.1) + time * vec2(-0.3,1.), 0.54*time) / 32.).r;
@@ -188,6 +189,16 @@ export function lagoon() {
         water = mix(water, vec3(.49,.45,.26), (1. - smoothstep(-.48,1.26,edge)) * (.57 + .27*n));
         water += vec3(.19,.21,.15) * (1.-smoothstep(.0,.103,abs(edge-.3))) * (.32+.6*rip);
         water += vec3(.77,.88,.91) * (1.-smoothstep(0.64,3.74,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.39+n);
+        // Broken glints from reflected sky, confined to the shallows around the stones.
+        if (p.x < -4.5 && p.x > -20. && abs(p.y + 3.) < 12.) {
+          float bank = 10.;
+          for (int i = 0; i < ${ROCKS.length}; i++) {
+            bank = min(bank, distance(p, stones[i].xy) - 1.3 * stones[i].z);
+          }
+          float wave = sin(17.*bank - time*2.7 + n*3.);
+          water *= .65 + .35*smoothstep(-.2,.46,bank);
+          water += vec3(.23,.41,.38)*smoothstep(.76,.97,wave)*(1.-smoothstep(.05,.81,bank))*rip;
+        }
         float haze = smoothstep(18.,48.,length(p)+n*3.+4.*sin(p.x*.66+p.y*.23));
         water = mix(water,vec3(.088,.201,.235),haze);
         gl_FragColor = vec4(water,1.);
