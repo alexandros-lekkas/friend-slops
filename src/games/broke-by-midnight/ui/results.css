@@ -36,8 +36,10 @@
   #receipt footer { font-size: calc((16px) * var(--text-scale, 1)); }
 }
 @media (max-height: 580px) and (orientation: landscape) {
+  #receipt-actions { gap: 4px; }
+  #receipt-actions .btn { --h: 44px; font-size: 14px; padding-inline: 6px; }
   #receipt { padding-bottom: 8px; }
-  #receipt article, #receipt article:has(.many) { width: min(810px, 100%); grid-template-columns: minmax(140px, 1fr) 2.4fr; align-items: center; padding: 8px; gap: 4px; }
+  #receipt article, #receipt article:has(.many) { width: min(810px, 100%); grid-template-columns: minmax(244px, 1fr) minmax(0, 2.2fr); align-items: center; padding: 8px; gap: 4px; }
   #receipt footer { flex-direction: column; gap: 0; font-size: calc((14px) * var(--text-scale, 1)); }
   #totals { grid-area: 1 / 2 / 4 / 3; max-height: 45dvh; gap: 3px; }
   #totals li { font-size: calc((15px) * var(--text-scale, 1)); padding-block: 3px; gap: 5px; }
