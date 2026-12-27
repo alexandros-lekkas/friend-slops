@@ -29,9 +29,11 @@ it('approaching downloads once, crossing opens once, walking out releases the vi
   expect(plaza.ready(gate)).toBe(false);
   await gate.load.mock.results[0].value;
   await Promise.resolve();
+  plaza.ready(gate);
+  await Promise.resolve();
   expect(plaza.ready(gate)).toBe(true);
   expect(gate.load).toHaveBeenCalledOnce();
-  expect(open).not.toHaveBeenCalled();
+  expect(view.frame).not.toHaveBeenCalled();
   Object.assign(plaza, { inside: gate });
   for (let i = 0; i < 2; i++) expect(shell.frame(0.01, 2)).toBe(true);
   expect(open).toHaveBeenCalledOnce();
@@ -42,6 +44,49 @@ it('approaching downloads once, crossing opens once, walking out releases the vi
   expect(menu.hidden).toBe(false);
   expect(shell.active).toBeUndefined();
   expect(view.dispose).toHaveBeenCalledOnce();
+});
+
+it('the gate opens when the first picture is ready, and whoever leaves the room before that leaves nothing behind', async () => {
+  const visits: (Visit & { done(): void })[] = [];
+  const open = vi.fn((_app: Library) => {
+    let done!: () => void;
+    const prepared = new Promise<void>((yes) => (done = yes));
+    const visit = { visible: true, dispose: vi.fn(), frame: vi.fn(), prepare: () => prepared, done } as unknown as Visit & { done(): void };
+    visits.push(visit);
+    return visit;
+  });
+  const gate = { game: 'hop', color: '#ffc', turn: 1.55, load: vi.fn(async () => ({ default: open })) };
+  const plaza = { ready: () => true, idle: vi.fn(), wipe: { open: vi.fn() } } as unknown as Plaza;
+  vi.stubGlobal('document', { getElementById: () => ({}) });
+  let room: object | undefined = {};
+  const shell = new Shell({
+    stage: { plaza, showing: 'lobby' }, room: () => room, island: () => false, sound: { levels: vi.fn(), need: vi.fn() },
+  } as unknown as ConstructorParameters<typeof Shell>[0]);
+  shell.connect(plaza);
+  plaza.nearGate!(gate);
+  await new Promise((done) => setTimeout(done));
+  for (let i = 0; i < 3; i++) expect(plaza.ready(gate)).toBe(false);
+  expect(open).toHaveBeenCalledOnce();
+  room = undefined;
+  expect(shell.frame(0.01, 1)).toBe(false);
+  expect(visits[0].dispose).toHaveBeenCalledOnce();
+
+  room = {};
+  plaza.nearGate!(gate);
+  expect(open).toHaveBeenCalledTimes(2);
+  // Even somebody who is inside already sees the plaza until then.
+  Object.assign(plaza, { inside: gate });
+  expect(shell.frame(0.01, 2)).toBe(false);
+  expect(visits[1].frame).not.toHaveBeenCalled();
+  expect(shell.called).toBe(true);
+  visits[1].done();
+  await new Promise((done) => setTimeout(done));
+  expect(shell.frame(0.01, 3)).toBe(true);
+  expect(visits[1].frame).toHaveBeenCalledOnce();
+  expect(shell.called).toBe(false);
+  expect(open).toHaveBeenCalledTimes(2);
+  shell.newRoom();
+  expect(visits[1].dispose).toHaveBeenCalledOnce();
 });
 
 it('two gates or rounds never accept each other’s packets, even with the same room and seats', () => {

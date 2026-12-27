@@ -15,8 +15,12 @@ import { HORSES, RACE, horseAt } from './rules';
 
 const WIDE = 3.3, LONG = 11.8, LANE = 0.66, TOP = 0.42;
 
-/** Dirt with hoof marks. The picture has as many dots across as along, so nothing is stretched. */
-const lanes = () => paint(736, 2632, (g, w, h) => {
+/** Dirt with hoof marks. The picture has as many dots across as along, so nothing is stretched. Painted in turns: it is a lot. */
+function* lanes(): Generator<void, THREE.Texture> {
+  const w = 736, h = 2632;
+  let g!: CanvasRenderingContext2D;
+  // Nothing goes to the card before the last turn is over.
+  const map = paint(w, h, (canvas) => { g = canvas; });
   const wide = w / HORSES.length, dot = w / WIDE;
   HORSES.forEach((_, i) => { g.fillStyle = i % 2 ? '#6b5549' : '#766053'; g.fillRect(i * wide, 0, wide + 1, h); });
   // The middle of every lane is trodden dark and damp, with loose dirt thrown to its sides.
@@ -28,6 +32,7 @@ const lanes = () => paint(736, 2632, (g, w, h) => {
     run.addColorStop(0, `${ink}1e`); run.addColorStop(1, `${ink}00`);
     g.fillStyle = run; g.fillRect(-r, -r, r * 2, r * 2); g.restore();
   }
+  yield;
   // Soft patches, then clods and pebbles.
   for (let i = 0; i < 420; i++) {
     const x = Math.random() * w, y = Math.random() * h, r = 24 + Math.random() * 70;
@@ -36,10 +41,12 @@ const lanes = () => paint(736, 2632, (g, w, h) => {
     g.fillStyle = soft; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
   for (let i = 0; i < 26000; i++) {
+    if (i % 5200 === 0) yield;
     const r = 0.6 + Math.random() ** 4 * 3.6, x = Math.random() * w, y = Math.random() * h, turn = Math.random() * 3;
     g.fillStyle = i % 3 ? '#3f26183a' : '#d8b89a34';
     g.beginPath(); g.ellipse(x, y, r, r * 0.7, turn, 0, 7); g.fill();
   }
+  yield;
   // Hoof marks go up every lane, a little out of step.
   for (let lane = 0; lane < HORSES.length; lane++) for (let y = 230; y < h - 210; y += 46 + Math.random() * 44) {
     const x = (lane + 0.5) * wide + (Math.random() - 0.5) * wide * 0.62, r = 0.032 * dot;
@@ -52,7 +59,8 @@ const lanes = () => paint(736, 2632, (g, w, h) => {
   const square = w / 20, top = 122;
   for (let y = 0; y < 3; y++) for (let x = 0; x < 20; x++) { g.fillStyle = (x + y) % 2 ? '#f3e8cf' : '#1a1214'; g.fillRect(x * square, top + y * square, square + 0.5, square + 0.5); }
   g.fillStyle = '#efdfbd'; g.fillRect(0, h - 190, w, 13);
-});
+  return map;
+}
 
 const mesh = (shape: Shape, lo: V, hi: V, cell: number, low = 1.85) => {
   const { position, normal, index } = polygonize(shape, lo, hi, cell * fine(1.2, low));
@@ -217,7 +225,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   tables.add(ticket);
   return {
     held: tableHands,
-    still({ k, stools, sign, flat }) {
+    *still({ k, stools, sign, flat }) {
       k.from(TRACK.x, 0, TRACK.z);
       // A walnut bed with a brass foot, and panels where people sit.
       k.add('metal', BRASS, loft([[0, 3.64, -6.02, 6.02], [0.05, 3.64, -6.02, 6.02], [0.07, 3.6, -6, 6]], 0.12));
@@ -253,7 +261,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       for (let i = -2; i <= 2; i++) k.add('metal', i % 2 ? 0xa8742c : BRASS, blade, { x: i * 0.06, y: 2.76, z: -4.96 - Math.abs(i) * 0.012, rz: -i * 0.24, sy: 1 - Math.abs(i) * 0.12 });
       for (let i = -7; i <= 7; i++) if (i) k.ball('glow', 0xffdb98, 0.028, { x: i * 0.245, y: 2.085, z: -4.93, bright: 1.6 }, 6);
       k.box('metal', BRASS, 3.1, 0.03, 0.1, { y: 2.1, z: -4.96 }, 0.01);
-      flat(lanes(), WIDE, LONG, TRACK.x, 0.43, TRACK.z);
+      flat(yield* lanes(), WIDE, LONG, TRACK.x, 0.43, TRACK.z);
       sign('HORSES', 0x7dff6a, 1.1, -HALF_X + 0.35, 4.25, TRACK.z, Math.PI / 2);
       stools(ids[0]);
     },

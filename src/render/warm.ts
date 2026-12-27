@@ -66,9 +66,9 @@ async function settled(gl: WebGL2RenderingContext, alive: () => boolean): Promis
   else if (late) patience = 500;
   gl.deleteSync(mark);
 }
-/** When somebody last typed or pressed something. The page is theirs for a moment then. */
+/** When somebody last typed or pressed something. The page is theirs for a moment then. A key that is held to walk counts once. */
 let touched = -1e9;
-for (const kind of ['pointerdown', 'keydown'] as const) addEventListener(kind, () => void (touched = performance.now()), { passive: true, capture: true });
+for (const kind of ['pointerdown', 'keydown'] as const) addEventListener(kind, (e) => { if (!(e as KeyboardEvent).repeat) touched = performance.now(); }, { passive: true, capture: true });
 const seen1 = () => onShow() && !document.hidden;
 const picture = () => new Promise<void>((done) => {
   const late = setTimeout(done, 100);
@@ -77,6 +77,8 @@ const picture = () => new Promise<void>((done) => {
 });
 /** Milliseconds of work in one go, before `rest`. */
 export const share = () => (seen1() ? 5 : 8);
+/** Until the next picture is drawn, also while somebody walks. */
+export const turn = (): Promise<void> => (seen1() ? picture() : breathe());
 /** Lets the page go on. Behind the menu until its next picture, and longer while somebody types or presses. */
 export async function rest(): Promise<void> {
   if (!seen1()) return breathe();
@@ -163,8 +165,9 @@ export async function ahead(renderer: THREE.WebGLRenderer, scene: THREE.Scene, c
   for (const p of programs) if (p.isReady()) p.getUniforms();
 }
 
-/** `target`: where the scene is drawn in the end, or nothing for the canvas. `alive`: false once nobody needs this any more. `told` hears how much is done. */
-export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target?: THREE.WebGLRenderTarget, alive: () => boolean = () => true, told: (share: number) => void = () => undefined): Promise<void> {
+/** `target`: where the scene is drawn in the end, or nothing for the canvas. `alive`: false once nobody needs this any more. `told` hears how much is done.
+ * `brisk`: somebody waits for it while they look at something else. So many milliseconds of work for each picture, instead of one thing. */
+export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target?: THREE.WebGLRenderTarget, alive: () => boolean = () => true, told: (share: number) => void = () => undefined, brisk?: () => number): Promise<void> {
   if (OFF) {
     renderer.setRenderTarget(target ?? null);
     const ready = renderer.compileAsync(scene, camera);
@@ -184,8 +187,12 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const gl = renderer.getContext() as WebGL2RenderingContext;
   let from = performance.now();
   const pause = async () => {
+    if (brisk && performance.now() - from < brisk()) return;
     if (onShow() && !document.hidden) {
-      await between(gl, alive);
+      if (brisk) {
+        await settled(gl, alive);
+        await turn();
+      } else await between(gl, alive);
       from = performance.now();
       return;
     }
@@ -327,7 +334,7 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     const took = performance.now() - began;
     many = took < SPEND / 3 ? Math.min(many * 2, onShow() ? 8 : 64) : took > SPEND ? Math.max(1, many >> 1) : many;
     if (onShow() && !document.hidden) {
-      await between(gl, alive);
+      await pause();
       continue;
     }
     // The card may be a few groups behind, but no more, or all of it would pile up in front of the next picture.

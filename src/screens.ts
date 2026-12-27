@@ -241,7 +241,7 @@ export function watchSelf(): void {
   box.addEventListener('input', () => fitName(box));
   fitName(box);
 }
-const fitName = (box: HTMLInputElement) => box.style.setProperty('--fit', String(Math.min(1, 9.5 / (box.value.length || 1))));
+const fitName = (box: HTMLInputElement) => box.style.setProperty('--fit', String(Math.min(1, 8.6 / (box.value.length || 1))));
 
 /** On the sign of whoever has been the killer this evening hangs his small face. */
 function wearFace(on: HTMLElement, killer: string): void {

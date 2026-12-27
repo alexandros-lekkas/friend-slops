@@ -1,3 +1,5 @@
+@import '@fontsource/nunito/latin-900.css';
+
 .gate-play {
   position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none;
   font: 900 clamp(16px, 2.8vmin, 24px)/1.15 Nunito, sans-serif;

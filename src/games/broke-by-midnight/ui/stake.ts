@@ -3,6 +3,8 @@ import { moneyWheelPay, MONEY_COLORS, MONEY_PRIZES, MONEY_WHEEL } from '../games
 import { money } from '../money';
 import { shares, stands, turning } from '../sim/final';
 import type { Act, Stand, World } from '../sim/world';
+import { nudge } from '../../../padmenu';
+import { screen } from '../screen';
 import { $, button, el } from './dom';
 
 export class Stake {
@@ -16,6 +18,39 @@ export class Stake {
   constructor(private act: (a: Act) => void) {
     this.range.oninput = () => { this.amt = this.range.valueAsNumber; this.say(); };
     this.range.onchange = () => { if (this.pick !== undefined) this.act({ k: 'final', pick: this.pick, amt: this.amt }); };
+  }
+
+  private held = -1;
+  private again = 0;
+  private slid = false;
+  private pressed = true;
+  /** Up is the slider, down the prizes, left and right move along either, by the cross or the stick. The bottom button takes a prize. */
+  gamepad(pad: Gamepad | undefined, now: number): void {
+    const [x = 0, y = 0] = pad?.axes ?? [], on = (n: number) => !!pad?.buttons[n]?.pressed;
+    const way = on(12) || y < -0.6 ? 12 : on(13) || y > 0.6 ? 13 : on(14) || x < -0.6 ? 14 : on(15) || x > 0.6 ? 15 : -1;
+    const press = on(0) && !this.pressed, fresh = way !== this.held;
+    this.pressed = on(0);
+    if (fresh) {
+      this.again = now + 380;
+      // The host hears of it once, when the slider is let go.
+      if (this.slid) { this.slid = false; this.range.dispatchEvent(new Event('change')); }
+    }
+    this.held = way;
+    if ($('stake').hidden || $('put').hidden || (!press && (way < 0 || (!fresh && now < this.again)))) return;
+    if (!fresh) this.again = now + 90;
+    const row = [...$('prizes').querySelectorAll('button')], slides = !$('amount').hidden, active = screen.activeElement;
+    const at = row.findIndex((b) => b === active), chosen = row.find((b) => b.classList.contains('on')) ?? row[0];
+    const go = (e?: HTMLElement) => e?.focus({ focusVisible: true } as FocusOptions);
+    if (press) return at >= 0 ? row[at].click() : go(chosen);
+    if (way === 12 && slides) return go(this.range);
+    if (way === 13) return go(at >= 0 ? row[at] : chosen);
+    if (way < 14) return;
+    const step = way === 14 ? -1 : 1;
+    if (at >= 0) return go(row[at + step]);
+    if (!slides) return go(chosen);
+    go(this.range);
+    nudge(this.range, step);
+    this.slid = true;
   }
   private pick?: number;
   private say(): void {
@@ -76,6 +111,7 @@ export class Stake {
     this.amt = Math.min(this.amt, p.cash);
     this.range.value = String(this.amt);
     this.say();
+    const focus = [...row.children].indexOf(screen.activeElement!);
     row.replaceChildren(...MONEY_PRIZES.map((value, pick) => {
       const on = this.pick === pick, b = button('×' + value, on ? 'btn on' : 'btn', () => { this.pick = pick; this.act({ k: 'final', pick, amt: this.amt }); });
       b.style.setProperty('--face', `linear-gradient(${hex(pick, 1.35)}, ${hex(pick)} 55%, ${hex(pick, 0.7)})`);
@@ -86,6 +122,7 @@ export class Stake {
       b.append(odds);
       return b;
     }));
+    (row.children[focus] as HTMLElement | undefined)?.focus({ preventScroll: true });
   }
 
   /** Where the wheel and its people are on the screen. */

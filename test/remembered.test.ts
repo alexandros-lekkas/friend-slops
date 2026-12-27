@@ -46,8 +46,8 @@ describe('everything that can be chosen', () => {
     const board = files.find(({ f }) => f.endsWith('/settings-board.ts'))!.text;
     const rows = board.split('\n').filter((l) => /this\.(pick|toggle)\('/.test(l) && !/private/.test(l));
     expect(rows.length).toBeGreaterThan(4);
-    // The whole screen is the one thing browsers give only for a touch, every time.
-    for (const row of rows) expect(/choose\(/.test(row) || /requestFullscreen/.test(row), row.trim()).toBe(true);
+    // `hush` chooses two at once. The whole screen is the one thing browsers give only for a touch, every time.
+    for (const row of rows) expect(/choose\(|hush\(/.test(row) || /requestFullscreen/.test(row), row.trim()).toBe(true);
   });
   it('is on one of the two lists of what the page remembers', () => {
     const known = [...KEYS, ...STAYS];

@@ -83,7 +83,7 @@
         </script>
       </div>
       <div class="panel" id="home">
-        <h1><span>Friend</span><span>Slops</span></h1>
+        <h1 id="logo"><span>Friend</span><span>Slops</span></h1>
         <div id="post" class="post">
           <button class="btn main" id="rejoin" hidden>Rejoin</button>
           <button class="btn main" id="host">Play</button>
@@ -138,9 +138,9 @@
         <ul class="signs" id="members"></ul>
       </div>
       <div id="self">
-        <button class="btn round" data-look="-1" aria-label="Previous character"><i class="ui-icon painted">&#xe000;</i></button>
+        <button class="btn round" data-look="-1" aria-label="Previous character"><i class="ui-icon painted" data-sign="left">&#xe000;</i></button>
         <label><i class="my-face" aria-hidden="true"></i><input class="sign" id="name" maxlength="14" size="9" placeholder="Your name" aria-label="Your name" autocomplete="off" spellcheck="false" enterkeyhint="done" /></label>
-        <button class="btn round" data-look="1" aria-label="Next character"><i class="ui-icon painted">&#xe001;</i></button>
+        <button class="btn round" data-look="1" aria-label="Next character"><i class="ui-icon painted" data-sign="right">&#xe001;</i></button>
       </div>
       <button class="btn" id="learn">How to play</button>
       <button class="btn round" id="gear" aria-label="Settings"></button>

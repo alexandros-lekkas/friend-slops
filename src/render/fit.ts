@@ -89,6 +89,14 @@ export class Fit {
     this.active = undefined;
   }
 
+  /** The next place gets its light while this one is still on the screen. What both are made of keeps the light it is seen in. */
+  prepare(scene: LitScene): void {
+    const seen = new Set<THREE.Material>();
+    this.active?.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) seen.add(m); });
+    scene.reflect(this.renderer);
+    scene.baked?.apply(scene, seen);
+  }
+
   /** Start a picture with the active place's shadow map at the current resolution. */
   update(scene: LitScene, dt: number, busy = 0, menu = false): void {
     if (scene !== this.active) {

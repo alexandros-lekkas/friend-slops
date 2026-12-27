@@ -21,12 +21,17 @@ async function open(p, title, offline = false) {
   console.log(title, offline ? 'offline' : 'online', 'ready in', Date.now() - at, 'ms');
 }
 
-async function activate(p, previous) {
-  const version = await p.evaluate(async (previous) => {
+/**
+ * Moving must keep the open page in the browser. Going back may not: the old game's worker keeps only the newest other cache,
+ * and since the packs that is a pack. The server then has to answer for every file of the page that is still open.
+ */
+async function activate(p, previous, back = false) {
+  const version = await p.evaluate(async ([previous, back]) => {
     const text = await (await fetch('/sw.js', { cache: 'no-store' })).text();
     const [, prefix, version] = /(hungry-totem|friend-slops)-\$\{"(\w+)"/.exec(text);
     const name = prefix + '-' + version;
     const files = JSON.parse(/const FILES = (\[.*?\]);/.exec(text)[1]);
+    const packs = JSON.parse(/const PACKS = (\{.*\});/.exec(text)?.[1] ?? '{}');
     const entry = files.find((path) => /^\/assets\/index-[\w-]+\.js$/.test(path));
     const sw = navigator.serviceWorker;
     const r = await sw.register('/sw.js');
@@ -37,18 +42,25 @@ async function activate(p, previous) {
         const cache = await caches.open(name);
         const page = await cache.match('/');
         if (page && (await page.text()).includes(entry) && await cache.match(entry) && (await cache.keys()).length >= files.length) {
-          if (previous) {
+          if (previous && back) {
+            const own = previous.list.filter((path) => path.startsWith('/assets/'));
+            const got = await Promise.all(own.map(async (path) => {
+              const file = await fetch(path, { cache: 'no-store' });
+              return file.ok && !(file.headers.get('content-type') ?? '').includes('text/html');
+            }));
+            if (!own.includes(previous.entry) || got.includes(false)) throw Error('The open page lost its files: ' + own.filter((_, i) => !got[i]));
+          } else if (previous) {
             const before = await caches.open(previous.name);
             if (!await before.match(previous.entry) || !await before.match('/')) throw Error('Open page was evicted');
           }
-          return { name, entry, files: files.length };
+          return { name, entry, files: files.length, list: [...files, ...Object.values(packs).flatMap((pack) => pack.files)] };
         }
       }
       await new Promise((done) => setTimeout(done, 250));
     }
     throw Error('Missing active cache ' + name);
-  }, previous);
-  console.log('active', version);
+  }, [previous, back]);
+  console.log('active', version.name, version.entry, version.files);
   return version;
 }
 
@@ -83,7 +95,7 @@ try {
     const p = await browser.newPage();
     const time = await first.evaluate(() => game().session.world.time);
     await open(p, title);
-    current = await activate(p, current);
+    current = await activate(p, current, !target);
     assert.deepEqual(await state(p), saved);
     if (target) {
       await first.waitForFunction((time) => game().session.world.time > time, time);

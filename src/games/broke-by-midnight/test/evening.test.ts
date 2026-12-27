@@ -47,10 +47,16 @@ it('gives a first bettor a buffer once, and demonstrates a shove without a fine'
   run(g, 26);
   expect(g.events.filter((e) => e.k === 'shove' && e.p < 0 && e.hit === 0)).toHaveLength(1);
   expect(p.cash).toBe(loan(1));
-  for (let i = 0; i < 2; i++) {
+  const told = [0, 1].map(() => {
     p.cash -= 20;
-    payRound(w, 0, [{ s: 0, bet: { p: 0, amt: 20, pay: 0, pick: 0 } }]);
-  }
+    const bet = { p: 0, amt: 20, pay: 0, pick: 0 };
+    const events = payRound(w, 0, [{ s: 0, bet }]);
+    // A lost bet stays a lost bet. The present is told on its own.
+    expect(bet.pay).toBe(0);
+    expect(events.find((e) => e.k === 'net')).toMatchObject({ stake: 20, pay: 0 });
+    return events.filter((e) => e.k === 'welcome');
+  });
+  expect(told).toEqual([[{ k: 'welcome', p: 0, amt: WELCOME }], []]);
   expect(p.cash).toBe(loan(1) - 40 + WELCOME);
 });
 

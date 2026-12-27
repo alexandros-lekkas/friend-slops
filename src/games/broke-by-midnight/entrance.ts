@@ -10,7 +10,7 @@ import { Results } from './ui/results';
 import { Stake } from './ui/stake';
 import { Controls } from './party/input';
 import { idleInput } from '../party/types';
-import type { Actor } from './render/stage';
+import type { Actor, Cast } from './render/stage';
 import { View } from './render/view';
 import { leaveTables } from './games/leave';
 import { closeHall, hall, openHall, screen } from './screen';
@@ -22,8 +22,13 @@ import { standings } from './sim/world';
 import { $, button, el, icon } from './ui/dom';
 import { Hud } from './ui/hud';
 import { WORDMARK } from '../../plaza/wordmark';
+import '@fontsource/nunito/latin-800.css';
+import '@fontsource/nunito/latin-900.css';
 import style from './entrance.css?inline';
 import play from './ui/play.html?raw';
+
+// Signs, chips and cards are painted with these letters, and paint does not wait for a font.
+if (globalThis.document?.fonts) await Promise.allSettled(['800', '900'].map((weight) => document.fonts.load(`${weight} 20px Nunito`)));
 
 /** One table at the door. Scenery and controls belong to one visit. */
 export default (app: Library) => new Casino(app);
@@ -99,7 +104,17 @@ class Casino extends Round<World, Act, Event> {
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.hidden ? this.audio?.rest() : this.wake(), { signal });
   }
 
-  gamepad(pad: Gamepad | undefined, now: number, dt: number): void { this.controls.gamepad(pad, now, dt); }
+  prepare(waited: () => boolean): Promise<void> {
+    return this.view.prepare(() => this.crowd(), waited);
+  }
+  private crowd(): Cast {
+    return { rail: 0.68, choosing: false, crew: this.app.room()?.who.map(({ look }, id) => ({ id, look })) ?? [], podium: false };
+  }
+
+  gamepad(pad: Gamepad | undefined, now: number, dt: number): void {
+    this.controls.gamepad(pad, now, dt);
+    if (this.current?.world.phase === 'final') this.stake.gamepad(pad, now);
+  }
   get visible(): boolean { return !hall.hidden; }
   get paused(): boolean { return !$('pause').hidden || this.app.tuning(); }
   private get seated(): boolean { return (this.current?.world.players[this.current.me]?.at ?? -1) >= 0; }
@@ -186,11 +201,13 @@ class Casino extends Round<World, Act, Event> {
       return;
     }
     if (code === 'PadA' || code === 'Up' || code === 'Down') {
+      // The last stake has a slider as well: stake.ts.
+      if (this.current?.world.phase === 'final') return;
       if (this.seated && !this.paused && !this.intermission) {
         if (code === 'PadA') this.hud.panels.press();
         else this.hud.panels.tab(code === 'Up');
       } else if (!this.current || this.current.world.phase === 'lobby' || this.paused || this.intermission) {
-        const layer = this.paused ? '#pause' : this.intermission ? (this.current?.world.phase === 'final' ? '#stake' : '#receipt') : '#door';
+        const layer = this.paused ? '#pause' : this.intermission ? '#receipt' : '#door';
         const buttons = [...screen.querySelectorAll<HTMLButtonElement>(layer + ' button:enabled')].filter(b => b.offsetWidth);
         if (!buttons.length) return;
         const at = buttons.findIndex(b => b === screen.activeElement);

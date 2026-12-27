@@ -106,7 +106,22 @@ export class Finale {
       this.beams.push(beam);
       this.root.add(beam);
     }
+    this.root.visible = false;
     parent.add(this.root);
+  }
+
+  /** Builds one of those who may stand here later. False once all of them are there. */
+  expect(crew: { id: number; look: number }[]): boolean {
+    const next = crew.find((a) => this.people.get(a.id)?.look !== a.look);
+    if (next) { this.forget(next.id); this.enter(next.id, next.look); }
+    return !!next;
+  }
+  traverse(f: (o: THREE.Object3D) => void): void { this.root.traverse(f); }
+  private enter(id: number, look: number): One {
+    const one: One = { human: new Human(LOOKS[look % LOOKS.length], this.weak, this.wardrobe), look, x: 0, z: 0, vx: 0, vz: 0 };
+    this.root.add(one.human.root);
+    this.people.set(id, one);
+    return one;
   }
 
   /** `sign` hears where to write above each head, and with -99 where the hub is. `free` is how much of the picture above the buttons is mine. */
@@ -150,12 +165,8 @@ export class Finale {
       const first = winners.indexOf(a);
       if (first >= 0 && won > 0.35) [x, z] = [FRONT.x + (first - (winners.length - 1) / 2) * 1.05, FRONT.z];
       else if (winners.length && tall && z > 8.5) [x, z] = [x + Math.sign(x || 1) * 0.35, 7.9];
-      if (!one) {
-        one = { human: new Human(LOOKS[a.look % LOOKS.length], this.weak, this.wardrobe), look: a.look, x: first >= 0 ? x : spots[i][0], z: first >= 0 ? z : spots[i][1], vx: 0, vz: 0 };
-        this.root.add(one.human.root);
-        this.people.set(a.id, one);
-      }
-      const dx = x - one.x, dz = z - one.z, far = hypot(dx, dz), go = min(far, (still || fresh ? 99 : 3.1) * dt), pace = far > 1e-3 ? go / far : 0;
+      if (!one || fresh) { one ??= this.enter(a.id, a.look); one.x = x; one.z = z; }
+      const dx = x - one.x, dz = z - one.z, far = hypot(dx, dz), go = min(far, (still ? 99 : 3.1) * dt), pace = far > 1e-3 ? go / far : 0;
       one.x += dx * pace; one.z += dz * pace;
       one.vx = still ? 0 : dx * pace / max(dt, 1e-3); one.vz = still ? 0 : dz * pace / max(dt, 1e-3);
       const { human } = one, bet = f.bets[a.id < 200 ? a.id : 199 - a.id], paid = bet && bet.amt > 0 ? moneyWheelPay(bet.pick, f.result ?? 0) > 0 : undefined;
@@ -226,6 +237,7 @@ export class Finale {
     this.root.visible = false;
     this.shot = undefined;
     this.dark.material.opacity = 0;
-    for (const id of [...this.people.keys()]) this.forget(id);
+    this.clear();
   }
+  clear(): void { for (const id of [...this.people.keys()]) this.forget(id); }
 }

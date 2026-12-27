@@ -8,7 +8,7 @@ import { brotliCompressSync, constants } from 'node:zlib';
 export const games = {
   'broke-by-midnight': {
     limit: 2_750_000,
-    files: [/^assets\/entrance-.*\.js$/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse|personBare)\w+-.*\.bin$/],
+    files: [/^assets\/entrance-.*\.(js|css)$/, /^assets\/nunito-/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse|personBare)\w+-.*\.bin$/],
   },
   'hungry-totem': {
     limit: 6_800_000,
@@ -22,7 +22,7 @@ const people = /^(art\/face-\d+\.webp|assets\/person\d+-)/;
 // visit needs the chosen outfit only. A saved game needs all of them for bots.
 const outfit = /^assets\/(?:plaza|island|day[a-z]+)-[\w-]+\.bin$/;
 const plaza = /^assets\/(plaza|totem)-/;
-const shared = /^(art\/(icon-|logo\.webp|house-|face-fisherman)|assets\/(round|raft|b[123])-|assets\/(clothes\.worker|thin\.worker|shapes\.worker|ticker\.worker|worker|keep\.worklet)-)/;
+const shared = /^(art\/(icon-|house-|face-fisherman)|assets\/felt-|assets\/(clothes\.worker|thin\.worker|shapes\.worker|ticker\.worker|worker|keep\.worklet)-)/;
 const hash = (files, read) => {
   const digest = createHash('sha256');
   for (const file of files) digest.update(file).update('\0').update(read(file));
