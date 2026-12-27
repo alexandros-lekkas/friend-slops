@@ -1,6 +1,6 @@
 /**
- * Menu pictures of the people, 288 square on transparent ground: who-0.webp ... as they go about on the plaza, face-0.webp ... in their
- * holiday clothes, for the island. Run after a change to src/render/cast.ts, with a dev server running:
+ * Menu pictures of the people, 288 square on transparent ground: who-0.webp ... as they go about on the plaza, face-0.webp ... for the island.
+ * The two places currently share everyday clothes. Run after a change to src/render/cast.ts, with a dev server running:
  *   node tools/who.mjs [http://localhost:5173] [--out public/art] [--wear island --name face]
  */
 import { LOOK_IDS } from '../src/people.ts';

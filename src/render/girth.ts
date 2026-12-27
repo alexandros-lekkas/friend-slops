@@ -85,7 +85,10 @@ export class Girth {
       this.load = { top: [y, z, roll.max.x * 0.8], foot: [bag.min.y, bag.max.z], head, free: Math.hypot(head - y, z) };
     }
     // Hair and hats count, the end of a brim does not.
-    this.skull = Math.max(face * 1.05, skull.sort((a, b) => a - b)[Math.floor(skull.length * 0.7)] ?? 0);
+    // A finely tessellated hat can have more samples than the whole face.
+    // Pick the skull from inside the brim and let the rim test below handle its width.
+    const cheek = skull.filter((r) => r < face * 1.45);
+    this.skull = Math.max(face * 1.05, cheek.sort((a, b) => a - b)[Math.floor(cheek.length * 0.7)] ?? 0);
     // Only what is wide at the sides counts, not the peak of a cap.
     const rim: number[][] = [];
     for (const i of heads) if (Math.hypot(at.getX(i), at.getZ(i)) > this.skull * 1.35) rim.push([Math.abs(at.getX(i)), at.getY(i), at.getZ(i)]);

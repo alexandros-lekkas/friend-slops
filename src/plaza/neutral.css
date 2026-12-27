@@ -60,6 +60,9 @@ body[data-plaza] {
   #menu:has(#home:not([hidden])) #fresh { top: var(--t); right: calc(var(--r) + 2 * var(--step)); }
   #menu:has(#whole:not([hidden])):has(#offer[hidden]) #fresh { right: calc(var(--r) + 3 * var(--step)); }
 
+  /* On rotation, switch the whole menu to the new layout in the same frame as the title. */
+  #menu:not([hidden]) { transition-property: opacity; }
+
   /* Two lines of die-cut lettering. */
   #menu #home {
     --wide: min(340px, 38vw, 81vh);
