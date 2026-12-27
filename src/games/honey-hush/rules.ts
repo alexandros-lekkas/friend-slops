@@ -1,7 +1,7 @@
 import { hypot } from '../../sim/exact';
 import { RUNS, TICK } from '../../sim/stride';
 import { around, goTo, personality, type Circle, type Point } from '../party/bots';
-import { walking, type Field, type Runner } from '../party/walking';
+import { chance, walking, type Field, type Runner } from '../party/walking';
 
 export const ROUND = 90;
 /** Beyond this line the bear does not look, and what you carry is yours. */
@@ -30,6 +30,8 @@ export interface HoneyState {
   phase: Phase; until: number; since: number; cycle: number; pockets: Pocket[]; drops: Drop[];
   /** When the pot between its paws is there again. */
   bigAt: number;
+  /** Drawn anew every round: who starts where, who goes first and what the bots are like. */
+  luck: number;
 }
 export type HoneyWorld = Field<HoneyState>;
 export type Action = { k: 'shove' };
@@ -40,13 +42,16 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 const far = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
 const trip = (bag: Pocket) => bag.paw < 0 ? ROAR : LICK;
 export const caught = (w: HoneyWorld, seat: number) => w.clock - w.state.pockets[seat].flight < trip(w.state.pockets[seat]).out;
-export const landing = (seat: number): Point => ({ x: -2.4 + (seat * 3 % 8), z: 6.6 + seat % 3 * 0.35 });
+/** Everybody in one row, so nobody is nearer to the cave: the first four in the middle, the others outside them. By lot, never by who joined first. */
+export const slot = (seat: number, luck: number) => seat - seat % 4 + (seat + luck) % 4;
+const row = (n: number) => (n % 2 ? 1 : -1) * (Math.floor(n / 2) + 0.5) * 1.35;
+export const landing = (seat: number, luck: number): Point => ({ x: row(slot(seat, luck)), z: 6.9 });
 /** Now and then it opens one eye and goes back to sleep. */
 export const bluff = (cycle: number) => cycle % 4 === 2;
 
 /** The way through the air. Host, guest and picture all ask here. */
-export function carried(bag: Pocket, seat: number, clock: number) {
-  const t = clock - bag.flight, way = trip(bag), end = landing(seat);
+export function carried(bag: Pocket, seat: number, clock: number, luck: number) {
+  const t = clock - bag.flight, way = trip(bag), end = landing(seat, luck);
   const face = bag.paw < 0 ? { x: bag.fromX, y: 0, z: bag.fromZ } : { x: bag.paw ? 1.25 : -1.25, y: 2.05, z: -3.5 };
   if (t < way.fly) {
     const k = way.up ? clamp(t / way.up, 0, 1) : 1, e = k * k * (3 - 2 * k);
@@ -59,7 +64,7 @@ export function carried(bag: Pocket, seat: number, clock: number) {
 function place(p: Runner, w: HoneyWorld): boolean {
   const bag = w.state.pockets[p.id];
   if (!bag || !caught(w, p.id)) return false;
-  const { x, y, z } = carried(bag, p.id, w.clock);
+  const { x, y, z } = carried(bag, p.id, w.clock, w.state.luck);
   p.x = x; p.y = y; p.z = z;
   p.vx = p.vy = p.vz = 0;
   p.grounded = y <= 0;
@@ -95,13 +100,13 @@ function shove(w: HoneyWorld, seat: number, events: Event[]): void {
 /** Where the bear lies, for bots to walk round each other and the big pot. */
 const NOSE: Circle = { ...BIG, radius: 0.5 };
 /** The same luck for a bot and a nap in every browser. */
-const luck = (p: Runner, w: HoneyWorld, salt = 0) => personality(p.id * 97 + w.state.cycle * 13 + salt).taunt;
+const luck = (p: Runner, w: HoneyWorld, salt = 0) => personality(w.state.luck * 31 + p.id * 97 + w.state.cycle * 13 + salt).taunt;
 
 export const honey = walking<HoneyState, Action, Event>({
-  create: () => ({ phase: 'sleep', until: 6, since: 0, cycle: 0, pockets: [], drops: [], bigAt: 0 }),
+  create: () => ({ phase: 'sleep', until: 6, since: 0, cycle: 0, pockets: [], drops: [], bigAt: 0, luck: chance(1e6) }),
   bots: 4,
   spawn(p, w) {
-    p.x = (p.id % 4 - 1.5) * 1.5; p.z = 5.3 + Math.floor(p.id / 4) * 1.2;
+    p.x = row(slot(p.id, w.state.luck)); p.z = 5.3;
     w.state.pockets[p.id] ??= fresh();
   },
   fence(p, w) {
@@ -115,8 +120,8 @@ export const honey = walking<HoneyState, Action, Event>({
     p.x = clamp(p.x, -5.6, 5.6); p.z = clamp(p.z, Math.abs(p.x) < 2 ? -4.35 : -4.9, 7.8);
   },
   bot(p, w) {
-    const s = w.state, bag = s.pockets[p.id], inside = p.z < HOME;
-    if (caught(w, p.id) || w.clock < 0.4 + p.id * 0.35) return {};
+    const s = w.state, bag = s.pockets[p.id], inside = p.z < HOME, at = slot(p.id, s.luck);
+    if (caught(w, p.id) || w.clock < 0.4 + luck(p, w, 1) * 1.05) return {};
     // Some stop late. That is how a newcomer learns what the bear does.
     const warned = s.phase === 'stir' ? w.clock - s.since : s.phase === 'watch' ? STIR + w.clock - s.since : -1;
     if (inside ? warned > (luck(p, w) < 0.45 ? STIR + 0.5 : 0.25 + luck(p, w, 5) * 0.6) : warned >= 0) return {};
@@ -124,8 +129,8 @@ export const honey = walking<HoneyState, Action, Event>({
     const loot = bag.big || bag.honey >= 3 || bag.honey > 0 && luck(p, w, 3) < 0.3;
     const drop = s.drops.find((d) => far(d, p) < 2.5 && w.clock - d.at > 0.4);
     const brave = w.clock >= s.bigAt && !bag.honey && luck(p, w, 9) < 0.35;
-    const goal = loot ? { x: p.x * 0.8, z: 5.4 } : drop && !bag.big ? drop : brave ? BIG : { x: POTS[p.id % 2] + (p.id % 4 < 2 ? -0.45 : 0.45), z: -4.3 };
-    return { ...(brave || loot ? goTo(p, goal, 0.25) : around(p, goal, [NOSE], 0.4, p.id % 2 ? 1 : -1)), ...(far(p, goal) < 0.25 && { mx: 0, mz: 0 }), sprint: !!loot && luck(p, w, 4) < 0.35 };
+    const goal = loot ? { x: p.x * 0.8, z: 5.4 } : drop && !bag.big ? drop : brave ? BIG : { x: POTS[at % 2] + (at % 4 < 2 ? -0.45 : 0.45), z: -4.3 };
+    return { ...(brave || loot ? goTo(p, goal, 0.25) : around(p, goal, [NOSE], 0.4, at % 2 ? 1 : -1)), ...(far(p, goal) < 0.25 && { mx: 0, mz: 0 }), sprint: !!loot && luck(p, w, 4) < 0.35 };
   },
   valid: (a) => !!a && typeof a === 'object' && a.k === 'shove',
   act: (w, seat, _a, events) => shove(w, seat, events),
@@ -144,7 +149,9 @@ export const honey = walking<HoneyState, Action, Event>({
       else { next('settle', 0.7); events.push({ k: 'doze' }); }
     }
     let noise = 0;
-    for (const p of w.players) {
+    const first = (s.luck + s.cycle) % w.players.length;
+    for (let i = 0; i < w.players.length; i++) {
+      const p = w.players[(first + i) % w.players.length];
       const bag = s.pockets[p.id];
       if (!p.here) continue;
       if (caught(w, p.id)) {
