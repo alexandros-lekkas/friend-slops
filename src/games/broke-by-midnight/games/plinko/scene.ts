@@ -120,11 +120,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
       // A short brass tongue for the high pockets, long for the low ones.
       for (let i = 0; i < BINS.length; i++) {
         const x = (i - 5) * PEG, y = level(i) + 0.2;
-        k.box('glow', 0xe2a752, 0.037, 1.38 - y, 0.012, { x, y: (y + 1.38) / 2, z: 0.245 }, 0);
+        k.box('glow', 0xe2a752, 0.048, 1.38 - y, 0.012, { x, y: (y + 1.38) / 2, z: 0.245 }, 0);
         k.ball('glow', 0xffe399, 0.042, { x, y: 1.37, z: 0.25, sz: 0.5 }, 8);
       }
       for (const y of [0.436, 1.287]) k.box('metal', BRASS, 4.58, 0.026, 0.035, { y, z: 0.23 }, 0.008);
-      sign('PLINKO', 0x52e0ff, 0.72, PLINKO.x, 4.62, PLINKO.z + 0.1);
+      sign('PLINKO', 0x57b8cc, 0.68, PLINKO.x, 4.62, PLINKO.z + 0.1);
     },
     event(_view, e, _w, mine) {
       if (e.k === 'bet') me = mine;
@@ -163,9 +163,9 @@ export function scene(tables: Tables, ids: number[]): Scene {
             if (a < 0 || a >= ROWS) continue;
             const r = Math.floor(a), f = a - r, size = 1 - j / 16;
             const cx = x(r) + (x(r + 1) - x(r)) * f;
-            matrix.makeScale(0.32 * size, 0.32 * size, 1).setPosition(PLINKO.x + cx, 3.78 - a * DROP_ROW + 0.42 * f * (1 - f), PLINKO.z + 0.025);
+            matrix.makeScale(0.35 * size, 0.35 * size, 1).setPosition(PLINKO.x + cx, 3.78 - a * DROP_ROW + 0.42 * f * (1 - f), PLINKO.z + 0.025);
             streak.setMatrixAt(glowCount, matrix);
-            streak.setColorAt(glowCount++, color.setHex(0xffb64d).multiplyScalar(size * 0.65));
+            streak.setColorAt(glowCount++, color.setHex(0xffb64d).multiplyScalar(size * 0.92));
           }
           // The last three impacts fade in the ball's wake. Never light a future fork.
           for (let i = row; i >= 0 && i > row - 3 && trail < MOST; i--) {
@@ -177,6 +177,12 @@ export function scene(tables: Tables, ids: number[]): Scene {
             sparks.setColorAt(trail++, color.setHex(0xffdf8f).multiplyScalar(size * 2.4));
           }
         }
+      }
+      for (const lane of nearing) {
+        if (glowCount >= MOST) break;
+        matrix.makeScale(0.6, 0.5, 1).setPosition(PLINKO.x + (lane - 5) * PEG, 1.38, PLINKO.z + 0.29);
+        streak.setMatrixAt(glowCount, matrix);
+        streak.setColorAt(glowCount++, color.setHex(0xffad27));
       }
       for (const [mesh, count] of [[balls, n], [halos, own], [sparks, trail], [streak, glowCount]] as const) {
         mesh.count = count;

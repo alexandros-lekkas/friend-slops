@@ -90,3 +90,7 @@
   .toast.clink svg { animation: raise-glasses 650ms ease-out; }
   @keyframes raise-glasses { 25%, 45% { transform: translateY(-1px) scale(1.04); } }
 }
+@media (min-width: 1000px) and (min-height: 600px) {
+  #hud #panel:is([data-kind=plinko], [data-kind=mines]) .line .chip { font-size: 17px; min-height: 50px; min-width: 50px; }
+  #hud #panel:is([data-kind=plinko], [data-kind=mines]) .big { min-height: 60px; width: 90%; }
+}

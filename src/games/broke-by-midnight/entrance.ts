@@ -63,6 +63,7 @@ export class Casino implements GateGame<TableSession> {
     controls.onLock = (on) => { if (!on && this.current && !this.busy && !this.paused) this.pause(); };
     controls.onKey = (code) => this.key(code);
     this.hud = new Hud((a) => this.act(a), () => this.audio, controls.touch, app.invite);
+    controls.onTableButton = button => controls.owns() && this.seated && this.hud.panels.pad(button);
     this.hud.panels.onLeave = () => this.act({ k: 'leave' });
     $('back').onclick = app.outside;
     $('next').onclick = () => {

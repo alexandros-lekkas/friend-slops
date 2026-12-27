@@ -158,14 +158,14 @@ export function scene(tables: Tables, ids: number[]): Scene {
         }
         const age = Math.max(0, w.clock - last.at);
         const turn = Math.min(1, age / 0.26);
-        const amount = Math.round(take + (last.from - take) * (1 - Math.min(1, age / 0.36)) ** 2);
+        const amount = Math.round(take + (last.from - take) * (1 - Math.min(1, age / 0.28)) ** 2);
         for (let i = 0; i < TILES; i++) {
           const safe = open.includes(i), hit = i === bomb;
           const focus = mine.s === s && mine.over === i && !safe && !hit;
           const flipping = safe && i === open.at(-1) && turn < 1;
           const lift = flipping ? Math.sin(Math.PI * turn) : 0;
           const show = safe && (!flipping || turn >= 0.5);
-          const shade = hit ? 0xff3b30 : flipping ? 0xffd351 : show ? 0x784118 : focus ? 0x51e9a1 : 0x13a366;
+          const shade = hit ? 0xff3b30 : flipping ? 0xffd351 : show ? 0x784118 : focus ? 0x77ffa9 : b ? 0x13b377 : 0x117d5a;
           const height = focus ? mine.held ? 0.025 : 0.013 : lift * 0.049;
           const scale = focus && mine.held ? 1.075 : focus ? 1.04 : 1;
           put(tiles, n * TILES + i, s, i, height, shade, 1 + lift, scale, show || hit ? 0.32 : 1);

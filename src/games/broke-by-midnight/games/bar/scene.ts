@@ -135,7 +135,7 @@ export function scene(tables: Tables, [place]: number[]): Scene {
       eye.y = 1.62;
       eye.x += (x - eye.x) * 0.7;
       eye.z += 0.5;
-      target.set(portrait ? x - 0.5 : x + 0.45, portrait ? 1.4 : 1.52, BAR.z - 0.75);
+      target.set(portrait ? x - 0.5 : x + (innerHeight <= 520 ? 0.04 : 0.45), portrait ? 1.4 : 1.52, BAR.z - 0.75);
       box(target.x, target.y, target.z, portrait ? 1.75 : 2.45, 1.64, 0.2);
     },
   };
