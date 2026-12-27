@@ -55,6 +55,8 @@ function groundColor(c: THREE.Color, soilOf: THREE.Vector4, x: number, z: number
   lay('sand', smooth((1.75 - h + patch * 0.5) / 0.6), 'sand');
   lay('wet', smooth((0.45 - h) / 0.5), 'sand');
   lay('bed', smooth((-0.4 - h) / 1.6), 'sand');
+  // Pale ridges and darker pockets of damp sand above the water line.
+  if (sand > 0 && h > 0) c.multiplyScalar(1 + sand * smooth(h * 3) * (noise(x / 3, z / 3) - 0.5) * 0.62);
   lay('path', pavedAt(x, z) * (0.6 + 0.4 * patch), 'path');
   for (const p of PLACES) {
     const d = Math.hypot(p.x - x, p.z - z);
