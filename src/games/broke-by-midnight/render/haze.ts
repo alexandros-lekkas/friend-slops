@@ -1,6 +1,6 @@
 /** Air under the pendant lamps. Smoke, drifting dust and glints, in three draws. */
 import * as THREE from 'three';
-import { JACK, ROULETTE, SLOT_Z, TRACK } from '../sim/room';
+import { JACK, ROULETTE, SLOTS, TRACK } from '../sim/room';
 import { PENDANT } from './lamps';
 
 export function haze(weak: boolean) {
@@ -78,8 +78,8 @@ export function haze(weak: boolean) {
       halo(x + r * Math.cos(a), y + 0.09, 5.2 + r * Math.sin(a), 0.59, 0.25);
     }
   }
-  SLOT_Z.forEach((z, i) => {
-    for (let j = -2; j <= 2; j++) halo(-16.88, 2.2 + [0.4, 0.27, 0.15][Math.abs(j)], z - j * 0.176, 0.63, 0.56, i * 6 + j + 2);
+  SLOTS.forEach(({ x, z }, i) => {
+    for (let j = -2; j <= 2; j++) halo(x + 0.22, 2.2 + [0.4, 0.27, 0.15][Math.abs(j)], z - j * 0.176, 0.63, 0.56, i * 6 + j + 2);
   });
   for (const x of [12.4, 14.55, 16.7]) for (const y of [1.13, 1.69, 2.25, 2.81]) halo(x, y, -12.9, 1.85, 0.17);
   // The bar's neon cocktail fizzes. Three bubbles take turns popping above the rim.

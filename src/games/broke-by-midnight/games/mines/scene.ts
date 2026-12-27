@@ -126,7 +126,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
           k.turned('metal', 0xb3adb6, [[0.056, -0.02], [0.05, 0.01], [0.034, 0.02], [0.026, 0.108], [0, 0.114]], horn(0.262), 8);
         }
       }
-      sign('MINES', 0xffb52e, 0.95, -17.65, 3.4, 5.5, Math.PI / 2);
+      sign('MINES', 0xffb52e, 0.95, -17.65, 3.4, -12.3, Math.PI / 2);
     },
     event(view, e, _w, me, at) {
       if (e.k !== 'bomb' || !at) return;

@@ -1,12 +1,12 @@
 /** Where the light of the still room comes from. Read by tools/broke-by-midnight/light.mjs, which works out how it falls; the game only sees the result. */
-import { BAR, CRAPS, HILO, HALF_X, HALF_Z, JACK, MINES_Z, MONEY_WHEEL_AT, PLINKO, POKER, ROCKET, ROULETTE, SHARK, SHOP, SINK, SLOT_Z, TRACK } from '../sim/room';
+import { BAR, CRAPS, HILO, HALF_X, HALF_Z, JACK, MINES_Z, MONEY_WHEEL_AT, PLINKO, POKER, ROCKET, ROULETTE, SHARK, SHOP, SINK, SLOTS, TRACK } from '../sim/room';
 
 /** The box the light is known in, and how many points across, up and deep. */
 export const GRID = { x: -HALF_X, y: 0.05, z: -HALF_Z, w: HALF_X * 2, h: 5.5, d: HALF_Z * 2, nx: 72, ny: 14, nz: 52 };
 /** The brightest light that the pictures can hold. */
 export const MOST = 1.2;
 /** Bottom of the green shade. It hangs in the middle of the felt, above the sightline across it. */
-export const PENDANT = { ...POKER, y: 2.24 };
+export const PENDANT = { ...POKER, y: 2.48 };
 
 export interface Lamp {
   at: [x: number, y: number, z: number];
@@ -44,7 +44,7 @@ export const LAMPS: Lamp[] = [
   { at: [0, 4.65, 3.8], to: [0, 3.6, 2.55], size: [1.8, 0.6], wide: 94, color: 0xffb569, power: 32 },
   ...[-13.8, -5.35, 4.8].map((x): Lamp => ({ at: [x, 4.16, -10.7], to: [x, 2.3, -12.7], size: [1.3, 0.48], wide: 84, color: 0xffc777, power: 43 })),
   // The machines glow in their own colours.
-  ...SLOT_Z.map((z): Lamp => ({ at: [-15.9, 1.75, z], to: [-12.5, 0.4, z], size: [0.9, 1], wide: 150, color: 0xff5a5a, power: 16 })),
+  ...SLOTS.map(({ x, z }): Lamp => ({ at: [x + 0.72, 1.75, z], to: [x + 3.7, 0.4, z], size: [0.9, 1], wide: 150, color: 0xff5a5a, power: 16 })),
   ...MINES_Z.map((z): Lamp => ({ at: [-15.9, 1.6, z], to: [-12.5, 0.4, z], size: [0.9, 0.9], wide: 150, color: 0x6affa8, power: 9 })),
   down(-14.6, 4.6, -2.9, 0.8, 5, 60, 0xffb070, 100),
   { at: [PLINKO.x, 2.2, PLINKO.z + 1], to: [PLINKO.x, 0.8, PLINKO.z + 6], size: [3.6, 2.4], wide: 150, color: 0x8a6aff, power: 60 },

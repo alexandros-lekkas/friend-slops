@@ -39,9 +39,18 @@ export class Kit {
   private parts = new Map<Finish, THREE.BufferGeometry[]>();
   private base = new THREE.Matrix4();
 
+  private mount?: THREE.Matrix4();
+
+  /** Place a whole fixture, including its local origins, in the room. */
+  on(mount?: THREE.Matrix4): this {
+    this.mount = mount;
+    return this.from();
+  }
+
   /** Everything after this is placed from here. */
   from(x = 0, y = 0, z = 0, ry = 0): this {
     this.base.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), s.set(1, 1, 1));
+    if (this.mount) this.base.premultiply(this.mount);
     return this;
   }
   add(finish: Finish, color: number, geo: THREE.BufferGeometry, p: Put = {}): this {

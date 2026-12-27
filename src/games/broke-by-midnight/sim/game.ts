@@ -1,5 +1,5 @@
 /** The rules. No drawing, no network, no real clock: tests play whole games with it. */
-import { PLACES, START } from './room';
+import { barriers, PLACES, START } from './room';
 import type { Body, Input, Rules } from '../party/types';
 import { TICK, move } from './move';
 import * as rules from '../games/rules';
@@ -31,7 +31,7 @@ export function walk(w: World, p: Body, me: Player, input: Input): void {
   }
   // A new prediction starts at the last acknowledged press, including any jump buffered in the air.
   if (p !== me && p.jumpHeld === undefined) { p.jumpHeld = me.jumpHeld; p.buffer = me.buffer; }
-  move(p, input, down, me.coffee ? 1.45 : 1);
+  move(p, input, down, me.coffee ? 1.45 : 1, TICK, barriers(w));
 }
 /** How close two people get. */
 const ROOM = 0.62;
