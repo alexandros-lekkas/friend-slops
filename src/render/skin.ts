@@ -93,6 +93,11 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
           diffuseColor.rgb *= paint * paint;
           open = saturate((vColor.a * 0.5 - kind) / 0.9375);
         } else diffuseColor.rgb *= paint;
+        // A long triangle between a cuff and a sock must not drag the cuff shadow down the shin.
+        if (WORN == 0.0 && (flesh || cloth)) {
+          float lowerLeg = smoothstep(0.1, 0.19, vRest.y) * (1.0 - smoothstep(0.39, 0.53, vRest.y));
+          open = mix(open, 0.91, lowerLeg * (flesh ? 0.72 : 0.6));
+        }
         creep = flesh ? vec3(0.4, 0.22, 0.16) : cloth || hair ? vec3(0.16) : vec3(0.1);
         creep *= 1.0 - 0.5 * WORN;
         tame = flesh ? 0.52 : 0.25;
@@ -154,7 +159,7 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
           float cover = smoothstep(0.0, 0.48, 1.0 - open);
           float down = smoothstep(-0.2, 0.93, -dot(normal, viewMatrix[1].xyz));
           diffuseColor.rgb *= (1.0 - 0.32 * cover) * (1.0 - 0.28 * down);
-          if (flesh) diffuseColor.rgb *= vec3(0.94, 0.96, 1.0);
+          if (flesh) diffuseColor.rgb *= vec3(0.96, 0.88, 0.82) * (1.0 - 0.15 * smoothstep(0.47, 0.91, paint.g));
           if (cloth) diffuseColor.rgb *= mix(0.72, 0.95, smoothstep(0.47, 0.65, vRest.y));
         }
         #include <lights_physical_fragment>
@@ -201,7 +206,7 @@ export function skinned(material: THREE.MeshStandardMaterial, worn = false, hole
         #include <opaque_fragment>
         ${holed ? 'gl_FragColor = vec4(gl_FragColor.rgb, sunk);' : ''}`);
   };
-  material.customProgramCacheKey = () => `person23v${worn}${holed}`;
+  material.customProgramCacheKey = () => `person24v${worn}${holed}`;
   return material;
 }
 

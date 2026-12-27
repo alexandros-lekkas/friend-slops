@@ -43,7 +43,7 @@ const make = async (key: string): Promise<string> => {
   const box = new THREE.Box3().setFromObject(person.root);
   const [y, d] = killer ? [box.max.y - (key === 'clown' ? 0.5 : 0.56), 11] : [box.max.y - 0.33, 6.4];
   // Everybody's head is the same size here too, and high hair takes only as much room as it needs.
-  const top = Math.max(box.max.y + 0.052, 1.686), tall = 0.921;
+  const top = Math.max(box.max.y + 0.052, 1.686), tall = 0.963;
   const cam = new THREE.PerspectiveCamera(killer ? (key === 'clown' ? 6 : 6.6) : 6.3, 1, 0.1, 50);
   cam.position.set(0, y + 0.1, d);
   cam.lookAt(0, y, 0);

@@ -949,6 +949,7 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     }
 
     // --- What the arms are busy with ---
+    this.wantedTouch = 0;
     let busy = '';
     if (p.emote && (mode === 'ground' || mode === 'bench' || mode === 'sit' || mode === 'dance' || mode === 'ghost')) {
       if (mode === 'ground') this.lamp(p, 0, 0);
@@ -972,8 +973,9 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     if (this.clown && !(this.grasp && mode === 'climb') && !p.emote && p.carry < 0 && p.grip < 0 && busy !== 'win' && busy !== 'stun' && busy !== 'toil' && mode !== 'loose' && mode !== 'rise') { this.secondHand(p); this.twoHanded = true; } else this.twoHanded = false;
 
     // --- From one thing to the next without a jump ---
+    this.touch = clamp(this.wantedTouch, this.touch - dt * 0.85, this.touch + dt * 0.95);
     const quick = busy === 'punch' || busy === 'swing' || busy === 'cast' || busy === 'throw';
-    if (!fresh && (mode !== was || (loose && this.rolling === 0))) this.carryOver(0, CHANNELS, mode === 'loose' ? 16 : mode === 'kick' ? 60 : mode === 'climb' ? 26 : mode === 'sit' ? 6.5 : mode === 'dive' ? 17 : was === 'loose' ? (mode === 'rise' ? 13 : 7.5) : was === 'swim' ? 5 : was === 'climb' ? 12 : mode === 'ground' && was === 'air' ? 18 : 12, was === 'swim');
+    if (!fresh && (mode !== was || (loose && this.rolling === 0))) this.carryOver(0, CHANNELS, mode === 'loose' ? 16 : mode === 'kick' ? 60 : mode === 'climb' ? 26 : mode === 'sit' ? 6.5 : mode === 'dive' ? 17 : was === 'loose' ? (mode === 'rise' ? 13 : 7.5) : was === 'swim' ? 5 : was === 'climb' ? 12 : mode === 'ground' && was === 'air' ? 18 : was === 'dance' ? 10 : 12, was === 'swim');
     else if (!fresh && busy !== this.arms) {
       if (quick) this.carryOver(0, CHANNELS, busy === 'punch' || busy === 'throw' ? 34 : 15, true);
       else if (busy === 'jump') this.carryOver(0, CHANNELS, 30, true);
@@ -3355,10 +3357,18 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     return what;
   }
 
+  /** How deeply a resting mitten may settle into its pocket or around a strap. */
+  private touch = 0;
+  private wantedTouch = 0;
+  contact(side: number): number {
+    return side || this.stance === 'pouch' || this.stance === 'pockets' ? this.touch : 0;
+  }
+
   /** Settle onto one leg. The chest counters the slope of the hips and the hands find the clothes. */
   private resting(amount: number): void {
     const { want: w, stance: rest } = this;
-    const weight = rest === 'hip' || rest === 'strap' ? -1 : rest === 'hips' || rest === 'pouch' ? 0.22 : 1;
+    this.wantedTouch = amount * (rest === 'pouch' ? 0.125 : rest === 'pockets' ? 0.097 : rest === 'strap' ? 0.044 : 0);
+    const weight = rest === 'hip' ? -1 : rest === 'strap' ? -0.24 : rest === 'hips' || rest === 'pouch' ? 0.22 : 1;
     w[C.hx] += 0.036 * weight * amount;
     w[C.hr] += 0.065 * weight * amount;
     w[C.cr] -= 0.129 * weight * amount;
@@ -3373,12 +3383,12 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
     };
     switch (rest) {
       case 'hip': place(1, 0.197, 0.661, 0.102, 2.05); break;
-      case 'strap': place(1, 0.115, 0.85, 0.181, 1.24); break;
-      case 'bag': place(1, 0.051, 0.779, 0.219, 1.58); break;
+      case 'strap': place(1, 0.121, 0.862, 0.176, 0.8); break;
+      case 'bag': place(1, 0.128, 0.687, 0.189, 1.85); break;
       case 'hips': for (const s of [0, 1]) place(s, 0.242, 0.655, 0.092, 2.08); break;
       case 'pockets': for (const s of [0, 1]) place(s, 0.141, 0.586, 0.072, 1.42); break;
       case 'back': for (const s of [0, 1]) place(s, 0.138, 0.588, -0.164, 1.68); break;
-      case 'pouch': for (const s of [0, 1]) place(s, 0.079, 0.697, 0.134, 1.78); break;
+      case 'pouch': for (const s of [0, 1]) place(s, 0.092, 0.69, 0.118, 1.82); break;
     }
   }
 
