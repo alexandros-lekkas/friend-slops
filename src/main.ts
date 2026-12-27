@@ -1445,7 +1445,10 @@ $('again').onclick = () => {
   else if (lobby.duel && lobby.mayDuel) void duel();
   else toRoom(lobby);
 };
-controls.onMenu = (pad, now) => { if (!emotes.pad(pad)) padMenu(pad, now); };
+controls.onMenu = (pad, now, dt = 1 / 60) => {
+  if (casino?.visible && !settingsBoard.isOpen) return casino.controls.gamepad(pad, now, dt);
+  if (!emotes.pad(pad)) padMenu(pad, now);
+};
 const settingsBoard = new SettingsBoard(controls.touch, whole);
 $('gear').innerHTML = icon('gear');
 $('gear').onclick = $('tune').onclick = () => settingsBoard.open();
