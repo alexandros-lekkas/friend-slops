@@ -1,5 +1,6 @@
 /** People: puts a body on its bones and holds what they hold. How they move is in motion.ts. */
 import { makeGarland } from './flowers';
+import { spreadHem } from './hem';
 import { Mark } from './weight';
 import * as THREE from 'three';
 import { atHelm, type ItemKind, type Player } from '../sim/game';
@@ -1122,6 +1123,14 @@ export class Person {
       if (loose) POLE.set(k * 0.3, 0, 1);
       this.bend(THIGH + s, SHIN + s, FROM, TO, POLE, HIP_Q);
       this.set(FOOT + s, TIP, turnOf(FOOT_Q, w[s ? C.gp : C.fp], toes, m.tilt(s)).multiply(this.straight[s]));
+    }
+    if (this.body.outfit.hemDepth) {
+      const hem = this.bones[SKIRT];
+      const a = this.bones[FOOT].position, b = this.bones[FOOT + 1].position;
+      const front = Math.max(this.bones[SHIN].position.z, this.bones[SHIN + 1].position.z, a.z, b.z);
+      const back = Math.min(a.z, b.z);
+      hem.quaternion.slerp(TMP_Q.identity(), clamp((front - back) / 0.36, 0, 1));
+      spreadHem(hem, this.body.outfit.hemDepth, a.x - HIP_AT.x, b.x - HIP_AT.x, front - HIP_AT.z, back - HIP_AT.z);
     }
     // How low they may go, seen from the root.
     let low: number | undefined;
