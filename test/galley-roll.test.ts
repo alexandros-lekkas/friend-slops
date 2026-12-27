@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { galley, GOAL, held, LENGTH, STATIONS, type World } from '../src/games/galley-roll/rules';
+import { galley, GOAL, held, LENGTH, STATIONS, roll, panAt, wash, type World } from '../src/games/galley-roll/rules';
 import { HostSession } from '../src/games/party/session';
 import { idleInput } from '../src/games/party/types';
 const create = () => { const sim = galley.create(); sim.join('Cook', 0); sim.join('Friend', 1); return sim; };
@@ -54,6 +54,25 @@ describe('Galley Roll', () => {
     expect(sim.world.state.food.length).toBeLessThanOrEqual(32);
     work(sim, 'tomato'); sim.leave(0); sim.step();
     expect(sim.world.state.food.every((f) => f.holder !== 0)).toBe(true);
+  });
+  it('burns an abandoned dish and lets a cook clear the stove', () => {
+    const sim = create(); work(sim, 'fish');
+    for (let i = 0; i < 3; i++) work(sim, 'chop');
+    work(sim, 'cook'); wait(sim, 15);
+    expect(sim.world.state.food[0].stage).toBe(5);
+    work(sim, 'cook'); expect(held(sim.world, 0)?.stage).toBe(5);
+    work(sim, 'cook'); expect(sim.world.state.food).toHaveLength(0);
+    expect(sim.world.state.delivered).toBe(0);
+  });
+  it('slides pans toward the same low side and washes loose food forward', () => {
+    expect(Math.sign(panAt(2.01, 0).x - panAt(2, 0).x)).toBe(Math.sign(roll(2)));
+    expect(wash(16.5)).toBeGreaterThan(0.9);
+    const sim = create(); work(sim, 'fish');
+    const f = held(sim.world, 0)!; f.holder = -1; f.x = 0; f.z = 0;
+    sim.world.clock = 16;
+    for (let i = 0; i < 30; i++) { sim.drive(1, idleInput()); sim.step(); }
+    expect(f.z).toBeGreaterThan(0.5);
+    expect(sim.world.players[1].z).toBeGreaterThan(1.5);
   });
   it('runs identically after a host migration, including pans, cooking and bots', () => {
     const first = create(); galley.start?.(first); wait(first, 23);

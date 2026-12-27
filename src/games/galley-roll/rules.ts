@@ -6,7 +6,7 @@ export const LENGTH = 180;
 export const GOAL = 18;
 export type Kind = 'tomato' | 'fish';
 export interface Action { type: 'work' | 'throw' }
-export type Event = 'chop' | 'splat' | 'serve' | 'pan';
+export type Event = 'chop' | 'splat' | 'serve' | 'pan' | 'creak' | 'wash';
 export interface Food {
   id: number; kind: Kind; stage: number; holder: number; stuck: boolean;
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
@@ -22,8 +22,10 @@ export const STATIONS = {
   chop: { x: -4.7, z: -1.3 }, cook: { x: 4.7, z: -1.3 }, serve: { x: 0, z: -4.7 },
 };
 export const wave = (w: World) => Math.min(3, 1 + Math.floor(w.clock / 60));
-export const roll = (clock: number) => sin(clock * 1.45) * (0.35 + Math.min(2, Math.floor(clock / 60)) * 0.22);
-export const panAt = (clock: number, i: number) => ({ x: sin(clock * 0.8 + i * 2.4) * 3.2, z: 0.4 - i * 2.3 });
+export const roll = (clock: number) => sin(clock * 0.65) * (0.7 + Math.min(2, Math.floor(clock / 60)) * 0.25);
+export const panAt = (clock: number, i: number) => ({ x: -cos(clock * 0.65) * (2.3 + i * 0.25), z: 0.4 - i * 2.3 });
+export const wash = (clock: number) => { const phase = clock % 22; return phase > 15 && phase < 18 ? sin((phase - 15) / 3 * Math.PI) : 0; };
+export const deck = (z: number) => Math.max(0, Math.min(0.42, (-z - 2.6) * 0.7));
 const near = (a: { x: number; z: number }, b: { x: number; z: number }, radius = 1.55) => Math.hypot(a.x - b.x, a.z - b.z) < radius;
 export const held = (w: World, seat: number) => w.state.food.find((f) => f.holder === seat && !f.stuck);
 const attached = (w: World, seat: number) => w.state.food.find((f) => f.holder === seat && f.stuck);
@@ -33,6 +35,7 @@ function pickup(f: Food, p: Runner) { f.holder = p.id; f.stuck = false; f.cook =
 function work(w: World, p: Runner, events: Event[]) {
   const f = held(w, p.id);
   if (f) {
+    if (f.stage === 5) { remove(w, f); return; }
     if (f.stage < 3 && near(p, STATIONS.chop)) { f.stage++; events.push('chop'); return; }
     if (f.stage === 3 && near(p, STATIONS.cook)) {
       const pots = w.state.food.filter((other) => other.cook > 0);
@@ -53,7 +56,7 @@ function work(w: World, p: Runner, events: Event[]) {
   }
   const stuck = attached(w, p.id);
   if (stuck) { pickup(stuck, p); return; }
-  const loose = w.state.food.filter((food) => food.holder < 0 && !food.flight && (!food.cook || food.stage === 4) && near(p, food, 1.65))
+  const loose = w.state.food.filter((food) => food.holder < 0 && !food.flight && (!food.cook || food.stage >= 4) && near(p, food, 1.65))
     .sort((a, b) => Number(b.stage === 4) - Number(a.stage === 4) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
   if (loose) { pickup(loose, p); return; }
   for (const kind of ['tomato', 'fish'] as const) if (near(p, STATIONS[kind]) && w.state.food.length < 32) {
@@ -75,7 +78,7 @@ function act(w: World, seat: number, action: Action, events: Event[]) {
 function destination(p: Runner, w: World) {
   const f = held(w, p.id);
   if (f) return f.stage < 3 ? STATIONS.chop : f.stage === 3 ? STATIONS.cook : STATIONS.serve;
-  const ready = w.state.food.find((food) => food.holder < 0 && food.stage === 4);
+  const ready = w.state.food.find((food) => food.holder < 0 && food.stage >= 4);
   if (ready) return ready;
   if (w.state.food.some((food) => food.cook && food.from === p.id)) return STATIONS.cook;
   return STATIONS[w.state.orders[p.id % 3]];
@@ -85,8 +88,8 @@ export const galley = walking<State, Action, Event>({
   bots: 3,
   spawn(p) { p.x = (p.id % 4 - 1.5) * 1.1; p.z = 1 + Math.floor(p.id / 4); },
   fence(p, w) {
-    p.x = Math.max(-4.05, Math.min(4.05, p.x + roll(w.clock) * TICK * (p.y > 0.05 ? 0 : 1)));
-    p.z = Math.max(-4.05, Math.min(4.05, p.z));
+    p.x = Math.max(-4.05, Math.min(4.05, p.x + roll(w.clock) * 1.5 * TICK * (p.y > 0.05 ? 0 : 1)));
+    p.z = Math.max(-4.05, Math.min(3.55, p.z + wash(w.clock) * TICK * 2));
   },
   bot(p, w) {
     if (!p.here || w.clock >= LENGTH) return {};
@@ -96,6 +99,8 @@ export const galley = walking<State, Action, Event>({
   valid: (a) => !!a && typeof a === 'object' && (a.type === 'work' || a.type === 'throw'), act,
   step(w, events) {
     if (w.clock >= LENGTH) return;
+    if (Math.floor(w.clock / (Math.PI / 0.65)) !== Math.floor((w.clock - TICK) / (Math.PI / 0.65))) events.push('creak');
+    if (w.clock % 22 >= 15 && (w.clock - TICK) % 22 < 15) events.push('wash');
     for (const p of w.players) {
       if (p.bot && p.here && near(p, destination(p, w), 1.45)) {
         const f = held(w, p.id);
@@ -115,7 +120,7 @@ export const galley = walking<State, Action, Event>({
     for (const f of [...w.state.food]) {
       if (f.holder >= 0) continue;
       if (f.cook) {
-        if (w.clock >= f.cook) f.stage = 4;
+        if (w.clock >= f.cook) f.stage = w.clock > f.cook + 10 ? 5 : 4;
         continue;
       }
       if (f.flight > 0) {
@@ -127,16 +132,9 @@ export const galley = walking<State, Action, Event>({
         } else if (f.y <= 0.2 || Math.abs(f.x) > 4.2 || Math.abs(f.z) > 4.2 || f.flight <= 0) {
           f.flight = 0; f.y = 0.2; f.x = Math.max(-4, Math.min(4, f.x)); f.z = Math.max(-4, Math.min(4, f.z));
         }
-      } else { f.x = Math.max(-4, Math.min(4, f.x + roll(w.clock) * TICK * 1.6)); }
+      } else { f.x = Math.max(-4, Math.min(4, f.x + roll(w.clock) * TICK * 1.6)); f.z = Math.min(3.5, f.z + wash(w.clock) * TICK * 2); }
       if (w.clock - f.born > 45 && !f.flight) remove(w, f);
     }
   },
   over: (w) => w.clock >= LENGTH,
 });
-export function instruction(w: World, seat: number): string {
-  const p = w.players[seat], f = held(w, seat);
-  if (!p) return '';
-  if (!f && attached(w, seat)) return 'Work · peel it off!';
-  if (f) return f.stage < 3 ? `Chop ${f.stage}/3 · board` : f.stage === 3 ? 'Cook · stove' : 'Serve · hatch';
-  return 'Grab → chop → cook → hatch';
-}

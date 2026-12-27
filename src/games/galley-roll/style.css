@@ -17,5 +17,6 @@ body.galley-room:not(:has(.gate-play[data-screen=play])) .galley-status { displa
 .galley-room #thumbs .jump::after { content: 'Jump'; position: absolute; inset: 0; display: grid; place-items: center; font: 600 12px Lexend, sans-serif; }
 @media (max-width: 550px) {
   .galley-room .galley-status { top: 76px; }
+  .galley-room .gate-play > span { font-size: 11px; padding: 2px 6px; border-width: 1px; }
   .galley-room .gate-play > strong { top: 119px; font-size: 12px; white-space: nowrap; }
 }
