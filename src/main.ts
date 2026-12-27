@@ -45,7 +45,7 @@ import { Game, MAX_PLAYERS, REVEAL_TIME, TICK, idleInput, type GameEvent, type R
 import { BOAT, BRIDGES, CANNONS, DECOR, FALLS, HIDING_SPOTS, LOCKED, LOCKS, PIER, PLACES, ROADS, ROOFS, SPARE, SPOTS, STREAMS, dist, landHeight, prepareIsland } from './sim/island';
 import { Deck, card, inDeck, matchNight } from './deck';
 import { askedLock, begun, booming, escaping, hanging, nextIsland, nightOver, toBang, toLearn, wanted } from './nights';
-import { engine, physicsReady } from './sim/physics';
+import { engine, physicsHere, physicsReady, prepareLand } from './sim/physics';
 import { startTicker } from 'three-speedrun';
 import { Pace, Sleep } from './pace';
 import type { ChapterCard } from './sim/school/chapter';
@@ -429,6 +429,20 @@ async function raiseIsland(isle: number, size: number): Promise<void> {
     from = performance.now();
   });
 }
+/** A host needs the paths and solid ground before the first tick. Start before
+ * the much slower scenery, and finish in short turns if Start came first. */
+async function prepareHost(wanted: () => boolean): Promise<void> {
+  let from = performance.now();
+  for (const work of physicsHere() ? [surveying(), prepareLand()] : [surveying()]) {
+    for (const _ of work) {
+      if (performance.now() - from < share()) continue;
+      await rest();
+      if (!wanted()) return;
+      from = performance.now();
+    }
+  }
+}
+
 /** The same for a match somebody waits for. False when they changed their mind. The last match ends first: it needs its own island. */
 async function raiseFor(isle: number, size: number, running = true): Promise<boolean> {
   const turn = ++asked;
@@ -440,7 +454,10 @@ async function raiseFor(isle: number, size: number, running = true): Promise<boo
   void controls.lock();
   await raiseIsland(isle, size);
   // Whoever runs a match needs the physics engine. Guests do not wait for it.
-  if (running) await engine();
+  if (running) {
+    await engine();
+    if (turn === asked && !session) await prepareHost(() => turn === asked && !session);
+  }
   if (turn === asked) raising = false;
   return turn === asked && !session;
 }
@@ -491,10 +508,9 @@ async function stand(isle: number, size: number, wanted: () => boolean): Promise
   const me = { ...member(), bot: false };
   await raiseIsland(isle, size);
   if (!wanted()) return;
-  await view.ahead();
+  if (!lobby || lobby.hosting) await prepareHost(wanted);
   if (!wanted()) return;
-  // The computer players' map of it is remembered, so the match does not make it again.
-  for (const _ of surveying()) await rest();
+  await view.ahead();
   if (!wanted()) return;
   // Only its island is looked at, nothing in it ever moves.
   const still = new Game(fillWithBots([me], 5), seed(), isle, undefined, size, undefined, true);
@@ -1235,8 +1251,10 @@ $('host').onclick = async () => {
 };
 $('make').onclick = async () => {
   const turn = entering;
-  // Worked out in the background since the page came.
-  await codeReady;
+  // A fast click can beat the first 3D picture. Keep the start page in
+  // place until the plaza is visible, including the opening sky fading out.
+  await Promise.all([codeReady, stage.ready]);
+  await Promise.allSettled($('scene').getAnimations().map((a) => a.finished));
   // They went back, or into another room.
   if (turn !== entering || $('games').hidden) return;
   return openRoom(newCode(), true);

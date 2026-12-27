@@ -101,10 +101,13 @@ const bits = (a: number, b: number) => {
 
 let level: Float32Array | undefined;
 let levelFor: Uint8Array | undefined;
+/** All parts on an island pay the same price to enter each square. */
+let prices = new Uint8Array(0);
 /** How high feet are on each square. */
 function levels(): Float32Array {
   if (level && levelFor === BLOCKED) return level;
   levelFor = BLOCKED;
+  prices = new Uint8Array(HEIGHTS.length);
   level = Float32Array.from(HEIGHTS);
   for (const b of BRIDGES) for (let along = -b.half; along <= b.half; along += 0.5) for (const side of [-0.7, 0, 0.7]) level[cell({ x: b.x + b.dx * along + b.dz * side, z: b.z + b.dz * along - b.dx * side })] = b.y;
   return level;
@@ -120,7 +123,7 @@ const STEP = 1200;
 
 /** Walking distance from one spot, as far as `most` metres, and the way back to it. `ford`: through shallow water too. Good until the next search in the same room. */
 function* flood(own: Reached | undefined, at: Vec2, most: number, ford = false): Generator<void, Reached> {
-  const high = levels();
+  const high = levels(), toll = prices;
   if (!own && room?.cost.length !== high.length) room = roomy(high.length);
   const { cost, back, walked } = own ?? room!;
   let seen = 0;
@@ -147,12 +150,13 @@ function* flood(own: Reached | undefined, at: Vec2, most: number, ford = false):
       const out = walked[c] > 40;
       for (let k = 0; k < 8; k++) {
         const to = c + steps[k];
-        if (to < 0 || to >= high.length || (out && (BLOCKED[to] || high[to] < (ford ? -1.2 : 0.15) || Math.abs(high[to] - high[c]) > 0.9))) continue;
+        // Even a straight step on a road costs six. Most neighbours already have a cheaper way.
+        if (to < 0 || to >= high.length || cost[to] <= price + 6 || (out && (BLOCKED[to] || high[to] < (ford ? -1.2 : 0.15) || Math.abs(high[to] - high[c]) > 0.9))) continue;
         const long = k < 4 ? 10 : 14;
         const far = walked[c] + long;
         if (far > most * 10) continue;
         // Whoever dragged it liked roads, and kept off trees.
-        const rough = PAVED[to] > 100 ? 6 : 13 + Math.floor(bits(to >> 2, 5) * 8) + (BLOCKED[to] ? 40 : 0) + (high[to] < 0.15 ? 30 : 0);
+        const rough = toll[to] ||= PAVED[to] > 100 ? 6 : 13 + Math.floor(bits(to >> 2, 5) * 8) + (BLOCKED[to] ? 40 : 0) + (high[to] < 0.15 ? 30 : 0);
         const next = price + Math.round((rough * long) / 10);
         if (next >= cost[to]) continue;
         cost[to] = next;
@@ -217,7 +221,8 @@ function ways(nest: Nest): Mark[] {
 function* searching(nest: Nest, own?: Reached): Generator<void, Mark[]> {
   let { back, walked } = yield* flood(own, nest, REACHES);
   // On an islet in the swamp. People wade there, so the marks lead to the water and go on behind it.
-  const islet = !walked.some((far) => far > 600);
+  let islet = true;
+  for (let i = 0; i < walked.length; i++) if (walked[i] > 600) { islet = false; break; }
   if (islet) ({ back, walked } = yield* flood(own, nest, REACHES, true));
   yield;
   const marks: Mark[] = [];

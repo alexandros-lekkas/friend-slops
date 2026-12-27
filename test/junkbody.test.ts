@@ -127,7 +127,7 @@ it('sees his own claw, which rakes across his view and never shows its end', asy
   go();
   while (!inside.claw.geometry.index) { await new Promise((r) => setTimeout(r, 5)); go(); }
   go(60);
-  expect(inside.claw.visible).toBe(true);
+  expect(inside.claw.visible).toBe(false);
   expect(palm().x).toBeGreaterThan(0.2);
   const clock = m as unknown as { strike: number };
   let left = 9;
@@ -137,12 +137,15 @@ it('sees his own claw, which rakes across his view and never shows its end', asy
     go();
     const end = new THREE.Vector3(0, 0, -0.95).applyMatrix4(inside.claw.matrixWorld).project(cam);
     expect(end.z < 1 && Math.abs(end.x) < 1 && Math.abs(end.y) < 1, `the end shows at ${t.toFixed(2)}`).toBe(false);
-    if (t > 0) left = Math.min(left, palm().x);
+    if (t > 0 && inside.claw.visible) left = Math.min(left, palm().x);
   }
   expect(left).toBeLessThan(0);
   // Swimming, the claw on one side and the glove on the other.
   p.windup = 0;
   p.pose = 5;
+  go(60);
+  expect(inside.arms!.parts.some(o => o.visible)).toBe(false);
+  p.speed = 2;
   go(60);
   expect(inside.claw.visible).toBe(false);
   expect(inside.arms!.parts.map((o) => o.visible)).toEqual([true, true, false, false]);

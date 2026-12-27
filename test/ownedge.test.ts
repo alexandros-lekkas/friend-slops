@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { beforeAll, expect, it, vi } from 'vitest';
 import './measure';
+import type { IslandHands } from '../src/render/islandhands';
 import type { Player } from '../src/sim/game';
 import { Pose } from '../src/sim/move';
 import { SOLIDS, buildIsland, indexSolids, inlandAt, landHeight } from '../src/sim/island';
@@ -44,9 +45,8 @@ it.each([['wide', 16 / 9, 0], ['upright', 9 / 19, 0], ['looking aside', 16 / 9, 
     own.update(p, m, person, cam, DT, time, 'coconut');
     person.updateMatrixWorld(true);
   };
-  const arms = () => (own as unknown as { arms?: { parts: THREE.Mesh[] } }).arms?.parts.slice(0, 2) ?? [];
+  const arms = () => (own as unknown as { hands: IslandHands }).hands.pair;
   go();
-  for (let i = 0; i < 400 && !arms()[1]?.geometry.index; i++) { await new Promise((r) => setTimeout(r, 5)); go(); }
   expect(arms().some((a) => a.visible)).toBe(false);
   Object.assign(p, { ledge: top, pose: Pose.hang });
   let stays: THREE.Vector3[] = [], seen = 0;
@@ -55,7 +55,7 @@ it.each([['wide', 16 / 9, 0], ['upright', 9 / 19, 0], ['looking aside', 16 / 9, 
     if (n >= 11) p.y = Math.min(top, p.y + 3.6 * DT);
     go();
     if (n < 7) continue;
-    const at = arms().map((a) => a.getWorldPosition(new THREE.Vector3()));
+    const at = arms().map((a) => a.palm.getWorldPosition(new THREE.Vector3()));
     arms().forEach((a) => expect(a.visible).toBe(true));
     // On the edge, not in the air before it and not in the wall.
     for (const v of at) { expect(v.y - top).toBeGreaterThan(-0.06); expect(v.y - top).toBeLessThan(0.06); expect(v.z - c.z).toBeGreaterThan(0.38); expect(v.z - c.z).toBeLessThan(0.6); }
@@ -64,8 +64,7 @@ it.each([['wide', 16 / 9, 0], ['upright', 9 / 19, 0], ['looking aside', 16 / 9, 
     if (at.some((v) => { const q = v.clone().project(cam); return q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1; })) seen++;
     // The end of the arm is never in the picture.
     for (const a of arms()) {
-      a.geometry.computeBoundingBox();
-      const end = new THREE.Vector3(0, 0, a.geometry.boundingBox!.min.z).applyMatrix4(a.matrixWorld).project(cam);
+      const end = new THREE.Vector3(0, -0.29, 0).applyMatrix4(a.arm.matrixWorld).project(cam);
       expect(end.z < 1 && Math.abs(end.x) < 1 && Math.abs(end.y) < 1, `end in picture ${n}`).toBe(false);
     }
   }

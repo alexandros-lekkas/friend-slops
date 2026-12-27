@@ -34,13 +34,13 @@ export class Shell {
 
   connect(plaza: Plaza): void {
     const ready = plaza.ready;
-    plaza.approach = (gate) => {
+    plaza.nearGate = (gate) => {
       if (gate.load && !this.loading.has(gate) && !this.ready.has(gate))
         void this.prepare(gate).catch(() => plaza.slop.say('Try again in a moment!'));
     };
     plaza.ready = (gate) => {
       if (!gate.load) return ready(gate);
-      plaza.approach?.(gate);
+      plaza.nearGate?.(gate);
       return this.ready.has(gate);
     };
   }

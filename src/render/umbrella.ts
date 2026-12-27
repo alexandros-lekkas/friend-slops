@@ -64,8 +64,21 @@ export const WORN: OnBelt = {
       spread(canopy, to > 1.03 ? 1 : to);
     }
     const sails = !p.grounded;
-    // Up close and small before your own eyes, or he would stand in it.
-    const size = person.first && !sails ? 0.6 : 1;
+    // A broad shield when seen by friends. Through your eyes the rim sits below the sight line.
+    if (person.first && !sails && person.view) {
+      const cam = person.view, e = cam.projectionMatrix.elements;
+      const portrait = cam.aspect < 1;
+      const fit = Math.min(1, cam.aspect * 1.15);
+      const size = fit * 0.18 / e[5];
+      thing.scale.setScalar(size);
+      UP.set(-0.15, 0.67, -1).normalize();
+      thing.position.set((portrait ? 0.69 : 0.58) / e[0], (portrait ? -0.37 : -0.74) / e[5], -1)
+        .addScaledVector(UP, -LONG * size).applyQuaternion(cam.quaternion).add(cam.position);
+      UP.applyQuaternion(cam.quaternion);
+      thing.quaternion.setFromUnitVectors(NONE, UP);
+      return;
+    }
+    const size = 1;
     thing.scale.setScalar(size);
     const [sin, cos] = [Math.sin(p.yaw), Math.cos(p.yaw)];
     if (sails) {
