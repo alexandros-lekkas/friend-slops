@@ -482,6 +482,9 @@ export class Stage {
       this.bright = what === 'menu' ? 1 : 0;
       if (what === 'menu') this.opened = false;
     }
+    // The title and the walk use the same live scene. Clearing data-stage
+    // even for one frame puts the blue loading layer back over it.
+    const walkingIn = this.onPlaza && this.drawn === 'menu' && what === 'lobby';
     this.setting = undefined;
     this.now = what;
     this.onPlaza = false;
@@ -503,7 +506,7 @@ export class Stage {
       document.body.dataset.finale = 'leap';
       return;
     }
-    if (what !== this.drawn) this.flag();
+    if (!walkingIn && what !== this.drawn) this.flag();
   }
 
   /** The look one sees at a place round the fire: whoever was there before, until the new one is ready. */
