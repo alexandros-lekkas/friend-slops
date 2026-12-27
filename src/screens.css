@@ -229,7 +229,7 @@ body:has(#pause:not([hidden]), #end:not([hidden]), #card:not([hidden])) #hud { o
   .out { --h: 56px; }
   #members:has(li:nth-child(3)) .sign { --s: 15px; height: 31px; padding: 0 13px 1px 16px; }
   /* In a crowd your own sign makes way as well. */
-  body[data-stage=lobby]:not([data-plaza]):has(#members li:nth-child(5)) #self:not(.opens) #name:not(:focus) { height: 36px; min-width: 70px; padding: 0 25px 1px 16px; font-size: calc(17px * var(--fit, 1)); }
+  body[data-stage=lobby]:not([data-plaza]):has(#members li:nth-child(5)) #self:not(.opens) #name:not(:focus) { height: 44px; min-width: 70px; padding: 0 25px 1px 16px; font-size: calc(17px * var(--fit, 1)); }
   body[data-stage=lobby]:not([data-plaza]):has(#members li:nth-child(5)) #self:not(.opens) label:not(:focus-within)::after { top: 6px; right: 6px; width: 16px; height: 19px; }
 }
 /* --- Phones on their side, and other low windows ------------------------------------------------------------------------ */
@@ -250,7 +250,7 @@ body:has(#pause:not([hidden]), #end:not([hidden]), #card:not([hidden])) #hud { o
   #tiles { --size: min(40px, (var(--w) - 30px) / 5); }
   #invite { --h: 50px; font-size: 21px; --icon: 23px; }
   #self .btn { width: 44px; height: 44px; }
-  #name { height: 42px; font-size: calc(20px * var(--fit, 1)); min-width: 90px; padding: 0 29px 1px 21px; }
+  #name { height: 44px; font-size: calc(20px * var(--fit, 1)); min-width: 90px; padding: 0 29px 1px 21px; }
   #self label::after { right: 8px; top: 8px; width: 18px; height: 22px; }
   .opens #name { height: 54px; min-width: 130px; max-width: 240px; padding: 0 38px 1px 28px; font-size: calc(26px * var(--fit, 1)); }
   #self.opens label::after { right: 12px; top: 12px; width: 22px; height: 27px; }

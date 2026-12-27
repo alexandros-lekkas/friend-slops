@@ -12,7 +12,7 @@
 #panel .moves .whole { grid-column: 1 / -1; flex-direction: row; gap: 9px; font-size: 22px; } .moves .whole b { font-weight: 900; } .moves .whole b:empty { display: none; }
 #panel .moves .half { grid-column: span 2; font-size: 16px; }
 /* The letters are for people with keys. */
-:host(:not(.touch)) #panel [data-key]::before { content: attr(data-key); position: absolute; left: 4px; top: 3px; font: 900 12px/1 Nunito, sans-serif; opacity: 0.9; }
+:host(:not(.touch)) #panel [data-key]::before { content: attr(data-key); position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font: 900 12px/1 Nunito, sans-serif; opacity: 0.9; }
 .status { position: absolute; top: 18px; left: 124px; right: 60px; text-align: center; font: 800 15px/1.2 Nunito, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) {
   .table-deck { grid-template-columns: 1fr; gap: 8px; } .table-deck .left { justify-content: center; min-height: 46px; }
@@ -22,7 +22,7 @@
 @media (max-height: 520px) and (orientation: landscape) {
   #panel[data-kind]:has(.table-deck) { width: var(--side); padding: 4px 10px 10px; }
   .table-deck { grid-template-columns: 1fr; gap: 8px; } .table-deck .left { justify-content: center; } .table-deck .money { font-size: 21px; white-space: nowrap; }
-  #panel .table-deck .chip { padding-inline: 6px; min-height: 36px; }
+  #panel .table-deck .chip { padding-inline: 6px; min-height: 44px; }
   .table-deck .moves { grid-template-columns: repeat(2, minmax(0, 1fr)); height: 100px; } #panel .moves .big { height: 46px; }
   #panel .moves.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #panel .moves.three > :nth-child(2):not(:last-child) { grid-row: 1; grid-column: 1 / -1; }
@@ -107,7 +107,7 @@
   }
   & .money { font-size: clamp(18px, 5vw, 23px); }
   @media (max-width: 365px), (max-height: 520px) {
-    & .chip { font-size: 13px; height: 40px; }
+    & .chip { font-size: 13px; height: 44px; }
     & .chip.all { font-size: 12px; }
     & .stakes { gap: 5px; }
     & h2 { font-size: 16px; }
@@ -115,12 +115,11 @@
   }
   @media (max-height: 520px) and (orientation: landscape) {
     & .table-rules[open] { flex-direction: column; align-items: start; gap: 2px; }
-    & .table-rules summary { min-height: 38px; }
+    & .table-rules summary { min-height: 44px; }
   }
 }
 .table-deck .dealer-turn { grid-column: 1 / -1; place-self: center; color: #ffdfa0; font-size: 19px; }
-#panel .moves [data-key] { padding-top: 10px; }
-:host(.touch) #panel .moves [data-key] { padding-top: 4px; }
+:host(:not(.touch)) #panel .moves [data-key] { padding: 4px 6px 4px 22px; }
 
 #panel[data-kind=craps]:has(.pair) {
   & .pair { grid-template: 52px / minmax(0, 1fr) 240px; height: auto; }
@@ -160,7 +159,7 @@
 @media (max-width: 640px) {
   #panel .table-rules[open] { flex-direction: column-reverse; gap: 3px; justify-content: center; }
   #panel .table-rules[open] p { line-height: 1.2; font-size: 15px; }
-  #panel .table-rules[open] summary { min-height: 36px; }
+  #panel .table-rules[open] summary { min-height: 44px; }
 }
 @media (min-width: 641px) and (max-width: 810px) and (min-height: 521px) {
   .table-deck { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
