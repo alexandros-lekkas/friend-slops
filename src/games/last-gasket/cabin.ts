@@ -9,7 +9,7 @@ import type { Anchors, Props } from '../game';
 import { WINDOW, PORTS, hull } from './hull';
 import { BRASS, INK, OAK, PIPES, bulb, captain, flotsam, knob, loose, ring, rod, slab, wheel } from './parts';
 import { BOW, HELM, PIPES as FIRST, REEFS, SCOPE, STERN, ahead, docked, nearby, pipeSide, stations, strain, voyage, waterline, type Event, type World } from './rules';
-import { EYE, outside, squid } from './sea';
+import { EYE, LANE, outside, squid } from './sea';
 import { flood } from './water';
 
 export const mood: Mood = {
@@ -145,7 +145,7 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
   signal.addEventListener('abort', () => { for (const k of ['gasket', 'call', 'wet']) delete document.body.dataset[k]; }, { once: true });
 
   let camera: PerspectiveCamera | undefined, current: World | undefined, viewer = 0, shown: World['state'] | undefined;
-  let roll = 0, rolling = 0, pitch = 0, pitching = 0, lane = 0, level = 0, rough = 0, shake = 0, spying = false, clapped = 0, bob = 0, along = 0, dawn = 0;
+  let dodge = 0, roll = 0, rolling = 0, pitch = 0, pitching = 0, lane = 0, level = 0, rough = 0, shake = 0, spying = false, clapped = 0, bob = 0, along = 0, dawn = 0;
   const actors: Actor[] = [], tilt = new Quaternion(), spin = new Quaternion(), up = new Vector3(0, 1, 0), pivot = new Vector3(), was: { x: number; z: number }[] = [];
   const [X, Z] = [new Vector3(1, 0, 0), new Vector3(0, 0, 1)];
   const levelAt = (x: number, z: number) => level - (up.x * x + up.z * z) / up.y;
@@ -175,7 +175,7 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
       if (e.k === 'dark' || e.k === 'light') burst(SPARKS, 34, [4, 1.5, 4.4], [-1.6, 1.6, 0], 2.6);
       if (e.k === 'crash') { rolling += i > (current?.state.wheel ?? 0) ? 2.1 : -2.1; pitching -= 1.5; shake = 1; rough = 1; burst(DROPS, 60, [0, 1.6, BOW + 0.4], [0, 2, 5], 3); }
       if (e.k === 'pass') rolling += (Math.random() - 0.5) * 0.3;
-      if (e.k === 'knock') { beast.root.scale.set(1.25, 0.72, 1); burst(BUBBLES, 14, [0, 1.9, spying ? EYE - 1.6 : BOW - 0.4], [0, 0.4, 0], 0.7); }
+      if (e.k === 'knock') { beast.root.scale.set(1.25, 0.72, 1); burst(BUBBLES, 14, [spying ? dodge : 0, 1.9, spying ? EYE - 1.6 : BOW - 0.4], [0, 0.4, 0], 0.7); }
       if (e.k === 'stroke') { const l = Math.max(0.05, levelAt(-3, 4.4)); burst(DROPS, 6, [-3.7, 1.4, 4.4], [1, 1.6, 0], 0.9); burst(SPRAY, 3, [-3, l, 4.4], [0, 0.6, 0], 0.5); }
       if (e.k === 'sunk') { shake = 0.8; rough = 1; }
     },
@@ -184,7 +184,10 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
       if (!camera || !w || !me) return;
       spying = nearby(me) === SCOPE && !w.state.fate;
       if (spying) {
-        camera.position.set(lane * 0.5, 1.5 + Math.sin(bob * 0.9) * 0.06, EYE);
+        // Lanes stay left, middle and right as they are called. Only right before the rocks the boat swerves into the one it steers for.
+        const near = ahead(w, viewer)?.reduce((best, { at }) => Math.min(best, Math.abs(at - along)), 9) ?? 9;
+        dodge = lane * LANE * MathUtils.smoothstep(2.6 - near, 0, 1.7) + lane * 0.5;
+        camera.position.set(dodge, 1.5 + Math.sin(bob * 0.9) * 0.06, EYE);
         camera.quaternion.setFromAxisAngle(Z, -roll * 1.3);
         camera.fov = camera.aspect < 1 ? 84 : 58;
       } else {
@@ -300,7 +303,7 @@ export function build(scene: LitScene, signal: AbortSignal): Boat {
       const size = beast.root.scale;
       size.lerp(pivot.set(1, 1, 1), ease(7, dt));
       beast.root.visible = s.squid > 0 || lost;
-      if (lost) { beast.root.position.set(Math.sin(seconds * 0.5) * 1.7, 2.1 + Math.sin(seconds * 0.9) * 0.25, -3.1); size.setScalar(1.15); } else if (spying) beast.root.position.set(lane * 0.5 + Math.sin(seconds) * 0.05, 1.42, EYE - 1.75);
+      if (lost) { beast.root.position.set(Math.sin(seconds * 0.5) * 1.7, 2.1 + Math.sin(seconds * 0.9) * 0.25, -3.1); size.setScalar(1.15); } else if (spying) beast.root.position.set(dodge + Math.sin(seconds) * 0.05, 1.42, EYE - 1.75);
       else beast.root.position.set(Math.sin(seconds * 0.9) * 0.15, WINDOW.y - 0.25, BOW - 0.62);
       beast.root.rotation.z = Math.sin(seconds * 2.1) * 0.09;
       beast.arms.forEach((a, i) => { a.rotation.z = Math.PI - (i * Math.PI / 4 + 0.39) + Math.sin(seconds * 2.7 + i * 0.9) * 0.24; });
