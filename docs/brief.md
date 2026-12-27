@@ -33,3 +33,8 @@ There is no image generation here. Where a brief says paint, use the pictures in
 ## End
 Push, green check. Last message, at most 15 lines: what a player sees now; branch and commit; check link; scores; the path of one picture and one GIF of 3 to 6 seconds (at most 900 px wide, 6 MB) in `~/.cache/friend-slops-swarm/<piece>/`; what is not done or not checked.
 Commits end with: Co-Authored-By: Codex <noreply@openai.com>
+
+## New games: what four builders found out at the very end
+- `src/games/gates/<name>.webp`, your gate drawn at 144 x 144, and a patch label of at most 7 letters, or `test/plazamenu` is red. Run that test before the one GitHub check.
+- On origin/main now: `view` (own camera), `follow`, `floor`, `pose`, `stopped`, `freeCursor`, `visible` (secrets), and bots in `src/games/party/bots.ts`. Do not write your own; see docs/adding-a-game.md.
+- Film from a production build: the dev server reloads in the middle of a film.
