@@ -49,6 +49,8 @@ export interface Game<W extends World, A, E> {
   inside?: Inside;
   event?(e: E, me: number, sound: Library['sound']): void;
   prompt?(w: W, me: number): string;
+  /** Keep the mouse available for aiming gestures in an overview game. */
+  freeCursor?: boolean;
   buttons?: { label: string; key: string; action: A }[];
 }
 
@@ -140,7 +142,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   }
   private resume(): void {
     this.paused = this.locked = false;
-    void this.app.controls.lock(document.body.dataset.pad !== undefined);
+    void this.app.controls.lock(this.spec.freeCursor || document.body.dataset.pad !== undefined);
   }
   session(next: Session<W, A, E>): void {
     const { controls } = this.app;
