@@ -21,6 +21,9 @@ it('runs the band timer only while the visit is awake', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('AudioContext', Context);
   vi.stubGlobal('GainNode', Node);
+  vi.stubGlobal('StereoPannerNode', Node);
+  vi.stubGlobal('DelayNode', Node);
+  vi.stubGlobal('BiquadFilterNode', Node);
   const { Sound } = await import('../audio');
   const sound = new Sound();
   expect(vi.getTimerCount()).toBe(0);
