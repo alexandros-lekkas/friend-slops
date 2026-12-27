@@ -12,7 +12,7 @@ async function get(cache, path) {
   const saved = await cache.match(path);
   if (saved) return saved;
   if (!pending.has(path)) pending.set(path, (async () => {
-    const file = (path.startsWith('/assets/') && await caches.match(path))
+    const file = (path.startsWith('/assets/') && await previous(path))
       || await fetch(path, { cache: path.startsWith('/assets/') ? 'force-cache' : 'default', priority: 'low' });
     if (file.ok) await cache.put(path, file.clone()).catch(() => undefined);
     return file;
@@ -28,6 +28,22 @@ async function fill(id) {
 function keep(id) {
   if (!saving.has(id)) saving.set(id, fill(id).finally(() => saving.delete(id)));
   return saving.get(id);
+}
+// Resume pages only belong to the main cache. Hashed assets can also live
+// in the current or previous pack of a game, even after a rollback.
+const ours = (name) => name.startsWith('hungry-totem-');
+const pack = (name) => Object.keys(PACKS).some((id) => name.startsWith('slops/' + id + '/'));
+async function previous(request, options, consume = false) {
+  for (const name of (await caches.keys()).reverse()) {
+    if (!ours(name) && (consume || !pack(name))) continue;
+    if (name === CACHE && !consume) continue;
+    const cache = await caches.open(name);
+    const match = await cache.match(request, options);
+    if (match) {
+      if (consume) await cache.delete(request, options);
+      return match;
+    }
+  }
 }
 // The photograph behind the menu. There are many, and a device shows one: only that one is kept.
 const PHOTO = /^\/art\/home-[a-z]+-\d+\.webp$/;
@@ -50,7 +66,7 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   const keys = await caches.keys();
-  const [last, ...older] = keys.filter((name) => name.startsWith('hungry-totem-') && name !== CACHE).reverse();
+  const [last, ...older] = keys.filter((name) => ours(name) && name !== CACHE).reverse();
   // A release of one game never evicts another. Keep the previous generation
   // of each for an open room and the one-use resume page below.
   for (const id of Object.keys(PACKS)) {
@@ -69,7 +85,7 @@ self.addEventListener('message', (e) => {
   const id = e.data?.game;
   if (Object.hasOwn(PACKS, id)) {
     e.waitUntil((async () => {
-      // Save only the faces that appeared here. Joining a game needs the whole cast for bots.
+      // Save only the faces, heads and outfits that appeared here. Joining a game needs the whole cast for bots.
       if (id === 'plaza' && PACKS.people) {
         const cache = await caches.open(packName('people'));
         for (const path of PACKS.people.files) if (e.data.seen?.includes(path)) await get(cache, path);
@@ -98,16 +114,13 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     // A returning player left a one-use copy of the page that ran their match.
     if (e.request.mode === 'navigate' && url.pathname === '/' && url.searchParams.has('resume')) {
-      const match = await caches.match(e.request, { ignoreVary: true });
-      if (match) {
-        for (const name of await caches.keys()) await (await caches.open(name)).delete(e.request, { ignoreVary: true });
-        return match;
-      }
+      const match = await previous(e.request, { ignoreVary: true }, true);
+      if (match) return match;
     }
     const id = Object.keys(PACKS).find((name) => PACKS[name].files.includes(url.pathname));
     if (id) return get(await caches.open(packName(id)), url.pathname);
     const as = { ignoreSearch: true, ignoreVary: true };
-    const saved = await (await caches.open(CACHE)).match(e.request, as) ?? await caches.match(e.request, as);
+    const saved = await (await caches.open(CACHE)).match(e.request, as) ?? await previous(e.request, as);
     // Built files have a hash in their name, so a saved copy is never out of date.
     if (saved && url.pathname.startsWith('/assets/')) return saved;
     try {

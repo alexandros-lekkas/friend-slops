@@ -106,25 +106,11 @@ Motion.ground = (x, z, y, stairs = 0) => {
 /** People's shadows. With everything else's they would change its shader back and forth in every picture. */
 const SHADE = new THREE.MeshDepthMaterial({ side: THREE.BackSide });
 
-export const EYE = new THREE.MeshStandardMaterial({ color: '#e2e0dc', emissive: '#ffffff', emissiveIntensity: 0.36, roughness: 1 });
+export const EYE = new THREE.MeshStandardMaterial({ color: '#e2e0dc', emissive: '#ffffff', emissiveIntensity: 0.18, roughness: 1 });
 // An even white, as drawn: the whole oval takes the light of its middle, or one half goes grey like a bead.
 EYE.onBeforeCompile = (s) => {
-  s.vertexShader = 'varying vec2 vOval;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOval = uv;');
-  s.fragmentShader = 'varying vec2 vOval;\n' + s.fragmentShader
-    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(mix(normal, vec3(0.0, 0.3, 0.95), 0.88));')
-    .replace('#include <opaque_fragment>', `
-      // A soft window reflection in daylight, a warm edge to separate white eyes from a lit cheek at night.
-      float spot = length((vOval - vec2(-0.25, 0.41)) * vec2(1.0, 1.8));
-      float blur = clamp(fwidth(spot), 0.035, 0.35);
-      if (diffuse.r < 0.1) outgoingLight += vec3(0.82, 0.85, 0.9) * (1.0 - smoothstep(0.245 - blur, 0.245 + blur, spot));
-      else outgoingLight *= mix(vec3(1.0), vec3(0.47, 0.32, 0.28), smoothstep(0.65, 0.95, dot(vOval, vOval)));
-      #include <opaque_fragment>`);
+  s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(mix(normal, vec3(0.0, 0.3, 0.95), 0.88));');
 };
-/** Eyes for daylight: dark, so they show on every skin. In the night of a game they are white and shine. */
-export const DAY = EYE.clone();
-DAY.onBeforeCompile = EYE.onBeforeCompile;
-DAY.color.set('#1d1412');
-DAY.emissiveIntensity = 0;
 const GLOW = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.2, 1.0), fog: false });
 /** The Junkman's one eye, behind wire: dim, and bright only when he has seen somebody or strikes. */
 const [LOW, HIGH] = [new THREE.Color(0.32, 0.98, 0.6), new THREE.Color(0.85, 2.1, 1.35)];
@@ -285,7 +271,7 @@ export class Person {
     this.mesh.bind(new THREE.Skeleton(this.bones, inverse), new THREE.Matrix4());
     this.root.scale.setScalar(this.size);
     const e = body.outfit.eyes;
-    this.face = new Face(body, body.key === 'junkman' ? (this.lamp = GLOW.clone()) : e.glow ? GLOW : body.key.startsWith('plaza') ? DAY : EYE, proportion(body.outfit, [0, e.y, 0], true)[1] - this.f.neck, this.f.neck, killer);
+    this.face = new Face(body, body.key === 'junkman' ? (this.lamp = GLOW.clone()) : e.glow ? GLOW : EYE, proportion(body.outfit, [0, e.y, 0], true)[1] - this.f.neck, this.f.neck, killer);
     this.bones[HEAD].add(this.face.eyes);
     if (hook) {
       this.bones[HAIR].add(this.face.eyes);
@@ -631,7 +617,7 @@ export class Person {
   /** The rules have a stone wider and higher than it is drawn. So whoever climbs it is drawn where it is, and on top comes back little by little. */
   private toStone(p: Player, dt: number): Player {
     const { off, stone: grasp, size } = this;
-    const by = (this.build ??= { side: 0.2 * size, hip: this.f.hip[1] * size, shoulder: this.f.shoulder[1] * size, arm: this.motion.long * size, room: this.killer ? 0.5 : 0.34 });
+    const by = (this.build ??= { side: 0.2 * size, hip: this.f.hip[1] * size, shoulder: this.f.shoulder[1] * size, arm: this.motion.long * size, room: this.killer ? 0.5 : 0.31 });
     const able = p.status === 'up' && !(p.limp > 0) && !perchOf(p.hiding);
     const holds = able && climbing(p) && p.ledge > 0 && grasp.on(p, by, p.y - landHeight(p.x, p.z) - 0.1), on = holds && !this.first;
     if (holds) grasp.rise(1 - (p.ledge - p.y) / (this.killer ? 1.93 : 1.53));
@@ -663,7 +649,7 @@ export class Person {
   /** How far ahead of the rules somebody on a stone is drawn. */
   private toward(p: Player): number {
     const { stone, size, killer } = this;
-    return stone.ahead(p, p.y - stone.down - p.ledge + this.f.hip[1] * size, killer ? 0.5 : 0.34, step(0.55, 1, 1 - (p.ledge - p.y) / (killer ? 1.93 : 1.53)));
+    return stone.ahead(p, p.y - stone.down - p.ledge + this.f.hip[1] * size, killer ? 0.5 : 0.31, step(0.55, 1, 1 - (p.ledge - p.y) / (killer ? 1.93 : 1.53)));
   }
   /** Turned to what their hands are on. */
   private toWork(p: Player, dt: number): Player {
@@ -1305,9 +1291,10 @@ export class Person {
   private clear(point: THREE.Vector3, room: number, k: number, hand = false): void {
     const { girth } = this;
     if (!girth) return;
+    const tuck = hand ? this.motion.contact(k < 0 ? 1 : 0) : 0;
     for (const [bone, q, at] of [[CHEST, CHEST_Q, CHEST_AT], [HIPS, HIP_Q, HIP_AT], [HEAD, HEAD_Q, NECK_AT]] as const) {
       LOCAL.copy(point).sub(at).applyQuaternion(BACK_Q.copy(q).invert()).add(this.rest[bone]);
-      if (!(bone === HEAD ? girth.head(LOCAL, room, hand) : girth.trunk(LOCAL, room, bone === HIPS, k))) continue;
+      if (!(bone === HEAD ? girth.head(LOCAL, room, hand) : girth.trunk(LOCAL, room - tuck, bone === HIPS, k))) continue;
       point.copy(LOCAL.sub(this.rest[bone]).applyQuaternion(q).add(at));
     }
   }

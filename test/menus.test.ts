@@ -474,3 +474,24 @@ it('a room that was only by code stays so when a guest has to run it', async () 
   await press('listed');
   expect(list.shown.filter((r) => r?.code === 'ABCDE').length).toBe(1);
 });
+
+it('a late host clears the invite warning before the first list arrives', async () => {
+  await link('ABCDE');
+  const { on } = now.rooms[0];
+  await vi.advanceTimersByTimeAsync(16000);
+  expect($('retry').hidden).toBe(false);
+  on.found?.();
+  expect([$('wait').textContent, $('retry').hidden]).toEqual(['', true]);
+  on.slow();
+  expect($('wait').textContent).toBe('');
+});
+
+it('opening the same invite immediately after Leave waits for the old room to close', async () => {
+  await link('ABCDE');
+  await press('leave');
+  await link('ABCDE');
+  expect(now.rooms).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(400);
+  await soon();
+  expect(now.rooms.map(room => room.code)).toEqual(['ABCDE', 'ABCDE']);
+});

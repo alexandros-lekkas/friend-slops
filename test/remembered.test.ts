@@ -1,5 +1,6 @@
 /** Whatever somebody chooses comes back after a reload. A new setting that is forgotten fails here. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PERSON } from '../src/safe';
 import { KEYS, STAYS, pack, unpack } from '../src/carry';
 import { asksAloud, stay } from '../src/stay';
 
@@ -52,14 +53,14 @@ describe('everything that can be chosen', () => {
     const known = [...KEYS, ...STAYS];
     let seen = 0;
     for (const { f, text } of files) for (const [, open, word] of text.matchAll(/localStorage\.setItem\(\s*(['"`]?)([\w-]+)/g)) {
-      const name = open ? word : new RegExp(`const ${word} = '([^']+)'`).exec(text)?.[1] ?? (word === 'key' ? 'told-' : word);
+      const name = open ? word : word === 'PERSON' ? PERSON : new RegExp(`const ${word} = '([^']+)'`).exec(text)?.[1] ?? (word === 'key' ? 'told-' : word);
       expect(known, `${f} keeps "${name}": put it into KEYS or STAYS in carry.ts`).toContain(name);
       seen++;
     }
     expect(seen).toBeGreaterThan(12);
   });
   it('goes along to the home screen, voice and quality too', () => {
-    const kept = new Map([['voice', 'muted'], ['silenced', '["Todd"]'], ['quality2', '{"choice":"low"}'], ['name', 'Ann']]);
+    const kept = new Map([['voice', 'muted'], ['silenced', '["Todd"]'], ['quality2', '{"choice":"low"}'], ['name', 'Ann'], ['look', '5'], [PERSON, '9']]);
     const app = new Map<string, string>();
     unpack(`carried=${pack({ getItem: (k) => kept.get(k) ?? null, setItem: () => undefined })}`, { getItem: (k) => app.get(k) ?? null, setItem: (k, v) => void app.set(k, v) });
     expect(Object.fromEntries(app)).toEqual(Object.fromEntries(kept));

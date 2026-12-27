@@ -21,7 +21,21 @@ export const nth = (v: unknown, of: number): number => {
 
 /** Current IDs take precedence. Older clients packed a badge above the low three bits. */
 const BADGE_STRIDE = 1 << 3;
+const oldPerson = (value: unknown) => [0, 1, 2, 3, 4, 7, 6, 5][nth(value, BADGE_STRIDE)];
 export const cleanLook = (value: unknown): number => {
   const n = Math.trunc(Number(value));
-  return n >= 0 && n < LOOKS ? n : nth(n, BADGE_STRIDE);
+  if (!Number.isSafeInteger(n) || n < 0) return nth(n, BADGE_STRIDE);
+  return n < LOOKS ? n : oldPerson(n);
 };
+
+/** The old page must be able to read its own choice after a rollback. */
+export const PERSON = 'friend-slops person';
+export function savedPerson(store: Pick<Storage, 'getItem' | 'setItem'>, fromTotem: boolean): number | null {
+  const chosen = store.getItem(PERSON);
+  if (chosen !== null) return cleanLook(chosen);
+  const old = store.getItem('look');
+  if (old === null) return null;
+  const person = fromTotem ? oldPerson(old) : cleanLook(old);
+  store.setItem(PERSON, String(person));
+  return person;
+}

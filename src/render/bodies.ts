@@ -3,7 +3,7 @@ import { cleanLook } from '../safe';
 import * as THREE from 'three';
 import type { KillerLook } from '../sim/game';
 import { clothesOf } from './clothes';
-import { PEOPLE, WEARS, dress, filesOf, wearing } from './cast';
+import { dress, filesOf, sharedLook, wearing } from './cast';
 import { HAIR } from './weights';
 import { HEAD, outfitFor, type Mould } from './mould';
 import type { Outfit } from './outfits';
@@ -55,6 +55,13 @@ export function makeBody(key: string, _fine?: number, later = false): Body {
   if (/^\d+$/.test(key)) key = wearing('island', Number(key));
   const old = made.get(key);
   if (old) return old;
+  const shared = sharedLook(key);
+  if (shared !== key) {
+    const source = makeBody(shared, _fine, later);
+    const alias = { ...source, key, get ready() { return source.ready; } };
+    made.set(key, alias);
+    return alias;
+  }
   const outfit = outfitFor(key);
   const shape = () => {
     const g = new THREE.BufferGeometry();
@@ -70,7 +77,7 @@ export function makeBody(key: string, _fine?: number, later = false): Body {
   waiting++;
   const cast = filesOf(key);
   const shaped = cast
-    ? Promise.all([piece(cast.clothes, PEOPLE.length, later), piece(cast.head, WEARS.length, later)]).then(([clothes, head]): Record<string, Mould> => ({ body: dress(clothes, head, cast.who) }))
+    ? Promise.all([piece(cast.clothes, cast.uses, later), piece(cast.head, cast.heads, later)]).then(([clothes, head]): Record<string, Mould> => ({ body: dress(clothes, head, cast.who) }))
     : shapes('moulds', FILES[`../people/${key}.bin`], later);
   void Promise.all([shaped, painted]).then(([m]) => {
     // Baked models split head weights across two joints. Only the Junkman needs the second for his lamp.
@@ -91,5 +98,5 @@ export function makeBody(key: string, _fine?: number, later = false): Body {
 /** For the model pages in tools/. */
 export const bodiesReady = () => waiting === 0;
 
-/** Who plays on the island, as makeBody wants them: people in their holiday clothes, or the killer. */
+/** Who plays on the island, as makeBody wants them: people in their everyday clothes, or the killer. */
 export const lookKey = (p: { role: string; look: number }, killer: KillerLook) => (p.role === 'killer' ? killer : wearing('island', cleanLook(p.look)));

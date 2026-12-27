@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'vite';
 import { expect, it } from 'vitest';
-import { firstLimit, games, packs, roomVersion, sizeCheck } from '../tools/packs.mjs';
+import { castLimit, firstLimit, games, packs, roomVersion, sizeCheck } from '../tools/packs.mjs';
 import { fastEnough } from '../src/games/load';
 
 it('keeps the room version on index and changes it for both a lazy game and its art', async () => {
@@ -46,4 +46,16 @@ it('does not speculate on slow, unknown or metered connections', () => {
   const fast = { effectiveType: '4g', rtt: 20, downlink: 10 };
   expect(fastEnough(fast)).toBe(true);
   for (const line of [undefined, { ...fast, saveData: true }, { ...fast, downlink: 1.6 }, { ...fast, rtt: 150 }, { ...fast, effectiveType: '3g' }]) expect(fastEnough(line)).toBe(false);
+});
+
+it('counts one outfit on the plaza, and all the shared outfits for offline games', () => {
+  const names = ['plaza', 'island', 'daytrack', 'dayopen'].map((cut) => 'assets/' + cut + '-v1.bin');
+  const split = (size) => packs([...names, 'assets/person2-a.bin'], new Map(),
+    (file) => Buffer.alloc(file.includes('daytrack') ? size : 50));
+  const { groups, sizes, first } = split(200);
+  expect(groups.people).toEqual(expect.arrayContaining(names.map((f) => '/' + f)));
+  expect(sizes.people).toBe(400);
+  expect(first).toBe(250);
+  expect(() => split(castLimit)).toThrow(/Whole shared cast/);
+  expect(() => split(firstLimit)).toThrow(/First page/);
 });

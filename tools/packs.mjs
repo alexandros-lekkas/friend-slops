@@ -11,7 +11,11 @@ export const games = {
   },
 };
 export const firstLimit = 2_650_000;
+export const castLimit = 1_650_000;
 const people = /^(art\/face-\d+\.webp|assets\/person\d+-)/;
+// The cast wears the same clothes in the plaza and on the island. A first
+// visit needs the chosen outfit only. A saved game needs all of them for bots.
+const outfit = /^assets\/(?:plaza|island|day[a-z]+)-[\w-]+\.bin$/;
 const plaza = /^assets\/(plaza|totem)-/;
 const shared = /^(art\/(icon-|logo\.webp|house-|face-fisherman)|assets\/(round|raft|b[123])-|assets\/(clothes\.worker|thin\.worker|shapes\.worker|ticker\.worker|worker|keep\.worklet)-)/;
 const hash = (files, read) => {
@@ -47,7 +51,7 @@ export function packs(files, imports, read) {
   }
   for (const file of files) {
     if (/^assets\/index-.*\.(js|css)$/.test(file) || shared.test(file)) include('page', file);
-    else if (people.test(file)) include('people', file);
+    else if (people.test(file) || outfit.test(file)) include('people', file);
     else if (plaza.test(file)) include('plaza', file);
     else {
       const own = Object.keys(games).find((name) => games[name].files.some((pattern) => pattern.test(file)));
@@ -57,19 +61,27 @@ export function packs(files, imports, read) {
   const used = new Set();
   const sizes = {};
   const versions = {};
+  let allOutfits = 0, largestOutfit = 0;
   for (const [name, list] of Object.entries(groups)) {
     const own = list.filter((file) => !used.has(file)).sort();
     sizes[name] = 0;
     for (const file of own) {
       used.add(file);
       const raw = read(file);
+      if (name === 'people' && outfit.test(file)) {
+        allOutfits += raw.length;
+        largestOutfit = Math.max(largestOutfit, raw.length);
+      }
       sizes[name] += /\.(html|js|css|svg|webmanifest|wasm)$/.test(file)
         ? brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }).length : raw.length;
     }
     versions[name] = hash(own, read);
     groups[name] = own.map((file) => file === 'index.html' ? '/' : '/' + file);
   }
-  sizeCheck('First page with plaza', sizes.page + sizes.plaza + sizes.people, firstLimit);
+  // Conservatively count every face and head, and the largest outfit.
+  const first = sizes.page + sizes.plaza + sizes.people - allOutfits + largestOutfit;
+  sizeCheck('First page with plaza', first, firstLimit);
+  sizeCheck('Whole shared cast', sizes.people, castLimit);
   for (const [name, game] of Object.entries(games)) sizeCheck(name, sizes[name], game.limit);
-  return { groups, versions, sizes };
+  return { groups, versions, sizes, first };
 }

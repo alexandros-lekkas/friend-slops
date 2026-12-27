@@ -94,7 +94,7 @@ async function measure(phone) {
     await page.addInitScript((slow) => {
       if (slow) Object.defineProperty(navigator, 'connection', { value: { effectiveType: '3g', rtt: 150, downlink: 1.6 } });
       localStorage.setItem('listed', 'no');
-      localStorage.setItem('look', '0');
+      localStorage.setItem('friend-slops person', '0');
       localStorage.setItem('name', 'Sam');
       window.blocks = [];
       new PerformanceObserver((l) => window.blocks.push(...l.getEntries().map((e) => [e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true });

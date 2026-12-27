@@ -13,7 +13,10 @@ const place: Plugin = { name: 'place', apply: 'build', configResolved: (c) => vo
 const rootIcon: Plugin = {
   name: 'root-icon',
   apply: 'build',
-  closeBundle: () => cpSync('favicon.svg', `${out}/favicon.svg`),
+  closeBundle() {
+    cpSync('favicon.svg', `${out}/favicon.svg`);
+    cpSync('public/art/share.jpg', `${out}/art/share-v1.jpg`);
+  },
 };
 
 /**
@@ -21,7 +24,7 @@ const rootIcon: Plugin = {
  * screen are fetched when it is put there, .woff is for browsers too old for the game, and nobody plays the licences.
  * Of the emotes on the wheel only your own are kept: src/sheets.ts tells the worker which.
  */
-const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png)$|^art\/(share\.jpg|icon-(192|512|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
+const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png)$|^art\/(share(-v\d+)?\.jpg|icon-(192|512|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
 const imports = new Map<string, string[]>();
@@ -38,8 +41,8 @@ const offlineFiles: Plugin = {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
     const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'index.html' && !UNUSED.test(f)).sort();
-    const { groups, versions, sizes } = packs(['index.html', ...files], imports, (name: string) => readFileSync(`${out}/${name}`));
-    console.log('Offline bytes (Brotli 4)', sizes);
+    const { groups, versions, sizes, first } = packs(['index.html', ...files], imports, (name: string) => readFileSync(`${out}/${name}`));
+    console.log('Offline bytes (Brotli 4)', sizes, 'First page with plaza', first);
     const worker = readFileSync('public/sw.js', 'utf8')
       .replace("'BUILD'", JSON.stringify(versions.page))
       .replace("['/']", JSON.stringify(groups.page))
@@ -103,7 +106,7 @@ const earlyFiles: Plugin = {
   transformIndexHtml: {
     order: 'post',
     handler(_html, { bundle }) {
-      const first = new Set(['totem.bin', 'plaza.bin']);
+      const first = new Set(['totem.bin']);
       const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => first.has(n))).map((f) => f.fileName).sort();
       // Asked for by the page itself and picked up in shapes.ts. Safari does not find what a preload link has fetched, and fetches it again.
       const children = `!location.hash&&!location.search.includes('resume=')&&window.fetch&&(window.early={},${JSON.stringify(names.map((name) => `/${name}`))}.forEach(function(f){early[f]=fetch(f,{priority:'low'}).catch(function(){})}))`;
