@@ -38,6 +38,15 @@ describe('the cast', () => {
   it('loads each head and outfit only once across all combinations', () => {
     expect(loaded.sort()).toEqual([...BAKED].sort());
   });
+  it('shares each everyday outfit between the island and plaza while preserving both keys', () => {
+    for (const [i] of PEOPLE.entries()) {
+      const plaza = makeBody(wearing('plaza', i)), island = makeBody(wearing('island', i));
+      expect(plaza.geometry).toBe(island.geometry);
+      expect(plaza.material).toBe(island.material);
+      expect(island.key).toBe('island' + i);
+      expect(plaza.key).toBe('plaza' + i);
+    }
+  });
   it('has a file for every head and all clothes', () => {
     for (const name of BAKED) expect(FILES).toContain(`../src/people/${name}.bin`);
     expect(filesOf('3')).toBeUndefined();
@@ -58,10 +67,7 @@ describe('the cast', () => {
   });
   it.each(KEYS)('%s has one skin from head to hand', (key) => {
     const skin = points(key, 1);
-    const onCheek = (p: typeof skin[number]) => p.head > 0.99 && p.z > 0.07 && Math.abs(Math.abs(p.x) - 0.151) < 0.081 && Math.abs(p.y - 1.217) < 0.051;
-    // Only the two painted cheeks may vary. Every wrist and the whole neck match the forehead.
-    expect(new Set(skin.filter((p) => !onCheek(p)).map((p) => p.color)).size).toBe(1);
-    expect(new Set(skin.filter(onCheek).map((p) => p.color)).size).toBeGreaterThan(1);
+    expect(new Set(skin.map((p) => p.color)).size).toBe(1);
   });
   it.each(KEYS)('%s has no hair over the eyes', (key) => {
     const { outfit } = makeBody(key), { eyes, build } = outfit;
