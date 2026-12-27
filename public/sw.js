@@ -29,6 +29,28 @@ function keep(id) {
   if (!saving.has(id)) saving.set(id, fill(id).finally(() => saving.delete(id)));
   return saving.get(id);
 }
+// The games this player has been in. Only these are kept, and renewed after a release.
+const VISITED = 'slops/visited';
+const isGame = (id) => id !== 'plaza' && id !== 'people' && Object.hasOwn(PACKS, id);
+async function visit(id) {
+  await (await caches.open(VISITED)).put('/' + id, new Response(''));
+}
+/** Releases before this list kept a game without writing it down: its code is in its pack. */
+async function remember() {
+  if (await caches.has(VISITED)) return;
+  await caches.open(VISITED);
+  for (const name of await caches.keys()) {
+    const id = name.split('/')[1];
+    if (!pack(name) || !isGame(id)) continue;
+    const files = await (await caches.open(name)).keys();
+    if (files.some((file) => /^\/assets\/(entrance|hungry-totem)-.*\.js$/.test(pathOf(file)))) await visit(id);
+  }
+}
+async function renew() {
+  const games = (await (await caches.open(VISITED)).keys()).map((file) => pathOf(file).slice(1)).filter(isGame);
+  if (games.length && PACKS.people) await keep('people');
+  for (const id of games) await keep(id);
+}
 // Resume pages only belong to the main cache. Hashed assets can also live
 // in the current or previous pack of a game, even after a rollback.
 // Copies from before the name changed are ours too: they are used up and cleared the same way.
@@ -66,6 +88,7 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  await remember().catch(() => undefined);
   const keys = await caches.keys();
   const [last, ...older] = keys.filter((name) => ours(name) && name !== CACHE).reverse();
   // A release of one game never evicts another. Keep the previous generation
@@ -83,6 +106,7 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 })()));
 // The first page came before this worker and says which photograph it shows. The browser has it already: nothing is downloaded.
 self.addEventListener('message', (e) => {
+  if (e.data?.again) return e.waitUntil(renew().catch(() => undefined));
   const id = e.data?.game;
   if (Object.hasOwn(PACKS, id)) {
     e.waitUntil((async () => {
@@ -90,7 +114,10 @@ self.addEventListener('message', (e) => {
       if (id === 'plaza' && PACKS.people) {
         const cache = await caches.open(packName('people'));
         for (const path of PACKS.people.files) if (e.data.seen?.includes(path)) await get(cache, path);
-      } else if (PACKS.people) await keep('people');
+      } else {
+        await visit(id);
+        if (PACKS.people) await keep('people');
+      }
       await keep(id);
     })().catch(() => undefined));
     return;
@@ -118,7 +145,13 @@ self.addEventListener('fetch', (e) => {
       const match = await previous(e.request, { ignoreVary: true }, true);
       if (match) return match;
     }
-    const id = Object.keys(PACKS).find((name) => PACKS[name].files.includes(url.pathname));
+    // Games may share a file. A copy in any of their packs will do.
+    const ids = Object.keys(PACKS).filter((name) => PACKS[name].files.includes(url.pathname));
+    for (const id of ids.slice(1)) {
+      const copy = await (await caches.open(packName(id))).match(url.pathname);
+      if (copy) return copy;
+    }
+    const [id] = ids;
     if (id) return get(await caches.open(packName(id)), url.pathname);
     const as = { ignoreSearch: true, ignoreVary: true };
     const saved = await (await caches.open(CACHE)).match(e.request, as) ?? await previous(e.request, as);

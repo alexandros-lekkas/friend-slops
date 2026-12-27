@@ -1,4 +1,5 @@
 import { accrue } from '../../net/credit';
+import { cleanLook, plain } from '../../safe';
 /** A running game as one browser sees it. The host runs the rules, guests follow. */
 import { idleInput, type Body, type Input, type PartyWorld, type Rules, type Sim } from './types';
 
@@ -229,6 +230,11 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
       this.pending = [];
       this.snaps = [];
       this.offset = 0;
+    }
+    // Names and looks as the room has them, whatever the host wrote there.
+    if (patch?.players) for (const p of players as (PartyWorld['players'][number] & { name?: unknown; look?: unknown })[]) {
+      if (p.name !== undefined) p.name = plain(p.name, 14) || 'Tourist';
+      if (p.look !== undefined) p.look = cleanLook(p.look);
     }
     if (patch) for (const k in world) if (world[k] === null) delete world[k];
     this.world = world;
