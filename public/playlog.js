@@ -6,12 +6,13 @@
   const sampled = !location.hostname?.endsWith('.aflekkas.com') || Math.random() < 0.002;
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const lines = [];
-  let quiet = false, lost = 0, texts = 0;
+  let quiet = false, lost = 0, faults = 0;
   // Our own test browsers, which are kept apart.
   const test = navigator.webdriver === true || /[?&]test\b/.test(location.search) || undefined;
   /** `at`: milliseconds since the page was opened. */
   if (!sampled && !test) quiet = true;
-  const log = (kind, more, at = performance.now()) => { if (!quiet && lines.length < 400 && !(more?.text && ++texts > 100)) lines.push({ t: Math.round(at / 100) / 10, kind, ...more }); };
+  const log = (kind, more, at = performance.now()) => { if (!quiet && lines.length < 400) lines.push({ t: Math.round(at / 100) / 10, kind, ...more }); };
+  const fault = (kind, more) => { if (faults < 100) { faults++; log(kind, more); } };
   const safe = (f, other) => { try { return f() ?? other; } catch { return other; } };
   /** What the game itself has to say (src/note.ts). */
   const noted = (window.noted ??= []);
@@ -20,11 +21,10 @@
   const send = (last) => {
     gather();
     if (quiet || !lines.length) return;
-    device.card ??= card();
+    device.card ??= graphics(card());
     const n = url++;
     let body = JSON.stringify({ id, n, test, lines });
-    // More than the store takes at once is only ever a heap of errors.
-    if (body.length > 40000) body = JSON.stringify({ id, n, test, lines: lines.filter((l) => !l.text).slice(0, 150) });
+    if (body.length > 40000) body = JSON.stringify({ id, n, test, lines: lines.slice(0, 150) });
     lines.length = 0;
     if (last && navigator.sendBeacon) navigator.sendBeacon('/log', body);
     else fetch('/log', { method: 'POST', body, keepalive: true, signal: safe(() => AbortSignal.timeout(18000)) }).then((r) => { if (r.status > 499) throw r; lost = 0; quiet ||= !r.ok; }).catch((r) => { quiet ||= ++lost > 2; log('unsent', { status: r?.status }); });
@@ -39,7 +39,19 @@
     if (!window.game) gl.getExtension('WEBGL_lose_context')?.loseContext();
     return name;
   }, 'no webgl2');
-  log('device', { browser: navigator.userAgent, cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, screen: [screen.width, screen.height, devicePixelRatio], window: [innerWidth, innerHeight], touch: navigator.maxTouchPoints });
+  const graphics = (name) => {
+    if (name === 'no webgl2') return name;
+    if (/swiftshader|llvmpipe|software/i.test(name)) return 'software';
+    return /\b(amd|radeon|nvidia|intel|apple|adreno|mali|powervr)\b/i.exec(name)?.[0].toLowerCase() ?? 'other';
+  };
+  const agent = navigator.userAgent;
+  const version = /\b(Firefox|FxiOS|Chrome|CriOS)\/(\d{1,3})\b/.exec(agent);
+  const edge = /\bEdg(?:A|iOS)?\/(\d{1,3})\b/.exec(agent);
+  const safari = /\bVersion\/(\d{1,3})\b.*\bSafari\//.exec(agent);
+  const browser = edge ? 'Edge' : version ? ({ FxiOS: 'Firefox', CriOS: 'Chrome' }[version[1]] ?? version[1]) : safari ? 'Safari' : 'other';
+  const major = edge?.[1] ?? version?.[2] ?? safari?.[1];
+  const mobile = /Mobi|Android|iPhone|iPad|Macintosh/.test(agent);
+  log('device', { browser, major: major === undefined ? undefined : Number(major), mobile, cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, screen: [screen.width, screen.height, devicePixelRatio], window: [innerWidth, innerHeight], touch: navigator.maxTouchPoints });
   const [device] = lines;
   // Raw window and actual drawing area, at a turn (0) and after it settles (1).
   // Never poll during play. Coalesce the stream of changes from Safari's bars.
@@ -84,11 +96,13 @@
   const keep = (more) => safe(() => localStorage.setItem('visits', JSON.stringify(Object.assign(kept, more))));
   keep({ visits: (+kept.visits || 0) + 1, day: today });
 
-  addEventListener('error', (e) => log('error', { text: String(e.message).slice(0, 300), where: `${String(e.filename).split('/').pop().split('#')[0]}:${e.lineno}:${e.colno}`, stack: String(e.error?.stack ?? '').slice(0, 900) }));
-  addEventListener('unhandledrejection', (e) => log('error', { text: `promise: ${String(e.reason?.message ?? e.reason).slice(0, 300)}`, stack: String(e.reason?.stack ?? '').slice(0, 900) }));
+  // Error messages, arguments and source URLs can quote private data.
+  const position = (v) => Number.isInteger(v) && v >= 0 && v <= 1e7 ? v : undefined;
+  addEventListener('error', (e) => fault('error', { source: 'window', line: position(e.lineno), column: position(e.colno) }));
+  addEventListener('unhandledrejection', () => fault('error', { source: 'promise' }));
   for (const kind of ['error', 'warn']) {
     const was = console[kind];
-    console[kind] = (...a) => { log(`console-${kind}`, { text: a.map(String).join(' ').slice(0, 400) }); was.apply(console, a); };
+    console[kind] = (...a) => { fault(`console-${kind}`); was.apply(console, a); };
   }
   addEventListener('webglcontextlost', () => log('graphics-lost'), true);
   addEventListener('webglcontextrestored', () => log('graphics-back'), true);

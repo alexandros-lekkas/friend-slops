@@ -27,8 +27,10 @@ export function visitsOf(rows) {
 const buildOf = (visit) => plain(visit.lines.find((l) => l.kind === 'loaded')?.build, 40).replace(/\.js$/, '');
 /** Only the visits with one version of the game (the first letters of its name are enough), or only phones, or only computers. */
 export const choose = (visits, { build, phones, computers }) => visits.filter((v) => {
-  const touch = num(v.lines.find((l) => l.kind === 'device')?.touch) > 0 && /Mobi|Android|iPhone|iPad|Macintosh/.test(plain(v.lines.find((l) => l.kind === 'device')?.browser));
-  return (!build || buildOf(v).startsWith(build)) && (!phones || touch) && (!computers || !touch);
+  const device = v.lines.find((l) => l.kind === 'device');
+  const mobile = typeof device?.mobile === 'boolean' ? device.mobile : /Mobi|Android|iPhone|iPad|Macintosh/.test(plain(device?.browser));
+  const phone = num(device?.touch) > 0 && mobile;
+  return (!build || buildOf(v).startsWith(build)) && (!phones || phone) && (!computers || !phone);
 });
 /** The versions of the game in these visits, the newest first. */
 export function buildsOf(visits) {

@@ -176,6 +176,13 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
 /** Others are drawn this many ms late, so there is always a next position to move to. */
 const LATE = 110;
 
+function fields(json: string): Record<string, unknown> | undefined {
+  try {
+    const value = JSON.parse(json);
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch { /* Wait for a snapshot we can read. */ }
+}
+
 export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E> {
   world!: W;
   poses: Body[] = [];
@@ -196,34 +203,44 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
     this.receive(first);
   }
 
-  receive(s: Snap): void {
+  receive(s: Snap, me = this.me): boolean {
+    if (this.finished || !Number.isFinite(s.c) || s.c < 0 || !Number.isSafeInteger(s.a) || s.a < 0
+      || (s.final !== undefined && typeof s.final !== 'boolean') || (s.e !== undefined && !Array.isArray(s.e))
+      || (s.w !== undefined && typeof s.w !== 'string') || (s.d !== undefined && typeof s.d !== 'string')
+      || (s.w !== undefined && s.d !== undefined) || !Array.isArray(s.f)) return false;
+    const changed = s.w ?? s.d;
+    const patch = changed === undefined ? undefined : fields(changed);
+    if ((changed !== undefined && !patch) || (!this.world && s.w === undefined)) return false;
+    const world = (s.w !== undefined ? patch : patch ? { ...this.world, ...patch } : this.world) as W;
+    const { players } = world;
+    if (!Array.isArray(players) || players.length !== s.f.length || !Number.isInteger(me) || me < 0 || me >= players.length) return false;
+    for (const [id, f] of s.f.entries()) {
+      const p = players[id];
+      if (!p || p.id !== id || typeof p.here !== 'boolean'
+        || !Array.isArray(f) || f.length !== 9 || f[0] !== id || !Array.from(f).every(Number.isFinite)) return false;
+    }
+
     const now = performance.now();
-    if (this.finished) return;
-    this.finished = !!s.final;
+    this.finished = s.final === true;
+    this.me = me;
     const clock = s.c;
-    if (s.w && this.world) {
+    if (s.w !== undefined && this.world) {
       // Somebody else runs it now, or the line was cut. They have none of the keys from before and never will.
       this.pending = [];
       this.snaps = [];
       this.offset = 0;
     }
-    if (s.w || (s.d && this.world)) {
-      const old = this.world?.players;
-      this.world = s.w ? JSON.parse(s.w) : { ...this.world, ...JSON.parse(s.d!) };
-      for (const k in this.world) if (this.world[k] === null) delete this.world[k];
-      this.world.players.forEach((p, i) => Object.assign(p, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0 }, old?.[i] && bodyOf(old[i])));
-    }
-    if (!this.world) return;
+    if (patch) for (const k in world) if (world[k] === null) delete world[k];
+    this.world = world;
     const ahead = clock - now / 1000;
     this.offset = !this.offset || Math.abs(ahead - this.offset) > 0.5 ? ahead : this.offset + (ahead - this.offset) * 0.05;
     this.world.clock = this.heard = clock;
-    for (const [id, x, y, z, vx, vy, vz, yaw, pitch] of s.f) Object.assign(this.world.players[id] ?? {}, { x, y, z, vx, vy, vz, yaw, pitch });
+    for (const [id, x, y, z, vx, vy, vz, yaw, pitch] of s.f) Object.assign(players[id], { x, y, z, vx, vy, vz, yaw, pitch });
     this.snaps.push({ at: now, f: s.f });
     if (this.snaps.length > 30) this.snaps.shift();
     if (s.e) this.events.push(...(s.e as E[]));
 
-    const p = this.world.players[this.me];
-    if (!p) return;
+    const p = players[me];
     // The host's word for where I was, then the keys it had not seen yet.
     const was = this.self;
     this.self = { ...p };
@@ -234,6 +251,7 @@ export class GuestSession<W extends PartyWorld, A, E> implements Session<W, A, E
       if (far < 0.3) for (const k of ['x', 'y', 'z'] as const) this.self[k] = was[k] + (this.self[k] - was[k]) * 0.3;
     }
     this.before ??= bodyOf(this.self);
+    return true;
   }
 
   /** All I was ever told, as it last was: to go on from when the host is gone. */

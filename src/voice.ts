@@ -266,6 +266,7 @@ class Friend {
   /** In the host's list. Anyone else is only passing by. */
   known = false;
   line: 'none' | 'opening' | 'open' = 'none';
+  openingTrack?: MediaStreamTrack;
   sender?: RTCRtpSender;
   sending = false;
   /** After a failure, not before this moment. */
@@ -340,8 +341,6 @@ export class Voice {
   private out?: AudioNode;
   private trim?: GainNode;
   private mic?: MediaStreamTrack;
-  /** What the line is opened with. It stays the same when the microphone changes. */
-  private stream?: MediaStream;
   private tap?: AnalyserNode;
   private tapped?: MediaStreamAudioSourceNode;
   private asking = 0;
@@ -578,8 +577,6 @@ export class Voice {
       track.contentHint = 'speech';
       track.enabled = !this.shut;
       track.onended = () => { if (this.mic === track) void this.take(); };
-      this.stream ??= new MediaStream();
-      this.stream.addTrack(track);
       this.problem = '';
       this.tapMic();
       for (const f of this.friends.values()) f.sending = false;
@@ -604,7 +601,7 @@ export class Voice {
     this.mic = undefined;
     mic.onended = null;
     mic.stop();
-    this.stream?.removeTrack(mic);
+    for (const f of this.friends.values()) f.openingTrack?.stop();
     this.deafen();
     this.tapped?.disconnect();
     this.tapped = this.tap = undefined;
@@ -688,6 +685,7 @@ export class Voice {
     const was = agreed(f);
     if (f.silenced && f.name) this.silencedNames.add(f.name);
     // The connection may live on for a moment. My voice does not.
+    f.openingTrack?.stop();
     if (f.sender) void f.sender.replaceTrack(null).catch(() => undefined);
     f.sending = false;
     // Whoever is gone cannot say no any more.
@@ -763,23 +761,29 @@ export class Voice {
   }
 
   private async line(f: Friend): Promise<void> {
-    const { room, stream } = this;
+    const { room, mic } = this;
+    if (!room || !mic) { f.sending = false; return; }
     f.line = 'opening';
     try {
-      await room!.addStream(stream!, { target: f.id });
-      const senders = room!.getPeers()[f.id]?.connection?.getSenders() ?? [];
-      const sender = senders.find((s) => s.track?.kind === 'audio');
+      // Trystero adds the track after asynchronous setup. It must be silent even if permission changes during that wait.
+      const track = f.openingTrack = mic.clone();
+      track.enabled = false;
+      await room.addStream(new MediaStream([track]), { target: f.id });
+      if (room !== this.room || this.friends.get(f.id) !== f) return;
+      const sender = room.getPeers()[f.id]?.connection?.getSenders().find((s) => s.track === track);
       if (!sender) throw new Error('no line');
+      this.send();
       f.sender = sender;
       f.line = 'open';
-      // Things may have changed while it opened.
-      const now = this.friends.get(f.id) === f && f.sending ? this.mic ?? null : null;
-      if (sender.track !== now) await sender.replaceTrack(now);
+      await sender.replaceTrack(f.sending ? this.mic ?? null : null);
       const how = sender.getParameters();
       for (const e of how.encodings) e.maxBitrate = RATE;
       if (how.encodings.length) await sender.setParameters(how).catch(() => undefined);
     } catch {
       if (f.line === 'opening') { f.line = 'none'; f.sending = false; f.again = performance.now() + 2000; }
+    } finally {
+      f.openingTrack?.stop();
+      f.openingTrack = undefined;
     }
   }
 

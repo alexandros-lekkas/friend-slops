@@ -29,10 +29,25 @@ export interface Kept {
 const GATHER = 60 * 4;
 /** Nobody runs this round any more. */
 const LOST = 60 * 8;
+const MAX_SEATS = 8;
 
 export function invited(data: unknown): data is Extract<Message<unknown>, { t: 'come' }> {
   const m = data as Partial<Message<unknown>>;
-  return m?.t === 'come' && Number.isSafeInteger(m.round) && Number.isInteger(m.seat) && m.seat! >= 0 && m.seat! < 8;
+  return m?.t === 'come' && Number.isSafeInteger(m.round) && Number.isInteger(m.seat) && m.seat! >= 0 && m.seat! < MAX_SEATS;
+}
+
+function readSeats(value: unknown, count: number): Map<string, number> | undefined {
+  if (!Array.isArray(value) || value.length > count) return;
+  const seats = new Map<string, number>();
+  const used = new Set<number>();
+  for (const row of value) {
+    if (!Array.isArray(row) || row.length !== 2) return;
+    const [peer, seat] = row;
+    if (typeof peer !== 'string' || seats.has(peer) || !Number.isInteger(seat) || seat < 0 || seat >= count || used.has(seat)) return;
+    seats.set(peer, seat);
+    used.add(seat);
+  }
+  if (seats.has('')) return seats;
 }
 
 /** Stable seats for this evening, independent of positions on the plaza's changing list. */
@@ -61,7 +76,7 @@ export class Match<W extends PartyWorld, A, E> {
   private alone = false;
 
   constructor(readonly room: Room, private rules: Rules<W, A, E>, /** `goesOn`: the same round, from another browser. */ private play: (s: Session<W, A, E>, goesOn?: boolean) => void,
-    private back: (again: boolean) => void, readonly game: string, private players: [min: number, max: number] = [1, 8]) {}
+    private back: (again: boolean) => void, readonly game: string, private players: [min: number, max: number] = [1, MAX_SEATS]) {}
 
   private send(peer: string, packet: object): void {
     this.room.gate(peer, { ...packet, game: this.game, round: this.round });
@@ -263,19 +278,27 @@ export class Match<W extends PartyWorld, A, E> {
         this.join(m);
       }
       if (m.t === 'end') return this.close(m.again === true);
-      if (m.t !== 'snap' || !Array.isArray(m.f) || !Number.isFinite(m.c)) return;
+      if (m.t !== 'snap' || !Array.isArray(m.f) || m.f.length > MAX_SEATS) return;
+      if (!this.guest && m.w === undefined) return;
+      // Bots can fill the roster past the game's limit for friends.
+      const seats = m.seats === undefined ? this.seats : readSeats(m.seats, Math.min(this.players[1], m.f.length));
+      if (!seats) return;
+      const seat = seats.get(this.room.who[this.room.me]?.peer) ?? this.guest?.me ?? this.seat;
       try {
-        if (m.seats) this.seats = new Map(m.seats);
-        if (m.w) this.lost = 0;
         if (this.guest) {
-          if (m.w) this.guest.me = this.seatOf(this.room.me) ?? this.guest.me;
-          this.guest.receive(m);
-        } else if (m.w) {
-          // The first snapshot confirms the seat after any out-of-order arrivals.
-          this.seat = this.seatOf(this.room.me) ?? this.seat;
-          this.guest = new GuestSession(this.rules, this.seat, m, (packet) => this.send('', packet));
+          if (!this.guest.receive(m, m.w === undefined ? this.guest.me : seat)) return;
+        } else {
+          const guest = new GuestSession(this.rules, seat, m, (packet) => this.send('', packet));
+          if (!guest.world) return;
+          this.seat = seat;
+          this.guest = guest;
+          this.seats = seats;
+          this.lost = 0;
           this.show(this.guest);
+          return;
         }
+        this.seats = seats;
+        if (m.w !== undefined) this.lost = 0;
       } catch { this.end(); }
     }
   }

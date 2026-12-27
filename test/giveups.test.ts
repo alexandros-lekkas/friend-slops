@@ -147,11 +147,12 @@ it('says what those who left the tutorial never touched, where people stopped be
 });
 
 it('takes only one version of the game, or only phones', () => {
-  const on = (id: string, build: string, touch: number, browser: string) => visit(id, [{ kind: 'device', touch, browser }, { kind: 'loaded', build }]);
-  const visits = visitsOf([on('aaaaaa', 'Ab1.js', 5, 'Mozilla/5.0 (iPhone) Mobile'), on('bbbbbb', 'Ab1.js', 10, 'Mozilla/5.0 (Windows NT 10.0)'), on('cccccc', 'Xy2.js', 0, 'Mozilla/5.0 (Macintosh)'), visit('dddddd', [screen(1, 'home')])]);
+  const on = (id: string, build: string, touch: number, mobile: boolean) => visit(id, [{ kind: 'device', touch, mobile }, { kind: 'loaded', build }]);
+  const legacy = { ...visit('eeeee1', []), body: JSON.stringify({ n: 0, lines: [{ kind: 'device', touch: 5, browser: 'Mozilla/5.0 (iPhone) Mobile' }] }) };
+  const visits = visitsOf([on('aaaaaa', 'Ab1.js', 5, true), on('bbbbbb', 'Ab1.js', 10, false), on('cccccc', 'Xy2.js', 0, true), visit('dddddd', [screen(1, 'home')]), legacy]);
   const ids = (how: object) => choose(visits, how).map((v: { id: string }) => v.id[0]).join('');
   // A laptop with a touch screen is a computer, and so is whoever never said.
-  expect([ids({}), ids({ build: 'Ab' }), ids({ phones: true }), ids({ computers: true }), ids({ build: 'Ab1', computers: true })]).toEqual(['abcd', 'ab', 'a', 'bcd', 'b']);
+  expect([ids({}), ids({ build: 'Ab' }), ids({ phones: true }), ids({ computers: true }), ids({ build: 'Ab1', computers: true })]).toEqual(['abcde', 'ab', 'ae', 'bcd', 'b']);
   expect(buildsOf(visits)).toHaveLength(2);
   expect(buildsOf(visits).join()).toMatch(/Ab1 +2 visits/);
 });
