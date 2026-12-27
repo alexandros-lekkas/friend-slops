@@ -96,17 +96,17 @@ vec3 roomLight( vec3 p, vec3 n, out float pool ) {
   }).catch(() => undefined);
 
   const id = `:bake:${airLight.id}`;
-  const restore = new Map<THREE.Material, () => void>();
+  const coated = new Set<THREE.Material>();
   const bake = (m: THREE.Material) => {
-    if (restore.has(m) || !(m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshLambertMaterial || m instanceof THREE.MeshPhongMaterial)) return;
+    if (coated.has(m) || !(m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshLambertMaterial || m instanceof THREE.MeshPhongMaterial)) return;
     const { onBeforeCompile, customProgramCacheKey } = m, key = m.customProgramCacheKey();
     const undo = () => {
       m.removeEventListener('dispose', undo);
-      restore.delete(m);
+      coated.delete(m);
       Object.assign(m, { onBeforeCompile, customProgramCacheKey, needsUpdate: true });
     };
     m.addEventListener('dispose', undo);
-    restore.set(m, undo);
+    coated.add(m);
     m.customProgramCacheKey = () => key + id;
     m.onBeforeCompile = (shader, renderer) => {
       onBeforeCompile.call(m, shader, renderer);
@@ -122,7 +122,9 @@ vec3 roomLight( vec3 p, vec3 n, out float pool ) {
       });
     },
     leave() {
-      for (const undo of restore.values()) undo();
+      // A shared finish can outlive the room. Three caches every program it used, including the room's light maps.
+      // Disposing drops those bindings and invokes undo. The next place compiles the original finish again.
+      for (const m of coated) m.dispose();
       airLight.dispose();
       floorLight.dispose();
     },

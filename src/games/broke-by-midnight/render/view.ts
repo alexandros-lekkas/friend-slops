@@ -16,6 +16,7 @@ import { haze } from './haze';
 import { buildCasino } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
+import { props } from './props';
 import { Stage, type Cast } from './stage';
 import { Tonight } from './tonight';
 import { flight } from '../flight';
@@ -91,7 +92,16 @@ export class View {
   }
 
   dispose(): void {
-    this.drawing.release(this.scene);
+    // A blink or a held object may already have left the scene.
+    this.stage?.hide();
+    this.regulars.dispose();
+    for (const { human } of this.staff) human.dispose();
+    for (const { human } of this.people.values()) human.dispose();
+    this.drawing.release(this.scene, this.crown.mesh, this.stage?.crown.mesh, this.effects.shoe, ...props());
+    if (!this.people.size) {
+      this.ring.shape.dispose();
+      this.ring.paint.dispose();
+    }
     this.wardrobe.dispose();
   }
 
@@ -218,6 +228,7 @@ export class View {
     const time = w?.clock ?? this.mist.time.value;
     // One minute on the wall for each minute on the HUD. In the lobby it is always five to.
     const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
+    this.clock.root.position.y = cast ? 3.34 : 3.68;
     this.clock.tick(left * 60, time);
     this.staffFrame(dt, w, session?.poses);
     this.crown.wear(w && !cast ? this.richest(w) : undefined);

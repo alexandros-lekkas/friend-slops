@@ -46,10 +46,9 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
       float windowLight = smoothstep(-0.65, 0.9, dot(normal, vec3(-0.74, 0.4, 0.54))) * open;
       if (flesh) {
         // The soft lamp must reach the forearms even on the inside of a bent elbow.
-        outgoingLight *= vec3(0.79, 0.99, 1.09);
-        float fill = 0.18 + 0.35 * smoothstep(4.0, 15.0, vViewPosition.z);
+        float fill = 0.31 + 0.27 * smoothstep(4.0, 15.0, vViewPosition.z);
         outgoingLight = max(outgoingLight, paint * sqrt(paint) * fill * vec3(1.0, 0.91, 0.81));
-        outgoingLight += base * vec3(0.09, 0.29, 0.46) * (0.32 + windowLight);
+        outgoingLight += base * vec3(0.25, 0.42, 0.18) * (0.38 + windowLight);
       }
       if (hair) {
         outgoingLight -= min(outgoingLight * 0.32, min(glint, vec3(0.34)) * 0.54);
@@ -69,7 +68,7 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
         }
       #endif
       if (cloth || hair || hide) {
-        outgoingLight += base * vec3(0.09, 0.15, 0.21) * windowLight;
+        outgoingLight += base * vec3(0.19, 0.18, 0.14) * windowLight;
         outgoingLight += base * 0.3 * smoothstep(6.0, 16.0, vViewPosition.z) * open;
         outgoingLight += vec3(0.065, 0.094, 0.135) * edge * edge * windowLight;
       }

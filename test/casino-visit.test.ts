@@ -64,3 +64,25 @@ it('table shortcuts and the contents of the hall last exactly one visit', async 
   expect(clear).toHaveBeenCalledTimes(10);
   expect(remove).toHaveBeenCalledTimes(10);
 });
+
+it('drops baked shader programs even on a finish the plaza will use again', async () => {
+  const { bakedLight } = await import('../src/render/baked');
+  const { GRID, MOST } = await import('../src/games/broke-by-midnight/render/lamps');
+  const { Mesh, MeshStandardMaterial, Scene } = await import('three');
+  const fetch = vi.fn().mockRejectedValue(new Error('offline'));
+  vi.stubGlobal('fetch', fetch);
+  const scene = new Scene(), finish = new MeshStandardMaterial();
+  scene.add(new Mesh(undefined, finish), new Mesh(undefined, finish));
+  const freed = vi.fn(), original = finish.onBeforeCompile, key = finish.customProgramCacheKey();
+  finish.addEventListener('dispose', freed);
+  for (let i = 1; i <= 10; i++) {
+    const room = bakedLight({ air: 'air', floor: 'floor', grid: GRID, most: MOST, levels: [1, 1, 1, 1] });
+    room.apply(scene);
+    room.apply(scene);
+    expect(finish.customProgramCacheKey()).not.toBe(key);
+    room.leave();
+    expect(freed).toHaveBeenCalledTimes(i);
+    expect(finish.customProgramCacheKey()).toBe(key);
+    expect(finish.onBeforeCompile).toBe(original);
+  }
+});

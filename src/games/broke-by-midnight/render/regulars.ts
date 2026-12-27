@@ -14,6 +14,11 @@ export class Regulars {
   private did = new Map<number, string>();
   constructor(private weak: boolean, private wardrobe: Wardrobe) {}
 
+  dispose(): void {
+    for (const human of this.people.values()) human.dispose();
+    this.people.clear();
+  }
+
   human(look: number): Human | undefined { return this.people.get(look); }
 
   /** A hand to the chips, and what they make of the end. */

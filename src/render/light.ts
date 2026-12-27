@@ -18,7 +18,11 @@ export interface Mood {
   direction?: [number, number, number];
   lamps?: [reach: number, decay: number, count?: number];
   air?: number;
+  /** Threshold for a highlight to glow, then multipliers relative to the night picture. */
   glow?: number;
+  bloom?: number;
+  saturation?: number;
+  contrast?: number;
   skin?: [number, number, number];
   /** Moonlight by default, a colour for day, false indoors. */
   zenith?: Color | false;
