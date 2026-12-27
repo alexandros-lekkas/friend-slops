@@ -3,7 +3,7 @@ import { cleanLook } from '../safe';
 import * as THREE from 'three';
 import type { KillerLook } from '../sim/game';
 import { clothesOf } from './clothes';
-import { PEOPLE, dress, filesOf, wearing } from './cast';
+import { PEOPLE, dress, filesOf, sharedLook, wearing } from './cast';
 import { HAIR } from './weights';
 import { HEAD, outfitFor, type Mould } from './mould';
 import { KILLERS, type Outfit } from './outfits';
@@ -59,6 +59,13 @@ export class Wardrobe {
     if (/^\d+$/.test(key)) key = wearing('island', Number(key));
     const old = this.made.get(key);
     if (old) return old;
+    const shared = sharedLook(key);
+    if (shared !== key) {
+      const source = this.body(shared, later);
+      const alias = { ...source, key, get ready() { return source.ready; } };
+      this.made.set(key, alias);
+      return alias;
+    }
     const outfit = outfitFor(key);
     const shape = () => {
       const g = new THREE.BufferGeometry();
@@ -96,7 +103,8 @@ export class Wardrobe {
 
   dispose(): void {
     this.downloads.abort();
-    for (const { material, geometry, weapon } of this.made.values()) {
+    for (const { key, material, geometry, weapon } of this.made.values()) {
+      if (sharedLook(key) !== key) continue;
       geometry.userData.eyes?.dispose();
       geometry.dispose();
       weapon?.dispose();
@@ -132,5 +140,5 @@ export function sculptAhead(first: readonly string[] = []): void {
   };
   setTimeout(next, 300);
 }
-/** Who plays on the island, as makeBody wants them: people in their holiday clothes, or the killer. */
+/** Who plays on the island, as makeBody wants them: people in their everyday clothes, or the killer. */
 export const lookKey = (p: { role: string; look: number }, killer: KillerLook) => (p.role === 'killer' ? killer : wearing('island', cleanLook(p.look)));

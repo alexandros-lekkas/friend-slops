@@ -1,7 +1,7 @@
 /** The place between the games: walking about, everybody before one gate, and what goes over the line. */
 import { expect, it } from 'vitest';
 import { hunterOf } from '../src/plaza/roles';
-import { ARRIVE, BLOCKS, GATES, RADIUS, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
+import { destination, towards, ARRIVE, BLOCKS, GATES, RADIUS, arrival, clearBehind, isPlace, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Walker } from '../src/plaza/layout';
 
 const somebody = (x = 0, z = ARRIVE): Walker => ({ x, z, y: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, speed: 0, grounded: true });
 const still = { x: 0, z: 0, run: false, jump: false };
@@ -111,4 +111,19 @@ it('walks, reverses and jumps like a survivor on level ground, including a tap a
   }
   game.physics.free();
   expect(w.grounded).toBe(true);
+});
+
+it('a tap on the mouth walks through the gate and a ground tap stops there', () => {
+  for (const gate of [...GATES, undefined]) {
+    const [x, y, z] = gate ? [RADIUS * Math.sin(gate.turn), 3, -RADIUS * Math.cos(gate.turn)] : [4, 0, 2];
+    const target = destination({ x: 0, y: 2, z: 15 }, { x, y: y - 2, z: z - 15 });
+    expect(target).toBeDefined();
+    for (let i = 0; i < 8; i++) {
+      const start = arrival(i), w = somebody(start.x, start.z);
+      for (let j = 0; j < 420; j++) walk(w, towards(w, target!) ?? still, 1 / 60);
+      if (gate) expect(throughGate(w.x, w.z)).toBe(gate);
+      else expect(Math.hypot(w.x - x, w.z - z)).toBeLessThan(0.2);
+    }
+  }
+  expect(destination({ x: 0, y: 2, z: 0 }, { x: 1, y: 1, z: 0 })).toBeUndefined();
 });
