@@ -35,12 +35,12 @@ export function areaOf(kind: string): Area {
     default: return 'hall';
   }
 }
-export const open = (w: When, area: Area) => w.phase === 'lobby' || w.day >= OPENS[area];
+export const isOpen = (w: When, area: Area) => w.phase === 'lobby' || w.day >= OPENS[area];
 /** Use mayPlay(world, player, place) or pass a kind such as 'cups'. Check the phase before starting a new round. */
 export function mayPlay(w: When, p: Entry, place: string | { kind: string; area?: Area }): boolean {
   const kind = typeof place === 'string' ? place : place.kind;
   const area = typeof place === 'string' ? areaOf(kind) : place.area ?? areaOf(kind);
   if (kind === 'cups') return p.out === 'alley' && !p.returned;
   if (p.out) return p.out === 'alley' && kind === 'sink';
-  return open(w, area);
+  return area !== 'alley' && isOpen(w, area);
 }
