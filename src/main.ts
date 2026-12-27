@@ -700,6 +700,8 @@ function picture(now: number): void {
   emotes.dress();
   if (entrance.got && showCasino(dt)) return;
   controls.fingers?.among(!!lobby);
+  // A match can begin while the hole closes at a gate. The plaza, which opens it, is no longer drawn then.
+  if (session || !$('card').hidden) stage.plaza?.wipe.open();
   const time = now / 1000;
   away.update(lobby, playing && !finished && !loading ? session : undefined, time);
   if (!session || loading) {
