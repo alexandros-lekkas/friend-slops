@@ -5,6 +5,8 @@ import { BAR, CRAPS, HILO, HALF_X, HALF_Z, JACK, MINES_Z, MONEY_WHEEL_AT, PLINKO
 export const GRID = { x: -HALF_X, y: 0.05, z: -HALF_Z, w: HALF_X * 2, h: 5.5, d: HALF_Z * 2, nx: 72, ny: 14, nz: 52 };
 /** The brightest light that the pictures can hold. */
 export const MOST = 1.2;
+/** Bottom of the green shade. It hangs in the middle of the felt, above the sightline across it. */
+export const PENDANT = { ...POKER, y: 2.24 };
 
 export interface Lamp {
   at: [x: number, y: number, z: number];
@@ -22,14 +24,20 @@ export const LAMPS: Lamp[] = [
   // The long lamps over the tables: each table sits in its own pool.
   down(ROULETTE.x, 3, ROULETTE.z, 2.2, 0.6, 260, 0xffc683, 83),
   down(JACK.x, 3.5, JACK.z - 0.4, 2.2, 0.6, 279, 0xffc683, 78),
-  down(POKER.x, 3, POKER.z - 0.2, 2.4, 0.7, 365, 0xffc679, 95),
-  // The brass lips of the lamps reflect some light back towards the dealers.
-  ...[JACK, POKER].map(({ x, z }): Lamp => ({
-    at: [x + 0.4, 3.2, z - 0.4], to: [x, 1.24, z - 1.7],
-    size: [1.32, 0.55], wide: 93, color: 0xffdb9a, power: x === POKER.x ? 88 : 37,
-  })),
+  { at: [JACK.x + 0.4, 3.2, JACK.z - 0.4], to: [JACK.x, 1.24, JACK.z - 1.7], size: [1.32, 0.55], wide: 93, color: 0xffdb9a, power: 37 },
+  // The opal bowl lights the cards. Its brass lip reflects light out towards all eight faces.
+  down(POKER.x, PENDANT.y - 0.09, POKER.z, 0.72, 0.72, 138, 0xffd69a, 126),
+  ...Array.from({ length: 8 }, (_, i): Lamp => {
+    const x = Math.sin(i * Math.PI / 4), z = Math.cos(i * Math.PI / 4);
+    return {
+      at: [POKER.x + 0.37 * x, PENDANT.y - 0.12, POKER.z + 0.37 * z],
+      to: [POKER.x + 1.91 * x, 1.43, POKER.z + 1.91 * z],
+      size: [0.38, 0.18], wide: 72, color: 0xffdcad, power: 16,
+    };
+  }),
   // The chandeliers light the two front tables and the clock on the carpet between them.
-  ...[-4, 4].map((x): Lamp => ({ at: [x, 4.05, 5.2], size: [0.9, 0.9], color: 0xffb665, power: 165 })),
+  ...[-4, 4].map((x): Lamp => ({ at: [x, 4.05, 5.2], size: [0.9, 0.9], color: 0xffb665, power: 185 })),
+  ...[-4, 4].map((x) => down(x, 3.78, 5.2, 1.2, 1.2, 105, 0xffc377, 74)),
   down(CRAPS.x, 3.7, CRAPS.z - 0.4, 1.4, 1, 221, 0xffc051, 78),
   down(HILO.x, 3.7, HILO.z - 0.4, 1.6, 1, 248, 0xffc051, 86),
   // Brass surround of the watch, and the folds on either side of the tank.

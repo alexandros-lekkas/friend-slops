@@ -13,7 +13,7 @@ import { frameTable } from './framing';
 import * as art from './art';
 import { watch } from './watch';
 import { haze } from './haze';
-import { buildCasino } from './casino';
+import { buildCasino, WATCH_AT } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
 import { Stage, type Cast } from './stage';
@@ -76,7 +76,7 @@ export class View {
     this.scene.fog = new THREE.FogExp2(0x18251e, 0.013);
     this.hemi = light(this.scene, r, weak);
     this.mist = haze(weak);
-    this.clock.root.position.set(0, 3.68, 2.55);
+    this.clock.root.position.copy(WATCH_AT);
     this.scene.add(this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak)).root);
 

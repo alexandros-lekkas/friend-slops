@@ -1,10 +1,11 @@
 /** Air under the pendant lamps. Smoke, drifting dust and glints, in three draws. */
 import * as THREE from 'three';
-import { JACK, POKER, ROULETTE, SLOT_Z, TRACK } from '../sim/room';
+import { JACK, ROULETTE, SLOT_Z, TRACK } from '../sim/room';
+import { PENDANT } from './lamps';
 
 export function haze(weak: boolean) {
   const lamps = [
-    [ROULETTE.x, 3.6, ROULETTE.z, 1.24], [JACK.x, 4.14, JACK.z - 0.4, 1.24], [POKER.x, 3.6, POKER.z - 0.4, 1.24],
+    [ROULETTE.x, 3.6, ROULETTE.z, 1.24], [JACK.x, 4.14, JACK.z - 0.4, 1.24], [PENDANT.x, PENDANT.y, PENDANT.z, 0.8],
     [-4, 4.12, 5.2, 1.58], [4, 4.12, 5.2, 1.58],
     ...[12.3, 14.4, 16.5].map((x) => [x, 2.32, -10.9, 0.46]),
   ];
@@ -68,7 +69,7 @@ export function haze(weak: boolean) {
   const lights: number[] = [];
   const halo = (x: number, y: number, z: number, size: number, power: number, chase = -1) => lights.push(x, y, z, size, power, chase);
   for (const [x, y, z] of lamps) halo(x, y - 0.13, z, y < 3 ? 1.15 : 2.72, y < 3 ? 0.45 : x === JACK.x ? 0.055 : 0.18);
-  for (const [x, y, z] of lamps.slice(0, 3)) {
+  for (const [x, y, z] of lamps.slice(0, 2)) {
     for (const offset of [-0.78, -0.39, 0, 0.39, 0.78]) halo(x + offset, y - 0.04, z + 0.16, 1.15, x === JACK.x ? 0.074 : 0.22);
   }
   for (const x of [-4, 4]) for (const [r, y, n] of [[1.2, 4.35, 18], [0.84, 4.1, 12], [0.48, 3.85, 8]]) {
