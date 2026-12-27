@@ -2,6 +2,8 @@ import type Rapier from '@dimforge/rapier3d-compat';
 import { ITEMS, JAMBS, PROPS, WALLS } from './course';
 import type { State } from './move';
 
+/** Leaning on a wall is quiet. Running into one is not. */
+const KNOCK = 75;
 let loading: Promise<void> | undefined;
 let engine: typeof Rapier | undefined;
 
@@ -35,8 +37,8 @@ export function makePhysics(state: State) {
     .setRotation({ x: 0, y: Math.sin(state.yaw / 2), z: 0, w: Math.cos(state.yaw / 2) })
     .setLinvel(state.vx, 0, state.vz).setAngvel({ x: 0, y: state.spin, z: 0 })
     .enabledTranslations(true, false, true).enabledRotations(false, true, false)
-    .setLinearDamping(2.9).setAngularDamping(3.6).setCcdEnabled(true).setCanSleep(false));
-  const furniture = world.createCollider(ColliderDesc.cuboid(item.width / 2, 0.55, item.depth / 2)
+    .setLinearDamping(2.3).setAngularDamping(2.8).setCcdEnabled(true).setCanSleep(false));
+  const furniture = world.createCollider(ColliderDesc.roundCuboid(item.width / 2 + 0.1, 0.5, item.depth / 2 - 0.1, 0.1)
     .setMass(item.mass).setFriction(0.12).setActiveEvents(ActiveEvents.CONTACT_FORCE_EVENTS)
     .setContactForceEventThreshold(2), body);
   return {
@@ -50,7 +52,7 @@ export function makePhysics(state: State) {
         if (a !== furniture.handle && b !== furniture.handle) return;
         const handle = a === furniture.handle ? b : a;
         if (props.has(handle)) broken.add(handle);
-        else if (event.totalForceMagnitude() > 104) knocked = true;
+        else if (event.totalForceMagnitude() > KNOCK) knocked = true;
       });
       const broke = [...broken].map((handle) => {
         const id = props.get(handle)!;
