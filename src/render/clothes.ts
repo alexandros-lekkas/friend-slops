@@ -41,7 +41,13 @@ export function clothesOf(key: string, outfit: Outfit): [map: THREE.Texture | nu
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.generateMipmaps = map.flipY = true;
   map.unpackAlignment = 4;
-  map.addEventListener('dispose', () => sent.delete(map));
+  let gone = false;
+  map.addEventListener('dispose', () => {
+    sent.delete(map);
+    // three.js draws all shadows with one material, which goes on holding the last clothes it drew. Without this it sends them again.
+    gone = true;
+    Object.assign(map, { version: 0 });
+  });
   const paint = async () => {
     if (!alone && !waiting.has(key)) {
       waiting.set(key, new Promise((done) => finish.set(key, done)));
@@ -49,6 +55,7 @@ export function clothesOf(key: string, outfit: Outfit): [map: THREE.Texture | nu
       worker!.postMessage({ key, plain: PLAIN });
     }
     const picture = await waiting.get(key);
+    if (gone) return;
     const { width, height, data } = picture ?? strokes(outfit, (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), PLAIN);
     map.image = { width, height, data: new Uint8Array(data.buffer) };
     map.needsUpdate = true;
