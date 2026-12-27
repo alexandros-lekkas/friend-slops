@@ -71,3 +71,5 @@
 .gate-play > span.me::before { content: '▼ '; color: #bc650a; }
 [data-pad] #gate-menu button.main::before { content: 'Ⓐ  '; font-family: sans-serif; }
 .gate-play[data-style] > span.me::before { color: var(--gold); }
+
+.gate-play[data-floor] #thumbs .jump { display: none; }

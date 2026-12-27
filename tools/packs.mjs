@@ -10,6 +10,11 @@ export const games = {
     limit: 2_750_000,
     files: [/^assets\/entrance-.*\.(js|css)$/, /^assets\/nunito-/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse|personBare)\w+-.*\.bin$/],
   },
+  'mind-the-stairs': {
+    limit: 260_000,
+    files: [/^assets\/mind-the-stairs-.*\.(js|css)$/],
+    needs: /^assets\/(rapier|physics)-/,
+  },
   'hungry-totem': {
     limit: 6_800_000,
     files: [/^(art|tex|clips)\//, /^assets\/.*\.(bin|wasm|webp)$/, /^assets\/(hungry-totem|session|save|show|reel|moments|school|tutorial|omens|rapier|rehearse\.worker|tiles\.worker|paper\.worker|crafts\.worker)-/],
@@ -80,8 +85,11 @@ export function packs(files, imports, read) {
       sizes[name] += /\.(html|js|css|svg|webmanifest|wasm)$/.test(file)
         ? brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }).length : raw.length;
     }
-    versions[name] = hash(own, read);
-    groups[name] = own.map((file) => file === 'index.html' ? '/' : '/' + file);
+    // Rapier is shared with Hungry Totem. Keep it after a visit to either gate.
+    const needed = games[name]?.needs;
+    const offline = needed ? [...new Set([...own, ...files.filter((file) => needed.test(file))])].sort() : own;
+    versions[name] = hash(offline, read);
+    groups[name] = offline.map((file) => file === 'index.html' ? '/' : '/' + file);
   }
   // Conservatively count every face and head, and the largest outfit.
   const first = sizes.page + sizes.plaza + sizes.people - allOutfits + largestOutfit;
@@ -103,7 +111,7 @@ export function gateFiles(bundle) {
     for (const asset of chunk.viteMetadata?.importedAssets ?? []) files.add(asset);
     for (const dependency of chunk.imports) visit(dependency, files);
     for (const dependency of chunk.dynamicImports) {
-      const entrance = /\/src\/games\/[^/]+\/entrance\.ts$/.test(bundle[dependency]?.facadeModuleId);
+      const entrance = /\/src\/games\/[^/]+\/(?:entrance|mind-the-stairs)\.ts$/.test(bundle[dependency]?.facadeModuleId);
       visit(dependency, entrance ? games : files);
     }
   }

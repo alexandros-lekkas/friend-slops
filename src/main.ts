@@ -1493,6 +1493,7 @@ const totem: GateGame<Session> = {
 const doors: Record<GameName, { come(): Promise<unknown>; here(): boolean }> = {
   'hungry-totem': { come: () => { if (lobby?.hosting) void engine().catch(() => undefined); return hungry(); }, here: () => stage.camped },
   'broke-by-midnight': { come: () => bring('broke-by-midnight'), here: () => false },
+  'mind-the-stairs': { come: () => bring('mind-the-stairs'), here: () => false },
 };
 let retryGate = 0;
 function approach(game: GameName): Promise<unknown> {
