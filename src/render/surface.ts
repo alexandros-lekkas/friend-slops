@@ -383,7 +383,7 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
           if (grassy > 0.02) c += grassy * tile(1, 0.42, flatly, pdx, pdy) * (0.45 + 0.55 * tile(1, 0.09, flatly, pdx, pdy));
           c *= (1.0 - 0.4 * (path + grassy) * smoothstep(0.5, 0.26, patchy)) * dark;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.048, 0.042, 0.035), wet);
-          if (other.x > 0.02) c += other.x * tile(2, 0.3, flatly, pdx, pdy) * (0.5 + 0.5 * tile(2, 0.07, flatly, pdx, pdy));
+          if (other.x > 0.02) c += other.x * mix(vec3(0.88), tile(2, 0.26, flatly, pdx, pdy), smoothstep(0.2, 0.62, patchy));
           if (other.y > 0.02) {
             vec3 side = vSide * vSide;
             side = max(side * side / max(dot(side, side), 1e-4) - 0.02, 0.0);
@@ -470,7 +470,7 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
             #endif
             c *= (1.0 - 0.42 * rut) * (1.0 + 0.16 * lone * road * smoothstep(0.42, 0.34, abs(worn2 - 0.62)) * smoothstep(0.24, 0.32, abs(worn2 - 0.62))) * (1.0 - 0.39 * brim);
             if (wet > 0.0) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.048, 0.042, 0.035), wet); bump *= 1.0 - wet; }
-            if (other.x > 0.02) c += other.x * tile(2, 0.3, flatly, pdx, pdy) * (0.5 + 0.5 * tile(2, 0.07, flatly, pdx, pdy));
+            if (other.x > 0.02) c += other.x * mix(vec3(0.88), tile(2, 0.26, flatly, pdx, pdy), smoothstep(0.2, 0.62, patchy));
             if (other.y > 0.02) c += other.y * tile(3, 0.22, side, pdx, pdy);
           #else
             float mossy = 0.0, laid = 0.0, groove = 0.0;
