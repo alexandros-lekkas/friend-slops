@@ -36,6 +36,7 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
   if (lit.has(material)) return material;
   lit.add(material);
   if (['casinogold', 'casinojade'].includes(cut)) material.defines = { ...material.defines, SEQUINS: 1 };
+  if (cut === 'casinogold') material.defines = { ...material.defines, GOLD: 1 };
   if (['casinoboa', 'guestplume'].includes(cut)) material.defines = { ...material.defines, PLUMES: 1 };
   // Satin catches the lamps. Wool, denim and velvet do not.
   if (cut === 'casinocoral' || cut === 'casinovarsity') material.defines = { ...material.defines, SATIN: 1 };
@@ -49,29 +50,6 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n if (hair) roughnessFactor = 0.79;')
       .replace('#include <opaque_fragment>', `
       float windowLight = smoothstep(-0.65, 0.9, dot(normal, vec3(-0.74, 0.4, 0.54))) * open;
-      if (flesh) {
-        // The soft lamp must reach the forearms even on the inside of a bent elbow.
-        float fill = 0.18 + 0.35 * smoothstep(4.0, 15.0, vViewPosition.z);
-        #ifdef WARM_LAMP
-          // One tone from the face to the hands. Shade changes how light it is and hardly its colour,
-          // so that a chin does not burn red and golden skin does not turn yellow.
-          const vec3 SEEN = vec3(0.3, 0.55, 0.15);
-          vec3 own = paint * paint;
-          vec3 tone = pow(own, vec3(1.06)) * mix(vec3(1.12, 0.86, 0.74), vec3(1.0, 0.77, 0.76), smoothstep(0.69, 0.77, paint.g));
-          tone.g *= 1.0 - max(0.0, own.g - own.b * 1.55);
-          float bright = min(0.74, 0.62 * pow(max(dot(outgoingLight, SEEN) / dot(own, SEEN), 0.05) / 0.62, 0.62));
-          outgoingLight = mix(outgoingLight * 0.8, tone * bright, 0.88);
-          outgoingLight = max(outgoingLight, tone * fill);
-        #else
-          outgoingLight *= vec3(0.79, 0.99, 1.09);
-          outgoingLight = max(outgoingLight, paint * sqrt(paint) * fill * vec3(1.0, 0.91, 0.81));
-        #endif
-        #ifdef WARM_LAMP
-          outgoingLight += tone * 0.13 * (0.38 + windowLight);
-        #else
-          outgoingLight += base * vec3(0.09, 0.29, 0.46) * (0.32 + windowLight);
-        #endif
-      }
       if (hair) {
         outgoingLight -= min(outgoingLight * 0.32, min(glint, vec3(0.34)) * 0.54);
         outgoingLight += base * 0.09 * open;
@@ -86,7 +64,13 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
           float tile = fract(dot(floor(row), vec2(0.38197, 0.719)));
           float lamp = dot(normal, normalize(vec3(0.38 - tile, 0.54, 1.0)));
           float fleck = 1.0 - smoothstep(0.3, 0.53, length(fract(row) - 0.5));
-          outgoingLight *= 1.0 + seen * (fleck * (0.32 + tile * 0.52) - 0.34);
+          #ifdef GOLD
+            // Flat discs. Red lamps make them brighter but never turn yellow gold to copper.
+            const vec3 WEIGHT = vec3(0.3, 0.55, 0.15);
+            outgoingLight = mix(outgoingLight, base * vec3(1.05, 1.1, 0.85) * dot(outgoingLight, WEIGHT) / dot(base, WEIGHT), 0.85) * (1.0 + seen * (tile - 0.4) * 0.3);
+          #else
+            outgoingLight *= 1.0 + seen * (fleck * (0.32 + tile * 0.52) - 0.34);
+          #endif
           outgoingLight += (0.035 + base) * smoothstep(0.92, 0.998, lamp) * seen * fleck * open * 0.88;
         }
       #endif
@@ -129,7 +113,8 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
         float deep = max(max3(pigment), 0.02), level = max(max3(outgoingLight), 1e-4) / deep;
         if (flesh) {
           float lamp = 1.0 - exp(-level * 2.2);
-          outgoingLight = pigment * mix(vec3(1.0, 0.8, 0.72), vec3(1.0, 0.95, 0.84), key);
+          outgoingLight = pigment * mix(mix(vec3(1.05, 0.7, 0.52), vec3(1.08, 0.84, 0.66), key), mix(vec3(1.0, 0.76, 0.7), vec3(1.02, 0.86, 0.8), key), smoothstep(0.69, 0.77, paint.g));
+          outgoingLight.g *= 1.0 - 0.8 * max(0.0, pigment.g - pigment.b * 1.55);
           outgoingLight *= mix(0.74, 0.58, smoothstep(0.2, 0.8, deep)) * mix(0.55, 1.0, lamp) * mix(0.42, 1.08, key) * mix(0.62, 1.0, open);
           outgoingLight *= min(1.0, 0.46 / max3(outgoingLight));
           outgoingLight += vec3(0.012, 0.015, 0.022) * deep * (1.0 - key);

@@ -166,7 +166,8 @@ const EXTRAS = {
   beard: (color: string): Part[] => {
     const chin = melt(0.049, grow(SKULL, 0.031), egg([0, 1.075, 0.104], [0.158, 0.085, 0.104]));
     const line: Shape = (x, y, z) => y - (1.134 + 0.047 * ease(0.018, 0.108, abs(x)) + 0.056 * ease(0.167, 0.214, abs(x))) + 0.6 * max(0, -z);
-    return [{ color, stuff: 'hair', on: 'head', shape: (x, y, z) => edge(chin(x, y, z), line(x, y, z), 0.024) }];
+    return [{ color, stuff: 'hair', on: 'head', // It ends at the ears. Behind them the nape stays bare.
+      shape: (x, y, z) => edge(edge(chin(x, y, z), line(x, y, z), 0.024), -0.004 - z, 0.03) }];
   },
 };
 export type Extra = keyof typeof EXTRAS;
