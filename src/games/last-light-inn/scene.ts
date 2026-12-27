@@ -253,7 +253,11 @@ export function hotel(scene: LitScene, signal: AbortSignal) {
     sheet.root.visible = s.started && (lineup || !!spook?.here && bodySeen(w, me));
     if (sheet.root.visible && spook) {
       if (lineup) { sheet.root.position.set((s.ghost - (w.players.length - 1) / 2) * 1.35, 0, 0); sheet.root.rotation.y = 0; }
-      else { sheet.root.position.set(spook.x, spook.y, spook.z); sheet.root.rotation.y = spook.yaw; }
+      else { sheet.root.position.set(spook.x, spook.y, spook.z); 
+        // A boo is for whoever looks: it shows everybody its face.
+        const face = since >= 0 && since < 1.3 ? min(1, since / 0.08) * min(1, (1.3 - since) / 0.2) : 0, turn = Math.atan2(EYE.x - spook.x, EYE.z - spook.z) - spook.yaw;
+        sheet.root.rotation.y = spook.yaw + Math.atan2(sin(turn), cos(turn)) * face;
+      }
       sheet.pose(dt, seconds, { boo: lineup ? 9 : since, speed: lineup ? 0 : hypot(spook.vx, spook.vz), sad: lineup && s.winner === 'friends', glad: lineup && s.winner === 'ghost' });
     }
     let said = playing && since >= 0 && since < 1.1 && sheet.root.visible && !!camera;

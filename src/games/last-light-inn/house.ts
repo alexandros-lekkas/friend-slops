@@ -1,7 +1,7 @@
 /** The inn: three crooked storeys up a rock by the sea. Every window in it belongs to one of the lamps. */
 import { BufferGeometry, CanvasTexture, Color, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Shape, SRGBColorSpace } from 'three';
-import { ball, barrel, block, box, join, roof, rope, shape, solid, surface, tube, type Vec3 } from '../../render/kit';
-import { CANVAS, IRON, PLANKS, PLASTER, SHINGLES, SMOOTH, STONE, WOOD_X, WOOD_Z } from '../../render/patterns';
+import { ball, barrel, block, box, join, roof, shape, solid, surface, tube, type Vec3 } from '../../render/kit';
+import { BRICKS, CANVAS, IRON, PLANKS, PLASTER, SHINGLES, SMOOTH, STONE, WOOD_X, WOOD_Z } from '../../render/patterns';
 import { dead, rock } from '../../render/plants';
 import type { LitScene } from '../../render/light';
 import { LAMPS } from './rules';
@@ -88,7 +88,7 @@ export function house(scene: LitScene) {
     for (const s of [-1, 1]) deck.push(shape(box(14.2, 0.016, 0.09), '#d9a94f', CANVAS, { at: [0, y + 0.021, z + s * 1.1] }), shape(box(0.09, 0.016, 2.3), '#d9a94f', CANVAS, { at: [s * 6.95, y + 0.021, z] }));
     for (let n = -5; n <= 5; n++) deck.push(shape(box(0.46, 0.016, 0.46), n % 2 ? '#d9a94f' : '#e8c987', CANVAS, { at: [n * 1.2, y + 0.022, z], turn: [0, PI / 4, 0] }));
     // What it all stands on.
-    if (f) deck.push(shape(box(21.4, y + 1.2, 8), '#59586a', STONE, { at: [0, (y - 1.2) / 2 - 0.35, z] }));
+    if (f) deck.push(shape(box(21.4, y + 1.2, 8), '#59586a', BRICKS, { at: [0, (y - 1.2) / 2 - 0.35, z] }));
 
     here.push(shape(box(14.4, 3.5, 3.7), WALLS[f], PLASTER, { at: [0, y + 1.7, face - 1.95] }));
     for (const x of [-7.15, -3.92, -1.05, 1.05, 3.92, 7.15]) here.push(shape(box(0.2, 3.4, 0.2), TIMBER, WOOD_Z, { at: [x, y + 1.7, face] }));
@@ -146,9 +146,11 @@ export function house(scene: LitScene) {
         tower.push(...frame);
         panes[f * 4 + (n ? lamp + 2 : lamp)].push(pane.rotateZ(lean).translate(x, y, zz));
       }
-      deck.push(...tower.map((g) => g.rotateZ(lean).translate(x, y, zz)), shape(tube(2.05, 2.9, y + 3, 12), '#59586a', STONE, { at: [x, y / 2 - 2.2, zz] }));
+      deck.push(...tower.map((g) => g.rotateZ(lean).translate(x, y, zz)), shape(tube(2.05, 2.9, y + 3, 12), '#59586a', BRICKS, { at: [x, y / 2 - 2.2, zz] }));
     }
   }
+  // The quay before the door, one step down.
+  for (let row = 0; row < 7; row++) for (let i = 0; i < 15; i++) deck.push(shape(box(1.42, 0.3, 0.8), ['#6d6a80', '#625f76', '#77738a'][(i * 5 + row * 3) % 3], PLASTER, { at: [(i - 7 + (row % 2) * 0.4) * 1.46, -0.42 + (i * 7 + row) % 3 * 0.012, 4.6 + row * 0.83] }));
   // Stairs, worn in the middle.
   for (let f = 0; f < 2; f++) for (const side of [-1, 1]) {
     for (let i = 0; i < 18; i++) deck.push(shape(box(3.2, 0.3, 0.27), ['#8d8492', '#7d7687'][i % 2], STONE, { at: [side * 8.7, f * UP + (i + 0.5) * 0.2 - 0.15, -f * 12 - 4 - (i + 0.5) * 4 / 18] }));
@@ -183,8 +185,8 @@ export function house(scene: LitScene) {
   const wild: BufferGeometry[] = [];
   for (const [x, y, z, s] of [[-13.4, -2, 1.5, 2.6], [13.6, -2, 0.4, 2.9], [-15.5, -1.6, -7, 3.2], [16, -1.4, -9, 3.4], [-15.8, 1.2, -17, 3.4], [15.6, 1.4, -20, 3.2], [-9, -2.6, 7.4, 2.2], [9.6, -2.7, 8, 2]]) wild.push(rock().scale(s, s, s).rotateY(x * z).translate(x, y, z));
   for (const [x, y, z, s] of [[-12.9, 0.7, 1.6, 1.25], [13, 0.9, 1, 1.15], [-16, 1.4, -7.5, 1.6], [16.6, 1.6, -10.5, 1.7]]) wild.push(dead().scale(s, s, s).rotateY(x < 0 ? 0.9 : -0.8).translate(x, y, z));
-  for (let i = 0; i < 9; i++) wild.push(shape(box(1.9, 0.09, 0.52), i % 2 ? '#6f5548' : '#5f483f', WOOD_X, { at: [3, -0.75, 5 + i * 0.6] }));
-  wild.push(barrel().translate(10.1, 0, 3.55), barrel().translate(-10.1, UP, -14.9), rope([-12, 5.6, 1.8], [-6.9, 3.7, -3.9], 0.5, 0.02));
+  for (let i = 0; i < 9; i++) wild.push(shape(box(1.9, 0.09, 0.52), i % 2 ? '#6f5548' : '#5f483f', WOOD_X, { at: [3, -0.75, 10.2 + i * 0.6] }));
+  wild.push(barrel().translate(10.1, 0, 3.55), barrel().translate(-10.1, UP, -14.9));
   const land = solid(deck, surface), front = solid(walls, surface), nature = solid(wild, surface);
   root.add(land, front, nature);
 

@@ -4,7 +4,8 @@ Friends light all twelve lamps of a crooked inn and keep them lit together for f
 is the ghost: it puts lamps out, lets an oak flap fall across the terrace and says boo, and whoever hears it jumps and
 throws the lantern away. After 150 seconds the ghost has won.
 
-One to eight people, and bots fill up to four. With four, friends win about 75 % (1,200 rounds of bots: 74 %).
+One to eight people, and bots fill up to four. With four, friends win about 73 % (2,400 rounds of bots).
+Measure again after touching `breath` in `rules.ts`: bots press every half second, so 0.1 s more there makes it 98 %.
 E lights, puts out or picks up. F is boo and G the flap, for the ghost alone.
 
 - `rules.ts`: movement, actions, bots and who sees the ghost. `visible` takes its place and speed out of every snapshot
