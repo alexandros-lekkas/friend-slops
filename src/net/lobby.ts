@@ -1951,10 +1951,8 @@ export class Lobby {
       this.saidBye = true;
     }
     // A page that only goes used to say nothing, so friends waited for the dead line (about nine seconds).
-    if (!this.hosting && returning && this.hostPeer) {
-      this.tell(this.hostPeer, { t: 'away' });
-      this.saidBye = true;
-    }
+    // Close at once: a reload comes back under the same name in tests, and a delayed close would throw that page out.
+    if (!this.hosting && returning && this.hostPeer) this.tell(this.hostPeer, { t: 'away' });
     // As in handOver, let the last word leave the browser. Otherwise a friend waits for a reload.
     if (this.saidBye) setTimeout(() => this.link.close(), 400);
     else this.link.close();
