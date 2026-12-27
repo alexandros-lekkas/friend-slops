@@ -19,11 +19,11 @@ export function crossings() {
         const a = j * 2.4, k = r * 0.79, size = c.rand(0.47, 1) * r;
         const u = x + k * Math.cos(a), v = z + k * Math.sin(a);
         const y = top * c.rand(0.31, 0.75);
-        c.blob([u, y * 0.3, v], [size, y * 0.77, size * 0.81], { color: '#74695b', fine: 6, pattern: STONE, lump: 0.23 });
+        c.blob([u, y * 0.3, v], [size, y * 0.77, size * 0.81], { color: '#6f7067', fine: 6, pattern: STONE, lump: 0.23 });
         c.blob([u, y, v], [size * 0.64, 0.21, size * 0.49], { color: '#606d39', fine: 5 });
       }
     }
-    c.lathe([x, top, z], [[r * 1.33, -h], [r * 1.12, -0.5], [r, -0.15], [r * 0.8, -0.07], [0, -0.07]], 12, { color: '#776f60', pattern: STONE, wobble: 0.06 });
+    c.lathe([x, top, z], [[r * 1.33, -h], [r * 1.12, -0.5], [r, -0.15], [r * 0.8, -0.07], [0, -0.07]], 12, { color: '#6b6d65', pattern: STONE, wobble: 0.06 });
     c.lathe([x, top, z], [[r * 1.04, -0.23], [r, -0.05], [r * 0.82, 0], [0, 0]], 12, { color: '#808139', pattern: MOSSY, wobble: 0.08 });
     for (let j = 0; j < 5; j++) {
       const a = j * 2.4;
@@ -82,12 +82,8 @@ export function camp() {
     const x = -17 + i * 0.98;
     const z = -8.13 - (i - 5) ** 2 * 0.061;
     const y = 4.56 - 0.44 * Math.cos(i * 1.4);
-    c.box([x, y / 2 - 0.63, z - 1.6], [1.73, y + 0.94, 3.2], { color: '#6f645a', pattern: STONE, bevel: 0.31, rough: 0.15, turn: [0.1, i / 7, 0] });
+    c.box([x, y / 2 - 0.63, z - 1.6], [1.73, y + 0.94, 3.2], { color: '#717168', pattern: STONE, bevel: 0.31, rough: 0.15, turn: [0.1, i / 7, 0] });
     c.blob([x, y - 0.24, z - 0.95], [1.25, 0.37, 1.45], { color: '#556e31' });
-  }
-  for (const side of [-1, 1]) {
-    const x = -11.85 + side * 2.68;
-    for (let j = 0; j < 5; j++) c.vine([x + side * j * 0.48, 4.45 - j * 0.06, -7.24], c.rand(1.1, 3.5));
   }
   return c.mesh();
 }
@@ -138,7 +134,7 @@ export function falls() {
 
 /** Patchy light reflected off ripples. Use the same noise field as the leaves and shore. */
 export function lagoon() {
-  const g = new THREE.PlaneGeometry(112, 112, PLAIN ? 48 : 72, PLAIN ? 48 : 72).rotateX(-Math.PI / 2);
+  const g = new THREE.PlaneGeometry(112, 112, PLAIN ? 34 : 69, PLAIN ? 34 : 69).rotateX(-Math.PI / 2);
   const p = g.getAttribute('position'), depth = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) depth[i] = -inland(p.getX(i), p.getZ(i));
   g.setAttribute('deep', new THREE.BufferAttribute(depth, 1));
