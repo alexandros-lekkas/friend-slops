@@ -28,7 +28,7 @@ import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
 import { Hands } from './hands';
-import { GATES, RADIUS, along, arrival, ownSpot, clearBehind, ground, seatAt, destination, towards, near, outside, packPlace, padOf, readPlace, throughGate, walk, way, type Gate, type Walker } from './layout';
+import { GATES, RADIUS, along, arrival, ownSpot, clearBehind, ground, seatAt, destination, towards, nearest, outside, packPlace, padOf, readPlace, waitsAt, walk, way, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { choices, Patches } from './patches';
 import { Wipe } from './wipe';
@@ -170,6 +170,7 @@ export class Plaza {
       ? { at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, t: 0 }
       : undefined;
     this.title = title;
+    this.waits = undefined;
     if (title) this.recess = new Recess();
     if (this.field) this.field.root.visible = !title;
     this.toys?.reset();
@@ -274,6 +275,8 @@ export class Plaza {
   /** What is walked to one after the other, and the gate Slop flies ahead to. */
   private steps: { x: number; z: number }[] = [];
   private leads?: Gate;
+  /** Whose doorway I wait at while its game loads. */
+  waits?: Gate;
   private goTo(at?: { x: number; z: number }): void {
     [this.target, this.steps, this.leads] = [at, [], undefined];
   }
@@ -285,6 +288,7 @@ export class Plaza {
     this.goTo(steps.shift());
     this.steps = steps;
     this.leads = gate;
+    this.waits = undefined;
     this.hands.turned = -9;
   }
   walkToGate(gate: Gate): void {
@@ -367,6 +371,7 @@ export class Plaza {
     return this.bodies.map((b) => b.room === room);
   }
   private into(b: Body, room: number): void {
+    if (b === this.bodies[this.me]) this.waits = undefined;
     if (b === this.bodies[this.me]) room ? this.slop.hush() : this.slop.say('Welcome back!', true);
     const nth = this.bodies.indexOf(b), from = GATES[b.room - 1], place = room || !from ? arrival(nth) : outside(from, nth);
     Object.assign(b, walker(), place, { room, heard: undefined });
@@ -418,8 +423,9 @@ export class Plaza {
         if (this.title) b.yaw = -0.32 + this.hands.lean.yaw * 0.6;
         if (!this.title) this.footing.step(b, this.bodies, dt);
         walk(b, step ? { ...step, jump: push.jump } : push, dt);
-        if (!this.title && this.nearGate) for (const g of GATES) if (near(g, b.x, b.z)) this.nearGate(g);
-        const gate = !this.title && throughGate(b.x, b.z);
+        const gate = this.waits = this.title ? undefined : waitsAt(this.waits, b.x, b.z);
+        const close = gate || this.title ? undefined : nearest(b.x, b.z);
+        if (close) this.nearGate?.(close);
         if (gate && this.ready(gate)) this.wipe.close(gate.color, () => { if (!this.title && !b.room) this.into(b, GATES.indexOf(gate) + 1); });
       }
       else if (b.heard) {
