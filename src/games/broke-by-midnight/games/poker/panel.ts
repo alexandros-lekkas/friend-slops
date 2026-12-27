@@ -6,7 +6,7 @@ import { button, cards, el } from '../../ui/dom';
 import { nameOf } from '../friends';
 import { keys } from '../../screen';
 import { Tags } from '../tags';
-import { cardBoxes, mine, signs, turned, wagers } from './cards';
+import { cardBoxes, signs, turned, wagers } from './cards';
 import { REVEAL, TURN, bigBlind, canRaise, live, pot, smallBlind, toCall } from './rules';
 
 const SAID = { check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise', 'all in': 'All in', fold: 'Fold' };
@@ -30,7 +30,7 @@ export function panel(): Panel {
   });
   return {
     service: true,
-    clear() { tags.clear(); mine.seen = -1e9; },
+    clear() { tags.clear(); },
     key: (w, p, t) => [t.poker, w.day, p.cash],
     build({ ui, w, p, t, body }) {
       press = {};
@@ -124,8 +124,6 @@ export function panel(): Panel {
       // Keep the old name until the new face can actually be read.
       const prior = h && k?.board.length ? title(bestFive([...k.board.slice(0, -1), ...h.cards])) : '';
       ui.live.push((world) => {
-        mine.p = p.id;
-        mine.seen = performance.now();
         if (k?.hands.length) {
           const at = signs.get('pot'), total = pot(k);
           if (at && k.round < 5) tags.set('pot', at, 'pot', String(total), () => ['Pot ', el('em', 'win', money(total))]);

@@ -6,7 +6,7 @@ import { BRASS, TOP } from '../../render/furniture';
 import { roundCamera, roundTable } from '../roundtable';
 import { Holding } from './holding';
 import { chipColor, ease, pile, slide, type Spot } from '../chips';
-import { LARGE, lying, me, signs, turned, wagers } from './cards';
+import { LARGE, lying, signs, turned, wagers } from './cards';
 import { REVEAL, TURN, purse } from './rules';
 
 const rad = Math.PI / 180;
@@ -40,9 +40,10 @@ export function scene(tables: Tables, ids: number[]): Scene {
   return {
     camera: roundCamera,
     held: (canvas, wardrobe) => new Holding(canvas, wardrobe),
-    frame(w) {
+    frame(w, viewer) {
       light.count = 0;
-      const t = w.tables[ids[0]], k = t.poker, now = w.clock, my = me();
+      const t = w.tables[ids[0]], k = t.poker, now = w.clock;
+      const my = viewer !== undefined && w.players[viewer]?.at === ids[0] ? viewer : undefined;
       signs.clear();
       wagers.clear();
       turned.clear();
