@@ -194,7 +194,8 @@ export const scene = (scene: LitScene, signal: AbortSignal) => {
       if (model?.key !== key) { model?.mesh.removeFromParent(); model = { mesh: food(f.kind, f.stage), key, size: 1.45 }; models.set(f.id, model); }
       const { mesh } = model, hold = f.holder >= 0 ? people[f.holder] : undefined;
       model.size += (1 - model.size) * (1 - exp(-dt * 11));
-      mesh.visible = !f.cook;
+      // Who fades before the camera takes the plate with them.
+      mesh.visible = !f.cook && !(hold?.chest.parent && (rootOf(hold.chest, scene).userData.fade ?? 1) < 0.6);
       if (hold?.head.parent && f.stuck) {
         if (mesh.parent !== hold.head) hold.head.add(mesh);
         const n = s.food.filter((o) => o.holder === f.holder && o.stuck && o.id < f.id).length;
