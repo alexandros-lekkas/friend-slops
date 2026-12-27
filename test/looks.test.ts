@@ -8,7 +8,7 @@ import { Browser, FakeNet, run } from './fakenet';
 import { cleanInfo, packInfo } from '../src/net/wire';
 import { sameLuck } from './play';
 import { makeGarland } from '../src/render/flowers';
-import { cleanLook } from '../src/safe';
+import { cleanLook, savedPerson, PERSON } from '../src/safe';
 
 // Cloth is woven elsewhere, and this test does not look at it.
 vi.stubGlobal('Worker', class { postMessage() {} terminate() {} });
@@ -21,10 +21,23 @@ const { sheetOf } = await import('../src/sheets');
 const { lookKey } = await import('../src/render/bodies');
 
 describe('the number of a look', () => {
+  it('moves each old choice once and preserves a later Friend Slops choice', () => {
+    for (const [before, after] of [0, 1, 2, 3, 4, 7, 6, 5].entries()) {
+      const kept = new Map([['look', String(before)]]);
+      const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+      expect(savedPerson(store, true)).toBe(after);
+      expect(savedPerson(store, true)).toBe(after);
+      store.setItem(PERSON, String(before));
+      expect(savedPerson(store, true)).toBe(before);
+      expect(store.getItem('look')).toBe(String(before));
+      kept.delete(PERSON);
+      expect(savedPerson(store, false)).toBe(before);
+    }
+  });
   it('keeps only the character from older clients', () => {
     for (const look of LOOK_IDS) expect(cleanLook(look)).toBe(look);
     // Packed badges used three bits for the person, even when today's cast is larger.
-    for (let look = LOOKS; look < 40; look++) expect(cleanLook(look)).toBe(look & 7);
+    for (let look = LOOKS; look < 40; look++) expect(cleanLook(look)).toBe([0, 1, 2, 3, 4, 7, 6, 5][look & 7]);
   });
   it('is never anything but one of ours, whatever another browser says', () => {
     for (const odd of [-1, 40, 1e9, 1e300, NaN, Infinity, 'constructor', '', null, undefined, {}, [], 'x'.repeat(500)]) {
@@ -67,20 +80,20 @@ describe('in a room', () => {
     all[0].lobby.change({ name: 'Host', look: 34 });
     all[1].lobby.change({ name: 'Bob', look: 29 });
     run(all, 0.5);
-    for (const b of all) expect(b.members.map((m) => m.look)).toEqual([2, 5]);
+    for (const b of all) expect(b.members.map((m) => m.look)).toEqual([2, 7]);
     all[0].lobby.start(5);
     run(all, 1);
     all.push(new Browser(net, 'ABCDE', false, 'Late'));
     run(all, 3);
     for (const b of all) {
       const looks = b.session!.world.players.map((p) => p.look);
-      expect(looks.slice(0, 2), b.name).toEqual([2, 5]);
+      expect(looks.slice(0, 2), b.name).toEqual([2, 7]);
       expect(new Set(looks).size).toBe(5);
     }
     // A restored host and a guest of an older host both discard the old pin.
     const world = all[0].host.game.world;
     const info = packInfo(world);
-    const old = { ...world, players: world.players.map((p) => ({ ...p, look: p.look + 24 })) };
+    const old = { ...world, players: world.players.map((p) => ({ ...p, look: [0, 1, 2, 3, 4, 7, 6, 5][p.look] + 24 })) };
     expect(packInfo(old)).toEqual(info);
     const legacy = packInfo(world);
     legacy.players[0][1] = 26;
@@ -88,7 +101,7 @@ describe('in a room', () => {
     // A new look in the middle of a match is for the next one.
     all[1].lobby.change({ name: 'Bob', look: 34 });
     run(all, 0.5);
-    for (const b of all) expect(b.session!.world.players[1].look, b.name).toBe(5);
+    for (const b of all) expect(b.session!.world.players[1].look, b.name).toBe(7);
   });
 });
 

@@ -58,7 +58,8 @@ import { SettingsBoard } from './settings-board';
 import { Bargain } from './render/weight';
 import { otherLook } from './twins';
 import { icon, shake, slots } from './ui';
-import { cleanLook, plain } from './safe';
+import { PERSON, savedPerson, plain } from './safe';
+import { onTotem } from './net/link';
 import { Games, NO_ANSWER } from './games';
 import { showRoom } from './net/open';
 import { Voice } from './voice';
@@ -79,7 +80,7 @@ import './plaza/neutral.css';
 import { WhatsNew } from './whatsnew';
 import { sure } from './sure';
 import { codeIn, mindBack, watchPhone } from './phone';
-import { busy, goTo, otherPage, rememberPage, roomPage } from './net/newpage';
+import { busy, checkRelease, hostPage, goTo, otherPage, rememberPage, roomPage } from './net/newpage';
 import { heldRoom, holdRoom } from './held';
 import { claimKey, forgetRoom, isHost, longAgo, keepMatch, keepRoom, keptMatch, knowsRoom, remember } from './net/keep';
 // Last, so what it says counts.
@@ -858,9 +859,6 @@ function signs(): void {
     const rows = [...$('members').children] as HTMLElement[];
     hangSigns(rows.map((row, i) => {
       row.classList.toggle('off', !!here && !here[i]);
-      const { wish } = lobby?.who[i] ?? {};
-      if (wish) row.dataset.wish = wish;
-      else delete row.dataset.wish;
       return row.classList.contains('mine') ? $('self') : row;
     }), stage.spots());
     naming.seen();
@@ -874,17 +872,17 @@ for (const key of ['deeds', 'things', 'wears']) localStorage.removeItem(key);
 const nameBox = $<HTMLInputElement>('name');
 nameBox.value = localStorage.getItem('name') ?? '';
 /** Whoever you were given the first time, you stay. */
-const savedLook = localStorage.getItem('look');
-let look = cleanLook(savedLook ?? Math.floor(Math.random() * LOOKS));
+const savedLook = savedPerson(localStorage, onTotem);
+let look = savedLook ?? Math.floor(Math.random() * LOOKS);
 if (savedLook === null) localStorage.setItem('dealt', '1');
-localStorage.setItem('look', String(look));
+localStorage.setItem(PERSON, String(look));
 const board = new Board($('whom'), (to) => {
   wish = to;
   lobby?.change(member());
 });
 function wear(next: number): void {
   look = (next + LOOKS) % LOOKS;
-  localStorage.setItem('look', String(look));
+  localStorage.setItem(PERSON, String(look));
   if (!lobby) return onlyMe();
   lobby.change(member());
   gather();
@@ -974,6 +972,7 @@ const games = new Games((code, host) => void openRoom(code, false, { host }));
 /** On the way into somebody's room, and nobody has answered yet. `picked`: from the list, or a code typed in. */
 let seeking: { code: string; picked?: { host?: string } } | undefined;
 let patience = 0;
+let checkCode = checkRelease();
 function noAnswer(): string {
   if (navigator.onLine === false) return 'You’re offline. Reconnect and try again.';
   if (seeking?.picked?.host) return 'No answer. Try another game.';
@@ -995,6 +994,7 @@ function seek(next?: typeof seeking): void {
     return;
   }
   patience = window.setTimeout(() => {
+    void checkCode(() => seeking === next);
     $('wait').textContent = noAnswer();
     $('wait').classList.remove('busy');
     $('retry').hidden = false;
@@ -1026,12 +1026,18 @@ setInterval(tellList, 1000);
 const comeback = new Comeback($('rejoin'), $('host'), member, (code) => void openRoom(code, false));
 async function openRoom(code: string, made: boolean, picked?: { host?: string }): Promise<void> {
   const turn = ++entering;
+  checkCode = checkRelease();
   comeback.stop();
   const key = await claimKey(code);
   if (turn !== entering) return;
   // Whoever made the room and closed the tab makes it again, with the match that was on.
-  const hosting = made || isHost(code, key);
-  const old = hosting ? keptMatch(code, key) : undefined;
+  const mine = made || isHost(code, key);
+  const saved = mine ? keptMatch(code, key) : undefined;
+  const { resume: old, url } = saved ? await hostPage(code, saved) : {};
+  if (turn !== entering) return;
+  if (url) return location.replace(url);
+  // A friend may already be hosting. Never overwrite an unreadable save with an empty room.
+  const hosting = saved ? !!old : mine;
   // A match that was on goes on at once.
   if (old) await engine();
   if (turn !== entering) return;
@@ -1146,9 +1152,11 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       $('wait').classList.remove('busy');
     },
     closed(reason) {
+      const failed = !!seeking;
       const chose = !!seeking?.picked;
       reached(true, whyOf(reason));
       lobby = undefined;
+      if (failed) void checkCode(() => turn === entering && !lobby);
       tellList();
       history.replaceState(history.state, '', location.pathname + location.search);
       if (finished) {

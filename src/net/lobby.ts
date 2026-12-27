@@ -757,18 +757,19 @@ export class Lobby {
   private announce(only?: string): void {
     if (this.closed) return;
     const members = [this.self, ...[...this.guests.values()].map((g) => g.member)];
+    const publicList = members.map(({ wish: _wish, ...rest }) => rest);
     const playing = !!this.host || this.reading;
     this.away = this.host?.away ?? [];
     this.awaited = !this.host?.paused ? '' : this.duel ? this.foe : [...this.missing.values()].join(', ');
     const who: [string, number][] = [['', this.host?.me ?? -1], ...[...this.guests].map(([peer, { key }]): [string, number] => [peer, this.places.get(key) ?? -1])];
-    this.who = members.map((m, i) => ({ ...m, peer: who[i][0], seat: who[i][1] }));
+    this.who = [this.self, ...publicList.slice(1)].map((m, i) => ({ ...m, peer: who[i][0], seat: who[i][1] }));
     this.faces = playing ? [] : this.rounds.faces(this.keys);
-    if (!only) this.on.members(members, playing);
+    if (!only) this.on.members(this.who, playing);
     // Somebody went, and instead of the balloon a night with a riddle comes: its house needs another island.
     if (this.hosting && this.riddle && this.isle < LOCKED) this.isle = this.islandNext(this.isle);
     const isle = !playing && this.plan ? this.ahead(this.plan) : undefined;
     if (isle && !only) this.on.ahead?.(...isle);
-    for (const peer of only ? [only] : this.guests.keys()) this.tell(peer, { t: 'lobby', members, playing, who: (only && this.reading) || (!this.running && !this.places.has(this.guests.get(peer)!.key)) ? who.map(([p]) => [p, -1]) : who, you: who.findIndex(([p]) => p === peer), away: this.away, term: this.term, ...this.stop(peer), ...(isle && { isle }), ...(this.faces.some(Boolean) && { faces: this.faces }), ...(isPlain(this.rules) ? {} : { rules: this.rules }) });
+    for (const peer of only ? [only] : this.guests.keys()) this.tell(peer, { t: 'lobby', members: publicList, playing, who: (only && this.reading) || (!this.running && !this.places.has(this.guests.get(peer)!.key)) ? who.map(([p]) => [p, -1]) : who, you: who.findIndex(([p]) => p === peer), away: this.away, term: this.term, ...this.stop(peer), ...(isle && { isle }), ...(this.faces.some(Boolean) && { faces: this.faces }), ...(isPlain(this.rules) ? {} : { rules: this.rules }) });
     if (!only) for (const peer of this.sitting) this.tell(peer, { t: 'lobby', members: [], playing: !!this.host && this.host.world.phase !== 'over', term: this.term });
   }
 
@@ -1772,6 +1773,7 @@ export class Lobby {
       const members = message.members.slice(0, MAX_PLAYERS).map((m) => cleanMember(flat(m)));
       // About myself I know better: this may have been on its way when I changed, or I changed before they knew me.
       const [me, self] = [members[message.you ?? -1], cleanMember(this.self)];
+      if (me) me.wish = self.wish;
       if (me && !alike(me, self)) {
         members[message.you!] = changed(me, self);
         this.tell(peer, { t: 'member', member: self });

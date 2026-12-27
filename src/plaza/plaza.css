@@ -4,9 +4,11 @@
 #knob:not(.on) { display: none; }
 #knob i { translate: var(--x, 0) var(--y, 0); position: absolute; left: 34px; top: 34px; width: 50px; height: 50px; border-radius: 50%; background: #fffc; }
 #hop { display: none; }
-body.fingers[data-plaza=on]:not(:has(#lobby.seeks)) #hop { display: grid; place-items: center; position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--b) + 62px); width: 68px; height: 68px; touch-action: none; }
+body.fingers[data-plaza=on]:where(:not(:has(#lobby.seeks, :is(#settings, #guide, #manual, #tidings, #emotes, #house):not([hidden])))) #hop { display: grid; place-items: center; position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--b) + 60px); width: 68px; height: 68px; touch-action: none; }
+@media (max-aspect-ratio: 11/10), (max-width: 620px) {
+  body.fingers[data-plaza=on] #hop { bottom: calc(var(--b) + 124px); }
+}
 #hop i { width: 44px; height: 44px; }
-@media (max-aspect-ratio: 11/10), (max-width: 620px) { body.fingers[data-plaza=on]:not(:has(#lobby.seeks)) #hop { bottom: calc(var(--b) + 120px); } }
 #members > .off { visibility: hidden; }
 body:not([data-inside]) #lobby :is(#roles, #outside), body[data-inside] #lobby #leave { display: none; }
 
