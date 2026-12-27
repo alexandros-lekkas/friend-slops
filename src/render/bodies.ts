@@ -3,7 +3,7 @@ import { cleanLook } from '../safe';
 import * as THREE from 'three';
 import type { KillerLook } from '../sim/game';
 import { clothesOf } from './clothes';
-import { PEOPLE, dress, filesOf, wearing } from './cast';
+import { PEOPLE, dress, filesOf, sharedLook, wearing } from './cast';
 import { HAIR } from './weights';
 import { HEAD, outfitFor, type Mould } from './mould';
 import { KILLERS, type Outfit } from './outfits';
@@ -55,6 +55,13 @@ export function makeBody(key: string, _fine?: number, later = false): Body {
   if (/^\d+$/.test(key)) key = wearing('island', Number(key));
   const old = made.get(key);
   if (old) return old;
+  const shared = sharedLook(key);
+  if (shared !== key) {
+    const source = makeBody(shared, _fine, later);
+    const alias = { ...source, key, get ready() { return source.ready; } };
+    made.set(key, alias);
+    return alias;
+  }
   const outfit = outfitFor(key);
   const shape = () => {
     const g = new THREE.BufferGeometry();
@@ -107,5 +114,5 @@ export function sculptAhead(first: readonly string[] = []): void {
   };
   setTimeout(next, 300);
 }
-/** Who plays on the island, as makeBody wants them: people in their holiday clothes, or the killer. */
+/** Who plays on the island, as makeBody wants them: people in their everyday clothes, or the killer. */
 export const lookKey = (p: { role: string; look: number }, killer: KillerLook) => (p.role === 'killer' ? killer : wearing('island', cleanLook(p.look)));
