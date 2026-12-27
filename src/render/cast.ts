@@ -181,7 +181,7 @@ const headOf = (skin: string): Part => ({ color: skin, stuff: 'skin', on: 'head'
 
 // --- What they wear --------------------------------------------------------------------------------------------
 
-interface Clothes { most?: number; follows?: Outfit['follows']; parts: Part[]; paint: (c: Brush, back: boolean) => void }
+interface Clothes extends Pick<Outfit, 'most' | 'follows' | 'loose' | 'hemDepth' | 'parts'> { paint: (c: Brush, back: boolean) => void }
 /** Marks in baked clothes: the colour of whoever wears them, and a darker one. */
 const [MAIN, DEEP] = ['#ff00ff', '#00ffff'];
 const WHITE = '#ffffff';
@@ -344,7 +344,8 @@ const everyday = (tint: Tint, print: Print, look: number): Clothes => {
   }
   if (!broad && !track) parts.push({ color: WHITE, stuff: 'cloth', painted: true, wrap: lowWrap, on: 'legs', shape: mirror(band(leg, end + 0.024, 0.029, 0.009, 0.014)) });
   if (cutName !== 'holiday') parts.push(...sneakers(open ? '#86512f' : track || sport || cutName === 'vest' ? '#3d557a' : '#f1dab9', open ? '#5e3926' : '#fff5db', broad ? '#4f372e' : main));
-  return { parts, paint: (c, back) => {
+  // Keep the shorts under the wide vest when it lifts away from the hip.
+  return { parts, loose: broad ? 0.12 : undefined, paint: (c, back) => {
     rect(c, main, -1, 0, 1, RAISED);
     if (tropical || cutName === 'vest') PRINTS[print](c, main, deep);
     if (sport) for (const x of [-0.29, 0.181]) rect(c, '#f7e9d8', x, hem, x + 0.109, 1.06);
@@ -447,8 +448,8 @@ export function castOutfit(key: string): Outfit | undefined {
   }
   const files = filesOf(key);
   if (!files) return undefined;
-  const { parts, paint } = CLOTHES[files.wear](files.who.tint, files.who.print, Number(key.slice(files.wear.length)));
-  return { ...(files.clothes === 'staffshark' ? lender : files.wear in cuts ? nightFace : plain), paint, parts: [...parts, headOf(files.who.skin)] };
+  const { parts, paint, hemDepth } = CLOTHES[files.wear](files.who.tint, files.who.print, Number(key.slice(files.wear.length)));
+  return { ...(files.clothes === 'staffshark' ? lender : files.wear in cuts ? nightFace : plain), hemDepth, paint, parts: [...parts, headOf(files.who.skin)] };
 }
 
 /** As stuff.ts writes a colour into a point, in the steps pack.ts keeps, so that neck and head are exactly alike. */

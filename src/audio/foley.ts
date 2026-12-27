@@ -86,6 +86,8 @@ const THINGS: Record<string, string> = {
 const WAITING: Record<string, string> = { 'fuel can': 'part-fuel', battery: 'part-battery', propeller: 'part-propeller' };
 /** What the clothes do, what the mouth says, and how many seconds after the start: when the hand is up, the arm out, the head nods (render/emotes.ts). */
 export const GESTURE: Record<number, [rustle: string | undefined, call?: string, wait?: number]> = {
+  [Emote.laugh]: ['em-shiver', 'come', 0.3], [Emote.facepalm]: ['em-point', 'sit', 0.55], [Emote.clap]: ['em-wave', 'thumb', 0.4],
+  [Emote.bow]: ['em-sit', 'thumb', 0.9], [Emote.five]: ['em-wave', 'wave', 0.2], [Emote.hug]: ['em-come', 'come', 0.4], [Emote.ride]: ['em-wave', 'wave', 0.25],
   [Emote.wave]: ['em-wave', 'wave', 0.24], [Emote.point]: ['em-point', 'point', 0.24], [Emote.come]: ['em-come', 'come', 0.5], [Emote.hush]: [undefined, 'hush', 0.25],
   [Emote.thumb]: ['em-thumb', 'thumb', 0.6], [Emote.shiver]: ['em-shiver', 'shiver', 0.32], [Emote.sit]: ['em-sit', 'sit', 0.6],
 };

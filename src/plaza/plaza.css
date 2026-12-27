@@ -6,7 +6,7 @@
 #knob { position: fixed; z-index: 3; translate: -50% -50%; width: 124px; height: 124px; border: 3px solid #fff9; border-radius: 50%; background: #19395940; pointer-events: none; }
 #knob:not(.on) { display: none; }
 /* Show the starting spot until the left thumb puts the stick wherever it likes. */
-body.fingers[data-plaza=on]:not(.typing):not(:has(#lobby.seeks, #settings:not([hidden]), #emotes:not([hidden]), #manual:not([hidden]), #tidings:not([hidden]))) #knob:not(.on) {
+body.fingers[data-plaza=on]:not(.typing):not(:has(#lobby.seeks, #patches:not([hidden]), #settings:not([hidden]), #emotes:not([hidden]), #manual:not([hidden]), #tidings:not([hidden]))) #knob:not(.on) {
   display: block; opacity: .65; left: calc(var(--l) + 82px); bottom: calc(var(--b) + 80px); translate: -50% 0;
   @media (max-aspect-ratio: 11/10), (max-width: 620px) { bottom: calc(var(--b) + 110px); }
 }
@@ -48,7 +48,7 @@ body[data-plaza] {
   &.typing #slop { visibility: hidden; }
   &.typing #menu #self:has(#name:focus) { position: fixed; transform: translate(-50%, -50%); bottom: auto; }
   &.typing #menu #join { top: calc(var(--from, 0px) + 6px); bottom: auto; height: fit-content; max-height: calc(var(--seen, 50vh) - 12px); margin-top: max(0px, (var(--seen, 50vh) - 270px) / 2); gap: 8px; padding-block: 12px; }
-  &.typing #menu #join #tiles { --flag: clamp(30px, var(--seen) * .2, 54px); }
+  &.typing #menu #join #tiles { --flag: clamp(30px, var(--seen) * .2, min(54px, (100vw - 74px) / 6.6)); }
   &.typing #menu #join .btn.btn.main { --h: 46px; }
   /* The keyboard can leave just 120px of a landscape screen. */
   @media (orientation: landscape) {
@@ -94,6 +94,7 @@ body[data-plaza=on] {
   }
   #room .room-key > span { display: none; }
   #lobby #room #code { position: absolute; left: 0; top: calc(var(--hang) - 3px); }
+  #lobby:has(#invite.fallback) #code i::before { filter: drop-shadow(0 0 3px var(--chalk)) drop-shadow(0 0 4px var(--yellow)); }
   #code i { top: calc(var(--long) * var(--down)); }
   #code i:nth-of-type(1) { --down: .052; rotate: 3deg; }
   #code i:nth-of-type(2) { --down: .063; rotate: 2deg; }
@@ -244,7 +245,7 @@ body[data-plaza] {
   }
   #patches > div { position: absolute; left: 0; top: 0; }
   #patches .tie {
-    position: absolute; left: 0; top: -4.5px; height: 9px; transform-origin: 0 50%; border-radius: 5px; animation: tie .22s ease-out backwards;
+    position: absolute; z-index: -1; left: 0; top: -4.5px; height: 9px; transform-origin: 0 50%; border-radius: 5px; animation: tie .22s ease-out backwards;
     background: linear-gradient(#fff3, #0000 45%, #4a300f59), repeating-linear-gradient(118deg, #efd3a0 0 5px, #a9783f 5px 7px, #d8b27a 7px 10px); box-shadow: 0 0 0 1.5px #6b4a22, 0 3px 4px #2c260f80;
   }
   #menu #patches .btn.btn {
@@ -263,7 +264,7 @@ body[data-plaza] {
     }
   }
   /* What it would say stands where the patches are. */
-  &:has(#patches:not([hidden])) :is(#slop, #knob) { display: none; }
+  &:has(#patches:not([hidden])) :is(#slop, #knob, #listed) { display: none; }
 }
 @keyframes patch { from { scale: .3; opacity: 0; } }
 @keyframes tie { from { scale: 0 1; } }

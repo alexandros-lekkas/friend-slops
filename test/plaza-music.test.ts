@@ -38,16 +38,23 @@ it('plays the plaza from the title until the gate, then comes back on a downbeat
   } finally { vi.unstubAllGlobals(); }
 });
 
-it('has the whole band ready on a phone and repeats without resetting the clock or cutting tails', () => {
+it('keeps the same plaza tune while the backing changes, with all its notes ready on a phone', () => {
   const names = order(2).map(([name]) => name);
   const ready = new Set(names.slice(0, names.indexOf('flute-moan') + 1));
   const smith = new Tunesmith(seeded(3));
   const lap = () => Array.from({ length: PLAZA_STEPS }, () => smith.next({ ...CALM_MOOD, place: 'plaza' }));
-  const first = lap();
-  expect(first.reduce((t, s) => t + s.seconds, 0)).toBe(80);
-  expect(lap()).toEqual(first);
-  expect(first.some((s) => s.cut)).toBe(false);
-  for (const n of first.flatMap((s) => s.notes)) {
+  const laps = Array.from({ length: 3 }, lap);
+  const line = (steps: ReturnType<typeof lap>, lead: boolean) => steps.map((s, i) => {
+    const voice = i >= 16 * 8 && i < 24 * 8 ? 'tine' : 'reed';
+    return s.notes.filter((n) => (n.play === voice) === lead).map((n) => [n.play, n.note, n.ring]);
+  });
+  for (const steps of laps) {
+    expect(steps.reduce((t, s) => t + s.seconds, 0)).toBe(80);
+    expect(steps.some((s) => s.cut)).toBe(false);
+    expect(line(steps, true)).toEqual(line(laps[0], true));
+  }
+  expect(new Set(laps.map((steps) => JSON.stringify(line(steps, false)))).size).toBe(3);
+  for (const n of laps.flat().flatMap((s) => s.notes)) {
     const { name, rate } = voicing(n.play, n.note);
     expect(ready.has(name), name).toBe(true);
     expect(rate).toBeGreaterThan(0.7);

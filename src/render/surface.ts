@@ -215,6 +215,8 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
           uniform vec3 faced;
         #endif
         uniform vec3 rim;
+        uniform float wind;
+        float polish = 0.0;
         uniform vec4 hearth;
         varying vec3 vRest;
         varying float vUp;
@@ -383,7 +385,7 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
           if (grassy > 0.02) c += grassy * tile(1, 0.42, flatly, pdx, pdy) * (0.45 + 0.55 * tile(1, 0.09, flatly, pdx, pdy));
           c *= (1.0 - 0.4 * (path + grassy) * smoothstep(0.5, 0.26, patchy)) * dark;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.048, 0.042, 0.035), wet);
-          if (other.x > 0.02) c += other.x * tile(2, 0.3, flatly, pdx, pdy) * (0.5 + 0.5 * tile(2, 0.07, flatly, pdx, pdy));
+          if (other.x > 0.02) c += other.x * mix(vec3(0.88), tile(2, 0.26, flatly, pdx, pdy), smoothstep(0.2, 0.62, patchy));
           if (other.y > 0.02) {
             vec3 side = vSide * vSide;
             side = max(side * side / max(dot(side, side), 1e-4) - 0.02, 0.0);
@@ -391,7 +393,37 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
           }
           diffuseColor.rgb *= c;
         #else
-        if (worn > 13.9 && worn < 15.0) {
+        if (worn > 19.5 && worn < 24.5) {
+          float grain = noise3(q * 8.0);
+          polish = 0.7;
+          if (worn < 20.5) {
+            vec3 axis = abs(vSide);
+            vec2 uv = (axis.y > max(axis.x, axis.z) ? q.xz : axis.x > axis.z ? q.zy : q.xy) * 2.5;
+            vec2 edge = abs(fract(uv) - 0.5);
+            float seam = smoothstep(0.452, 0.492, max(edge.x, edge.y)) * (1.0 - smoothstep(8.0, 30.0, away));
+            diffuseColor.rgb *= (0.88 + grain * 0.13 + 0.15 * hash3(vec3(floor(uv), 0.0))) * (1.0 - seam * 0.55);
+            creases = -0.004 * seam;
+          } else if (worn < 21.5) {
+            float sky = sin(7.0 * q.y - 3.0 * (q.x + q.z) + normalize(vViewPosition).x * 4.0);
+            diffuseColor.rgb += vec3(0.22, 0.32, 0.38) * smoothstep(0.5, 0.94, sky) * (0.6 + 0.4 * grain);
+            polish = 1.0;
+          } else if (worn < 22.5) {
+            diffuseColor.rgb *= 0.76 + 0.34 * grain + 0.22 * noise3(q * vec3(3.0, 110.0, 3.0));
+            polish = 0.9 - 0.4 * grain;
+          } else if (worn < 23.5) {
+            diffuseColor.rgb *= 0.87 + 0.24 * noise3(q * 1.7) + 0.07 * grain;
+            creases = grain * 0.003;
+            polish = 0.0;
+          } else {
+            float wave = noise3(vec3(q.xz * vec2(0.75, 3.2), wind * 0.46));
+            float ripple = noise3(vec3(q.xz * vec2(1.2, 7.0) + wave, -wind * 0.6));
+            diffuseColor.rgb *= 0.8 + wave * 0.3 + ripple * 0.1;
+            diffuseColor.rgb += vec3(0.07, 0.11, 0.12) * smoothstep(0.78, 0.96, ripple);
+            creases = 0.008 * wave + 0.003 * ripple;
+            polish = 0.6;
+          }
+          worn = 1.0;
+        } else if (worn > 13.9 && worn < 15.0) {
           #ifndef LAND
             leafy = 1.0;
           #endif
@@ -470,7 +502,7 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
             #endif
             c *= (1.0 - 0.42 * rut) * (1.0 + 0.16 * lone * road * smoothstep(0.42, 0.34, abs(worn2 - 0.62)) * smoothstep(0.24, 0.32, abs(worn2 - 0.62))) * (1.0 - 0.39 * brim);
             if (wet > 0.0) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.048, 0.042, 0.035), wet); bump *= 1.0 - wet; }
-            if (other.x > 0.02) c += other.x * tile(2, 0.3, flatly, pdx, pdy) * (0.5 + 0.5 * tile(2, 0.07, flatly, pdx, pdy));
+            if (other.x > 0.02) c += other.x * mix(vec3(0.88), tile(2, 0.26, flatly, pdx, pdy), smoothstep(0.2, 0.62, patchy));
             if (other.y > 0.02) c += other.y * tile(3, 0.22, side, pdx, pdy);
           #else
             float mossy = 0.0, laid = 0.0, groove = 0.0;
@@ -587,6 +619,7 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
         // Fine relief only shimmers from far away.
         worn *= 1.0 - smoothstep(12.0, 32.0, length(vViewPosition));`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.15, polish);
         if (leafy > 0.5) roughnessFactor = 0.62;
         #ifdef LAND
           #ifndef PLAIN

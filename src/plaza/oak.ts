@@ -7,7 +7,7 @@ import { PLAIN, WIND } from '../render/surface';
 import { slim, thrifty } from '../render/thrift';
 import { breathe } from '../render/warm';
 import { headlands } from './garden';
-import { LADDER, TREES, crowds, land } from './layout';
+import { LADDER, TREES, trailTrees, LANE_Z, laneEnd, crowds, land } from './layout';
 
 type Point = [number, number, number];
 const { sin, cos, PI } = Math;
@@ -174,6 +174,17 @@ export async function woods() {
     if (high > 1 || i % 2 === 0) tree(x, 0.58 * high, z, 0.72 + 0.81 * roll(i + 47), 'far');
   }
   await breathe();
+  for (const [x, z] of trailTrees) tree(x, land(x, z) - 0.1, z, 0.75 + 0.18 * roll(x), 'birch');
+  // Broad crowns behind the doors form a second layer, with a grove at the end of the walk.
+  for (const [x, z] of trailTrees) {
+    const side = Math.sign(z - LANE_Z);
+    const u = x + 4 * roll(z + x), v = z + side * (4 + 3 * roll(x));
+    tree(u, land(u, v), v, 0.78 + 0.32 * roll(x + z), 'far');
+  }
+  if (laneEnd) for (const [dx, dz, size] of [[10, -5, 0.92], [13, 0.4, 1.37], [11, 4.3, 0.82]]) {
+    const x = laneEnd + dx, z = LANE_Z + dz;
+    tree(x, land(x, z), z, size, 'far');
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));

@@ -49,9 +49,37 @@ describe('the casino cast', () => {
       }
       for (const bone of [HAND, HAND + 1, FINGERS, FINGERS + 1]) expect(used.has(bone), style.key).toBe(true);
       expect(used.has(HAIR), style.key).toBe(false);
-      if (outfitFor(filesOf(style.key)!.clothes).skirted) expect(used.has(SKIRT), style.key).toBe(true);
+      if (outfitFor(filesOf(style.key)!.clothes).hemDepth) expect(used.has(SKIRT), style.key).toBe(true);
       actor.dispose();
     }
+  });
+
+  it('closes the bowling shirt around both upper arms inside the cuff', () => {
+    const { frame: f, parts } = outfitFor(filesOf(LOOKS[4].key)!.clothes);
+    const sleeve = parts.find(p => p.on === 'arms' && p.painted)!;
+    const [x, y, z] = f.shoulder.map((v, i) => v + 0.78 * (f.elbow[i] - v));
+    for (const side of [-1, 1]) {
+      for (const depth of [0.045, 0.055, 0.065]) expect(sleeve.shape(side * x, y, z + depth)).toBeLessThan(0);
+    }
+  });
+
+  it.each([LOOKS[2], LOOKS[6], LOOKS[9], GUESTS[3]])('lets the long hem of $key hang level at the table', (style) => {
+    const actor = new Human(style);
+    actor.live(0.3, { at: 'poker', seat: 2, hold: 'cards', now: 1 });
+    actor.root.updateMatrixWorld(true);
+    const mesh = actor.root.children.find(o => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh;
+    const { position } = mesh.geometry.attributes;
+    const point = new THREE.Vector3();
+    const heights: number[] = [];
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i);
+      if (point.y > 0.115 && point.y < 0.195 && Math.hypot(point.x, point.z) > 0.21) {
+        heights.push(mesh.applyBoneTransform(i, point).y);
+      }
+    }
+    expect(heights.length).toBeGreaterThan(30);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.17);
+    actor.dispose();
   });
 
   it.each([...LOOKS, DEALER, BOSS, ...GUESTS.slice(0, 6)])('keeps sleeves together while $key reaches for chips', (style) => {
