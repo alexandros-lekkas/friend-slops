@@ -40,7 +40,7 @@ it('quotes the amount actually added to cash, including a lit table and rounding
     const before = w.players[0].cash, quote = takeMines(w, s, b);
     g.act(0, { k: 'grab' });
     expect(quote).toBe(w.players[0].cash - before);
-    expect(quote).toBe(lit ? 322 : 211);
+    expect(quote).toBe(lit ? 274 : 211);
     w.tonight.spot = -1;
     expect(takeMines(w, s, b)).toBe(quote);
   }

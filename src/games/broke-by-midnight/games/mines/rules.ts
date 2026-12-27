@@ -10,7 +10,7 @@ export const minesPay = (opened: number) => { let m = 1; for (let i = 0; i < ope
 
 export function takeMines(w: World, s: number, b: Bet): number {
   const pay = Math.floor(b.amt * minesPay(b.cards!.length) + 1e-6);
-  return b.pay ?? payout(w, s, b.amt, pay);
+  return b.pay ?? payout(w, s, b.amt, pay, b.p);
 }
 
 /** The tile that blew up, or -1. Insurance may still have paid the stake back. */

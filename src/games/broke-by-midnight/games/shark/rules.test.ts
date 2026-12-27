@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { at, goTo, run, started } from '../../test/helpers';
+import { chips } from '../../sim/evening';
 import { DAY, debt, loan, worth } from '../../sim/world';
 
 it('takes the same from everybody at midnight, and all from whoever cannot pay', () => {
@@ -11,12 +12,13 @@ it('takes the same from everybody at midnight, and all from whoever cannot pay',
   expect(w).toMatchObject({ phase: 'last', dragging: true });
   run(g, 5);
   expect(w).toMatchObject({ phase: 'night', day: 1 });
-  expect([a, b, c].map((p) => [p.cash, p.owes])).toEqual([[900 - debt(1), 0], [0, debt(1)], [0, 0]]);
-  // Nobody sits out: the next evening he lends to all again, and the old debt stays.
+  expect([a, b, c].map((p) => [p.cash, p.owes])).toEqual([[900 - debt(1), 0], [0, 0], [0, 0]]);
+  // Only those still in get a new stake and a morning bonus.
   run(g, 15);
   expect(w).toMatchObject({ phase: 'day', day: 2 });
-  expect([a, b, c].map((p) => p.cash)).toEqual([900 - debt(1) + loan(2), loan(2), loan(2)]);
-  expect(worth(b)).toBe(worth(c) - debt(1));
+  expect([a, b, c].map((p) => p.cash)).toEqual([900 - debt(1) + loan(2) + chips(2), 0, loan(2) + chips(2)]);
+  expect(worth(b)).toBe(0);
+  expect(b.out).toBe('alley');
 });
 
 it('can be paid early, once, and then money lost no longer matters', () => {

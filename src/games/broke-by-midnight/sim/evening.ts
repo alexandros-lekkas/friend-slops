@@ -4,8 +4,8 @@ export const NIGHTS = [
   { opens: 'Hall', stake: 250, line: 275, limit: 100 },
   { opens: 'Pit', stake: 500, line: 575, limit: 200 },
   { opens: 'Race room', stake: 1000, line: 1200, limit: 400 },
-  { opens: 'High rollers', stake: 2500, line: 3000, limit: 1250 },
-  { opens: 'Final spin', stake: 5000, line: 6000, limit: 2500 },
+  { opens: 'High rollers', stake: 2500, line: 3000, limit: 1200 },
+  { opens: 'Final spin', stake: 5000, line: 6000, limit: 2400 },
 ] as const;
 export const DAY = 144, NIGHT = 10, FINAL = 14, REVEAL = 5;
 export const DAYS = NIGHTS.length;
@@ -22,6 +22,7 @@ export interface Entry {
   out?: 'alley' | 'house';
   returned?: boolean;
   perk?: Perk;
+  lit?: number;
 }
 type When = { phase: string; day: number };
 /** Half the line of the night being played in the alley. */
@@ -45,4 +46,18 @@ export function mayPlay(w: When, p: Entry, place: string | { kind: string; area?
   if (kind === 'cups' || kind === 'sink') return inAlley(p);
   if (p.out) return false;
   return area !== 'alley' && isOpen(w, area);
+}
+
+export const platePay = (day: number) => Math.ceil(buyIn(day) / 42);
+export const lightCap = (day: number) => Math.round(night(day).stake * 0.25);
+/** Give a contender a fresh stake and exactly one line to clear. */
+export function stake(p: Entry & { cash: number; owes: number }, day: number, buying = false) {
+  p.lit = 0;
+  p.cash += night(day).stake;
+  p.owes = night(day).line;
+  if (day > 1 && !buying && !p.perk) p.perk = 'chips';
+  if (p.perk === 'chips') {
+    p.cash += chips(day);
+    delete p.perk;
+  }
 }
