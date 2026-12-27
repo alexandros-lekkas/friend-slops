@@ -84,7 +84,7 @@ body[data-plaza] {
   #menu #home #post #alone .btn::before { display: none; }
   #menu #post #host[data-room] { gap: 12px; font-size: clamp(24px, 4.2vh, 32px); }
   #menu #host[data-room]::after { content: attr(data-room); letter-spacing: .05em; }
-  #menu #note .reload { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 24px; border-radius: 30px; background: var(--gloss); color: var(--ui-ink); box-shadow: var(--lift); }
+  #menu #note .reload { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 24px; border-radius: 30px; background: var(--gloss); color: var(--ui-ink); box-shadow: var(--lift), 0 0 0 3px var(--rim); }
   #menu #post #host:is(:focus-visible, [data-pad] :focus) { outline: 4px solid #006cb5; outline-offset: 5px; }
   #home #post #alone::before { content: none; }
   #menu #post :is(#host, #rejoin) { grid-column: 1/-1; width: 100%; height: clamp(54px, 11vh, 86px); font-size: clamp(28px, 5vh, 40px); }
@@ -212,6 +212,8 @@ body[data-plaza] {
   }
   #settings .categories button:is(:focus-visible, [data-pad] :focus) { outline-offset: 1px; }
   #settings .sets { padding: clamp(16px, 3.5vmin, 32px); }
+  /* As high as five rows on every tab, so the tabs stay where they are. */
+  @media (min-height: 561px) { #settings .category { align-self: start; min-height: 320px; } }
   #settings :is(.set, .categories button, .picks span, .key-help) { text-shadow: none; font-family: var(--ui-hand); font-weight: 800; }
   .categories { gap: 6px; border-radius: 30px; background: #dceaf1; padding: 5px; }
   #settings .categories button { font-size: clamp(16px, 3vmin, 22px); border-radius: 28px; color: var(--ui-ink); min-height: 46px; }
@@ -245,6 +247,7 @@ body[data-plaza] {
     #settings { padding: calc(var(--t) + var(--step) + 10px) 20px var(--b); }
     #settings .sets { padding: 14px; }
     #settings .category .set { min-height: 60px; }
+    #settings .category { min-height: 300px; }
     #settings .categories button { font-size: 16px; }
   }
   @media (max-height: 560px) {
@@ -286,6 +289,7 @@ body[data-plaza] {
   #manual #thumbs .swipes { --ui-lamp: #ffd54f; color: white; }
   #manual #thumbs .stick strong { top: 57px; }
   #manual #thumbs .stick strong + strong { top: auto; }
+  @media (max-aspect-ratio: 11/10) { &.fingers #manual > .btn.main { inset-inline: 0; margin-inline: auto; } }
   #manual .bindings { display: none; }
   #tidings { padding: calc(var(--t) + 8px) 0 calc(var(--b) + 8px); }
   #tidings .banner { padding: 0; overflow: hidden; width: min(940px, 100% - 2 * (var(--r) + var(--step) + 12px)); }
@@ -334,7 +338,8 @@ body[data-plaza] {
     #manual > .six { max-width: 90vw; }
     #manual .bindings {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(6px, 1.8vmin, 18px);
-      width: min(920px, 100vw - var(--l) - var(--r)); font: 900 clamp(14px, 1.95vw, 20px)/1 var(--ui-hand);
+      box-sizing: border-box; padding: clamp(12px, 3vmin, 26px); border-radius: 26px; background: var(--frost); box-shadow: var(--frame);
+      width: min(920px, 100vw - var(--l) - var(--r) - 16px); font: 900 clamp(14px, 1.95vw, 20px)/1 var(--ui-hand);
     }
     #manual .bindings > div {
       display: flex; align-items: center; gap: .55em; background: var(--gloss); color: var(--ui-ink);

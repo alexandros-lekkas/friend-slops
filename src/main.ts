@@ -1196,7 +1196,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     cut(off) {
       if (!lobby) return;
       if (seeking && !off) return seek(seeking);
-      $('wait').textContent = off ? 'Trying to connect. Check your internet.' : lobby.hosting ? '' : 'Finding your friend';
+      $('wait').textContent = off ? 'Trying to connect. Check your internet' : lobby.hosting ? '' : 'Finding your friend';
       $('wait').classList.toggle('busy', off || !lobby.hosting);
     },
     found() {
