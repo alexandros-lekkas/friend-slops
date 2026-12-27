@@ -1,5 +1,6 @@
 import './kept';
 import { Shell } from './games/shell';
+import type { Kept } from './games/party/match';
 import type { GateGame } from './games/gate';
 import { swallowing } from './sim/meal';
 import './carry';
@@ -13,7 +14,7 @@ import { Quiet } from './quiet';
 import { $, Hud } from './hud';
 import { Emoting } from './emotes';
 import { Controls } from './input';
-import { Lobby, cleanCode, codeReady, fillWithBots, newCode, whyOf, type Member } from './net/lobby';
+import { Lobby, behindGate, cleanCode, codeReady, fillWithBots, newCode, whyOf, type Member } from './net/lobby';
 import { inviteSite } from './net/invite';
 import { GuestSession, HostSession, type Session } from './net/session';
 import { Reactions } from './react';
@@ -1058,7 +1059,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
   if (turn !== entering) return;
   if (url) return location.replace(url);
   // A friend may already be hosting. Never overwrite an unreadable save with an empty room.
-  const hosting = saved ? !!old : mine;
+  const hosting = saved ? !!old && !behindGate(old) : mine;
   // A match that was on goes on at once.
   if (old) await engine();
   if (turn !== entering) return;
@@ -1140,6 +1141,10 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       $('wait').textContent = playing ? 'Your friend is playing a different version.' : 'Your friend has an older page. Ask them to reload it.';
     },
     gatePlaying,
+    gateSave: (whole) => gates.active?.match?.save(whole),
+    gateSeat: (peer) => !!gates.active?.match?.seated(peer),
+    gateOn: (saved, alone) => gates.resume(saved as Partial<Kept> ?? {}, alone),
+    gateOver: () => !!gates.active?.current?.finished,
     gate: (peer, data) => gates.receive(peer, data),
     place: (peer, bytes) => stage.plaza?.heard(peer, bytes),
     emote(who, seat, emote) {
@@ -1176,7 +1181,8 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     },
     waiting() {
       gates.cancel();
-      if (gates.active?.match) {
+      // A friend goes on with it, or I do.
+      if (gates.active?.match && !gates.active.current) {
         gates.active.end();
         stage.plaza?.slop.say('Your host left. Back to the plaza!');
       }
@@ -1248,8 +1254,9 @@ function leaveRoom(): void {
   const turn = ++entering;
   garland.enter('');
   // Offer a way back on the menu only while a match is on.
-  const on = !!lobby && playing && !finished;
+  const on = !!lobby && ((playing && !finished) || gatePlaying());
   const left = lobby;
+  if (left && gatePlaying()) remember(left.code);
   leavingCode = left?.code ?? '';
   // A friend goes on hosting. With nobody there, the match waits for me here.
   gone = (left ? left.handOver() : Promise.resolve(true)).then(async (taken) => {

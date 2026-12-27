@@ -29,6 +29,12 @@ export interface Rules<W extends PartyWorld, A, E> {
   /** A replacement for a changed world field when its contents are private to a seat. */
   visible?(world: W, key: string, seat: number): unknown;
   create(world?: W): Sim<W, A, E>;
+  /** The host leaves and a friend's browser runs the round from there. What the rules know beside the world, as plain JSON:
+   *  whatever is planned, hidden or on its way. It is sealed until the next host opens it. Without it the world is all there is. */
+  save?(game: Sim<W, A, E>): unknown;
+  /** The round goes on from this world. `more` is what `save` gave. `undefined`: the host vanished and nobody has the whole, so
+   *  this is what one guest was shown, and whatever hangs on a hidden part has to be called off fairly. Without it, `create(world)`. */
+  load?(world: W, more: unknown): Sim<W, A, E>;
   /** Moves my own body at once, before the host has answered. Must do what the host does. */
   predict(body: Body, me: W['players'][number], input: Input, clock: number, world: W): void;
 }

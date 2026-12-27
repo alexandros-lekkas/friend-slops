@@ -141,6 +141,7 @@ class Casino extends Round<World, Act, Event> {
     this.view.dispose();
   }
   private act(a: Act): void { this.audio?.click(); this.current?.act(a); }
+  protected moved(): void { if (this.paused) this.pause(); }
   protected stopped(): void { this.audio?.clear(); this.controls.unlock(); }
   session(_next: Session<World, Act, Event>): void {
     this.wake();

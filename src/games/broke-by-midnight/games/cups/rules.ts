@@ -16,6 +16,16 @@ export const speed = (round: number, step: number) => 4.7 / swaps(round) * (1.24
  * the two places changing hands are sent, never a cup identity or future move. */
 const hidden = new WeakMap<Table, { ball: number; step: number }>();
 
+/** For the next host, who alone may know them: the ball and the step of each game that is on, by table. */
+export type Balls = [table: number, ball: number, step: number][];
+export const balls = (w: World): Balls => w.tables.flatMap((t, s): Balls => {
+  const h = hidden.get(t);
+  return h ? [[s, h.ball, h.step]] : [];
+});
+export function placeBalls(w: World, list: Balls): void {
+  for (const [s, ball, step] of list) if (w.tables[s]) hidden.set(w.tables[s], { ball, step });
+}
+
 function end(g: Game, t: Table, guess = -1) {
   const b = t.bets[0], p = g.world.players[b.p], ball = hidden.get(t)?.ball;
   hidden.delete(t);
