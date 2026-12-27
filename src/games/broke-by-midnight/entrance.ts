@@ -10,7 +10,7 @@ import { Results } from './ui/results';
 import { Stake } from './ui/stake';
 import { Controls } from './party/input';
 import { idleInput } from '../party/types';
-import type { Actor } from './render/stage';
+import type { Actor, Cast } from './render/stage';
 import { View } from './render/view';
 import { leaveTables } from './games/leave';
 import { closeHall, hall, openHall, screen } from './screen';
@@ -97,6 +97,13 @@ class Casino extends Round<World, Act, Event> {
     for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, () => this.wake(), { capture: true, passive: true, signal });
     hall.addEventListener('click', (e) => { if (e.composedPath().some((n) => n instanceof HTMLButtonElement)) this.audio?.click(); }, { capture: true, signal });
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.hidden ? this.audio?.rest() : this.wake(), { signal });
+  }
+
+  prepare(waited: () => boolean): Promise<void> {
+    return this.view.prepare(() => this.crowd(), waited);
+  }
+  private crowd(): Cast {
+    return { rail: 0.68, choosing: false, crew: this.app.room()?.who.map(({ look }, id) => ({ id, look })) ?? [], podium: false };
   }
 
   gamepad(pad: Gamepad | undefined, now: number, dt: number): void { this.controls.gamepad(pad, now, dt); }

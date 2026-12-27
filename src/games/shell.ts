@@ -14,6 +14,12 @@ type Page = Omit<Library, 'id' | 'outside' | 'finish' | 'talking'> & {
 /** Only the module is cached. All scenery, listeners and match state belong to one visit. */
 export class Shell {
   active?: Visit;
+  /** Made while somebody walks up to its gate, and not entered yet. */
+  private next?: { gate: Gate; visit: Visit };
+  /** Visits whose first picture can come at once. */
+  private set = new WeakSet<Visit>();
+  /** Friends are inside these already. */
+  private waited = new WeakSet<Visit>();
   private gate?: Gate;
   private ready = new Map<Gate, Open>();
   private loading = new Map<Gate, Promise<void>>();
@@ -37,13 +43,17 @@ export class Shell {
   connect(plaza: Plaza): void {
     const ready = plaza.ready;
     plaza.nearGate = (gate) => {
-      if (gate.load && !this.loading.has(gate) && !this.ready.has(gate))
-        void this.prepare(gate).catch(() => plaza.slop.say('Try again in a moment!'));
+      if (!gate.load || this.loading.has(gate)) return;
+      if (!this.ready.has(gate)) return void this.prepare(gate).catch(() => plaza.slop.say('Try again in a moment!'));
+      if (!this.active && this.next?.gate !== gate && this.page.room() && !this.page.island()) {
+        this.drop();
+        this.next = { gate, visit: this.make(gate) };
+      }
     };
     plaza.ready = (gate) => {
       if (!gate.load) return ready(gate);
       plaza.nearGate?.(gate);
-      return this.ready.has(gate);
+      return this.next?.gate === gate && this.set.has(this.next.visit);
     };
   }
 
@@ -51,8 +61,20 @@ export class Shell {
     if (this.active && this.gate === gate) return this.active;
     this.close();
     this.gate = gate;
+    if (this.next?.gate !== gate) this.drop();
+    const visit = this.next?.visit ?? this.make(gate);
+    this.next = undefined;
+    return this.active = visit;
+  }
+
+  private drop(): void {
+    this.next?.visit.dispose();
+    this.next = undefined;
+  }
+
+  private make(gate: Gate): Visit {
     const { stage } = this.page;
-    return this.active = this.ready.get(gate)!({
+    const visit = this.ready.get(gate)!({
       ...this.page, id: gate.game,
       outside: () => stage.plaza?.comeOut(),
       finish: () => {
@@ -70,7 +92,15 @@ export class Shell {
         return seat !== undefined && row.classList.contains('speaks') ? [seat] : [];
       })),
     });
+    // If something goes wrong on the way, the first picture takes what it takes.
+    const set = () => void this.set.add(visit);
+    if (visit.prepare) visit.prepare(() => this.waited.has(visit)).catch((error) => console.warn('A game could not get ready.', error)).then(set);
+    else set();
+    return visit;
   }
+
+  /** Called in by a friend, and not there yet. */
+  get called(): boolean { return !!this.active && !this.set.has(this.active); }
 
   close(): void {
     if (!this.active) return;
@@ -84,6 +114,11 @@ export class Shell {
     const gate = this.active?.match ? this.gate : stage.showing === 'lobby' ? plaza?.inside : undefined;
     if (gate?.load && this.page.room() && !this.page.island() && this.ready.has(gate)) {
       const game = this.open(gate);
+      // Called in by a friend: the plaza goes on until there is something to see.
+      if (!this.set.has(game)) {
+        this.waited.add(game);
+        return false;
+      }
       if (!game.visible) {
         if (plaza) plaza.hands.on = false;
         stage.onPlaza = false;
@@ -97,6 +132,7 @@ export class Shell {
       plaza?.wipe.open();
       return true;
     }
+    if (this.next && (!this.page.room() || this.page.island() || (plaza?.inside && plaza.inside !== this.next.gate))) this.drop();
     if (this.active) {
       this.close();
       document.getElementById('menu')!.hidden = this.page.island();
@@ -113,6 +149,7 @@ export class Shell {
     this.cancel();
     this.ended.clear();
     this.close();
+    this.drop();
   }
 
   /** The host is gone, or this page was opened anew: the round goes on here. */

@@ -11,6 +11,7 @@ import { DAY, standings, type Act, type Event, type World } from '../sim/world';
 import { ground, PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
+import { turn, warm } from '../../../render/warm';
 import { fadeTo, inWay } from '../../../render/makeway';
 import { clearAisle, freeAisle } from './aisle';
 import { HIDEABLE } from './part';
@@ -19,7 +20,7 @@ import * as art from './art';
 import { watch } from '../../../render/watch';
 import { haze } from './haze';
 import { Gates } from './rooms';
-import { buildCasino, WATCH_AT, WATCH_SIZE } from './casino';
+import { raiseCasino, WATCH_AT, WATCH_SIZE } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
 import { props } from './props';
@@ -45,6 +46,8 @@ const WALKING = 1.2, SITTING = 0.6, TALL = 1.7;
 const AT = new THREE.Vector3(), AWAY = new THREE.Vector3();
 interface Coin { p: THREE.Vector3; v: THREE.Vector3; r: number; life: number; color: number; size: number }
 const COINS = 420;
+/** Milliseconds of work for each picture of the plaza: while somebody walks up, and when friends are inside already. */
+const BRISK = 12, HURRY = 70;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
@@ -52,7 +55,7 @@ export class View {
   readonly scene = new LitScene({ ...casino }, this.wardrobe.signal);
   private counter?: THREE.Group;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
-  readonly tables: Tables;
+  tables!: Tables;
   private people = new Map<number, { human: Human; look: number; name: string; wide: number; tag: THREE.Sprite; wave: THREE.Mesh }>();
   private staff: { human: Human; yaw: number; x: number; y: number; z: number; place: number }[] = [];
   private coins: Coin[] = [];
@@ -65,7 +68,7 @@ export class View {
   private finale?: Finale;
   private clock = watch();
   private gates = new Gates();
-  private mist: ReturnType<typeof haze>;
+  private mist!: ReturnType<typeof haze>;
   private crown = new Crown();
   private regulars: Regulars;
   private ring = { shape: new THREE.TorusGeometry(0.09, 0.02, 8, 24), paint: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6dff9a).multiplyScalar(1.8) }) };
@@ -89,14 +92,27 @@ export class View {
       this.glance.x = e.clientX * 2 / innerWidth - 1;
       this.glance.y = e.clientY * 2 / innerHeight - 1;
     });
-    this.tables = new Tables();
     this.scene.background = new THREE.Color(0x0a0508);
-    this.mist = haze(weak);
     this.clock.root.position.copy(WATCH_AT);
     this.clock.root.scale.setScalar(WATCH_SIZE);
-    this.scene.add(this.gates.root, this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
+    this.scene.add(this.gates.root, this.clock.root, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak, this.wardrobe)).root);
 
+    this.coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.014, 12), new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.75, emissive: 0x332200 }), COINS);
+    this.coinMesh.count = 0;
+    this.coinMesh.setColorAt(0, new THREE.Color());
+    this.coinMesh.frustumCulled = false;
+    this.scene.add(this.coinMesh);
+  }
+
+  private *raise(): Generator<void> {
+    const { weak } = this;
+    this.scene.add((this.mist = haze(weak)).root);
+    yield;
+    this.scene.add((this.tables = new Tables(true)).root);
+    yield;
+    yield* this.tables.fill();
+    this.scene.add(yield* raiseCasino(weak, this.tables));
     for (const [kind, scene] of this.tables.byKind) {
       if (!scene.staff) continue;
       const [style, centre, z, yaw, y] = scene.staff;
@@ -107,16 +123,38 @@ export class View {
       human.root.rotation.y = yaw;
       this.scene.add(human.root);
       this.staff.push({ human, yaw, x, y, z, place });
+      yield;
     }
+  }
 
-    this.coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.014, 12), new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.75, emissive: 0x332200 }), COINS);
-    this.coinMesh.count = 0;
-    this.coinMesh.setColorAt(0, new THREE.Color());
-    this.coinMesh.frustumCulled = false;
-    this.scene.add(this.coinMesh);
+  private gone = false;
+  /** Everything until the first picture, a little at a time, while another place is on the screen. */
+  async prepare(cast: () => Cast, waited: () => boolean): Promise<void> {
+    const brisk = () => (waited() ? HURRY : BRISK);
+    const alive = () => !this.gone, { drawing, scene, camera } = this;
+    let from = performance.now();
+    for (const _ of this.raise()) {
+      if (performance.now() - from < brisk()) continue;
+      await turn();
+      if (!alive()) return;
+      from = performance.now();
+    }
+    this.frame(0.016, undefined, new Set(), 0, 0, cast(), false);
+    await turn();
+    // Without clothes and faces their shaders would be made in the first picture.
+    const late = performance.now() + 3500;
+    while (alive() && !this.wardrobe.ready && performance.now() < late) await turn();
+    if (!alive()) return;
+    this.frame(0.016, undefined, new Set(), 0, 0, cast(), false);
+    await turn();
+    if (!alive()) return;
+    drawing.fit.prepare(scene);
+    await turn();
+    if (alive()) await warm(drawing.renderer, scene, camera, drawing.post?.scene, alive, undefined, brisk);
   }
 
   dispose(): void {
+    this.gone = true;
     // A blink or a held object may already have left the scene.
     this.stage?.hide();
     this.finale?.hide();
@@ -128,6 +166,7 @@ export class View {
       this.ring.shape.dispose();
       this.ring.paint.dispose();
     }
+    this.scene.unload();
     this.wardrobe.dispose();
   }
 
@@ -203,11 +242,11 @@ export class View {
   }
 
   /** `talking` may also say how loud each one is, 0 to 1. */
-  frame(dt: number, session: Session<World, Act, Event> | undefined, talking: { has(id: number): boolean; get?(id: number): number | undefined }, yaw: number, pitch: number, cast?: Cast): void {
+  frame(dt: number, session: Session<World, Act, Event> | undefined, talking: { has(id: number): boolean; get?(id: number): number | undefined }, yaw: number, pitch: number, cast?: Cast, seen = true): void {
     // After a slow start the first picture is dated before the page was ready, and time going back throws every bone about.
     dt = Math.max(0, dt);
     const { scene, camera, drawing } = this;
-    drawing.fit.update(scene, dt);
+    if (seen) drawing.fit.update(scene, dt);
     camera.aspect = innerWidth / pictureHeight();
     const w = session?.world;
     if (cast) this.following = false;
@@ -315,7 +354,7 @@ export class View {
     const felt = !cast && seat >= 0 && ['blackjack', 'poker', 'roulette', 'craps'].includes(PLACES[seat].kind);
     scene.mood.glow = felt ? 1.15 : casino.glow;
     scene.mood.bloom = felt ? 0.48 : casino.bloom;
-    drawing.draw(scene, camera, performance.now() / 1000, { every: this.weak ? 6 : 1 });
+    if (seen) drawing.draw(scene, camera, performance.now() / 1000, { every: this.weak ? 6 : 1 });
   }
 
   /** The shark leaves his desk before midnight. */

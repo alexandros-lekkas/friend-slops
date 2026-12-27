@@ -20,7 +20,8 @@ export interface Scene {
   held?(canvas: HTMLElement, wardrobe: import('../../../render/bodies').Wardrobe): import('../games/roundtable').Held;
   /** A counter display at arm's length, visible only from this seat. */
   counter?(w: World, camera: THREE.PerspectiveCamera): THREE.Group | undefined;
-  still?(floor: Floor): void;
+  /** In turns, if it is a lot. */
+  still?(floor: Floor): void | Generator<void>;
   rug?(flat: Floor['flat']): void;
   frame?(w: World, viewer?: number): void;
   event?(view: View, e: Event, w: World, me: number, at?: Body): void;
@@ -45,7 +46,8 @@ export class Tables {
   private markN = 0;
   private cell: THREE.InstancedBufferAttribute;
 
-  constructor() {
+  /** `slowly`: whoever makes it goes through `fill` in their own time. */
+  constructor(slowly = false) {
     this.chips = new THREE.InstancedMesh(prints.chip(0.052, 0.018, fine(16, 12)), prints.chipMaterial(), CHIPS);
     this.chips.setColorAt(0, new THREE.Color());
     const card = prints.card();
@@ -56,6 +58,11 @@ export class Tables {
     for (const mesh of [this.chips, this.deck, this.marks]) { mesh.frustumCulled = false; mesh.receiveShadow = true; this.root.add(mesh); }
 
     this.root.add(this.chairs.root);
+    if (!slowly) for (const _ of this.fill());
+  }
+
+  /** One kind of table at a time. */
+  *fill(): Generator<void> {
     // Build once per kind, even when several machines share the same art.
     const kinds = new Map<Kind, number[]>();
     PLACES.forEach((p, i) => kinds.set(p.kind, [...(kinds.get(p.kind) ?? []), i]));
@@ -80,6 +87,7 @@ export class Tables {
       detail.low = low;
       this.list.push(scene);
       this.byKind.set(kind, scene);
+      yield;
     }
     // The light bake includes the machines and the stools. Only people need moving shadows here.
     this.root.traverse((part) => { part.castShadow = false; });

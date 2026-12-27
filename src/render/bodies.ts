@@ -57,6 +57,9 @@ export class Wardrobe {
     return part.body;
   }
 
+  /** Everybody asked for so far has their shape. */
+  get ready(): boolean { return [...this.made.values()].every((body) => body.ready); }
+
   body(key: string, later = false): Body {
     // Model tools also accept bare look numbers. Use the same outfit as a match.
     if (/^\d+$/.test(key)) key = wearing('island', Number(key));
