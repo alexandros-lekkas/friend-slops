@@ -4,7 +4,7 @@ The owner approved both on 27 December 2026: Friend Slops at its own address now
 
 **Two independent decisions.** First release Friend Slops at its own address. Only move the original after the migration changes from `8e15afd8` are on main, the combined build passes the rehearsal, the owner accepts the results and says go. Pushes cannot publish. This is an operator runbook. The local rehearsal does not grant permission to deploy.
 
-The migration code is on main as of `01e4aaf`. The public handoff still requires a fresh rehearsal on the final game, including subsequent plaza, walking and casino changes. Keep the games on the same Workers Free account. Check its plan, other usage and available domain names first. Stop if any of those checks fail. Keep Builds, paid overages and new TURN keys off.
+The migration code is on main as of `01e4aaf`. The public handoff still requires a fresh rehearsal on the exact release. Keep the games on the same Workers Free account. Check its plan, other usage and available domain names first. Stop if any of those checks fail. Keep Builds, paid overages and new TURN keys off.
 
 | Release target | Worker and custom domain | Effect |
 | --- | --- | --- |
@@ -180,11 +180,15 @@ node tools/cutover-check.mjs "$original" --old --retry
 node tools/cutover-check.mjs "$site" --dist dist
 ```
 
+Without an authenticated Wrangler the same switch is `gh workflow run deploy.yml --ref main -f target=cutover-back -f version="$back"`.
+
 Issue the command in minute one. By minute five check the old entry, cache, saved profile, lazy file from the other build and a working invitation. Keep both tabs open until matches finish. `friend-slops` stays up with its own storage. [Worker versions](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/) restore code and assets. Data and account settings persist across the switch. Version retention is 30 days. Confirm the prepared rollback version is still available. Check the original relay watcher and usage before relying on TURN. Cloudflare propagation, offline devices and browser refresh timing are outside this five-minute target.
 
 ## Parity and local results
 
-On 27 December 2026 the two Wrangler processes served 0.58.0 `ed05805c3` and main `01e4aaf0` built together by [GitHub Actions](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52032888115). This includes the new people, migration and phone fixes. Each used its own source and Worker with empty local data. The combined build at [`b21da91a`](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52032746069) passed all six test shards, typecheck, build and the local cutover Worker smoke check (261 offline files, 14,898,743 bytes). Its upload rehearsal retained 23 old chunks forward and 44 new chunks in rollback. A separate cross-origin test copied a synthetic album larger than a cookie between isolated local sites. Repeat on the exact combined release before approval.
+**Latest full run, 27 December 2026.** From the live 0.58.0 `ed05805c3` to `76e93ca6`, which is main `13932dd4` (plaza with the oak, walks and casino) with these release changes, and back. [GitHub](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52042962473) built both. Chrome ran on a machine with room to spare, against two local Workers. An open 0.58 match went on after the switch. Name, person, settings, lessons and album stayed the same in both directions, also offline. All eight old people came out right after there, back and there again. The installed app stayed an app. A 0.58 guest met a new host, and the other way round, in one room. Publishing and installing took 14 s, going back 6 s, without Cloudflare's own time. The new version has 265 offline files and 15,016,918 bytes, and 27 files that only a gate or a setting asks for. Drawing was off and no real phone took part.
+
+Earlier run, before the walks and the casino. On 27 December 2026 the two Wrangler processes served 0.58.0 `ed05805c3` and main `01e4aaf0` built together by [GitHub Actions](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52032888115). This includes the new people, migration and phone fixes. Each used its own source and Worker with empty local data. The combined build at [`b21da91a`](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52032746069) passed all six test shards, typecheck, build and the local cutover Worker smoke check (261 offline files, 14,898,743 bytes). Its upload rehearsal retained 23 old chunks forward and 44 new chunks in rollback. A separate cross-origin test copied a synthetic album larger than a cookie between isolated local sites. Repeat on the exact combined release before approval.
 
 | Production output | 0.58.0 | Migration candidate |
 | --- | ---: | ---: |
