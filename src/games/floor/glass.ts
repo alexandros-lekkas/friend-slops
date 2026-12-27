@@ -58,7 +58,9 @@ export function glazing(scene: Scene) {
   });
   const settled = new Int8Array(faces).fill(-1);
   let lastTick = -1;
-  return (tick: number, breaks: number[], stomp: number[], aim: number[]) => {
+  return (tick: number, breaks: number[], stomp: number[], aim: number[], below: boolean) => {
+    skin.material.opacity = below ? 0.08 : 0.63;
+    lines.visible = !below;
     if (tick === lastTick) return;
     lastTick = tick;
     pulses.forEach((pulse, id) => {

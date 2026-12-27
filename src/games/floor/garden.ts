@@ -5,12 +5,12 @@ import { bar, brass, brick, house, iron } from './gate';
 import { EDGE, SIDE, SIZE } from './rules';
 
 export function garden(scene: Scene) {
-  const parts: BufferGeometry[] = [];
+  const parts: BufferGeometry[] = [], rails: BufferGeometry[] = [];
   bar(parts, [0, -6.3, 0], [175, 0.5, 175], '#928158');
   for (let i = 0; i <= SIDE; i++) {
     const x = i * SIZE - EDGE;
-    bar(parts, [x, -0.14, 0], [0.085, 0.22, EDGE * 2]);
-    bar(parts, [0, -0.14, x], [EDGE * 2, 0.22, 0.085]);
+    bar(rails, [x, -0.14, 0], [0.085, 0.22, EDGE * 2]);
+    bar(rails, [0, -0.14, x], [EDGE * 2, 0.22, 0.085]);
     if (i % 2 === 0 || i === SIDE) for (const side of [-1, 1]) {
       for (const [xx, zz] of [[x, side * EDGE], [side * EDGE, x]]) {
         bar(parts, [xx, -2.8, zz], [0.17, 5.5, 0.17]);
@@ -86,5 +86,7 @@ export function garden(scene: Scene) {
     for (const y of [5, 10.9, 11.7]) parts.push(shape(tube(1.28, 1.3, 0.32, 12), y === 5 ? iron : brass, undefined, { at: [x, y, z] }));
     parts.push(shape(box(6, 6, 10), brick, undefined, { at: [x, -3, z] }));
   }
-  scene.add(solid(parts));
+  const grid = solid(rails);
+  scene.add(solid(parts), grid);
+  return grid;
 }

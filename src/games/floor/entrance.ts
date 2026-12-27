@@ -26,8 +26,12 @@ export default game({
     if (e.id === me) sound.effect(e.kind === 'fall' ? 'rustle' : 'crack');
   },
   scene(scene) {
-    garden(scene);
+    const grid = garden(scene);
     const draw = glazing(scene);
-    return ({ state }) => draw(state.tick, state.breaks, state.stomp, state.aim);
+    return ({ state, players }, _dt, _seconds, me) => {
+      const below = (players[me]?.y ?? 0) < -1;
+      grid.visible = !below;
+      draw(state.tick, state.breaks, state.stomp, state.aim, below);
+    };
   },
 });
