@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { headersOf } from '../tools/serve.mjs';
+import { headersOf, serve } from '../tools/serve.mjs';
 
 vi.mock('cloudflare:workers', () => ({ DurableObject: class {} }));
 
@@ -47,4 +47,13 @@ it('sends the cover film in parts, and takes nothing but GET and HEAD', async ()
   expect((await ask()).headers.get('x-content-type-options')).toBe('nosniff');
   expect(await bytes(await ask('bytes=0-3', 'HEAD'))).toEqual([]);
   for (const method of ['POST', 'PUT', 'DELETE']) expect((await ask('', method)).status, method).toBe(405);
+});
+
+it('the offline build server answers worker endpoints without swallowing missing assets', async () => {
+  const url = await serve('public');
+  const rooms = await fetch(url + '/rooms?v=test');
+  expect(rooms.status).toBe(200);
+  expect(await rooms.json()).toEqual({ rooms: [], wait: 600 });
+  expect((await fetch(url + '/log', { method: 'POST', body: '{}' })).status).toBe(204);
+  expect((await fetch(url + '/missing-asset.js')).status).toBe(404);
 });
