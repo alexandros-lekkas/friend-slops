@@ -10,6 +10,7 @@ Party games for you and your friends, in the browser. Meet on a plaza, walk to a
 |---|---|
 | **Hungry Totem** | Escape the island. Feed the totem. Don't trust what it says. |
 | **[Broke by Midnight](docs/broke-by-midnight.md)** | Five nights at the casino. Pay the shark, or outrun your friends on the leaderboard. |
+| **[Athens Racing](docs/athens-racing.md)** | Ten kilometres of coast road, alone against the clock or eight friends side by side. |
 
 <p><img src="docs/media/hungry-totem.gif" width="49%" alt="Friends flee the killer in the jungle at night"> <img src="docs/media/broke-by-midnight.gif" width="49%" alt="Friends laugh after a lost hand of blackjack"></p>
 

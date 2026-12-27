@@ -10,6 +10,11 @@ export const raceAddress={
  // A race against rivals and the reverse course are pages of their own: the same frame again, with another #.
  reload(){friends?.reload();}
 };
+// The notch and the bar of a phone, which only the page around this one knows (the build puts these where the game says env()).
+if(friends){
+ const safe=()=>{for(const [side,wide] of Object.entries(friends.safe()))document.documentElement.style.setProperty('--safe-'+side,wide);};
+ safe();addEventListener('resize',safe);
+}
 // Everything one hears goes over one gain, for the volumes of Friend Slops and to step back when a friend speaks. At 1 nothing changes.
 const Real=globalThis.AudioContext;
 if(friends&&Real){

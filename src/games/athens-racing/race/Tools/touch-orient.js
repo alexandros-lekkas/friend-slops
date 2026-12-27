@@ -92,10 +92,9 @@ export function orientGuard(trial){
   new MutationObserver(wait).observe(document.body,{attributes:true,attributeFilter:['data-trial','data-gate']});
   el.querySelector('.stay').addEventListener('click',()=>{dismissed.add(kind);check();});
   el.querySelector('.full').addEventListener('click',()=>{
-    const openTab=()=>window.open('/play'+location.hash,'_blank');
     const go=document.fullscreenEnabled&&document.documentElement.requestFullscreen?.({navigationUI:'hide'});
-    if(!go){openTab();return;}
-    go.then(()=>screen.orientation?.lock?.('landscape')?.catch?.(()=>{})).catch(()=>{if(embed)openTab();});
+    if(!go)return;
+    go.then(()=>screen.orientation?.lock?.('landscape')?.catch?.(()=>{})).catch(()=>{});
   });
   addEventListener('resize',check);
   screen.orientation?.addEventListener?.('change',check);

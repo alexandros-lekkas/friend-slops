@@ -12,6 +12,8 @@ interface Friends {
   /** Set by the page: how loud it is, and silence for good. */
   loud?(value: number): void;
   quiet?(): void;
+  /** How far the screen's corners and bars reach in, by side. */
+  safe(): Record<string, string>;
   reload(): void;
   lost(): void;
   leave(): void;
@@ -20,6 +22,14 @@ interface Friends {
   speaking(): boolean;
 }
 
+function safe(): Record<string, string> {
+  const probe = document.createElement('div'), sides = ['top', 'right', 'bottom', 'left'];
+  probe.style.cssText = 'position:fixed;visibility:hidden;' + sides.map((s) => `padding-${s}:env(safe-area-inset-${s})`).join(';');
+  document.body.append(probe);
+  const look = getComputedStyle(probe), wide = Object.fromEntries(sides.map((s) => [s, look.getPropertyValue(`padding-${s}`)]));
+  probe.remove();
+  return wide;
+}
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
@@ -40,7 +50,7 @@ class Racing implements Visit {
   constructor(app: Library) {
     this.room = new RaceRoom(app.room, (winner) => app.finish(winner));
     this.friends = {
-      room: this.room, hash: '', volume: 1,
+      room: this.room, hash: '', volume: 1, safe,
       reload: () => { setTimeout(() => this.open()); },
       // A file did not come. The browser keeps the others, so again is quick.
       lost: () => { if (this.tries++ < 5) setTimeout(() => { if (!this.gone.signal.aborted) this.open(); }, 1500 * this.tries); },

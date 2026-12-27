@@ -66,7 +66,9 @@ export async function race(base, named = false) {
   const course = { ...JSON.parse(read('Content/Course.json')), street: readdirSync(join(RACE, 'Content/street')).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(read('Content/street/' + f))) };
   const data = `window.course=${JSON.stringify(course)};window.models=${JSON.stringify(models)};window.bakes=${JSON.stringify(bakes)};window.late=${JSON.stringify(late)};
 window.soundLoaded=new Promise(done=>{const s=document.createElement('script');s.onload=s.onerror=done;s.src=${JSON.stringify(sound)};document.head.append(s);});`;
-  const play = put('play.js', await bundle({
+  // A frame does not know of the notch: the page around it says how wide it is (race/Tools/address.js).
+  const safe = (text) => text.replace(/env\(safe-area-inset-(\w+)\)/g, 'var(--safe-$1,0px)');
+  const play = put('play.js', Buffer.from(safe((await bundle({
     stdin: { contents: "import 'race-data';import './Tools/boot.js';import './Tools/play.js';", resolveDir: RACE },
     inject: [join(RACE, 'Tools/address.js')],
     define: { location: 'raceAddress', 'globalThis.location': 'raceAddress' },
@@ -74,7 +76,7 @@ window.soundLoaded=new Promise(done=>{const s=document.createElement('script');s
       b.onResolve({ filter: /^race-data$/ }, () => ({ path: 'race-data', namespace: 'race' }));
       b.onLoad({ filter: /./, namespace: 'race' }, () => ({ contents: data, loader: 'js' }));
     } }],
-  }));
+  })).toString())));
 
   const face = (family, file, weight, style = 'normal') => `@font-face{font-family:"${family}";font-style:${style};font-weight:${weight};font-display:block;src:url(${put(file.toLowerCase(), read('Tools/fonts/' + file))}) format("woff2")}`;
   const fonts = face('Inter', 'Inter.woff2', '100 900') + face('Inter', 'Inter-Italic.woff2', '100 900', 'italic') + face('Barlow Condensed', 'BarlowCondensed-Medium.woff2', 500)
@@ -86,7 +88,7 @@ window.soundLoaded=new Promise(done=>{const s=document.createElement('script');s
     if (text.split(from).length !== 2) throw new Error(`race/Tools/player.html has changed: ${from}`);
     return text.replace(from, () => to);
   };
-  let page = read('Tools/player.html').toString();
+  let page = safe(read('Tools/player.html').toString());
   page = fill(page, '<!--start-picture-->', picture);
   page = page.replace('<style>', () => '<style>' + fonts);
   page = fill(page, '</body>', Object.entries(blocks).map(([id, src]) => `<script type="application/octet-stream" id="${id}" data-src="${src}"></script>`).join('') + `<script src="${play}"></script></body>`);
