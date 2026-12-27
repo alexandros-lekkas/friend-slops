@@ -52,7 +52,7 @@ export const SHOP = { x: 8.5, z: 11.4 };
 /** The middle of the bar's counter. It runs from x 10.7 to the wall, and the man behind it has the corner to himself. */
 export const BAR = { x: 14.35, z: -11 };
 
-export const PUSHER = { x: 4.7, z: 7.6 };
+export const PUSHER = { x: -12.9, z: -10.6 };
 export const PLACES: Place[] = [
   ...SLOT_Z.map((z): Place => ({ kind: 'slots', name: 'Slots', x: -16.9, z, look: [-16.9, 1.4, z], seats: [{ x: -15.3, z, yaw: -Math.PI / 2 }] })),
   ...MINES_Z.map((z): Place => ({ kind: 'mines', name: 'Mines', x: -16.9, z, look: [-16.9, 1.3, z], seats: [{ x: -15.1, z, yaw: -Math.PI / 2 }] })),

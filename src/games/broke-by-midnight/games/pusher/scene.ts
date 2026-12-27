@@ -1,20 +1,14 @@
 import * as THREE from 'three';
 import { Kit, paint } from '../../party/kit';
-import { clear, LACQUER, moving, NIGHT } from '../../render/deco';
+import { LACQUER, moving, NIGHT } from '../../render/deco';
 import { BRASS, WOOD } from '../../render/furniture';
 import type { Scene, Tables } from '../../render/tables';
 import { PUSHER } from '../../sim/room';
-import { FALL, piles, PRESS } from './rules';
+import { FALL, lane, piles, PRESS } from './rules';
 
-const lane = (i: number) => (i - 1) * 0.92;
+import { bead, canopy, tokens } from './metal';
+import { watch } from '../pins';
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
-const GOLD = 0xffbc39;
-const disk = (k: Kit, x: number, y: number, z: number) => {
-  k.tube('metal', 0xeb9221, 0.111, 0.111, 0.046, { x, y, z }, 20);
-  k.tube('satin', GOLD, 0.108, 0.108, 0.007, { x, y: y + 0.024, z }, 20);
-  k.ring('metal', 0xffe994, 0.095, 0.006, { x, y: y + 0.028, z, rx: Math.PI / 2 });
-  k.box('metal', 0xffdf6c, 0.068, 0.005, 0.068, { x, y: y + 0.03, z, ry: Math.PI / 4 }, 0);
-};
 
 export function scene(tables: Tables, [s]: number[]): Scene {
   const { x, z } = PUSHER;
@@ -28,14 +22,10 @@ export function scene(tables: Tables, [s]: number[]): Scene {
     blade.box('glow', 0xffcd58, 0.097, 0.022, 0.01, { x: lane(i) + side * 0.036, y: 1.24, z: 0.349, rz: side * 0.65 });
   }
   const shelf = moving(blade);
-  const token = new Kit();
-  disk(token, 0, 0, 0);
-  const coin = moving(token);
-  const coins = new THREE.InstancedMesh(coin.geometry, coin.material, 24);
-  coins.frustumCulled = false;
+  const coins = tokens();
+  watch(coins);
   const pose = new THREE.Object3D();
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(2.84, 1.36, 1.59), clear(0xffedcc, 0.22));
-  glass.position.set(0, 1.66, 0.04);
+  const glass = canopy();
   const title = paint(960, 88, (g, w, h) => {
     g.font = '900 76px Georgia, serif';
     g.textBaseline = 'middle';
@@ -50,13 +40,30 @@ export function scene(tables: Tables, [s]: number[]): Scene {
     }
   });
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(2.69, 0.244), new THREE.MeshBasicMaterial({ map: title, transparent: true }));
-  plaque.position.set(0, 2.418, 0.825);
+  plaque.position.set(0, 2.418, 0.405);
   root.add(shelf, coins, glass, plaque);
+  const beam = paint(128, 128, (g, w, h) => {
+    const light = g.createRadialGradient(w / 2, 0, 0, w / 2, 0, h);
+    light.addColorStop(0, '#ffb33390'); light.addColorStop(1, '#ffa62300');
+    g.fillStyle = light; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-in';
+    const fade = g.createLinearGradient(0, 0, w, 0);
+    fade.addColorStop(0, '#fff0'); fade.addColorStop(0.5, '#fff'); fade.addColorStop(1, '#fff0');
+    g.fillStyle = fade; g.fillRect(0, 0, w, h);
+  });
+  const lamp = new THREE.MeshBasicMaterial({ map: beam, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const cone = new THREE.PlaneGeometry(0.88, 0.83, 1, 1);
+  cone.attributes.position.setX(0, -0.17); cone.attributes.position.setX(1, 0.17);
+  for (let i = 0; i < 3; i++) {
+    const light = new THREE.Mesh(cone, lamp);
+    light.position.set(lane(i), 1.55, -0.29);
+    root.add(light);
+  }
   return {
     camera({ x, z, eye, target, box }) {
-      eye.set(x, 2.37, z + 3.86);
+      eye.set(x, 2.29, z + 3.56);
       target.set(x, 1.53, z);
-      box(x, 1.58, z + 0.15, 3.1, 2.12, 1.16);
+      box(x, 1.464, z + 0.29, 2.96, 1.95, 0.88);
     },
     still({ k }) {
       k.from(x, 0, z);
@@ -69,23 +76,19 @@ export function scene(tables: Tables, [s]: number[]): Scene {
       k.box('metal', BRASS, 2.93, 0.08, 1.37, { y: 0.98, z: -0.08 });
       k.box('felt', 0x5d1a17, 2.89, 0.03, 1.35, { y: 1.02, z: -0.08 });
       for (const side of [-1, 1]) {
-        k.box('wood', LACQUER, 0.17, 1.5, 1.69, { x: side * 1.51, y: 1.61 }, 0.075);
-        k.box('metal', BRASS, 0.054, 1.5, 0.048, { x: side * 1.46, y: 1.61, z: 0.828 });
-        for (let i = 0; i < 8; i++) k.ball('glow', 0xffcb70, 0.027, { x: side * 1.525, y: 1.055 + i * 0.17, z: 0.844, bright: 1.8 });
+        bead(k, side * 1.46);
+        k.box('wood', LACQUER, 0.17, 1.5, 0.29, { x: side * 1.51, y: 1.61, z: -0.61 }, 0.075);
+        for (let i = 0; i < 8; i++) k.ball('glow', 0xffcb70, 0.028, { x: side * 1.51, y: 1.055 + i * 0.17, z: -0.452, bright: 1.8 });
       }
-      k.box('satin', LACQUER, 3.2, 0.35, 1.63, { y: 2.415 }, 0.13);
-      for (const y of [2.28, 2.555]) k.box('metal', BRASS, 3.14, 0.03, 0.14, { y, z: 0.763 });
-      for (let i = -8; i <= 8; i++) k.ball('glow', 0xffd568, 0.039, { x: i * 0.174, y: 2.62 - i * i * 0.0007, z: 0.72, bright: 1.8 });
+      k.box('satin', LACQUER, 3.2, 0.35, 0.78, { y: 2.415 }, 0.13);
+      for (const y of [2.28, 2.555]) k.box('metal', BRASS, 3.14, 0.03, 0.14, { y, z: 0.332 });
+      for (let i = -8; i <= 8; i++) k.ball('glow', 0xffd568, 0.039, { x: i * 0.174, y: 2.62 - i * i * 0.0007, z: 0.31, bright: 1.8 });
       for (let i = 0; i < 3; i++) {
         const x = lane(i);
-        k.box('metal', BRASS, 0.53, 0.21, 0.32, { x, y: 2.02, z: -0.575 });
-        k.box('matte', NIGHT, 0.43, 0.13, 0.07, { x, y: 2.02, z: -0.44 });
-        k.box('glow', 0xffbf55, 0.28, 0.02, 0.065, { x, y: 2.072, z: -0.403 });
-        for (let j = -2; j <= 2; j++) k.box('metal', BRASS, 0.024, 0.23, 0.03, { x: x + j * 0.109, y: 1.727, z: -0.687, rz: -j * 0.36 });
-        for (let j = 0; j < 4; j++) for (let r = 0; r < 3; r++) {
-          const height = 1 + (j * 3 + r * 2 + i) % (4 - r);
-          for (let n = 0; n < height; n++) disk(k, x + (j - 1.5) * 0.229 + Math.sin(j * 3 + n + i) * 0.01, 1.06 + n * 0.055, -0.07 + r * 0.222 + 0.026 * Math.cos(j + i * 2));
-        }
+        k.box('metal', BRASS, 0.53, 0.21, 0.32, { x, y: 1.81, z: -0.575 });
+        k.box('matte', NIGHT, 0.43, 0.13, 0.07, { x, y: 1.81, z: -0.44 });
+        k.box('glow', 0xffbf55, 0.28, 0.02, 0.065, { x, y: 1.862, z: -0.403 });
+        for (let j = -2; j <= 2; j++) k.box('metal', BRASS, 0.024, 0.23, 0.03, { x: x + j * 0.109, y: 1.602, z: -0.687, rz: -j * 0.36 });
       }
       k.from();
     },
@@ -102,6 +105,15 @@ export function scene(tables: Tables, [s]: number[]): Scene {
         coins.setMatrixAt(count++, pose.matrix);
       };
       piles(t).forEach((size, i) => {
+        for (let j = 0; j < 4; j++) for (let r = 0; r < 3; r++) {
+          const seed = 41 * i + 13 * j + r;
+          const height = 1 + (seed * 7 + r) % (6 - r);
+          const cx = lane(i) + (j - 1.5) * 0.227;
+          for (let h = 0; h < height; h++) {
+            put(cx + 0.012 * Math.sin(seed + h), 1.061 + h * 0.054,
+              -0.071 + r * 0.224 + Math.sin(seed) * 0.034 + stroke * 0.06, 0.025 * Math.sin(j + h));
+          }
+        }
         const playing = i === b?.pick, take = playing && tipping ? t.result[0] : 0;
         const n = size + Number(playing && (dropping || tipping));
         for (let j = 0; j < n; j++) {
@@ -110,12 +122,12 @@ export function scene(tables: Tables, [s]: number[]): Scene {
           const landing = entering ? clamp(age / 0.43) : 1;
           const slide = entering ? clamp((age - 0.43) / (PRESS - 0.43)) : 1;
           const spill = j >= n - take ? clamp((age - (n - 1 - j) * 0.035) / (FALL - 0.25)) : 0;
-          const lip = 0.536 + Math.min(n, 6) * 0.015 - Math.abs(col) * 0.04;
-          const height = 1.079 + top * 0.057;
+          const lip = 0.61 + Math.min(n, 6) * 0.015 - Math.abs(col) * 0.04;
+          const height = 1.058 + top * 0.057;
           put(lane(i) + col * 0.232 * slide + 0.055 * Math.sin(j * 4 + i) * slide,
-            2.01 - 0.616 * landing ** 2 + (height - 1.394) * slide - (height - 0.65) * spill ** 2,
+            1.8 - 0.406 * landing ** 2 + (height - 1.394) * slide - (height - 0.65) * spill ** 2,
             -0.37 + 0.26 * landing + (lip + 0.11) * slide + (0.984 - lip) * Math.sin(spill * Math.PI / 2),
-            (1 - landing) * 5 + spill * Math.PI * 2 + (0.05 + 0.045 * n) * slide * (1 - spill));
+            (1 - landing) * 5 + spill * Math.PI * 2 + (0.19 + 0.05 * n + 0.1 * Math.sin(j + i)) * slide * (1 - spill));
         }
       });
       if (t.phase === 'done') {

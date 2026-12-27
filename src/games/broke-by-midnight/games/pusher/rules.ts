@@ -2,6 +2,7 @@ import { pick, type Luck, type TableRules } from '../types';
 import type { Table } from '../../sim/world';
 
 export const COIN = 5, PRESS = 1.15, FALL = 0.65, CAP = 7;
+export const lane = (i: number) => (i - 1) * 0.92;
 /** Coins above the fixed bed. The next visitor inherits whatever is still on the shelf. */
 export const piles = (t: Table) => t.last ?? [2, 4, 3];
 
