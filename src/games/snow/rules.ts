@@ -1,7 +1,7 @@
 import { clamp, cos, hypot, sin } from '../../sim/exact';
 import { JUMP, slide } from '../../sim/stride';
-import { around, goTo, imperfect, personality } from '../party/bots';
 import { walking, type Field, type Runner } from '../party/walking';
+import { choose, steer } from './bots';
 
 export const duration = 90;
 export const bases = [{ x: 0, z: 11 }, { x: 0, z: -11 }];
@@ -10,29 +10,30 @@ export const PONDS = [{ x: 6.1, z: 3.1 }, { x: -6.1, z: -3.1 }];
 /** Half as wide and half as long as the ice is. */
 export const POND = [2.7, 3.5];
 export const team = (id: number) => id % 2;
-type Point = { x: number; z: number };
+export type Point = { x: number; z: number };
 type Wall = Point & { hp: number; made: number; until: number };
 /** Where it started, which way and when. Everything else follows from the clock, for host and guest alike. */
 export type Shot = Point & { id: number; dx: number; dz: number; owner: number; roll: boolean; born: number; lift: number };
 /** `ice`: since when they are a snowman. `ride`: the ball they are stuck in. 0 is neither. */
-type Coat = { hits: number; ready: number; roll: number; shield: number; threw: number; ice: number; ride: number };
+export type Coat = { hits: number; ready: number; roll: number; shield: number; threw: number; ice: number; ride: number };
 /** On its snowman while `until` is 0 and nobody has it. Otherwise it lies in the snow until then. */
 type Hat = Point & { by: number; until: number };
 type State = { score: number[]; hats: Hat[]; coats: Coat[]; walls: Wall[]; shots: Shot[]; next: number };
 export type Rink = Field<State>;
-type Move = 'throw' | 'roll' | 'wall';
+export type Move = 'throw' | 'roll' | 'wall';
 type Action = { k: Move };
 export type Happening = 'throw' | 'roll' | 'hit' | 'freeze' | 'free' | 'scoop' | 'burst' | 'puff' | 'melt' | 'drop' | 'back' | 'steal' | 'score' | 'pack';
 export type News = Point & { k: Happening; id: number; y?: number };
 
 const ROLL = 9, THROW = 18, HOP = 2, LOOSE = 7, THAW = 8;
-const distance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
+export const distance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
 export const travel = (s: Shot, clock: number) => Math.max(0, clock - s.born) * (s.roll ? ROLL : THROW);
 export const radius = (s: Shot, clock: number) => s.roll ? Math.min(0.98, 0.32 + travel(s, clock) * 0.075) : 0.18;
 export const height = (s: Shot, clock: number) => {
   if (s.roll) return radius(s, clock);
-  const far = travel(s, clock);
-  return 1 + 0.003 * far * (14 - far) + s.lift * Math.max(0, 1 - far / 10);
+  // From over the head, so it clears the fort one stands behind.
+  const far = travel(s, clock), down = clamp((far - 2) / 4, 0, 1);
+  return 1 + 0.003 * far * (14 - far) + 0.75 * (1 - down * down * (3 - 2 * down)) + s.lift * Math.max(0, 1 - far / 10);
 };
 export const spot = (s: Shot, clock: number): Point => {
   const far = travel(s, clock);
@@ -93,7 +94,7 @@ function aim(w: Rink, p: Runner, roll: boolean) {
 
 function act(w: Rink, id: number, action: Move, events: News[]) {
   const p = w.players[id], { walls, shots, coats } = w.state, coat = coats[id];
-  if (!p?.here || coat.ice || coat.ride || coat.ready > w.clock || (action === 'roll' && coat.roll > w.clock)) return;
+  if (!p?.here || coat.ice || coat.ride || (action === 'roll' ? coat.roll : coat.ready) > w.clock) return;
   if (action === 'wall') {
     const dx = sin(p.yaw), dz = cos(p.yaw);
     for (const side of [-1, 0, 1]) {
@@ -142,8 +143,8 @@ function advance(w: Rink, s: Shot, events: News[]) {
     if (!b.hp || distance(at, b) > r + (s.roll ? 0.4 : 0.55) || high - r > 0.5 * b.hp) continue;
     b.hp = Math.max(0, b.hp - (s.roll ? 3 : 1));
     tell(events, 'pack', b, s.owner);
-    // A big one goes on through.
-    if (!s.roll || r < 0.55) return end();
+    // A rolling one goes on through.
+    if (!s.roll) return end();
   }
   for (const q of w.players) {
     const c = coats[q.id], ours = team(q.id) === team(s.owner);
@@ -214,20 +215,7 @@ export const snow = walking<State, Action, News>({
     p.x = clamp(p.x, -9.6, 9.6);
     p.z = clamp(p.z, -13.6, 13.6);
   },
-  bot(p, w) {
-    const { hats, coats, walls } = w.state, t = team(p.id), who = personality(p.id, 'medium');
-    const own = hats[t], theirs = hats[1 - t], carrying = theirs.by === p.id;
-    const friend = w.players.find(q => q.here && team(q.id) === t && coats[q.id].ice);
-    if (coats[p.id].ice) return goTo(p, FIRE, 1.6);
-    const guard = p.id >= 4 && !carrying, thief = own.by >= 0 ? w.players[own.by] : own.until ? own : undefined;
-    let goal: Point = carrying ? bases[t] : coats[p.id].hits === 2 && p.id % 3 ? FIRE
-      : thief && (guard || p.id % 4 < 2) ? thief : friend ?? (guard ? { x: 4 * sin(w.clock), z: bases[t].z * 0.68 } : theirs.until ? theirs : bases[1 - t]);
-    // Out to one side first, or everybody meets at the fire.
-    if (goal === bases[t] || goal === bases[1 - t]) goal = { x: (p.id % 4 < 2 ? -1 : 1) * Math.min(5, Math.abs(goal.z - p.z) * 0.45), z: goal.z };
-    const blocks = [{ ...FIRE, radius: 1.3 }, ...walls.map(b => ({ ...b, radius: 1 }))];
-    const keys = around(p, goal, blocks, 0.25, p.id % 4 < 2 ? 1 : -1);
-    return imperfect({ ...keys, sprint: carrying || goal === thief, jump: p.speed < 0.7 && p.grounded }, w.clock, who);
-  },
+  bot: steer,
   step(w, events) {
     const { state, clock, players } = w, { coats, hats, score } = state;
     state.walls = state.walls.filter(b => b.until > clock);
@@ -251,12 +239,8 @@ export const snow = walking<State, Action, News>({
         c.hits = 0;
         tell(events, 'melt', p, p.id);
       }
-      if (p.bot && c.ready <= clock) {
-        const move = Math.floor(clock + p.id * 2), close = players.some(q => q.here && team(q.id) !== t && !coats[q.id].ice && distance(q, p) < 11);
-        if (state.walls.some(b => distance(b, p) < 1.15) && p.speed < 1) act(w, p.id, 'roll', events);
-        else if (p.id >= 4 && move % 11 === 0) act(w, p.id, 'wall', events);
-        else if (close || players.some(q => q !== p && q.here && team(q.id) === t && coats[q.id].ice && distance(q, p) < 11)) act(w, p.id, close && c.roll <= clock && move % 3 === 0 ? 'roll' : 'throw', events);
-      }
+      const move = p.bot && c.ready <= clock ? choose(w, p) : undefined;
+      if (move) act(w, p.id, move, events);
       const own = hats[t], theirs = hats[1 - t];
       if (own.by < 0 && own.until && distance(p, own) < 1.1) {
         Object.assign(own, { ...bases[t], until: 0 });

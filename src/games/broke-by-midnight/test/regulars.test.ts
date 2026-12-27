@@ -56,7 +56,7 @@ describe('guests of the house', () => {
     }
     expect(seen.size).toBeGreaterThan(4);
     expect(spins).toBeGreaterThan(0);
-  }, 20_000);
+  });
   it('get up when a player comes to the machine, and the player can sit down at once', () => {
     const g = started(1, 1), w = g.world, s = at('slots');
     run(g, 1);

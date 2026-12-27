@@ -9,6 +9,8 @@ import type { Train, ParcelEvent } from '../src/games/last-post-express/rules';
 function aboard(n = 4) {
   const game = parcel.create();
   for (let i = 0; i < n; i++) game.join(`Passenger ${i}`, i);
+  // Who begins is drawn by lot. Here it is the first.
+  game.world.state.turn = 0;
   game.world.clock = 3; game.step();
   return game;
 }

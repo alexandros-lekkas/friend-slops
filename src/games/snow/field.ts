@@ -4,6 +4,7 @@ import type { Anchors, Props } from '../game';
 import type { LitScene } from '../../render/light';
 import type { Actor } from '../../render/stage';
 import { rand } from '../../render/kit';
+import { fadeTo } from '../../render/makeway';
 import { belly, bucket, cap, COAT, nose, pack, scarf, snowhead, snowman, suit, topHat } from './props';
 import { bases, duration, FIRE, height, onPond, radius, spot, team, travel, type News, type Rink } from './rules';
 import type { Snowfx } from './effects';
@@ -44,6 +45,9 @@ function wedge(size: number) {
   return new T.ExtrudeGeometry(s, { depth: size * 0.22, bevelEnabled: false }).rotateX(Math.PI / 2);
 }
 
+/** Bodies arrive a little after their owners. */
+const dressed = (root: T.Object3D) => !!(root.getObjectByProperty('isSkinnedMesh', true) as T.SkinnedMesh | undefined)?.geometry.attributes.position;
+
 export function snowfield(scene: LitScene, fx: Snowfx) {
   const dynamic = new T.Group();
   scene.add(dynamic);
@@ -62,7 +66,9 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
   // The first of each has no size. So the card has met them all before anybody throws one, and the first throw does not stick.
   const walls = batch(bucket(), 1 + 49 * 3, white, true), balls = batch(pack(1, 20, 0.05), 49, white, true);
   const tracks = batch(new T.CircleGeometry(1, 9).rotateX(-Math.PI / 2), 260, marks);
-  const batches = [walls, balls, tracks];
+  // Whose side somebody is on.
+  const sides = batch(new T.RingGeometry(0.42, 0.5, 28).rotateX(-Math.PI / 2), 9, new T.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const batches = [walls, balls, tracks, sides];
   function write(mesh: T.InstancedMesh, x: number, y: number, z: number, sx: number, sy: number, sz: number, color?: T.Color) {
     if (mesh.count >= mesh.instanceMatrix.count) return;
     dummy.position.set(x, y, z);
@@ -89,7 +95,7 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
     // Every hat it was brought goes on top of its own.
     const won = Array.from({ length: 9 }, () => topHat(COAT[1 - i]));
     head.add(...won);
-    return { head, faces, hat, won, had: 0, grew: -9, shook: -9 };
+    return { pal, ring, head, faces, hat, won, had: 0, grew: -9, shook: -9 };
   });
   const people = Array.from({ length: 8 }, (_, id) => {
     const color = COAT[team(id)];
@@ -104,7 +110,8 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
   const time = flurries(dynamic);
   const feet: { x: number; z: number; size: number; yaw: number; end: number }[] = [];
   const last = Array.from({ length: 8 }, () => ({ x: 0, z: 0, side: 1 }));
-  let before = 0, now: Rink | undefined;
+  const met = new WeakSet<T.Object3D>(), peeked: T.Object3D[] = [];
+  let before = 0, now: Rink | undefined, stage = true;
 
   /** Where this player should go next. */
   function goal({ state: { hats, coats } , players }: Rink, me: number): { at: { x: number; z: number }; color: string; high: number } | undefined {
@@ -123,6 +130,7 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
     now = w;
     time.value = seconds;
     fx.begin(dt);
+    for (const o of peeked.splice(0)) o.visible = false;
     for (const mesh of batches) {
       mesh.count = 0;
       dummy.rotation.set(0, 0, 0);
@@ -132,7 +140,12 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
     before = clock;
 
     pals.forEach((pal, t) => {
-      const { by, until, x, z } = hats[t], base = bases[t], worn = playing && by >= 0 ? anchors[by]?.head : undefined;
+      // Behind everybody in the lobby and for the results, with what they won on their heads.
+      const base = stage ? { x: t ? 3 : -3, z: -2.3 } : bases[t];
+      pal.pal.position.set(base.x, 0, base.z);
+      pal.pal.rotation.y = t || stage ? 0 : Math.PI;
+      pal.ring.position.set(base.x, 0.03, base.z);
+      const { by, until, x, z } = hats[t], worn = playing && by >= 0 ? anchors[by]?.head : undefined;
       // It looks after whoever comes too near, and after its hat.
       const near = players.filter(p => p.here && playing && (p.id === by || (team(p.id) !== t && Math.hypot(p.x - base.x, p.z - base.z) < 7)))
         .sort((a, b) => Math.hypot(a.x - base.x, a.z - base.z) - Math.hypot(b.x - base.x, b.z - base.z))[0];
@@ -140,8 +153,9 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
       pal.head.rotation.y += (T.MathUtils.clamp(to, -2, 2) - pal.head.rotation.y) * Math.min(1, dt * 6);
       const bare = playing && (by >= 0 || until > 0);
       pal.head.rotation.z = bare ? Math.sin(seconds * 31) * 0.035 : Math.sin(seconds * 1.3 + t) * 0.03;
-      pal.faces[0].visible = bare;
-      pal.faces[1].visible = !bare;
+      const sad = bare || (clock >= duration && score[t] < score[1 - t]);
+      pal.faces[0].visible = sad;
+      pal.faces[1].visible = !sad;
       const place = worn ?? (bare ? dynamic : pal.head);
       if (pal.hat.parent !== place) place.add(pal.hat);
       pal.hat.rotation.set(0, 0, 0);
@@ -166,7 +180,8 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
       const want = { cap: on && c.hits > 0 && !hatted && !c.ride, belly: on && c.hits === 2, suit: on && !!c.ice };
       for (const k of ['cap', 'belly', 'suit'] as const) {
         const s = one.size[k] += ((want[k] ? 1 : 0) - one.size[k]) * Math.min(1, dt * 16);
-        one[k].visible = s > 0.02;
+        // In the countdown too small to see, for the same reason as below.
+        one[k].visible = s > 0.02 || !clock;
         one[k].scale.setScalar(Math.max(0.001, s));
       }
       one.nose.visible = one.suit.visible;
@@ -174,6 +189,7 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
       one.scarf.visible = !c?.ice || !on;
       one.scarf.scale.setScalar(1);
       if (!on) return;
+      if (!c.ride && one.root?.visible && (one.root.userData.fade ?? 1) > 0.5) write(sides, p.x, 0.022, p.z, c.ice ? 1.5 : 1, 1, c.ice ? 1.5 : 1, tint.set(COAT[team(id)]));
       const mine = last[id], far = Math.hypot(p.x - mine.x, p.z - mine.z), speed = Math.hypot(p.vx, p.vz);
       if (far > 0.55 && p.y < 0.05 && !c.ride) {
         const yaw = Math.atan2(p.x - mine.x, p.z - mine.z);
@@ -184,7 +200,17 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
       }
     });
 
+    // Whoever comes between you and the camera is seen through, and making the shaders for that takes a moment, as for closed eyes.
+    // Better now, for a single picture, than in play.
+    if (!clock) for (const { pal, ring } of pals) if (!met.has(pal)) { met.add(pal); fadeTo(pal, 0.96, 1); fadeTo(ring, 0.96, 1); }
+    if (!clock) for (const { root } of people) if (root?.visible && !met.has(root) && dressed(root)) {
+      met.add(root);
+      root.traverse(o => { if (o instanceof T.Mesh && !(o instanceof T.SkinnedMesh) && !o.visible) { o.visible = true; peeked.push(o); } });
+      fadeTo(root, 0.96, 1);
+    }
+
     for (const { x, z, hp, made, until } of w.state.walls) {
+      if (stage && z > 0) continue;
       const salt = Math.floor((x + 10) * 491 + (z + 14) * 17);
       const rise = Math.min(1, (clock - made) * 6 + 0.1, until > 900 ? 1 : (until - clock) * 2 + 0.05);
       for (let i = 0; i < hp; i++) {
@@ -240,6 +266,8 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
       (above.material as T.MeshBasicMaterial).color.set(to.color);
       above.position.set(to.at.x, to.high + Math.abs(Math.sin(seconds * 4)) * 0.3, to.at.z);
       above.rotation.y = seconds * 1.6;
+      // As large from afar.
+      above.scale.setScalar(T.MathUtils.clamp(far / 7, 1, 2.6));
       below.visible = far > 3.2;
       (below.material as T.MeshBasicMaterial).color.set(to.color);
       const reach = 1.75 + Math.sin(seconds * 6) * 0.09;
@@ -251,13 +279,17 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
 
   const props = (): Props<Rink> => ({
     press() {},
-    frame(s) { now = s?.world; return undefined; },
+    frame(s) { stage = !s; now = s?.world ?? now; return undefined; },
     pose(actor: Actor, id: number) {
       const one = people[id];
       one.root = actor.person.root;
       if (one.tumbled) { one.root.rotation.set(0, 0, 0); one.tumbled = false; }
       const c = now?.state.coats[id];
-      if (!c || !now || now.clock <= 0 || now.clock >= duration) return;
+      if (stage && now && now.clock >= duration) {
+        const { score } = now.state, ahead = score[team(id)] - score[1 - team(id)];
+        if (ahead) actor.mood.act = ahead > 0 ? 'win' : 'lose';
+      }
+      if (!c || !now || stage || now.clock <= 0) return;
       const age = now.clock - c.threw;
       if (age >= 0 && age < 0.55) { actor.person.motion.toss = age; actor.person.motion.overarm = true; }
       actor.mood.scared = c.ride ? 1 : 0;
@@ -266,6 +298,7 @@ export function snowfield(scene: LitScene, fx: Snowfx) {
   });
   return {
     draw, props,
+    stage: () => stage,
     tell: (e: News) => fx.tell(e),
     /** Snowmen hop, and whoever is in a ball is where the ball is. */
     pose(id: number, runner: { x: number; y: number; z: number; yaw: number }) {

@@ -9,7 +9,9 @@ export const HOME = 4.2;
 export const POTS = [-3.2, 3.2];
 export const BIG: Point = { x: 0, z: -3.9 };
 export const BIG_WORTH = 5;
-const REACH = 1.75, REST = 2.5, STIR = 1.25;
+const REACH = 1.75, STIR = 1.25;
+/** Seconds between two shoves. */
+export const REST = 2.5;
 
 /** What happens to whoever it catches, in seconds: up to its face, a good lick, through the air, head in the snow. */
 export const LICK = { up: 0.4, fly: 1.75, land: 2.6, out: 3.5 };

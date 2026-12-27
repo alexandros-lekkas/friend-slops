@@ -8,7 +8,7 @@ import { wearing, type Wear } from '../render/cast';
 import { Follow } from '../render/follow';
 import { day, LitScene, type Mood } from '../render/light';
 import { clearTo, fadeTo, freeCamera, hides, inWay, type Inside } from '../render/makeway';
-import { apart, below, nameAt, type NameBox } from '../render/onename';
+import { clearNames, nameAt, type NameBox } from '../render/onename';
 import { shadeUnder } from '../render/shade';
 import { Shore } from '../render/shore';
 import { Actor, Place } from '../render/stage';
@@ -92,8 +92,9 @@ export function game<W extends World, A, E>(spec: Game<W, A, E>): Open {
   return (app) => new Play(app, spec);
 }
 
+type Box = Omit<NameBox, 'id' | 'far'>;
 /** Half as high as a name with its rim. */
-const HALF = 15.5;
+const HALF = 14.5;
 /** Loose things in the scene, not the ground or the walls around everybody. */
 const LOOSE = 12;
 const [SIZE, CHEST, AT] = [new Vector3(), new Vector3(), new Vector3()];
@@ -119,8 +120,10 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private labels: HTMLElement[] = [];
   private rows = new Map<number, number>();
   private buttons?: Buttons<W, A>;
-  /** The line at the top, in halves, for the names to keep clear of. */
-  private top?: { for: string; box: Omit<NameBox, 'id' | 'far'> };
+  /** Where names may not be, measured now and then. */
+  private fixed = { for: '', age: 0, boxes: [] as Box[] };
+  /** What this game put on the page beside the kit's own. */
+  private own: Element[] = [];
   private root = el('section');
   private menu = el('div');
   private mic = button('Microphone', 'mic', this.app.mic);
@@ -147,7 +150,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     const { signal } = this.visit;
     this.scene = new LitScene(spec.mood ?? day, signal);
     this.juice = new Juice(this.scene);
-    const bare = new Set(this.scene.children);
+    const bare = new Set(this.scene.children), page = new Set(document.body.children ?? []);
     this.draw = spec.scene(this.scene, signal, this.juice);
     this.things = this.scene.children.filter((o) => !bare.has(o) && loose(o));
     this.props = spec.props?.(this.scene, this.camera, signal);
@@ -186,6 +189,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (e.repeat || app.tuning() || !this.visible) return;
       if (e.code === 'Escape') this.back();
     }, { signal });
+    this.own = [...document.body.children ?? []].filter((e) => !page.has(e) && !(e instanceof HTMLScriptElement));
     document.body.append(this.root);
   }
 
@@ -332,14 +336,20 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     return this.idle!.world;
   }
 
-  private front(prompt: string): Omit<NameBox, 'id' | 'far'>[] {
-    if (!prompt) return [];
-    const key = [prompt, innerWidth, innerHeight].join('|');
-    if (this.top?.for !== key) {
-      const { x, y, width, height } = this.prompt.getBoundingClientRect();
-      this.top = { for: key, box: { x: x + width / 2, y: y + height / 2, w: width / 2 + 4, h: height / 2 + 4 } };
-    }
-    return [this.top.box];
+  /** What lies on the picture and no name may cover: the line at the top, the buttons and whatever the game itself put on the page. */
+  private front(prompt: string, state: string): Box[] {
+    const key = [prompt, state, innerWidth, innerHeight].join('|');
+    if (this.fixed.for === key && ++this.fixed.age < 15) return this.fixed.boxes;
+    const boxes: Box[] = [], room = innerWidth * innerHeight / 4;
+    const add = (e: Element, deep = 0) => {
+      const { x, y, width, height } = e.getBoundingClientRect();
+      // A sheet over the whole picture is not in the way, but what stands on it is.
+      if (width * height > room) { if (deep < 3) for (const child of e.children) add(child, deep + 1); }
+      else if (width && height && e.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false) boxes.push({ x: x + width / 2, y: y + height / 2, w: width / 2 + 3, h: height / 2 + 3 });
+    };
+    for (const e of [...this.root.querySelectorAll(':scope > strong, :scope > button, #thumbs > button, h1, ol'), document.getElementById('gate-wave'), ...this.own]) if (e) add(e);
+    this.fixed = { for: key, age: 0, boxes };
+    return boxes;
   }
 
   /** Between the camera and you, or right before the camera. */
@@ -503,8 +513,9 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.shore?.update(visualTime, camera.position);
     const prompt = state === 'play' && s ? spec.prompt?.(s.world, s.me) ?? '' : '';
     if (prompt !== this.prompt.textContent) this.prompt.textContent = prompt;
-    const front = this.front(prompt);
-    const names = new Map(apart(front, labels.map((a) => below(front, a)), this.rows).map((a) => [a.id, a]));
+    const mine = pose && !stage && !spec.firstPerson && spec.visible?.(s!.world, s!.me, s!.me) !== false ? nameAt(camera, pose, s!.me, 1.75) : undefined;
+    const body = mine && !mine.hidden ? { x: mine.x, y: (mine.y + mine.feet) / 2, w: (mine.feet - mine.y) * 0.22, h: Math.max(0, mine.feet - mine.y) / 2 } : undefined;
+    const names = new Map(clearNames(this.front(prompt, state), body, labels, this.rows, innerWidth, pictureHeight()).map((a) => [a.id, a]));
     for (const { id } of labels) {
       const at = names.get(id), label = this.labels[id];
       label.hidden = !at;

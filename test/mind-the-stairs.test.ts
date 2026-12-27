@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { idleInput } from '../src/games/party/types';
-import { broken, closePhysics, done, grip, LIMIT, rules, target } from '../src/games/mind-the-stairs/move';
+import { along, broken, closePhysics, done, grip, LIMIT, rules, target } from '../src/games/mind-the-stairs/move';
 import { FLIGHTS, height, PROPS, ROUTE, WALLS } from '../src/games/mind-the-stairs/course';
 import { warmPhysics } from '../src/games/mind-the-stairs/physics';
 
@@ -108,6 +108,21 @@ describe('Mind the Stairs', () => {
     expect(late.z).toBeLessThan(never.z - 0.1);
     expect(rules.valid?.({ k: 'heave' })).toBe(true);
     expect(rules.valid?.(undefined as never)).toBe(false);
+  });
+
+  it('points round the next corner and takes the load wherever it reaches the van', () => {
+    const { state } = round(2).world;
+    Object.assign(state, { x: 0, z: -7, route: 1 });
+    expect(along(state, 3)).toEqual({ x: 2, z: -8 });
+    expect(along(state, 999)).toMatchObject({ x: 12, z: -12 });
+    closePhysics();
+    const sim = round(2);
+    Object.assign(sim.world.state, { x: 13.3, z: -11, route: 5 });
+    for (let i = 0; i < 90; i++) {
+      for (const id of [0, 1]) sim.drive(id, { ...idleInput(), mz: -1 });
+      sim.step();
+    }
+    expect(sim.world.state.delivered).toBe(1);
   });
 
   it('lets nobody heave without a rest', () => {

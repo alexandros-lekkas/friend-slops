@@ -194,6 +194,9 @@ function shell(b: Bench) {
   b.put(brick, BRICKS, [-1.13, -2.92, 1.5], [6.7, 5.4, 4.62]).put(brick, BRICKS, [0, -4.2, -3.2], [4.4, 2.8, 5]).put(brick, BRICKS, [3, -4.1, -8.5], [10.42, 2.9, 5.7]).put(brick, BRICKS, [6.1, -5.5, -3.4], [4.2, 0.2, 4.8]);
   for (const [x, z1, z2, inside, h] of [[-2.28, -11.3, -0.9, -1.5, 2.1], [8.27, -11.3, -1.2, 7.5, 2.35], [-4.55, -0.8, 3.7, -4, 2.1]]) strip(b, brick, BRICKS, x, 0.1, z1, z2, -0.4, h, inside);
   b.put(brick, BRICKS, [14.27, LOW + 1.2, -0.2], [0.1, 2.6, 6.8]).put(brick, BRICKS, [9.98, LOW + 1.2, -2.4], [0.08, 2.6, 2.4]);
+  // The side towards the front garden.
+  b.put(brick, BRICKS, [8.27, LOW + 1.1, -6.25], [0.1, 2.8, 10.2]);
+  for (const z of [-7.2, -9.4]) for (const [y, lit] of [[MID + 0.75, z < -8], [LOW + 0.75, z > -8]] as const) pane(b, 8.34, y, z, 0.95, 1.2, lit, Math.PI / 2);
   // The light well between the flights has a glass roof and somebody's herbs.
   b.put('#4c5a5c', SHINGLES, [3.11, -2.95, -1.2], [1.76, 0.12, 9.2]).put(brick, BRICKS, [3.11, -4.3, -1.2], [1.74, 2.6, 9.1]);
   for (const z of [-4.2, -2.4, 0.2]) b.put(cream, WOOD_X, [3.11, -2.86, z], [1.1, 0.12, 1.2], 0.03).put('#b7d3d2', GLASS, [3.11, -2.79, z], [0.94, 0.03, 1.04]);

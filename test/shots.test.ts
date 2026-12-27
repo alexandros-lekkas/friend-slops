@@ -25,4 +25,4 @@ it('the film before a match has a clear view on any island', () => {
       for (const [x, y, z] of s.from) expect(y, `${s.name} on island ${map}`).toBeGreaterThan(Math.max(0, landHeight(x, z)) + 0.2);
     }
   }
-}, 120000);
+});

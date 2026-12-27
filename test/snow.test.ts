@@ -96,6 +96,14 @@ it('rolls friend and foe up in a ball. Friends come out well, the others as snow
   for (const p of [lou, max]) expect(Math.abs(p.z)).toBeLessThan(13.7);
 });
 
+it('rolls right after a throw', () => {
+  const { game, players: [kit], state } = rink();
+  game.act(kit.id, { k: 'throw' });
+  game.act(kit.id, { k: 'roll' });
+  game.act(kit.id, { k: 'roll' });
+  expect(state.shots.map(s => s.roll)).toEqual([false, true]);
+});
+
 it('melts a ball in the fire and lets everybody out', () => {
   const { game, run, heard, players: [kit, lou], state } = rink();
   Object.assign(kit, { x: 0, z: 9, yaw: Math.PI });
@@ -124,6 +132,23 @@ it('packs and erodes a wall that a big ball goes straight through', () => {
   expect(state.walls).toHaveLength(3);
   run(14 * 60 + 1);
   expect(state.walls).toHaveLength(0);
+});
+
+it('throws over the fort one stands behind, but not over theirs', () => {
+  const { game, run, players: [kit, lou], state } = rink();
+  Object.assign(kit, { x: 3, z: 9, yaw: Math.PI });
+  Object.assign(lou, { x: 3, z: 1 });
+  state.walls = [{ x: 3, z: 6.9, hp: 3, made: -1, until: 99 }];
+  game.act(kit.id, { k: 'throw' });
+  run(40);
+  expect(state.walls[0].hp).toBe(3);
+  expect(state.coats[lou.id].hits).toBe(1);
+  Object.assign(lou, { x: 3, z: -1 });
+  state.walls[0].z = 0.5;
+  game.act(kit.id, { k: 'throw' });
+  run(40);
+  expect(state.walls[0].hp).toBe(2);
+  expect(state.coats[lou.id].hits).toBe(1);
 });
 
 it('slides on the ponds', () => {
@@ -166,6 +191,7 @@ it('fills a solo match with bots that steal, roll and thaw, and ends by the cloc
   game.join('Kit', 0);
   snow.start!(game);
   expect(game.world.players.filter(p => p.bot)).toHaveLength(5);
+  game.world.players[0].bot = true;
   for (let i = 0; i < 5401 && !snow.over(game.world); i++) game.step();
   expect(game.world.clock).toBeCloseTo(duration, 1);
   expect(snow.over(game.world)).toBe(true);

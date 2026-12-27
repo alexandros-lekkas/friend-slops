@@ -2,12 +2,13 @@ import { game } from '../game';
 import { Snowfx } from './effects';
 import { snowfield } from './field';
 import { NAMES } from './props';
-import { duration, snow, type News, type Rink } from './rules';
+import { duration, snow, type Coat, type News } from './rules';
 import { blueHour, chimneys, village } from './village';
 import './snow.css';
 
-let field: ReturnType<typeof snowfield> | undefined, seen: Rink | undefined;
+let field: ReturnType<typeof snowfield> | undefined;
 const effects = ['snow-crunch', 'snowball-hit', 'soft-thud', 'heavy-thud', 'ice-split', 'steam-jet', 'cloth-flap', 'fall-whistle', 'crowd-cheer', 'crowd-groan', 'glass-clink', 'rubber-bounce'];
+const able = (coat: Coat | undefined, clock = Infinity) => !coat?.ice && !coat?.ride && !(coat && coat.ready > clock + 0.6);
 
 export default game({
   title: 'Snowcap Scramble',
@@ -22,8 +23,7 @@ export default game({
   scene(scene) {
     const flicker = village(scene), all = field = snowfield(scene, new Snowfx(scene, chimneys));
     return (w, dt, seconds, me, people) => {
-      seen = w;
-      flicker(seconds);
+      flicker(seconds, all.stage(), w.players.length);
       all.draw(w, dt, seconds, me, people);
     };
   },
@@ -36,20 +36,19 @@ export default game({
   // The two colours behind it are in the CSS.
   prompt({ clock, state: { score } }) {
     const left = Math.max(0, Math.ceil(duration - clock));
-    return `${score[0]}  ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}  ${score[1]}`;
+    return `${score[0]}\u2003${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}\u2003${score[1]}`;
   },
   buttons: [
-    { label: 'Throw', key: 'KeyE', action: { k: 'throw' } },
-    { label: 'Roll', key: 'KeyF', action: { k: 'roll' } },
-    { label: 'Build', key: 'KeyG', action: { k: 'wall' } },
-    // The mouse throws as well.
-    { label: '', key: 'Click', action: { k: 'throw' } },
+    { label: 'Throw', key: 'KeyE', action: { k: 'throw' }, ready: ({ clock, state }, me) => able(state.coats[me], clock) },
+    { label: 'Roll', key: 'KeyF', action: { k: 'roll' }, ready: ({ clock, state }, me) => able(state.coats[me]) && 1 - (state.coats[me].roll - clock) / 3.5 },
+    { label: 'Build', key: 'KeyG', action: { k: 'wall' }, ready: ({ clock, state }, me) => able(state.coats[me], clock) },
+    // The mouse throws as well. The CSS hides its button.
+    { label: 'Throw', key: 'Click', action: { k: 'throw' } },
   ],
   event(e: News, me, sound) {
     field?.tell(e);
-    const p = seen?.players[me], far = p ? Math.hypot(e.x - p.x, e.z - p.z) : 0, mine = e.id === me;
-    const near = Math.max(0.12, 1 - far / 20), ours = e.id % 2 === me % 2;
-    const play = (name: string, gain = 1, rate = 1) => sound.effect(name, { gain: gain * near, rate });
+    const mine = e.id === me, ours = e.id % 2 === me % 2;
+    const play = (name: string, gain = 1, rate = 1) => sound.effect(name, { gain, rate, at: { x: e.x, y: e.y ?? 1, z: e.z } });
     if (e.k === 'throw') play('cloth-flap', 0.5, 1.5);
     if (e.k === 'roll') play('snow-crunch', 1, 0.7);
     if (e.k === 'puff') play('snowball-hit', 0.4, 1.1);

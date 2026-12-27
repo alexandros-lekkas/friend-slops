@@ -927,11 +927,10 @@ function signs(): void {
       const near = GATES.reduce((a, b) => (far(b) < far(a) ? b : a));
       const approaching = far(near) < 8 ? near : undefined;
       if (approaching && !here(approaching.game)) void approach(approaching.game as GameName);
-      if (approaching?.game !== 'hungry-totem') {
-        const wait = $('wait');
-        if (gates.called) wait.textContent ||= gateWait;
-        else if ((!approaching && wait.textContent === gateWait) || wait.textContent === gateOffline) wait.textContent = '';
-      }
+      const wait = $('wait');
+      if (gates.called) wait.textContent ||= gateWait;
+      // Nobody waits at a doorway: nothing may say so.
+      else if (wait.textContent === gateWait ? !stage.plaza!.waits : wait.textContent === gateOffline && approaching?.game !== 'hungry-totem') wait.textContent = '';
     }
     stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !manual.isOpen && !whatsNew.isOpen && !emotes.open && !seeking && !raising;
     hangOnPlaza([...$('members').children] as HTMLElement[], stage.spots());
@@ -1605,7 +1604,10 @@ stage.onFound = (plaza) => {
   const afterShell = plaza.ready;
   plaza.ready = (gate) => {
     if (!gate.load) {
-      if (here(gate.game)) return true;
+      if (here(gate.game)) {
+        if ($('wait').textContent === gateWait) $('wait').textContent = '';
+        return true;
+      }
       void approach(gate.game as GameName);
       if (gate.game === 'hungry-totem' && !$('wait').textContent) $('wait').textContent = gateWait;
       return false;

@@ -3,7 +3,11 @@ import { TICK } from '../../sim/stride';
 import { walking, type Field, type Runner } from '../party/walking';
 
 export const LENGTH = 180;
-export const GOAL = 18;
+/** Dinners for each cook. More than six get in each other's way. */
+export const EACH = 8;
+/** Bots help, but dinner needs you: two of them alone fall short. */
+const PAUSE = 1.6;
+export const goal = (w: { players: unknown[] }) => EACH * Math.min(6, w.players.length);
 export type Kind = 'tomato' | 'fish';
 export interface Action { type: 'work' | 'throw' }
 export type Event = 'chop' | 'splat' | 'serve' | 'pan';
@@ -36,7 +40,14 @@ function work(w: World, p: Runner, events: Event[]) {
     if (f.stage < 3 && near(p, STATIONS.chop)) { f.stage++; events.push('chop'); return; }
     if (f.stage === 3 && near(p, STATIONS.cook)) {
       const pots = w.state.food.filter((other) => other.cook > 0);
-      if (pots.length >= 2) return;
+      if (pots.length >= 2) {
+        // No pot is free: change it for one that is done. Otherwise a crew with full hands would wait for ever.
+        const done = pots.find((other) => other.stage === 4);
+        if (!done) return;
+        Object.assign(f, { holder: -1, cook: w.clock + 4, x: done.x, y: done.y, z: done.z });
+        pickup(done, p);
+        return;
+      }
       f.holder = -1; f.cook = w.clock + 4; f.x = 4.7; f.z = -1.3 + (pots.some((other) => other.z < -1.3) ? 0.48 : -0.48); f.y = 1.1;
       return;
     }
@@ -100,7 +111,7 @@ export const galley = walking<State, Action, Event>({
       if (p.bot && p.here && near(p, destination(p, w), 1.45)) {
         const f = held(w, p.id);
         // Leave a full stove alone until a space opens; do not drop the ingredient.
-        if (!(f?.stage === 3 && w.state.food.filter((food) => food.cook > 0).length >= 2)) act(w, p.id, { type: 'work' }, events);
+        if (!(f?.stage === 3 && w.state.food.filter((food) => food.cook && food.stage < 4).length >= 2) && w.clock >= (w.state.cooldown[p.id] ?? 0) + PAUSE) act(w, p.id, { type: 'work' }, events);
       }
       if (!p.here) for (const f of w.state.food.filter((food) => food.holder === p.id)) {
         f.holder = -1; f.stuck = false; f.x = p.x; f.z = p.z; f.y = 0.2;

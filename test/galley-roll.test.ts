@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { galley, GOAL, held, LENGTH, STATIONS, type World } from '../src/games/galley-roll/rules';
+import { galley, goal, held, LENGTH, STATIONS, type World } from '../src/games/galley-roll/rules';
 import { HostSession } from '../src/games/party/session';
 import { idleInput } from '../src/games/party/types';
 const create = () => { const sim = galley.create(); sim.join('Cook', 0); sim.join('Friend', 1); return sim; };
@@ -67,12 +67,25 @@ describe('Galley Roll', () => {
     galley.predict(predicted, sim.world.players[0], input, sim.world.clock, sim.world);
     sim.drive(0, input); expect(predicted).toEqual(sim.world.players[0]);
   });
+  it('changes a chopped ingredient for a finished one when both pots are taken', () => {
+    const sim = create(), { food } = sim.world.state;
+    for (let i = 0; i < 3; i++) {
+      work(sim, 'tomato'); for (let n = 0; n < 3; n++) work(sim, 'chop');
+      if (i < 2) { work(sim, 'cook'); Object.assign(sim.world.players[0], { x: 0, z: 2 }); }
+    }
+    wait(sim, 4); work(sim, 'cook');
+    expect(held(sim.world, 0)?.stage).toBe(4); expect(food.filter((f) => f.cook > 0)).toHaveLength(2);
+  });
+  it('needs the one player who has only bots for help', () => {
+    const sim = galley.create(); sim.join('Cook', 0); galley.start?.(sim); wait(sim, LENGTH + 0.1);
+    expect(sim.world.state.delivered).toBeLessThan(goal(sim.world));
+  });
   it('plays all three waves with helpful bots and ends at three minutes', () => {
     const sim = create(); galley.start?.(sim);
     sim.world.players.forEach((p) => { p.bot = true; });
     wait(sim, LENGTH + 0.1);
     expect(galley.over(sim.world)).toBe(true);
-    expect(sim.world.state.delivered).toBeGreaterThanOrEqual(GOAL);
+    expect(sim.world.state.delivered).toBeGreaterThanOrEqual(goal(sim.world));
     const before = structuredClone(sim.world.state); sim.act(0, { type: 'throw' }); sim.step();
     expect(sim.world.state).toEqual(before);
   });
