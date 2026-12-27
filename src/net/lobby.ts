@@ -140,6 +140,7 @@ export interface LobbyEvents {
   /** Where one of them stands between two games. */
   place?(peer: string, bytes: Uint8Array): void;
   /** Ordered game messages. Only between the current host and admitted members. */
+  gatePlaying?(): boolean;
   gate?(peer: string, data: unknown): void;
   /** The duel is off, because this one has gone. Back to the room. */
   off?(who: string): void;
@@ -570,7 +571,7 @@ export class Lobby {
     if (message.t !== 'hello' || !this.limit(peer).hello.ok()) return;
     if (message.build !== BUILD) {
       this.on.other?.(false, false);
-      return this.tell(peer, { t: 'old', playing: !!this.host });
+      return this.tell(peer, { t: 'old', playing: !!this.host || !!this.on.gatePlaying?.() });
     }
     // Who read the results with me is settled before anybody comes back: they may still be playing with somebody else.
     this.noteEnd();
@@ -758,12 +759,13 @@ export class Lobby {
     const who: [string, number][] = [['', this.host?.me ?? -1], ...[...this.guests].map(([peer, { key }]): [string, number] => [peer, this.places.get(key) ?? -1])];
     this.who = members.map((m, i) => ({ ...m, peer: who[i][0], seat: who[i][1] }));
     this.faces = playing ? [] : this.rounds.faces(this.keys);
-    if (!only) this.on.members(members, playing);
     // Somebody went, and instead of the balloon a night with a riddle comes: its house needs another island.
     if (this.hosting && this.riddle && this.isle < LOCKED) this.isle = this.islandNext(this.isle);
     const isle = !playing && this.plan ? this.ahead(this.plan) : undefined;
     if (isle && !only) this.on.ahead?.(...isle);
     for (const peer of only ? [only] : this.guests.keys()) this.tell(peer, { t: 'lobby', members, playing, who: (only && this.reading) || (!this.running && !this.places.has(this.guests.get(peer)!.key)) ? who.map(([p]) => [p, -1]) : who, you: who.findIndex(([p]) => p === peer), away: this.away, term: this.term, ...this.stop(peer), ...(isle && { isle }), ...(this.faces.some(Boolean) && { faces: this.faces }), ...(isPlain(this.rules) ? {} : { rules: this.rules }) });
+    // A gate invitation sent by members must follow the lobby packet that admits its recipient.
+    if (!only) this.on.members(members, playing);
     if (!only) for (const peer of this.sitting) this.tell(peer, { t: 'lobby', members: [], playing: !!this.host && this.host.world.phase !== 'over', term: this.term });
   }
 
@@ -831,7 +833,7 @@ export class Lobby {
   /** Everything, as it is this moment. */
   pack(): string | undefined {
     // Whoever took over on the results has no match, but the room is theirs to hand on.
-    return this.host || this.reading ? this.packed() : undefined;
+    return this.host || this.reading || (this.hosting && this.on.gatePlaying?.()) ? this.packed() : undefined;
   }
   /** The same in the waiting room too: then it is only the room. */
   private packed(): string {
@@ -1316,6 +1318,9 @@ export class Lobby {
     if (this.closed) return;
     for (const { peer } of this.who) if (peer && this.near.has(peer)) this.link.toss(peer, bytes);
   }
+
+  /** Host only. Never put a returning player’s key on the wire. */
+  playerKey(peer: string): string | undefined { return this.guests.get(peer)?.key; }
 
   /** Guests can write only to the host. Passing the empty string addresses the host. */
   gate(peer: string, data: object): void {
