@@ -47,7 +47,7 @@ export const walker = (x = 0, z = 0, yaw = Math.PI): Walker =>
   ({ x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, speed: 0, grounded: true, jumpHeld: false, buffer: 0 });
 
 /** One step on level ground. Input is a direction in world space, at most one metre long. */
-export function stride(w: Walker, { mx, mz, sprint, jump }: { mx: number; mz: number; sprint: boolean; jump: boolean }, dt = TICK, fence?: (w: Walker) => void): void {
+export function stride(w: Walker, { mx, mz, sprint, jump }: { mx: number; mz: number; sprint: boolean; jump: boolean }, dt = TICK, fence?: (w: Walker) => void, floor = 0): void {
   const size = hypot(mx, mz), moving = size > 0.05;
   const dx = moving ? mx / size : 0, dz = moving ? mz / size : 0;
   const top = (sprint && size > 0.1 ? RUN : WALK) * Math.min(1, size);
@@ -59,8 +59,8 @@ export function stride(w: Walker, { mx, mz, sprint, jump }: { mx: number; mz: nu
   w.jumpHeld = jump;
   if (w.vy || !w.grounded) {
     w.vy = falling(w.vy, !jump, dt);
-    w.y = Math.max(0, w.y + w.vy * dt);
-    w.grounded = w.y === 0;
+    w.y = Math.max(floor, w.y + w.vy * dt);
+    w.grounded = w.y === floor;
     if (w.grounded) w.vy = 0;
   }
   w.x += w.vx * dt;

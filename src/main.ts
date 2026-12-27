@@ -1495,6 +1495,19 @@ const totem: GateGame<Session> = {
 const doors: Record<GameName, { come(): Promise<unknown>; here(): boolean }> = {
   'hungry-totem': { come: () => { if (lobby?.hosting) void engine().catch(() => undefined); return hungry(); }, here: () => stage.camped },
   'broke-by-midnight': { come: () => bring('broke-by-midnight'), here: () => false },
+  'keel-over': { come: () => bring('keel-over'), here: () => false },
+  'snow': { come: () => bring('snow'), here: () => false },
+  'sheep': { come: () => bring('sheep'), here: () => false },
+  'golf': { come: () => bring('golf'), here: () => false },
+  'honey-hush': { come: () => bring('honey-hush'), here: () => false },
+  'mind-the-stairs': { come: () => bring('mind-the-stairs'), here: () => false },
+  'floor': { come: () => bring('floor'), here: () => false },
+  'sold-as-seen': { come: () => bring('sold-as-seen'), here: () => false },
+  'last-post-express': { come: () => bring('last-post-express'), here: () => false },
+  'last-gasket': { come: () => bring('last-gasket'), here: () => false },
+  'galley-roll': { come: () => bring('galley-roll'), here: () => false },
+  'last-light-inn': { come: () => bring('last-light-inn'), here: () => false },
+  'heist': { come: () => bring('heist'), here: () => false },
 };
 let retryGate = 0;
 function approach(game: GameName): Promise<unknown> {

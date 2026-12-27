@@ -1,0 +1,15 @@
+[data-inside=last-gasket] .gate-play > strong {
+  white-space: pre-line;
+  font-size: clamp(14px, 2.4vmin, 19px);
+  line-height: 1.28;
+  border-radius: 14px;
+  width: max-content;
+  max-width: calc(100vw - 140px);
+}
+[data-inside=last-gasket]:not([data-gasket=helm]) .gate-play .move:nth-of-type(n+3),
+[data-inside=last-gasket][data-gasket=away] .gate-play .move {
+  display: none;
+}
+@media (pointer: fine) {
+  [data-inside=last-gasket] .gate-play .move { display: none; }
+}

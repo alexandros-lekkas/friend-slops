@@ -1,0 +1,55 @@
+body[data-inside=snow] .gate-play {
+  --rim: #9dc7ddaa;
+  --shade: 0 3px 0 #0c2139, 0 6px 15px #13294250;
+}
+body[data-inside=snow] .gate-play > strong {
+  white-space: pre;
+  line-height: 1.45;
+  font-size: clamp(13px, 2.4vmin, 19px);
+  padding: 7px 18px;
+  border-radius: 18px;
+}
+body[data-inside=snow] .gate-play > span {
+  border-color: #d0e6f390;
+  font-size: 13px;
+  padding: 3px 9px;
+}
+body[data-inside=snow] .gate-play .move:nth-of-type(2) { --key: 'E'; --pad: 'X'; }
+body[data-inside=snow] .gate-play .move:nth-of-type(3) { --key: 'F'; --pad: 'Y'; }
+body[data-inside=snow] .gate-play .move:nth-of-type(4) { --key: 'G'; --pad: 'B'; }
+@media (pointer: fine) {
+  body[data-inside=snow] .gate-play .move {
+    right: calc(18px + var(--n) * 107px);
+    bottom: max(16px, env(safe-area-inset-bottom));
+    min-width: 98px;
+    padding: 7px 10px;
+    font-size: 17px;
+  }
+  body[data-inside=snow] .gate-play .move::before {
+    content: var(--key);
+    display: inline-block;
+    padding: 1px 5px;
+    margin-right: 6px;
+    border-radius: 5px;
+    background: #aed7ef;
+    color: #172f49;
+    font-size: 13px;
+  }
+  body[data-inside=snow][data-pad] .gate-play .move::before { content: var(--pad); }
+  body[data-inside=snow] .gate-play > aside { bottom: 78px; }
+}
+@media (pointer: coarse) {
+  body[data-inside=snow] .gate-play .move {
+    bottom: calc(100px + var(--n) * 56px + env(safe-area-inset-bottom));
+    min-width: 76px;
+    padding: 6px 10px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 550px) {
+  body[data-inside=snow] .gate-play > strong {
+    padding: 5px 9px;
+    font-size: clamp(10px, 3.05vw, 15px);
+  }
+  body[data-inside=snow] #gate-menu h1 { margin-top: 9vh; }
+}

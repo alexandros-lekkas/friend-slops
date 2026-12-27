@@ -7,15 +7,15 @@ import { brotliCompressSync, constants } from 'node:zlib';
 // Specific patterns go before the island's general rules for models and art.
 export const games = {
   'broke-by-midnight': {
-    limit: 2_750_000,
-    files: [/^assets\/entrance-.*\.(js|css)$/, /^assets\/nunito-/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse|personBare)\w+-.*\.bin$/],
+    limit: 4_500_000, // Test link: every new game is kept with the casino for now.
+    files: [/^assets\/(entrance|mind-the-stairs|last-gasket)-.*\.(js|css)$/, /^assets\/nunito-/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse|personBare)\w+-.*\.bin$/],
   },
   'hungry-totem': {
     limit: 6_800_000,
     files: [/^(art|tex|clips)\//, /^assets\/.*\.(bin|wasm|webp)$/, /^assets\/(hungry-totem|session|save|show|reel|moments|school|tutorial|omens|rapier|rehearse\.worker|tiles\.worker|paper\.worker|crafts\.worker)-/],
   },
 };
-export const firstLimit = 2_700_000;
+export const firstLimit = 2_720_000; // Test link: thirteen more gates.
 export const castLimit = 1_650_000;
 const people = /^(art\/face-\d+\.webp|assets\/person\d+-)/;
 // The cast wears the same clothes in the plaza and on the island. A first
@@ -103,7 +103,7 @@ export function gateFiles(bundle) {
     for (const asset of chunk.viteMetadata?.importedAssets ?? []) files.add(asset);
     for (const dependency of chunk.imports) visit(dependency, files);
     for (const dependency of chunk.dynamicImports) {
-      const entrance = /\/src\/games\/[^/]+\/entrance\.ts$/.test(bundle[dependency]?.facadeModuleId);
+      const entrance = /\/src\/games\/[^/]+\/(?:entrance|mind-the-stairs|last-gasket)\.ts$/.test(bundle[dependency]?.facadeModuleId);
       visit(dependency, entrance ? games : files);
     }
   }
