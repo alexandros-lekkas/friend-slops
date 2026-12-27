@@ -35,8 +35,8 @@ const lit = new WeakSet<THREE.MeshStandardMaterial>();
 function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStandardMaterial {
   if (lit.has(material)) return material;
   lit.add(material);
-  if (['casinogold', 'casinojade', 'guestplume'].includes(cut)) material.defines = { ...material.defines, SEQUINS: 1 };
-  if (cut === 'casinowrap') material.defines = { ...material.defines, VELVET: 1 };
+  if (['casinogold', 'casinojade'].includes(cut)) material.defines = { ...material.defines, SEQUINS: 1 };
+  if (['casinowrap', 'casinotux', 'casinocopper'].includes(cut)) material.defines = { ...material.defines, VELVET: 1 };
   if (cut !== 'staffshark') material.defines = { ...material.defines, WARM_LAMP: 1 };
   const before = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key + '-mirrors';
@@ -51,14 +51,14 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
         #ifdef WARM_LAMP
           // Compress the brightest skin under the lamps so a white eye still reads.
           float pale = smoothstep(0.52, 0.79, paint.g);
-          outgoingLight *= mix(vec3(0.99, 0.99, 0.87), vec3(0.81, 0.53, 0.38), pale);
+          outgoingLight *= mix(vec3(0.89, 0.65, 0.66), vec3(0.89, 0.44, 0.49), pale);
         #else
           outgoingLight *= vec3(0.79, 0.99, 1.09);
         #endif
         float fill = 0.18 + 0.35 * smoothstep(4.0, 15.0, vViewPosition.z);
         outgoingLight = max(outgoingLight, paint * sqrt(paint) * fill * vec3(1.0, 0.91, 0.81));
         #ifdef WARM_LAMP
-          outgoingLight += base * vec3(0.14, 0.28, 0.19) * (0.38 + windowLight);
+          outgoingLight += base * vec3(0.12, 0.14, 0.16) * (0.38 + windowLight);
         #else
           outgoingLight += base * vec3(0.09, 0.29, 0.46) * (0.32 + windowLight);
         #endif
@@ -77,8 +77,8 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
           float tile = fract(dot(floor(row), vec2(0.38197, 0.719)));
           float lamp = dot(normal, normalize(vec3(0.38 - tile, 0.54, 1.0)));
           float fleck = 1.0 - smoothstep(0.3, 0.53, length(fract(row) - 0.5));
-          outgoingLight *= 1.0 + seen * (fleck * (0.33 + tile) - 0.43);
-          outgoingLight += (0.35 + base) * smoothstep(0.88, 0.995, lamp) * seen * fleck * open * 2.4;
+          outgoingLight *= 1.0 + seen * (fleck * (0.32 + tile * 0.52) - 0.34);
+          outgoingLight += (0.035 + base) * smoothstep(0.92, 0.998, lamp) * seen * fleck * open * 0.88;
         }
       #endif
       if (cloth || hair || hide) {

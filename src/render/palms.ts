@@ -3,7 +3,7 @@
  * Every grip has the same loops, so a finger can actually close round something. */
 import * as THREE from 'three';
 import type { Body } from './bodies';
-import { CAST_WRIST } from './cast';
+import { CAST_WRIST, filesOf } from './cast';
 import { proportion } from './dress';
 import { ARM, FORE } from './mould';
 import { coat } from './stuff';
@@ -168,6 +168,8 @@ export function fingers(skin: THREE.Color): THREE.BufferGeometry {
 export function sleeve(body: Body, side: number): THREE.BufferGeometry {
   const { geometry: g, outfit } = body;
   const { elbow } = finished(outfit);
+  // Let the entire fur cuff through, then push it up the forearm to free the thumb.
+  const fur = filesOf(body.key)?.clothes === 'casinowrap';
   const wrist = new THREE.Vector3(...proportion(outfit, [CAST_WRIST[0], CAST_WRIST[1], CAST_WRIST[2]], false));
   const axis = wrist.clone().sub(new THREE.Vector3(...elbow)).normalize();
   const s = side ? -1 : 1;
@@ -179,7 +181,7 @@ export function sleeve(body: Body, side: number): THREE.BufferGeometry {
   for (let i = 0; i < position.count; i++) {
     if (position.getX(i) * s < 0 || Math.floor(color.getW(i) * 0.5 + 0.02) === 1) continue;
     p.fromBufferAttribute(position, i).sub(wrist).applyQuaternion(rotate);
-    if (p.y < -0.29 || p.y > 0.03 || Math.hypot(p.x, p.z) > 0.19) continue;
+    if (p.y < -0.29 || p.y > (fur ? 0.115 : 0.03) || Math.hypot(p.x, p.z) > (fur ? 0.225 : 0.19)) continue;
     let weight = 0;
     for (let j = 0; j < 4; j++) {
       const bone = skinIndex.getComponent(i, j);
@@ -187,7 +189,7 @@ export function sleeve(body: Body, side: number): THREE.BufferGeometry {
     }
     if (weight < 0.2) continue;
     remap[i] = xyz.length / 3;
-    xyz.push(p.x, p.y, p.z);
+    xyz.push(p.x, p.y - (fur ? 0.058 : 0), p.z);
     p.fromBufferAttribute(normal, i).applyQuaternion(rotate);
     normals.push(p.x, p.y, p.z);
     colors.push(color.getX(i), color.getY(i), color.getZ(i), color.getW(i));

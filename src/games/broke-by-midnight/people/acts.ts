@@ -48,7 +48,7 @@ function layDown(b: Posing, { t, table }: Doing, show: boolean): void {
   if (!table) return;
   const k = swell(t, 0, 0.13, 0.41, 0.76), out = step(0.08, show ? 0.39 : 0.26, t);
   b.add(C.hp, k * 0.09); b.add(C.cp, k * 0.12); b.add(C.cw, -0.17 * k);
-  b.palm(0, 0.155 - out * 0.08, table.high + 0.17 - out * 0.115, 0.26 + 0.235 * out, k, -0.4 + 0.5 * out, 0.44, 1.2 + (show ? 1.45 : -1.05) * out);
+  b.palm(0, 0.155 - out * 0.08, table.high + 0.17 - out * 0.115, 0.357 + 0.138 * out, k, -0.4 + 0.5 * out, 0.44, 1.2 + (show ? 1.45 : -1.05) * out);
   b.grip(0, 0.74 * (1 - step(0.17, 0.3, t)), k);
 }
 
@@ -81,11 +81,12 @@ export const ACTS: Record<Act, (b: Posing, d: Doing) => void> = {
   },
   fold: (b, d) => layDown(b, d, false),
   show: (b, d) => layDown(b, d, true),
-  allin(b, { t, table }) {
+  allin(b, { t, table, own }) {
     if (!table) return;
     const load = swell(t, 0, 0.19, 0.23, 0.42), shove = swell(t, 0.21, 0.49, 0.66, 1.16);
-    b.add(C.hp, 0.24 * shove - 0.09 * load); b.add(C.cp, 0.21 * shove);
-    b.add(C.cw, 0.24 * shove - 0.19 * load); b.add(C.np, -0.15 * shove);
+    const wind = swell(t, 0.14, 0.42, 0.58, 1.07);
+    b.add(C.hp, 0.24 * shove - 0.09 * load); b.add(C.cp, 0.21 * wind);
+    b.add(C.cw, (0.23 + own * 0.12) * wind - 0.19 * load); b.add(C.np, -0.15 * shove);
     b.palm(1, -0.29, table.high + 0.105, 0.28, load, 0, 0.62, 1.4);
     b.palm(1, -0.058, table.high + 0.074, table.ahead + 0.22, shove, 0.08, 0.7, 1.44);
     b.grip(1, 0.12, shove); b.elbow(1, 1.75, load);
@@ -109,10 +110,14 @@ export const ACTS: Record<Act, (b: Posing, d: Doing) => void> = {
   bet(b, { t, lead, seated, table }) {
     // Gathered in, pushed out with the shoulder behind it, let go, and back a little too far.
     const { size, w } = b, side = lead ? -1 : 1, load = swell(t, 0, 0.12, 0.14, 0.26), k = swell(t, 0.12, 0.3, 0.44, 0.85);
-    b.add(C.hp, -0.05 * load + 0.17 * k); b.add(C.cp, -0.05 * load + 0.17 * k); b.add(C.cw, side * (0.14 * load - 0.3 * k)); b.add(C.np, 0.1 * k);
+    const shoulder = swell(t, 0.06, 0.245, 0.415, 0.78);
+    b.add(C.hp, -0.05 * load + 0.17 * k); b.add(C.cp, -0.05 * load + 0.17 * shoulder);
+    b.add(C.cw, side * (0.14 * load - 0.36 * shoulder)); b.add(C.cr, side * 0.07 * shoulder);
+    b.add(C.np, 0.1 * k);
     if (!b.phase) return;
     // A bet starts from the cards or the rail, but it always comes down to the felt.
     if (table) {
+      b.elbow(lead, 1.68, load);
       b.palm(lead, side * 0.21, table.high + 0.13, 0.28, load, 0.08, 0.15);
       const lift = 0.09 * step(0.34, 0.18, t);
       b.palm(lead, side * 0.18, table.high + 0.075 + lift, table.ahead + 0.09, k, 0.1, 0.1);
