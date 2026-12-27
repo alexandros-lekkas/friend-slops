@@ -1,3 +1,4 @@
+import { reducedMotion } from '../../../settings';
 /** The last spin: a wheel twice as tall as a person before the pit, everybody still in standing before it, and the room dark round it. */
 import * as THREE from 'three';
 import type { Wardrobe } from '../../../render/bodies';
@@ -20,7 +21,7 @@ const { abs, atan2, cos, exp, hypot, max, min, PI, sin } = Math;
 const AT = { x: 0, z: 5.9 }, BIG = 1.62, MIDDLE = 2.68, HUB = 1.92, LAMPS = 24;
 /** The winner comes out here. */
 const FRONT = { x: 0, z: 8.7 };
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
 
 interface One { human: Human; look: number; x: number; z: number; vx: number; vz: number; crown?: Crown; high?: number; cheered?: boolean }
 /** What the camera frames: a place, half the height it shows there, how far away it stands, how high, and which part of the picture is free. */
@@ -126,7 +127,7 @@ export class Finale {
 
   /** `sign` hears where to write above each head, and with -99 where the hub is. `free` is how much of the picture above the buttons is mine. */
   frame(dt: number, w: World, crew: Actor[], free: number, camera: THREE.PerspectiveCamera, sign: (id: number, x: number, y: number, far: number) => void): void {
-    const fresh = !this.root.visible || !this.shot, still = calm.matches;
+    const fresh = !this.root.visible || !this.shot, still = reducedMotion();
     this.root.visible = true;
     const f = w.final!, since = turning(w), turns = since >= 0, done = stands(w), won = since - LAST_SPIN, over = w.phase === 'over';
     const tall = innerWidth < innerHeight, spots = places(crew.length, tall);

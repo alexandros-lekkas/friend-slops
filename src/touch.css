@@ -49,11 +49,11 @@
 /* Somebody is in reach of his claws: they stand alone. */
 #thumbs .act[data-tone=red] ~ :is(.jump, .trick) { opacity: 0.66; }
 /* Let the wood end just above the baseline, clear of the home bar. */
-#hud #thumbs .word { bottom: -5px; font-size: 17px; }
+#hud #thumbs .word { bottom: -5px; font-size: calc((17px) * var(--text-scale, 1)); }
 @media (orientation: landscape) {
   #hud #thumbs button { --b: max(24px, calc(env(safe-area-inset-bottom) + 10px)); }
 }
-@media (max-width: 350px) { #hud #thumbs .word { font-size: 15px; } }
+@media (max-width: 350px) { #hud #thumbs .word { font-size: calc((15px) * var(--text-scale, 1)); } }
 #hud #thumbs .act[data-tone=plain][data-key=Click] { --fill: 0.46; }
 #thumbs :is(.trick, .toss) em { position: absolute; right: -28%; bottom: -24%; width: 72%; height: 72%; padding: 8%; border-radius: 50%; background: var(--ui-edge); color: var(--ui-paper); }
 
@@ -76,7 +76,7 @@
 
 /* Rescue keeps the same main target. Only Help and Carry need names here. */
 #hud #thumbs.rescue:not(.aside) .act { right: calc(var(--r) + 10 * var(--u)); }
-#hud #thumbs.rescue .act .word { bottom: -9px; font-size: 15px; }
+#hud #thumbs.rescue .act .word { bottom: -9px; font-size: calc((15px) * var(--text-scale, 1)); }
 #hud #thumbs.rescue:not(.aside) :is(.trick, .toss)[data-key=KeyQ] { --s: calc(68 * var(--u)); right: calc(var(--r) + 111 * var(--u)); bottom: calc(var(--b) + 91 * var(--u)); }
 /* Keep the pocket next to the rim. The extra item goes inside the arc. */
 #hud #thumbs.rescue:not(.aside) :is(.toss, .trick):not([data-key=KeyQ]), #hud #thumbs.rescue:not(.aside) .pocket { --s: calc(56 * var(--u)); right: calc(var(--r) + 24 * var(--u)); bottom: calc(var(--b) + 125 * var(--u)); }
@@ -90,7 +90,7 @@
 }
 @media (max-width: 350px) {
   #hud #thumbs.rescue:not(.aside) .jump { visibility: hidden; }
-  #hud #thumbs.rescue .act .word { font-size: 14px; }
+  #hud #thumbs.rescue .act .word { font-size: calc((14px) * var(--text-scale, 1)); }
 }
 
 /* Seldom needed: next to the map, out of the way */

@@ -61,8 +61,9 @@ import { Naming } from './naming';
 import { HouseBoard } from './house';
 import { islandFor, keptRules, seatsFor } from './rules';
 import { NextGame } from './plaza/next-game';
-import { padMenu } from './padmenu';
-import { follow, hush, settings, silent } from './settings';
+import { padCovered, padMenu } from './padmenu';
+import { onPad } from './gamepad';
+import { follow, hush, settings, signsChanged, silent } from './settings';
 import { SettingsBoard } from './settings-board';
 import type { Bargain } from './render/weight';
 import { otherLook } from './twins';
@@ -1693,16 +1694,26 @@ $('again').onclick = () => {
   else if (lobby.duel && lobby.mayDuel) void duel();
   else toRoom(lobby);
 };
-const leavePad = () => { delete document.body.dataset.pad; };
+const leavePad = (e: Event) => { if (!e.isTrusted || !onPad()) return; delete document.body.dataset.pad; signsChanged(); };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
+controls.onPause = () => {
+  if (!gates.active?.visible || gates.active.gamepad) return false;
+  if (!padCovered()) gates.active.back();
+  return true;
+};
+/** The press that closes the settings is not one for the game underneath. */
+let boardPress = false;
 controls.onMenu = (pad, now, dt = 1 / 60) => {
   if (nextGame.dialog.open) return padMenu(pad, now, undefined, nextGame.dialog);
-  if (gates.active?.visible && emotes.pad(pad)) return;
-  if (gates.active?.visible && gates.active.gamepad && !settingsBoard.isOpen) return gates.active.gamepad(pad, now, dt);
+  boardPress = settingsBoard.isOpen || boardPress && !!pad?.buttons.some((b) => b.pressed);
+  const visit = gates.active?.visible ? gates.active : undefined;
+  // In a round the left button is for doing things, so there one waves with down on the cross, as in Hungry Totem.
+  if (visit && emotes.pad(pad, visit.current && !visit.current.finished ? visit.walks ? 13 : -1 : 2)) return;
+  if (visit?.gamepad && !settingsBoard.isOpen) return boardPress ? undefined : visit.gamepad(pad, now, dt);
   if (finished && !settingsBoard.isOpen && !manual.isOpen && !emotes.open) return padMenu(pad, now, undefined, $('end'));
-  const hands = stage.plaza?.hands, wheel = !gates.active?.visible && emotes.pad(pad);
-  if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;
+  const hands = stage.plaza?.hands, wheel = !gates.active?.visible && (emotes.open || !padCovered()) && emotes.pad(pad);
+  if (hands?.on && hands.pad(wheel || padCovered() ? undefined : pad, now, dt)) hands.turned = now / 1000;
   if (!wheel) padMenu(pad, now, hands?.on ? hands.down : undefined);
 };
 const settingsBoard = new SettingsBoard(controls.touch, whole);
@@ -1721,6 +1732,13 @@ follow(() => {
 document.querySelector('#lobby .voice')?.classList.add('round');
 watchSelf();
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && finished && !$('end').hidden) {
+    // Many still press it from the match. It goes back to the room once the buttons are there, and never out of a friend's room.
+    if (!$('home2').checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) return;
+    if (!lobby) leaveMatch();
+    else if (!$('again').hidden) toRoom(lobby);
+    return;
+  }
   if (e.key === 'Escape' && !$('menu').hidden && $('home').hidden && (seeking || $('lobby').hidden)) back();
 });
 // A host who reloads opens the same room again.

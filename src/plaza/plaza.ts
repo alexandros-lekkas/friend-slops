@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { pictureHeight } from '../glass';
-import { swaying } from '../settings';
+import { reducedMotion, swaying } from '../settings';
 import { wearing } from '../render/cast';
 import { ease, Follow } from '../render/follow';
 import { Fires } from '../render/effects';
@@ -166,7 +166,7 @@ export class Plaza {
   /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
   enter(title = false, back = false): void {
     const { camera } = this;
-    this.titleStart = this.title && !title && !back
+    this.titleStart = this.title && !title && !back && !reducedMotion()
       ? { at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, t: 0 }
       : undefined;
     this.title = title;
@@ -482,13 +482,13 @@ export class Plaza {
     camera.aspect = w / h;
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
-      const wide = w > h, off = wide ? -0.37 : -1.32, back = wide ? 4.82 : 5.92, sway = sin(this.time / 4) * 0.12;
+      const wide = w > h, off = wide ? -0.37 : -1.32, back = wide ? 4.82 : 5.92, sway = reducedMotion() ? 0 : sin(this.time / 4) * 0.12;
       camera.fov = wide ? 56 : 68;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
       camera.lookAt(this.place.out(me.x + (wide ? -2.25 : 0.44), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
       // Round you, so that you stay above your name while the park turns behind.
       const { lean } = hands;
-      if (lean.yaw || lean.pitch) {
+      if (!reducedMotion() && (lean.yaw || lean.pitch)) {
         this.place.out(me.x, ground(me.x, me.z) + 1.2, me.z, this.axis);
         this.turn.setFromAxisAngle(this.across.set(1, 0, 0).applyQuaternion(camera.quaternion), -lean.pitch * 0.7).premultiply(this.other.setFromAxisAngle(this.across.set(0, 1, 0), lean.yaw));
         camera.position.sub(this.axis).applyQuaternion(this.turn).add(this.axis);
@@ -500,9 +500,10 @@ export class Plaza {
       SEEN.value.set(this.place.out(me.x, 0, me.z).x, this.eye.z);
       return;
     }
-    this.follow.update(camera, { ...me, y: ground(me.x, me.z) + me.y }, { yaw: hands.yaw + hands.lean.yaw, pitch: max(-0.6, min(1.1, hands.pitch + hands.lean.pitch)) }, dt, clearBehind, cut);
+    this.follow.update(camera, { ...me, y: ground(me.x, me.z) + me.y }, { yaw: hands.yaw + (swaying() ? hands.lean.yaw : 0), pitch: max(-0.6, min(1.1, hands.pitch + (swaying() ? hands.lean.pitch : 0))) }, dt, clearBehind, cut);
     camera.position.add(this.place.root.position);
     // Ease from the live title into the moving follow camera. Input stays live.
+    if (reducedMotion()) this.titleStart = undefined;
     const start = this.titleStart;
     if (start) {
       start.t = min(1, start.t + dt / 0.55);

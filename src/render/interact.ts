@@ -21,6 +21,7 @@ import { forNothing, vain } from '../note';
 import { carryOffer, handOffer, lessonOf, mainOffer, ownOffer, refusal, seeming, victim, wordOf, type Key, type Offer, type Refusal, type Thing } from '../sim/offer';
 import { blowAt, worksAt, inVain } from '../sim/vaults';
 import { SIGN_NAMES, icon as sign, type IconName } from '../ui';
+import { onPad } from '../gamepad';
 import { capOf, capsOf, keyOf, settings, type Deed } from '../settings';
 import { shapeOf } from './land';
 import { makesWay } from './surface';
@@ -53,7 +54,7 @@ const pic = (name: string) => act(name) ?? ((SIGN_NAMES as string[]).includes(na
 
 const DEED: Record<Key, Deed> = { E: 'KeyE', F: 'KeyF', G: 'KeyG', Space: 'Space', hit: 'Click', grab: 'Grab' };
 /** The space bar is drawn, not written. */
-const bar = (key: Key) => key === 'Space' && keyOf('Space') === 'Space';
+const bar = (key: Key) => !onPad() && key === 'Space' && keyOf('Space') === 'Space';
 /** Grabbing has a key and a button of the mouse, and its sign shows both. */
 const capFor = (key: Key) => (bar(key) ? '' : key === 'grab' ? capsOf('Grab', pic).join('<i>/</i>') : capOf(DEED[key], pic));
 /** It takes time or many presses. */

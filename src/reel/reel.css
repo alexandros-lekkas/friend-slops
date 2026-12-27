@@ -20,9 +20,9 @@ body.reeling :is(#end, #hud, #menu, #card) { visibility: hidden; }
 #reel .btn[data-how=wait] .ui-icon { opacity: 0.4; }
 #reel .btn[data-how=off]::after { content: ''; position: absolute; left: 18%; right: 18%; top: calc(50% - 3px); height: 6px; border-radius: 3px; background: var(--ui-blood, #dc5444); box-shadow: 0 0 0 2.5px var(--ui-edge, #24161a); rotate: 45deg; }
 #reel > .row { gap: 6px; }
-#reel > .row .btn:not(.round) { min-width: 0; --h: 62px; font-size: 22px; --icon: 24px; gap: 7px; }
+#reel > .row .btn:not(.round) { min-width: 0; --h: 62px; font-size: calc((22px) * var(--text-scale, 1)); --icon: 24px; gap: 7px; }
 @media (max-width: 520px), (max-height: 520px) {
   #reel > .row { zoom: 1; bottom: max(12px, env(safe-area-inset-bottom)); }
-  #reel > .row .btn:not(.round) { --h: 58px; font-size: clamp(16px, 4.6vw, 20px); --icon: 20px; gap: 4px; }
+  #reel > .row .btn:not(.round) { --h: 58px; font-size: calc((clamp(16px, 4.6vw, 20px)) * var(--text-scale, 1)); --icon: 20px; gap: 4px; }
   #reel .btn.round { width: 56px; height: 56px; --icon: 25px; }
 }
