@@ -14,10 +14,14 @@ export interface Gate {
   load?: () => Promise<{ default: Open }>;
   /** Where it stands, in radians from the way straight ahead, right is positive. */
   turn: number;
+  /** Centre of its clearing on the east path, for gates beyond the original plaza. */
+  clearing?: number;
 }
 
-/** The free places round the plaza, in the order they are given away. The other side is water. */
-export const PLACES = [0, 0.84, 1.37, 2.42];
+export function gatePlace(index: number): Pick<Gate, 'turn' | 'clearing'> {
+  if (index < 2) return { turn: index === 0 ? 0 : 0.84 };
+  return { turn: index % 2 ? Math.PI : 0, clearing: 24 + 12 * Math.floor((index - 2) / 2) };
+}
 
 const GAMES: Omit<Gate, 'turn'>[] = [
   { game: 'hungry-totem', name: 'Totem', color: '#e0762a' },
@@ -26,7 +30,7 @@ const GAMES: Omit<Gate, 'turn'>[] = [
 ];
 
 /** Each game takes the next free place. The plaza clears the ground, the path and the trees for it. */
-export const GATES: Gate[] = GAMES.map((game, i) => ({ ...game, turn: PLACES[i] }));
+export const GATES: Gate[] = GAMES.map((game, i) => ({ ...game, ...gatePlace(i) }));
 
 /** Register each GateGame's import here. Its offline file list lives in tools/packs.mjs. */
 export const gamesAt = {

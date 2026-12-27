@@ -22,7 +22,7 @@ Add the line at the end of `GAMES` in `src/games/load.ts`:
 
 Slop shows the way to it too. `name: 'Hop'` in that line is the word under its patch, and a square picture of the gate, about 144 pixels, goes to `src/games/gates/hop.webp`. Without them it is called as its folder and shows its first letter.
 
-Run `npm run dev`, open the address with `/?test` behind it, host a room and turn right. Yours is the gate after the casino. Walk through, start, run and jump. Then make it your own, one file at a time.
+Run `npm run dev`, open the address with `/?test` behind it, host a room and turn right. Follow the sandy path east from the middle. New gates stand on either side of it, two per clearing. Press Slop and choose a game to walk there. Back and More turn the pages when the patches fill up. Walk through, start, run and jump. Then make it your own, one file at a time.
 
 ### rules.ts: what happens
 
@@ -193,7 +193,6 @@ Write [Rules](../src/games/party/types.ts) yourself for another way of moving, w
 
 - **New clothes**: a builder in `CLOTHES` in `src/render/cast.ts`, then the bake described in [AGENTS.md](../AGENTS.md), and a pattern for the files in `tools/packs.mjs` so only your players download them.
 - **New sounds**: the bank in `src/audio/bank.ts`. Let `only` give them the name of your gate, and they are made when somebody walks up to it.
-- **A fifth game**: the plaza has four places, `PLACES` in `src/games/load.ts`. Another one needs more plaza.
 
 ## Check
 

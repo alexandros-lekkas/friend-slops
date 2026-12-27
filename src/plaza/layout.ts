@@ -17,9 +17,24 @@ export const ARRIVE = 11.6;
 export const along = (turn: number, far: number, aside = 0): [x: number, z: number] =>
   [Math.sin(turn) * far + Math.cos(turn) * aside, -Math.cos(turn) * far + Math.sin(turn) * aside];
 
+/** Gates face across the east path. The first two keep their old radial positions. */
+export const LANE_Z = -2.5;
+export const laneEnd = GATES.at(-1)?.clearing ?? 0;
+export function gatePoint(g: Gate, far: number, aside = 0): [number, number] {
+  if (!g.clearing) return along(g.turn, far, aside);
+  const [x, z] = along(g.turn, far - RADIUS + 9, aside);
+  return [g.clearing + x, LANE_Z + z];
+}
+function laneDistance(x: number, z: number) {
+  return Math.hypot(x - Math.max(9, Math.min(laneEnd, x)), z - LANE_Z);
+}
+function inside(x: number, z: number, margin = 0) {
+  return Math.hypot(x, z) <= RADIUS + margin || !!laneEnd && laneDistance(x, z) <= 10 + margin;
+}
+
 /** Before a gate: whoever wants to play stands here. */
 export const PAD = 2.3;
-export const padOf = (g: Gate): [x: number, z: number] => along(g.turn, RADIUS - 3.6);
+export const padOf = (g: Gate): [x: number, z: number] => gatePoint(g, RADIUS - 3.6);
 /** So near that its game may come and get ready. Nobody on the straight way to another gate comes that near. */
 export const near = (g: Gate, x: number, z: number): boolean => { const [px, pz] = padOf(g); return Math.hypot(x - px, z - pz) < 12; };
 export const onPad = (g: Gate, x: number, z: number): boolean => { const [px, pz] = padOf(g); return Math.hypot(x - px, z - pz) < PAD; };
@@ -29,13 +44,12 @@ export interface Block { x: number; z: number; r: number; tall?: boolean }
 const at = ([x, z]: [number, number], r: number, tall = false): Block => ({ x, z, r, tall });
 export const TORCHES = [[-4.5, -14.9], [4.5, -14.9]];
 /** Whether a gate, its walls or its path need this spot. Hungry Totem's shrine grew up among its trees. */
-const cleared = ([x, z, r]: number[]) => GATES.slice(1).some(({ turn }) => {
+const cleared = ([x, z, r]: number[]) => !!laneEnd && x > 8 && Math.abs(z - LANE_Z) < 2 + r || GATES.slice(1, 2).some(({ turn }) => {
   const far = x * Math.sin(turn) - z * Math.cos(turn), aside = Math.abs(x * Math.cos(turn) + z * Math.sin(turn));
   return far > 0 && aside < (far < 12 ? 1.6 : r > 1 ? 6.7 : 4.2);
 });
 /** Whether scenery here would stand over the way to a new gate. The first two have theirs composed by hand. */
-export const crowds = (x: number, z: number, wide: number) => GATES.slice(2).some(({ turn }) =>
-  x * Math.sin(turn) > z * Math.cos(turn) && Math.abs(x * Math.cos(turn) + z * Math.sin(turn)) < wide);
+export const crowds = (x: number, z: number, wide: number) => !!laneEnd && x > 8 && Math.abs(z - LANE_Z) < wide;
 /** Position and girth. Slender silver birches grow in pairs at the wood's edge. */
 export const TREES = [
   [-6.38, 10.77, 1.05], [7.03, 12.64, 0.84], [13.7, 3.2, 1.42], [14, 8, 0.83], [9, 14, 1.19],
@@ -54,16 +68,16 @@ export const BLOCKS: Block[] = [
   ...[-1, 0, 1].map((s) => at([HULL[0] + s, HULL[1] - s * 0.37], 0.78)),
   ...[-1, 1].flatMap((s) => [
     at([4.75 * s, -17.6], 1.63, true),
-    ...GATES.slice(1).flatMap(({ turn }) => [
-      at(along(turn, 15.77, s * 3.12), 0.65, true),
-      at(along(turn, 16.8, s * 3.63), 1.26, true),
-      at(along(turn, 18.5, s * 4.72), 1.26, true),
+    ...GATES.slice(1).flatMap((gate) => [
+      at(gatePoint(gate, 15.77, s * 3.12), 0.65, true),
+      at(gatePoint(gate, 16.8, s * 3.63), 1.26, true),
+      at(gatePoint(gate, 18.5, s * 4.72), 1.26, true),
     ]),
   ]),
 ];
 
 const { hypot, sin, cos, abs, min, max } = Math;
-const paths = GATES.slice(1).map(({ turn }) => [sin(turn), cos(turn)]);
+const paths = GATES.slice(1, 2).map(({ turn }) => [sin(turn), cos(turn)]);
 const fade = (value: number) => {
   const t = max(0, min(1, value));
   return t * t * (3 - 2 * t);
@@ -85,6 +99,8 @@ export function land(x: number, z: number): number {
   const shore = inland(x, z);
   let hills = fade((r - FLOOR) / 8) * fade((abs(x) - 3.1) / 3);
   for (const [s, c] of paths) hills *= fade((abs(x * c + z * s) - 2) / 3);
+  if (laneEnd) hills *= 1 - fade((x - 3) / 4) * (1 - fade((abs(z - LANE_Z) - 2) / 2));
+  if (laneEnd && x > 15) hills *= 1 - fade((x - 15) / 4);
   const height = LEVEL + hills * (0.86 + 0.46 * sin(x * 0.59 + z * 0.4) + 0.34 * cos(z * 0.96));
   const rise = fade(max(abs(x - 10.1) - 2.3, abs(z - 3.4) - 3.36) / 2.6);
   return (LEVEL + (height - LEVEL) * rise) * fade(shore / 3.8) + min(0, shore * 0.28);
@@ -151,6 +167,14 @@ export function traffic(x: number, z: number) {
   const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
   let gate = Infinity;
   for (const [s, c] of paths) gate = min(gate, abs(x * c + z * s + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x * s + z * c));
+  if (laneEnd && x > 0) {
+    gate = min(gate, abs(z - LANE_Z * min(1, x / 8)) + max(0, x - laneEnd));
+    if (x >= 18) {
+      const clearing = 24 + 12 * Math.round((x - 24) / 12);
+      const index = 2 + 2 * ((clearing - 24) / 12) + Number(z > LANE_Z);
+      if (GATES[index]) gate = min(gate, abs(x - clearing) + max(0, abs(z - LANE_Z) - 8));
+    }
+  }
   const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
   return fade((2.29 - min(gate, trail, shore + 0.67) + 0.085 * sin(x * 3 + z)) / 1.27);
 }
@@ -205,6 +229,9 @@ export function walk(w: Walker, push: Push, dt: number): void {
   }
 }
 
+function xOnPath(x: number, z: number) {
+  return laneDistance(x, z) - 10 < hypot(x, z) - RADIUS;
+}
 function fence(w: Walker): void {
   // Round things: out along the shortest way, so one slides along them.
   for (const b of BLOCKS) {
@@ -216,7 +243,15 @@ function fence(w: Walker): void {
     slide(w, nx, nz);
   }
   const out = Math.hypot(w.x, w.z), most = RADIUS - BODY;
-  if (out > most) {
+  if (laneEnd && xOnPath(w.x, w.z)) {
+    const cx = max(9, min(laneEnd, w.x)), d = laneDistance(w.x, w.z), rim = 10 - BODY;
+    if (d > rim) {
+      const nx = (w.x - cx) / d, nz = (w.z - LANE_Z) / d;
+      w.x = cx + nx * rim;
+      w.z = LANE_Z + nz * rim;
+      slide(w, -nx, -nz);
+    }
+  } else if (out > most) {
     slide(w, -w.x / out, -w.z / out);
     w.x *= most / out;
     w.z *= most / out;
@@ -247,28 +282,30 @@ export function clearBehind(x: number, z: number, yaw: number, most: number): nu
 /** Through the gate, and not only near it. */
 export function throughGate(x: number, z: number): Gate | undefined {
   return GATES.find((g) => {
-    const far = x * Math.sin(g.turn) - z * Math.cos(g.turn), aside = x * Math.cos(g.turn) + z * Math.sin(g.turn);
-    return far > RADIUS - 2.37 && Math.abs(aside) < 1.7;
+    const [gx, gz] = gatePoint(g, RADIUS), dx = x - gx, dz = z - gz;
+    const far = dx * Math.sin(g.turn) - dz * Math.cos(g.turn), aside = dx * Math.cos(g.turn) + dz * Math.sin(g.turn);
+    return far > -2.37 && far < 2 && Math.abs(aside) < 1.7;
   });
 }
 /** Out of it again: before the gate, with the back to it. */
 export function outside(g: Gate, nth: number): { x: number; z: number; yaw: number } {
   const { x: side, z: row } = arrival(nth);
-  const [x, z] = along(g.turn, RADIUS - 4 + row - ARRIVE, side * 0.87);
-  return { x, z, yaw: Math.atan2(-x, -z) };
+  const [x, z] = gatePoint(g, RADIUS - 4 + row - ARRIVE, side * 0.87);
+  return { x, z, yaw: g.clearing ? -g.turn : Math.atan2(-x, -z) };
 }
 // --- What goes over the line ------------------------------------------------------------------------------------
 
 /** No match message begins with it (net/wire.ts). */
 const TAG = 0xb7;
 const LONG = 12;
+const positionScale = laneEnd ? Math.min(1000, Math.floor(32767 / (laneEnd + 11))) : 1000;
 export const isPlace = (m: Uint8Array): boolean => m[0] === TAG && m.length === LONG;
 /** `room`: 0 is the plaza, and then the gates from 1. */
 export function packPlace(w: Walker, room = 0): Uint8Array {
   const m = new DataView(new ArrayBuffer(LONG));
   m.setUint8(0, TAG);
-  m.setInt16(1, Math.round(w.x * 1000));
-  m.setInt16(3, Math.round(w.z * 1000));
+  m.setInt16(1, Math.round(w.x * positionScale));
+  m.setInt16(3, Math.round(w.z * positionScale));
   // Preserve centimetres for ordinary jumps, spend the remaining codes on longer falls.
   m.setUint8(5, Math.min(255, Math.max(0, Math.round(w.y <= 1.5 ? w.y * 100 : 150 + (w.y - 1.5) * 20))));
   m.setInt16(6, Math.round(Math.atan2(Math.sin(w.yaw), Math.cos(w.yaw)) * 10000));
@@ -282,8 +319,8 @@ export function packPlace(w: Walker, room = 0): Uint8Array {
 export function readPlace(bytes: Uint8Array): (Walker & { room: number }) | undefined {
   if (!isPlace(bytes)) return undefined;
   const m = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-  const [x, z] = [m.getInt16(1) / 1000, m.getInt16(3) / 1000];
-  if (Math.hypot(x, z) > RADIUS + 0.1) return undefined;
+  const [x, z] = [m.getInt16(1) / positionScale, m.getInt16(3) / positionScale];
+  if (!inside(x, z, 0.1)) return undefined;
   const room = m.getUint8(11);
   if (room > GATES.length) return undefined;
   const [vx, vz] = [m.getInt8(8) / 12, m.getInt8(9) / 12];
@@ -303,7 +340,7 @@ export function destination(from: Point3, ray: Point3): (Point & { gate?: Gate }
   const above = (t: number) => from.y + ray.y * t > ground(from.x + ray.x * t, from.z + ray.z * t);
   for (let i = 1; i <= 420; i++) {
     const t = i * step;
-    if (hypot(from.x + ray.x * t, from.z + ray.z * t) > RADIUS || above(t)) continue;
+    if (!inside(from.x + ray.x * t, from.z + ray.z * t) || above(t)) continue;
     let low = t - step;
     floor = t;
     for (let j = 0; j < 6; j++) {
@@ -317,14 +354,15 @@ export function destination(from: Point3, ray: Point3): (Point & { gate?: Gate }
     const [nx, nz] = along(gate.turn, 1);
     const forward = nx * ray.x + nz * ray.z;
     if (forward <= 0) continue;
-    const t = (RADIUS - nx * from.x - nz * from.z) / forward;
+    const [gx, gz] = gatePoint(gate, RADIUS);
+    const t = (nx * (gx - from.x) + nz * (gz - from.z)) / forward;
     if (t <= 0 || t > floor || from.y + t * ray.y > LEVEL + 8) continue;
-    const side = nz * (from.x + t * ray.x) - nx * (from.z + t * ray.z);
-    if (Math.abs(side) <= 3.6) return { x: nx * (RADIUS - 1.5), z: nz * (RADIUS - 1.5), gate };
+    const side = nz * (from.x + t * ray.x - gx) - nx * (from.z + t * ray.z - gz);
+    if (Math.abs(side) <= 3.6) return { x: gx - nx * 1.5, z: gz - nz * 1.5, gate };
   }
   if (!Number.isFinite(floor)) return;
   const x = from.x + ray.x * floor, z = from.z + ray.z * floor;
-  if (Math.hypot(x, z) <= RADIUS - BODY) return { x, z };
+  if (inside(x, z, -BODY)) return { x, z };
 }
 
 /** Slow down over the last metre so the ordinary walking physics can stop on the spot. */
@@ -350,7 +388,17 @@ function reaches(from: Point, to: Point): Point | undefined {
 /** The way to a gate: straight, or over the open middle where something stands between. */
 export function way(from: Point, gate: Gate): Point[] {
   const spot = ([x, z]: [number, number]): Point => ({ x, z });
-  const door = spot(along(gate.turn, RADIUS - 1.5)), front = spot(along(gate.turn, RADIUS - 6));
+  const door = spot(gatePoint(gate, RADIUS - 1.5)), front = spot(gatePoint(gate, RADIUS - 6));
+  const mouth = { x: 9, z: LANE_Z };
+  if (gate.clearing) {
+    const approach = from.x > 18 ? [{ x: from.x, z: LANE_Z }] : viaMiddle(from, mouth);
+    return [...approach, { x: gate.clearing, z: LANE_Z }, door];
+  }
+  if (from.x > 18 && laneEnd) return [{ x: from.x, z: LANE_Z }, mouth, ...way(mouth, gate)];
+  return viaMiddle(from, door, front);
+}
+function viaMiddle(from: Point, door: Point, front = door): Point[] {
+  const spot = ([x, z]: [number, number]): Point => ({ x, z });
   const over = [[front, door], ...[2, 5, 8].flatMap((far) => Array.from({ length: 8 }, (_, i) => [spot(along((i * Math.PI) / 4, far)), front, door]))];
   for (const steps of [[door], ...over]) {
     let at: Point | undefined = from;
