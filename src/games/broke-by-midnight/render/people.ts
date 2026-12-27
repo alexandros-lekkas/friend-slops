@@ -36,6 +36,9 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
   if (lit.has(material)) return material;
   lit.add(material);
   if (['casinogold', 'casinojade'].includes(cut)) material.defines = { ...material.defines, SEQUINS: 1 };
+  if (['casinoboa', 'guestplume'].includes(cut)) material.defines = { ...material.defines, PLUMES: 1 };
+  // Satin catches the lamps. Wool, denim and velvet do not.
+  if (cut === 'casinocoral' || cut === 'casinovarsity') material.defines = { ...material.defines, SATIN: 1 };
   if (['casinowrap', 'casinotux', 'casinocopper'].includes(cut)) material.defines = { ...material.defines, VELVET: 1 };
   if (cut !== 'staffshark') material.defines = { ...material.defines, WARM_LAMP: 1 };
   const before = material.onBeforeCompile, key = material.customProgramCacheKey();
@@ -48,17 +51,23 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
       float windowLight = smoothstep(-0.65, 0.9, dot(normal, vec3(-0.74, 0.4, 0.54))) * open;
       if (flesh) {
         // The soft lamp must reach the forearms even on the inside of a bent elbow.
+        float fill = 0.18 + 0.35 * smoothstep(4.0, 15.0, vViewPosition.z);
         #ifdef WARM_LAMP
-          // Compress the brightest skin under the lamps so a white eye still reads.
-          float pale = smoothstep(0.52, 0.79, paint.g);
-          outgoingLight *= mix(vec3(0.89, 0.65, 0.66), vec3(0.89, 0.44, 0.49), pale);
+          // One tone from the face to the hands. Shade changes how light it is and hardly its colour,
+          // so that a chin does not burn red and golden skin does not turn yellow.
+          const vec3 SEEN = vec3(0.3, 0.55, 0.15);
+          vec3 own = paint * paint;
+          vec3 tone = pow(own, vec3(1.06)) * mix(vec3(1.12, 0.86, 0.74), vec3(1.0, 0.77, 0.76), smoothstep(0.69, 0.77, paint.g));
+          tone.g *= 1.0 - max(0.0, own.g - own.b * 1.55);
+          float bright = min(0.74, 0.62 * pow(max(dot(outgoingLight, SEEN) / dot(own, SEEN), 0.05) / 0.62, 0.62));
+          outgoingLight = mix(outgoingLight * 0.8, tone * bright, 0.88);
+          outgoingLight = max(outgoingLight, tone * fill);
         #else
           outgoingLight *= vec3(0.79, 0.99, 1.09);
+          outgoingLight = max(outgoingLight, paint * sqrt(paint) * fill * vec3(1.0, 0.91, 0.81));
         #endif
-        float fill = 0.18 + 0.35 * smoothstep(4.0, 15.0, vViewPosition.z);
-        outgoingLight = max(outgoingLight, paint * sqrt(paint) * fill * vec3(1.0, 0.91, 0.81));
         #ifdef WARM_LAMP
-          outgoingLight += base * vec3(0.12, 0.14, 0.16) * (0.38 + windowLight);
+          outgoingLight += tone * 0.13 * (0.38 + windowLight);
         #else
           outgoingLight += base * vec3(0.09, 0.29, 0.46) * (0.32 + windowLight);
         #endif
@@ -84,13 +93,28 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
       if (cloth || hair || hide) {
         outgoingLight += base * vec3(0.19, 0.18, 0.14) * windowLight;
         outgoingLight += base * 0.3 * smoothstep(6.0, 16.0, vViewPosition.z) * open;
-        outgoingLight += vec3(0.065, 0.094, 0.135) * edge * edge * windowLight;
+        #ifdef PLUMES
+          // Down glows through at its tips.
+          outgoingLight += base * (0.12 + 0.5 * edge) * open;
+        #else
+          outgoingLight += vec3(0.065, 0.094, 0.135) * edge * edge * windowLight;
+        #endif
       }
+      #ifdef WARM_LAMP
+        bool matt = cloth;
+        #ifdef SATIN
+          matt = cloth && vRest.y < 0.5 && max(base.r, base.g) < 0.2;
+        #endif
+        if (matt) {
+          outgoingLight -= min(outgoingLight * 0.8, min(glint, vec3(0.34)) * 0.45 + reflected * grazing * 0.4 + vec3(0.05, 0.07, 0.1) * edge * edge * windowLight);
+          outgoingLight *= 0.92 + 0.16 * fract(52.982 * fract(dot(floor(vRest * 260.0), vec3(0.0671, 0.00583, 0.0311))));
+        }
+      #endif
       #ifdef VELVET
         if (cloth) {
           float nap = fract(52.982 * fract(dot(vRest, vec3(9.86, 2.26, 7.59))));
           if (base.g < 0.15) {
-            outgoingLight = max(vec3(0.0), outgoingLight - 0.76 * glint) * (0.72 + 0.17 * nap);
+            outgoingLight = outgoingLight * (0.72 + 0.17 * nap);
             outgoingLight += vec3(0.105, 0.013, 0.033) * edge * edge * open;
           } else {
             outgoingLight *= 0.85 + 0.24 * nap;
