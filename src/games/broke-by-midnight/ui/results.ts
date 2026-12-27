@@ -55,11 +55,13 @@ export class Results {
     $('settled').classList.toggle('loss', !!p?.out);
     $('soon').hidden = over && host;
     if (over && !host) $('soon').textContent = 'Back to plaza soon';
+    const again = $('again');
+    again.hidden = !over || !host;
     next.hidden = over && !host;
     next.disabled = !over && !!p?.ready;
     next.textContent = over ? 'Plaza' : p?.ready ? 'Ready' : 'Next night';
     this.choices(w, p, all);
-    if (entering && !next.hidden) next.focus({ preventScroll: true });
+    if (entering && !next.hidden) (again.hidden ? next : again).focus({ preventScroll: true });
   }
 
   private choices(w: World, p: Player, all: Stand[]) {

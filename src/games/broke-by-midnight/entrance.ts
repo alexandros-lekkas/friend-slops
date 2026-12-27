@@ -75,6 +75,7 @@ class Casino extends Round<World, Act, Event> {
       if (this.current?.world.phase === 'night') this.act({ k: 'ready' });
       else if (this.current?.world.phase === 'over' && app.room()?.hosting) this.end();
     };
+    $('again').onclick = () => this.again();
     $('talk').onclick = app.mic;
     $('t-menu').onclick = () => this.pause();
     $('t-menu').append(icon('menu'));
