@@ -1,10 +1,11 @@
+import { padSign } from './gamepad';
 /**
  * All the controls in one picture, as they are on this device: the keyboard and the mouse with what each key does,
  * or the thumbs' buttons where they are in play. From the pause, and before the first chapter of the tutorial.
  */
 import './manual.css';
 import { pic } from './hud-icons';
-import { DEEDS, capOf, keyOf, type Deed } from './settings';
+import { DEEDS, keyCapOf, keyOf, type Deed } from './settings';
 import { icon } from './ui';
 
 interface Does { picture: string; word: string }
@@ -38,7 +39,7 @@ const ROWS: [code: string, wide: number][][] = [
   [['', 3.25], ['Space', 5.5], ['', 2.75]],
 ];
 
-const cap = (d: Deed, { picture, word }: Does, wide = 1): string => `<div class="cap${d === 'KeyE' ? ' turns' : ''}" style="--w:${wide}"><kbd>${capOf(d, icon)}</kbd><span>${picture}</span><b>${word}</b></div>`;
+const cap = (d: Deed, { picture, word }: Does, wide = 1): string => `<div class="cap${d === 'KeyE' ? ' turns' : ''}" style="--w:${wide}"><kbd>${keyCapOf(d, icon)}</kbd><span>${picture}</span><b>${word}</b></div>`;
 
 /** Where each key is now, also when somebody moved it. */
 export function keyboard(killer: boolean): string {
@@ -70,11 +71,11 @@ function gamepad(killer: boolean): string {
   const d = doesOf(killer);
   const rows = [
     ['LS', 'Walk'], ['RS', 'Look'], ['L3', 'Run'], ['R3', d.KeyV.word],
-    ['A', d.Space.word], ['B', d.KeyG.word], ['X', d.KeyE.word], ['Y', d.KeyF.word],
-    ['LT', d.Grab.word], ['RT/RB', d.Click.word], ['LB', d.KeyQ.word], ['→', d.KeyR.word],
-    ['↑', d.KeyL.word], ['↓', d.KeyB.word], ['View', 'Map'], ['Start', 'Pause'],
+    ['0', d.Space.word], ['1', d.KeyG.word], ['2', d.KeyE.word], ['3', d.KeyF.word],
+    ['6', d.Grab.word], ['7', d.Click.word], ['4', d.KeyQ.word], ['→', d.KeyR.word],
+    ['↑', d.KeyL.word], ['↓', d.KeyB.word], ['8', 'Map'], ['9', 'Pause'],
   ];
-  return `<div class="bindings">${rows.map(([key, word]) => `<div><kbd>${key}</kbd>${word}</div>`).join('')}</div>`;
+  return `<div class="bindings">${rows.map(([key, word]) => `<div><kbd${/^\d+$/.test(key) ? ` data-pad-sign="${key}"` : ''}>${/^\d+$/.test(key) ? padSign(Number(key)) : key}</kbd>${word}</div>`).join('')}</div>`;
 }
 
 /** The real buttons, each in its place, with a word beside it. */
@@ -154,7 +155,7 @@ export class Manual {
     this.from = document.activeElement;
     if (this.touch) this.box.replaceChildren(thumbs(killer));
     else this.box.innerHTML = keyboard(killer);
-    if (document.body.dataset.plaza) this.box.insertAdjacentHTML('beforeend', gamepad(killer));
+    this.box.insertAdjacentHTML('beforeend', gamepad(killer));
     this.box.insertAdjacentHTML('beforeend', `<p class="six">${killer ? 'Stop the crew. If half escape, you lose.' : 'Half the crew must escape. In a game of six, that’s three.'}</p><button class="btn main" type="button">${go}</button>`);
     this.box.hidden = false;
     this.box.querySelector<HTMLElement>('.btn')!.focus({ preventScroll: true });

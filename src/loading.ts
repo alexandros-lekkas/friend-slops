@@ -1,3 +1,4 @@
+import { reducedMotion } from './settings';
 import { cleanLook } from './safe';
 import './loading.css';
 import './who.css';
@@ -75,7 +76,6 @@ const tallNow = () => innerWidth / innerHeight < 0.8;
 const fileOf = (art: string, tall: boolean) => `/art/load-${art}${tall ? '-tall' : ''}`;
 const anyFriend = () => ['survivor', 'traitor'][Math.floor(Math.random() * 2)];
 
-const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const part = (kind: string, inside = '') => `<i class="${kind}">${inside}</i>`;
 
 export class Loading {
@@ -201,7 +201,7 @@ export class Loading {
   private ran?: { file: string; runner: HTMLImageElement; behind: HTMLImageElement };
   /** Fetched while two of them wait in the room, and again when somebody chooses another body. */
   runner(look: number, moving = false): HTMLImageElement {
-    const file = `/art/${moving && !CALM.matches ? 'go' : 'run'}-${cleanLook(look)}.webp`;
+    const file = `/art/${moving && !reducedMotion() ? 'go' : 'run'}-${cleanLook(look)}.webp`;
     if (this.ran?.file === file) return this.ran.runner;
     const [runner, behind] = [file, `${fileOf('survivor', tallNow())}-behind.webp`].map((src) => Object.assign(new Image(), { src, alt: '' }));
     runner.className = 'runner';
@@ -288,7 +288,7 @@ export class Loading {
     this.took = this.took * 0.4 + took * 0.6;
     localStorage.setItem('took', String(Math.round(this.took)));
     this.burn(this.shown(), 1, 120);
-    if (CALM.matches) return;
+    if (reducedMotion()) return;
     const lids = $('lids');
     lids.classList.remove('blink');
     void lids.offsetWidth;

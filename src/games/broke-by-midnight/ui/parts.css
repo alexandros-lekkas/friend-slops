@@ -17,4 +17,4 @@
 .btn:disabled { opacity: 1; filter: saturate(0.75) brightness(0.86); }
 .knob { --face: var(--walnut); --size: 54px; flex: none; display: grid; place-items: center; width: var(--size); height: var(--size); padding: 0; border-radius: 50%; font-size: calc(var(--size) * 0.44); box-shadow: 0 0 0 1.5px #3a180a, 0 2px 0 1.5px #4d2a0c, 0 5px 10px #0008; transition: transform 0.08s, filter 0.12s; }
 .knob .icon, .btn .icon { display: grid; vertical-align: 0; }
-.quiet { min-height: 44px; padding: 0 14px; font: 800 17px Nunito, sans-serif; color: var(--bone); opacity: 0.86; text-shadow: 0 1px 3px #000a; border-radius: 10px; }
+.quiet { min-height: 44px; padding: 0 14px; font: 800 calc(17px * var(--text-scale, 1)) Nunito, sans-serif; color: var(--bone); opacity: 0.86; text-shadow: 0 1px 3px #000a; border-radius: 10px; }

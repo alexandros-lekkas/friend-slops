@@ -117,12 +117,14 @@ export default game({
 
 **The line in load.ts**
 
+Keep it on one line: the build reads it too. It finds your files by following `model` and `load`, so they may have any name.
+
 | | | Without it |
 |---|---|---|
-| `game` | A name of your own, for messages | needed |
+| `game` | A name of your own in lowercase and dashes, for messages and files | needed |
 | `color` | The curtain between plaza and game | needed |
 | `model` | The gate, as above | needed |
-| `load` | The entrance, as above. Keep the file name `entrance.ts`: the build finds a game's own files by it | needed |
+| `load` | The entrance, as above | needed |
 
 **`game({ … })` in entrance.ts**
 
@@ -132,7 +134,7 @@ export default game({
 | `players` | `[fewest, most]`, up to 8 | needed |
 | `rules` | From rules.ts | needed |
 | `winner(w)` | The seat that won, or words such as `'Draw'` | needed |
-| `scene(scene, signal)` | Build the place once. Return `(w, dt, seconds, me, people) => { … }` to move things in every picture, in the lobby too, where `w` is a world that has not begun. `people[seat].head`, `.chest` and `.hand` carry whatever you `add` to them. Give `signal` to listeners and downloads | needed |
+| `scene(scene, signal, juice)` | Build the place once. Return `(w, dt, seconds, me, people) => { … }` to move things in every picture, in the lobby too, where `w` is a world that has not begun. `people[seat].head`, `.chest` and `.hand` carry whatever you `add` to them. Give `signal` to listeners and downloads | needed |
 | `mood` | Light, sky and fog: `day` or `night` from `src/render/light.ts`, or your own, as below | `day`, the light of the plaza |
 | `color` | Of the main button | `'#ffc044'` |
 | `style` | `{ letters, plate, font? }`: colours of the writing and of the plate under it, and a CSS font | dark on cream |
@@ -142,7 +144,7 @@ export default game({
 | `view(camera, w, dt, stage)` | A camera of your own, such as one from above. Place it and return true; keys then go by the screen. Without it the camera follows from behind | follows |
 | `freeCursor` | True keeps the mouse free, to drag and aim with | caught |
 | `follow(w, seat)` | Another spot for the usual camera to follow: a disguise, or a friend after you are out | yourself |
-| `floor` | True when the ground rises and falls, as on stairs. Nobody jumps then | flat |
+| `floor` | True when people always stand and nobody jumps, as on stairs. Hills, steps and lifts one can jump on belong into `floor` of the rules, [as below](#ground-that-is-not-level) | they jump |
 | `pose(id, count, runner)` | Change where one person is drawn, just before drawing, as for a load carried by two | as walked |
 | `visible(w, id, viewer)` | Whether this viewer sees that person and their name, on the host too. What goes over the line is hidden by `visible` in the rules | everybody |
 | `stopped()` | The match has ended or been left | |
@@ -151,8 +153,35 @@ export default game({
 | `sounds` | Names of the few effects this game uses, made when its lobby opens | none |
 | `outfit` | Clothes for everybody, a name from `WEARS` in `src/render/cast.ts` | `'plaza'`, their own |
 | `prompt(w, me)` | One short line at the top | none |
-| `buttons` | `[{ label: 'Push', key: 'KeyE', action: { k: 'push' } }]`. KeyE, KeyF and KeyG are X, Y and B on a gamepad | none |
-| `event(e, me, sound)` | What to do with an event from the rules, such as `sound.effect('knock')`. The names are in `effects` in `src/audio.ts` | nothing |
+| `buttons` | `[{ label: 'Push', key: 'KeyE', action: { k: 'push' } }]`, [as below](#buttons). KeyE, KeyF and KeyG are X, Y and B on a gamepad | none |
+| `event(e, me, sound, juice)` | What to do with an event from the rules, such as `sound.effect('knock')`, whose names are in `effects` in `src/audio.ts`, or `juice.burst('splash', e.x, e.y, e.z)`, [as below](#party-effects) | nothing |
+
+### Buttons
+
+Each shows its key, or the button of the pad in hand, before its word. On a phone it is a round picture beside the jump button, up to five of them, and the word goes once it has been pressed twice. Nothing to do for that. Common words such as Throw, Roll, Build, Smash, Push, Lamp or Door find their picture by themselves; for others give `icon`, a name from `OWN` in [buttons.ts](../src/games/buttons.ts) or `SIGNS` in `src/ui.ts`, or an `<svg>`. Label and icon may depend on the player, and an empty label hides the button:
+
+```ts
+buttons: [
+  { label: (w, me) => w.players[me].y > 1 ? 'Smash' : 'Throw', key: 'KeyE', action: { k: 'use' } },
+  { label: (w, me) => w.state.ghost === me ? 'Boo' : '', key: 'KeyF', action: { k: 'boo' }, ready: (w, me) => 1 - (w.state.ready[me] - w.clock) / 3 },
+],
+```
+
+`ready` dims it while it is false or below 1, and a number fills a ring. A press still goes to the rules, which decide. Do not place or write on these buttons in a stylesheet of your own, and leave keys out of `prompt`.
+
+Names of friends hang clear of the prompt and of each other by themselves.
+
+### Ground that is not level
+
+```ts
+floor: (w, x, z, seat) => x > 3 ? 1.6 : x > 0 ? x * 0.5 : seat === w.state.ghost ? -1 : 0,
+```
+
+In the rules, not in the entrance. People walk up and down slopes and steps of up to half a metre, are stopped by what is higher, fall where it drops, and can jump onto ledges. They also ride whatever rises. Host and guest both ask, many times a second: no luck in it, `sin` and `cos` from `src/sim/exact.ts`, and let what moves go by `w.clock`, since a guest hears of `w.state` later. Start places are put on it by themselves. Drawing the ground is yours.
+
+### Sounds with a place
+
+`sound.effect('knock', { at: e })` for an event with `x`, `y` and `z`, or `{ at: e.id }` for the seat of whoever does it. It is quieter further off and comes from its side, as you look now. Without `at` it is as loud for everybody.
 
 ### Music and effects
 
@@ -199,6 +228,7 @@ Ready scenery is in `src/render/`: palms, bushes, ferns and rocks in `plants.ts`
 | `spawn(p, w)` | Where `p` starts | in a row on z = 0, facing −z |
 | `bots` | With fewer people than this, bots take the seats that are left. A friend who comes late takes one over | none |
 | `bot(p, w)` | The keys a bot presses now: `{ mx, mz, sprint, jump }`, with `mx` and `mz` a direction | they run about near the middle |
+| `floor(w, x, z, seat)` | How high the ground is, [as below](#ground-that-is-not-level) | level, at 0 |
 | `fence(p, w)` | Keep `p` inside. `p.id` is the seat, for whoever is slower or may go further. Host and guest both run it, so no luck in here | no edge |
 | `valid(a)` | Whether an action from a button has the right shape | every action is refused |
 | `act(w, seat, a, events)` | Do it, after checking whose turn it is | nothing |
@@ -208,6 +238,30 @@ Ready scenery is in `src/render/`: palms, bushes, ferns and rocks in `plants.ts`
 For bots of your own, call `join(name, look)` in `start` of the [Rules](../src/games/party/types.ts) and move them with `stride` from `src/sim/stride.ts` in `step`.
 
 A player's `id` is their seat and stays theirs. Skip those with `here` false: they left, and get their seat back when they return. Players and events are public, so secrets belong in the state. Whoever comes during a round plays the next one.
+
+### Party effects
+
+Every game made with `game({ … })` has these without a line of code: 3, 2, 1, Go! before each round, footprints, a puff of dust and a small squash on landing, a short slow finish, and confetti over the winner. Nobody moves and `clock` stays at 0 while it counts, so a test that plays through the screen has to wait 180 ticks.
+
+For moments of your own, `event` and `scene` get `juice`. Push an event with its place from `step` in the rules, then answer it in `entrance.ts`. The places are in metres and `y` is the ground there. Use what fits:
+
+```ts
+event(e, me, sound, juice) {
+  if (e.type === 'fell') juice.burst('splash', e.x, e.y, e.z);          // into the water
+  if (e.type === 'scored') juice.burst('confetti', e.x, e.y + 1, e.z);  // a point, a goal
+  if (e.type === 'bumped') {
+    juice.burst('dust', e.x, e.y, e.z);                                 // two run into each other
+    if (e.id === me) juice.kick();                                      // and only who was hit feels it
+  }
+  if (e.type === 'crashed') juice.shake();                              // something heavy lands
+}
+```
+
+There are also `'sparks'` and `'leaves'`. A fifth argument to `burst` is its strength, from 0 to 3. `kick(strength)` pushes the camera back, up to 0.6 m, and `shake(strength)` rolls it, up to 0.5 radians. Both are gone after a third of a second. Burst once when something happens, never in every picture. With a camera of your own from `view` they work as well: the camera is put back after each picture.
+
+With less motion (Camera shake in the settings, or else what the device asks for) the camera stays still, the finish is not slowed, nobody squashes and a burst has a third of its pieces. The countdown, sounds and events stay, so never let an effect be the only sign of something. It is all local: nothing goes over the line and the rules never hear of it.
+
+It costs little: up to three draw calls while something is in the air or somebody walks, none otherwise. On an RTX 3060 Ti at the size of a phone (585 × 1266), eight people running and hopping took 0.2 ms more for a picture than without any effects, and 0.7 to 2 ms with three double bursts ten times a second. With the processor slowed to a quarter, running was within the noise of ±1 ms. That is one busy machine, not a real phone. `node tools/juice.mjs <directory outside the repository>` measures it again, and `--film` saves pictures of a round.
 
 ## Carry, throw, catch and shove
 
@@ -268,12 +322,18 @@ Whoever left comes back by the same link, into their own seat, as a guest. If on
 
 ## If walking is not enough
 
-Write [Rules](../src/games/party/types.ts) yourself for another way of moving, with the same movement in `drive` and `predict`. For your own screens and cameras extend `Round` from [gate.ts](../src/games/gate.ts), which keeps the lobby, the pause menu and the network. [Broke by Midnight](broke-by-midnight.md) does both and still has only its line. Hungry Totem is older: its line has no `model` and no `load`, as its shrine is part of the plaza and its match lives in `src/main.ts`.
+Write [Rules](../src/games/party/types.ts) yourself for another way of moving, with the same movement in `drive` and `predict`. For your own screens and cameras extend `Round` from [gate.ts](../src/games/gate.ts), which keeps the lobby, the pause menu and the network. [Broke by Midnight](broke-by-midnight.md) does both and still has only its line. Hungry Totem is older: its line has no `model`, and `code` instead of `load`, as its shrine is part of the plaza and its match lives in `src/main.ts`.
 
 ## What needs a second place
 
-- **New clothes**: a builder in `CLOTHES` in `src/render/cast.ts`, then the bake described in [AGENTS.md](../AGENTS.md), and a pattern for the files in `tools/packs.mjs` so only your players download them.
+- **New clothes**: a builder in `CLOTHES` in `src/render/cast.ts`, then the bake described in [AGENTS.md](../AGENTS.md) and a pattern under your game's name in `special` in `tools/packs.mjs`, so only your players download them.
 - **New sounds**: the bank in `src/audio/bank.ts`. Let `only` give them the name of your gate, and they are made when somebody walks up to it.
+
+## What is downloaded, and kept
+
+Nobody downloads a game before they come near its gate, and the page itself grows by a few hundred bytes for each. Whoever goes in keeps the whole game for playing offline, and it is renewed after a release. Games never visited are not kept.
+
+`tools/packs.mjs` makes this pack from your line: code, styles and pictures only your game imports, your gate and its picture round Slop. What two games need is in the pack of both, and downloaded once. A pack may weigh 1 MB (`gameLimit`), of which the physics engine alone takes 0.9. A game that needs more says so in `special` in the same file.
 
 ## Check
 

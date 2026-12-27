@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { codeOf, codeReady, lineOf, newCode, prove, proves, type Proof } from '../src/net/proof';
 
 beforeAll(() => codeReady);
@@ -33,6 +33,24 @@ describe('who made the room', () => {
     for (const odd of [undefined, null, 5, {}, [], { key: 'x', sign: 'y' }, { key: '0'.repeat(130), sign: '0'.repeat(128) }, { key: 'f'.repeat(1e6), sign: {} }] as (Proof | undefined)[]) expect(await proves(odd, code, line)).toBe(false);
     // A room this tab did not make.
     expect(await prove('ABCDE', line)).toBeUndefined();
+  });
+
+  it('stays with the key it was first proved with, however long somebody searched for another one with that code', async () => {
+    const line = ends(['AA:01'], ['BB:02']), text = new TextEncoder();
+    const hex = (data: ArrayBuffer) => [...new Uint8Array(data)].map((v) => v.toString(16).padStart(2, '0')).join('');
+    // As if both keys had the same code. Nobody else makes one meanwhile: the rooms above are ready.
+    const slow = vi.spyOn(crypto.subtle, 'deriveBits').mockResolvedValue(new Uint32Array(5).buffer);
+    try {
+      const room = async (): Promise<Proof> => {
+        const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+        return { key: hex(await crypto.subtle.exportKey('raw', pair.publicKey)), sign: hex(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, text.encode(`AAAAA ${line}`))) };
+      };
+      const [host, rogue] = [await room(), await room()];
+      expect(await proves(host, 'AAAAA', line)).toBe(true);
+      expect(await proves(rogue, 'AAAAA', line)).toBe(false);
+      // The next host has the room's own key, and is believed again and again.
+      expect(await proves(host, 'AAAAA', line)).toBe(true);
+    } finally { slow.mockRestore(); }
   });
 
   it('is not proved on a line whose ends are unclear', async () => {

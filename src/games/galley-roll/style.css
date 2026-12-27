@@ -14,7 +14,6 @@ body.galley-room:not(:has(.gate-play[data-screen=play])) .galley-status { displa
 .galley-room .galley-tickets { margin: 0; gap: 3px; flex-shrink: 0; }
 .galley-room .galley-tickets span { width: 29px; height: 32px; padding: 2px; }
 .galley-room #gate-menu h1 { padding: 10px 24px; border-radius: 8px; background: #29474be8; }
-.galley-room #thumbs .jump::after { content: 'Jump'; position: absolute; inset: 0; display: grid; place-items: center; font: 600 12px Lexend, sans-serif; }
 @media (max-width: 550px) {
   .galley-room .galley-status { top: 76px; }
   .galley-room .gate-play > strong { top: 119px; font-size: 12px; white-space: nowrap; }

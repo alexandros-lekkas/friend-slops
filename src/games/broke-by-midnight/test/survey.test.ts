@@ -15,6 +15,7 @@ import { card, pick, type Luck } from '../games/types';
 import { MONEY_WHEEL, moneyWheelPay } from '../games/wheel/rules';
 import { DAY, DAYS, GOLDEN, SCRUBS, due, limit, standings } from '../sim/world';
 import { buyIn, mayPlay, platePay, type Perk } from '../sim/evening';
+import { least } from '../sim/final';
 import { Game } from '../sim/game';
 import { PLACES, arrival } from '../sim/room';
 import { rivals } from '../sim/rivals';
@@ -91,7 +92,7 @@ function survey(size: number, n: number) {
     longest = Math.max(longest, time);
     return time;
   };
-  let early = 0, any = 0, careful = 0, safe = 0, tickets = 0, returns = 0, evictions = 0, held = 0, leaders = 0, empty = 0, seconds = 0;
+  let early = 0, any = 0, careful = 0, safe = 0, tickets = 0, returns = 0, evictions = 0, held = 0, last = 0, leaders = 0, empty = 0, seconds = 0;
   const choices = perks.map(() => [0, 0]);
   for (let sample = 0; sample < n; sample++) {
     const seed = 8191 * size + sample, luck = dice(seed), g = new Game(undefined, dice(seed * 71)), w = g.world;
@@ -218,11 +219,17 @@ function survey(size: number, n: number) {
       if (day === DAYS) {
         const leader = alive[0]?.worth !== alive[1]?.worth ? alive[0]?.p : undefined;
         if (leader !== undefined) leaders++;
-        for (const p of w.players) if (!p.out) g.act(p.id, { k: 'final', amt: Math.floor(p.cash * [0.2, 0.8, 0.5][style(p.id)]), pick: pick(3, luck) });
+        // In any order. Of the last two, the second to choose may have to take another colour.
+        const order = w.players.filter((p) => !p.out).map((p) => ({ p, at: luck() })).sort((a, b) => a.at - b.at);
+        for (const { p } of order) {
+          const amt = Math.max(least(p.cash), Math.floor(p.cash * [0.2, 0.8, 0.5][style(p.id)])), first = pick(3, luck);
+          for (let i = 0; i < 3 && !w.final!.bets[p.id]; i++) g.act(p.id, { k: 'final', amt, pick: (first + i) % 3 });
+        }
         advance(); advance();
         const winners = standings(w).filter((s) => !s.out);
         if (!winners.length) empty++;
         if (leader !== undefined && winners[0]?.p === leader && winners[0].worth !== winners[1]?.worth) held++;
+        if (leader !== undefined && alive.length > 1 && winners[0]?.p === alive[alive.length - 1].p) last++;
       } else {
         for (const p of w.players) if (!p.out) g.act(p.id, { k: 'perk', perk: perks[pick(3, luck)] });
         advance();
@@ -235,7 +242,7 @@ function survey(size: number, n: number) {
   }
   const pct = (a: number, b = n) => +(100 * a / b).toFixed(1);
   return { size, later: pct(any), safe: pct(safe, careful), eviction: out.map((a) => pct(a)), returned: pct(returns, tickets),
-    allOuts: pct(returns, evictions), held: pct(held, leaders), empty: pct(empty), early: pct(early), seconds: Math.round(seconds / n),
+    allOuts: pct(returns, evictions), held: pct(held, leaders), last: pct(last, leaders), empty: pct(empty), early: pct(early), seconds: Math.round(seconds / n),
     meanOut: counts.map((c) => +(c / n).toFixed(2)), peopleOut: humans.map((c) => +(c / n).toFixed(2)),
     walking: +(walking / n / size).toFixed(1), longest: +longest.toFixed(1), tables: totals.map(({ kind, rounds, wins, staked, paid }) => ({ kind, use: pct(used[kind]), rounds,
       wins: pct(wins, rounds), returned: pct(paid, staked) })), cups: pct(used.cups),
@@ -243,13 +250,22 @@ function survey(size: number, n: number) {
 }
 
 it.runIf(runs > 0)('surveys careful, bold and weak play through the last spin', () => {
-  for (const size of [1, 2, 4, 8]) {
+  for (const size of [1, 2, 4, 6, 8]) {
     const report = survey(size, runs);
     console.log(JSON.stringify(report));
     expect(report.seconds).toBeLessThan(900);
     expect(report.longest).toBeLessThan(30);
   }
 }, 240000);
+it('leaves the evening open until the last spin', () => {
+  for (const size of [2, 4, 6, 8]) {
+    const { held, last } = survey(size, 400);
+    // The best purse stays the best place to be. Even the smallest can still win.
+    expect(held, `leader of ${size}`).toBeGreaterThan(42);
+    expect(held, `leader of ${size}`).toBeLessThan(63);
+    expect(last, `last of ${size}`).toBeGreaterThan(8);
+  }
+});
 it('replays the same evening and final spin', () => {
   expect(survey(4, 8)).toEqual(survey(4, 8));
 });

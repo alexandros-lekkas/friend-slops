@@ -1,3 +1,4 @@
+import { reducedMotion } from '../../../../settings';
 import * as THREE from 'three';
 import type { Body, Wardrobe } from '../../../../render/bodies';
 import { ActionHands } from '../../../../render/hands';
@@ -25,7 +26,7 @@ class CupHands extends THREE.Group {
       this.hand.place(eye, 1, 0.36, -1.25 + 0.99 * jab, 0.53, 62, 16, 29, 'point', 'point', 0, 0.9);
       return;
     }
-    const shake = (1 - ease(0.16, 0.7, age)) * Math.sin(age * 37);
+    const shake = reducedMotion() ? 0 : (1 - ease(0.16, 0.7, age)) * Math.sin(age * 37);
     const enter = ease(0, 0.33, age) - ease(0.18, 0.55, close);
     const peek = ease(0.56, 1.08, age) * (1 - ease(0, 0.22, close));
     const e = eye.projectionMatrix.elements, depth = 0.59;

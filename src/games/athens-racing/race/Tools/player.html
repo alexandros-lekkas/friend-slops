@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Vouliagmeni</title>
+<style id="boot-css">
+/* The loading screen, first in the file so it shows before the typefaces and the game arrive: the car,
+   the name and a bar. Tools/leaderboard/package.py puts the picture in place of the start-picture comment;
+   opened as a file, the page keeps the small blurred copy that is drawn until the picture is there.
+   Everything here moves by transform and opacity only, so it goes on while the page is busy. */
+html{background:#070b11}
+body{margin:0;overflow:hidden}
+#boot{--x:clamp(24px,5vw,96px);position:fixed;inset:0;z-index:6;overflow:hidden;pointer-events:none;background:#070b11 url(data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAADQBACdASogABIAPu1grFAppSQisBgIATAdiWMArAAPOQUe6iMB/fzAGDW/Osc2AAD82LmFqOoKd6cHjO1+UAuGuj3NxcUjg6DVuloAZeRwsFAh5MoToKClxnLJ5przdL9pdUe1FkSXzRd7GVLbo/5R2ybMJkudK1K67Fbj07Eb6I1rSEgLwMexXR5SckEXtF3Kfiufl4Ke1EHiV4Iju7Q9KlC7AAAA) 50% 50%/cover}
+#boot .shot,#boot .shot img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
+#boot::after{content:"";position:absolute;inset:0;background:linear-gradient(#070b1180,#070b1100 34%,#070b1100 66%,#070b11d9)}
+#boot .name{position:absolute;z-index:1;top:max(clamp(22px,6.4vh,72px),env(safe-area-inset-top));left:max(var(--x),env(safe-area-inset-left));width:clamp(230px,31vw,620px);height:auto;fill:#fff}
+#load-bar{position:absolute;z-index:1;left:max(var(--x),env(safe-area-inset-left));right:max(var(--x),env(safe-area-inset-right));bottom:max(clamp(22px,6.4vh,72px),env(safe-area-inset-bottom));height:4px;overflow:hidden;background:#5b5e64;border-radius:2px}
+#load-bar i{position:absolute;inset:0;background:#e5261c;transform-origin:0 50%}
+/* One bar and it tells the truth: the first half is what has arrived (Tools/boot.js), the rest is building. */
+#load-bar .done{transform:scaleX(calc(.5*var(--down,0) + .36*var(--load,0)));transition:transform .4s ease-out}
+/* While the start gate waits: the share of its work that is done (Tools/play.js grid.progress). */
+body[data-gate] #load-bar .done{transform:scaleX(calc(.86 + .13*var(--gate,0)))}
+#load-say{position:absolute;z-index:1;left:max(var(--x),env(safe-area-inset-left));right:max(var(--x),env(safe-area-inset-right));bottom:calc(max(clamp(22px,6.4vh,72px),env(safe-area-inset-bottom)) + 16px);display:flex;justify-content:space-between;align-items:baseline;
+ color:#fff;font:600 clamp(15px,2.6vh,24px)/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+#load-say b{margin-left:auto;font-weight:600}
+/* What is loading right now: for the client log and the tests, not on the screen. */
+#boot .log{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Gone, not only clear: no picture is kept in memory and nothing goes on moving. */
+body[data-ready]:not([data-gate]) #boot{opacity:0;display:none}
+/* An upright phone is asked to turn while the page still loads (Tools/touch-orient.js): over the picture. */
+body:not([data-ready]) #touch-rotate,body[data-gate] #touch-rotate{background:#070b11a6!important}
+@media (orientation:portrait){
+ #boot{--x:9vw;background-image:url(data:image/webp;base64,UklGRqQAAABXRUJQVlA4IJgAAABQBQCdASoSACAAPu1ur1KppiQiqAgBMB2JYgCsMyS0bLDEkHwr+Z5ZqHOhX1iEQAsjWcAA95psWw32GNP4oXMGvHPrz9x/4hVrzZYffNFMDGHDmV7OgmJsGj+5EpH1bv+/xKoA9i50NQZ42BnFCuTtw83xmPvLxwakNRgoiQnjoT75qfUlWdcPvJcgmkq8GUje4SQIggXwAA==)}
+ #boot .shot img{object-position:28% 50%}
+ #boot .name{width:82vw;top:max(7vh,env(safe-area-inset-top) + 16px)}
+}
+@media (prefers-reduced-motion:reduce){#load-bar .done{transition:none}}
+body:not([data-ready]) #applying-graphics,body[data-gate] #applying-graphics{display:none!important}
+</style><body><div id="boot" role="progressbar" aria-label="Loading Athens Racing" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><!--start-picture-->
+<svg class="name" viewBox="0 0 1145 100" aria-hidden="true"><path d="M37.3 0H55L91.6 100H71.9L63.7 77.9H28.6L20.4 100H0.7ZM59.4 61.9 46.1 23.9H45.9L33 61.9ZM127.3 16.4H97.4V0H176.6V16.4H146.7V100H127.3ZM191 0H210.4V41.9H252.7V0H272.1V100H252.7V58.4H210.4V100H191ZM293.7 0H366V16.4H313.1V41.7H361.9V57.9H313.1V83.6H366V100H293.7ZM383.3 0H400.7L445.3 67.9H445.6V0H464.3V100H446.9L402.3 32.3H402V100H383.3ZM483.7 84.6V70.3H502.9V78.7L507.6 83.4H537.1L542 78.6V62L537.3 57.3H499.4L484 41.9V15.4L499.4 0H544.6L560 15.4V29.9H540.9V21.3L536.1 16.6H507.9L503.1 21.3V36L507.9 40.7H545.7L561.1 56.1V84.3L545.4 100H499.1ZM700.3 66.9V100H680.9V71.3L672.3 61.7H641.1V100H621.7V0H684.4L699.7 15.4V45.7L690 55.6ZM641.1 45.7H675.6L680.6 40.7V21.3L675.6 16.3H641.1ZM749.1 0H766.9L803.4 100H783.7L775.6 77.9H740.4L732.3 100H712.6ZM771.3 61.9 758 23.9H757.7L744.9 61.9ZM815 83.6V16.4L831.4 0H880.3L896.4 16.1V31.4H877V23.3L870.3 16.6H841.7L834.4 23.9V76.1L841.7 83.4H870.3L877 76.7V68.6H896.4V83.9L880.3 100H831.4ZM913.7 0H933.1V100H913.7ZM955.4 0H972.9L1017.4 67.9H1017.7V0H1036.4V100H1019L974.4 32.3H974.1V100H955.4ZM1056.6 83.6V16.4L1073 0H1122.7L1138.9 16.1V31.4H1119.4V23.3L1112.7 16.6H1083.3L1076 23.9V76.1L1083.3 83.4H1113L1120 76.4V60.9H1098.6V44.3H1138.9V83.6L1122.4 100H1073Z"/></svg>
+<div id="load-say"><span role="status"></span><b></b></div><div id="load-bar"><i class="done"></i></div>
+<div class="log" aria-hidden="true"><span id="load-stage">Opening the page</span> <span id="load-pct">0%</span></div>
+</div><style>
+body{margin:0;background:#070b11;color:#f4f6f8;font:500 clamp(12px,min(2.2vh,1.6vw),22px) "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"cv11","ss03";overflow:hidden;-webkit-font-smoothing:antialiased}
+canvas{width:100vw;height:100vh;display:block}
+aside,header,main,footer{position:fixed;z-index:1}
+/* Tools/play.js still writes the progress bar and key list; Tools/trial.js draws its own. */
+header,footer{display:none}
+/* Speed and gear: a steering-wheel dash in the bottom-right corner, flush
+   with both edges, its open side at 10 degrees: a rev strip along the top
+   (the last three segments hot), the gear on a white block, the speed in
+   heavy italic numerals. One rem is 1/120 of the window's width (Tools/trial.js
+   uses the same), one SVG unit a tenth of it; the numerals are live text in
+   fixed boxes, so nothing moves as they change. */
+html{--accent:#ff3b2f;font-size:min(1.4815vh,.8333vw)}
+aside{right:1rem;bottom:1rem;width:34rem;height:14.6rem;font-variant-numeric:tabular-nums;transition:transform .26s cubic-bezier(.2,.9,.2,1),opacity .26s}
+/* Off screen through the count; in on GO (Tools/trial.js sets data-trial). */
+body[data-trial=countdown] aside{transform:translateX(105%);opacity:0}
+aside svg{filter:drop-shadow(0 .36rem .3rem #02081080);position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+aside .rev{fill:#3b4654}aside .rev.on{fill:#fff}aside .rev.hot{fill:var(--accent)}
+aside b{position:absolute;right:9.55rem;bottom:1.5rem;width:11.8rem;font:italic 800 8.1rem/1 "Barlow Condensed","Inter",sans-serif;letter-spacing:-.01em;text-align:right;color:#fff}
+#unit{position:absolute;right:1.1rem;bottom:2.55rem;font:600 3.6rem/1 "Barlow Condensed","Inter",sans-serif;font-style:normal;letter-spacing:.03em;text-transform:uppercase;color:#dfe5ec}
+#gear{position:absolute;left:5.45rem;bottom:1.9rem;width:5rem;height:8.2rem;font:italic 900 7.4rem/8.1rem "Barlow Condensed","Inter",sans-serif;text-align:center;color:#0c1015}
+aside{scale:.61;transform-origin:bottom right}
+aside .rev{opacity:0}
+aside.shift .rev{opacity:1}
+@media (prefers-reduced-motion:reduce){aside{transition:opacity .12s}}
+main{left:7vw;right:7vw;bottom:4vh;z-index:6;font-size:.8em;color:#ffb547;pointer-events:none}
+body:not([data-hud=on]) aside,body[data-camera=cockpit] aside{display:none}
+</style><header><progress max="500" value="0"></progress></header><style>
+#applying-graphics:not([hidden]){position:fixed;inset:0;z-index:25;background:#070b1199;display:grid;place-items:center}
+#applying-graphics div{width:min(16em,72vw);font:700 clamp(15px,1.8rem,22px)/1 var(--t-ui,Inter);letter-spacing:.06em;text-transform:uppercase}
+#applying-graphics span{float:right;font:600 1em/1 var(--t-num,Inter);font-variant-numeric:tabular-nums}
+#applying-graphics b{display:block;margin-top:.8em;height:4px;background:#ffffff30}
+#applying-graphics i{display:block;height:100%;background:var(--accent);transform-origin:left}
+/* Settings offsets the chase camera to leave room for the panel. The canvas follows this element in the body: no :has(). */
+#applying-graphics:not([hidden])~canvas{transition:none!important;transform:none!important}
+</style>
+<div id="applying-graphics" hidden role="status"><div><span></span>Applying graphics<b><i></i></b></div></div>
+<main></main><aside><svg viewBox="0 0 340 146" aria-hidden="true"><defs><linearGradient id="glass-speed" x2="0" y2="1"><stop stop-color="#435b74"/><stop offset=".18" stop-color="#203146"/><stop offset=".55" stop-color="#121e2c"/><stop offset="1" stop-color="#070b11"/></linearGradient></defs><path d="M25.74 0H340V146H0Z" fill="url(#glass-speed)" fill-opacity=".94"/><path d="M25.74 6L1.5 145M339 145V6" fill="none" stroke="#c1dfff" stroke-opacity=".42" stroke-width="2"/><path d="M25.74 0H340V5H24.86Z" fill="var(--accent)"/><path d="M26 1H340" stroke="#fff" stroke-opacity=".65" stroke-width="2"/><path d="M1 144H340" stroke="#030810" stroke-width="4"/><path d="M47.46 48H126L111.54 124H33Z" fill="#fff"/><path class="rev" d="M50.12 16H62.12L60.00 28H48.00Z"/><path class="rev" d="M64.32 16H76.32L74.20 28H62.20Z"/><path class="rev" d="M78.52 16H90.52L88.40 28H76.40Z"/><path class="rev" d="M92.72 16H104.72L102.60 28H90.60Z"/><path class="rev" d="M106.92 16H118.92L116.80 28H104.80Z"/><path class="rev" d="M121.12 16H133.12L131.00 28H119.00Z"/><path class="rev" d="M135.32 16H147.32L145.20 28H133.20Z"/><path class="rev" d="M149.52 16H161.52L159.40 28H147.40Z"/><path class="rev" d="M163.72 16H175.72L173.60 28H161.60Z"/><path class="rev" d="M177.92 16H189.92L187.80 28H175.80Z"/><path class="rev" d="M192.12 16H204.12L202.00 28H190.00Z"/><path class="rev" d="M206.32 16H218.32L216.20 28H204.20Z"/><path class="rev" d="M220.52 16H232.52L230.40 28H218.40Z"/><path class="rev" d="M234.72 16H246.72L244.60 28H232.60Z"/><path class="rev" d="M248.92 16H260.92L258.80 28H246.80Z"/><path class="rev" d="M263.12 16H275.12L273.00 28H261.00Z"/><path class="rev" d="M277.32 16H289.32L287.20 28H275.20Z"/><path class="rev" d="M291.52 16H303.52L301.40 28H289.40Z"/></svg><span id="gear"></span><b>0</b><i id="unit">km/h</i></aside></body></html>

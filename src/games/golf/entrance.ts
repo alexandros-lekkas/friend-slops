@@ -19,7 +19,7 @@ const entrance: Open = app => {
     if (s && b && !s.finished) s.act({ x: ax, z: az, hole: s.world.state.hole, strokes: b.strokes });
   };
   const visit = game<Course, Shot, 'knock' | 'chime' | 'bell'>({
-    freeCursor: true,
+    freeCursor: true, floor: true,
     title: 'Bumper Putt', players: [1, 8], rules: golf, color: '#b58d55',
     style: { letters: '#f0dfb8', plate: '#293d36' },
     mood: { direction: [-30, 36, 20], sun: ['#ffdfb1', 2.5], sky: ['#e0eee8', '#aaa58b', 1.55], fog: ['#b7bcaa', .001], zenith: '#8cacae', exposure: 1.25, air: 0, saturation: 1.13, contrast: 1.17 },
