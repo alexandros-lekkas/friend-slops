@@ -1,11 +1,13 @@
 """The plaza's felt, before and after Blender.
-  uv run --with shapely --with fonttools tools/board/felt.py logo <folder> <nunito.ttf>   outlines of the two words, for tools/blender/felt.py
+  uv run --with shapely --with fonttools tools/board/felt.py logo <folder> <lexend.ttf>   the cloth under the two words, for tools/blender/felt.py
   uv run --with pillow --with numpy tools/board/felt.py pack <folder> src/plaza/felt      cuts atlas.png into the pictures the page loads"""
 import json
 import os
 import sys
 
 how, folder, out = sys.argv[1:4]
+EDGE = 14
+TIGHT = .02
 
 
 def logo():
@@ -55,27 +57,32 @@ def logo():
                     found += [[r.interpolate((i + long * t / 5) * r.length / n).coords[0] for t in range(6)] for i in range(n)]
         return found
 
-    letters = []
-    for text, size, y, col, tight in (('Friend', 132, 42, '#fbf0d8', .95), ('Slops', 158, -84, '#ffc62f', .95)):
+    lines = []
+    head, about = font['hhea'], {}
+    for text, size, y in (('Friend', 116, 26), ('Slops', 142, -92)):
         x, line = 0, []
-        for i, ch in enumerate(text):
+        for ch in text:
             shape, wide = letter(ch)
-            k = size / em
-            shape = affinity.scale(shape, k, k, origin=(0, 0))
-            shape = affinity.rotate(shape, (-3, 2, -2, 3, -2, 2)[i], origin=(wide * k / 2, size * .35))
-            line.append(affinity.translate(shape, x, y + (2, -2, 3, 0, -2, 2)[i]))
-            x += wide * k * tight
-        letters += [(affinity.translate(s, -x / 2, 0), col) for s in line]
-    letters = [(affinity.rotate(s, 5, origin=(0, 0)), col) for s, col in letters]
-    cloth = unary_union([s.buffer(15) for s, _ in letters]).buffer(9).buffer(-9)
+            line.append(affinity.translate(affinity.scale(shape, size / em, size / em, origin=(0, 0)), x, y))
+            x += wide * size / em - size * TIGHT
+        x += size * TIGHT
+        lines += [affinity.translate(s, -x / 2, 0) for s in line]
+        about[text] = size, y
+    cloth = unary_union([s.buffer(17) for s in lines]).buffer(14).buffer(-14)
     cloth = unary_union([Polygon(p.exterior) for p in getattr(cloth, 'geoms', [cloth])])
-    print('cloth', [round(v) for v in cloth.bounds])
-    json.dump({'cloth': rings(cloth.buffer(-2.2)), 'seam': stitches(cloth.buffer(-5), 10.5, .56),
-               'letters': [{'col': col, 'cut': rings(s.buffer(-2.4)), 'seam': stitches(s.buffer(-5.4), 8.5, .56)} for s, col in letters]}, open(os.path.join(folder, 'logo.json'), 'w'))
+    x0, y0, x1, y1 = (v + d for v, d in zip(cloth.bounds, (-EDGE, -EDGE, EDGE, EDGE)))
+    middle = (x0 + x1) / 2, (y0 + y1) / 2
+    cloth = affinity.translate(cloth, -middle[0], -middle[1])
+    # The letters themselves are text on the page, sharp on every screen. This is where they go.
+    for text, (size, y) in about.items():
+        up = .5 + (head.ascent + head.descent) / em / 2
+        print(f'{text}: font-size {size / (x1 - x0) * 100:.2f}cqw, top {(y1 - y - up * size) / (y1 - y0) * 100:.2f}%, left {(0 - x0) / (x1 - x0) * 100:.2f}%')
+    print(f'aspect-ratio {x1 - x0:.0f}/{y1 - y0:.0f}')
+    json.dump({'size': [x1 - x0 - 2 * EDGE, y1 - y0 - 2 * EDGE], 'cloth': rings(cloth.buffer(-2.2)), 'seam': stitches(cloth.buffer(-6), 10.5, .56)}, open(os.path.join(folder, 'logo.json'), 'w'))
 
 
 # name: how large in the file, against one pixel of the page
-SIZE = {'round': 2, 'short': 2, 'long': 1.7, 'patch': 2, 'sheet': 1.6, 'flag': 2, 'peg': 2, 'rope': 2, 'sprig': 2, 'logo': 1.4}
+SIZE = {'round': 2, 'short': 2, 'long': 1.7, 'patch': 2, 'sheet': 1.6, 'flag': 2, 'peg': 2, 'rope': 2, 'sprig': 2, 'logo': 1.5}
 
 
 def pack():
@@ -99,7 +106,6 @@ def pack():
     cut['flags'] = Image.new('RGBA', (flags[0].width * 5, flags[0].height))
     for i, f in enumerate(flags):
         cut['flags'].paste(f, (i * f.width, 0))
-    cut['logo'] = cut['logo'].crop(cut['logo'].getchannel('A').point(lambda v: 255 if v > 6 else 0).getbbox())
     os.makedirs(out, exist_ok=True)
     total = 0
     for name, im in cut.items():
@@ -110,5 +116,4 @@ def pack():
     print(f'all {total / 1000:.0f} KB, the corners of the sheet end at {round((28 + EDGE) * SIZE["sheet"])}')
 
 
-EDGE = 14
 {'logo': logo, 'pack': pack}[how]()

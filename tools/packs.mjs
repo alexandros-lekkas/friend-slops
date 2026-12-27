@@ -8,7 +8,7 @@ import { brotliCompressSync, constants } from 'node:zlib';
 export const games = {
   'broke-by-midnight': {
     limit: 2_750_000,
-    files: [/^assets\/entrance-.*\.js$/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse|personBare)\w+-.*\.bin$/],
+    files: [/^assets\/entrance-.*\.(js|css)$/, /^assets\/nunito-/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse|personBare)\w+-.*\.bin$/],
   },
   'hungry-totem': {
     limit: 6_800_000,

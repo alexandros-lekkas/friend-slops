@@ -65,7 +65,7 @@ Every game is a gate on the plaza. The plaza brings the room, the people, voice,
 | [three-speedrun](https://github.com/alexandros-lekkas/three-speedrun), with AMD FidelityFX Super Resolution 1.0 | MIT |
 | [Trystero](https://github.com/dmotz/trystero), with [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) | MIT |
 | [Rapier](https://rapier.rs) | Apache 2.0 |
-| [Cabin](https://fonts.google.com/specimen/Cabin) by Impallari Type, [Nunito](https://fonts.google.com/specimen/Nunito) by Vernon Adams | OFL 1.1 |
+| [Cabin](https://fonts.google.com/specimen/Cabin) by Impallari Type, [Nunito](https://fonts.google.com/specimen/Nunito) by Vernon Adams, [Lexend](https://github.com/googlefonts/lexend) by Bonnie Shaver-Troup and Thomas Jockin | OFL 1.1 |
 
 Their full texts go out with the game in [`public/licences.txt`](public/licences.txt). The letters on the wooden boards are our own, painted by `tools/board/letters.py`.
 

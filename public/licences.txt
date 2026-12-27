@@ -412,9 +412,10 @@ Apache License
    limitations under the License.
 
 
-@fontsource/cabin, @fontsource/nunito
-=====================================
+@fontsource/cabin, @fontsource/lexend, @fontsource/nunito
+=========================================================
 
+Copyright 2018 The Lexend Project Authors (https://github.com/googlefonts/lexend)
 Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
 Copyright 2018 The Cabin Project Authors (https://github.com/impallari/Cabin) Cabin-Italic[wdth,wght].ttf: Copyright 2018 The Cabin Project Authors (https://github.com/impallari/Cabin)
 

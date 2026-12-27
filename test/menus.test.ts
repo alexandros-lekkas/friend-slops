@@ -492,7 +492,9 @@ it('a game that is closed to them leads back to the others, with the reason', as
 
 it('who may come in shows with Invite, stays while it is turned, and goes with the next press elsewhere', async () => {
   await press('host'); await press('make');
-  const open = () => $('lobby').classList.contains('invites');
+  const has = new Set<string>();
+  $('lobby').classList = { add: (c: string) => has.add(c), remove: (c: string) => has.delete(c), toggle() {}, contains: (c: string) => has.has(c) };
+  const open = () => has.has('invites');
   const down = (on: string) => heard.pointerdown.forEach((f) => f({ target: { closest: (which: string) => (which.includes(on) ? {} : null) } }));
   expect(open()).toBe(false);
   await press('invite');

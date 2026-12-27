@@ -2,11 +2,11 @@
    Rope and pegs hold, felt is what one presses. Another look only needs other pictures here.
    They come from tools/blender/felt.py and tools/board/felt.py, which also say how large each is. */
 body[data-plaza] {
-  --ink: #26303f;
+  --ink: #1b2940;
   --cream: #fbf0d8;
   --chalk: #fff8e6;
   --yellow: #ffc83c;
-  --red: #c93a33;
+  --red: #b32f2a;
   --green: #4c7a2b;
   --round-cream: url(./felt/felt-round-cream.webp?no-inline);
   --round-yellow: url(./felt/felt-round-yellow.webp?no-inline);
@@ -43,15 +43,15 @@ body[data-plaza] {
   /* One flag for each letter of a code. */
   .slots i {
     position: relative; isolation: isolate; width: var(--flag); height: calc(var(--flag) * 1.3); padding-bottom: calc(var(--flag) * .2); box-sizing: border-box;
-    rotate: none; translate: none; color: var(--chalk); font: 900 calc(var(--flag) * .62)/1 var(--ui-hand); text-shadow: 0 1px 1px #0003;
+    rotate: none; translate: none; color: var(--chalk); font: 700 calc(var(--flag) * .6)/1 var(--ui-hand); text-shadow: none;
   }
   .slots i::before {
     content: ''; position: absolute; z-index: -1; inset: calc(var(--flag) * -.2333);
     background: var(--flags) calc(var(--n, 0) * 25%) 0 / 500% 100% no-repeat;
   }
-  .slots i:nth-of-type(2) { --n: 1; color: var(--ink); text-shadow: none; }
+  .slots i:nth-of-type(2) { --n: 1; color: var(--ink); }
   .slots i:nth-of-type(3) { --n: 2; }
-  .slots i:nth-of-type(4) { --n: 3; color: var(--ink); text-shadow: none; }
+  .slots i:nth-of-type(4) { --n: 3; color: var(--ink); }
   .slots i:nth-of-type(5) { --n: 4; }
 
   /* Signs cut clean, in the colour of the words beside them. */

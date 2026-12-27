@@ -1,6 +1,6 @@
 """The plaza's stationery: felt sewn like Slop, hung on the treehouse's rope. Felt is what one presses, rope holds.
-  blender -b --factory-startup -P tools/blender/felt.py -- <out folder> <nunito.ttf> [samples]
-One picture (atlas.png) and where each piece lies in it (atlas.json). tools/board/felt.py cuts and packs them.
+  blender -b --factory-startup -P tools/blender/felt.py -- <out folder> [samples]
+<out folder> holds logo.json from tools/board/felt.py. One picture (atlas.png) and where each piece lies in it (atlas.json). tools/board/felt.py cuts and packs them.
 Everything is measured in pixels of the page. The pictures are three times as large."""
 import json
 import math
@@ -12,8 +12,8 @@ import bpy
 from mathutils import Vector, noise
 
 ARGS = sys.argv[sys.argv.index('--') + 1:]
-OUT, FONT = ARGS[0], ARGS[1]
-SAMPLES = int(ARGS[2]) if len(ARGS) > 2 else 64
+OUT = ARGS[0]
+SAMPLES = int(ARGS[1]) if len(ARGS) > 1 else 64
 W, H, SCALE, U = 1000, 860, 3, .01
 EDGE = 14  # room for the shadow round each piece
 random.seed(7)
@@ -305,8 +305,9 @@ def leaf(x, y, z, size, turn, col):
 
 # --- Pieces --------------------------------------------------------------------------------------------------
 
-CREAM, YELLOW, RED, GREEN, BLUE = '#fbf0d8', '#ffc62f', '#dc463e', '#64963a', '#3d93c9'
-SEAM = {CREAM: '#c59a6a', YELLOW: '#fff6d6', RED: '#ffdccb', GREEN: '#eef3c6', BLUE: '#e6f5fd'}
+# Red, green and blue are as dark as cream letters need (tools/board/felt.py measures it).
+CREAM, YELLOW, RED, GREEN, BLUE = '#fbf0d8', '#ffc62f', '#a82c28', '#376223', '#195d90'
+SEAM = {CREAM: '#c59a6a', YELLOW: '#fff6d6', RED: '#f7c3ae', GREEN: '#d3e0a0', BLUE: '#bfdff0'}
 HEMP = thread('#cfa468', 30, .9)
 places = {}
 
@@ -370,30 +371,12 @@ leaf(797, 226, 7, 34, -58, '#7fa844')
 leaf(828, 225, 8, 31, 57, '#a5b84a')
 acorn(811, 228, 16, 9.5, 8)
 
-# The name of the place: two words of stuffed felt on a green cloth.
-font = bpy.data.fonts.load(FONT)
-x, y = place('logo', 480, 330, 470, 300)
-
-
-def word(text, px, py, size, col, turn, seed):
-    c = bpy.data.curves.new('word', 'FONT')
-    c.body, c.font, c.size, c.align_x, c.space_character = text, font, size * U, 'CENTER', .93
-    c.resolution_u = 14
-    o = bpy.data.objects.new('word', c)
-    S.collection.objects.link(o)
-    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    bpy.data.objects.remove(o)
-    return me
-
-
-outline = os.path.join(OUT, 'logo.json')
-if os.path.exists(outline):
-    shapes = json.load(open(outline))
-    flat(shapes['cloth'], 2, 2.2, felt('#3f6f45'), x, y, 1)
-    tubes([[(*p, 4.4) for p in q] for q in shapes['seam']], 1.35, thread('#e9efc0'), x, y, 1)
-    for i, part in enumerate(shapes['letters']):
-        flat(part['cut'], 3, 3.4, felt(part['col']), x, y, 9)
-        tubes([[(*p, 6.6) for p in q] for q in part['seam']], 1.05, thread('#c59a6a' if part['col'] == CREAM else '#fff3c4'), x, y, 9)
+# The cloth the name of the place stands on. Its letters are text on the page.
+cloth = json.load(open(os.path.join(OUT, 'logo.json')))
+w, h = cloth['size']
+x, y = place('logo', 715 - w / 2, 480 - h / 2, w, h)
+flat(cloth['cloth'], 2, 2.2, felt('#2f5a3a'), x, y, 1)
+tubes([[(*p, 4.4) for p in q] for q in cloth['seam']], 1.35, thread('#d9e2a6'), x, y, 1)
 
 json.dump({'scale': SCALE, 'places': places}, open(os.path.join(OUT, 'atlas.json'), 'w'))
 bpy.ops.render.render(write_still=True)
