@@ -3,8 +3,18 @@ import * as THREE from 'three';
 import { PLAIN } from './surface';
 
 /** The nearest people, as seen from the camera: where their feet are and how tall they are. Zero height means nobody. */
-export const FOLK = 5;
+const FOLK = 5;
 export const folk = new Float32Array(FOLK * 4);
+const foot = new THREE.Vector3();
+/** In order of nearness. Only the closest few cast shadows from lamps. */
+export function shadeUnder<T extends { p: { x: number; y: number; z: number } }>(camera: THREE.Camera, people: T[], tall?: (a: T) => boolean): void {
+  for (let i = 0; i < FOLK; i++) {
+    const a = people[i];
+    if (a) foot.set(a.p.x, a.p.y, a.p.z).applyMatrix4(camera.matrixWorldInverse).toArray(folk, i * 4);
+    folk[i * 4 + 3] = !a ? 0 : tall?.(a) ? 2.5 : 1.65;
+  }
+}
+
 /** Lamps whose light people block. */
 const BLOCKED = PLAIN ? 1 : 3;
 // Every lit material shares this one list.

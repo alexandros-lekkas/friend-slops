@@ -1,3 +1,21 @@
+import { Vector3, type Camera } from 'three';
+import { pictureHeight } from '../glass';
+
+const v = new Vector3();
+/** Where a point in the world is on screen, in CSS pixels. Update the camera once before projecting. */
+export function project(camera: Camera, x: number, y: number, z: number) {
+  v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+  const behind = v.z > -0.1;
+  v.applyMatrix4(camera.projectionMatrix);
+  return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * pictureHeight(), behind };
+}
+
+export interface Spot { x: number; y: number; feet: number; id: number; hidden?: boolean }
+export function nameAt(cam: Camera, p: { x: number; y: number; z: number }, id: number, tall = 1.76): Spot {
+  const { x, y, behind } = project(cam, p.x, p.y + tall, p.z);
+  return { x, y, feet: project(cam, p.x, p.y, p.z).y, id, hidden: behind };
+}
+
 /** Names of friends who stand one behind the other: two on one spot can be read by nobody. */
 export interface NameBox { id: number; /** Middle on the screen, and half its size. */ x: number; y: number; w: number; h: number; /** How far off. */ far: number }
 

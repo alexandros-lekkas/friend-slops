@@ -246,3 +246,21 @@ it('does not pause if a look around ends back on the button', async () => {
   stop.fire('pointerup', { clientX: 700, clientY: 30 });
   expect(paused).toBe(0);
 });
+
+it('a new game has jump before any island offers, and pause lets go of it', async () => {
+  const { touch } = await start();
+  const jump = box.kids[0].kids.find(b => b.className === 'jump')!;
+  expect(jump.hidden).toBe(false);
+  const press = hands.press = vi.fn(), lift = hands.lift = vi.fn();
+  jump.fire('pointerdown');
+  expect(press).toHaveBeenCalledWith('Space');
+  touch.stop();
+  expect(lift).toHaveBeenCalledWith('Space');
+  page.fire('pointerup');
+  expect(lift).toHaveBeenCalledTimes(1);
+  jump.hidden = true;
+  const lamp = box.kids[0].kids.find(b => b.className === 'lamp')!;
+  lamp.hidden = false;
+  touch.start();
+  expect([jump.hidden, lamp.hidden]).toEqual([false, true]);
+});
