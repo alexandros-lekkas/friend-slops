@@ -113,10 +113,23 @@ class Casino extends Round<World, Act, Event> {
   }
 
   prepare(waited: () => boolean): Promise<void> {
-    return this.view.prepare(() => this.crowd(), waited);
+    return this.view.prepare(() => this.stageFirst(), waited);
   }
-  private crowd(): Cast {
-    return { rail: 0.68, choosing: false, crew: this.app.room()?.who.map(({ look }, id) => ({ id, look })) ?? [], podium: false };
+
+  async prepareRound(): Promise<void> {
+    const s = this.current;
+    let phase: World['phase'] | undefined;
+    do {
+      phase = s?.world.phase;
+      await this.view.prepare(() => this.stageFirst(), () => true, () => this.current === s);
+    } while (this.current === s && s?.world.phase !== phase);
+  }
+
+  private stageFirst(): void {
+    const s = this.current;
+    s?.frame(1);
+    const cast = !s || s.world.phase === 'lobby' || this.intermission ? this.cast(s?.world) : undefined;
+    this.view.frame(0.016, s, new Set(), this.controls.yaw, this.controls.pitch, cast, false);
   }
 
   gamepad(pad: Gamepad | undefined, now: number, dt: number): void {
@@ -251,6 +264,17 @@ class Casino extends Round<World, Act, Event> {
     if (typeof document !== 'undefined' && document.hidden) s.take();
   }
 
+  private cast(w?: World, ranks = w && this.intermission ? standings(w) : [], showing = false): Cast {
+    // The last wheel stands before everybody still in, also while the receipt is read.
+    const last = Boolean(w?.final && ranks.some((a) => !a.out)), seen = !last || stands(w!);
+    const crew = ranks.length ? ranks.filter((a) => !last || !a.out).map((a): Actor => {
+      const crown = seen && shares(w!, ranks, a.p);
+      const sad = !crown && (a.out || a.worth < 0);
+      return { id: a.p < 0 ? 200 + a.look : a.p, look: a.look, crown, mood: sad ? 'sad' : crown ? 'glad' : undefined };
+    }) : (this.app.room()?.who ?? []).map(({ look }, id) => ({ id, look }));
+    return { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, last: last ? { free: showing ? this.stake.free : 0, sign: showing ? this.stake.sign : () => undefined } : undefined, podium: !!ranks.length && ranks[0].worth !== ranks[1]?.worth };
+  }
+
   /** At the rail before the start, and on the podium after each night. */
   lobby(dt: number, _seconds: number): void {
     const room = this.app.room();
@@ -259,13 +283,6 @@ class Casino extends Round<World, Act, Event> {
     const s = this.current, w = s?.world;
     const over = w?.phase === 'over', night = w?.phase === 'night' || w?.phase === 'final';
     const ranks = w && (night || over) ? standings(w) : [];
-    // The last wheel stands before everybody still in, also while the receipt is read.
-    const last = Boolean(w?.final && ranks.some((a) => !a.out)), seen = !last || stands(w!);
-    const crew = ranks.length ? ranks.filter((a) => !last || !a.out).map((a): Actor => {
-      const crown = seen && shares(w!, ranks, a.p);
-      const sad = !crown && (a.out || a.worth < 0);
-      return { id: a.p < 0 ? 200 + a.look : a.p, look: a.look, crown, mood: sad ? 'sad' : crown ? 'glad' : undefined };
-    }) : room.who.map(({ look }, id) => ({ id, look }));
     if (w && s && (night || over)) {
       $('pause').hidden = $('door').hidden = true;
       $('hud').inert = false;
@@ -290,7 +307,7 @@ class Casino extends Round<World, Act, Event> {
         }
       }
     }
-    this.view.frame(dt, s, new Set(), 0, 0, { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, last: last ? { free: this.stake.free, sign: this.stake.sign } : undefined, podium: !!ranks.length && ranks[0].worth !== ranks[1]?.worth });
+    this.view.frame(dt, s, new Set(), 0, 0, this.cast(w, ranks, true));
     this.audio?.frame(w?.phase === 'lobby' ? undefined : w, s?.poses, s?.me);
   }
 

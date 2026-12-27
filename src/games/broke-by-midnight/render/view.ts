@@ -146,10 +146,10 @@ export class View {
   private shown = false;
   private raising = this.raise();
   /** Everything until the first picture, a little at a time, while another place is on the screen. */
-  async prepare(cast: () => Cast, waited: () => boolean): Promise<void> {
+  async prepare(stage: () => void, waited: () => boolean, wanted = () => true): Promise<void> {
     // Where a picture takes long, as long again for this, or it would never be done.
     const brisk = () => Math.max(waited() ? HURRY : BRISK, Math.min(lastTurn, MOST));
-    const alive = () => !this.gone && !this.shown, { drawing, scene, camera } = this;
+    const alive = () => !this.gone && !this.shown && wanted(), { drawing, scene, camera } = this;
     // A machine that draws so slowly is done sooner in one go.
     if (!document.hidden && Math.min(await pace(), await pace()) > CRAWL) return;
     if (!alive()) return;
@@ -160,13 +160,13 @@ export class View {
       if (!alive()) return;
       from = performance.now();
     }
-    this.frame(0.016, undefined, new Set(), 0, 0, cast(), false);
+    stage();
     await turn();
     // Without clothes and faces their shaders would be made in the first picture.
     const late = performance.now() + 3500;
     while (alive() && !this.wardrobe.ready && performance.now() < late) await turn();
     if (!alive()) return;
-    this.frame(0.016, undefined, new Set(), 0, 0, cast(), false);
+    stage();
     await turn();
     if (!alive()) return;
     drawing.fit.prepare(scene);
@@ -299,7 +299,7 @@ export class View {
     if (cast) this.following = false;
     if (!cast || cast.last) this.stage?.hide();
     if (!cast?.last) this.finale?.hide();
-    if (w) this.readyLast(w);
+    if (seen && w) this.readyLast(w);
     if (w && session && !cast) {
       if (w.dragging) this.eviction(dt, w, session);
       else { this.filmed = undefined; this.watch(dt, w, session, yaw, pitch); }

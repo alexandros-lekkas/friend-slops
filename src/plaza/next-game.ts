@@ -30,7 +30,7 @@ export function destination(votes: readonly Vote[], peers: readonly string[], fr
 type Page = {
   room(): Lobby | undefined;
   result(): string | undefined;
-  leaveResults(): void;
+  leaveResults(gate: Gate): void;
   walk(gate: Gate): boolean;
 };
 
@@ -218,7 +218,7 @@ export class NextGame {
     if (!this.walking) {
       this.walking = true;
       if (this.dialog.open) this.dialog.close();
-      this.page.leaveResults();
+      this.page.leaveResults(known(s.game)!);
     }
     if (!this.arrived && this.page.walk(known(s.game)!)) {
       this.arrived = true;

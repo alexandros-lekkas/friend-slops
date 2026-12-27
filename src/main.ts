@@ -1549,10 +1549,18 @@ const nextGame = new NextGame({
     const match = gates.active?.match;
     if (gates.active?.current?.finished && match) return `${match.game}:${match.number}`;
   },
-  leaveResults: () => {
-    gates.active?.end();
-    if (session && lobby) lobby.finish();
-    showMenu('lobby');
+  leaveResults: (gate) => {
+    const room = lobby, plaza = stage.plaza;
+    // Behind the closed hole, or the results stand before an empty sky until the plaza is drawn.
+    const leave = () => {
+      if (!room || lobby !== room) return;
+      gates.active?.end();
+      if (session) room.finish();
+      if (plaza?.inside !== gate) plaza?.enter(false);
+      showMenu('lobby');
+    };
+    if (plaza && !plaza.wipe.busy) plaza.wipe.close(gate.color, leave);
+    else leave();
   },
   walk: (gate) => {
     const plaza = stage.plaza;

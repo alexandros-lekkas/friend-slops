@@ -22,6 +22,7 @@ export class Shell {
   private set = new WeakSet<Visit>();
   /** Since when somebody stands before these and waits. */
   private waited = new WeakMap<Visit, number>();
+  private firstRound = new WeakMap<Visit, { round: NonNullable<Visit['current']>; ready: boolean }>();
   private gate?: Gate;
   private ready = new Map<Gate, Open>();
   private loading = new Map<Gate, Promise<void>>();
@@ -72,11 +73,25 @@ export class Shell {
   /** Whoever stands before it waits a few seconds at most. */
   private there(visit: Visit): boolean {
     if (this.set.has(visit)) return true;
+    if (visit.prepareRound) return false;
     const now = performance.now();
     if (!this.waited.has(visit)) this.waited.set(visit, now);
     if (now - this.waited.get(visit)! < PATIENCE) return false;
     this.set.add(visit);
     return true;
+  }
+
+  private roundThere(visit: Visit): boolean {
+    if (visit.visible || !visit.match || !visit.prepareRound) return true;
+    const round = visit.current;
+    if (!round) return false;
+    const previous = this.firstRound.get(visit);
+    if (previous?.round === round) return previous.ready;
+    const waiting = { round, ready: false };
+    this.firstRound.set(visit, waiting);
+    void visit.prepareRound().catch((error) => console.warn('A round could not get ready.', error))
+      .then(() => { waiting.ready = true; });
+    return false;
   }
 
   private drop(): void {
@@ -114,7 +129,10 @@ export class Shell {
   }
 
   /** Called in by a friend, and not there yet. */
-  get called(): boolean { return !!this.active && !this.set.has(this.active); }
+  get called(): boolean {
+    const visit = this.active;
+    return !!visit && (!this.set.has(visit) || (!!visit.prepareRound && !visit.visible));
+  }
 
   close(): void {
     if (!this.active) return;
@@ -128,8 +146,9 @@ export class Shell {
     const gate = this.active?.match ? this.gate : stage.showing === 'lobby' ? plaza?.inside : undefined;
     if (gate?.load && this.page.room() && !this.page.island() && this.ready.has(gate)) {
       const game = this.open(gate);
-      // Called in by a friend: the plaza goes on until there is something to see. Before the plaza is there, nothing moves anyway.
-      if (plaza && !this.there(game)) return false;
+      // Keep the previous screen up until the first picture has been prepared.
+      if ((plaza || game.prepareRound) && !this.there(game)) return false;
+      if (!this.roundThere(game)) return false;
       if (!game.visible) {
         if (plaza) plaza.hands.on = false;
         stage.onPlaza = false;
