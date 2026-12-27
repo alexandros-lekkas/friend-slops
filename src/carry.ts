@@ -3,7 +3,7 @@
  * when it is added (since iOS 17.2). So the guide in whole.ts leaves a note there: who you are, how you look, what you chose.
  * The app reads it once and throws it away. Import this right after `kept`, before anything looks at what is remembered.
  */
-import { PERSON } from './safe';
+import { PERSON, savedPerson } from './safe';
 
 /** The most important first: what does not fit stays behind. */
 export const KEYS = ['name', PERSON, 'look', 'dealt', 'practised', 'taught', 'school', 'nights', 'settings', 'voice', 'silenced', 'quality2', 'learned', 'signs', 'filmed', 'met', 'news', 'deck', 'house', 'listed', 'slop'];
@@ -52,7 +52,7 @@ if (HOME && typeof window !== 'undefined' && window === window.top) {
 }
 
 /** A direct, opt-in copy between the two game origins. Room proofs, visits and other local state stay put. */
-const COPY = new Set([...KEYS, 'friend-slops person', 'evenings']);
+const COPY = [...KEYS, 'evenings'];
 export function profile(store: Store, fromTotem = false): Record<string, string> {
   const data: Record<string, string> = {};
   for (const key of COPY) {
@@ -61,10 +61,8 @@ export function profile(store: Store, fromTotem = false): Record<string, string>
   }
   if (fromTotem) {
     // The old tab still needs its own look. Send the new slot to the other origin only.
-    const chosen = data['friend-slops person'];
-    if (chosen !== undefined) data.look = chosen;
-    else if (/^[0-7]$/.test(data.look)) data.look = String([0, 1, 2, 3, 4, 7, 6, 5][Number(data.look)]);
-    if (data.look !== undefined) data['friend-slops person'] = data.look;
+    const chosen = savedPerson({ getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } }, true);
+    if (chosen !== null) data.look = data[PERSON] = String(chosen);
   }
   return data;
 }
@@ -72,12 +70,12 @@ export function profile(store: Store, fromTotem = false): Record<string, string>
 /** Fill gaps only. An existing album keeps all its pictures and the original remains available at its address. */
 export function receiveProfile(store: Store & Pick<Storage, 'removeItem'>, data: Record<string, unknown>): string[] {
   const copied: string[] = [];
-  const dealt = !!store.getItem('dealt'), own = !dealt && (store.getItem('look') !== null || store.getItem('friend-slops person') !== null);
+  const dealt = !!store.getItem('dealt'), own = !dealt && (store.getItem('look') !== null || store.getItem(PERSON) !== null);
   for (const key of COPY) {
     const value = data[key];
     if (typeof value !== 'string' || (key === 'name' && !value)) continue;
     const existing = store.getItem(key);
-    if (['look', 'friend-slops person', 'dealt'].includes(key) ? own : existing !== null && (key !== 'name' || existing)) continue;
+    if (['look', PERSON, 'dealt'].includes(key) ? own : existing !== null && (key !== 'name' || existing)) continue;
     store.setItem(key, value);
     copied.push(key);
   }

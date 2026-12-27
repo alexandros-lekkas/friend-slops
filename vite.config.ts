@@ -8,24 +8,6 @@ import { lighten } from './tools/lighten.mjs';
 let out = 'dist';
 const place: Plugin = { name: 'place', apply: 'build', configResolved: (c) => void (out = c.build.outDir) };
 
-/** Give both releases one public home. Keep room links on the origin of the host. */
-const publicHome: Plugin = {
-  name: 'public-home',
-  apply: 'build',
-  transformIndexHtml(html) {
-    const home = 'https://friend-slops.aflekkas.com';
-    return html.replaceAll('https://hungry-totem.aflekkas.com/art/share', home + '/art/share')
-      .replace('property="og:url" content="https://hungry-totem.aflekkas.com/', 'property="og:url" content="' + home + '/')
-      .replace('property="og:image" content="/art/', 'property="og:url" content="' + home + '/" />\n    <meta property="og:image" content="' + home + '/art/');
-  },
-  closeBundle() {
-    for (const file of ['robots.txt', 'sitemap.xml']) {
-      const path = `${out}/${file}`;
-      if (existsSync(path)) writeFileSync(path, readFileSync(path, 'utf8').replaceAll('https://hungry-totem.aflekkas.com/', 'https://friend-slops.aflekkas.com/'));
-    }
-  },
-};
-
 /** T3 looks for the icon at the repo root, so the build copies it from there. */
 const rootIcon: Plugin = {
   name: 'root-icon',
@@ -148,7 +130,7 @@ const rightTime: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [place, publicHome, policy, rootIcon, rightTime, physicsFile, lightFiles, earlyFiles, offlineFiles],
+  plugins: [place, policy, rootIcon, rightTime, physicsFile, lightFiles, earlyFiles, offlineFiles],
   // It starts workers by an address next to its own files, which moving them in advance would lose. What it takes from three is prepared with ours, or there would be two.
   optimizeDeps: { exclude: ['three-speedrun'], include: ['three', ...addons()] },
   worker: { format: 'es', plugins: () => [physicsFile] },
