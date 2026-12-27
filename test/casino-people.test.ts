@@ -1,0 +1,138 @@
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import './measure';
+
+vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
+const { bodiesReady, makeBody } = await import('../src/render/bodies');
+const { outfitFor } = await import('../src/render/mould');
+const { PEOPLE, filesOf, wearing } = await import('../src/render/cast');
+const { FINGERS, HAIR, HAND, SKIRT } = await import('../src/games/broke-by-midnight/people/bones');
+const { Human, LOOKS, GUESTS, DEALER, DEALER2, BARMAN, PAWN, BOSS } = await import('../src/games/broke-by-midnight/render/people');
+const { at, started, goTo } = await import('../src/games/broke-by-midnight/test/helpers');
+const { stance, deeds } = await import('../src/games/broke-by-midnight/render/stances');
+
+const staff = [DEALER, DEALER2, BARMAN, PAWN, BOSS];
+const cast = [...LOOKS, ...staff, ...GUESTS];
+beforeAll(async () => {
+  for (const style of cast) makeBody(style.key);
+  while (!bodiesReady()) await new Promise((resolve) => setTimeout(resolve, 5));
+});
+
+describe('the casino cast', () => {
+  it('keeps every plaza face, changes every costume and reserves uniforms for the house', () => {
+    expect(LOOKS).toHaveLength(PEOPLE.length);
+    const outfits = LOOKS.map(({ key }, i) => {
+      const outfit = filesOf(key)!;
+      expect(outfit.head).toBe(filesOf(wearing('plaza', i))!.head);
+      return outfit.clothes;
+    });
+    expect(new Set(outfits).size).toBe(LOOKS.length);
+    for (const { key } of staff) expect(outfits).not.toContain(filesOf(key)!.clothes);
+    const guests = GUESTS.slice(0, 6).map(({ key }) => filesOf(key)!);
+    expect(new Set(guests.map(g => g.clothes)).size).toBeGreaterThanOrEqual(4);
+    expect(new Set(guests.map(g => g.head + g.clothes)).size).toBe(guests.length);
+  });
+
+  it('bends wrists and fingers on either side while hair follows the skull', () => {
+    for (const style of cast) {
+      const actor = new Human(style);
+      actor.live(1 / 60, { now: 1, vz: 2 });
+      const { skinIndex, skinWeight } = makeBody(style.key).geometry.attributes;
+      const used = new Set<number>();
+      for (let i = 0; i < skinIndex.count; i++) for (let j = 0; j < 4; j++) {
+        if (skinWeight.getComponent(i, j) > 0) used.add(skinIndex.getComponent(i, j));
+      }
+      for (const bone of [HAND, HAND + 1, FINGERS, FINGERS + 1]) expect(used.has(bone), style.key).toBe(true);
+      expect(used.has(HAIR), style.key).toBe(false);
+      if (outfitFor(filesOf(style.key)!.clothes).skirted) expect(used.has(SKIRT), style.key).toBe(true);
+      actor.dispose();
+    }
+  });
+
+  it.each([...LOOKS, DEALER, BOSS, ...GUESTS.slice(0, 6)])('keeps sleeves together while $key reaches for chips', (style) => {
+    const actor = new Human(style);
+    const pose = { at: 'poker', hold: 'cards', seat: 2 } as const;
+    actor.live(0.3, { ...pose, now: 0 });
+    const mesh = actor.root.children.find(o => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh;
+    const { index, attributes: { position } } = mesh.geometry;
+    const rest = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i));
+    const at = rest.map(p => p.clone());
+    let stretch = 0;
+    for (let frame = 0; frame < 60; frame++) {
+      if (frame === 12) actor.does('bet');
+      actor.live(1 / 60, { ...pose, now: frame / 60 });
+      if (frame % 10 !== 9) continue;
+      actor.root.updateMatrixWorld(true);
+      at.forEach((v, i) => mesh.applyBoneTransform(i, v.copy(rest[i])));
+      for (let k = 0; k < index!.count; k++) {
+        const a = index!.getX(k), b = index!.getX(k % 3 === 2 ? k - 2 : k + 1);
+        stretch = Math.max(stretch, at[a].distanceTo(at[b]) - rest[a].distanceTo(rest[b]));
+      }
+    }
+    expect(stretch).toBeLessThan(0.2);
+    actor.dispose();
+  });
+
+  it('leaves no skin under the elbows of full-length suit jackets', () => {
+    for (const { key } of [LOOKS[0], LOOKS[1], LOOKS[5], LOOKS[7], BOSS]) {
+      const { color, position } = makeBody(key).geometry.attributes;
+      let exposed = 0;
+      for (let i = 0; i < position.count; i++) {
+        const y = position.getY(i);
+        if (y < 0.67 || y > 0.85 || Math.abs(position.getX(i)) < 0.18) continue;
+        if (Math.floor(color.getW(i) / 2 + 0.02) === 1) exposed++;
+      }
+      expect(exposed, key).toBe(0);
+    }
+  });
+
+  it('rests both folded hands on the loan desk', () => {
+    const actor = new Human(BOSS);
+    actor.root.position.y = -0.12;
+    for (let frame = 0; frame < 60; frame++) actor.live(1 / 60, { job: 'boss', now: 2 + frame / 60 });
+    actor.root.updateMatrixWorld(true);
+    const mesh = actor.root.children.find(o => o instanceof THREE.SkinnedMesh) as THREE.SkinnedMesh;
+    const { skinIndex, skinWeight } = mesh.geometry.attributes;
+    const bottom = [Infinity, Infinity], p = new THREE.Vector3();
+    for (let i = 0; i < skinIndex.count; i++) {
+      const side = skinIndex.getY(i) - HAND;
+      if (side < 0 || side > 1 || skinWeight.getX(i) > 0.1) continue;
+      mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld);
+      if (p.z > 0.4) bottom[side] = Math.min(bottom[side], p.y);
+    }
+    for (const y of bottom) expect(Math.abs(y - 0.91)).toBeLessThan(0.02);
+    actor.dispose();
+  });
+
+  it('shows card backs through a bet and releases the chips before the arm comes back', () => {
+    const game = started(7, 3), s = at('poker'), w = game.world;
+    w.regulars = [];
+    for (const p of w.players) { goTo(game, p.id, s); game.act(p.id, { k: 'again' }); }
+    const poker = w.tables[s].poker!;
+    for (let i = 0; i < 600 && (poker.turn < 0 || poker.hands[poker.turn].p < 0); i++) game.step();
+    const id = poker.hands[poker.turn].p, p = w.players[id];
+    const actor = new Human(LOOKS[p.look]);
+    const pose = stance(w, id, p, false);
+    expect(pose.hold).toBe('cards');
+    const frame = (frames: number) => {
+      for (let i = 0; i < frames; i++) actor.live(1 / 60, pose);
+      return actor.root.children.filter(o => o.visible && o.type === 'Group').length;
+    };
+    const cards = frame(30);
+    expect(cards).toBeGreaterThan(0);
+    const pair = actor.root.children.find(o => o.type === 'Group')!;
+    // Two fronts, backs and insets, each made of two triangles.
+    const faces = pair.children[0] as THREE.Mesh;
+    expect((faces.geometry.index?.count ?? faces.geometry.attributes.position.count) / 3).toBe(12);
+    game.events.length = 0;
+    game.act(id, { k: 'raise' });
+    const bet = game.events.find(e => e.k === 'bet' && e.p === id)!;
+    const [[, act]] = deeds(bet, w);
+    actor.does(act);
+    expect(frame(12)).toBe(cards + 1);
+    expect(frame(30)).toBe(cards);
+    pose.down = 1;
+    expect(frame(1)).toBeLessThan(cards);
+    actor.dispose();
+  });
+});

@@ -4,7 +4,7 @@ import { holding } from '../games/poker/rules';
 import type { World } from '../sim/world';
 import { stroll } from '../people/stroll';
 import { PLACES } from '../sim/room';
-import { Human, LOOKS } from './people';
+import { Human, GUESTS } from './people';
 
 export class Regulars {
   readonly root = new THREE.Group();
@@ -39,7 +39,7 @@ export class Regulars {
     for (const r of w?.regulars ?? []) {
       let human = this.people.get(r.look);
       if (!human) {
-        this.people.set(r.look, (human = new Human(LOOKS[r.look], this.weak)));
+        this.people.set(r.look, (human = new Human(GUESTS[r.look], this.weak)));
         this.root.add(human.root);
       }
       const { x, z, vx, vz, yaw, there } = stroll(r, w!.clock);

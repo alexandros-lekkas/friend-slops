@@ -52,7 +52,6 @@ export class View {
   private crown = new Crown();
   private regulars: Regulars;
   private ring = { shape: new THREE.TorusGeometry(0.09, 0.02, 8, 24), paint: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6dff9a).multiplyScalar(1.8) }) };
-  /** The last push was a throw, with one hand. */
   shake = 0;
   private bob = 0;
   private offset = new THREE.Vector2();
