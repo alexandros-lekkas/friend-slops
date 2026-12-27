@@ -18,7 +18,14 @@ const { screen, nodes, node } = vi.hoisted(() => {
 
 vi.mock('../screen', () => ({ hall: node(), screen, openHall: () => new AbortController().signal, keys() {} }));
 vi.mock('../ui/dom', () => ({ $: screen.getElementById, el: node, button: node, icon: node }));
+vi.mock('../render/view', () => ({ View: class { frame() {} } }));
+vi.mock('../ui/hud', () => ({ Hud: class { panels = {}; } }));
+vi.mock('../ui/results', () => ({ Results: class { hide() {} } }));
+vi.mock('../games/leave', () => ({}));
+vi.mock('../party/input', () => ({ Controls: class { touch = true; unlock() {} } }));
+vi.mock('../../../render/quality', () => ({ PLAIN: true }));
 
+import { Casino } from '../entrance';
 import { panel } from '../games/roulette/panel';
 import { aim } from '../games/roulette/board';
 
@@ -43,4 +50,26 @@ it('can place the very first roulette chip with the D-pad and A', () => {
   expect(act).toHaveBeenCalledWith({ k: 'bets', bets: [[aim.pick, 25]] });
   view.clear?.();
   expect(view.pad?.(0)).toBeFalsy();
+});
+
+const casino = () => new Casino({ tuning: () => false, room: () => ({ who: [], hosting: false }) } as never);
+
+it('does not press a focused chip underneath the pause menu', () => {
+  const game = casino(), chip = node(), resume = node();
+  screen.getElementById('pause').hidden = false;
+  screen.activeElement = chip;
+  screen.querySelectorAll.mockImplementation((selector: string) => selector.includes('#pause') ? [resume] : [chip, resume]);
+  game.controls.onKey!('PadA');
+  expect(chip.click).not.toHaveBeenCalled();
+  expect(resume.click).toHaveBeenCalledOnce();
+});
+
+it('can cancel a pending first snapshot using the touch button', () => {
+  const game = casino(), end = vi.fn();
+  game.match = { end } as never;
+  game.lobby(0.016, 0);
+  const back = screen.getElementById('back');
+  expect(back.hidden).toBe(false);
+  back.onclick!();
+  expect(end).toHaveBeenCalledOnce();
 });

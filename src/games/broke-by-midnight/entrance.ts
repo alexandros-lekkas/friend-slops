@@ -72,7 +72,7 @@ export class Casino implements GateGame<TableSession> {
     this.hud = new Hud((a) => this.act(a), () => this.audio, controls.touch, app.invite);
     controls.onTableButton = button => controls.owns() && this.seated && this.hud.panels.pad(button);
     this.hud.panels.onLeave = () => this.act({ k: 'leave' });
-    $('back').onclick = app.outside;
+    $('back').onclick = () => this.back();
     $('next').onclick = () => {
       if (this.current?.world.phase === 'night') this.act({ k: 'ready' });
       else if (this.current?.world.phase === 'over' && app.room()?.hosting) this.end();
@@ -96,7 +96,7 @@ export class Casino implements GateGame<TableSession> {
     }, { signal });
     addEventListener('keydown', (e) => {
       if (!this.visible || e.repeat || app.tuning()) return;
-      if (e.code === 'Escape') return this.key('Escape');
+      if (e.code === 'Escape') return this.back();
       if (!controls.owns() || !this.seated) return;
       if (e.code === 'Tab') this.hud.panels.tab(e.shiftKey);
       if (e.code === 'Enter') { e.preventDefault(); this.hud.panels.press(); }
@@ -125,6 +125,7 @@ export class Casino implements GateGame<TableSession> {
   private pause(): void {
     if (!this.match || this.intermission) return;
     $('pause').hidden = false;
+    $('hud').inert = true;
     this.controls.unlock();
     $('actions').replaceChildren(
       button('Resume', 'btn main', () => this.resume()),
@@ -134,6 +135,7 @@ export class Casino implements GateGame<TableSession> {
   }
   private resume(): void {
     $('pause').hidden = true;
+    $('hud').inert = false;
     if (!this.busy) void this.controls.lock();
   }
   dispose(): void {
@@ -201,10 +203,14 @@ export class Casino implements GateGame<TableSession> {
     }));
     return best;
   }
+  /** Escape, Android Back and the lobby button all leave the frontmost screen. */
+  back(): void { this.key('Escape'); }
+
   private key(code: string): void {
     if (this.app.tuning()) return;
     if (code === 'Escape' || code === 'Back') {
       if (!this.match) this.app.outside();
+      else if (!this.current) this.end();
       else if (this.paused) this.resume();
       else if (this.seated && code === 'Back') this.act({ k: 'leave' });
       else if (!this.intermission) this.pause();
@@ -214,8 +220,10 @@ export class Casino implements GateGame<TableSession> {
       if (this.seated && !this.paused && !this.intermission) {
         if (code === 'PadA') this.hud.panels.press();
         else this.hud.panels.tab(code === 'Up');
-      } else if (!this.current || this.paused || this.intermission) {
-        const buttons = [...screen.querySelectorAll<HTMLButtonElement>('button:enabled')].filter(b => b.offsetWidth);
+      } else if (!this.current || this.current.world.phase === 'lobby' || this.paused || this.intermission) {
+        const layer = this.paused ? '#pause' : this.intermission ? '#receipt' : '#door';
+        const buttons = [...screen.querySelectorAll<HTMLButtonElement>(layer + ' button:enabled')].filter(b => b.offsetWidth);
+        if (!buttons.length) return;
         const at = buttons.findIndex(b => b === screen.activeElement);
         if (code === 'PadA') (buttons[at] ?? buttons.find(b => b.classList.contains('main')) ?? buttons[0])?.click();
         else buttons[(Math.max(0, at) + (code === 'Up' ? -1 : 1) + buttons.length) % buttons.length]?.focus();
@@ -261,6 +269,7 @@ export class Casino implements GateGame<TableSession> {
     }) : room.who.map(({ look }, id) => ({ id, look }));
     if (w && s && (night || over)) {
       $('pause').hidden = $('door').hidden = true;
+      $('hud').inert = false;
       this.board = '';
       this.results.frame(w, s.me, room.hosting, ranks);
     } else {
@@ -269,7 +278,7 @@ export class Casino implements GateGame<TableSession> {
       if (key !== this.board) {
         this.board = key;
         $('door').hidden = false;
-        $('back').hidden = !!this.match;
+        $('back').textContent = this.match && this.current ? 'Menu' : 'Plaza';
         const front = $('front');
         front.replaceChildren();
         if (this.match) front.append(el('strong', '', 'Waiting for friends…'));
