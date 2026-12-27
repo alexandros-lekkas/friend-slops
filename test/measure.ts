@@ -65,14 +65,17 @@ function head(look: string, weapon: THREE.Mesh) {
   return out;
 }
 const P = new THREE.Vector3(), M = new THREE.Vector3();
-let few: number[] | undefined;
+// Sample between the original points too. The denser outfits leave gaps in a 260-point sample.
+const samples = 260 * 4;
 function skin(person: Drawn): Float32Array {
   const { mesh } = inner(person);
   const n = mesh.geometry.getAttribute('position').count;
-  few ??= Array.from({ length: 260 }, (_, i) => Math.floor((i * n) / 260));
-  const out = new Float32Array(few.length * 3);
+  const out = new Float32Array(samples * 3);
   mesh.skeleton.update();
-  few.forEach((v, i) => { mesh.getVertexPosition(v, P); P.applyMatrix4(mesh.matrixWorld).toArray(out, i * 3); });
+  for (let i = 0; i < samples; i++) {
+    mesh.getVertexPosition(Math.floor(i * n / samples), P);
+    P.applyMatrix4(mesh.matrixWorld).toArray(out, i * 3);
+  }
   return out;
 }
 /** Metres between the head of the weapon and the nearest skin. */
