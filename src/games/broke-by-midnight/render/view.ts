@@ -25,7 +25,7 @@ import { Tonight } from './tonight';
 import { flight } from '../flight';
 import type { Held } from '../games/roundtable';
 import { GOLD, casino, SOFT } from './light';
-import { screen } from "../screen";
+import { screen } from '../screen';
 import { babble } from '../people/feelings';
 import { deeds, duty, stance } from './stances';
 import { gaze, mood, stirs, weight, windfall as isWindfall } from './moods';
@@ -41,7 +41,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
   private wardrobe = new Wardrobe();
-  readonly scene = new LitScene(casino, this.wardrobe.signal);
+  readonly scene = new LitScene({ ...casino }, this.wardrobe.signal);
   private counter?: THREE.Group;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
   readonly tables: Tables;
@@ -69,7 +69,7 @@ export class View {
   private held = new Map<number, Held>();
   private showing?: Held;
   private glance = { x: 0, y: 0 };
-  private floor = screen.getElementById("view")!;
+  private floor = screen.getElementById('view')!;
   readonly mouse = { x: 0, y: 0 };
 
   constructor(private drawing: Drawing, readonly weak: boolean) {
@@ -275,6 +275,10 @@ export class View {
         if (!display.parent) this.camera.add(display);
       }
     }
+    // Specular highlights should glow on brass, never on a card or a face at arm’s length.
+    const felt = !cast && seat >= 0 && ['blackjack', 'poker', 'roulette', 'craps'].includes(PLACES[seat].kind);
+    scene.mood.glow = felt ? 1.15 : casino.glow;
+    scene.mood.bloom = felt ? 0.48 : casino.bloom;
     drawing.draw(scene, camera, performance.now() / 1000, { every: this.weak ? 6 : 1 });
   }
 

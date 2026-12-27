@@ -58,7 +58,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       signs.set('pot', [POT[0], TOP + 0.18, POT[1]]);
       const lit = new Set(won.flatMap((h) => h.best ?? []));
       k.board.forEach((card, j) => {
-        const [cx, cz] = before(seat, 0.052, (j - 2) * 0.27);
+        const [cx, cz] = before(seat, innerWidth < innerHeight ? 0.19 : 0.14, (j - 2) * 0.27);
         const age = k.showing || k.round === 5 || (k.round > 2 && j < k.board.length - 1) ? 1 : since - (k.round === 2 ? j * REVEAL : 0);
         const slope = my === undefined ? 0 : innerWidth < innerHeight ? 0.49 : 0.34;
         const y = 0.90 + Math.sin(slope) * LARGE * 0.14 + (lit.has(card) ? 0.036 * ease(0, 0.32, since) : 0);
@@ -72,7 +72,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         const lies = before(h.seat, 0.78, 0.17), n = (i / k.hands.length) * Math.PI * 2, heap: Spot = [POT[0] + Math.sin(n) * 0.13, POT[1] + Math.cos(n) * 0.1];
         wagers.set(h.p, [lies[0], TOP + 0.09, lies[1]]);
         const fresh = h.was && k.round < 5 && since < 0.55 ? h.was : 0, kept = h.all - h.bet - fresh;
-        const cash = (purse(w, h.p)?.cash ?? 0) - (since < 1.36 ? h.won ?? 0 : 0);
+        const cash = (purse(w, h.p)?.cash ?? 0) - (since < 1.68 ? h.won ?? 0 : 0);
         if (cash > 0) {
           for (const [j, tint] of [0xe8c27d, 0xa42032, 0x126849].entries()) {
             if (cash > 20 * j) pile(tables, before(h.seat, 1.12 - j * 0.028, 0.27 + j * 0.105), TOP, cash / (j + 1), tint);
@@ -80,7 +80,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         }
         if (k.round === 5 && won.length) {
           const to = won[i % won.length], end = before(to.seat, 1.12, (i - (k.hands.length - 1) / 2) * 0.1);
-          slide(tables, heap, end, TOP, h.all, color, since - 0.68, 0.68);
+          slide(tables, heap, end, TOP, h.all, color, since - 1.0, 0.68);
         } else if (kept > 0) pile(tables, heap, TOP, kept, color);
         if (fresh) slide(tables, k.round === 1 ? before(h.seat, 1.13, 0.32) : lies, heap, TOP, fresh, color, since, 0.55);
         if (h.bet) {
@@ -99,15 +99,19 @@ export function scene(tables: Tables, ids: number[]): Scene {
         if (k.showing && show > 0.55) turned.add(h.p);
         h.cards.forEach((c, j) => {
           const side = j ? 1 : -1;
-          const at = before(h.seat, 1.01, side * 0.102);
+          const winner = h.won ? ease(0, 0.28, since) : 0;
+          const [hx, hz] = before(h.seat, 0.99);
+          const scale = 0.96 + 0.42 * winner, slope = 0.28 + 0.56 * winner;
+          const dx = side * scale * 0.105;
+          const at: Spot = [hx + dx * Math.cos(angle), hz - dx * Math.sin(angle)];
           const age = k.round === 1 ? since - (j * k.hands.length + i) * 0.045 : 2;
           const up = h.won && lit.has(c) ? ease(0, 0.32, since) : 0, y = 0.91 + j * 0.004 + up * 0.04;
           if (h.out) {
             fly(52, home, before(h.seat, 0.93, side * 0.038), (now - h.at - 0.4) / 0.32 - j * 0.08, a + side * 0.18, 0.898 + j * 0.005, 0.86);
           } else if (k.showing && show >= 0) {
-            const scale = 0.96;
-            if (up) gold(at[0], y - 0.002, at[1], angle, scale);
-            tables.flip(c, at[0], y, at[1], angle, Math.min(1, Math.max(0, show - j * 0.12)), scale);
+            const height = y + Math.sin(slope) * scale * 0.14;
+            if (up) gold(at[0], height - 0.002, at[1], angle, scale, slope);
+            tables.flip(c, at[0], height, at[1], angle, Math.min(1, Math.max(0, show - j * 0.12)), scale, slope);
           } else if (age < 0.33) fly(52, DECK, home, age / 0.33, a);
         });
       });
