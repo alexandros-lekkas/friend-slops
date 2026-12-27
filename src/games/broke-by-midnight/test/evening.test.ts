@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { buyIn, canLight, chips, inAlley, isOpen, lightCap, mayPlay, perkCap, WELCOME } from '../sim/evening';
+import { MONEY_WHEEL } from '../games/wheel/rules';
 import { shares } from '../sim/final';
 import { Game, RULES } from '../sim/game';
 import { PLACES } from '../sim/room';
@@ -129,21 +130,23 @@ it('settles only the last valid choice on a shared spin, even across snapshots',
   close(g);
   expect(w.phase).toBe('final');
   g.act(0, { k: 'final', pick: 1, amt: 200 });
-  g.act(0, { k: 'final', pick: 0, amt: 50 });
-  for (const amt of [301, NaN, -1, 0.5]) g.act(0, { k: 'final', pick: 3, amt });
-  g.act(1, { k: 'final', pick: 1, amt: 50 });
+  g.act(0, { k: 'final', pick: 0, amt: 150 });
+  for (const amt of [301, 149, NaN, -1, 0.5]) g.act(0, { k: 'final', pick: 3, amt });
+  g.act(1, { k: 'final', pick: 0, amt: 200 });
+  expect(w.final!.bets[1]).toBeUndefined();
+  g.act(1, { k: 'final', pick: 1, amt: 200 });
   g.act(2, { k: 'support', p: 0 });
   expect(g.world.players[g.join('Late', 4)].out).toBe('house');
   const h = new Game(structuredClone(w), () => 0);
   next(h);
   expect(h.world.final?.result).toBe(0);
   h.act(2, { k: 'support', p: 1 });
-  h.act(1, { k: 'final', pick: 0, amt: 100 });
+  h.act(1, { k: 'final', pick: 2, amt: 200 });
   const k = new Game(structuredClone(h.world));
   next(k);
   expect(k.world.phase).toBe('over');
   expect(k.world.players[2].backing).toBe(0);
-  expect(standings(k.world).map((s) => s.cash)).toEqual([350, 250, 0, 0]);
+  expect(standings(k.world).map((s) => s.cash)).toEqual([550, 100, 0, 0]);
   expect(leader(k.world)).toBe(0);
   expect(k.world.players.map((p) => shares(k.world, standings(k.world), p.id))).toEqual([true, false, true, false]);
 });
@@ -188,11 +191,11 @@ it.each([2, 4, 8].flatMap((n) => [1, 3, 5].map((day) => [n, day] as const)))(
     expect(w.players[saved].out).toBeUndefined();
     expect(w.players[saved]).toMatchObject({ short: false, cash: cash[saved], saved: true });
     for (const p of w.players) if (p.id !== saved) {
-      if (day === DAYS && people === 2) {
+      if (day === DAYS) {
         expect(p.out).toBeUndefined();
-        expect(p.cash).toBe(800);
+        expect(p.cash).toBe(Math.ceil(cash[saved] / 2));
       } else {
-        expect(p.out).toBe(day === DAYS ? 'house' : 'alley');
+        expect(p.out).toBe('alley');
         expect(p.cash).toBe(0);
       }
     }
@@ -210,17 +213,12 @@ it.each([2, 4, 8].flatMap((n) => [1, 3, 5].map((day) => [n, day] as const)))(
     } else {
       expect(w.phase).toBe('final');
       expect(standings(w).filter((s) => !s.out).map((s) => s.p).sort((a, b) => a - b)).toEqual(
-        people === 2 ? [0, 1] : [saved],
+        cash.map((_, i) => i),
       );
-      for (const p of w.players) if (!p.out) g.act(p.id, { k: 'final', pick: 0, amt: 0 });
+      for (const p of w.players) if (!p.out) g.act(p.id, { k: 'final', pick: p.id === saved ? 0 : 1, amt: Math.ceil(p.cash / 2) });
       next(g); next(g);
       expect(w.phase).toBe('over');
-      expect(standings(w).some((s) => !s.out)).toBe(true);
-      if (people !== 2) {
-        expect(leader(w)).toBe(saved);
-        expect(standings(w)[0].p).toBe(saved);
-        expect(standings(w)[0].out).toBeUndefined();
-      }
+      expect(standings(w).every((s) => !s.out)).toBe(true);
     }
   },
 );
@@ -294,42 +292,53 @@ it('brings both players back for a two-player final duel', () => {
   close(g);
   expect(w.phase).toBe('final');
   expect(w.players.map((p) => p.out)).toEqual([undefined, undefined]);
-  expect(w.players[1].cash).toBe(800);
+  expect(w.players[1].cash).toBe(200);
   expect(standings(w).filter((s) => !s.out)).toHaveLength(2);
 });
 
-it.each([[400, 200], [6, 5]])('pays the smaller winning stake more in a two-player duel (%i vs %i)', (large, small) => {
-  const g = started(3, 2), w = g.world;
+/** The last evening of so many friends who still hold these purses, with everybody else thrown out. */
+function finale(purses: number[], people = purses.length) {
+  const g = started(3, people), w = g.world;
   w.day = DAYS;
-  w.players[0].cash = debt(DAYS) + 2000;
-  w.players[1].cash = debt(DAYS) + 500;
+  w.players.forEach((p, i) => { p.cash = i < purses.length ? debt(DAYS) + purses[i] : 0; });
   close(g);
   expect(w.phase).toBe('final');
-  const [rich, poor] = w.players[0].cash >= w.players[1].cash ? w.players : [w.players[1], w.players[0]];
-  g.act(rich.id, { k: 'final', pick: 0, amt: large });
-  g.act(poor.id, { k: 'final', pick: 0, amt: small });
-  const before = [rich.cash, poor.cash];
-  const h = new Game(structuredClone(w), () => 0);
-  next(h);
-  expect(h.world.final?.result).toBe(0);
-  expect(h.world.players[rich.id].cash).toBe(before[0] + large);
-  expect(h.world.players[poor.id].cash).toBe(before[1] + 2 * large - small);
+  expect(w.players.slice(0, purses.length).map((p) => p.cash)).toEqual(purses);
+  return g;
+}
+const spun = (g: Game, luck = 0) => { const h = new Game(structuredClone(g.world), () => luck); next(h); return h.world; };
+
+it('pays a winning stake like the largest one on the wheel', () => {
+  const g = finale([2000, 500, 90]);
+  g.act(0, { k: 'final', pick: 1, amt: 1000 });
+  g.act(1, { k: 'final', pick: 1, amt: 500 });
+  g.act(2, { k: 'final', pick: 0, amt: 45 });
+  const w = spun(g);
+  expect(w.final?.result).toBe(0);
+  expect(w.players.map((p) => p.cash)).toEqual([1000, 0, 90 + 2 * 1000 - 45]);
 });
 
-it('leaves a four-player final on the old shared spin', () => {
-  const g = started(4, 4), w = g.world;
-  w.day = DAYS;
-  for (const p of w.players) p.cash = debt(DAYS) + 300;
-  w.players[3].cash = 10;
-  close(g);
-  expect(w.phase).toBe('final');
-  expect(w.players[3].out).toBe('house');
-  g.act(0, { k: 'final', pick: 0, amt: 200 });
-  const cash = w.players[0].cash;
-  const h = new Game(structuredClone(w), () => 0);
-  next(h);
-  expect(h.world.players[0].cash).toBe(cash + 200);
-  expect(h.world.players[3].out).toBe('house');
+it('always stops the last wheel on a colour with money on it', () => {
+  const g = finale([2000, 500, 90]);
+  for (const id of [0, 1, 2]) g.act(id, { k: 'final', pick: id && 3, amt: [1000, 250, 45][id] });
+  const stops = new Set(Array.from({ length: 40 }, (_, i) => MONEY_WHEEL[spun(g, i / 40).final!.result!]));
+  expect([...stops].sort()).toEqual([0, 3]);
+});
+
+it('keeps the colours of the last two apart and stakes half for whoever chose nothing', () => {
+  const g = finale([2000, 500], 4);
+  g.act(1, { k: 'final', pick: 0, amt: 500 });
+  g.act(0, { k: 'final', pick: 0, amt: 1000 });
+  expect(g.world.final!.bets[0]).toBeUndefined();
+  for (let i = 0; i < 20; i++) {
+    const { bets } = spun(g, i / 20).final!;
+    expect(bets[0].amt).toBe(1000);
+    expect(bets[0].pick).not.toBe(0);
+  }
+  // Changing your mind frees the colour.
+  g.act(1, { k: 'final', pick: 2, amt: 500 });
+  g.act(0, { k: 'final', pick: 0, amt: 1000 });
+  expect(g.world.final!.bets[0]).toEqual({ pick: 0, amt: 1000 });
 });
 
 it('never doubles a recirculated coin or a transfer between friends', () => {

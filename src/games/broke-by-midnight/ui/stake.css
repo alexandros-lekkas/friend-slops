@@ -25,3 +25,4 @@
 #prizes u { width: 9px; height: 5px; border-radius: 2px; background: #fff3cfcc; }
 @media (max-width: 649px) { #tags span { font-size: 14px; } #tags .rest { display: none; } #count { font-size: 21px; } #count.soon { font-size: 26px; } }
 @media (max-height: 520px) { #put { grid-template-columns: 1.1fr 1fr; align-items: center; width: min(760px, calc(100% - 20px)); bottom: 8px; } #put:has(#amount[hidden]) { grid-template-columns: 1fr; } #prizes .btn { --h: 46px; } #tags span { font-size: 13px; padding: 2px 7px; } #count { font-size: 16px; } #count.soon { font-size: 19px; } }
+#prizes .btn:disabled { opacity: 0.32; filter: saturate(0.4); cursor: default; }

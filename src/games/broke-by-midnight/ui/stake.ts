@@ -1,7 +1,7 @@
 /** The last stake: how much, on which prize. The wheel itself says the rest. */
 import { moneyWheelPay, MONEY_COLORS, MONEY_PRIZES, MONEY_WHEEL } from '../games/wheel/rules';
 import { money } from '../money';
-import { shares, stands, turning } from '../sim/final';
+import { least, shares, stands, taken, turning } from '../sim/final';
 import type { Act, Stand, World } from '../sim/world';
 import { nudge } from '../../../padmenu';
 import { screen } from '../screen';
@@ -38,7 +38,7 @@ export class Stake {
     this.held = way;
     if ($('stake').hidden || $('put').hidden || (!press && (way < 0 || (!fresh && now < this.again)))) return;
     if (!fresh) this.again = now + 90;
-    const row = [...$('prizes').querySelectorAll('button')], slides = !$('amount').hidden, active = screen.activeElement;
+    const row = [...$('prizes').querySelectorAll<HTMLButtonElement>('button:not(:disabled)')], slides = !$('amount').hidden, active = screen.activeElement;
     const at = row.findIndex((b) => b === active), chosen = row.find((b) => b.classList.contains('on')) ?? row[0];
     const go = (e?: HTMLElement) => e?.focus({ focusVisible: true } as FocusOptions);
     if (press) return at >= 0 ? row[at].click() : go(chosen);
@@ -55,7 +55,7 @@ export class Stake {
   private pick?: number;
   private say(): void {
     $('sum').textContent = money(this.amt);
-    this.range.style.setProperty('--at', `${100 * this.amt / Math.max(1, +this.range.max)}%`);
+    this.range.style.setProperty('--at', `${100 * (this.amt - +this.range.min) / Math.max(1, +this.range.max - +this.range.min)}%`);
   }
 
   hide(): void {
@@ -71,7 +71,7 @@ export class Stake {
   frame(w: World, me: number, all: Stand[]): void {
     const f = w.final!, p = w.players[me], since = turning(w), done = stands(w);
     $('stake').hidden = false;
-    if (this.fresh) { this.fresh = false; this.pick = undefined; this.before.clear(); this.amt = Math.ceil((p?.cash ?? 0) / 2); }
+    if (this.fresh) { this.fresh = false; this.pick = undefined; this.before.clear(); this.amt = least(p?.cash ?? 0); }
     // The purse is settled the moment the wheel is let go. What it holds is told when the wheel stands.
     if (f.result === undefined) for (const s of all) this.before.set(s.p, s.worth);
     const left = Math.ceil(-since), count = since < 0 ? String(left) : '';
@@ -95,7 +95,8 @@ export class Stake {
       tag.classList.toggle('lost', won === false);
     }
 
-    const key = JSON.stringify([since < 0, p?.out, p?.backing, p?.cash, f.bets[me], p?.out && inn.map((s) => s.p)]);
+    const gone = taken(w, me);
+    const key = JSON.stringify([since < 0, gone, p?.out, p?.backing, p?.cash, f.bets[me], p?.out && inn.map((s) => s.p)]);
     if (key === this.key) return;
     this.key = key;
     const put = $('put'), row = $('prizes'), choosing = since < 0 && !!p;
@@ -107,8 +108,10 @@ export class Stake {
       return;
     }
     this.pick = f.bets[me]?.pick ?? this.pick;
+    if (this.pick !== undefined && gone.includes(this.pick)) this.pick = undefined;
+    this.range.min = String(least(p.cash));
     this.range.max = String(p.cash);
-    this.amt = Math.min(this.amt, p.cash);
+    this.amt = Math.max(least(p.cash), Math.min(this.amt, p.cash));
     this.range.value = String(this.amt);
     this.say();
     const focus = [...row.children].indexOf(screen.activeElement!);
@@ -116,6 +119,7 @@ export class Stake {
       const on = this.pick === pick, b = button('×' + value, on ? 'btn on' : 'btn', () => { this.pick = pick; this.act({ k: 'final', pick, amt: this.amt }); });
       b.style.setProperty('--face', `linear-gradient(${hex(pick, 1.35)}, ${hex(pick)} 55%, ${hex(pick, 0.7)})`);
       b.setAttribute('aria-pressed', String(on));
+      b.disabled = gone.includes(pick);
       // As many bars as there are wedges.
       const n = MONEY_WHEEL.filter((v) => v === pick).length, odds = el('small');
       odds.append(...Array.from({ length: n }, () => el('u')));
