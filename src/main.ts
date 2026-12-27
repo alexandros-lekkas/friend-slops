@@ -47,7 +47,7 @@ import { Deck, card, inDeck, matchNight } from './deck';
 import { askedLock, begun, booming, escaping, hanging, nextIsland, nightOver, toBang, toLearn, wanted } from './nights';
 import { engine, physicsReady } from './sim/physics';
 import { startTicker } from 'three-speedrun';
-import { Pace } from './pace';
+import { Pace, Sleep } from './pace';
 import type { ChapterCard } from './sim/school/chapter';
 import { fillSchool } from './school';
 import { Tutorial } from './tutorial';
@@ -573,7 +573,7 @@ function finish(): void {
 
 // --- The clock ---------------------------------------------------------------------------
 
-let wall = Date.now();
+const sleep = new Sleep();
 addEventListener('online', () => lobby?.online());
 const away = new Away(view.spot);
 /** When the last picture was drawn, on the picture's own clock. */
@@ -595,8 +595,7 @@ ready.over = () => { controls.read(); if (!controls.active) void controls.lock()
 startTicker(1000 / 120, () => {
   const now = performance.now();
   // The computer slept, or the phone was locked.
-  if (Date.now() - wall > 12000 && !loading) lobby?.wake();
-  wall = Date.now();
+  if (sleep.check(now, Date.now(), document.hidden) && !loading) lobby?.wake();
   const needed = loading || now - drawnAt > 50;
   if (needed) run(now - 25);
   return needed;
