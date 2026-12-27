@@ -4,7 +4,7 @@ import { moving, pipe } from '../../render/deco';
 import { BRASS } from '../../render/furniture';
 import { HIDEABLE } from '../../render/part';
 
-const skin = 0xe99359, shirt = 0xffe6bf, ink = 0x301916;
+const skin = 0xb06f48, shirt = 0xffe6bf, ink = 0x301916;
 const vertical = new THREE.Vector3(0, 1, 0), direction = new THREE.Vector3();
 
 function face() {
@@ -18,8 +18,8 @@ function face() {
     k.add('matte', ink, pipe([[sign * 0.062, -0.093, 0.25], [sign * 0.156, -0.117, 0.223],
       [sign * 0.193, -0.062, 0.19], [sign * 0.165, -0.051, 0.202]], 0.014));
   }
-  k.ball('felt', 0x49271a, 0.33, { y: 0.157, z: 0.042, sy: 0.17, rz: 0.085, rx: 0.14 }, 28);
-  k.ball('felt', 0x74513a, 0.377, { y: 0.217, z: 0.01, sy: 0.4, sz: 0.88, rz: 0.085, rx: 0.19 }, 28);
+  k.ball('felt', 0x2a1a14, 0.33, { y: 0.157, z: 0.042, sy: 0.17, rz: 0.085, rx: 0.14 }, 28);
+  k.ball('felt', 0x3e2f28, 0.377, { y: 0.217, z: 0.01, sy: 0.4, sz: 0.88, rz: 0.085, rx: 0.19 }, 28);
   k.ball('leather', 0x472019, 0.03, { y: 0.361, z: -0.024, sy: 0.45 });
   return moving(k);
 }

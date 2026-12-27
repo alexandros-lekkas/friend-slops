@@ -200,7 +200,7 @@ export function rooms(k: Kit): void {
     k.from(b.x, 0, b.z, b.w > b.d ? 0 : Math.PI / 2);
     k.box('wood', WALNUT, Math.max(b.w, b.d), -PIT.y, 0.08, { y: PIT.y / 2 }, 0);
     k.box('metal', BRASS, Math.max(b.w, b.d), 0.027, 0.11, { y: -0.005 }, 0);
-    k.box('glow', 0xffa040, Math.max(b.w, b.d), 0.014, 0.1, { y: -0.034, bright: 1.05 }, 0);
+    k.box('glow', 0xffa040, Math.max(b.w, b.d), 0.02, 0.1, { y: -0.038, bright: 1.3 }, 0);
   }
   for (const b of RAILS) {
     k.from(b.x, 0, b.z, b.w > b.d ? 0 : Math.PI / 2);
@@ -226,7 +226,7 @@ export function rooms(k: Kit): void {
     const h = (3 - i) * SALON.y / 3;
     k.box('wood', DEEP, SALON.x * 2, h, 0.3, { y: h / 2, z: 0.12 + i * 0.28 }, 0);
     k.box('metal', BRASS, SALON.x * 2, 0.035, 0.075, { y: h - 0.015, z: 0.258 + i * 0.28 }, 0);
-    k.box('glow', 0xffa040, SALON.x * 2, 0.014, 0.012, { y: h - 0.042, z: 0.277 + i * 0.28, bright: 1.05 }, 0);
+    k.box('glow', 0xffa040, SALON.x * 2, 0.02, 0.012, { y: h - 0.046, z: 0.277 + i * 0.28, bright: 1.3 }, 0);
     k.box('felt', 0x174439, 3.2, h + 0.016, 0.3, { y: h / 2, z: 0.12 + i * 0.28 }, 0);
   }
   for (const side of [-1, 1]) {
@@ -246,6 +246,9 @@ export function rooms(k: Kit): void {
   k.from(0, 0, SALON.front + 0.6);
   k.box('wood', DEEP, 13.78, 2.27, 0.22, { y: 4.46, z: -0.1 }, 0);
   for (let i = -2; i <= 2; i++) panel(k, i * 2.56, 4.45, 0.02, 2.32, 1.78, 0x17442e);
+  // A gilt fan on each panel of the header.
+  const blade = board(outline([[-0.018, 0.16], [0.018, 0.16], [0.055, 0.62], [0, 0.7], [-0.055, 0.62]]), 0.02, 0);
+  for (let i = -2; i <= 2; i++) for (let j = -3; j <= 3; j++) k.add('metal', BRASS, blade, { x: i * 2.56, y: 4.18, z: 0.12, rz: j * 0.4, sy: j % 2 ? 0.85 : 1 });
   for (let i = -2; i <= 2; i++) k.add('felt', HIDE, new THREE.TorusGeometry(1.38, 0.164, 6, 16, Math.PI), { x: i * 2.57, y: 3.54, z: 0.14, rz: Math.PI, sy: 0.31 });
   k.from(SHARK.x, 0, SHARK.z);
   for (const x of [-2.27, 2.27]) k.box('metal', BRASS, 0.09, 3.2, 0.06, { x, y: 1.61, z: 0.34 }, 0);
@@ -267,8 +270,8 @@ export function rooms(k: Kit): void {
   for (const x of [-1.68, 0, 1.68]) panel(k, x, 4.42, 0.085, 1.52, 1.36, x ? WALNUT : 0x17442e);
   for (const y of [3.6, 5.2]) k.box('metal', BRASS, 5.04, 0.05, 0.07, { y, z: 0.11 }, 0);
   k.box('glow', 0xffb050, 4.7, 0.025, 0.05, { y: 3.55, z: 0.13, bright: 1.1 }, 0);
-  k.add('metal', BRASS, board(outline([[-0.44, 0], [-0.24, 0.3], [0.04, 0.56], [0.28, 0.66], [0.2, 0.42], [0.23, 0.2], [0.4, 0]]), 0.07, 0.012), { y: 4.22, z: 0.12 });
-  for (const [y, w] of [[4.14, 0.57], [4.03, 0.44]]) k.add('metal', BRASS, pipe([[-w, y, 0.15], [-w / 2, y + 0.06, 0.15], [0, y, 0.15], [w / 2, y + 0.06, 0.15], [w, y, 0.15]], 0.02, 20, 5));
+  k.add('glow', 0xe0a045, board(outline([[-0.44, 0], [-0.24, 0.3], [0.04, 0.56], [0.28, 0.66], [0.2, 0.42], [0.23, 0.2], [0.4, 0]]), 0.07, 0.012), { y: 4.22, z: 0.12, bright: 0.4 });
+  for (const [y, w] of [[4.14, 0.57], [4.03, 0.44]]) k.add('glow', 0xe0a045, pipe([[-w, y, 0.15], [-w / 2, y + 0.06, 0.15], [0, y, 0.15], [w / 2, y + 0.06, 0.15], [w, y, 0.15]], 0.02, 20, 5), { bright: 0.4 });
   for (const x of [-2.4, 2.4]) {
     k.box('metal', BRASS, 0.27, 0.05, 0.06, { x, y: 0.2, z: 0.39 }, 0);
     k.box('metal', BRASS, 0.05, 4.2, 0.03, { x, y: 2.4, z: 0.39 }, 0);

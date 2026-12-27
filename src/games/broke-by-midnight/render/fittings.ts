@@ -141,7 +141,7 @@ export function velvet(k: Kit, span: number, h: number, width: number): void {
     k.add('felt', 0x930c22, drape(side, width, h, detail.low), { x });
     k.add('felt', 0x7c0a1f, swag(width * 1.26, 0.72, detail.low), { x: x - side * width * 0.52, y: h, z: 0.22 });
     const grip = x - side * width * 0.15;
-    k.tube('metal', BRASS, 0.033, 0.033, width * 0.56, { x: grip, y: h / 3, z: 0.18, rz: Math.PI / 2 + side * 0.29 }, 7);
+    k.tube('metal', BRASS, 0.03, 0.03, width * 0.36, { x: grip, y: h / 3, z: 0.18, rz: Math.PI / 2 + side * 0.29 }, 7);
     k.tube('metal', BRASS, 0.025, 0.025, 0.28, { x: grip, y: h / 3 - 0.13, z: 0.2 }, 6);
     k.turned('metal', BRASS, [[0.106, -0.5], [0.05, -0.29], [0.08, -0.235], [0, -0.16]], { x: grip, y: h / 3, z: 0.2 }, 9);
   }

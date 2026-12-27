@@ -1,6 +1,7 @@
 /** Two light maps for a still room. The floor is flat, the air records six directions at every grid point.
  * People walk into the pools of light, just like the furniture under them. */
 import * as THREE from 'three';
+import { PLAIN } from './quality';
 
 export interface Bake {
   air: string; floor: string;
@@ -43,7 +44,7 @@ vec3 roomLight( vec3 p, vec3 n, out float pool ) {
 		vec3 c = texture2D( floorLight, ( p.xz - from.xz ) / size.xz ).rgb;
 		c *= c;
 		pool = dot( c, grey ) * 1.3;
-		return c * ${(MOST * 1.15).toFixed(1)};
+${PLAIN ? '\t\t// No soft roll-off follows on weak machines: a strong lamp may not bleach the carpet.\n\t\tc /= 1. + 2.2 * max( c.r, max( c.g, c.b ) );\n' : ''}		return c * ${(MOST * 1.15).toFixed(1)};
 	}
 	// A little off the surface, or it would read what is known inside the furniture.
 	vec3 q = ( p + n * .22 - from ) / size, s = n * n;
@@ -72,7 +73,7 @@ vec3 roomLight( vec3 p, vec3 n, out float pool ) {
   change('lights_fragment_maps', 'irradiance += getIBLIrradiance( geometryNormal );', '');
   change('lights_fragment_maps', 'radiance += iblRadiance;', 'radiance += iblRadiance * clamp( roomPool * 2.6, roomLevels.z, roomLevels.w );');
   // The short sums of weak machines mirror a share of all light, meant for moonlight. Under baked lamps that veils a dark carpet.
-  chunks.lights_fragment_end = chunks.lights_fragment_end.replace('reflectedLight.indirectSpecular += irradiance * mirrored;', 'reflectedLight.indirectSpecular += irradiance * mirrored * .15;');
+  chunks.lights_fragment_end = chunks.lights_fragment_end.replace('reflectedLight.indirectSpecular += irradiance * mirrored;', 'reflectedLight.indirectSpecular += irradiance * mirrored * .04;');
   // Lit things stop below the threshold of the glow (Mood.glow): white print on a cloth and the edge of a brass rail stay sharp. Only what shines by itself blooms.
   chunks.lights_fragment_end += `
 	float litPeak = max3( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular );

@@ -53,6 +53,9 @@ export const LAMPS: Lamp[] = [
     down(side * 3.43, 2.66, 12.86, 0.65, 2.8, 99, 0xffbf6d, 99),
     { at: [side * 2.32, 2.55, 11.6], to: [side * 3.78, 1.25, 12.55], size: [0.87, 0.48], wide: 94, color: 0xffd286, power: 47 },
   ]),
+  // A warm pool on the green before the steps, and one on the landing: they lead up to the tables.
+  down(0, 4.2, -6.55, 0.9, 0.9, 330, 0xffb765, 74),
+  down(0, 4.6, -9.9, 0.8, 1.6, 120, 0xffb765, 66),
   // Windows and gilt behind the two round tables: the goal of the view from the door.
   ...[-1, 1].map((side): Lamp => ({ at: [side * 3.7, 4.75, -13.3], to: [side * 3.7, 2.2, -15], size: [2.8, 0.5], wide: 90, color: 0xffa04a, power: 52 })),
   // The two banks of machines cast in opposite directions.
@@ -74,7 +77,7 @@ export const LAMPS: Lamp[] = [
   down(SINK.x, 3.46, SINK.z - 0.67, 2, 0.7, 61, 0xffd4a0, 93),
   down(15.27, 4.96, -12.49, 3.9, 3.33, 92, 0x5e8cff, 126),
   { at: [CUPS.x, 2.62, -14.17], size: [1.83, 0.45], color: 0xff1458, power: 26 },
-  down(CUPS.x, 2.72, CUPS.z + 0.47, 0.7, 0.7, 88, 0xffbe7c, 96),
+  down(CUPS.x + 0.15, 3.3, CUPS.z + 0.47, 0.7, 0.7, 66, 0xffc48a, 88),
   down(14, 2.79, -10.25, 1.65, 0.45, 38, 0xffbf73, 91),
   // The runners, monitors and the finish line at the north end of the track.
   ...[-4, 0, 4].map(d => down(TRACK.x, 4.4, TRACK.z + d, 1, 2, 123, 0xffc98d, 83)),

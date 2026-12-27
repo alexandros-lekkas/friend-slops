@@ -211,6 +211,9 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   rooms(k);
   root.add(nightWindows(k));
   alley(k, root, wash);
+  // Lamplight on the green runner leads from the pit up to the round tables.
+  wash(0, 0.02, -6.35, 5.2, 3.4, 0xff9a3c, 0.13);
+  wash(0, SALON.y + 0.02, -10, 3.2, 4.4, 0xff9a3c, 0.12);
   part(root, PENDANT.x, 0, PENDANT.z, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }));
   part(root, LIARS.x, 0, LIARS.z, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }));
   part(root, CRAPS.x, 0, CRAPS.z - 0.4, (lamp) => pokerLamp(lamp, { x: 0, z: 0 }, 3.35));

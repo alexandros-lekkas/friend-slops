@@ -178,8 +178,8 @@ export function alley(k: Kit, root: THREE.Group, wash: Wash): void {
   wash(CUPS.x - 0.2, 0.066, -11.7, 2.6, 2.7, 0xffa04a, 0.07);
   wash(CUPS.x, 2.75, -14.56, 4.6, 2.9, 0xff1846, 0.16, 0);
   // One tin lamp on a bent pipe.
-  k.from(CUPS.x, 0, CUPS.z + 0.47);
-  k.add('metal', 0x59635f, pipe([[0, 3.02, 0], [0, 3.5, 0], [0, 3.72, -0.28], [0, 3.74, -1.35]], 0.028, 18, 6));
+  k.from(CUPS.x + 0.15, 0.62, CUPS.z + 0.47);
+  k.add('metal', 0x59635f, pipe([[0, 3.02, 0], [0, 3.3, 0], [0, 3.48, -0.28], [0, 3.5, -1.35]], 0.028, 18, 6));
   k.turned('satin', 0x1c4b40, [[0.4, 2.74], [0.3, 2.86], [0.12, 2.96], [0.06, 3.06], [0, 3.07]], {}, 20);
   k.turned('satin', 0xe3d3ab, [[0, 2.95], [0.11, 2.94], [0.29, 2.84], [0.385, 2.74]], {}, 20);
   k.ball('glow', 0xffbd70, 0.085, { y: 2.79, bright: 1.7 }, 10);
