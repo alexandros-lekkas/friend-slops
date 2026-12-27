@@ -41,6 +41,8 @@ export interface Visit {
   readonly ownSound?: boolean;
   /** Gets ready for the first picture while the plaza is still on the screen, a little at a time. More at a time once somebody waits for it (`waited`). */
   prepare?(waited: () => boolean): Promise<void>;
+  /** Prepares the first picture from a live snapshot when the lobby was never shown. */
+  prepareRound?(): Promise<void>;
   /** Escape and Android Back leave the frontmost screen. */
   back(): void;
   gamepad?(pad: Gamepad | undefined, now: number, dt: number): void;

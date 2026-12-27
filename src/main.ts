@@ -34,7 +34,7 @@ import { Stage } from './render/stage';
 import { PLAIN, SOFT, ULTRA, quality } from './render/quality';
 import { tools } from './render/tools';
 import type { View } from './render/view';
-import { breathe, gently, rest, share, within } from './render/warm';
+import { breathe, drained, gently, rest, share, within } from './render/warm';
 import { Loading } from './loading';
 import { ready } from './start/ready';
 import { pose as posePhoto, seen, stands } from './start/photo';
@@ -414,6 +414,8 @@ async function play(next: Session): Promise<void> {
   await breathe();
   if (session !== next) return;
   view.render(next.world, next.me, controls, 0.016, 0);
+  await drained(view.renderer);
+  if (session !== next) return;
   const films = !next.world.lesson && !next.world.duel && !watching && (next.world.phase === 'reveal' || next.world.killerWait > 14) && params.has('film');
   if (films) opening.plan(view.land.green);
   // What happened behind the picture is over, but the totem's words are still to be read.

@@ -10,6 +10,7 @@ import { shadeUnder } from '../render/shade';
 import { Shore } from '../render/shore';
 import { Actor, Place } from '../render/stage';
 import { PRONE, SEEN, WIND } from '../render/surface';
+import { share, turn, warm } from '../render/warm';
 import { keyOf, type Deed } from '../settings';
 import { walker } from '../sim/stride';
 import { icon } from '../ui';
@@ -83,13 +84,13 @@ const loose = (o: Object3D) => { const { x, z } = new Box3().setFromObject(o).ge
 class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private visit = new AbortController();
   private scene: LitScene;
-  private draw: ReturnType<Game<W, A, E>['scene']>;
+  private draw?: Exclude<ReturnType<Game<W, A, E>['scene']>, void>;
   private place = new Place(0, 0, 0);
   private camera = new PerspectiveCamera(55, 1, 0.1, 200);
   private follow = new Follow();
   private actors: Actor[] = [];
   private anchors: (Anchors & Record<string, Object3D>)[] = [];
-  private things: Object3D[];
+  private things: Object3D[] = [];
   private shore?: Shore;
   private reach?: ReturnType<typeof clearTo>;
   /** Who stands in the lobby, in a world of their own that never starts. */
@@ -115,25 +116,17 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     super(app, spec.rules, spec.players);
     const { signal } = this.visit;
     this.scene = new LitScene(spec.mood ?? day, signal);
-    const bare = new Set(this.scene.children);
-    this.draw = spec.scene(this.scene, signal);
-    this.things = this.scene.children.filter((o) => !bare.has(o) && loose(o));
-    if (spec.shore) this.scene.add(this.shore = new Shore(spec.shore, this.scene));
     if (spec.inside) this.reach = clearTo(spec.inside);
     this.root.className = 'gate-play';
     const { letters, plate, font } = spec.style ?? {};
     for (const [name, value] of Object.entries({ gold: spec.color, letters, plate, font })) if (value) this.root.style.setProperty('--' + name, value);
     if (letters) this.root.dataset.style = '';
-    app.sound.tune = spec.music ?? 'plaza';
     this.menu.id = 'gate-menu';
     this.mic.innerHTML = icon('mic');
     this.mic.ariaLabel = 'Microphone';
     this.hint.hidden = true;
     this.root.append(this.menu, this.prompt, this.mic, this.hint);
-    if (this.thumbs) {
-      this.root.append(this.thumbs);
-      if (spec.floor) this.root.dataset.floor = '';
-    }
+    if (spec.floor) this.root.dataset.floor = '';
     for (const [i, { label, action }] of (spec.buttons ?? []).entries()) {
       const b = button(label, () => this.current?.act(action), 'move');
       b.style.setProperty('--n', String(i));
@@ -143,7 +136,39 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (e.repeat || app.tuning() || !this.visible) return;
       if (e.code === 'Escape') this.back();
     }, { signal });
-    document.body.append(this.root);
+  }
+
+  async prepare(): Promise<void> {
+    await turn();
+    const { spec, scene, visit: { signal } } = this;
+    if (signal.aborted) return;
+    const bare = new Set(this.scene.children);
+    this.draw = spec.scene(scene, signal) || undefined;
+    let from = performance.now();
+    for (const object of scene.children) {
+      if (!bare.has(object) && loose(object)) this.things.push(object);
+      if (performance.now() - from < share()) continue;
+      await turn();
+      if (signal.aborted) return;
+      from = performance.now();
+    }
+    if (spec.shore) this.scene.add(this.shore = new Shore(spec.shore, this.scene));
+    await this.prepareRound();
+  }
+
+  async prepareRound(): Promise<void> {
+    const round = this.current, { drawing } = this.app;
+    const alive = () => !this.visit.signal.aborted && !this.visible && this.current === round;
+    if (!alive()) return;
+    this.picture(0.016, performance.now() / 1000, false);
+    const end = performance.now() + 3500;
+    while (alive() && this.actors.some((a) => !a.ready) && performance.now() < end) await turn();
+    if (!alive()) return;
+    this.picture(0.016, performance.now() / 1000, false);
+    await turn();
+    if (!alive()) return;
+    drawing.fit.prepare(this.scene);
+    await warm(drawing.renderer, this.scene, this.camera, drawing.post?.scene, alive);
   }
 
   back(): void {
@@ -280,27 +305,38 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   }
 
   frame(dt: number, seconds: number): void {
+    if (!this.visible && this.app.room()) {
+      if (this.thumbs) this.root.append(this.thumbs);
+      document.body.append(this.root);
+      this.app.sound.tune = this.spec.music ?? 'plaza';
+      this.visible = true;
+    }
+    this.picture(dt, seconds, true);
+  }
+
+  private picture(dt: number, seconds: number, seen: boolean): void {
     const { app, current: s, scene, camera, actors, spec } = this, room = app.room();
     if (!room) return;
-    this.visible = true;
     const waiting = this.match?.waitingForFriends;
-    if (s && !s.finished && !this.paused) {
+    if (seen && s && !s.finished && !this.paused) {
       if (app.controls.active) this.locked = true;
       else if (this.locked) this.pause();
     }
     const state = !this.match ? 'lobby' : s?.finished ? 'results' : this.paused ? 'pause' : waiting ? 'wait' : 'play';
-    this.screen(room, state);
-    this.hint.hidden = state !== 'play' || app.controls.touch || this.taught;
-    if (this.mic.ariaPressed !== String(app.speaking())) this.mic.ariaPressed = String(app.speaking());
-    const talking = app.talking(), stage = !s || state === 'wait' || state === 'results';
+    if (seen) {
+      this.screen(room, state);
+      this.hint.hidden = state !== 'play' || app.controls.touch || this.taught;
+      if (this.mic.ariaPressed !== String(app.speaking())) this.mic.ariaPressed = String(app.speaking());
+      app.drawing.fit.update(scene, dt);
+    }
+    const talking = seen ? app.talking() : undefined, stage = !s || state === 'wait' || state === 'results';
     const people = s?.world.players ?? room.who;
     const labels: NameBox[] = [];
-    app.drawing.fit.update(scene, dt);
     camera.aspect = innerWidth / pictureHeight();
     WIND.value = seconds;
     PRONE.value = 0;
     s?.frame(1);
-    if (s) for (const e of s.take()) spec.event?.(e, s.me, app.sound);
+    if (seen && s) for (const e of s.take()) spec.event?.(e, s.me, app.sound);
     const pose = s?.poses[s.me];
     const focus = s && spec.follow?.(s.world, s.me);
     const p = pose && focus ? { ...pose, ...focus } : pose;
@@ -317,11 +353,13 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       if (!framed) this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, this.reach);
       if (spec.inside) freeCamera(camera.position, p, spec.inside);
       const grounded = spec.floor || p.y <= 0.001;
-      if (grounded !== this.grounded) app.sound.effect(grounded ? 'land' : 'jump');
-      this.grounded = grounded;
-      if (grounded && (this.walked += Math.hypot(p.vx, p.vz) * dt) >= 1.35) {
-        this.walked %= 1.35;
-        app.sound.effect('step-planks');
+      if (seen) {
+        if (grounded !== this.grounded) app.sound.effect(grounded ? 'land' : 'jump');
+        this.grounded = grounded;
+        if (grounded && (this.walked += Math.hypot(p.vx, p.vz) * dt) >= 1.35) {
+          this.walked %= 1.35;
+          app.sound.effect('step-planks');
+        }
       }
     }
     camera.updateMatrixWorld();
@@ -343,12 +381,13 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       const away = s && (!s.world.players[id].here || spec.visible?.(s.world, id, s.me) === false);
       actor.mood.act = this.winner === id ? 'win' : undefined;
       actor.walk(body, dt, seconds, away);
+      if (!seen) return;
       if (!this.labels[id]) this.root.append(this.labels[id] = element('span'));
       const label = this.labels[id], spot = nameAt(camera, body, id, 1.92);
       label.hidden = !!(spot.hidden || away || (state === 'results' && (people.length === 1 || id === this.winner)) || (!stage && id === s?.me));
       if (label.hidden) return;
       if (label.textContent !== f.name) label.textContent = f.name;
-      label.classList.toggle('speaks', talking.has(id));
+      label.classList.toggle('speaks', !!talking?.has(id));
       label.classList.toggle('me', stage && people.length > 1 && id === (s?.me ?? room.me));
       label.style.transform = 'translate(' + spot.x + 'px,' + (spot.y + (stage && camera.aspect > 2 ? 5 : -6)) + 'px) translate(-50%, -100%)';
       labels.push({ ...spot, w: label.offsetWidth / 2, h: 14, far: actor.spot.distanceTo(camera.position) });
@@ -357,19 +396,20 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.makeWay(dt, stage || framed ? undefined : p as Runner | undefined);
     this.draw?.(s?.world ?? this.lobby(room.who), dt, seconds, s?.me ?? room.me, this.anchors);
     this.shore?.update(seconds, camera.position);
+    shadeUnder(camera, actors);
+    if (!seen) return;
     oneName(labels, this.gone);
     for (const id of this.gone) this.labels[id].hidden = true;
     const prompt = state === 'play' && s ? spec.prompt?.(s.world, s.me) ?? '' : '';
     if (prompt !== this.prompt.textContent) this.prompt.textContent = prompt;
-    shadeUnder(camera, actors);
     app.drawing.draw(scene, camera, seconds);
   }
 
   dispose(): void {
     this.visit.abort();
-    this.app.sound.tune = undefined;
+    if (this.visible) this.app.sound.tune = undefined;
     this.stopped();
-    if (this.thumbs) {
+    if (this.visible && this.thumbs) {
       this.thumbs.hidden = false;
       document.getElementById('hud')!.append(this.thumbs);
     }

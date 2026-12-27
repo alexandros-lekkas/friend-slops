@@ -12,7 +12,7 @@ import { DAY, standings, type Act, type Event, type World } from '../sim/world';
 import { ground, PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
-import { lastTurn, turn, warm } from '../../../render/warm';
+import { turn, warm } from '../../../render/warm';
 import { fadeTo, inWay } from '../../../render/makeway';
 import { clearAisle, freeAisle } from './aisle';
 import { HIDEABLE } from './part';
@@ -48,14 +48,7 @@ const AT = new THREE.Vector3(), AWAY = new THREE.Vector3();
 interface Coin { p: THREE.Vector3; v: THREE.Vector3; r: number; life: number; color: number; size: number }
 const COINS = 420;
 /** Milliseconds of work for each picture of the plaza: while somebody walks up, and when friends are inside already. */
-const BRISK = 12, HURRY = 70, MOST = 150;
-/** Milliseconds from one picture to the next. */
-const CRAWL = 200;
-const pace = () => new Promise<number>((done) => {
-  // No pictures at all: nobody looks.
-  const late = setTimeout(() => done(0), 3000);
-  requestAnimationFrame((a) => requestAnimationFrame((b) => (clearTimeout(late), done(b - a))));
-});
+const BRISK = 12, HURRY = 32;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
@@ -141,12 +134,10 @@ export class View {
   private shown = false;
   private raising = this.raise();
   /** Everything until the first picture, a little at a time, while another place is on the screen. */
-  async prepare(cast: () => Cast, waited: () => boolean): Promise<void> {
-    // Where a picture takes long, as long again for this, or it would never be done.
-    const brisk = () => Math.max(waited() ? HURRY : BRISK, Math.min(lastTurn, MOST));
-    const alive = () => !this.gone && !this.shown, { drawing, scene, camera } = this;
-    // A machine that draws so slowly is done sooner in one go.
-    if (!document.hidden && Math.min(await pace(), await pace()) > CRAWL) return;
+  async prepare(stage: () => void, waited: () => boolean, wanted = () => true): Promise<void> {
+    const brisk = () => waited() ? HURRY : BRISK;
+    const alive = () => !this.gone && !this.shown && wanted(), { drawing, scene, camera } = this;
+    await turn();
     if (!alive()) return;
     let from = performance.now();
     while (!this.raising.next().done) {
@@ -155,13 +146,13 @@ export class View {
       if (!alive()) return;
       from = performance.now();
     }
-    this.frame(0.016, undefined, new Set(), 0, 0, cast(), false);
+    stage();
     await turn();
     // Without clothes and faces their shaders would be made in the first picture.
     const late = performance.now() + 3500;
     while (alive() && !this.wardrobe.ready && performance.now() < late) await turn();
     if (!alive()) return;
-    this.frame(0.016, undefined, new Set(), 0, 0, cast(), false);
+    stage();
     await turn();
     if (!alive()) return;
     drawing.fit.prepare(scene);
@@ -294,7 +285,7 @@ export class View {
     if (cast) this.following = false;
     if (!cast || cast.last) this.stage?.hide();
     if (!cast?.last) this.finale?.hide();
-    if (w) this.readyLast(w);
+    if (seen && w) this.readyLast(w);
     if (w && session && !cast) {
       if (w.dragging) this.eviction(dt, w, session);
       else { this.filmed = undefined; this.watch(dt, w, session, yaw, pitch); }
