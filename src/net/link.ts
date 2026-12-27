@@ -57,7 +57,8 @@ export const RELAYS = [
  * Pages with another name never meet. So leave it when the game changes: `BUILD` keeps other versions out of a match already, and
  * then the old page hears of it and gets the new one. Raise the number only when `hello`, `old` or the proof change shape.
  */
-export const APP = 'friend-slop-collection/1';
+export const appFor = (hostname: string) => hostname === 'hungry-totem.aflekkas.com' ? 'hungry-totem.aflekkas.com/15' : 'friend-slop-collection/1';
+export const APP = appFor(globalThis.location?.hostname);
 
 /** Bigger than any honest message. */
 const MOST_BYTES = 32768;
