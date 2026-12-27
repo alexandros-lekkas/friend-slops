@@ -41,6 +41,8 @@ export interface Game<W extends World, A, E> {
   outfit?: Wear;
   /** Points or the like by seat, for the results. */
   scores?(w: W): number[];
+  /** Whether this viewer can draw a person and their name, including on the host. */
+  visible?(w: W, id: number, viewer: number): boolean;
   /** Build once per visit. Attach listeners with signal. The drawing owns everything in the scene.
    *  What it returns runs in every picture, in the lobby too, with a world that has not begun. */
   scene(scene: LitScene, signal: AbortSignal, juice: Juice): void | ((w: W, dt: number, seconds: number, me: number, people: Anchors[]) => void);
@@ -354,7 +356,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       const actor = actors[id], pose = s?.poses[id];
       const body = stage || !pose ? walker((id - (people.length - 1) / 2) * 1.35, 0, 0)
         : { ...pose, grounded: pose.y <= 0.001, speed: Math.hypot(pose.vx, pose.vz) };
-      const away = s && !s.world.players[id].here;
+      const away = s && (!s.world.players[id].here || spec.visible?.(s.world, id, s.me) === false);
       actor.mood.act = this.winner === id ? 'win' : undefined;
       actor.walk(body, visualDt, visualTime, away);
       const foot = this.feet[id] ??= { grounded: body.grounded, distance: 0, side: 1, squash: 0, size: actor.person.root.scale.x };

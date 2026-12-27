@@ -51,7 +51,7 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
   poses: Body[] = [];
   readonly game: Sim<W, A, E>;
   private before: Body[] = [];
-  private remotes = new Map<string, { id: number; queue: { seq: number; input: Input }[]; last: number; credit: number; paid: number; fresh: boolean }>();
+  private remotes = new Map<string, { id: number; queue: { seq: number; input: Input }[]; last: number; credit: number; paid: number; fresh: boolean; told?: Map<string, string> }>();
   private mine: E[] = [];
   private out: E[] = [];
   private ticks = 0;
@@ -141,20 +141,33 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
   private broadcast(): void {
     if (this.remotes.size) {
       const w = this.world;
-      const now = slow(w);
-      const f = w.players.map((p): Fast => [p.id, r(p.x), r(p.y), r(p.z), r(p.vx), r(p.vy), r(p.vz), r(p.yaw), r(p.pitch)]);
-      const news = [...now].filter(([k, v]) => this.told.get(k) !== v);
-      for (const k of this.told.keys()) if (!now.has(k)) news.push([k, 'null']);
+      const packBodies = (shown: W) => shown.players.map((p): Fast => [p.id, r(p.x), r(p.y), r(p.z), r(p.vx), r(p.vy), r(p.vz), r(p.yaw), r(p.pitch)]);
+      // Public games keep one packing pass for the whole room, as before.
+      const publicNow = this.rules.visible ? undefined : slow(w);
+      const publicFast = publicNow && packBodies(w);
+      const changed = (now: Map<string, string>, told: Map<string, string>) => {
+        const news = [...now].filter(([k, v]) => told.get(k) !== v);
+        for (const k of told.keys()) if (!now.has(k)) news.push([k, 'null']);
+        return news;
+      };
+      const publicNews = publicNow && changed(publicNow, this.told);
       for (const [peer, remote] of this.remotes) {
+        // Project before packing either channel. Never let a hidden body escape
+        // through movement snapshots or a cache shared with another recipient.
+        const shown = publicNow ? w : Object.fromEntries(Object.entries(w).map(([key, value]) => {
+          const visible = this.rules.visible!(w, key, remote.id);
+          return [key, visible === undefined ? value : visible];
+        })) as W;
+        const now = publicNow ?? slow(shown);
+        const f = publicFast ?? packBodies(shown);
+        const news = publicNews ?? changed(now, remote.told ?? new Map());
         const fields = remote.fresh || this.finished ? [...now] : news;
-        const data = fields.length ? join(fields.map(([key, raw]) => {
-          const value = this.rules.visible?.(w, key, remote.id);
-          return [key, value === undefined ? raw : JSON.stringify(value)];
-        })) : undefined;
+        const data = fields.length ? join(fields) : undefined;
         this.send(peer, { t: 'snap', c: r(w.clock), f, a: remote.last, countdown: this.countdown, ...(this.finished && { final: true }), ...(remote.fresh || this.finished ? { w: data } : data && { d: data }), ...(this.out.length && { e: this.out }) });
         remote.fresh = false;
+        if (!publicNow) remote.told = now;
       }
-      this.told = now;
+      if (publicNow) this.told = publicNow;
     }
     this.out = [];
   }
