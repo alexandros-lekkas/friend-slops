@@ -84,6 +84,7 @@ export class Controls extends Steering {
     this.held = pressed;
     this.pad(this.active && this.owns() ? pad : undefined, now, dt);
     if (!pressed.has(0)) this.down.delete('PadA');
+    if (pressed.has(4) && !before.has(4)) this.onTableButton?.(4);
     for (const [button, key] of [[0, 'PadA'], [1, 'Back'], [2, 'KeyE'], [3, 'KeyF'], [5, 'Click'], [7, 'Click'], [9, 'Escape'], [11, 'KeyV'], [12, 'Up'], [13, 'Down'], [14, 'Up'], [15, 'Down']] as const) {
       if (!pressed.has(button) || before.has(button) || this.onTableButton?.(button)) continue;
       if (button === 0 && this.active && this.owns()) this.press(key);

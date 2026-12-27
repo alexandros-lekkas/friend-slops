@@ -3,8 +3,8 @@
  * Run after the build and the tests, before the upload. Whatever goes wrong here, the release goes on without them.
  *   node deploy/keep.mjs [folder] [address of the live game]
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, readdirSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const HOURS = 24;
@@ -52,7 +52,34 @@ export async function keep(dir, site, get = fetch, now = Date.now()) {
   return done.length;
 }
 
+/** Stage two local release copies together. The offline list deliberately omits some lazy imports. */
+export function carryBoth(next, previous, now = Date.now()) {
+  if (!next || !previous || resolve(next) === resolve(previous)) throw new Error('Provide two distinct build folders');
+  const builds = [next, previous].map((dir) => {
+    const files = readdirSync(join(dir, 'assets'), { withFileTypes: true })
+      .filter((f) => f.isFile() && NAME.test('/assets/' + f.name)).map((f) => '/assets/' + f.name);
+    const worker = readFileSync(join(dir, 'sw.js'), 'utf8');
+    const entry = /\/assets\/index-[\w-]+\.js/.exec(readFileSync(join(dir, 'index.html'), 'utf8'))?.[0];
+    if (!entry || !files.includes(entry) || !worker.includes(entry)) throw new Error('Incomplete build in ' + dir);
+    const kept = join(dir, 'kept.json');
+    return { dir, files, kept: existsSync(kept) ? JSON.parse(readFileSync(kept, 'utf8')) : [] };
+  });
+  for (const [i, dest] of builds.entries()) {
+    const source = builds[1 - i];
+    const own = new Set(dest.files);
+    const extra = choose(source.files, [], own, now);
+    if (extra.length !== source.files.filter((file) => !own.has(file)).length) throw new Error('Too many files to retain');
+    for (const [file] of extra) copyFileSync(join(source.dir, file), join(dest.dir, file));
+    const retained = new Map([...dest.kept, ...extra]);
+    writeFileSync(join(dest.dir, 'kept.json'), JSON.stringify([...retained].sort()));
+  }
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  if (process.argv[2] === '--both') {
+    carryBoth(process.argv[3], process.argv[4]);
+    process.exit(0);
+  }
   try {
     console.log('Files kept from earlier versions:', await keep(process.argv[2] ?? 'dist', process.argv[3] ?? 'https://hungry-totem.aflekkas.com'));
   } catch (error) {

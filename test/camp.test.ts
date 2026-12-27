@@ -178,3 +178,17 @@ it('on the lowest quality nothing of it happens', async () => {
   wait();
   expect(as()).toEqual(before);
 });
+
+it('a failed plaza leaves the original camp controls available on every visit', () => {
+  const { stage } = room(1);
+  const dataset = { plaza: 'on', inside: '' };
+  vi.stubGlobal('document', { body: { dataset } });
+  try {
+    Object.assign(stage, { campOnly: true, view: { share() {} }, pace: { step: 0 }, flag() {} });
+    for (const screen of ['menu', 'lobby']) {
+      stage.show(screen);
+      expect(dataset).not.toHaveProperty('plaza');
+      expect(dataset).not.toHaveProperty('inside');
+    }
+  } finally { vi.unstubAllGlobals(); }
+});
