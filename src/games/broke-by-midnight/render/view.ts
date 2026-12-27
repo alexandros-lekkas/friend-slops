@@ -12,13 +12,13 @@ import { ground, PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
 import { clearAisle, freeCamera } from './aisle';
-import { fadeTo, HIDEABLE, inWay, readyFade } from './part';
+import { fadeTo, HIDEABLE, inWay } from './part';
 import { frameTable } from './framing';
 import * as art from './art';
 import { watch } from '../../../render/watch';
 import { haze } from './haze';
 import { Gates } from './rooms';
-import { buildCasino, WATCH_AT } from './casino';
+import { buildCasino, WATCH_AT, WATCH_SIZE } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
 import { props } from './props';
@@ -86,7 +86,7 @@ export class View {
     this.scene.background = new THREE.Color(0x0a0508);
     this.mist = haze(weak);
     this.clock.root.position.copy(WATCH_AT);
-    this.clock.root.scale.setScalar(1.58);
+    this.clock.root.scale.setScalar(WATCH_SIZE);
     this.scene.add(this.gates.root, this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak, this.wardrobe)).root);
 
@@ -224,7 +224,6 @@ export class View {
         one.human.root.visible = (!mine || this.following) && !inShot && !inside;
         if (one.human.root.visible && session) {
           const minePose = session.poses[session.me];
-          readyFade(one.human.root);
           fadeTo(one.human.root, minePose && inWay(one.human.root.position, this.camera.position, new THREE.Vector3(minePose.x, minePose.y + 1.2, minePose.z), 0.35) ? 0 : 1, dt);
         }
         one.tag.position.set(pose.x, y + (seated ? 1.95 : 2.12), pose.z);
@@ -255,6 +254,8 @@ export class View {
     const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
     this.gates.frame(dt, cast ? undefined : w);
     this.clock.tick(left * 60, time);
+    // On the steps below it the clock would only show its lower half: it makes way for the salon, like the plants do.
+    fadeTo(this.clock.root, cast || this.camera.position.distanceTo(WATCH_AT) > 5.6 ? 1 : 0, dt);
     this.staffFrame(dt, w, session?.poses, session?.me);
     this.crown.wear(w && !cast ? this.richest(w) : undefined);
     const seat = w?.players[session!.me]?.at ?? -1;
@@ -338,7 +339,7 @@ export class View {
 
   /** Plants, lamps, ornaments and people nearer than 60 cm, or between camera and player, fade out and come back softly. */
   private makeWay(dt: number, me?: { x: number; y: number; z: number }): void {
-    if (!this.hideables.length) this.scene.traverse((obj) => { if (obj.name === HIDEABLE) { readyFade(obj); this.hideables.push(obj); } });
+    if (!this.hideables.length) this.scene.traverse((obj) => { if (obj.name === HIDEABLE) this.hideables.push(obj); });
     const cam = this.camera.position;
     const player = me ? new THREE.Vector3(me.x, me.y + 1.2, me.z) : cam;
     for (const obj of this.hideables) {
@@ -347,12 +348,10 @@ export class View {
       fadeTo(obj, me && inWay(at, cam, player, 0.4, box) ? 0 : 1, dt);
     }
     for (const s of this.staff) {
-      readyFade(s.human.root);
       fadeTo(s.human.root, me && inWay(s.human.root.position, cam, player, 0.35) ? 0 : 1, dt);
     }
     for (const guest of this.regulars.root.children) {
       if (!guest.visible) continue;
-      readyFade(guest);
       fadeTo(guest, me && inWay(guest.position, cam, player, 0.35) ? 0 : 1, dt);
     }
   }

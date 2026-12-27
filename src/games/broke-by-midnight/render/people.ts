@@ -121,6 +121,31 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
           }
         }
       #endif
+      // Everybody keeps the colours they have on the plaza: a lamp decides how bright, never which colour, and nobody reaches the
+      // glow. A warm key from above and before them, a cool fill in the shade and a small highlight keep every head round.
+      if (!glow) {
+        vec3 over = viewMatrix[1].xyz, eyeward = normalize(vViewPosition), pigment = paint * paint;
+        float key = smoothstep(-0.35, 1.0, dot(normal, normalize(over * 0.85 + eyeward * 0.45 + vec3(-0.35, 0.0, 0.0))));
+        float deep = max(max3(pigment), 0.02), level = max(max3(outgoingLight), 1e-4) / deep;
+        if (flesh) {
+          float lamp = 1.0 - exp(-level * 2.2);
+          outgoingLight = pigment * mix(vec3(1.0, 0.8, 0.72), vec3(1.0, 0.95, 0.84), key);
+          outgoingLight *= mix(0.74, 0.58, smoothstep(0.2, 0.8, deep)) * mix(0.55, 1.0, lamp) * mix(0.42, 1.08, key) * mix(0.62, 1.0, open);
+          outgoingLight *= min(1.0, 0.46 / max3(outgoingLight));
+          outgoingLight += vec3(0.012, 0.015, 0.022) * deep * (1.0 - key);
+          float shine = max(dot(normal, normalize(over * 0.8 + eyeward + vec3(-0.35, 0.0, 0.0))), 0.0);
+          shine *= shine; shine *= shine; shine *= shine; shine *= shine;
+          outgoingLight += vec3(0.08, 0.065, 0.05) * shine * lamp * open;
+        } else {
+          #ifdef SEQUINS
+            float most = 1.0;
+          #else
+            float most = mix(0.75, 0.45, smoothstep(0.1, 0.8, deep));
+          #endif
+          outgoingLight *= most * (1.0 - exp(-level / most)) / level * mix(0.5, 1.1, key);
+          outgoingLight *= min(1.0, 0.42 / max(max3(outgoingLight), 1e-4));
+        }
+      }
       #include <opaque_fragment>`);
   };
   return material;
