@@ -121,6 +121,8 @@ export interface Hand {
   acted?: boolean;
   /** What they did last and when, and when a guest makes the next move. */
   did?: 'check' | 'call' | 'bet' | 'raise' | 'all in' | 'fold';
+  /** Still available to animate a closing check or call after the street clears. */
+  last?: Hand['did'];
   at: number;
   due?: number;
   /** The winning five, only after the showdown. */

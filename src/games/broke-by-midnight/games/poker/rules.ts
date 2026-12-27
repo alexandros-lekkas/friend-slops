@@ -47,7 +47,7 @@ function put(g: Game, t: Table, h: Hand, amt: number): number {
   return amt;
 }
 function fold(t: Table, h: Hand, now: number): void {
-  Object.assign(h, { out: true, did: 'fold', at: now });
+  Object.assign(h, { out: true, did: 'fold', last: 'fold', at: now });
   const bet = t.bets.find((b) => b.p === h.p);
   if (bet) bet.pay = 0;
 }
@@ -69,6 +69,7 @@ function say(g: Game, t: Table, s: number, h: Hand, what: 'fold' | 'call' | 'rai
     const amt = put(g, t, h, cost + extra);
     k.price = Math.max(k.price, h.bet);
     h.did = h.allIn ? 'all in' : extra ? (old ? 'raise' : 'bet') : cost ? 'call' : 'check';
+    h.last = h.did;
     h.at = w.clock;
     if (amt) g.events.push({ k: 'bet', p: h.p, s, amt });
   }

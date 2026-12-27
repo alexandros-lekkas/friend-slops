@@ -69,6 +69,9 @@ describe('Texas Hold’em', () => {
     g.act(button.p, { k: 'call' });
     expect(turn(g)).toBe(big);
     g.act(big.p, { k: 'call' });
+    expect(big.last).toBe('check');
+    expect(button.last).toBe('call');
+    expect(big.did).toBeUndefined();
     for (const n of [3, 4, 5]) {
       until(g, () => K(g).turn >= 0);
       expect(turn(g)).toBe(big);
