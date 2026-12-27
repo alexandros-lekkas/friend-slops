@@ -25,11 +25,11 @@ const DOTS = [
 ];
 
 function die(): THREE.Group {
-  const kit = new Kit().box('gloss', 0xf3e6c8, SIZE, SIZE, SIZE, {}, 0.024);
+  const kit = new Kit().box('gloss', 0xf3e6c8, SIZE, SIZE, SIZE, {}, 0.042);
   for (const [i, [x, z]] of faces.entries()) {
     const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, 0, z));
     for (const [u, v] of DOTS[i]) {
-      const pip = new THREE.CircleGeometry(0.0145, 10).rotateX(-Math.PI / 2).translate(u * 0.039, SIZE / 2 + 0.0012, v * 0.039).applyMatrix4(turn);
+      const pip = new THREE.CircleGeometry(SIZE * 0.1, 16).rotateX(-Math.PI / 2).translate(u * SIZE * 0.27, SIZE / 2 + 0.0012, v * SIZE * 0.27).applyMatrix4(turn);
       kit.add('gloss', 0x1c1218, pip);
     }
   }
@@ -79,7 +79,7 @@ function table(tables: Tables) {
   tables.tumbler(CRAPS.x - 0.32, TOP + 0.075, Z + back);
   tables.loose(CRAPS.x - 0.1, TOP + 0.075, Z + back - 0.02, [3, 0, 3]);
 
-  const print = cloth(3.4, 1.9, '#1c4a38', (g) => {
+  const print = (reverse: boolean) => cloth(3.4, 1.9, '#1c4a38', (g) => {
     const box = (x: number, z: number, w: number, d: number, thick: number, r: number) => { g.lineWidth = thick; g.beginPath(); g.roundRect(x - w / 2, z - d / 2, w, d, r); g.stroke(); };
     // The dice land in a fan that opens towards the players. Its rays go on, faintly, over the whole cloth.
     g.save(); g.beginPath(); g.rect(-1.55, -0.83, 3.1, 1.66); g.clip();
@@ -93,7 +93,8 @@ function table(tables: Tables) {
       g.fillStyle = i ? '#1a4434' : '#17402f'; g.beginPath(); g.roundRect(-long / 2, z - deep / 2, long, deep, 0.05); g.fill();
       g.fillStyle = INK;
       box(0, z, long, deep, 0.013, 0.05); box(0, z, long - 0.05, deep - 0.05, 0.005, 0.035);
-      words(g, text, 0, z, i ? 0.085 : 0.13);
+      g.save(); g.translate(0, z); if (reverse) g.rotate(Math.PI);
+      words(g, text, 0, 0, i ? 0.085 : 0.13); g.restore();
       for (let seat = 0; seat < 6; seat++) betRing(g, along(seat, i), z, i ? 0.075 : 0.1);
     }
     for (const s of [-1, 1]) for (const [r, thick] of [[0.15, 0.011], [0.115, 0.005]]) {
@@ -101,14 +102,17 @@ function table(tables: Tables) {
       g.lineWidth = thick; g.beginPath(); g.moveTo(x, z - r * 1.3); g.lineTo(x + r, z); g.lineTo(x, z + r * 1.3); g.lineTo(x - r, z); g.closePath(); g.stroke();
     }
   });
-  watch(tables.cloth(moved(rim(0.1, side - 0.01), CRAPS.x, Z), TOP, print, 3.4, 1.9, CRAPS.x, Z));
+  const front = print(false), felt = tables.cloth(moved(rim(0.1, side - 0.01), CRAPS.x, Z), TOP, front, 3.4, 1.9, CRAPS.x, Z);
+  let backPrint: THREE.Texture | undefined;
+  watch(felt);
   tables.rug(rounded(6, 4.6, [2.2, 1.6, 1.6, 2.2], 16), CRAPS.x, CRAPS.z + 0.35, 0x48102a, 0x073c3a);
+  return (reverse: boolean) => { felt.material.map = reverse ? backPrint ??= print(true) : front; };
 }
 
 export function scene(tables: Tables, ids: number[]): Scene {
   const root = tables.root;
   const dice = [die(), die()];
-  table(tables);
+  const face = table(tables);
   // The point, on a white puck.
   const puck = new Kit().tube('gloss', 0xf3e6c8, 0.1, 0.105, 0.03, {}, 28).ring('metal', BRASS, 0.1, 0.007, { y: 0.012, rx: Math.PI / 2 }).build();
   const said = new Screen(0.12, 0.12, 128, 128, 0.9);
@@ -116,7 +120,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   said.mesh.position.y = 0.0165;
   puck.add(said.mesh);
   puck.scale.set(1.24, 1, 1.24);
-  puck.position.set(CRAPS.x - 0.47, TOP + 0.016, Z - 0.51);
+  puck.position.set(CRAPS.x - 0.75, TOP + 0.016, Z - 0.51);
   root.add(puck, ...dice);
   tables.stools(ids[0]);
   boxes.build(tables);
@@ -133,12 +137,17 @@ export function scene(tables: Tables, ids: number[]): Scene {
   return {
     camera({ eye, target, portrait }) {
       const near = close();
-      eye.y = 1.62 + near * 0.1;
-      target.set(CRAPS.x, TOP + 0.08, Z - near * 0.32);
-      return { lens: (portrait ? 86 : 56) - near * (portrait ? 14 : 21), glance: near ? 0.025 : 0.1 };
+      eye.x = CRAPS.x;
+      eye.y = 1.65 + near * 0.29;
+      target.set(CRAPS.x, TOP + 0.14, Z - near * 0.15);
+      return { lens: (portrait ? 83 : 53) - near * (portrait ? 5 : 17), glance: near ? 0.025 : 0.1 };
     },
-    frame(w) {
+    frame(w, viewer) {
       world = w;
+      const me = viewer === undefined ? undefined : w.players[viewer];
+      const reverse = me?.at === ids[0] && PLACES[ids[0]].seats[me.seat].z < Z;
+      face(reverse);
+      said.mesh.rotation.z = reverse ? Math.PI : 0;
       boxes.frame(w.clock);
       const craps = w.tables[ids[0]], now = w.clock, since = now - craps.since;
       puck.visible = !!craps.point;

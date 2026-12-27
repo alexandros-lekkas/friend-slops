@@ -124,8 +124,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
       target.y = 2.16;
       // Give the outermost stools a sight line past their neighbours.
       eye.x = x + (eye.x - x) * 0.64;
-      eye.z = z + 2.55;
-      box(x, 2.16, z, 2.94, 3.15, 0.16);
+      eye.z = z + 2.22;
+      box(x, 2.16, z, 2.79, 2.91, 0.12);
     },
     frame(w) {
       const t = w.tables[ids[0]];

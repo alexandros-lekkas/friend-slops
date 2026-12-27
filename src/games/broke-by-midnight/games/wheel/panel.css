@@ -10,3 +10,10 @@
 #panel .wedge.backed:not(.lost), #panel .wedge.won { filter: none; outline: 2px solid #ffdc80; }
 #panel .wedge.lost { opacity: 0.72; }
 #panel .wedge em { bottom: 3px; }
+#panel[data-kind=wheel]:has(.wedges) {
+  & .wedge { height: 50px; }
+  @media (min-width: 660px) {
+    grid-template-columns: 1.15fr 1fr;
+    & .wedges { gap: 5px; }
+  }
+}

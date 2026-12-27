@@ -124,10 +124,13 @@ export function scene(tables: Tables, ids: number[]): Scene {
       if (bets) {
         // Lean over the printed bets. On a tall screen read down the long edge.
         if (portrait) eye.set(BETS + 1.16, 2.24, z);
-        else eye.set(BETS + (eye.x - BETS) * 0.14, 1.99, z + side * 1.31);
-        target.set(BETS, TOP, z);
+        else eye.set(BETS - 0.38, 2.38, z + side * 0.93);
+        target.set(portrait ? BETS : BETS - 0.46, TOP, z);
         box(BETS, TOP, z, 2.36, 0.02, 1.24);
-        return portrait ? 0 : innerHeight < 521 ? 57 : 105;
+        if (!portrait) {
+          box(HUB, 1.03, z, 1.24, 0.1, 1.16);
+        }
+        return;
       }
       eye.y = 1.7 + 0.18 * near;
       eye.x += (HUB - eye.x) * 0.24;

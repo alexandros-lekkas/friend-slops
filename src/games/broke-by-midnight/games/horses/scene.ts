@@ -254,12 +254,12 @@ export function scene(tables: Tables, ids: number[]): Scene {
     },
     camera({ x, eye, target, portrait, box }) {
       const raceZ = horses.reduce((sum, horse) => sum + horse.position.z, 0) / horses.length;
-      // Lean over the rail to see the runners, then follow them along it to the finish.
-      eye.set(x + 3.18, portrait ? 2.12 : 1.94, raceZ + 1.75);
-      target.set(x, 1, raceZ);
-      box(x, 1, raceZ, 3, 1.3, 3.55);
-      if (raceZ < TRACK.z - 2.5) box(x, 2.36, Math.max(TRACK.z - 5, raceZ - 0.9), 3.1, 0.25, 0);
-      return portrait ? 0 : 106;
+      // The whole straight runs past the rail. On a narrow phone follow the pack to the line.
+      const centre = portrait ? THREE.MathUtils.clamp(raceZ, TRACK.z - 3.8, TRACK.z + 3.8) : TRACK.z;
+      eye.set(x + (portrait ? 4.1 : 5.3), portrait ? 2.8 : 3.08, centre);
+      target.set(x, 1, centre);
+      box(x, 1, centre, 2.46, 1.32, portrait ? 3.65 : 10.85);
+      if (!portrait || centre < TRACK.z - 2.5) box(x, 2.36, TRACK.z - 5, 2.8, 0.25, 0);
     },
     frame(w) {
       const now = w.clock;
