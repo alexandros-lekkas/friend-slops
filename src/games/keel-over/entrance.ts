@@ -2,7 +2,7 @@ import { Quaternion, Vector3, type Object3D } from 'three';
 import { day } from '../../render/light';
 import { game } from '../game';
 import { age, ankle, beam, deck, KEEL, keel, LAST, leader, LENGTH, rested, SEA } from './rules';
-import { fjord } from './scenery';
+import { fjord, played } from './scenery';
 
 const [TURN, AXIS, MIDDLE] = [new Quaternion(), new Vector3(), new Vector3()];
 /** Turns a drawn person about their middle. */
@@ -14,7 +14,7 @@ function tip(root: Object3D, x: number, z: number, angle: number, middle = 0.8) 
 /** A raft on the tilt over a wave, for a phone's button. */
 const ROCK = '<svg class="ui-icon" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 27L40 13" stroke-width="8"/><path d="M5 39q5-6 9.500 0t9.500 0 9.500 0 9.500 0" stroke-width="5"/></g></svg>';
 /** Who this browser plays. `follow` is asked before `view`, which does not say. */
-let mine = 0, zoom = 1, pan = 0;
+let mine = 0, zoom = 1, pan = 0, near = 0, lift = 0;
 
 export default game({
   title: 'Keel Over', players: [1, 8], rules: keel,
@@ -26,14 +26,19 @@ export default game({
   tension: w => w.state.rest ? 0 : Math.min(1, Math.max(0, (age(w) - LAST + 4) / 8)),
   follow: (_w, seat) => { mine = seat; return { x: 0, y: 0, z: 0 }; },
   view(camera, w, dt, stage) {
-    if (stage) { zoom = 1; pan = 0; return false; }
+    played.world = stage ? undefined : w;
+    if (stage) { zoom = lift = 1; pan = near = 0; return false; }
     // Nearer as the raft gets smaller. An upright phone looks from higher up and goes along with you.
     const tall = camera.aspect < 0.9, me = w.players[mine], ease = 1 - Math.exp(-dt * 1.6);
-    zoom += (1 - w.state.broken * 0.11 - zoom) * ease;
+    zoom += (1 - w.state.broken * 0.08 - zoom) * ease;
     pan += ((tall && me ? Math.max(-4.4, Math.min(4.4, me.x * 0.72)) : 0) - pan) * (1 - Math.exp(-dt * 2.6));
+    // Room at the bottom for whoever swims there, and none of the count over your own head.
+    const front = w.players.some(p => p.here && w.state.wet[p.id] && p.z > 4);
+    near += ((front ? me && w.state.wet[mine] && me.z > 4 ? 1.7 : 1.1 : 0) - near) * ease;
+    lift += ((w.clock ? 0 : 1) - lift) * ease;
     const far = tall ? 8.2 / camera.aspect * zoom : Math.max(11.2, 12.4 / camera.aspect) * zoom;
-    camera.position.set(pan, far * (tall ? 0.5 : 0.47), far * (tall ? 0.9 : 1));
-    camera.lookAt(pan, tall ? 1.6 : 0.5, -0.35);
+    camera.position.set(pan, far * (tall ? 0.5 : 0.47), far * (tall ? 0.9 : 1) + near);
+    camera.lookAt(pan, (tall ? 1.6 : 0.5) + lift * 0.9, near - 0.35);
     camera.fov = 52;
     camera.updateProjectionMatrix();
     return true;
