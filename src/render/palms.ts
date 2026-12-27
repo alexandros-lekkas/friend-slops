@@ -40,7 +40,7 @@ function palm(pose: HandPose): Net {
   };
   // Clockwise round the wrist when seen from the elbow. The left edge opens for the thumb.
   const row = (y: number, width: number, depth: number, arch: number, light = 1) =>
-    [1, -1].flatMap(s => [-1, -0.48, 0, 0.48, 1].map(u => add(u * width * s, y - arch * u * u, s * depth * (1 - 0.42 * u * u), s < 0 && y > 0 ? light * (0.86 - 0.42 * curl) : light)));
+    [1, -1].flatMap(s => [-1, -0.48, 0, 0.48, 1].map(u => add(u * width * s, y - arch * u * u, s * depth * (1 - 0.42 * u * u), s < 0 && y > 0 ? light * (0.88 - 0.25 * curl) : light)));
   const elbow = row(-295, 56, 55, 0, 0.68), fore = row(-156, 59, 57, 0, 0.95);
   const heel = row(-43, 43, 43, 0, 0.86), wrist = row(0, 43, 43, 0, 0.81);
   const low = row(23, 63, 47, 1), high = row(73, 79, 42, 6), web = row(99, 78, 35, 10, 0.77);
@@ -75,17 +75,19 @@ function palm(pose: HandPose): Net {
     const ring = finger ? [-1, 1] : [-1, -0.36, 0.36, 1];
     let x = finger ? -51 : 23, y = finger ? 92 : 98, z = 0;
     for (const [length, angle, radius] of [[25, 0.22, 1], [22, 0.94, 1.03], [22, 1.77, 1], [18, 2.49, 0.98], [14, 3.04, 0.75], [9, 3.43, 0.27]]) {
-      const along = length * (finger ? 0.98 : 1);
+      // A closed fist cups inward. The little-finger side tucks into the heel.
+      const close = THREE.MathUtils.smoothstep(bend, 0.68, 1);
+      const along = length * (finger ? (pose === 'point' ? 1.14 : 0.98) : 1) * (1 - 0.11 * close);
       const turn = angle * bend;
-      x += along * spread * (finger ? -0.16 : 0.045);
+      x += along * (finger ? -0.16 * spread : 0.045 * spread - 0.13 * close);
       y += along * cos(turn);
       z -= along * sin(turn);
       const next = [1, -1].flatMap(b => ring.map(u => {
         const a = u * b, side = a * a;
-        const w = finger ? 33 * radius : 59 * (0.41 + 0.59 * radius);
-        const d = b * radius * (finger ? 32 : 36 - 10 * side);
-        const arc = finger ? 0 : (side * 12 + a * 6) * (1 - 0.38 * bend);
-        const shade = b < 0 ? 0.94 - 0.35 * bend : 1 - 0.15 * bend * Math.max(0, angle - 2);
+        const w = finger ? 31 * radius : (59 - 4 * close) * (0.41 + 0.59 * radius);
+        const d = b * radius * (finger ? 30 : 36 - 10 * side);
+        const arc = finger ? 0 : (side * (12 + 11 * close) + a * 6) * (1 - 0.22 * bend);
+        const shade = b < 0 ? 0.94 - 0.23 * bend : 1 - 0.15 * bend * Math.max(0, angle - 2);
         return add(x + a * w, y + d * sin(turn) - arc * cos(turn), z + d * cos(turn) + arc * sin(turn),
           shade - (a * (finger ? 1 : -1) > 0.8 ? 0.15 : 0));
       }));
