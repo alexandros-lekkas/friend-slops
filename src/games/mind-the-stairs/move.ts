@@ -2,28 +2,37 @@ import { PEOPLE } from '../../people';
 import { TICK, walker } from '../../sim/stride';
 import type { Input, Rules } from '../party/types';
 import type { Field, Runner } from '../party/walking';
-import { height, ITEMS, ROUTE, VAN, type Spot } from './course';
+import { height, ITEMS, ROUTE, START, VAN, type Spot } from './course';
 import { makePhysics } from './physics';
 
-export const LIMIT = 150;
+export const LIMIT = 120;
 export interface State extends Spot {
   item: number; delivered: number; yaw: number; vx: number; vz: number; spin: number;
   broken: number; scuffs: number; lastKnock: number; route: number; next: number;
+  /** When each seat last threw its weight in. */
+  heaves: number[];
 }
+export interface Heave { k: 'heave' }
 export type World = Field<State>;
-export type ItemEvent = 'break' | 'knock' | 'loaded';
+export type ItemEvent = 'break' | 'knock' | 'piano' | 'loaded' | 'heave' | 'together';
 type Physics = NonNullable<ReturnType<typeof makePhysics>>;
-const spawn = { x: 0, z: 0, vx: 0, vz: 0, yaw: Math.PI / 2, spin: 0 };
+const spawn = { ...START, vx: 0, vz: 0, yaw: Math.PI / 2, spin: 0 };
+
+/** A heave lasts HEAVE seconds, and another one within CALL counts as the same one, also over a slow line. */
+const PULL = 7.4;
+export const HEAVE = 0.38, CALL = 0.6, REST = 0.95;
+const together = (s: State, id: number, clock: number) => clock - (s.heaves[id] ?? -9) < CALL;
 
 export const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 export const heading = (x: number, z: number) => Math.atan2(x, z);
 
 export function grip(s: State, id: number, count: number, pad = 0): Spot {
   const { width, depth } = ITEMS[s.item];
-  const positions = count === 2 ? [[-1, -1], [1, 1]] : count === 3 ? [[-1, -1], [1, -1], [0, 1]]
-    : [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, -1], [0, 1], [-1, 0], [1, 0]];
+  const positions = count < 4 ? [[-1, 0], [1, 0], [0, 1]]
+    : [[-1, -0.55], [1, 0.55], [-1, 0.55], [1, -0.55], [-0.3, -1], [0.3, 1], [0.3, -1], [-0.3, 1]];
   const [a, b] = positions[id];
-  const x = a * (width / 2 + pad), z = b * (depth / 2 + pad);
+  const side = Math.abs(b) === 1;
+  const x = a * (width / 2 + (side ? 0 : pad)), z = b * (depth / 2 + (side ? pad : 0));
   const c = Math.cos(s.yaw), sin = Math.sin(s.yaw);
   return { x: s.x + x * c + z * sin, z: s.z - x * sin + z * c };
 }
@@ -54,8 +63,9 @@ export function closePhysics(): void {
   active = undefined;
 }
 
-export const rules: Rules<World, never, ItemEvent> = {
+export const rules: Rules<World, Heave, ItemEvent> = {
   over: done,
+  valid: (a) => a?.k === 'heave',
   open: (w) => w.clock ? [] : undefined,
   start(sim) {
     const { players, state } = sim.world;
@@ -66,7 +76,7 @@ export const rules: Rules<World, never, ItemEvent> = {
   // on its own would detach them from what they are carrying.
   predict() {},
   create(world = { clock: 0, players: [], state: {
-    ...spawn, item: 0, delivered: 0, broken: 0, scuffs: 0, lastKnock: -1, route: 1, next: 0,
+    ...spawn, item: 0, delivered: 0, broken: 0, scuffs: 0, lastKnock: -1, route: 1, next: 0, heaves: [],
   } }) {
     const { state: s, players } = world;
     const directions: ({ x: number; z: number; at: number } | undefined)[] = [];
@@ -95,7 +105,15 @@ export const rules: Rules<World, never, ItemEvent> = {
         const size = Math.max(1, Math.hypot(mx, mz));
         directions[id] = { x: mx / size, z: mz / size, at: world.clock };
       },
-      act() {},
+      act(id) {
+        if (done(world) || s.next || !players[id]?.here || world.clock < (s.heaves[id] ?? -9) + REST) return;
+        for (const p of players) s.heaves[p.id] ??= -9;
+        s.heaves[id] = world.clock;
+        // The helper knows the call. With friends you have to find the moment together.
+        const humans = players.filter((p) => p.here && !p.bot);
+        if (humans.length === 1) for (const p of players) if (p.bot || !p.here) s.heaves[p.id] = world.clock;
+        this.events.push(players.some((p) => p.id !== id && together(s, p.id, world.clock)) ? 'together' : 'heave');
+      },
       step() {
         if (done(world)) return;
         world.clock = Math.min(LIMIT, world.clock + TICK);
@@ -125,20 +143,28 @@ export const rules: Rules<World, never, ItemEvent> = {
           const x = helper ? way.x * effort * going : input?.x ?? 0;
           const z = helper ? way.z * effort * going : input?.z ?? 0;
           const at = grip(s, p.id, players.length);
-          const force = (lone ? 15 : 16) * ITEMS[s.item].mass * TICK / Math.max(1, lone ? 2 : humans.length);
+          const heaving = world.clock - (s.heaves[p.id] ?? -9) < HEAVE;
+          const crew = heaving && players.some((q) => q.id !== p.id && together(s, q.id, world.clock));
+          const force = PULL * (heaving ? crew ? 2.6 : 1.8 : 1) * TICK / Math.max(1, lone ? 2 : humans.length);
           physics.body.applyImpulseAtPoint({ x: x * force, y: 0, z: z * force }, { x: at.x, y: 0, z: at.z }, true);
           push += effort * going;
         }
 
-        // One helper can rotate the long end through doorways. A full crew
-        // gets its turn from pulling at different grips.
-        if (lone && push) {
+        // A helper swings the long end round for you. A crew does that by pulling
+        // at both ends, and gets only a nudge so that a doorway is no puzzle.
+        if (push) {
           const before = ROUTE[s.route - 1];
           const line = toward(before, to);
           const desired = heading(-line.z, line.x);
           const error = wrap((desired - s.yaw) * 2) / 2;
-          physics.body.applyTorqueImpulse({ x: 0, y: (error * 15 - s.spin * 1.6) * TICK, z: 0 }, true);
+          physics.body.applyTorqueImpulse({ x: 0, y: (error * (lone ? 13 : 5) - s.spin * 1.4) * TICK, z: 0 }, true);
         }
+        // Resolve gravity along the floor into the host's planar rigid body.
+        // Let go on a flight and the load slides downhill; flat landings stay still.
+        const mass = ITEMS[s.item].mass, sample = 0.12;
+        const slopeX = (height(s.x + sample, s.z) - height(s.x - sample, s.z)) / (2 * sample);
+        const slopeZ = (height(s.x, s.z + sample) - height(s.x, s.z - sample)) / (2 * sample);
+        physics.body.applyImpulse({ x: -slopeX * 3.2 * mass * TICK, y: 0, z: -slopeZ * 3.2 * mass * TICK }, true);
         const contact = physics.step();
         const position = physics.body.translation(), velocity = physics.body.linvel(), rotation = physics.body.rotation();
         Object.assign(s, {
@@ -147,12 +173,12 @@ export const rules: Rules<World, never, ItemEvent> = {
         });
         for (const id of contact.broken) {
           s.broken |= 1 << id;
-          this.events.push('break');
+          this.events.push(s.item === 1 ? 'piano' : 'break');
         }
         if (contact.knocked && world.clock > s.lastKnock + 0.65) {
           s.lastKnock = world.clock;
           s.scuffs++;
-          this.events.push('knock');
+          this.events.push(s.item === 1 ? 'piano' : 'knock');
         }
         if (s.route < ROUTE.length - 1 && Math.hypot(s.x - to.x, s.z - to.z) < 0.93) s.route++;
         if (s.route === ROUTE.length - 1 && Math.abs(s.x - VAN.x) < 0.63 && s.z < VAN.z + 0.25) {
