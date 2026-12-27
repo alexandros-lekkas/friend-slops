@@ -25,6 +25,7 @@ function browser() {
   const caches = {
     open: async (name) => open(name),
     keys: async () => [...stores.keys()],
+    has: async (name) => stores.has(name),
     delete: async (name) => stores.delete(name),
     match: async (r) => { for (const name of stores.keys()) { const it = await open(name).match(r); if (it) return it; } },
   };
@@ -40,7 +41,7 @@ function browser() {
   const worker = (version, packs = {}) => {
     const on = {};
     const self = { addEventListener: (kind, f) => void (on[kind] = f), skipWaiting: async () => undefined, clients: { claim: async () => undefined } };
-    runInNewContext(readFileSync('public/sw.js', 'utf8').replace("'BUILD'", JSON.stringify(version)).replace('const PACKS = {};', 'const PACKS = ' + JSON.stringify(packs) + ';'), { self, caches, fetch: get, URL, location: { origin: AT } });
+    runInNewContext(readFileSync('public/sw.js', 'utf8').replace("'BUILD'", JSON.stringify(version)).replace('const PACKS = {};', 'const PACKS = ' + JSON.stringify(packs) + ';'), { self, caches, fetch: get, URL, Response, location: { origin: AT } });
     const tell = async (kind, more = {}) => {
       const waits = [];
       let answer;
@@ -49,7 +50,7 @@ function browser() {
       await Promise.all(waits);
       return text;
     };
-    return { keep: (game, seen) => tell('message', { data: { game, seen } }), start: async () => { await tell('install'); await tell('activate'); }, say: (photo) => tell('message', { data: { photo } }), get: (p) => tell('fetch', { request: new Request(AT + p) }) };
+    return { renew: () => tell('message', { data: { again: true } }), keep: (game, seen) => tell('message', { data: { game, seen } }), start: async () => { await tell('install'); await tell('activate'); }, say: (photo) => tell('message', { data: { photo } }), get: (p) => tell('fetch', { request: new Request(AT + p) }) };
   };
   const photos = () => [...stores.values()].flatMap((s) => [...s.keys()]).filter((p) => p.includes('/home-'));
   for (const kind of ['half', 'wide', 'plain', 'tall']) for (const n of [0, 3]) web.set(`/art/home-${kind}-${n}.webp`, `${kind} ${n}`);
@@ -142,4 +143,42 @@ test('a plaza saves the outfit seen there, and a game saves the rest for offline
   // The new page can reuse an unchanged piece. The old page can still load its own.
   for (const file of [other, one, game]) expect(await next.get(file)).toBe(file);
   expect(b.stores.has('other-app')).toBe(true);
+});
+
+test('after a release the games you have been in are renewed, and the others never fetched', async () => {
+  const b = browser();
+  const release = (n) => {
+    const packs = Object.fromEntries(['people', 'plaza', 'hungry-totem', 'race', 'boats'].map((id) => [id, { version: n, files: [`/assets/${id}-${n}.js`] }]));
+    for (const id of ['race', 'boats']) packs[id].files.push('/assets/kit-1.js');
+    for (const { files } of Object.values(packs)) for (const file of files) b.web.set(file, file);
+    return packs;
+  };
+  const one = b.worker('1', release('1'));
+  await one.start();
+  // Walked past: only what was looked at came.
+  await one.get('/assets/boats-1.js');
+  await one.keep('race');
+  await one.renew();
+  expect(b.asked).toEqual(['/assets/boats-1.js', '/assets/people-1.js', '/assets/race-1.js', '/assets/kit-1.js']);
+  b.asked.length = 0;
+  const two = b.worker('2', release('2'));
+  await two.start();
+  await two.renew();
+  expect(b.asked).toEqual(['/assets/people-2.js', '/assets/race-2.js']);
+  b.line.on = false;
+  // The piece two games share is there whichever of them was kept.
+  for (const file of ['/assets/race-2.js', '/assets/kit-1.js']) expect(await two.get(file)).toBe(file);
+  expect(await two.get('/assets/boats-2.js')).toBe('broken');
+});
+
+test('a game kept by a release before the list of visits stays kept', async () => {
+  const b = browser();
+  b.stores.set('slops/hungry-totem/0', new Map([['/assets/hungry-totem-0.js', new Response('old')]]));
+  b.stores.set('slops/broke-by-midnight/0', new Map([['/assets/floor-0.webp', new Response('seen only')]]));
+  const packs = Object.fromEntries(['hungry-totem', 'broke-by-midnight'].map((id) => [id, { version: '1', files: [`/assets/${id}-1.js`] }]));
+  for (const { files } of Object.values(packs)) b.web.set(files[0], files[0]);
+  const w = b.worker('1', packs);
+  await w.start();
+  await w.renew();
+  expect(b.asked).toEqual(['/assets/hungry-totem-1.js']);
 });

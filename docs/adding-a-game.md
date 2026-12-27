@@ -8,7 +8,7 @@ npm run game -- ribbon-race
 npm run dev
 ```
 
-Open the local address with `/?test`, host a room and walk to your new gate. The command adds the gate, its picture, a playable round and a test. New gates stand along the path to the east, two per clearing.
+Open the local address with `/?test`, host a room and walk to your new gate. The command adds the gate, its picture, a playable round, a test and one line in `GAMES` in `src/games/load.ts`. That line is all the rest of the project knows of your game: its name, its gate, its code and what is kept for playing offline all come from it. Append yours and never reorder, as room numbers follow the list. New gates stand along the path to the east, two per clearing.
 
 Edit `src/games/ribbon-race/`:
 
@@ -22,6 +22,8 @@ Edit `src/games/gates/ribbon-race.webp` if the gate changes. Its picture should 
 npm run game -- check ribbon-race
 ```
 
-The check builds and tests the game, reports file and frame costs, plays a round on desktop and phone, and saves one sheet showing the gate, lobby, play and results outside the public repo. Review the sheet yourself. Add assertions for any private fields in your game: the generated test cannot know which values are secret. For a full network test, join a second browser, close the host during a round and check that the guest continues. The shared room has host transfer; `rules.mend` must be right for your state.
+The check builds and tests the game, reports file, download and frame costs, plays a round on desktop and phone, and saves one sheet showing the gate, lobby, play and results outside the public repo. Review the sheet yourself. Add assertions for any private fields in your game: the generated test cannot know which values are secret. For a full network test, join a second browser, close the host during a round and check that the guest continues. The shared room has host transfer; `rules.mend` must be right for your state.
+
+Only a player who comes near your gate downloads the game, and only one who goes in keeps it for playing offline. All of it together may weigh 1 MB, or the build stops and says so.
 
 [The game kit](game-kit.md) has the rest: bots, scenery, sounds and music, carry and throw, cameras, secrets, and what happens when the host leaves. [Hop the Line](../test/hop.test.ts) is a fuller example of rules and network.
