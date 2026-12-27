@@ -9,9 +9,10 @@ import { draws, shades, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
 import { blossom, bracken, deadfall } from './meadow';
 import { daylight, earth } from './day';
-import { GATES, TREES, ROCKS, TORCHES, inland, land, terraceAt } from './layout';
+import { GATES, TREES, ROCKS, SEATS, TORCHES, inland, land, terraceAt, traffic } from './layout';
+import type { Sway } from './toys';
 
-const { sin, cos, abs, max, min, hypot } = Math;
+const { sin, cos, abs, max, hypot } = Math;
 const fade = (v: number) => THREE.MathUtils.smoothstep(v, 0, 1);
 
 /** The trees and the outcrops on the far shore share the same footing. */
@@ -24,15 +25,6 @@ export function* headlands() {
     const high = 0.15 + rand(i + 89) ** 2 * 7.3 + max(0, -cos(a)) * 3.2;
     yield { x, z, high, i };
   }
-}
-
-/** Foot traffic peters out across the field. Two well worn ways lead out of it. */
-function traffic(x: number, z: number) {
-  const turn = GATES[1]?.turn;
-  const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
-  const casino = turn === undefined ? Infinity : abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
-  const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
-  return fade((2.28 - min(casino, trail, shore + 0.67) + 0.21 * sin(x * 3 + z)) / 1.45);
 }
 
 export function island() {
@@ -92,7 +84,7 @@ function outcrop(large: boolean) {
 }
 
 /** One draw per species. The leaves share the island's wind and detail levels. */
-export async function grove(root: THREE.Group) {
+export async function grove(root: THREE.Group, flowers: Sway[]) {
   type Kind = 'rock' | 'boulder' | 'shroom' | 'fern' | 'grass' | 'blossom';
   const list = new Map<Kind, THREE.Matrix4[]>(), m = new THREE.Object3D();
   function add(kind: Kind, x: number, z: number, size: number, y = land(x, z), tall = 1) {
@@ -111,6 +103,20 @@ export async function grove(root: THREE.Group) {
     }
   }
   const verge = new Clay(705);
+  // Little families at either end of each log, and on the grassy banks of the fork.
+  for (const { x, z } of [SEATS[0], SEATS[3], SEATS[4], SEATS[7], { x: 2.85, z: -0.65 }, { x: -3.2, z: -2.6 }]) {
+    const side = Math.sign(x);
+    add('shroom', x - side * 0.83, z, 0.27, undefined, 1.43);
+    add('shroom', x - side * 0.62, z + 0.38, 0.18, undefined, 1.3);
+    add('shroom', x - side * 1.13, z + 0.17, 0.12, undefined, 1.3);
+    for (let i = 0; i < 2; i++) {
+      const u = x - side * (0.86 + 0.16 * i), v = z - 0.39 - 0.1 * i;
+      verge.at([u, land(u, v) + 0.086, v], [1.32, x + i * 1.7, 0.45], () => {
+        verge.lathe([0, 0, 0], [[0, -0.15], [0.07, -0.1], [0.099, -0.02], [0.093, 0.04], [0, 0.06]], 8, { color: '#b46527', pattern: WOOD_X });
+        verge.lathe([0, 0, 0], [[0.106, 0.02], [0.1, 0.089], [0.017, 0.119], [0.012, 0.16]], 8, { color: '#634224', wobble: 0.08 });
+      });
+    }
+  }
   for (let i = 0; i < (PLAIN ? 120 : 228); i++) {
     const x = rand(i + 312) * 24 - 9, z = rand(i + 901) * 28 - 15, edge = inland(x, z);
     if (traffic(x, z) > 0.74 || edge < 0 || (edge > 3 && traffic(x, z) < 0.15)) continue;
@@ -229,6 +235,10 @@ export async function grove(root: THREE.Group) {
       add('grass', u, v, scale * (1.13 - j * 0.08), land(u, v) - 0.016, 0.61 + 0.28 * patch);
     }
   }
+  // Store the pressure from a sole in a 40 cm patch. A draw reads the same cell
+  // for every blade in the patch, without searching through the tracks.
+  const pressed = new Float32Array(128 * 128);
+  const cell = (x: number, z: number) => Math.floor(x * 2.5 + 64) + Math.floor(z * 2.5 + 64) * 128;
   const visible: Array<(frustum: THREE.Frustum, party: number) => void> = [], eye = new THREE.Vector3();
   await breathe();
   for (const [kind, matrices] of list) {
@@ -237,6 +247,15 @@ export async function grove(root: THREE.Group) {
     slim(g);
     const mesh = new THREE.InstancedMesh(g, daylight, matrices.length);
     mesh.name = kind;
+    // Visibility compacts this list each frame. Bend the stem in the source matrix.
+    if (kind === 'blossom' || kind === 'shroom') for (const { elements: e } of matrices) {
+      const height = e[5];
+      flowers.push({ x: e[12], y: e[13], z: e[14], bend(dx, dy, dz) {
+        e[4] = dx * height;
+        e[5] = (1 + dy) * height;
+        e[6] = dz * height;
+      } });
+    }
     mesh.castShadow = !PLAIN && kind === 'rock';
     mesh.receiveShadow = true;
     mesh.onBeforeRender = () => draws(g, kind === 'boulder' ? 68 : kind === 'rock' ? 33 : PLAIN ? 24 : 15);
@@ -245,6 +264,7 @@ export async function grove(root: THREE.Group) {
     if (!g.boundingSphere) g.computeBoundingSphere();
     const bounds = matrices.map((v) => g.boundingSphere!.clone().applyMatrix4(v));
     if (mesh.castShadow) for (const b of bounds) b.radius += 1.65;
+    const patches = kind === 'grass' ? matrices.map(m => cell(m.elements[12], m.elements[14])) : undefined;
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     visible.push((frustum, party) => {
@@ -256,7 +276,9 @@ export async function grove(root: THREE.Group) {
           const reach = (PLAIN ? 94 : 234) / Math.max(1, party * 0.8);
           if (bounds[i].center.distanceToSquared(eye) > reach && i % 4) continue;
         }
-        mesh.setMatrixAt(n++, matrices[i]);
+        mesh.setMatrixAt(n, matrices[i]);
+        if (patches) mesh.instanceMatrix.array[n * 16 + 5] *= 1 - pressed[patches[i]] * 0.93;
+        n++;
       }
       mesh.count = n;
       mesh.instanceMatrix.needsUpdate = true;
@@ -265,10 +287,15 @@ export async function grove(root: THREE.Group) {
     await breathe();
   }
   const frustum = new THREE.Frustum(), vp = new THREE.Matrix4();
-  return (camera: THREE.Camera, party: number) => {
+  function show(camera: THREE.Camera, party: number) {
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld);
     frustum.setFromProjectionMatrix(vp);
     root.worldToLocal(eye.copy(camera.position));
-    for (const show of visible) show(frustum, party);
-  };
+    for (const draw of visible) draw(frustum, party);
+    pressed.fill(0);
+  }
+  return { show, press(x: number, z: number, weight: number) {
+    const i = cell(x, z);
+    pressed[i] = max(weight, pressed[i]);
+  } };
 }

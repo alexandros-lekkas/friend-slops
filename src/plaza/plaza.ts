@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { pictureHeight } from '../glass';
-import { Emote } from '../sim/emotes';
+import { swaying } from '../settings';
 import { wearing } from '../render/cast';
 import { ease, Follow } from '../render/follow';
 import { Fires } from '../render/effects';
@@ -19,6 +19,8 @@ import type { Drawing } from '../render/drawing';
 import { nameAt, type Spot } from '../render/onename';
 import { shades, whole } from '../render/thrift';
 import { warm } from '../render/warm';
+import { Emote } from '../sim/emotes';
+import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
 import { Hands } from './hands';
@@ -46,6 +48,7 @@ export class Plaza {
   private glare: Glow[] = [];
   private fires?: Fires;
   private built?: Built;
+  private toys?: Toys;
   private bodies: Body[] = [];
   private me = 0;
   private told = 0;
@@ -71,7 +74,8 @@ export class Plaza {
 
   async build(): Promise<void> {
     const built = (this.built = await build());
-    this.place.root.add(built.root);
+    this.toys = new Toys(built.toys);
+    this.place.root.add(built.root, this.toys.mesh);
     this.fires = new Fires(built.fires.map((f) => { const p = this.place.out(f.x, f.y, f.z); return { x: p.x, y: p.y, z: p.z, size: f.size }; }));
     this.scene.add(this.fires.mesh);
     this.move(0.016, 0);
@@ -84,6 +88,7 @@ export class Plaza {
   /** Newly here: everybody arrives at the same end. `back`: from the lobby of a game, and then one stands before its gate. */
   enter(title = false, back = false): void {
     this.title = title;
+    this.toys?.reset();
     this.greet(back);
     if (title || !back) this.bodies.forEach((b, i) => {
       Object.assign(b, walker(), arrival(i), { room: 0, heard: undefined, at: -99 });
@@ -212,6 +217,7 @@ export class Plaza {
   private move(dt: number, time: number): void {
     const now = performance.now() / 1000;
     const push = this.hands.read(dt, now);
+    this.toys?.ride.step(this.title ? [] : this.bodies, dt, swaying());
     this.bodies.forEach((b, i) => {
       // In a game's own lobby: nobody sees them here.
       if (b.room) return b.actor.walk(b, dt, time, true);
@@ -236,10 +242,11 @@ export class Plaza {
         const still = now - b.at > 1;
         [b.vx, b.vz, b.speed, b.grounded] = still ? [0, 0, 0, true] : [h.vx, h.vz, b.speed + (h.speed - b.speed) * k, h.grounded];
       }
-      const seat = b.grounded && b.speed < 0.12 && seatAt(b.x, b.z);
+      const ride = this.toys?.ride.seat(b);
+      const seat = ride ?? (b.grounded && b.speed < 0.12 && seatAt(b.x, b.z));
       if (seat && !b.actor.p.emote) b.actor.act(Emote.sit, time);
       b.actor.mood.look = this.title ? { x: this.camera.position.x, y: this.camera.position.y - 1.3, z: this.camera.position.z } : undefined;
-      b.actor.walk({ ...b, y: ground(b.x, b.z) + b.y, yaw: seat ? seat.yaw : b.yaw }, dt, time);
+      b.actor.walk({ ...b, x: ride?.x ?? b.x, z: ride?.z ?? b.z, y: ride?.y ?? ground(b.x, b.z) + b.y, yaw: seat ? seat.yaw : b.yaw }, dt, time);
       const ready = b.actor.ready;
       // Until the worker returns a friend's cheaper shadow, keep the contact shade
       // under their feet without a second full-detail draw of hair and clothes.
@@ -331,6 +338,7 @@ export class Plaza {
     PRONE.value = 0;
     const step = min(0.1, dt);
     this.move(step, time);
+    this.toys?.update(this.title ? [] : this.bodies, time, step, this.hands.yaw, swaying(), this.bodies[this.me]);
     this.look(step);
     this.watch(step);
     // It keeps to whoever hosts, first in the list, on everybody's screen. While they are in a game's lobby it comes to you.

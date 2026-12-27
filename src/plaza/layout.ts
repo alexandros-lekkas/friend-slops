@@ -134,6 +134,21 @@ export function ground(x: number, z: number): number {
   return seat ? land(seat.x, seat.z) + 0.45 : max(-0.2, land(x, z));
 }
 
+/** Foot traffic peters out across the field. Two well worn ways lead out of it. */
+export function traffic(x: number, z: number) {
+  const turn = GATES[1]?.turn;
+  const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
+  const casino = turn === undefined ? Infinity : abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
+  const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
+  return fade((2.28 - min(casino, trail, shore + 0.67) + 0.21 * sin(x * 3 + z)) / 1.45);
+}
+
+/** Dust on the worn ways, trampled leaves in grass. Bare feet keep the seats, shallows and climbs clean. */
+export function soil(x: number, z: number) {
+  if (inland(x, z) < 0.6 || ground(x, z) !== land(x, z)) return;
+  return inland(x, z) > 2.6 && traffic(x, z) < 0.35 ? 'grass' : 'path';
+}
+
 /** Where to, at most 1 long, on the place's own axes. */
 export interface Push { x: number; z: number; run: boolean; jump: boolean }
 /** Half as wide as somebody is. */
