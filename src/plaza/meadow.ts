@@ -36,7 +36,7 @@ export function blossom() {
 
 /** One storm-felled oak above the skiff. Its hollow, split end faces up the beach. */
 export function deadfall(c: Clay) {
-  c.at([-3.47, 0.76, 11.57], [0, -0.46, -0.19], () => {
+  c.at([-3.47, 0.89, 11.49], [0, -0.41, -0.11], () => {
     const end = (a: number) => 1.03 + 0.079 * sin(a * 7) + 0.044 * cos(a * 13);
     const shell = (u: number, x: number, radius: number): P3 => {
       const a = u * Math.PI * 2;
@@ -46,7 +46,7 @@ export function deadfall(c: Clay) {
     c.sheet((u, v) => shell(u, (1 - v) * -1.32 + v * end(u * Math.PI * 2), 0.46 - 0.087 * v), 32, 6,
       { color: '#765036', pattern: WOOD_X, round: true, light: (u) => 0.83 + 0.17 * cos(u * 57) });
     c.sheet((u, v) => shell(u, end(u * Math.PI * 2), 0.373 - v * 0.126), 32, 2,
-      { color: '#b98351', pattern: WOOD_X, round: true });
+      { color: '#b98351', pattern: WOOD_X, round: true, flip: true });
     c.sheet((u, v) => shell(u, end(u * Math.PI * 2) - v * 1.12, 0.247 - 0.24 * v), 32, 3,
       { color: '#45271a', round: true, light: (_, v) => 0.75 - 0.73 * v });
     c.tube([[-0.58, 0.14, 0.29], [-0.74, 0.45, 0.44], [-0.81, 0.67, 0.39]], (t) => 0.18 - 0.11 * t, { color: '#74442b', pattern: LIVING });

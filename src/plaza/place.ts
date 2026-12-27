@@ -30,7 +30,7 @@ export type Built = Awaited<ReturnType<typeof build>>;
 export async function build() {
   const root = new THREE.Group();
   for (const make of [island, lagoon, falls, spray, horizon, midnight, woods, lintel, crossings, camp]) {
-    root.add(make());
+    root.add(await make());
     await breathe();
   }
   const show = await grove(root);

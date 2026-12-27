@@ -99,7 +99,7 @@ export async function grove(root: THREE.Group) {
     // Tall leaves enclose the view from the sand but keep clear of the landing party.
     for (let i = 0; i < 4; i++) {
       const z = 10.1 + i * 0.96, x = side * (3.15 + 0.18 * cos(i * 2.4));
-      if (i !== 2) add('bracken', x, z, 0.76 + 0.11 * i, land(x, z) - 0.07);
+      if (i !== 2) add('bracken', x, z, 0.96 + 0.13 * i, land(x, z) - 0.07);
       if (i === 0 || i === 3) for (let j = 0; j < 3; j++) {
         add('blossom', x - side * (0.32 + 0.47 * j), z - 0.35 * sin(j * 3.9), 0.81 + 0.48 * rand(z + j));
       }
@@ -107,7 +107,10 @@ export async function grove(root: THREE.Group) {
     }
   }
   for (const [x, z] of [[-3.15, 8.52], [3.14, 10.1], [2.76, 12.54], [-4.6, 11.4]]) {
-    add('rock', x, z, 1.07, land(x, z) - 0.21, 0.73);
+    add('rock', x, z, 0.98, land(x, z) - 0.25, 0.66);
+  }
+  for (const [x, z] of [[-2.76, 8.19], [-3.23, 10.1], [3.26, 10.4], [2.4, 9.7], [2.77, 12.22]]) {
+    for (let j = 0; j < 5; j++) add('blossom', x + 0.38 * sin(j * 2.4), z + 0.54 * cos(j * 2.4), 0.63 + j * 0.035);
   }
   for (const [x, z] of [[-2.14, 12.07], [1.71, 11.08], [-3.35, 3.19], [6.8, 1.3]]) {
     verge.at([x, land(x, z) + 0.09, z], z, () => {
@@ -151,7 +154,10 @@ export async function grove(root: THREE.Group) {
       if (i % 3 === 0) add('blossom', x - side * 0.48, z + 0.17, 0.79, h + r * 0.82);
     }
   }
-  root.add(verge.mesh());
+  const edges = verge.mesh();
+  edges.castShadow = !PLAIN;
+  root.add(edges);
+  await breathe();
   for (const r of ROCKS.slice(0, 5)) {
     add('rock', r.x - 0.32, r.z, r.r * 0.98, 0.05, r.top * 0.58);
   }
@@ -187,6 +193,7 @@ export async function grove(root: THREE.Group) {
     }
   }
   const visible: Array<(frustum: THREE.Frustum, party: number) => void> = [], eye = new THREE.Vector3();
+  await breathe();
   for (const [kind, matrices] of list) {
     const g = kind === 'grass' ? tuft(5, 2) : kind === 'bracken' ? bracken() : kind === 'blossom' ? blossom() : shapeOf(kind, hasFar(kind));
     if (kind === 'grass') {
