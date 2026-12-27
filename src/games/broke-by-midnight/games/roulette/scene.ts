@@ -78,12 +78,12 @@ export function scene(tables: Tables, ids: number[]): Scene {
   k.add('metal', BRASS, sweep(slabTop(0.3), [[-0.01, 0.728], [0.016, 0.732], [0.022, 0.745], [0.016, 0.758], [-0.01, 0.762]]));
   k.add('wood', TOPWOOD, slab(slabTop(0.21, 0.09), TOP - 0.004));
   base(k, rounded(3.3, 1.3, [0.12, 0.12, 0.12, 0.12], 4), { lean: 0.03 });
-  // Two prints: one to read from the long side, one from the far end for a phone held upright.
-  const prints: THREE.Texture[] = [], print = (tall: boolean) => prints[Number(tall)] ??= cloth(2.6, 1.8, '#1c4a38', (g) => { g.translate(0.09, 0); felt(g, tall); });
+  // Keep the numbers in their physical pockets while turning the type towards the reader.
+  const prints: THREE.Texture[] = [], print = (tall: boolean, reverse = false) => prints[reverse ? 2 : Number(tall)] ??= cloth(2.6, 1.8, '#1c4a38', (g) => { g.translate(0.09, 0); felt(g, tall, reverse); });
   const green = moved(rounded(2.5, 1.8, [0.14, 0.14, 0.02, 0.02], 6), ROULETTE.x + 0.72, Z);
   const table = tables.cloth(green, TOP, print(innerWidth < innerHeight), 2.6, 1.8, BETS - 0.09, Z);
   watch(table);
-  Object.assign(felt3d, { x: BETS, y: TOP, z: Z, ...LAYOUT, tall: innerWidth < innerHeight });
+  Object.assign(felt3d, { x: BETS, y: TOP, z: Z, ...LAYOUT, tall: innerWidth < innerHeight, reverse: false });
   // The numbers under the finger light up.
   const glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(LAYOUT.w / LONG, LAYOUT.d / WIDE).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.38, depthWrite: false }), 18);
   glow.count = 0;
@@ -118,33 +118,32 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const grown = new Map<string, { amt: number; at: number }>();
   return {
     still({ k }) { lowLamp(k, ROULETTE); },
-    // Hide the next stool's occupant if they block the overhead view.
-    hide(pose, eye) {
-      return Math.hypot(pose.x - eye.x, pose.y + 1.4 - eye.y, pose.z - eye.z) < (innerWidth < innerHeight ? 2.7 : 1.75);
-    },
-    camera({ x, z, eye, target, portrait, box }) {
-      // Everybody reads the cloth the right way up: from the long side, or from its end on a phone held upright.
-      const near = close(), mix = (a: number, b: number) => a + (b - a) * near, bets = betting(), flat = innerHeight < 521 && !portrait;
-      const small = portrait || flat;
-      if (portrait) {
-        eye.set(mix(bets ? BETS + 0.44 : x + 2.6, HUB + 1.2), mix(3.4, 2.7), z);
-        target.set(mix(bets ? BETS - 0.02 : x - 0.1, HUB), 0.94, z);
-      } else {
-        eye.set(mix(bets ? (small ? BETS : x) : x - 0.2, HUB + 0.25), mix(bets ? 3.3 : 2.9, 2.5), z + mix(bets ? 1.25 : 2.1, 1.5));
-        target.set(mix(small && bets ? BETS : x, HUB), 0.94, z);
+    camera({ z, eye, target, portrait, box }) {
+      const near = close(), bets = betting();
+      const side = Math.sign(eye.z - z) || 1;
+      if (bets) {
+        // Lean over the printed bets. On a tall screen read down the long edge.
+        if (portrait) eye.set(BETS + 1.16, 2.24, z);
+        else eye.set(BETS + (eye.x - BETS) * 0.14, 1.99, z + side * 1.31);
+        target.set(BETS, TOP, z);
+        box(BETS, TOP, z, 2.36, 0.02, 1.24);
+        return portrait ? 0 : innerHeight < 521 ? 57 : 105;
       }
-      if (!small || !bets) box(HUB, 1, z, mix(1.7, 1.46), 0.1, mix(1.7, 1.46));
-      box(mix(BETS, HUB), 0.9, z, mix(small && bets ? 2.36 : 2.34, 1), 0.02, 1.24);
-      // The bank and the roster share the top of a tall screen.
-      if (portrait && bets) box(BETS - 1.44, 0.9, z, 0, 0, 0);
+      eye.y = 1.7 + 0.18 * near;
+      eye.x += (HUB - eye.x) * 0.24;
+      target.set(HUB, 0.985, z);
+      box(HUB, 1.02, z, 1.54 - near * 0.16, 0.19, 1.54 - near * 0.16);
     },
-    frame(w) {
+    frame(w, viewer) {
       world = w;
       const tall = innerWidth < innerHeight;
-      if (tall !== felt3d.tall) {
+      const me = viewer === undefined ? undefined : w.players[viewer];
+      const reverse = !tall && me?.at === ids[0] && PLACES[ids[0]].seats[me.seat].z < Z;
+      if (tall !== felt3d.tall || reverse !== felt3d.reverse) {
+        felt3d.reverse = reverse;
         felt3d.tall = tall;
         table.material.map?.dispose();
-        table.material.map = print(tall);
+        table.material.map = print(tall, reverse);
       }
       const lit = aim.pick < 0 ? [] : aim.covers;
       glow.count = lit.length;
