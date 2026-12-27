@@ -111,7 +111,7 @@ try {
 if (touchStart) await breathe();
 const hud = new Hud();
 const quiet = new Quiet();
-hud.see = (x, y, z) => view.spot(x, y, z);
+hud.see = view.spot;
 /** The camp behind the menu is up, or it takes too long. */
 let settled = () => {};
 Sound.after = new Promise<void>((done) => (settled = done));
@@ -153,7 +153,7 @@ const pace = new Pace();
 const voice = new Voice({
   around: () => ({ lobby, session, loading, playing: playing && !finished, calling: !!session && !document.hidden && controls.pocketed && controls.held('KeyR') && !controls.wheel?.open }),
   dip: (to) => sound.dip(to),
-  see: (x, y, z) => view.spot(x, y, z),
+  see: view.spot,
   talkers: view.talkers,
   levels: view.levels,
 });
@@ -575,7 +575,7 @@ function finish(): void {
 
 let wall = Date.now();
 addEventListener('online', () => lobby?.online());
-const away = new Away((x, y, z) => view.spot(x, y, z));
+const away = new Away(view.spot);
 /** When the last picture was drawn, on the picture's own clock. */
 let drawnAt = 0;
 ready.go = () => void controls.lock();
@@ -847,19 +847,20 @@ function signs(): void {
     hangSigns([$('self')], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden && stage.onPlaza) {
-    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !emotes.open && !seeking && !raising;
+    stage.plaza!.hands.on = !stage.plaza!.title && !settingsBoard.isOpen && !house.isOpen && !manual.isOpen && !whatsNew.isOpen && !emotes.open && !seeking && !raising;
     hangOnPlaza([...$('members').children] as HTMLElement[], stage.spots());
     naming.seen();
   } else if (!$('lobby').hidden) {
     // Who has not come in from the plaza yet has no place at the fire.
     const here = stage.plaza?.inside && stage.plaza.here;
-    [...$('members').children].forEach((row, i) => {
+    const rows = [...$('members').children] as HTMLElement[];
+    hangSigns(rows.map((row, i) => {
       row.classList.toggle('off', !!here && !here[i]);
       const { wish } = lobby?.who[i] ?? {};
-      if (wish) (row as HTMLElement).dataset.wish = wish;
-      else delete (row as HTMLElement).dataset.wish;
-    });
-    hangSigns(([...$('members').children] as HTMLElement[]).map((row) => (row.classList.contains('mine') ? $('self') : row)), stage.spots());
+      if (wish) row.dataset.wish = wish;
+      else delete row.dataset.wish;
+      return row.classList.contains('mine') ? $('self') : row;
+    }), stage.spots());
     naming.seen();
   } else if (!$('home').hidden) hangSigns([$('self')], stage.spots().slice(0, 1));
 }
@@ -1520,9 +1521,11 @@ $('again').onclick = () => {
 const leavePad = () => { delete document.body.dataset.pad; };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
-controls.onMenu = (pad, now, dt = 1 / 60) => {
+controls.onMenu = (pad, now, dt) => {
   if (casino?.visible && !settingsBoard.isOpen) return casino.controls.gamepad(pad, now, dt);
-  if (!emotes.pad(pad)) padMenu(pad, now);
+  const hands = stage.plaza?.hands, wheel = emotes.pad(pad);
+  if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;
+  if (!wheel) padMenu(pad, now, hands?.on ? hands.down : undefined);
 };
 const settingsBoard = new SettingsBoard(controls.touch, whole);
 $('gear').innerHTML = icon('gear');
