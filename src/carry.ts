@@ -4,7 +4,7 @@
  * The app reads it once and throws it away. Import this right after `kept`, before anything looks at what is remembered.
  */
 /** The most important first: what does not fit stays behind. */
-export const KEYS = ['name', 'look', 'friend-slops person', 'dealt', 'practised', 'taught', 'school', 'nights', 'settings', 'voice', 'silenced', 'quality2', 'learned', 'signs', 'filmed', 'met', 'news', 'deck', 'house', 'listed', 'slop'];
+export const KEYS = ['name', 'look', 'dealt', 'practised', 'taught', 'school', 'nights', 'settings', 'voice', 'silenced', 'quality2', 'learned', 'signs', 'filmed', 'met', 'news', 'deck', 'house', 'listed', 'slop'];
 /** What else is remembered and stays behind, because it only matters to this page. A new thing to remember goes into one of the two lists. */
 export const STAYS = ['evenings', 'held room', 'told', 'took', 'told-', 'lock', 'ended', 'wholeShut', 'wholeLast', 'soft'];
 const NOTE = 'carried';
@@ -50,7 +50,7 @@ if (HOME && typeof window !== 'undefined' && window === window.top) {
 }
 
 /** A direct, opt-in copy between the two game origins. Room proofs, visits and other local state stay put. */
-const COPY = [...KEYS, 'evenings'];
+const COPY = new Set([...KEYS, 'friend-slops person', 'evenings']);
 export function profile(store: Store, fromTotem = false): Record<string, string> {
   const data: Record<string, string> = {};
   for (const key of COPY) {

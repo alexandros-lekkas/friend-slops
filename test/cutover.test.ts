@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { Album } from '../src/album';
 import { pack, profile, receiveProfile, unpack } from '../src/carry';
-import { codeIn, inviteSite } from '../src/phone';
+import { codeIn } from '../src/phone';
+import { inviteSite } from '../src/net/invite';
 import config from '../wrangler.jsonc?raw';
 import manifest from '../public/manifest.webmanifest?raw';
 import sw from '../public/sw.js?raw';
@@ -87,7 +88,6 @@ describe('local choices', () => {
       }
     }
   });
-
 
   it('copies a real-sized album directly, leaving credentials behind and the source intact', () => {
     const picture = 'data:image/jpeg;base64,' + 'a'.repeat(40000);

@@ -1,8 +1,7 @@
 /** Only /carry/ can be framed. Never put a name, room key or photo in a URL, cookie or request. */
 import { profile, receiveProfile } from './carry';
+import { next, original } from './net/invite';
 
-const original = 'https://hungry-totem.aflekkas.com';
-const next = 'https://friend-slops.aflekkas.com';
 const read = 'read-hungry-totem';
 if (location.origin === original && parent !== window) {
   addEventListener('message', (event) => {
