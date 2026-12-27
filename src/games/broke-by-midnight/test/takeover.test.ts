@@ -295,3 +295,51 @@ it('tells no guest a secret before they host, not even the only one', async () =
   expect(said.filter((m) => m.t === 'sealed' || m.t === 'yours')).toEqual([]);
   expect(JSON.stringify(said)).not.toMatch(/goldenAt/);
 });
+
+it('plays on alone for whoever is left when two vanish at once, and joins them again when they are back', async () => {
+  const { tabs: [mia, leo, zoe], w } = await evening(3);
+  w.players[2].cash = 555;
+  await flow([mia, leo, zoe], 2);
+  const seat = zoe.session!.me, { clock } = w;
+  mia.crash();
+  leo.crash();
+  // One share of the key opens nothing. After a while they go on from what they saw.
+  await flow([zoe], 30, () => zoe.world.clock > clock + 3);
+  expect(zoe.lobby.hosting).toBe(false);
+  expect(zoe.world.players.filter((p) => p.here).map((p) => p.name)).toEqual(['Zoe']);
+  expect(zoe.world.players[seat].name).toBe('Zoe');
+  mia.open(true);
+  await flow([mia, zoe], 30, () => mia.session && zoe.lobby.who.length === 2 && zoe.world.players[mia.session.me].here);
+  await flow([mia, zoe], 5);
+  expect([mia.lobby.hosting, zoe.lobby.hosting]).toEqual([true, false]);
+  expect(zoe.session!.me).toBe(seat);
+  expect(zoe.world.clock).toBeCloseTo(mia.world.clock, 0);
+  expect([mia.ended, zoe.ended]).toEqual([0, 0]);
+});
+
+it('does not let a friend who slept bring an old night back', async () => {
+  const { tabs: [mia, leo], w } = await evening(2);
+  await flow([mia, leo], 1);
+  // Their page stands still, and mine goes on.
+  await flow([mia], 4);
+  w.players[1].cash = 4000;
+  leo.lobby.wake();
+  await flow([mia, leo], 8);
+  expect([mia.lobby.hosting, leo.lobby.hosting]).toEqual([true, false]);
+  expect(leo.world.players[leo.session!.me]).toMatchObject({ cash: 4000, here: true });
+});
+
+it('takes over from a host whose phone is locked, who comes back as a guest', async () => {
+  const { tabs: [mia, leo], w } = await evening(2);
+  w.players[0].cash = 777;
+  await flow([mia, leo], 1.5);
+  mia.net.cut.add(mia.id);
+  await flow([leo], 12, () => leo.lobby.hosting);
+  mia.net.cut.clear();
+  mia.lobby.wake();
+  await flow([mia, leo], 12, () => !mia.lobby.hosting && !mia.lobby.awaited);
+  await flow([mia, leo], 3);
+  expect([mia.lobby.hosting, leo.lobby.hosting]).toEqual([false, true]);
+  expect(mia.session!.me).toBe(0);
+  expect(mia.world.players[0]).toMatchObject({ cash: 777, here: true });
+});

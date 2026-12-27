@@ -119,7 +119,7 @@ export class Match<W extends PartyWorld, A, E> {
     if (!game && guest) game = load(guest.last, undefined);
     const me = kept.owners?.find(([, key]) => key && key === own)?.[0] ?? guest?.me;
     if (!game || me === undefined || !game.world.players[me]) throw new Error('nothing to go on with');
-    const others = kept.owners?.map(([seat]) => seat) ?? this.seats.values();
+    const others = kept.owners?.map(([seat]) => seat) ?? [...this.seats.values()];
     this.round = kept.round ?? this.round;
     this.owners = new Map(kept.owners);
     this.refused = new Set(kept.declined);
