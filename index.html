@@ -195,10 +195,27 @@
           }
         }
         var broken = false;
+        // A file that did not come says nothing about the browser: the line was gone, or a new version has just come out.
+        // The page opens itself again, three times a minute at most.
+        function lost(e) {
+          var why = String(e.reason && e.reason.message || e.message || '');
+          return !!(e.target && e.target.tagName === 'SCRIPT') || /dynamically imported|importing a module|module script|failed to fetch|load failed/i.test(why);
+        }
+        function reopen() {
+          try {
+            var now = Date.now(), times = JSON.parse(sessionStorage.getItem('reopened') || '[]').filter(function (t) { return now - t < 60000; });
+            if (times.length >= 3) return false;
+            times.push(now);
+            sessionStorage.setItem('reopened', JSON.stringify(times));
+            setTimeout(function () { if (!up()) location.reload(); }, 1000 * times.length);
+            return true;
+          } catch (no) { return false; }
+        }
         function stuck(e) {
           if (up() || broken || (e.target && e.target !== window && e.target.tagName !== 'SCRIPT') || /WebGL/.test(note.textContent)) return;
           broken = true;
-          say('Can’t start here. Try a newer browser.');
+          if (!lost(e)) return say('Can’t start here. Try a newer browser.');
+          if (!reopen()) say('Check your connection.');
         }
         addEventListener('error', stuck, true);
         addEventListener('unhandledrejection', stuck);

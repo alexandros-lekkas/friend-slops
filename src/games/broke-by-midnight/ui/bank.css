@@ -60,6 +60,8 @@
   :host(.seated) #hud #ranks li { padding: 0; }
 }
 @media (max-width: 640px) {
+  /* Beside the wave, which stands under the two buttons here. */
+  :host(.touch) #hud :is(#golden, #flash) { right: 62px; }
   :host(.seated) #hud:has(#flash:not(:empty), #golden:not([hidden])) #ranks { visibility: hidden; }
   /* My own money stands in the bar. The others' are for bigger screens. */
   #hud #ranks ol { display: none; }

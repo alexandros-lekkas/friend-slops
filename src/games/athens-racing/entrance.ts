@@ -100,9 +100,13 @@ class Racing implements Visit {
     box.allow = 'fullscreen; gamepad; autoplay';
     box.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2;background:#070b11';
     (box as HTMLIFrameElement & { friends?: Friends }).friends = this.friends;
-    box.srcdoc = page;
-    box.onload = () => box.contentWindow?.focus();
     document.body.append(box);
+    // Written, not `srcdoc`: once our worker keeps the page, Firefox does not count such a frame as ours ('self') and blocks all its files.
+    const inside = box.contentDocument!;
+    inside.open();
+    inside.write(page);
+    inside.close();
+    box.contentWindow?.focus();
     box.focus();
   }
   private shut(): void {
