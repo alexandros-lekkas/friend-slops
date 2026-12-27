@@ -42,7 +42,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
   private wardrobe = new Wardrobe(['casino', 'guest', 'staff']);
-  readonly scene = new LitScene(casino, this.wardrobe.signal);
+  readonly scene = new LitScene({ ...casino }, this.wardrobe.signal);
   private counter?: THREE.Group;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
   readonly tables: Tables;

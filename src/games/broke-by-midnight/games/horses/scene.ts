@@ -1,3 +1,4 @@
+import { tableHands } from '../reach';
 import { backed } from './panel';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -212,6 +213,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   ticket.rotation.z = Math.PI;
   tables.add(ticket);
   return {
+    held: tableHands,
     still({ k, stools, sign, flat }) {
       k.from(TRACK.x, 0, TRACK.z);
       // A walnut bed with a brass foot, and panels where people sit.

@@ -9,6 +9,7 @@ export const ENOUGH = 0.55;
 const FRESH = 250;
 
 export const lever = {
+  knob: new THREE.Vector3(),
   /** The machine, or -1. */
   s: -1,
   /** 0 up, 1 all the way down. */

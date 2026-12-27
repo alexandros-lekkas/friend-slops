@@ -1,3 +1,4 @@
+import { tableHands } from '../reach';
 import * as THREE from 'three';
 import * as art from '../../render/art';
 import { Kit, paint } from '../../party/kit';
@@ -77,6 +78,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   tables.add(plate, x, 0.41, z + 0.636);
 
   return {
+    held: tableHands,
     still({ k, stools }) {
       stools(ids[0]);
       k.from(x, 0, z);

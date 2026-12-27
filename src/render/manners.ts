@@ -12,6 +12,8 @@ export interface Manner {
   rounds: number;
   /** The back: bent forward, or (less than nothing) chest out. */
   stoop: number;
+  /** Where the hands settle while waiting. */
+  rest?: 'hip' | 'hips' | 'pockets' | 'back' | 'pouch' | 'strap' | 'bag';
   /** What the other hand does meanwhile. */
   free: '' | 'run' | 'flex' | 'hat' | 'hip' | 'elbow' | 'back' | 'both' | 'pocket';
   /** What the legs do: run on the spot, jump, roll like a deck, or bob in the knees. */
