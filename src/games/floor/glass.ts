@@ -31,7 +31,7 @@ export function glazing(scene: Scene) {
   const cracks = new Float32BufferAttribute(new Float32Array(faces * 18), 3).setUsage(DynamicDrawUsage);
   glass.setAttribute('position', position).setAttribute('color', tint).setAttribute('uv', uv);
   fissures.setAttribute('position', cracks);
-  const skin = new Mesh(glass, new MeshBasicMaterial({ map: reflection(), vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.78, depthWrite: false }));
+  const skin = new Mesh(glass, new MeshBasicMaterial({ map: reflection(), vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.63, depthWrite: false }));
   const lines = new Mesh(fissures, new MeshBasicMaterial({ color: '#fff4cb', side: DoubleSide }));
   skin.frustumCulled = lines.frustumCulled = false;
   skin.renderOrder = 1;
@@ -56,6 +56,7 @@ export function glazing(scene: Scene) {
     scene.add(pulse);
     return pulse;
   });
+  const settled = new Int8Array(faces).fill(-1);
   let lastTick = -1;
   return (tick: number, breaks: number[], stomp: number[], aim: number[]) => {
     if (tick === lastTick) return;
@@ -71,6 +72,9 @@ export function glazing(scene: Scene) {
     let line = 0;
     for (let j = 0; j < faces; j++) {
       const i = Math.floor(j / rim.length), at = breaks[i], t = at ? Math.min(1.2, (tick - at) / 60) : -2;
+      const mode = !at ? 0 : t >= 1.2 ? 2 : 1;
+      if (mode !== 1 && settled[j] === mode) continue;
+      settled[j] = mode;
       const broken = t >= 0, age = Math.max(0, 1 + t * 60 / FUSE);
       const { points, cx, cz, spin, shade, noise } = shards[j];
       const angle = broken ? t * spin : 0, c = Math.cos(angle), s = Math.sin(angle);

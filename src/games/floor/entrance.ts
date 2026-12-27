@@ -9,7 +9,10 @@ export default game({
   color: '#dcb674', style: { letters: '#f1e6c8', plate: '#21483f' },
   players: [1, 8], rules: floor,
   mood: { ...day, sun: ['#ffe0aa', 3.5], direction: [-35, 28, -23], fog: ['#e4d7bc', 0.0075], zenith: '#65aab5', exposure: 1.16 },
-  winner: ({ state: s }) => s.winner < 0 ? 'All in the ferns!' : s.winner,
+  winner: ({ state: s, players }) => {
+    if (s.winner >= 0) return s.winner;
+    return players.some(p => p.here && !s.fell[p.id]) ? 'Shared the roof!' : 'All in the ferns!';
+  },
   buttons: [{ label: 'Stomp', key: 'KeyE', action: { k: 'stomp' } }],
   prompt: ({ state: s, players }, me) => {
     if (!s.tick) return '';

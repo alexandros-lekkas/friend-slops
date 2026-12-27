@@ -1,6 +1,6 @@
 import { InstancedMesh, Object3D, type BufferGeometry, type Scene } from 'three';
 import { box, shape, solid, surface, tube } from '../../render/kit';
-import { fern, flower, palm } from '../../render/plants';
+import { fern, flower, palm, tree } from '../../render/plants';
 import { bar, brass, brick, house, iron } from './gate';
 import { EDGE, SIDE, SIZE } from './rules';
 
@@ -62,6 +62,23 @@ export function garden(scene: Scene) {
         o.scale.setScalar(0.9 + rand(i) * 0.8);
       }
     });
+  }
+  grow(tree(0.85, false, true), 24, (o, i) => {
+    const a = i * 2.39, r = 33 + rand(i + 20) * 36;
+    o.position.set(Math.sin(a) * r, -6.1, Math.cos(a) * r);
+    o.scale.setScalar(1.15 + rand(i) * 0.85);
+  });
+  // Terracotta urns mark the ends of the gravel walks.
+  for (const x of [-17, 17]) for (const z of [-17, 17]) {
+    parts.push(shape(tube(1.1, 0.73, 1.4, 10), brick, undefined, { at: [x, -5.4, z] }));
+    parts.push(shape(tube(1.19, 1.15, 0.23, 10), '#c78358', undefined, { at: [x, -4.7, z] }));
+    parts.push(fern(true).clone().translate(x, -4.58, z));
+  }
+  for (const side of [-1, 1]) {
+    bar(parts, [side * 17, -6.06, 0], [2.1, 0.07, 73], '#c8ad80');
+    bar(parts, [0, -6.06, side * 17], [73, 0.07, 2.1], '#c8ad80');
+    bar(parts, [side * EDGE, -0.28, 0], [0.3, 0.13, EDGE * 2], brass);
+    bar(parts, [0, -0.28, side * EDGE], [EDGE * 2, 0.13, 0.3], brass);
   }
   // Brick chimneys above the boiler houses, banded together with copper.
   for (const [x, z] of [[-28, -45], [49, 22], [-38, 29]]) {
