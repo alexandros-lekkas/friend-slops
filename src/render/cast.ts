@@ -421,27 +421,34 @@ export const wearing = (wear: Wear, look: number): string => `${wear}${((look % 
 function pattern(wear: Wear, look: number): string {
   return wear in cuts ? eveningFile(wear as keyof typeof cuts, look) : wear;
 }
-export function filesOf(key: string): { wear: Wear; clothes: string; uses: number; head: string; heads: number; who: Someone } | undefined {
+export function filesOf(key: string): { wear: Wear; clothes: string; head: string; who: Someone } | undefined {
   const [, wear, n] = /^([a-z]+)(\d+)$/.exec(key) ?? [];
   if (!WEARS.includes(wear as Wear) || !PEOPLE[Number(n)]) return undefined;
   const clothes = pattern(wear as Wear, Number(n));
   const head = headKey(wear as Wear, Number(n));
   const person = PEOPLE[Number(n)];
   const who = head === 'personHouselender' ? { ...person, skin: '#e69a54' } : person;
-  return { wear: wear as Wear, clothes, uses: patterns.get(clothes)!.uses, head, heads: heads.get(head)!, who };
+  return { wear: wear as Wear, clothes, head, who };
 }
 /** What tools/people.mjs bakes. */
 const headKey = (wear: Wear, look: number) => wear === 'staff' || wear === 'guest' ? `personHouse${houseHead(wear, look)}` : `person${look}`;
-const heads = new Map<string, number>();
-const patterns = new Map<string, { wear: Wear; look: number; uses: number }>();
+const heads = new Set<string>();
+const patterns = new Map<string, { wear: Wear; look: number }>();
 for (const wear of WEARS) PEOPLE.forEach((_, look) => {
-  const head = headKey(wear, look);
-  heads.set(head, (heads.get(head) ?? 0) + 1);
-  const name = pattern(wear, look), old = patterns.get(name);
-  if (old) old.uses++;
-  else patterns.set(name, { wear, look, uses: 1 });
+  heads.add(headKey(wear, look));
+  const name = pattern(wear, look);
+  if (!patterns.has(name)) patterns.set(name, { wear, look });
 });
-export const BAKED = [...patterns.keys(), ...heads.keys()];
+export const BAKED = [...patterns.keys(), ...heads];
+
+/** Only combinations made in this wardrobe can reuse an unpacked piece. */
+export function pieceUses(wears: readonly Wear[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const wear of wears) PEOPLE.forEach((_, look) => {
+    for (const name of [headKey(wear, look), pattern(wear, look)]) counts.set(name, (counts.get(name) ?? 0) + 1);
+  });
+  return counts;
+}
 const plain = { frame: BASE, build: BUILD, rough: 0.7, eyes: EYES };
 /** An outfit for a dressed person, or for one of the two halves. The other half only throws its shade then. */
 export function castOutfit(key: string): Outfit | undefined {

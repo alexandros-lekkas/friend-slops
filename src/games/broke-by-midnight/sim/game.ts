@@ -379,6 +379,7 @@ export class Game {
     Object.assign(w, { phase: 'day', day, until: w.clock + DAY, golden: 0, stock: freshStock(), plates: 0, pile: pileFor(w.players.filter((p) => p.here).length), chips: [], dragging: false, tonight: freshNight() });
     delete w.shark;
     delete w.final;
+    delete w.receipt;
     if (day === 1) delete w.demo;
     this.shoes = [];
     w.tables = PLACES.map(freshTable);
