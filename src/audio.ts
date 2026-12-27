@@ -5,7 +5,8 @@ import { RATE } from './audio/dsp';
 import { Bored } from './audio/bored';
 import { Foley } from './audio/foley';
 import { hideKind } from './audio/ground';
-import { Mixer, type Playing } from './audio/mixer';
+import { Mixer, type Options, type Playing } from './audio/mixer';
+import { BANK } from './audio/bank';
 import { Score } from './audio/score';
 import { TWISTS } from './audio/nights';
 import { isGadget } from './sim/gadgets';
@@ -76,7 +77,14 @@ const offlineClock = (ctx?: BaseAudioContext) => ctx instanceof OfflineAudioCont
 /** What is different tonight, if anything is. */
 const tonightOf = (world: World) => (world as { twist?: { name: string; says?: string } }).twist;
 
+export const effects = Object.keys(BANK);
+
 export class Sound {
+  /** A non-spatial cue needs only the shared mixer. It works before any island has been built. */
+  effect(name: string, options: Pick<Options, 'gain' | 'rate' | 'pan' | 'wait' | 'take'> = {}): Playing | undefined {
+    if (!this.muted && Object.hasOwn(BANK, name)) return this.mix?.play(name, { ...options, bus: 'ui' });
+  }
+
   private ctx?: BaseAudioContext;
   private mix?: Mixer;
   private ambience!: Ambience;
