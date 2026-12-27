@@ -28,12 +28,15 @@ it('shoves once per cooldown, awards the last dry seat and ends at two wins', ()
     Object.assign(w.players[0], { x: 4, z: 0, yaw: Math.PI / 2 });
     Object.assign(w.players[1], { x: 5.2, z: 0 });
     game.act(0, { k: 'shove' }); game.act(0, { k: 'shove' });
+    expect(w.players[1].vx).toBe(0);
+    for (let i = 0; i < 10; i++) game.step();
     expect(w.players[1].vx).toBeCloseTo(11);
+    expect(w.players[1].vy).toBeGreaterThan(6);
     expect(w.players[0].swings).toBe(round);
-    game.drive(1, idleInput()); game.step();
+    for (let i = 0; i < 75; i++) { game.drive(1, idleInput()); game.step(); }
     expect(w.state.wet[1]).toBe(true);
     expect(w.state.wins[0]).toBe(round);
-    for (let i = 0; i < 151; i++) game.step();
+    while (!w.state.done && w.state.round === round) game.step();
   }
   expect(keel.over(w)).toBe(true);
 });
@@ -59,4 +62,31 @@ it('sends the same tilted deck and cargo to a guest who can jump from its low ed
   guest.tick({ ...idleInput(), jump: true }); guest.frame(1);
   expect(guest.poses[1].vy).toBeGreaterThan(7);
   expect(guest.poses[1].y).toBeGreaterThan(p.y);
+});
+
+it('gives one edge recovery per round and lets swimmers rock on cooldown', () => {
+  const game = pair(), w = game.world, p = w.players[0];
+  game.join('C', 2);
+  p.x = 5.3; game.step();
+  expect(w.state.grip[0]).toBeGreaterThan(w.clock);
+  for (let i = 0; i < 44; i++) { game.drive(0, idleInput()); game.step(); }
+  expect(Math.abs(p.x)).toBeLessThan(4.5);
+  p.x = 5.3;
+  for (let i = 0; i < 90; i++) { game.drive(0, idleInput()); game.step(); }
+  expect(w.state.wet[0]).toBe(true);
+  const initial = w.state.rateX;
+  game.act(0, { k: 'shove' });
+  expect(w.state.rateX).toBeGreaterThan(initial + 0.5);
+  const rocked = w.state.rateX;
+  game.act(0, { k: 'shove' });
+  expect(w.state.rateX).toBe(rocked);
+});
+it.each([0, 1, 2, 3])('runs surprise %i once and caps a round at forty seconds', look => {
+  const game = pair(), w = game.world;
+  w.players[0].look = look;
+  for (let i = 0; i < 2410 && !w.state.rest; i++) game.step();
+  expect(w.state.surprise).toBe(look);
+  expect(w.state.surpriseAt).toBeCloseTo(3, 1);
+  expect(w.state.rest).toBeGreaterThan(w.clock);
+  expect(w.clock).toBeLessThan(40.02);
 });
