@@ -1,5 +1,7 @@
 /** Tools for building models in code, shared by plants.ts and models.ts. */
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { BRICKS, GLOW, IRON, PLANKS, PLASTER, SHINGLES, TRUNK, WOOD_X, WOOD_Z } from './patterns';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SMOOTH, WORN } from './patterns';
 import { grow, rand, tone, type Shape, type V } from './sculpt';
@@ -109,3 +111,101 @@ export const hewn = (a: Shape, seed: number, r: number): Shape => {
   const planes = Array.from({ length: 9 }, (_, i) => new THREE.Vector3(rand(i + seed) - 0.5, rand(i + seed + 20) * 0.7 - 0.1, rand(i + seed + 40) - 0.5).normalize());
   return (x, y, z) => planes.reduce((d, n) => Math.max(d, n.x * x + n.y * y + n.z * z - r), a(x, y, z));
 };
+
+/** Standing parts have their feet at y=0, fronts towards +z. Blocks are centred like box(). */
+type Paint = THREE.ColorRepresentation;
+const oak = '#926043', trim = '#553832', iron = '#434450';
+export function block(w: number, h: number, d: number, color: Paint, pattern = PLASTER, radius = 0.035, place?: Place) {
+  return shape(new RoundedBoxGeometry(w, h, d, 1, radius), color, pattern, place);
+}
+
+const finishes = { plaster: [PLASTER, '#e6bd85'], brick: [BRICKS, '#b96850'], planks: [PLANKS, oak] } as const;
+export function wall(w: number, h: number, finish: keyof typeof finishes = 'plaster', d = 0.24, color: Paint = finishes[finish][1]) {
+  return block(w, h, d, color, finishes[finish][0], 0.045).translate(0, h / 2, 0);
+}
+
+/** Mount on the outer face of a wall. */
+export function windowFrame(w = 1.2, h = 1.4, lit = true, wood: Paint = trim) {
+  const pieces = [
+    block(w, h, 0.09, lit ? '#ffbd62' : '#628293', lit ? GLOW : SMOOTH, 0.025).translate(0, h / 2, 0.04),
+    block(w + 0.34, 0.13, 0.36, oak, WOOD_X).translate(0, 0, 0.12),
+    block(w + 0.2, 0.13, 0.21, wood, WOOD_X).translate(0, h, 0.08),
+    block(w, 0.055, 0.085, wood, WOOD_X).translate(0, h * 0.62, 0.105),
+  ];
+  for (const i of [-1, 0, 1]) pieces.push(block(i ? 0.12 : 0.055, h, 0.14, wood, TRUNK).translate(i * w / 2, h / 2, 0.07));
+  return join(pieces);
+}
+
+/** Gable ends face ±z. Width and depth include the overhang. */
+export function roof(w: number, d: number, rise = w * 0.32, color: Paint = '#994937') {
+  const run = Math.hypot(w / 2, rise), pitch = Math.atan2(rise, w / 2);
+  const parts = [block(0.22, 0.23, d + 0.14, trim, WOOD_Z, 0.08).translate(0, rise + 0.04, 0)];
+  for (const s of [-1, 1]) {
+    parts.push(block(run + 0.06, 0.19, d, color, SHINGLES).rotateZ(-s * pitch).translate(s * w / 4, rise / 2, 0),
+      block(0.2, 0.21, d + 0.07, trim, WOOD_Z).translate(s * w / 2, -0.085, 0));
+    for (const end of [-1, 1]) parts.push(block(run + 0.25, 0.22, 0.14, oak, WOOD_X).rotateZ(-s * pitch).translate(s * w / 4, rise / 2, end * d / 2));
+  }
+  return join(parts);
+}
+
+/** Top landing at z=0, steps descend toward +z. */
+export function stairs(width: number, count: number, rise = 0.18, tread = 0.32, color: Paint = oak) {
+  const parts = [];
+  for (let i = 0; i < count; i++) {
+    const y = (count - i) * rise, z = (i + 0.5) * tread;
+    parts.push(block(width, y - rise * 0.3, tread, trim, WOOD_X).translate(0, (y - rise * 0.3) / 2, z),
+      block(width + 0.08, rise * 0.4, tread + 0.04, color, WOOD_X, 0.018).translate(0, y - rise * 0.2, z));
+  }
+  return join(parts);
+}
+
+export function table(w = 1.7, d = 0.88, h = 0.8, wood: Paint = oak) {
+  const pieces = [block(w, 0.11, d, wood, PLANKS).translate(0, h - 0.055, 0)];
+  for (const s of [-1, 1]) {
+    pieces.push(block(w * 0.84, 0.12, 0.06, trim, WOOD_X).translate(0, h - 0.16, s * d * 0.35));
+    for (const t of [-1, 1]) pieces.push(block(0.1, h - 0.1, 0.1, wood, TRUNK, 0.018).translate(t * w * 0.4, (h - 0.1) / 2, s * d * 0.35));
+  }
+  return join(pieces);
+}
+export function bench(w = 1.45, wood: Paint = oak) {
+  const parts = [table(w, 0.52, 0.47, wood)];
+  for (const s of [-1, 1]) parts.push(block(0.08, 0.62, 0.08, trim, TRUNK).rotateX(-0.14).translate(w * 0.4 * s, 0.67, -0.245));
+  parts.push(block(w, 0.24, 0.09, wood, WOOD_X).rotateX(-0.14).translate(0, 0.85, -0.22));
+  return join(parts);
+}
+
+export function crate(size = 1, wood: Paint = '#bc8650') {
+  const pieces = [block(0.9, 0.91, 0.9, oak, PLANKS)];
+  for (const s of [-1, 1]) {
+    pieces.push(block(1.05, 0.12, 0.05, wood, WOOD_X).rotateZ(s * 0.7854).translate(0, 0, s * 0.46));
+    for (const t of [-1, 1]) pieces.push(
+      block(1, 0.115, 0.09, wood, WOOD_X, 0.012).translate(0, t * 0.44, s * 0.455),
+      block(0.09, 0.115, 0.83, wood, WOOD_Z, 0.012).translate(s * 0.455, t * 0.44, 0),
+      block(0.115, 0.8, 0.115, wood, TRUNK, 0.014).translate(s * 0.435, 0, t * 0.435));
+  }
+  return join(pieces).translate(0, 0.5, 0).scale(size, size, size);
+}
+export function barrel(wood: Paint = oak) {
+  const profile = [[0, 0], [0.36, 0], [0.39, 0.035], [0.44, 0.32], [0.45, 0.55], [0.44, 0.78], [0.39, 1.065], [0.36, 1.1], [0, 1.1]];
+  const parts = [shape(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 16), wood, TRUNK),
+    shape(tube(0.35, 0.35, 0.035, 16), wood, PLANKS).translate(0, 1.095, 0)];
+  for (const y of [0.1, 0.34, 0.76, 1]) {
+    const r = y === 0.1 || y === 1 ? 0.418 : 0.455, k = y < 0.55 ? 0.006 : -0.006;
+    parts.push(shape(tube(r + k, r - k, 0.066, 16), iron, IRON).translate(0, y, 0));
+  }
+  return join(parts);
+}
+export function rope(a: Vec3, b: Vec3, sag = 0.3, thickness = 0.035) {
+  const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b);
+  const mid = from.clone().lerp(to, 0.5);
+  mid.y -= sag * 2;
+  return shape(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, mid, to), 16, thickness, 7), '#bb925c', WORN);
+}
+export function lamp(lit = true) {
+  const pieces = [shape(tube(0.15, 0.12, 0.36, 8), lit ? '#ffce75' : '#769396', lit ? GLOW : SMOOTH).translate(0, 0.26, 0),
+    shape(tube(0.16, 0.18, 0.085, 8), iron, IRON).translate(0, 0.043, 0),
+    shape(tube(0.055, 0.22, 0.14, 8), iron, IRON).translate(0, 0.5, 0),
+    shape(new THREE.TorusGeometry(0.071, 0.015, 5, 12), iron, IRON).translate(0, 0.63, 0)];
+  for (const s of [-1, 1]) for (const t of [-1, 1]) pieces.push(shape(tube(0.016, 0.016, 0.4, 6), iron, IRON).translate(s * 0.103, 0.26, t * 0.103));
+  return join(pieces);
+}
