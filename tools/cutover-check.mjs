@@ -81,7 +81,8 @@ async function check() {
   const packs = JSON.parse(/const PACKS = (\{.*\});/.exec(sw)?.[1] ?? 'null');
   if (packs) for (const id of ['plaza', 'people', ...values.dist ? Object.keys(games) : []]) assert(packs[id]?.files.length && /^[a-f0-9]{16}$/.test(packs[id].version), 'No pack ' + id);
   else assert(first[0] === '/', 'The page is not first in the list');
-  const files = [...first, ...Object.values(packs ?? {}).flatMap((pack) => pack.files)];
+  // Two games may share a file, and then it is in the pack of each.
+  const files = [...first, ...new Set(Object.values(packs ?? {}).flatMap((pack) => pack.files))];
   assert(version && first.includes('/') && first.includes(entry) && first.includes('/playlog.js') && first.includes('/manifest.webmanifest'), 'Incomplete service worker');
   assert(files.length < 2000 && files.length === new Set(files).size && files.some((f) => f.endsWith('.wasm')), 'Bad offline file list');
   for (const [, path] of page.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g)) assert(first.includes(path) || packs?.plaza.files.includes(path), 'Missing offline file ' + path);

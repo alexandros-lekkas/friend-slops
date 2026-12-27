@@ -117,12 +117,14 @@ export default game({
 
 **The line in load.ts**
 
+Keep it on one line: the build reads it too. It finds your files by following `model` and `load`, so they may have any name.
+
 | | | Without it |
 |---|---|---|
-| `game` | A name of your own, for messages | needed |
+| `game` | A name of your own in lowercase and dashes, for messages and files | needed |
 | `color` | The curtain between plaza and game | needed |
 | `model` | The gate, as above | needed |
-| `load` | The entrance, as above. Keep the file name `entrance.ts`: the build finds a game's own files by it | needed |
+| `load` | The entrance, as above | needed |
 
 **`game({ … })` in entrance.ts**
 
@@ -268,12 +270,18 @@ Whoever left comes back by the same link, into their own seat, as a guest. If on
 
 ## If walking is not enough
 
-Write [Rules](../src/games/party/types.ts) yourself for another way of moving, with the same movement in `drive` and `predict`. For your own screens and cameras extend `Round` from [gate.ts](../src/games/gate.ts), which keeps the lobby, the pause menu and the network. [Broke by Midnight](broke-by-midnight.md) does both and still has only its line. Hungry Totem is older: its line has no `model` and no `load`, as its shrine is part of the plaza and its match lives in `src/main.ts`.
+Write [Rules](../src/games/party/types.ts) yourself for another way of moving, with the same movement in `drive` and `predict`. For your own screens and cameras extend `Round` from [gate.ts](../src/games/gate.ts), which keeps the lobby, the pause menu and the network. [Broke by Midnight](broke-by-midnight.md) does both and still has only its line. Hungry Totem is older: its line has no `model`, and `code` instead of `load`, as its shrine is part of the plaza and its match lives in `src/main.ts`.
 
 ## What needs a second place
 
-- **New clothes**: a builder in `CLOTHES` in `src/render/cast.ts`, then the bake described in [AGENTS.md](../AGENTS.md), and a pattern for the files in `tools/packs.mjs` so only your players download them.
+- **New clothes**: a builder in `CLOTHES` in `src/render/cast.ts`, then the bake described in [AGENTS.md](../AGENTS.md) and a pattern under your game's name in `special` in `tools/packs.mjs`, so only your players download them.
 - **New sounds**: the bank in `src/audio/bank.ts`. Let `only` give them the name of your gate, and they are made when somebody walks up to it.
+
+## What is downloaded, and kept
+
+Nobody downloads a game before they come near its gate, and the page itself grows by a few hundred bytes for each. Whoever goes in keeps the whole game for playing offline, and it is renewed after a release. Games never visited are not kept.
+
+`tools/packs.mjs` makes this pack from your line: code, styles and pictures only your game imports, your gate and its picture round Slop. What two games need is in the pack of both, and downloaded once. A pack may weigh 1 MB (`gameLimit`), of which the physics engine alone takes 0.9. A game that needs more says so in `special` in the same file.
 
 ## Check
 

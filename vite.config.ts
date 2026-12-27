@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, globSync, readFileSync, writeFileSync } from 'node:fs';
 import { addons } from 'three-speedrun/vite';
 import { defineConfig, type Plugin } from 'vite';
-import { packs, roomVersion } from './tools/packs.mjs';
+import { gameFiles, packs, roomVersion } from './tools/packs.mjs';
 import { lean } from './tools/lean.mjs';
 import { lighten } from './tools/lighten.mjs';
 import { athensRacing } from './tools/athens-racing/vite.mjs';
@@ -30,6 +30,7 @@ const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|fa
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
 const imports = new Map<string, string[]>();
+let owners: ReturnType<typeof gameFiles>;
 const offlineFiles: Plugin = {
   name: 'offline-files',
   generateBundle(_, bundle) {
@@ -37,13 +38,14 @@ const offlineFiles: Plugin = {
     for (const chunk of Object.values(bundle)) if (chunk.type === 'chunk') {
       imports.set(chunk.fileName, [...chunk.imports, ...(chunk.viteMetadata?.importedCss ?? [])]);
     }
+    owners = gameFiles(bundle);
   },
   apply: 'build',
   closeBundle() {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
     const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'assets.json' && f !== 'index.html' && f !== 'carry/index.html' && !UNUSED.test(f)).sort();
-    const { groups, versions, sizes, first } = packs(['index.html', ...files], imports, (name: string) => readFileSync(`${out}/${name}`));
+    const { groups, versions, sizes, first } = packs(['index.html', ...files], imports, (name: string) => readFileSync(`${out}/${name}`), owners);
     console.log('Offline bytes (Brotli 4)', sizes, 'First page with plaza', first);
     const worker = readFileSync('public/sw.js', 'utf8')
       .replace("'BUILD'", JSON.stringify(versions.page))
