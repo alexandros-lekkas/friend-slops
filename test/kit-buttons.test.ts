@@ -6,7 +6,7 @@ import { SPOTS, wordPicture } from '../src/games/buttons';
 import { GuestSession, HostSession, type Snap } from '../src/games/party/session';
 import { idleInput, type Input } from '../src/games/party/types';
 import { walking } from '../src/games/party/walking';
-import { apart, below } from '../src/render/onename';
+import { apart, below, clearNames } from '../src/render/onename';
 import { stride, STEP, TICK, walker } from '../src/sim/stride';
 
 afterEach(() => vi.useRealTimers());
@@ -110,6 +110,18 @@ it('names hang below the line at the top and beside each other', () => {
     expect(Math.abs(a.x - b.x) >= a.w + b.w || Math.abs(a.y - b.y) >= a.h + b.h).toBe(true);
   }
   expect(below(front, { ...names[0], y: 90 }).y).toBe(90);
+});
+
+it('names stay whole at the edge, off my body and off the game’s own marks', () => {
+  const marks = [{ x: 200, y: 90, w: 120, h: 20 }, { x: 350, y: 780, w: 40, h: 40 }], me = { x: 200, y: 500, w: 30, h: 100 };
+  const one = (x: number, y: number) => clearNames(marks, me, [{ id: 1, x, y, w: 30, h: 14, far: 5 }], new Map(), 390, 844)[0];
+  expect(one(10, 300)).toMatchObject({ x: 34, y: 300 });
+  expect(one(385, 300)).toMatchObject({ x: 356 });
+  expect(one(-40, 300)).toBeUndefined();
+  expect(one(200, 100).y).toBeGreaterThan(120);
+  expect(one(210, 480).y).toBeLessThan(390);
+  expect(one(350, 780)?.y ?? 0).toBeLessThan(740);
+  expect(one(100, 480)).toMatchObject({ x: 100, y: 480 });
 });
 
 it('no two round buttons touch, and the words of the games find a picture', () => {
