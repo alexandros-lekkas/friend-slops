@@ -1,6 +1,9 @@
 import * as THREE from 'three';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { fadeTo } from './part';
+
+// The kit paints its finishes on a canvas, which Node has not.
+vi.mock('../party/kit', () => ({ Kit: class {} }));
 
 it('keeps the shader of whoever fades, and gives back the shared material afterwards', () => {
   const skin = new THREE.MeshStandardMaterial(), hook = () => undefined;
