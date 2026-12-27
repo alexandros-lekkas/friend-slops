@@ -10,7 +10,7 @@ on:
         required: false
   workflow_call:
 permissions: { contents: read }
-concurrency: { group: 'check-${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true }
+concurrency: { group: 'check-${{ github.workflow }}-${{ github.ref }}-${{ inputs.rehearsal }}', cancel-in-progress: true }
 
 jobs:
   types:
@@ -78,9 +78,21 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$REF"
       - *install
       - run: npm run build
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: alexandros-lekkas/hungry-totem
+          ref: ed05805c39bf1536b11501989df3b4f8b9def987
+          path: .legacy
+          persist-credentials: false
+      - name: Pack both clean builds for the loopback servers
+        run: |
+          (cd .legacy && npm ci --prefer-offline --no-audit && npm run build)
+          mkdir pair
+          mv .legacy/dist pair/old
+          mv dist pair/next
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rehearsal-${{ inputs.rehearsal }}
-          path: dist/
+          path: pair/
           retention-days: 1
           if-no-files-found: error
