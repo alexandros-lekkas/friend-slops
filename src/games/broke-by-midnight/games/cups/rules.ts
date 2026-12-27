@@ -23,7 +23,9 @@ function end(g: Game, t: Table, guess = -1) {
   b.pay = 0;
   if (ball !== undefined && guess >= 0 && eligible(g.world, p)) {
     b.pay = prize(buyIn(g.world), p.cash, guess === ball);
+    const before = p.cash;
     p.cash += b.pay;
+    if (p.cash > before) p.earned = g.world.clock;
     t.point = (t.point ?? 0) + 1;
     g.events.push({ k: 'net', p: b.p, s: p.at, stake: 0, pay: b.pay });
   }

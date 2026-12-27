@@ -55,7 +55,9 @@ function carry(g: Game): void {
   it.z = p.z;
   if (Math.hypot(p.x - SHARK.x, p.z - SHARK.z) > DELIVER) return;
   const amt = share(w.day, PARCEL);
+  const before = p.cash;
   p.cash += amt;
+  if (p.cash > before) p.earned = w.clock;
   delete n.parcel;
   n.parcelAt = w.clock + PARCEL_GAP;
   g.events.push({ k: 'tip', p: p.id, s: PLACES.findIndex((q) => q.kind === 'shark'), amt });

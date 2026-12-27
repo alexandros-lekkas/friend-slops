@@ -145,7 +145,11 @@ function end(g: Game, t: Table): void {
   share(k.hands, k.board);
   for (const h of k.hands) {
     const from = purse(w, h.p), won = h.won!;
-    if (from) from.cash += won;
+    if (from) {
+      const before = from.cash;
+      from.cash += won;
+      if (h.p >= 0 && from.cash > before) w.players[h.p].earned = w.clock;
+    }
     const bet = t.bets.find((b) => b.p === h.p);
     if (bet) {
       bet.pay = won;

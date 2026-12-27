@@ -413,6 +413,8 @@ export class Game {
     }
     for (const p of w.players) {
       Object.assign(p, { today: 0, scrub: 0, coffee: false, ready: false, paid: false, short: false });
+      delete p.saved;
+      delete p.earned;
       if (day === 1) {
         Object.assign(p, { shoe: 1, glove: 0, rope: 0, sat: false, welcomed: false });
         delete p.backing;

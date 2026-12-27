@@ -23,7 +23,7 @@ export class Results {
     const left = Math.max(0, Math.ceil(w.until - w.clock));
     const countdown = final ? `${left}s` : `${night(w.day + 1).opens} · ${left}s`;
     if (!over && $('soon').textContent !== countdown) $('soon').textContent = countdown;
-    const key = JSON.stringify([w.phase, w.day, me, host, all, w.players.map((q) => q.ready), p?.perk, p?.backing, result, w.final?.bets[me]]);
+    const key = JSON.stringify([w.phase, w.day, me, host, all, w.players.map((q) => q.ready), p?.perk, p?.backing, p?.saved, result, w.final?.bets[me]]);
     if (key === this.key) return;
     this.key = key;
     const entering = box.hidden;
@@ -51,6 +51,7 @@ export class Results {
     const backed = all.find((q) => !q.out && q.p === p?.backing);
     $('settled').textContent = p?.out === 'alley' ? `Earn ${money(buyIn(w.day + 1))} to return`
       : p?.out ? backed ? `Backing ${backed.name}` : over ? 'House duty' : 'Back a friend'
+      : p?.saved ? 'Saved by the bell'
       : final ? result === undefined ? 'Choose your stake' : 'Bets settled' : `Paid ${money(due(w))}`;
     $('settled').classList.toggle('loss', !!p?.out);
     $('soon').hidden = over && host;

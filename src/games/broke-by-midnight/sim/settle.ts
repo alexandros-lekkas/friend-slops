@@ -1,6 +1,6 @@
 /** Paying out one round. Everybody plays with their own money. */
 import { WELCOME, lightCap, perkCap } from './evening';
-import { BOOST, boosted, type Bet, type Event, type Player, type World } from './world';
+import { BOOST, boosted, noteEarn, type Bet, type Event, type Player, type World } from './world';
 
 /** A bet that just ended. */
 export interface Due { s: number; bet: Bet }
@@ -43,7 +43,9 @@ export function payRound(w: World, s: number, due: Due[]): Event[] {
       best.pay! += extra;
       pay += extra;
     }
+    const before = w.players[p].cash;
     w.players[p].cash += pay;
+    noteEarn(w.players[p], before, w.clock);
     for (const b of mine) events.push({ k: 'result', p, s, stake: b.amt, pay: b.pay! });
     nets.push({ k: 'net', p, s, stake, pay });
   }
