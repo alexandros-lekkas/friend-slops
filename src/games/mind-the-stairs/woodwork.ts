@@ -6,9 +6,9 @@ type Color = ColorRepresentation;
 /** A pile of parts that becomes one mesh, so a furnished room costs one draw call. */
 export class Bench {
   readonly parts: BufferGeometry[] = [];
-  /** `soft` rounds the edges by that much. */
+  /** `soft` rounds the edges by that much, if anybody could see it. */
   put(color: Color, pattern: number, at: Vec3, [w, h, d]: Vec3, soft = 0, turn: Vec3 = [0, 0, 0]): this {
-    const r = Math.min(soft, w * 0.49, h * 0.49, d * 0.49);
+    const r = soft > 0.021 ? Math.min(soft, w * 0.49, h * 0.49, d * 0.49) : 0;
     this.parts.push(r ? block(w, h, d, color, pattern, r, { at, turn }) : shape(box(w, h, d), color, pattern, { at, turn }));
     return this;
   }

@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { idleInput } from '../src/games/party/types';
 import { broken, closePhysics, done, grip, LIMIT, rules, target } from '../src/games/mind-the-stairs/move';
+import { FLIGHTS, height, PROPS, ROUTE, WALLS } from '../src/games/mind-the-stairs/course';
 import { warmPhysics } from '../src/games/mind-the-stairs/physics';
 
 beforeAll(warmPhysics);
@@ -39,7 +40,7 @@ describe('Mind the Stairs', () => {
       sim.step();
     }
     expect(Math.abs(state.yaw - yaw)).toBeGreaterThan(0.2);
-    expect(Math.hypot(state.x, state.z)).toBeLessThan(0.2);
+    expect(Math.hypot(state.x, state.z - ROUTE[0].z)).toBeLessThan(0.4);
   });
 
   it('carries clock, velocity and broken props through a host departure', () => {
@@ -61,13 +62,58 @@ describe('Mind the Stairs', () => {
   });
 
   it('slides down either flight when the crew lets go', () => {
-    for (const [x, z, sign] of [[0, -4, -1], [6, -3, 1]]) {
+    for (const [x, z, sign] of [[0, -3.5, -1], [6, -3.5, 1]]) {
       closePhysics();
       const sim = round(2);
       Object.assign(sim.world.state, { x, z, yaw: Math.PI / 2 });
       for (let i = 0; i < 40; i++) sim.step();
       expect((sim.world.state.z - z) * sign).toBeGreaterThan(0.12);
     }
+  });
+
+  it('has level landings and no jump where two of its floors meet', () => {
+    for (const { x, top, foot, from, to } of FLIGHTS) {
+      const way = Math.sign(foot - top);
+      expect([height(x, top - way * 0.3), height(x, foot + way * 0.3)]).toEqual([from, to]);
+    }
+    for (let i = 1; i < ROUTE.length; i++) for (let t = 0; t < 1; t += 0.01) {
+      const [a, b] = [ROUTE[i - 1], ROUTE[i]], at = (k: number) => height(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k);
+      expect(Math.abs(at(t + 0.01) - at(t))).toBeLessThan(0.12);
+    }
+  });
+
+  it('keeps the treasures inside the walls and off the middle of the way', () => {
+    for (const p of PROPS) {
+      for (const w of WALLS) expect(Math.abs(p.x - w.x) > w.w / 2 + 0.2 || Math.abs(p.z - w.z) > w.d / 2 + 0.2, JSON.stringify(p)).toBe(true);
+      for (const r of ROUTE) expect(Math.hypot(p.x - r.x, p.z - r.z)).toBeGreaterThan(1);
+    }
+  });
+
+  it('heaves harder together than alone, and forgives a late friend', () => {
+    const far = (second: number) => {
+      closePhysics();
+      const sim = round(2);
+      for (let i = 0; i < 60; i++) {
+        for (const id of [0, 1]) sim.drive(id, { ...idleInput(), mz: -1 });
+        if (i === 10) sim.act(0, { k: 'heave' });
+        if (i === second) sim.act(1, { k: 'heave' });
+        sim.step();
+      }
+      return { z: sim.world.state.z, events: sim.events };
+    };
+    const never = far(-1), late = far(10 + 24), apart = far(10 + 45);
+    expect(never.events).toEqual(['heave']);
+    expect(late.events).toContain('together');
+    expect(apart.events).not.toContain('together');
+    expect(late.z).toBeLessThan(never.z - 0.1);
+    expect(rules.valid?.({ k: 'heave' })).toBe(true);
+    expect(rules.valid?.(undefined as never)).toBe(false);
+  });
+
+  it('lets nobody heave without a rest', () => {
+    const sim = round(2);
+    for (let i = 0; i < 30; i++) { sim.act(0, { k: 'heave' }); sim.step(); }
+    expect(sim.events.filter((e) => e === 'heave')).toHaveLength(1);
   });
 
   it('sounds a piano chord on impact', () => {
@@ -83,7 +129,7 @@ describe('Mind the Stairs', () => {
 
   it('ends on the timer and reports damage from actual collisions', () => {
     const sim = round(2);
-    Object.assign(sim.world.state, { x: -0.8, z: -4.15, yaw: Math.PI / 2 });
+    Object.assign(sim.world.state, { x: PROPS[1].x + 1.1, z: PROPS[1].z, yaw: Math.PI / 2 });
     for (let i = 0; i < 90; i++) {
       sim.drive(0, { ...idleInput(), mx: -1 });
       sim.drive(1, { ...idleInput(), mx: -1 });

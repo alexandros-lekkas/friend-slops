@@ -53,7 +53,7 @@ const open: Open = (app) => {
       sun: ['#ffe2b0', 3.6], direction: [-22, 30, 20], sky: ['#dcecf2', '#b48a62', 1.25],
       fog: ['#b9d3dc', 0.0012], air: 0, zenith: '#5f9fca', exposure: 1.18, glow: 1.1, saturation: 1.08, contrast: 1.05,
     },
-    winner({ state: s }) { return `${s.delivered}/3 delivered · ${broken(s)} broken · ${s.scuffs} bumps`; },
+    winner({ state: s }) { return `${s.delivered} of 3 · ${broken(s)} broken`; },
     prompt({ clock, state: s }) {
       const left = Math.ceil(LIMIT - clock);
       return `${s.next ? 'Loaded!' : ITEMS[s.item].name}  ·  ${s.delivered}/3  ·  ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
@@ -107,8 +107,8 @@ const open: Open = (app) => {
       const sway = kick.shake * 0.05;
       camera.fov = narrow ? 50 : wide ? 38 : 40;
       const px = shown.x + Math.sin(now * 61) * sway, py = lift.y + Math.cos(now * 53) * sway;
-      camera.position.set(px, py + (narrow ? 8 : 6.1), shown.z + (narrow ? 6 : 5.4));
-      camera.lookAt(px, py + 0.4, shown.z - (narrow ? 0.4 : 0.55));
+      camera.position.set(px, py + (narrow ? 8.1 : 6.4), shown.z + (narrow ? 6 : 5.8));
+      camera.lookAt(px, py + 0.5, shown.z - (narrow ? 0.45 : 0.5));
       camera.updateProjectionMatrix();
       return true;
     },
@@ -147,7 +147,8 @@ const open: Open = (app) => {
         bits.begin(dt);
         bits.end();
         // Before the round everybody stands on the pavement, and the house front is behind them.
-        room.root.position.set(s ? 0 : 9.7, s ? 0 : -FLOORS[2] + 0.02, s ? 0 : -10.9);
+        room.root.position.set(s ? 0 : 5, s ? 0 : -FLOORS[2] + 0.02, s ? 0 : -13.1);
+        room.across.visible = !!s;
         room.root.rotation.y = s ? 0 : Math.PI;
         for (const [i, item] of pieces.entries()) item.visible = i === (s?.item ?? 0);
         for (const [id, prop] of room.props.entries()) {
@@ -164,8 +165,8 @@ const open: Open = (app) => {
         arrow.visible = !!s && !s.next;
         ring.visible = !!s && !!w.players[me]?.here;
         if (!s) {
-          carried.position.set(9.4, FLOORS[2], -9.75);
-          carried.rotation.y = 2.95;
+          carried.position.set(3.3, FLOORS[2], -12.1);
+          carried.rotation.y = 2.9;
           tilt.rotation.set(0, 0, 0);
           return;
         }

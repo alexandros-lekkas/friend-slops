@@ -1,7 +1,7 @@
 import { Group, type Mesh } from 'three';
 import { bench, box, lamp, rand, roof, shape, windowFrame, type Vec3 } from '../../render/kit';
-import { BRICKS, CANVAS, GLASS, GLOW, GROUND, IRON, METAL, PLASTER, SHINGLES, SMOOTH, STONE, TILES, TRUNK, WOOD_X, WOOD_Z } from '../../render/patterns';
-import { bush, flower, meadow, tree } from '../../render/plants';
+import { BRICKS, CANVAS, GLASS, GLOW, GROUND, IRON, METAL, PLASTER, SHINGLES, SMOOTH, TILES, TRUNK, WOOD_X, WOOD_Z } from '../../render/patterns';
+import { bush, tree, tuft } from '../../render/plants';
 import { DOORS, FLIGHTS, FLOORS, height, JAMBS, OPENING, PROPS, VAN } from './course';
 import { Bench, carton, cupboard, picture, shelves } from './woodwork';
 
@@ -53,7 +53,7 @@ function backWall(b: Bench, x1: number, x2: number, z: number, y: number, h: num
 }
 /** Turned posts and a rail beside the stairs, or before a drop. */
 function railing(b: Bench, x: number, z1: number, z2: number, inside: number) {
-  strip(b, cream, WOOD_Z, x, 0.2, z1, z2, -0.25, 0.1, inside);
+  strip(b, cream, PLASTER, x, 0.2, z1, z2, -0.25, 0.1, inside);
   strip(b, oak, WOOD_Z, x, 0.17, z1, z2, 0.72, 0.82, inside);
   for (let z = z1 + 0.14; z < z2; z += 0.3) b.turned(cream, TRUNK, [x, height(inside, z) + 0.08, z], 0.035, 0.05, 0.66, undefined, 7);
 }
@@ -74,7 +74,14 @@ function rug(b: Bench, x: number, z: number, w: number, d: number, y: number, co
   b.put(edge, CANVAS, [x, y + 0.012, z], [w, 0.024, d]).put(color, CANVAS, [x, y + 0.02, z], [w - 0.24, 0.024, d - 0.24]).put(edge, CANVAS, [x, y + 0.026, z], [w * 0.4, 0.022, d * 0.4]);
 }
 function plant(b: Bench, at: Vec3, size: number, pot = '#b5623f') {
-  b.turned(pot, STONE, at, 0.21 * size, 0.15 * size, 0.34 * size).add(bush(true), [at[0], at[1] + 0.3 * size, at[2]], at[0], 0.42 * size);
+  b.turned(pot, PLASTER, at, 0.21 * size, 0.15 * size, 0.34 * size).add(bush(true), [at[0], at[1] + 0.3 * size, at[2]], at[0], 0.42 * size);
+}
+/** A few blossoms over the leaves. */
+function blooms(b: Bench, [x, y, z]: Vec3, seed: number, n = 5, spread = 0.24) {
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + seed, r = spread * Math.sqrt((i + 0.5) / n), c = ['#f4ead2', '#e58a6a', '#f0c75e', '#c96a86'][(seed + (i % 3 ? 0 : 1)) % 4];
+    b.put(c, SMOOTH, [x + Math.cos(a) * r, y + rand(i + seed) * 0.12, z + Math.sin(a) * r], [0.12, 0.08, 0.12], 0.036, [rand(i) * 0.5, a, 0]);
+  }
 }
 function standard(b: Bench, [x, y, z]: Vec3) {
   b.turned(dark, IRON, [x, y, z], 0.16, 0.2, 0.05).turned(brass, IRON, [x, y, z], 0.02, 0.025, 1.45).turned('#ffdf9c', GLOW, [x, y + 1.38, z], 0.17, 0.3, 0.32);
@@ -85,7 +92,7 @@ function stairs(b: Bench) {
     const w = x ? 3.8 : 4.04, cx = x ? 6.1 : 0, run = (foot - top) / steps, base = to - 0.3;
     for (let i = 0; i < steps; i++) {
       const z = top + (i + 0.5) * run, y = from + (to - from) * (i + 0.5) / steps;
-      b.put('#d9c8a4', WOOD_X, [cx, (y + base) / 2 - 0.03, z], [w, y - base - 0.06, Math.abs(run)]);
+      b.put('#d9c8a4', PLASTER, [cx, (y + base) / 2 - 0.03, z], [w, y - base - 0.06, Math.abs(run)]);
       b.put(i % 2 ? '#9a6239' : '#a56b40', WOOD_X, [cx, y - 0.035, z + Math.sign(run) * 0.03], [w, 0.07, Math.abs(run) + 0.05], 0.02);
       // The runner, held by brass rods.
       b.put('#9c3a30', CANVAS, [x, y + 0.012, z + Math.sign(run) * 0.03], [2.1, 0.03, Math.abs(run) + 0.075]);
@@ -185,6 +192,8 @@ function hall(b: Bench) {
 /** Outside walls and what the rooms stand on. */
 function shell(b: Bench) {
   b.put(brick, BRICKS, [-1.13, -2.92, 1.5], [6.7, 5.4, 4.62]).put(brick, BRICKS, [0, -4.2, -3.2], [4.4, 2.8, 5]).put(brick, BRICKS, [3, -4.1, -8.5], [10.42, 2.9, 5.7]).put(brick, BRICKS, [6.1, -5.5, -3.4], [4.2, 0.2, 4.8]);
+  for (const [x, z1, z2, inside, h] of [[-2.28, -11.3, -0.9, -1.5, 2.1], [8.27, -11.3, -1.2, 7.5, 2.35], [-4.55, -0.8, 3.7, -4, 2.1]]) strip(b, brick, BRICKS, x, 0.1, z1, z2, -0.4, h, inside);
+  b.put(brick, BRICKS, [14.27, LOW + 1.2, -0.2], [0.1, 2.6, 6.8]).put(brick, BRICKS, [9.98, LOW + 1.2, -2.4], [0.08, 2.6, 2.4]);
   // The light well between the flights has a glass roof and somebody's herbs.
   b.put('#4c5a5c', SHINGLES, [3.11, -2.95, -1.2], [1.76, 0.12, 9.2]).put(brick, BRICKS, [3.11, -4.3, -1.2], [1.74, 2.6, 9.1]);
   for (const z of [-4.2, -2.4, 0.2]) b.put(cream, WOOD_X, [3.11, -2.86, z], [1.1, 0.12, 1.2], 0.03).put('#b7d3d2', GLASS, [3.11, -2.79, z], [0.94, 0.03, 1.04]);
@@ -192,65 +201,83 @@ function shell(b: Bench) {
   for (const x of [-3, -0.4]) { pane(b, x, -2.1, 3.82, 1, 1.25); pane(b, x, -4.7, 3.82, 1, 1.3); }
   // The street front, which is what the lobby looks at.
   const z = -11.42;
-  b.put(brick, BRICKS, [3, -3.45, z], [10.5, 4.4, 0.16]).put('#d8c7a2', STONE, [3, -5.3, z - 0.06], [10.6, 0.5, 0.24], 0.03).put(cream, STONE, [3, -1.2, z - 0.05], [10.7, 0.2, 0.34], 0.04).put(cream, STONE, [3, -2.95, z - 0.04], [10.5, 0.13, 0.22], 0.03);
+  b.put(brick, BRICKS, [3, -3.45, z], [10.5, 4.4, 0.16]).put('#d8c7a2', PLASTER, [3, -5.3, z - 0.06], [10.6, 0.5, 0.24], 0.03).put(cream, PLASTER, [3, -1.2, z - 0.05], [10.7, 0.2, 0.34], 0.04).put(cream, PLASTER, [3, -2.95, z - 0.04], [10.5, 0.13, 0.22], 0.03);
   for (const x of [-0.9, 1.4, 3.7, 6.4]) {
     pane(b, x, -2.6, z - 0.08, 1, 1.15, x === 3.7, Math.PI); pane(b, x, -4.7, z - 0.08, 1, 1.35, x === 1.4, Math.PI);
     b.put('#7a4a30', WOOD_X, [x, -4.72, z - 0.32], [1.15, 0.2, 0.26], 0.03);
-    for (let i = 0; i < 4; i++) b.add(i % 2 ? flower(true) : bush(true), [x - 0.4 + i * 0.27, -4.62, z - 0.32], i, i % 2 ? 0.8 : 0.24);
+    for (let i = 0; i < 4; i++) b.add(bush(true), [x - 0.4 + i * 0.27, -4.62, z - 0.32], i, 0.24);
+    blooms(b, [x, -4.36, z - 0.38], Math.round(x) + 2, 6, 0.4);
   }
   // Front door side: brick to both sides of the frame.
   for (const x of [10.55, 13.55]) b.put(brick, BRICKS, [x, LOW + 1.3, -3.68], [1.1, 2.9, 0.12]);
 }
 
+function lawn(b: Bench, x1: number, z1: number, x2: number, z2: number, seed: number, thick = 0.9) {
+  const blade = tuft(5, 3), w = x2 - x1, d = z2 - z1;
+  b.put('#6f8445', GROUND, [(x1 + x2) / 2, LOW - 0.17, (z1 + z2) / 2], [w, 0.1, d]);
+  for (let i = 0; i < w * d * thick; i++) {
+    const at: Vec3 = [x1 + rand(i * 3 + seed) * w, LOW - 0.13, z1 + rand(i * 3 + seed + 1) * d];
+    b.add(blade.clone(), at, i, 0.5 + rand(i) * 0.6);
+    if (i % 23 === 0) blooms(b, [at[0], LOW, at[2]], i % 4, 3, 0.16);
+  }
+}
+
 function garden(b: Bench) {
-  b.add(meadow(38, 26, 0.55, 3), [2, LOW - 0.12, 9.5]).add(meadow(12, 9.5, 1.1, 5), [21, LOW - 0.12, -5.4]).add(meadow(1.9, 7.6, 3, 7), [9.1, LOW - 0.1, -5.1]).add(meadow(18, 9, 0.8, 9), [-11.4, LOW - 0.12, -7]);
+  b.put('#5f6b40', GROUND, [2, LOW - 0.24, 3], [70, 0.1, 29]);
+  lawn(b, -12, 3.4, 20, 13, 3);
+  lawn(b, 14.4, -10.6, 24, 3.4, 5);
+  lawn(b, 8.35, -10.6, 9.8, -1.3, 7, 2);
+  lawn(b, -14, -10.6, -2.4, 3.4, 9);
   // Flagstones from the door to the pavement.
   for (let j = 0; j < 9; j++) for (let i = 0; i < 5; i++) {
     const w = 0.76, x = 10.6 + i * 0.75, z = -4.05 - j * 0.62;
-    b.put(['#b8a88c', '#a99a80', '#c4b496', '#9f927c'][Math.floor(rand(i * 5 + j * 9) * 4)], STONE, [x + (rand(i + j * 3) - 0.5) * 0.03, LOW - 0.05, z], [w - 0.06, 0.1, 0.57], 0.03);
+    b.put(['#b8a88c', '#a99a80', '#c4b496', '#9f927c'][Math.floor(rand(i * 5 + j * 9) * 4)], PLASTER, [x + (rand(i + j * 3) - 0.5) * 0.03, LOW - 0.05, z], [w - 0.06, 0.1, 0.57], 0.03);
   }
   b.put('#6b7048', GROUND, [12.1, LOW - 0.1, -6.4], [4, 0.1, 5.6]);
   for (const x of [10.05, 14.15]) for (let i = 0; i < 9; i++) {
-    const z = -4.2 - i * 0.58;
-    b.add(bush(true), [x + (rand(i + x) - 0.5) * 0.14, LOW - 0.05, z], i * 1.7, 0.6 + rand(i * 3 + x) * 0.14);
-    if (i % 2) b.add(flower(true), [x + (x < 12 ? 0.3 : -0.3), LOW, z], i, 1.3);
+    const z = -4.75 - i * 0.52;
+    b.add(bush(true), [x + (rand(i + x) - 0.5) * 0.14, LOW - 0.05, z], i * 1.7, 0.52 + rand(i * 3 + x) * 0.12);
+    if (i % 2) blooms(b, [x, LOW + 0.5, z], i + Math.round(x), 6, 0.32);
   }
-  for (const x of [10.05, 14.15]) b.put(brick, BRICKS, [x, LOW + 0.55, -9.15], [0.4, 1.2, 0.4]).put(cream, STONE, [x, LOW + 1.2, -9.15], [0.54, 0.13, 0.54], 0.03).add(lamp(), [x, LOW + 1.26, -9.15], 0, 0.8);
+  for (const x of [10.05, 14.15]) b.put(brick, BRICKS, [x, LOW + 0.55, -9.15], [0.4, 1.2, 0.4]).put(cream, PLASTER, [x, LOW + 1.2, -9.15], [0.54, 0.13, 0.54], 0.03).add(lamp(), [x, LOW + 1.26, -9.15], 0, 0.8);
   // The front step and door, hooked open.
-  b.put('#cbb99b', STONE, [12.1, LOW - 0.03, -3.75], [2.5, 0.1, 0.5], 0.02).put(teal, WOOD_Z, [10.87, LOW + 1.08, -4.75], [0.09, 2.12, 1.06], 0.02).put(brass, IRON, [10.94, LOW + 1.05, -5.1], [0.05, 0.08, 0.08], 0.02);
+  b.put('#cbb99b', PLASTER, [12.1, LOW - 0.03, -3.75], [2.5, 0.1, 0.5], 0.02).put(teal, WOOD_Z, [10.87, LOW + 1.08, -4.75], [0.09, 2.12, 1.06], 0.02).put(brass, IRON, [10.94, LOW + 1.05, -5.1], [0.05, 0.08, 0.08], 0.02);
   for (const [x, z, s, r] of [[17.3, -4.4, 0.5, 1], [-8, -4, 0.6, 2], [17.4, 5.8, 0.55, 4], [-9.5, 8, 0.62, 3]]) b.add(tree(0.8), [x, LOW - 0.2, z], r, s);
-  for (const [x, z, s] of [[5, 5.2, 0.9], [8.2, 4.4, 0.7], [11.7, 5.4, 1], [15.4, 3.2, 0.9], [15.3, -0.9, 0.8], [16.2, -7.6, 0.8], [-6, 1.2, 1], [-5.6, -6.4, 0.9]]) b.add(bush(), [x, LOW - 0.1, z], x, s);
+  for (const [x, z, s] of [[5, 5.2, 0.9], [8.2, 4.4, 0.7], [11.7, 5.4, 1], [15.4, 3.2, 0.9], [15.3, -0.9, 0.8], [16.2, -7.6, 0.8], [-6, 1.2, 1], [-5.6, -6.4, 0.9]]) b.add(bush(true), [x, LOW - 0.1, z], x, s * 0.8);
   b.add(bench(), [9.4, LOW - 0.1, 6.2], 2.9);
 }
 
 function street(b: Bench) {
-  b.put('#5d615f', STONE, [4, LOW - 0.27, -16.4], [70, 0.2, 7.2]);
-  b.put('#cfc3a8', STONE, [4, LOW - 0.12, -12.45], [70, 0.24, 0.24], 0.03);
-  for (let i = 0; i < 46; i++) for (let j = 0; j < 4; j++) {
+  b.put('#6a6c6b', PLASTER, [4, LOW - 0.27, -17.2], [70, 0.2, 6.4]).put('#8f836f', PLASTER, [4, LOW - 0.17, -12.2], [70, 0.16, 3.7]);
+  b.put('#d8ccb0', PLASTER, [4, LOW - 0.12, -14.05], [70, 0.22, 0.22], 0.03);
+  for (let i = 0; i < 46; i++) for (let j = 0; j < 5; j++) {
     const x = -14 + i * 0.86 + (j % 2) * 0.43;
-    if (x > -2.6 && x < 8.6 && j > 0 && j < 2) continue;
-    b.put(['#b3a68f', '#a69a84', '#beb199', '#aca089'][Math.floor(rand(i * 3 + j * 17) * 4)], STONE, [x, LOW - 0.07, -12 + j * 0.68], [0.84, 0.1, 0.66]);
+    if (x > -2.6 && x < 8.6 && j > 3) continue;
+    b.put(['#b9ab91', '#ac9f87', '#c3b598', '#b2a48a'][Math.floor(rand(i * 3 + j * 17) * 4)], PLASTER, [x, LOW - 0.07, -13.58 + j * 0.68], [0.84, 0.1, 0.66]);
   }
-  for (let i = 0; i < 14; i++) b.put('#e6dcbc', SMOOTH, [-20 + i * 3.4, LOW - 0.165, -16.3], [1.5, 0.02, 0.13]);
-  b.put('#a69a84', STONE, [4, LOW - 0.14, -21], [70, 0.24, 2.2]);
+  for (let i = 0; i < 14; i++) b.put('#e6dcbc', SMOOTH, [-20 + i * 3.4, LOW - 0.165, -17.2], [1.5, 0.02, 0.13]);
+  for (const x of [-7, 9.4, 18]) b.turned('#2f3a3c', IRON, [x, LOW, -13.7], 0.05, 0.09, 3.3, undefined, 8).add(lamp(), [x, LOW + 3.25, -13.7], 0, 1.35);
+  b.turned('#b9372c', METAL, [15.6, LOW - 0.02, -11.5], 0.26, 0.26, 1.15).turned('#b9372c', METAL, [15.6, LOW + 1.13, -11.5], 0.12, 0.31, 0.16).put('#241b18', SMOOTH, [15.6, LOW + 0.9, -11.24], [0.24, 0.05, 0.03]);
+  for (const x of [-3.6, -4.3]) b.turned('#5d6d6b', METAL, [x, LOW, -11.2], 0.27, 0.22, 0.75).turned('#6f807d', METAL, [x, LOW + 0.75, -11.2], 0.08, 0.3, 0.1);
+}
+
+/** The houses over the road. The lobby's camera stands there, so they step aside for it. */
+function opposite(b: Bench) {
+  b.put('#b2a48a', PLASTER, [4, LOW - 0.14, -21.3], [70, 0.24, 2.2]);
   const faces = ['#a5573f', '#d3b483', '#7f9a90', '#c98465', '#b9a27c', '#8c5b48'];
   for (let i = 0; i < 9; i++) {
-    const x = -19 + i * 5.3, h = 5 + (i * 5 % 3) * 0.45, z = -23.7, front = z + 1.75;
-    b.put(faces[i % 6], i % 3 ? PLASTER : BRICKS, [x, LOW + h / 2 - 0.1, z], [5.2, h, 3.4]).put('#d8c7a2', STONE, [x, LOW + 0.2, front], [5.22, 0.5, 0.12], 0.03).put(cream, STONE, [x, LOW + h * 0.52, front], [5.2, 0.13, 0.16], 0.03);
+    const x = -19 + i * 5.3, h = 5 + (i * 5 % 3) * 0.45, z = -24, front = z + 1.75;
+    b.put(faces[i % 6], i % 3 ? PLASTER : BRICKS, [x, LOW + h / 2 - 0.1, z], [5.2, h, 3.4]).put('#d8c7a2', PLASTER, [x, LOW + 0.2, front], [5.22, 0.5, 0.12], 0.03).put(cream, PLASTER, [x, LOW + h * 0.52, front], [5.2, 0.13, 0.16], 0.03);
     b.add(roof(3.9, 5.3, 1.5, i % 2 ? '#8f4a38' : '#566063').rotateY(Math.PI / 2), [x, LOW + h, z]);
-    b.put(brick, BRICKS, [x + 1.7, LOW + h + 1.3, z - 0.3], [0.5, 1.5, 0.5]).turned('#c98465', STONE, [x + 1.7, LOW + h + 2.02, z - 0.3], 0.12, 0.14, 0.34);
+    b.put(brick, BRICKS, [x + 1.7, LOW + h + 1.3, z - 0.3], [0.5, 1.5, 0.5]).turned('#c98465', PLASTER, [x + 1.7, LOW + h + 2.02, z - 0.3], 0.12, 0.14, 0.34);
     for (const j of [-1.6, 0, 1.6]) {
       pane(b, x + j, LOW + h * 0.6, front, 0.85, 1.25, (i * 3 + Math.round(j)) % 4 === 0);
       if (j !== (i % 2 ? 1.6 : -1.6)) pane(b, x + j, LOW + 0.95, front, 0.85, 1.3, (i + Math.round(j)) % 5 === 0);
-      else b.put(cream, WOOD_X, [x + j, LOW + 1.1, front], [1.14, 2.2, 0.14], 0.03).put(['#2f706b', '#b34f38', '#d6a045'][i % 3], WOOD_X, [x + j, LOW + 1.05, front + 0.07], [0.88, 2.04, 0.1], 0.02).put('#cbb99b', STONE, [x + j, LOW + 0.02, front + 0.35], [1.2, 0.2, 0.6], 0.03);
+      else b.put(cream, WOOD_X, [x + j, LOW + 1.1, front], [1.14, 2.2, 0.14], 0.03).put(['#2f706b', '#b34f38', '#d6a045'][i % 3], WOOD_X, [x + j, LOW + 1.05, front + 0.07], [0.88, 2.04, 0.1], 0.02).put('#cbb99b', PLASTER, [x + j, LOW + 0.02, front + 0.35], [1.2, 0.2, 0.6], 0.03);
       if ((i + Math.round(j)) % 2) b.add(bush(true), [x + j, LOW + h * 0.6 + 0.03, front + 0.2], i, 0.28);
     }
   }
-  for (const x of [-7, 6.6, 18]) b.turned('#2f3a3c', IRON, [x, LOW, -12.2], 0.05, 0.09, 3.3, undefined, 8).add(lamp(), [x, LOW + 3.25, -12.2], 0, 1.35);
-  for (const x of [-12, 1, 22]) b.add(tree(0.8), [x, LOW - 0.1, -20.5], x, 0.4);
-  // Post box and bins.
-  b.turned('#b9372c', METAL, [15.6, LOW - 0.02, -11.5], 0.26, 0.26, 1.15).turned('#b9372c', METAL, [15.6, LOW + 1.13, -11.5], 0.12, 0.31, 0.16).put('#241b18', SMOOTH, [15.6, LOW + 0.9, -11.24], [0.24, 0.05, 0.03]);
-  for (const x of [-3.6, -4.3]) b.turned('#5d6d6b', METAL, [x, LOW, -11.2], 0.27, 0.22, 0.75).turned('#6f807d', METAL, [x, LOW + 0.75, -11.2], 0.08, 0.3, 0.1);
+  for (const x of [-12, 1, 22]) b.add(tree(0.8), [x, LOW - 0.1, -20.9], x, 0.36);
 }
 
 function van(): Mesh {
@@ -307,14 +334,17 @@ function pieces(i: number): Bench {
 
 export function house() {
   const root = new Group();
-  for (const build of [bedroom, living, hall, stairs, shell, garden, street]) {
-    const b = new Bench();
-    build(b);
-    root.add(b.mesh());
-  }
+  const [across] = [opposite, bedroom, living, hall, stairs, shell, garden, street].map((build) => {
+    const b = new Bench(), mesh = (build(b), b.mesh());
+    root.add(mesh);
+    return mesh;
+  });
   root.add(van());
   const posts = new Bench();
-  for (const { x, z, w, d } of JAMBS) posts.put(cream, PLASTER, [x, height(x, z) + 1.05, z], [w, 2.2, d]);
+  for (const { x, z, w, d } of JAMBS) {
+    const y = height(x, z);
+    posts.put(cream, PLASTER, [x, y + 1.05, z], [w, 2.2, d]).put(teal, WOOD_X, [x, y + 0.39, z], [w + 0.03, 0.78, d + 0.05]).put(dark, WOOD_X, [x, y + 2.18, z], [w + 0.05, 0.08, d + 0.1]);
+  }
   // Over the head of whoever has passed through, a lintel would only be in the picture's way.
   const lintels = DOORS.map(({ x, z, across }) => {
     const y = height(x, z), b = new Bench(), at = (side: number, up: number): Vec3 => across ? [x + side, y + up, z] : [x, y + up, z + side];
@@ -334,5 +364,5 @@ export function house() {
     shards.visible = false;
     return { intact, shards };
   });
-  return { root, props, lintels };
+  return { root, props, lintels, across };
 }
