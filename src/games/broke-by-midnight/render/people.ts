@@ -72,7 +72,7 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
           #ifdef GOLD
             // Flat discs. Red lamps make them brighter but never turn yellow gold to copper.
             const vec3 WEIGHT = vec3(0.3, 0.55, 0.15);
-            outgoingLight = mix(outgoingLight, base * vec3(1.05, 1.1, 0.85) * dot(outgoingLight, WEIGHT) / dot(base, WEIGHT), 0.85) * (1.0 + seen * (tile - 0.4) * 0.3);
+            outgoingLight = mix(outgoingLight, base * vec3(1.26, 0.92, 0.64) * dot(outgoingLight, WEIGHT) / dot(base, WEIGHT), 0.85) * (1.0 + seen * (tile - 0.4) * 0.3);
           #else
             outgoingLight *= 1.0 + seen * (fleck * (0.32 + tile * 0.52) - 0.34);
           #endif
