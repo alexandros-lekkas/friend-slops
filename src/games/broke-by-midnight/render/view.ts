@@ -14,7 +14,6 @@ import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
 import { turn, warm } from '../../../render/warm';
 import { fadeTo, inWay } from '../../../render/makeway';
-import { warm } from '../../../render/warm';
 import { clearAisle, freeAisle } from './aisle';
 import { HIDEABLE } from './part';
 import { frameTable } from './framing';
@@ -178,7 +177,7 @@ export class View {
 
   private stageLast(): Finale { return (this.finale ??= new Finale(this.scene, this.weak, this.wardrobe, (...a) => this.burst(...a))); }
   /** The last wheel and its people are built a piece at a time from the receipt before the last night on, and sent to the card. Its first picture then waits for nothing. */
-  private prepare(w: World): void {
+  private readyLast(w: World): void {
     const soon = w.day === DAYS ? w.phase === 'day' || w.phase === 'last' : w.day === DAYS - 1 && w.phase === 'night';
     if (!soon) {
       if (this.ahead.sent && w.day < DAYS - 1) { this.ahead.sent = false; this.finale?.clear(); }
@@ -277,7 +276,7 @@ export class View {
     if (cast) this.following = false;
     if (!cast || cast.last) this.stage?.hide();
     if (!cast?.last) this.finale?.hide();
-    if (w) this.prepare(w);
+    if (w) this.readyLast(w);
     if (w && session && !cast) {
       if (w.dragging) this.eviction(dt, w, session);
       else { this.filmed = undefined; this.watch(dt, w, session, yaw, pitch); }
