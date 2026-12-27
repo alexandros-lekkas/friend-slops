@@ -94,6 +94,7 @@ export interface Mood {
   /** Goes up the boards on a trunk, and has come this far. */
   boards?: number;
   /** For faces.ts: the match, and how loud this person is heard speaking, 0 to 1. */
+  company?: Player[];
   world?: World;
   loud?: number;
   /** What makes them start, in the picture it begins (startle.ts). */
@@ -864,6 +865,24 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
       // The hips drop and the chest goes back over them.
       this.walk(p, lean - sit * (this.killer && !this.clown ? 0.6 : 2.6), roll, dip + sit + min(0.03, abs(pushS) * 0.011) + (this.killer ? 0.055 : 0.1) * this.swerve, time, ahead, side);
       want[C.hp] += 0.14 * this.swerve * run;
+      if (!this.killer && !p.emote && !p.hold && p.grip < 0 && p.carry < 0 && !p.stun) {
+        const bank = clamp(this.spinning * 0.035, -0.21, 0.21) * run;
+        want[C.hr] -= bank;
+        want[C.hx] += bank * 0.34;
+        want[C.cp] += 0.08 * run;
+        // On a sudden stop, catch the weight on the next foot and recover.
+        this.stumble += dt;
+        if (pushA < -3.4 && speed < 1.5 && this.stumble > 1.1) this.stumble = 0;
+        if (this.stumble < 0.55) {
+          const catchUp = sin(PI * this.stumble / 0.55) ** 2;
+          want[C.hy] -= 0.095 * catchUp;
+          want[C.hp] += 0.33 * catchUp;
+          want[C.cr] += 0.14 * catchUp;
+          want[C.lx] += 0.24 * catchUp;
+          want[C.ly] += 0.27 * catchUp;
+          want[C.lz] += 0.34 * catchUp;
+        }
+      } else this.stumble = 2;
       if (this.killer) {
         // His weight leaves before the feet do, and goes on after they have stopped.
         const big = this.clown ? 0.5 : 1;
@@ -1558,6 +1577,7 @@ const tends = p.hold > 0 && mood.world?.out && flyFor(mood.world, p);
   private offX2 = 0;
   private offZ2 = 0;
   private catcher = 0;
+  private stumble = 2;
   private swerve = 0;
   private lead = 0;
   private prop = 0;

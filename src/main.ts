@@ -730,7 +730,9 @@ function picture(now: number): void {
   // A chapter of How to play is a lesson, played alone.
   display.hunted = !!session && !session.world.lesson;
   emotes.dress();
-  if (gates.frame(dt, now / 1000)) return;
+  const inside = gates.frame(dt, now / 1000);
+  emotes.visit(inside);
+  if (inside) return;
   controls.fingers?.among(!!lobby);
   const time = now / 1000;
   away.update(lobby, playing && !finished && !loading ? session : undefined, time);
@@ -1537,6 +1539,7 @@ stage.onFound = (plaza) => {
     return there;
   };
   plaza.tell = (bytes) => lobby?.place(bytes);
+  plaza.talking = () => new Set([...$('members').children].flatMap((row, i) => row.classList.contains('speaks') ? [i] : []));
   plaza.act = (emote) => emotes.say(emote);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
 };
@@ -1628,6 +1631,7 @@ const leavePad = () => { delete document.body.dataset.pad; };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
 controls.onMenu = (pad, now, dt = 1 / 60) => {
+  if (gates.active?.visible && emotes.pad(pad)) return;
   if (gates.active?.visible && gates.active.gamepad && !settingsBoard.isOpen) return gates.active.gamepad(pad, now, dt);
   const hands = stage.plaza?.hands, wheel = !gates.active?.visible && emotes.pad(pad);
   if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;

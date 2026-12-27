@@ -1,3 +1,4 @@
+import { closest } from './company';
 import { measureHeight, pictureHeight } from '../glass';
 /** Draws the island and everyone on it. */
 import { shining, wear } from './belt';
@@ -633,6 +634,10 @@ export class View {
       if (i === me) person.snack = world.items.find((o) => o.holder === GONE && !o.fake && (o.kind === 'fish' || o.kind === 'coconut'))?.kind === 'fish' ? 'fish' : 'coconut';
       if (!finale.play(i, person, dt, time) && !gulp.play(p, person, dt, time)) {
         const mood = moodOf(world, p, this.talk > 0);
+        if (!this.still && this.talkers.size && !mood.scared && !mood.start && !p.hold && !p.emote) {
+          const speaker = closest(p, world.players, this.talkers);
+          if (speaker) { mood.look = speaker; mood.start = true; }
+        }
         mood.own = i === me && !this.still;
         if (this.talkers.has(i) && !this.still) speaking(mood, p, this.levels[i]);
         person.update(this.nooses?.pose(world, maw.pose(p)) ?? maw.pose(p), dt + (this.late[i]?.dt ?? 0), time, mood, this.late[i]?.n ? RESTED : undefined);

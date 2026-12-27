@@ -71,6 +71,7 @@ const [M, N] = [new THREE.Matrix4(), new THREE.Matrix4()];
 const ROUND = new Set([C.hp, C.hw, C.hr, C.np, C.nw, C.nr, C.toe, C.toe + 1, C.turn, C.turn + 1]);
 
 export class Motion {
+  gestures?: import('./gestures').Gestures;
   /** Which way the body faces. The head turns first. */
   heading = NaN;
   readonly steps: Steps;
@@ -241,6 +242,7 @@ export class Motion {
       if (!b.phase && mode !== 'fall' && mode !== 'rise') this.gaze(s, root, dt);
       if (!b.phase && mode === 'foot') steps.reachDown(w, dt);
     }
+    this.gestures?.overlay(w, dt, s.now, mode === 'foot' && !this.act && !s.at && (!s.hold || s.hold === 'rail'));
     if (mode !== was) {
       this.mode = mode;
       if (fresh) { this.pose.set(w); this.gap.fill(0); this.gapV.fill(0); } else this.carry(mode === 'fall' ? 26 : was === 'air' ? 20 : mode === 'seat' ? 10 : 11);
@@ -302,7 +304,7 @@ export class Motion {
   private gaze(s: Stance, root: THREE.Object3D, dt: number): void {
     const { b } = this;
     let to = clamp(between(this.heading, s.yaw), -1.15, 1.15), tip = clamp(s.pitch * 0.75, -0.7, 0.7);
-    if (s.look && (s.at || s.job)) {
+    if (s.look) {
       const [dx, dz] = [s.look.x - root.position.x, s.look.z - root.position.z];
       const way = between(this.heading, atan2(dx, dz)), far = max(0.5, hypot(dx, dz));
       if (abs(way) < 2) { to = clamp(way, -1.05, 1.05); tip = clamp(atan2(root.position.y + b.f.neck + 0.2 - s.look.y, far), -0.5, 0.55); }

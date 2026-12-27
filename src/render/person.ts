@@ -375,6 +375,7 @@ export class Person {
     // Speeds are divided by it.
     dt = Math.max(0.0005, Math.min(dt, most));
     const given = p;
+    p = this.motion.acting.duet.step(p, mood.company ?? mood.world?.players, dt);
     const tree = perchOf(p.hiding);
     if (tree) {
       // Up a tree they are there for everybody to see, as far as the leaves let them.

@@ -20,6 +20,7 @@ import { nameAt, type Spot } from '../render/onename';
 import { shades, whole } from '../render/thrift';
 import { warm } from '../render/warm';
 import { bodiesReady } from '../render/bodies';
+import { closest } from '../render/company';
 import { Emote } from '../sim/emotes';
 import { Toys } from './toys';
 import { X, Z } from './day';
@@ -58,6 +59,7 @@ function halo() {
 }
 
 export class Plaza {
+  talking?: () => Set<number>;
   private scene = new LitScene(day);
   private camera = new THREE.PerspectiveCamera(60, 1, 0.1, 160);
   private place = new Place(X, Z, 0);
@@ -366,6 +368,11 @@ export class Plaza {
     const now = performance.now() / 1000;
     const push = this.hands.read(dt, now);
     this.toys?.ride.step(this.title ? [] : this.bodies, dt, swaying());
+    const company = this.bodies.flatMap((b, i) => {
+      b.actor.p.id = i;
+      return b.room ? [] : [b.actor.p];
+    });
+    const talking = this.talking?.();
     this.bodies.forEach((b, i) => {
       // The first moment of the title: one pose, however many frames it lasts.
       if (this.title && !time) {
@@ -411,7 +418,10 @@ export class Plaza {
       const ride = this.toys?.ride.seat(b);
       const seat = ride ?? (b.grounded && b.speed < 0.12 && seatAt(b.x, b.z));
       if (seat && !b.actor.p.emote) b.actor.act(Emote.sit, time);
-      b.actor.mood.look = this.title ? { x: this.camera.position.x, y: this.camera.position.y - 1.3, z: this.camera.position.z } : undefined;
+      b.actor.mood.company = company;
+      const speaker = talking?.size ? closest(b.actor.p, company, talking) : undefined;
+      b.actor.mood.start = !!speaker;
+      b.actor.mood.look = this.title ? { x: this.camera.position.x, y: this.camera.position.y - 1.3, z: this.camera.position.z } : speaker;
       b.actor.walk({ ...b, x: ride?.x ?? b.x, z: ride?.z ?? b.z, y: ride?.y ?? ground(b.x, b.z) + b.y, yaw: seat ? seat.yaw : b.yaw }, dt, time);
       const crowd = this.bodies.length >= 4;
       // Until the worker returns a friend's cheaper shadow, keep the contact shade
