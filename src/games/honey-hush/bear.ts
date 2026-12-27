@@ -74,7 +74,7 @@ export function bear() {
   });
   const brows = [-1, 1].map((s) => {
     const brow = solid([shape(ball(1, 12), DARK, HAIR, { size: [0.29, 0.075, 0.1] })], surface);
-    brow.position.set(s * 0.44, 0.66, 0.88);
+    brow.position.set(s * 0.44, 0.62, 0.8); brow.rotation.x = -0.5;
     head.add(brow);
     return brow;
   });
@@ -152,7 +152,8 @@ export function bear() {
       pupil.scale.setScalar(1 - roar * 0.3);
       lid.position.y = open * 0.13 - 0.12;
       lid.rotation.z = (i ? 1 : -1) * alert * 0.28;
-      brows[i].position.y = 0.6 + open * 0.13 + (i ? half * 0.12 : 0) - roar * 0.06;
+      const up = open * 0.1 + (i ? half * 0.07 : 0) - roar * 0.05;
+      brows[i].position.set((i ? 1 : -1) * 0.44, 0.58 + up, 0.84 - up * 0.9);
       brows[i].rotation.z = (i ? 1 : -1) * (alert * 0.34 - (1 - alert) * 0.12);
     });
     ears.forEach((ear, i) => {
@@ -176,7 +177,7 @@ export function bear() {
       const s2 = i % 2 ? 1 : -1;
       puff.position.set(face[0] + s2 * (0.14 + t * 0.35) + sin(gaze) * 1.5, face[1] - 0.05 + t * 0.35, face[2] + 1.55 + t * (0.7 + i * 0.07));
       puff.scale.setScalar(0.07 + t * 0.2);
-      (puff.material as MeshBasicMaterial).opacity = 0.15 * (1 - t) * min(1, t * 3);
+      (puff.material as MeshBasicMaterial).opacity = 0.1 * (1 - t) * min(1, t * 3);
     });
     arms.forEach(({ upper, paw }, i) => {
       const side = i ? 1 : -1, bag = s.pockets.find((b) => b.paw === i && w.clock - b.flight < LICK.fly + 0.45), t = bag ? w.clock - bag.flight : 0;

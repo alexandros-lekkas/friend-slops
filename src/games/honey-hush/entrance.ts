@@ -1,6 +1,6 @@
 import { game } from '../game';
-import { caught, honey, winner } from './rules';
-import { hands, legs, scene, winter } from './scene';
+import { caught, HOME, honey, REST, winner } from './rules';
+import { hands, legs, scene, spot, winter } from './scene';
 
 let snoring: { stop(fade?: number): void } | undefined;
 
@@ -13,16 +13,22 @@ export default game({
   arms: (w, id, time, person) => hands(w, id, time, { arms: person.arms.bind(person) }),
   inside: (x, z, pad) => z < 3.2 ? Math.abs(x) > 6.1 - pad || z < -5.6 + pad : Math.abs(x) > 8 - pad,
   scores: (w) => w.state.pockets.map((p) => p.bank),
-  buttons: [{ label: 'Shove', key: 'KeyE', action: { k: 'shove' } }],
+  buttons: [{ label: 'Shove', key: 'KeyE', action: { k: 'shove' }, ready: (w, me) => caught(w, me) ? false : 1 - (w.state.pockets[me].rest - w.clock) / REST }],
   prompt(w, me) {
     const { phase, pockets } = w.state, bag = pockets[me];
     if (caught(w, me)) return 'Busted!';
-    if (phase === 'stir' || phase === 'watch') return 'Freeze!';
+    if (phase === 'stir' || phase === 'watch') return w.players[me].z < HOME ? 'Freeze!' : 'Wait…';
     if (phase === 'settle') return 'Wait…';
     return bag.big || bag.honey > 2 ? 'Take it home' : w.clock < 12 && !bag.honey ? 'Steal its honey' : '';
   },
-  event(e, me, sound) {
-    const mine = e.seat === me, play = sound.effect.bind(sound);
+  event(e, me, sound, juice) {
+    const mine = e.seat === me, p = spot(e.seat);
+    const play = (name: Parameters<typeof sound.effect>[0], how: Parameters<typeof sound.effect>[1] = {}) => sound.effect(name, e.seat === undefined ? how : { at: e.seat, ...how });
+    if (e.k === 'watch') juice.shake(0.1);
+    if (e.k === 'shove') { juice.burst('dust', p.x, 0, p.z, 1.2); if (mine) juice.kick(0.35); }
+    if (e.k === 'roar') { juice.burst('dust', p.x, 0, p.z, 2); if (mine) juice.kick(0.6); }
+    if (e.k === 'plop' && mine) juice.shake(0.14);
+    if (e.k === 'bank' || e.k === 'big') juice.burst('sparks', p.x, p.y + 1.1, p.z, 0.8);
     if (e.k === 'snore') { snoring?.stop(0.1); snoring = play('snore', { gain: 0.9, rate: 0.62 }); }
     if (e.k === 'snort') play('sleepy-snore', { gain: 0.8, rate: 1.5 });
     if (e.k === 'heart') play('heart', { gain: 0.8 });

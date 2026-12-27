@@ -44,32 +44,6 @@ function comb(at: Vec3, turn: number, rows: number, seed: number): BufferGeometr
   return parts;
 }
 
-/** Somebody was here before. Strokes of ochre laid on whatever wall is behind them. */
-function painting(): BufferGeometry[] {
-  const parts: BufferGeometry[] = [];
-  const stroke = (color: string, r: number, ...points: [number, number][]) => points.slice(1).forEach(([x1, y1], i) => {
-    const [x0, y0] = points[i], n = Math.ceil(hypot(x1 - x0, y1 - y0) / (r * 1.1));
-    for (let k = 0; k <= n; k++) {
-      const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n, w = r * (0.75 + rand(x * 31 + y * 17) * 0.5);
-      let z = -6; while (z > -14 && rock(x, y, z) > 0) z -= 0.05;
-      parts.push(shape(ball(1, 6), color, undefined, { at: [x, y, z + 0.03], size: [w, w, 0.05] }));
-    }
-  });
-  const friend = (x: number, y: number, k: number) => {
-    const c = '#f0d6a8';
-    stroke(c, 0.13, [x, y + 0.72], [x + 0.01, y + 0.72]);
-    stroke(c, 0.06, [x, y + 0.5], [x - k * 0.06, y + 0.05], [x + 0.2, y - 0.3]); stroke(c, 0.06, [x - k * 0.06, y + 0.05], [x - 0.27, y - 0.26]);
-    stroke(c, 0.05, [x - 0.33, y + 0.66], [x, y + 0.36], [x + 0.33, y + 0.62]);
-  };
-  const bear = '#c4552a';
-  for (const y of [3.45, 3.68, 3.9]) stroke(bear, 0.17, [-3.5 + (y - 3.45) * 0.4, y], [-2.3, y]);
-  stroke(bear, 0.2, [-2.15, 3.95], [-1.95, 3.95]); stroke(bear, 0.08, [-2.2, 4.17], [-2.2, 4.24]); stroke(bear, 0.08, [-1.92, 4.15], [-1.92, 4.22]);
-  for (const x of [-3.45, -3.1, -2.6, -2.25]) stroke(bear, 0.1, [x, 3.3], [x + 0.03, 2.9]);
-  friend(1.75, 3.6, 1); friend(2.6, 3.75, -1); friend(3.4, 3.45, 1);
-  stroke('#ffb93e', 0.12, [2.6, 4.75], [2.61, 4.75]);
-  return parts;
-}
-
 /** One hill of rock with a den dug into it, snow on its back and a row of icicles for teeth. */
 export function cave(): Group {
   const g = new Group();
@@ -79,7 +53,7 @@ export function cave(): Group {
   const { position: p, color: c, normal: n } = stone.attributes;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), inside = max(0, min(1, (0.5 - den(x, y, z)) / 0.5)) * max(0, min(1, (2.8 - z) / 3.5));
-    const seam = sin(y * 5.2 + sin(x * 0.8 + z * 0.6) * 1.8), band = 0.74 + 0.3 * max(-0.5, min(0.7, seam * 2)) + 0.12 * n.getY(i) + 0.12 * sin(x * 3.1 + z * 2.3) * sin(y * 2.7 + x);
+    const seam = sin(y * 5.2 + sin(x * 0.8 + z * 0.6) * 1.8), band = 0.8 + 0.13 * max(-0.7, min(0.7, seam * 2)) + 0.12 * n.getY(i) + 0.12 * sin(x * 3.1 + z * 2.3) * sin(y * 2.7 + x);
     const mix = (a: number, b: number) => (a + (b - a) * inside) * band;
     c.setXYZ(i, c.getX(i) * mix(0.155, 0.25), c.getY(i) * mix(0.175, 0.158), c.getZ(i) * mix(0.215, 0.098));
   }
@@ -108,7 +82,6 @@ export function cave(): Group {
     if (i % 3) deco.push(rope([x, y + 0.2, z], [x + sin(i * 7) * 1.3, y - 0.15, z + 0.5], l, 0.035 + rand(i) * 0.03));
     else wax.push(ell(x, y - 0.1, z, 0.09, l * 0.7, 0.09, AMBER, SMOOTH), ell(x, y - l * 0.75, z, 0.1, 0.13, 0.1, AMBER, SMOOTH));
   }
-  deco.push(...painting());
   // Straw, pressed down by the winter's sleep.
   for (let i = 0; i < 190; i++) {
     const a = i * 2.39996, r = 1.6 + rand(i) * 2.1, tone = ['#b98f4c', '#d0a75f', '#94703a'][i % 3];
@@ -133,7 +106,7 @@ export function cave(): Group {
     shape(tube(0.36, 0.3, 0.09, 16), '#3d5674', undefined, { at: [4.35, 0.09, -0.4], turn: [0.35, 0, 0.2] }));
   for (let i = 0; i < 9; i++) {
     const s = i % 2 ? 1 : -1, x = s * (4.9 + rand(i) * 0.8), z = 1.6 - i * 0.62, h = 0.2 + rand(i + 7) * 0.22;
-    deco.push(shape(tube(0.035, 0.055, h, 7), '#e4cda2', undefined, { at: [x, h / 2, z] }), shape(ball(1, 10), i % 3 ? '#3f9c95' : '#b4653a', i % 3 ? GLOW : undefined, { at: [x, h, z], size: [0.15, 0.085, 0.15] }));
+    deco.push(shape(tube(0.035, 0.055, h, 7), '#e4cda2', undefined, { at: [x, h / 2, z] }), shape(ball(1, 10), i % 3 ? '#4f9a90' : '#b4653a', undefined, { at: [x, h, z], size: [0.15, 0.085, 0.15] }));
   }
   g.add(solid(deco, surface), solid(wax, smooth));
   return g;

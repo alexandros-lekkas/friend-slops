@@ -31,7 +31,8 @@ export type Bell = 'sneeze' | 'burst' | 'sold' | 'miss' | 'swap' | 'lights';
 
 /** Everybody finds a place while the searcher's head is in a bag. */
 export const DARK = 9;
-const ROUND = 80, HOLD = 13, AGAIN = 4, MISS = 4;
+export const AGAIN = 4;
+const ROUND = 80, HOLD = 13, MISS = 4;
 export const HALF = { x: 8.4, z: 5.8 };
 /** The two carts in the middle, which one can hide behind. */
 export const CARTS = [{ x: -3.7, z: -0.4 }, { x: 3.7, z: 0.4 }];

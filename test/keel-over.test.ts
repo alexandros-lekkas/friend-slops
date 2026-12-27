@@ -43,12 +43,13 @@ it('gives a newcomer who stands still time to look around before anybody shoves'
     const w = game.world;
     expect(w.players).toHaveLength(4);
     until(game, () => w.state.wet[0]);
-    expect(age(w)).toBeGreaterThan(7);
+    expect(age(w)).toBeGreaterThan(6);
     expect(w.state.rest).toBe(0);
   }
 });
 it('shoves nobody before the whistle, once each cooldown after it, and a running shove throws further', () => {
   const game = sail(), w = game.world, speeds: number[] = [];
+  w.state.round = 2;
   game.act(0, { k: 'shove' });
   expect(w.state.wind[0]).toBe(-1);
   until(game, () => age(w) > GO);

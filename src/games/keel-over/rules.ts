@@ -5,8 +5,8 @@ import type { Input } from '../party/types';
 import { walking, type Field, type Runner } from '../party/walking';
 
 export const BEAM = 5.25, LENGTH = 4.5, STRIP = 1.15;
-/** Seconds into a round: nobody shoves before GO, nobody climbs back after LAST, the sides break off, and at KEEL it all goes over. */
-export const GO = 3, LAST = 26, BREAKS = [LAST, 34], KEEL = 42;
+/** Seconds into a round: nobody shoves before GO (the first round has had its 3, 2, 1), nobody climbs back after LAST, the sides break off, and at KEEL it all goes over. */
+export const GO = 1.5, LAST = 26, BREAKS = [LAST, 34], KEEL = 42;
 export const SEA = -0.86;
 const CLIMB = 0.7, GRAB = 1.9;
 interface Cask { x: number; z: number; vx: number; vz: number; roll: number; away: boolean }
@@ -21,8 +21,11 @@ const fresh = () => ({
   heelX: 0, heelZ: 0, rateX: 0, rateZ: 0, barrels: cargo(),
 });
 export type Voyage = Field<ReturnType<typeof fresh>>;
-export type Noise = 'heavy-thud' | 'soft-thud' | 'knock' | 'water-plop' | 'splash-big' | 'swish' | 'plaza-creak'
+type Name = 'heavy-thud' | 'soft-thud' | 'knock' | 'water-plop' | 'splash-big' | 'swish' | 'plaza-creak'
   | 'wood-split' | 'rope-pull' | 'rope-snap' | 'fall-whistle' | 'ref-whistle' | 'bucket-slosh' | 'crowd-cheer';
+/** What is heard, by whom or where, and who feels it. */
+export interface Noise { name: Name; at?: number | { x: number; z: number }; hit?: number }
+const say = (sounds: Noise[], at: Noise['at'], ...names: Name[]) => { for (const name of names) sounds.push({ name, at }); };
 export const age = (w: Voyage) => w.clock - w.state.since;
 export const deck = (w: Voyage, x: number, z: number) => -w.state.heelX * x - w.state.heelZ * z;
 export const beam = (w: Voyage) => BEAM - w.state.broken * STRIP;
@@ -61,9 +64,17 @@ function fling(w: Voyage, p: Runner, x: number, z: number, up: number, by = -1) 
   s.thrown[p.id] = w.clock + 0.75;
   if (by >= 0) { s.by[p.id] = by; s.hitAt[p.id] = w.clock; }
 }
+/** Whose ankle a swimmer has hold of, if they pull now. */
+export function ankle(w: Voyage, id: number) {
+  const q = closest(w, w.players[id], GRAB);
+  return q && Math.abs(q.y - deck(w, q.x, q.z)) < 0.5 ? q : undefined;
+}
+const whistle = (w: Voyage) => w.state.round === 1 ? 0 : GO;
+/** From 0 to 1, how far the arms have recovered. */
+export const rested = (w: Voyage, id: number) => age(w) < whistle(w) ? 0 : 1 - (w.state.ready[id] - w.clock) / (w.state.wet[id] ? 1.8 : 0.95);
 function press(w: Voyage, id: number, sounds: Noise[]) {
   const s = w.state, p = w.players[id];
-  if (!p?.here || s.rest || s.done || age(w) < GO || w.clock < s.ready[id]) return;
+  if (!p?.here || s.rest || s.done || age(w) < whistle(w) || w.clock < s.ready[id]) return;
   if (!s.wet[id]) {
     s.ready[id] = w.clock + 0.95;
     s.wind[id] = w.clock;
@@ -71,18 +82,19 @@ function press(w: Voyage, id: number, sounds: Noise[]) {
     return;
   }
   // From the water: an ankle within reach, or else the raft itself.
-  const q = closest(w, p, GRAB);
+  const q = ankle(w, id);
   s.ready[id] = w.clock + 1.8;
   s.wind[id] = w.clock;
-  if (q && Math.abs(q.y - deck(w, q.x, q.z)) < 0.5) {
+  if (q) {
     const d = Math.max(0.4, hypot(p.x - q.x, p.z - q.z));
     fling(w, q, (p.x - q.x) / d * 7.5, (p.z - q.z) / d * 7.5, 2.6, id);
-    sounds.push('rope-pull', 'bucket-slosh');
+    say(sounds, id, 'rope-pull', 'bucket-slosh');
+    sounds.push({ name: 'swish', at: q.id, hit: q.id });
     return;
   }
   const d = Math.max(1, hypot(p.x, p.z));
   s.rateX += 0.95 * p.x / d; s.rateZ += 0.95 * p.z / d;
-  sounds.push('bucket-slosh', 'plaza-creak');
+  say(sounds, id, 'bucket-slosh', 'plaza-creak');
 }
 function strike(w: Voyage, p: Runner, sounds: Noise[]) {
   const s = w.state, dx = sin(p.yaw), dz = cos(p.yaw), run = Math.max(0, p.vx * dx + p.vz * dz);
@@ -98,13 +110,13 @@ function strike(w: Voyage, p: Runner, sounds: Noise[]) {
       if (!s.climb[q.id]) continue;
       s.climb[q.id] = 0; s.ready[q.id] = w.clock + 1;
       q.x += dx * 1.3; q.z += dz * 1.3;
-      sounds.push('splash-big');
+      say(sounds, q.id, 'splash-big');
     } else {
       // Whoever jumps at the right moment goes over the hands.
       if (Math.abs(p.y - q.y) > 0.85 + Math.abs(deck(w, p.x, p.z) - deck(w, q.x, q.z))) continue;
       const force = 7.4 + run * 0.7;
       fling(w, q, dx * force, dz * force, 4.8 + run * 0.3, p.id);
-      if (run > 5) sounds.push('fall-whistle');
+      sounds.push({ name: run > 5 ? 'fall-whistle' : 'swish', at: q.id, hit: q.id });
     }
     hit = true;
   }
@@ -113,7 +125,7 @@ function strike(w: Voyage, p: Runner, sounds: Noise[]) {
   if (hit) { s.rateX -= dx * 0.3; s.rateZ -= dz * 0.3; p.vx *= 0.3; p.vz *= 0.3; }
   // Hands that meet nothing pull their owner along.
   else { p.vx += dx * 3.2; p.vz += dz * 3.2; }
-  sounds.push(hit ? 'heavy-thud' : 'swish');
+  say(sounds, p.id, hit ? 'heavy-thud' : 'swish');
 }
 
 /** They pick on everybody in turn, step back from an edge and swim home, but leave a first round's beginning to look around. */
@@ -125,7 +137,7 @@ function bot(p: Runner, w: Voyage): Partial<Input> {
     return goTo(p, near ?? { x: p.x * 0.3, z: p.z * 0.3 }, near ? 1.2 : 0);
   }
   const roam = goTo(p, { x: 1.9 * sin(p.id * 2.1 + Math.floor(w.clock / 2.5)), z: 1.9 * cos(p.id * 1.3 + Math.floor(w.clock / 2.5)) }, 0.4);
-  if (age(w) < (s.round === 1 ? 7 : GO)) return roam;
+  if (age(w) < (s.round === 1 ? 6 : GO)) return roam;
   const shy = age(w) >= LAST ? 0.2 : 0.6;
   if (Math.abs(p.x) > beam(w) - shy || Math.abs(p.z) > LENGTH - shy || deck(w, p.x, p.z) < -0.75) return goTo(p, { x: -s.heelX * 3, z: -s.heelZ * 3 });
   // Whoever has been in the least is next.
@@ -144,7 +156,7 @@ function botPress(p: Runner, w: Voyage, sounds: Noise[]) {
     if (w.clock > s.ready[p.id] + (last ? 1.8 : 0.6) + p.id % 3 * 0.5 && (last || w.clock - s.fell[p.id] < 1.2)) press(w, p.id, sounds);
     return;
   }
-  if (age(w) < (s.round === 1 ? 7 : GO + 0.6) || w.clock < s.ready[p.id] + (last ? 1.05 : 0.25) + p.id * 0.13) return;
+  if (age(w) < (s.round === 1 ? 6 : GO + 0.6) || w.clock < s.ready[p.id] + (last ? 1.05 : 0.25) + p.id * 0.13) return;
   const q = closest(w, p, 1.9);
   if (q && s.dunks[q.id] <= Math.min(...dry(w).map(o => s.dunks[o.id])) + 2 && (q.x - p.x) * sin(p.yaw) + (q.z - p.z) * cos(p.yaw) > 0.5) press(w, p.id, sounds);
 }
@@ -196,7 +208,7 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
       return;
     }
     const now = age(w);
-    if (now >= GO && now - TICK < GO) sounds.push('ref-whistle');
+    if (now >= whistle(w) && now - TICK < whistle(w)) say(sounds, undefined, 'ref-whistle');
     // One surprise before the middle of the round and one after it.
     const k = now >= 17 ? 1 : 0, due = k ? 17 : 9;
     if (now >= due && now - TICK < due) {
@@ -205,14 +217,14 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
       const all = dry(w);
       s.lane = all.length ? clamp(all[(s.round + k) % all.length].z, -3.6, 3.6) : 0;
       if (s.surprise === 0) s.rateX += 1.5;
-      sounds.push(...([['heavy-thud', 'plaza-creak'], ['water-plop'], ['swish']] as Noise[][])[s.surprise]);
+      say(sounds, s.surprise === 1 ? { x: -8, z: s.lane } : { x: -BEAM, z: 0 }, ...([['heavy-thud', 'plaza-creak'], ['water-plop'], ['swish']] as Name[][])[s.surprise]);
     }
     if (s.broken < BREAKS.length && now >= BREAKS[s.broken]) {
       s.broken++;
       s.rateX += s.broken % 2 ? 0.5 : -0.5;
-      sounds.push('wood-split', 'rope-snap', 'plaza-creak');
+      say(sounds, undefined, 'wood-split', 'rope-snap', 'plaza-creak');
     }
-    if (now >= KEEL && now - TICK < KEEL) sounds.push('wood-split', 'plaza-creak');
+    if (now >= KEEL && now - TICK < KEEL) say(sounds, undefined, 'wood-split', 'plaza-creak');
     for (const p of w.players) {
       const { id } = p;
       if (!p.here) continue;
@@ -222,14 +234,14 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
         const x = Math.abs(p.x) - beam(w), z = Math.abs(p.z) - LENGTH, side = x > z;
         const into = side ? -p.vx * Math.sign(p.x) : -p.vz * Math.sign(p.z);
         if (now >= LAST && !s.climb[id] || Math.max(x, z) > 0.75 || into < 1 || w.clock < s.fell[id] + 0.7) { s.climb[id] = Math.max(0, s.climb[id] - 3 * TICK); continue; }
-        if (!s.climb[id]) sounds.push('water-plop');
+        if (!s.climb[id]) say(sounds, id, 'water-plop');
         s.climb[id] += TICK / CLIMB;
         if (s.climb[id] < 1) continue;
         s.climb[id] = 0; s.wet[id] = false; s.by[id] = -1; s.safe[id] = now < LAST ? w.clock + 2.5 : 0;
         Object.assign(p, { x: clamp(p.x, -beam(w) + 1.5, beam(w) - 1.5), z: clamp(p.z, -LENGTH + 1.5, LENGTH - 1.5), vx: 0, vz: 0, grounded: true });
         p.y = deck(w, p.x, p.z);
         s.ready[id] = w.clock + 0.3;
-        sounds.push('soft-thud');
+        say(sounds, id, 'soft-thud');
         continue;
       }
       if (s.wind[id] >= 0 && s.strike[id] < s.wind[id] && w.clock >= s.wind[id] + 0.16) {
@@ -240,7 +252,7 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
         const t = w.clock - s.surpriseAt;
         if (t < 1 && Math.abs(p.x - (t * 16 - 8)) < 0.7 && Math.abs(p.z - s.lane) < 0.8 && s.thrown[id] < w.clock) {
           fling(w, p, 6, 0, 4.6);
-          sounds.push('knock');
+          sounds.push({ name: 'knock', at: id, hit: id });
         }
       }
     }
@@ -259,7 +271,7 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
           if (s.thrown[from.id] < w.clock || s.thrown[to.id] > w.clock || speed < 3 || s.wet[to.id] || dripping(w, to.id)) continue;
           fling(w, to, nx * way * speed * 0.8, nz * way * speed * 0.8, 3.6, s.by[from.id] === to.id ? from.id : s.by[from.id]);
           from.vx *= 0.5; from.vz *= 0.5;
-          sounds.push('knock');
+          sounds.push({ name: 'knock', at: to.id, hit: to.id });
         }
       }
     }
@@ -276,14 +288,14 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
     s.rateX += ((lean(x, s.heelX, true) - s.heelX) * 8 - s.rateX * 2.5) * TICK;
     s.rateZ += ((lean(z, s.heelZ, false) - s.heelZ) * 8 - s.rateZ * 2.5) * TICK;
     s.heelX += s.rateX * TICK; s.heelZ += s.rateZ * TICK;
-    if (w.clock >= s.creak && hypot(s.rateX, s.rateZ) > 0.24) { sounds.push('plaza-creak'); s.creak = w.clock + 2.2; }
+    if (w.clock >= s.creak && hypot(s.rateX, s.rateZ) > 0.24) { say(sounds, undefined, 'plaza-creak'); s.creak = w.clock + 2.2; }
     for (const b of s.barrels) {
       if (b.away) continue;
       b.vx += (s.heelX * 10 - b.vx * 0.35) * TICK;
       b.vz += (s.heelZ * 10 - b.vz * 0.35) * TICK;
       b.x += b.vx * TICK; b.z += b.vz * TICK;
       b.roll += (b.vx + b.vz * 0.6) * TICK / 0.5;
-      if (!aboard(w, b.x, b.z)) { b.away = true; sounds.push('splash-big'); continue; }
+      if (!aboard(w, b.x, b.z)) { b.away = true; say(sounds, { x: b.x, z: b.z }, 'splash-big'); continue; }
       for (const p of w.players) {
         if (!p.here || s.wet[p.id] || p.y - deck(w, p.x, p.z) > 0.7) continue;
         const dx = p.x - b.x, dz = p.z - b.z, d = hypot(dx, dz);
@@ -293,7 +305,7 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
         b.x -= nx * (0.84 - d); b.z -= nz * (0.84 - d);
         if (speed <= 0) continue;
         // A gentle one leans on you, a fast one takes your feet away.
-        if (speed > 4 && s.thrown[p.id] < w.clock && !dripping(w, p.id)) { fling(w, p, nx * speed * 0.7, nz * speed * 0.7, 4); sounds.push('heavy-thud'); }
+        if (speed > 4 && s.thrown[p.id] < w.clock && !dripping(w, p.id)) { fling(w, p, nx * speed * 0.7, nz * speed * 0.7, 4); sounds.push({ name: 'heavy-thud', at: p.id, hit: p.id }); }
         else { p.vx += nx * speed * 0.5; p.vz += nz * speed * 0.5; }
         b.vx -= nx * speed * 0.85; b.vz -= nz * speed * 0.85;
       }
@@ -306,7 +318,7 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
       s.wet[p.id] = true; s.climb[p.id] = 0; s.fell[p.id] = w.clock; s.dunks[p.id]++; s.ready[p.id] = w.clock + 0.8;
       if (w.clock - s.hitAt[p.id] > 3) s.by[p.id] = -1;
       p.y = SEA - 1; p.grounded = false; p.vx *= 0.3; p.vz *= 0.3;
-      sounds.push('splash-big');
+      say(sounds, p.id, 'splash-big');
     }
     const left = dry(w), climbing = w.players.some(p => p.here && s.climb[p.id]), alone = w.players.filter(p => p.here).length < 2;
     if ((left.length <= 1 && !climbing && now >= LAST) || alone) {
@@ -315,7 +327,7 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
       if (s.victor >= 0) {
         const p = w.players[s.victor];
         p.x = clamp(p.x, 0.6 - beam(w), beam(w) - 0.6); p.z = clamp(p.z, 0.6 - LENGTH, LENGTH - 0.6);
-        s.wet[s.victor] = false; s.wins[s.victor]++; sounds.push('crowd-cheer');
+        s.wet[s.victor] = false; s.wins[s.victor]++; say(sounds, undefined, 'crowd-cheer');
       }
       for (const p of w.players) if (s.wet[p.id]) beside(w, p);
       s.rest = w.clock + 3;
