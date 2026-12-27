@@ -132,7 +132,7 @@ export default game({
 | `players` | `[fewest, most]`, up to 8 | needed |
 | `rules` | From rules.ts | needed |
 | `winner(w)` | The seat that won, or words such as `'Draw'` | needed |
-| `scene(scene, signal)` | Build the place once. Return `(w, dt, seconds, me, people) => { … }` to move things in every picture, in the lobby too, where `w` is a world that has not begun. `people[seat].head`, `.chest` and `.hand` carry whatever you `add` to them. Give `signal` to listeners and downloads | needed |
+| `scene(scene, signal, juice)` | Build the place once. Return `(w, dt, seconds, me, people) => { … }` to move things in every picture, in the lobby too, where `w` is a world that has not begun. `people[seat].head`, `.chest` and `.hand` carry whatever you `add` to them. Give `signal` to listeners and downloads | needed |
 | `mood` | Light, sky and fog: `day` or `night` from `src/render/light.ts`, or your own, as below | `day`, the light of the plaza |
 | `color` | Of the main button | `'#ffc044'` |
 | `style` | `{ letters, plate, font? }`: colours of the writing and of the plate under it, and a CSS font | dark on cream |
@@ -152,7 +152,7 @@ export default game({
 | `outfit` | Clothes for everybody, a name from `WEARS` in `src/render/cast.ts` | `'plaza'`, their own |
 | `prompt(w, me)` | One short line at the top | none |
 | `buttons` | `[{ label: 'Push', key: 'KeyE', action: { k: 'push' } }]`. KeyE, KeyF and KeyG are X, Y and B on a gamepad | none |
-| `event(e, me, sound)` | What to do with an event from the rules, such as `sound.effect('knock')`. The names are in `effects` in `src/audio.ts` | nothing |
+| `event(e, me, sound, juice)` | What to do with an event from the rules, such as `sound.effect('knock')`, whose names are in `effects` in `src/audio.ts`, or `juice.burst('splash', e.x, e.y, e.z)`, [as below](#party-effects) | nothing |
 
 ### Music and effects
 
@@ -208,6 +208,30 @@ Ready scenery is in `src/render/`: palms, bushes, ferns and rocks in `plants.ts`
 For bots of your own, call `join(name, look)` in `start` of the [Rules](../src/games/party/types.ts) and move them with `stride` from `src/sim/stride.ts` in `step`.
 
 A player's `id` is their seat and stays theirs. Skip those with `here` false: they left, and get their seat back when they return. Players and events are public, so secrets belong in the state. Whoever comes during a round plays the next one.
+
+### Party effects
+
+Every game made with `game({ … })` has these without a line of code: 3, 2, 1, Go! before each round, footprints, a puff of dust and a small squash on landing, a short slow finish, and confetti over the winner. Nobody moves and `clock` stays at 0 while it counts, so a test that plays through the screen has to wait 180 ticks.
+
+For moments of your own, `event` and `scene` get `juice`. Push an event with its place from `step` in the rules, then answer it in `entrance.ts`. The places are in metres and `y` is the ground there. Use what fits:
+
+```ts
+event(e, me, sound, juice) {
+  if (e.type === 'fell') juice.burst('splash', e.x, e.y, e.z);          // into the water
+  if (e.type === 'scored') juice.burst('confetti', e.x, e.y + 1, e.z);  // a point, a goal
+  if (e.type === 'bumped') {
+    juice.burst('dust', e.x, e.y, e.z);                                 // two run into each other
+    if (e.id === me) juice.kick();                                      // and only who was hit feels it
+  }
+  if (e.type === 'crashed') juice.shake();                              // something heavy lands
+}
+```
+
+There are also `'sparks'` and `'leaves'`. A fifth argument to `burst` is its strength, from 0 to 3. `kick(strength)` pushes the camera back, up to 0.6 m, and `shake(strength)` rolls it, up to 0.5 radians. Both are gone after a third of a second. Burst once when something happens, never in every picture. With a camera of your own from `view` they work as well: the camera is put back after each picture.
+
+With less motion (Camera shake in the settings, or else what the device asks for) the camera stays still, the finish is not slowed, nobody squashes and a burst has a third of its pieces. The countdown, sounds and events stay, so never let an effect be the only sign of something. It is all local: nothing goes over the line and the rules never hear of it.
+
+COST
 
 ## Carry, throw, catch and shove
 
