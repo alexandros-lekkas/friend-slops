@@ -334,10 +334,10 @@ export class Plaza {
     camera.fov = 50 + (settings.fov - 72) * 0.5 + (w < h ? 10 : 0);
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
-      const wide = w > h, off = wide ? -0.68 : -1.32, back = wide ? 5.02 : 5.92, sway = sin(performance.now() / 4000) * 0.12;
-      camera.fov = wide ? 51 : 61;
+      const wide = w > h, off = wide ? -0.37 : -1.32, back = wide ? 4.82 : 5.92, sway = sin(performance.now() / 4000) * 0.12;
+      camera.fov = wide ? 56 : 61;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
-      camera.lookAt(this.place.out(me.x + (wide ? -1.87 : 0.62), ground(me.x, me.z) + (wide ? 1.27 : 0.52), me.z - 4, this.eye));
+      camera.lookAt(this.place.out(me.x + (wide ? -2.46 : 0.62), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
       this.from.copy(this.eye);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();

@@ -5,6 +5,7 @@ import { bundle, mixed, roll, stem } from '../render/leaf';
 import { GLOW, LIVING, SHINGLES, TRUNK, WOOD_X } from '../render/patterns';
 import { PLAIN, WIND } from '../render/surface';
 import { slim, thrifty } from '../render/thrift';
+import { breathe } from '../render/warm';
 import { daylight } from './day';
 import { headlands } from './garden';
 import { LADDER, TREES, land } from './layout';
@@ -49,7 +50,7 @@ function spray() {
   return mat;
 }
 
-export function woods() {
+export async function woods() {
   const root = new THREE.Group(), bark: THREE.BufferGeometry[] = [];
   const xyz: number[] = [], uv: number[] = [], rgb: number[] = [], index: number[] = [];
   function tuft(x: number, y: number, z: number, r: number, tint: THREE.Color) {
@@ -75,11 +76,11 @@ export function woods() {
       bark.push(stem(points,
         (t, a) => size * (width + (end - width) * t) * (1 + 0.11 * cos(5 * a + 2 * t + x) + 0.05 * sin(8 * a + t)),
         (t, a) => birch
-          ? mixed('#423732', '#fff9df', sin(32 * t + 0.56 * cos(3 * a)) > 0.87 && sin(a + 14 * t) > -0.36 ? 0.04 : 0.95)
+          ? mixed('#483732', '#e4dac3', sin(32 * t + 0.56 * cos(3 * a)) > 0.87 && sin(a + 14 * t) > -0.36 ? 0.04 : 0.78)
           : mixed('#35211d', '#a06c45', 0.48 + 0.26 * cos(5 * a + t * 3 + x) + 0.11 * sin(11 * a - t * 6)),
-        { sides, rows: far ? 3 : birch && width > 0.2 ? 24 : great || width > 0.52 ? 10 : 5, kind: birch ? TRUNK : LIVING, more: (t, a) => birch ? 0 : 0.13 + 0.11 * cos(4 * t + a) }));
+        { sides, rows: far ? 3 : birch && width > 0.14 ? 16 : great || width > 0.52 ? 10 : 5, kind: birch ? TRUNK : LIVING, more: (t, a) => birch ? 0 : 0.13 + 0.11 * cos(4 * t + a) }));
     };
-    const angle = roll(seed) * 6.28, bend = birch ? 0.24 : 0.52, width = birch ? 0.21 : great ? 1.13 : 0.87;
+    const angle = roll(seed) * 6.28, bend = birch ? 0.26 : 0.52, width = birch ? 0.165 : great ? 1.13 : 0.87;
     const dx = cos(angle) * bend, dz = sin(angle) * bend;
     limb([[0, -0.44, 0], [dx, 1.62, dz], [dx * 0.34, 3.2, dz * 0.62], [-dx, 4.9, -dz], [dx, 6.94, -dz]], width, width * 0.32, far ? 6 : great ? 16 : 10);
     if (!far && !birch) for (let i = 0; i < 5; i++) {
@@ -95,8 +96,8 @@ export function woods() {
       const inward = temple && x * cos(a) < 0;
       const u = cos(a) * (inward ? Math.min(reach, (Math.abs(x) - 5.85) / size) : reach);
       const v = sin(a) * reach * (great && sin(a) > 0 ? 0.29 : 1);
-      const h = 3.18 + i * 0.45 + (inward ? 0.77 : 0) + (birch ? 1.32 : 0);
-      limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, h + 2.34, v]], width * 0.51, 0.11, far ? 4 : 7);
+      const h = 3.18 + i * 0.45 + (inward ? 0.77 : 0) + (birch ? 1.62 + 1.25 * sin(seed) : 0);
+      limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, h + 2.34, v]], width * 0.51, birch ? 0.032 : 0.11, far || birch ? 4 : 7);
       const n = far ? 3 : PLAIN ? 4 : birch ? 5 : 9;
       for (let j = 0; j < n; j++) {
         const b = j * 2.4 + a, distance = 0.48 + 0.97 * roll(i * 42 + j + seed);
@@ -109,10 +110,16 @@ export function woods() {
   }
   for (const [x, z, r] of TREES) tree(x, land(x, z) - 0.15, z, r, r < 0.87 ? 'birch' : 'oak');
   tree(-12.2, 1.45, -17.9, 1.98, 'great');
+  await breathe();
+  // A second bank of low, broad crowns breaks up the bases of the blue hills.
+  for (const [x, z] of [[-15, -22], [-7.3, -23], [8, -24], [13, -22], [18, -19]]) {
+    tree(x, 0.21, z, 0.76 + 0.13 * roll(z), 'far');
+  }
   for (const { x, z, high, i } of headlands()) {
     if (z < -10 && Math.abs(x) < 21) continue;
     if (high > 1 || i % 2 === 0) tree(x, 0.58 * high, z, 0.72 + 0.81 * roll(i + 47), 'far');
   }
+  await breathe();
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -122,6 +129,7 @@ export function woods() {
   wood.receiveShadow = true;
   slim(wood.geometry);
   thrifty(wood, 0.15);
+  await breathe();
   root.add(wood, new THREE.Mesh(g, spray()), platform());
   return root;
 }
