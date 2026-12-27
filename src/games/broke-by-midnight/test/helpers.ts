@@ -1,4 +1,5 @@
 import { expect } from 'vitest';
+import { OPENS, areaOf } from '../sim/evening';
 import { Game } from '../sim/game';
 import { PLACES } from '../sim/room';
 import { TICK } from '../sim/move';
@@ -19,12 +20,16 @@ export function started(seed = 1, people = 1) {
   for (let i = 0; i < people; i++) g.join(`P${i}`, i);
   g.act(0, { k: 'start' });
   g.world.tonight.spotUntil = 1e9;
+  for (const p of g.world.players) p.welcomed = true;
+  g.world.demo = true;
   return g;
 }
 export function goTo(g: Game, id: number, s: number) {
   const p = g.world.players[id];
   g.act(id, { k: 'leave' });
   Object.assign(p, { x: PLACES[s].seats[0].x, z: PLACES[s].seats[0].z });
+  // Leave the door open while guests walk to the table and the whole round plays out.
+  g.world.day = Math.max(g.world.day, OPENS[areaOf(PLACES[s].kind)]);
   g.act(id, { k: 'sit', s });
   expect(p.at).toBe(s);
 }

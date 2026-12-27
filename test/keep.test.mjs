@@ -29,6 +29,28 @@ it('takes the files of the version before, and those it kept, for a day', async 
   expect(readFileSync(join(dir, 'assets/same-1.js'), 'utf8')).toBe('mine');
   expect(JSON.parse(readFileSync(join(dir, 'kept.json'), 'utf8'))).toEqual([['/assets/before-2.wasm', NOW + 24 * HOUR], ['/assets/older-3.js', NOW + HOUR]]);
 });
+it('refuses a cutover without the previous page or a deferred chunk, and keeps Ultra too', async () => {
+  const files = { '/sw.js': worker('/assets/index-before.js'), '/assets/index-before.js': 'import("./ultra-abc.js")' };
+  await expect(keep(dir, 'https://x', site({ '/sw.js': 'oops' }), NOW, true)).rejects.toThrow('entry script');
+  await expect(keep(dir, 'https://x', site(files), NOW, true)).rejects.toThrow('Missing assets');
+  files['/assets/ultra-abc.js'] = 'hi';
+  expect(await keep(dir, 'https://x', site(files), NOW, true)).toBe(2);
+});
+it('does not expire the lazy file that both builds still need', async () => {
+  const shared = 'import("./ultra-abc.js")';
+  writeFileSync(join(dir, 'sw.js'), worker('/assets/index-after.js'));
+  writeFileSync(join(dir, 'assets/index-after.js'), shared);
+  writeFileSync(join(dir, 'assets/ultra-abc.js'), 'mine');
+  const files = { '/sw.js': worker('/assets/index-before.js'), '/assets/index-before.js': shared };
+  expect(await keep(dir, 'https://x', site(files), NOW, true)).toBe(1);
+  expect(JSON.parse(readFileSync(join(dir, 'kept.json'), 'utf8'))[0][0]).toBe('/assets/index-before.js');
+});
+it('keeps what the page before would fetch only at a gate', async () => {
+  writeFileSync(join(dir, 'assets.json'), '["/assets/same-1.js","/assets/floor-same.webp"]');
+  const files = { '/sw.js': worker('/assets/index-before.js'), '/assets.json': '["/assets/index-before.js","/assets/entrance-before.js","/assets/floor-same.webp"]', '/assets/index-before.js': 'a', '/assets/entrance-before.js': 'b' };
+  expect(await keep(dir, 'https://x', site(files), NOW, true)).toBe(2);
+  expect(readFileSync(join(dir, 'assets/entrance-before.js'), 'utf8')).toBe('b');
+});
 it('goes on without a file it cannot get, and without a list of kept ones', async () => {
   expect(await keep(dir, 'https://x', site({ '/sw.js': worker('/assets/a-1.js', '/assets/b-1.js'), '/assets/b-1.js': 'b' }), NOW)).toBe(1);
 });

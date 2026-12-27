@@ -3,7 +3,7 @@ import { TWISTS } from '../src/audio/nights';
 import { BANK, only, order, render } from '../src/audio/bank';
 import { RATE, loudness, peak, seeded, thinned, tone } from '../src/audio/dsp';
 import { speak } from '../src/audio/voice';
-import { Sound, tidings } from '../src/audio';
+import { Sound, tidings, effects } from '../src/audio';
 import { Beat } from '../src/audio/score';
 import { Foley } from '../src/audio/foley';
 import type { Mixer } from '../src/audio/mixer';
@@ -192,4 +192,15 @@ describe('sound', () => {
     expect(long.wave.length).toBeGreaterThan(short.wave.length * 2);
     expect(long.beats.length).toBeGreaterThan(short.beats.length);
   });
+});
+
+it('plays a named effect before any island, on the effects slider', () => {
+  const calls: unknown[] = [];
+  const sound = Object.assign(Object.create(Sound.prototype), { mix: { play: (...args: unknown[]) => calls.push(args) } }) as Sound;
+  expect(effects).toContain('jump');
+  sound.effect('jump', { gain: 0.4, pan: -1 });
+  sound.effect('missing');
+  sound.muted = true;
+  sound.effect('land');
+  expect(calls).toEqual([['jump', { bus: 'ui', gain: 0.4, pan: -1 }]]);
 });

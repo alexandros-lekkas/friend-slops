@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { stride, walker } from '../../../sim/stride';
-import { idleInput, type Body } from '../party/types';
+import { idleInput, type Body } from '../../party/types';
 import { RULES } from '../sim/game';
 import { move } from '../sim/move';
 import { START } from '../sim/room';

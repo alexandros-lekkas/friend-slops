@@ -38,9 +38,10 @@ export function swag(width: number, drop: number, low = false) {
 
 /** Long split leaves, arched outwards. A ridge catches the light along each spine. */
 export function frond(seed: number) {
-  return fabric(2, 8, (u, t) => {
-    const v = t * (2 - t), w = (u - 0.5) * 0.54 * Math.sin(Math.PI * v) ** 0.68;
-    const bend = 0.16 * Math.sin(seed) * v * v;
-    return [w + bend, 1.92 * v * (1 - 1.04 * v) - Math.abs(w) * 0.49, v * 1.23];
+  return fabric(2, 14, (u, t) => {
+    const v = t * (1.55 - 0.55 * t);
+    const w = (u - 0.5) * (0.46 + 0.095 * Math.cos(seed)) * Math.sin(Math.PI * v) ** 0.68;
+    const bend = 0.27 * Math.sin(seed) * v * v;
+    return [w + bend, 1.92 * v * (1 - 1.04 * v) - Math.abs(w) * 0.49 - 0.18 * v ** 4, v * (1.15 + 0.16 * Math.sin(seed * 2))];
   }, true);
 }

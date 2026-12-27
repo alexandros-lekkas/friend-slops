@@ -7,7 +7,7 @@ import { PLAIN, WIND } from '../render/surface';
 import { slim, thrifty } from '../render/thrift';
 import { breathe } from '../render/warm';
 import { headlands } from './garden';
-import { LADDER, TREES, land } from './layout';
+import { LADDER, TREES, crowds, land } from './layout';
 
 type Point = [number, number, number];
 const { sin, cos, PI } = Math;
@@ -162,7 +162,7 @@ export async function woods() {
   }
   for (const [x, z, r] of TREES) tree(x, land(x, z) - 0.15, z, r, r < 0.87 ? 'birch' : 'oak');
   // Young stems at the water's edge follow the light through the larger crowns.
-  for (const [x, z] of [[-8.74, -12.56], [5.36, -17.78], [13.63, -6.31]]) tree(x, land(x, z) - 0.09, z, 0.45, 'birch');
+  for (const [x, z] of [[-8.74, -12.56], [5.36, -17.78], [13.63, -6.31]]) if (!crowds(x, z, 6)) tree(x, land(x, z) - 0.09, z, 0.45, 'birch');
   tree(-12.2, 1.45, -17.9, 1.98, 'great');
   await breathe();
   // A second bank of low, broad crowns breaks up the bases of the blue hills.
@@ -170,7 +170,7 @@ export async function woods() {
     tree(x, 0.21, z, 0.76 + 0.13 * roll(z), 'far');
   }
   for (const { x, z, high, i } of headlands()) {
-    if (z < -10 && Math.abs(x) < 21) continue;
+    if (z < -10 && Math.abs(x) < 21 || crowds(x, z, 9)) continue;
     if (high > 1 || i % 2 === 0) tree(x, 0.58 * high, z, 0.72 + 0.81 * roll(i + 47), 'far');
   }
   await breathe();

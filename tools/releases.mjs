@@ -1,5 +1,5 @@
 /**
- * Tags and release pages on GitHub for every version in src/news.ts, with its points and pictures.
+ * Tags and release pages on GitHub for every version in src/news.ts that is released from here, with its points and pictures.
  *   node tools/releases.mjs                shows what is missing and does nothing
  *   node tools/releases.mjs 0.37           the same for one version, with its whole text
  *   node tools/releases.mjs --texts <folder>   writes the text of every version into a folder, to read
@@ -9,8 +9,10 @@
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { NEWS, REPOSITORY, changes, release } from '../src/news.ts';
+import { NEWS as ALL, REPOSITORY, changes, home, release } from '../src/news.ts';
 
+/** Older versions have their pages in Hungry Totem's own repository. */
+const NEWS = ALL.filter((news) => home(news) === REPOSITORY);
 const given = process.argv.slice(2), at = given.indexOf('--texts'), [, folder] = at < 0 ? [] : given.splice(at, 2);
 if (at >= 0 && (!folder || given.includes('--for-real'))) { console.error('--texts <folder>, and only that'); process.exit(2); }
 const flags = given.filter((a) => a.startsWith('--')), only = given.filter((a) => !a.startsWith('--'));

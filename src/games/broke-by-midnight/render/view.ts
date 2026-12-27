@@ -5,25 +5,30 @@ import { pictureHeight } from '../../../glass';
 import type { Drawing } from '../../../render/drawing';
 import { LitScene } from '../../../render/light';
 import { detail, paint } from '../party/kit';
-import type { Session } from '../party/session';
-import type { Body } from '../party/types';
+import type { Session } from '../../party/session';
+import type { Body } from '../../party/types';
 import { DAY, standings, type Act, type Event, type World } from '../sim/world';
-import { PLACES } from '../sim/room';
+import { ground, PLACES } from '../sim/room';
 import { Follow, HIGH } from '../../../render/follow';
 import { settings } from '../../../settings';
-import { clearAisle } from './aisle';
+import { fadeTo, inWay } from '../../../render/makeway';
+import { clearAisle, freeAisle } from './aisle';
+import { HIDEABLE } from './part';
 import { frameTable } from './framing';
 import * as art from './art';
 import { watch } from '../../../render/watch';
 import { haze } from './haze';
-import { buildCasino } from './casino';
+import { Gates } from './rooms';
+import { buildCasino, WATCH_AT, WATCH_SIZE } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
 import { props } from './props';
 import { Stage, type Cast } from './stage';
 import { Tonight } from './tonight';
 import { flight } from '../flight';
+import type { Held } from '../games/roundtable';
 import { GOLD, casino, SOFT } from './light';
+import { screen } from '../screen';
 import { babble } from '../people/feelings';
 import { deeds, duty, stance } from './stances';
 import { gaze, mood, stirs, weight, windfall as isWindfall } from './moods';
@@ -33,17 +38,20 @@ import { Tables } from './tables';
 import { money } from '../money';
 import { options } from '../options';
 
+/** How near the camera people fade: on foot nobody's hat fills the picture, at a table the neighbours stay. And how tall they are. */
+const WALKING = 1.2, SITTING = 0.6, TALL = 1.7;
+const AT = new THREE.Vector3(), AWAY = new THREE.Vector3();
 interface Coin { p: THREE.Vector3; v: THREE.Vector3; r: number; life: number; color: number; size: number }
 const COINS = 420;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class View {
   private wardrobe = new Wardrobe(['casino', 'guest', 'staff']);
-  readonly scene = new LitScene(casino, this.wardrobe.signal);
+  readonly scene = new LitScene({ ...casino }, this.wardrobe.signal);
   private counter?: THREE.Group;
   readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 80);
   readonly tables: Tables;
-  private people = new Map<number, { human: Human; look: number; name: string; tag: THREE.Sprite; wave: THREE.Mesh }>();
+  private people = new Map<number, { human: Human; look: number; name: string; wide: number; tag: THREE.Sprite; wave: THREE.Mesh }>();
   private staff: { human: Human; yaw: number; x: number; y: number; z: number; place: number }[] = [];
   private coins: Coin[] = [];
   /** Coins that fly in a moment. */
@@ -53,6 +61,7 @@ export class View {
   private tonight = new Tonight();
   private stage?: Stage;
   private clock = watch();
+  private gates = new Gates();
   private mist: ReturnType<typeof haze>;
   private crown = new Crown();
   private regulars: Regulars;
@@ -64,25 +73,34 @@ export class View {
   private lean = 0;
   private look = new THREE.Vector3();
   /** -1 to 1, where the mouse is while you sit. */
+  private held = new Map<number, Held>();
+  private showing?: Held;
+  private glance = { x: 0, y: 0 };
+  private floor = screen.getElementById('view')!;
   readonly mouse = { x: 0, y: 0 };
 
   constructor(private drawing: Drawing, readonly weak: boolean) {
     detail.low = weak;
+
+    this.floor.addEventListener('pointermove', (e) => {
+      this.glance.x = e.clientX * 2 / innerWidth - 1;
+      this.glance.y = e.clientY * 2 / innerHeight - 1;
+    });
     this.tables = new Tables();
     this.scene.background = new THREE.Color(0x0a0508);
     this.mist = haze(weak);
-    this.clock.root.position.set(0, 3.68, 2.55);
-    this.scene.add(this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
+    this.clock.root.position.copy(WATCH_AT);
+    this.clock.root.scale.setScalar(WATCH_SIZE);
+    this.scene.add(this.gates.root, this.mist.root, this.clock.root, buildCasino(weak, this.tables), this.tables.root, this.camera);
     this.scene.add(this.tonight.root, (this.regulars = new Regulars(weak, this.wardrobe)).root);
 
     for (const [kind, scene] of this.tables.byKind) {
       if (!scene.staff) continue;
       const [style, centre, z, yaw, y] = scene.staff;
-      // Stand at the shoe, leaving a clear sightline to the desk from the entrance.
-      const x = kind === 'blackjack' ? centre + 0.78 : centre;
+      const x = centre;
       const place = PLACES.findIndex((p) => p.kind === kind);
       const human = new Human(style, weak, this.wardrobe);
-      human.root.position.set(x, y, z);
+      human.root.position.set(x, y + ground(x, z), z);
       human.root.rotation.y = yaw;
       this.scene.add(human.root);
       this.staff.push({ human, yaw, x, y, z, place });
@@ -120,12 +138,13 @@ export class View {
     if (one && one.look === look && one.name === name) return one;
     if (one) this.forget(id);
     const human = new Human(LOOKS[look % LOOKS.length], this.weak, this.wardrobe);
-    const map = paint(512, 96, (g, w, h) => { g.font = `54px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#180a0e'; g.strokeText(name, w / 2, h / 2); g.fillStyle = '#fff4dc'; g.fillText(name, w / 2, h / 2); });
+    let wide = 1;
+    const map = paint(512, 96, (g, w, h) => { g.font = `54px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#180a0e'; g.strokeText(name, w / 2, h / 2); g.fillStyle = '#fff4dc'; g.fillText(name, w / 2, h / 2); wide = (g.measureText(name).width + 12) / w; });
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
     tag.scale.set(1.28, 0.24, 1);
     const wave = new THREE.Mesh(this.ring.shape, this.ring.paint);
     this.scene.add(human.root, tag, wave);
-    one = { human, look, name, tag, wave };
+    one = { human, look, name, wide, tag, wave };
     this.people.set(id, one);
     return one;
   }
@@ -201,24 +220,37 @@ export class View {
         one.human.mood = mood(w, i);
         one.human.loud = talking.has(i) ? talking.get?.(i) ?? babble(w.clock + i) : 0;
         one.human.gazes = gaze(w, session.poses, i, talking, one.human.gaze);
-        one.human.root.position.set(pose.x, pose.y, pose.z);
+        const y = pose.y + ground(pose.x, pose.z);
+        one.human.root.position.set(pose.x, y, pose.z);
         one.human.live(dt, stance(w, i, pose, talking.has(i), one.human.gazes ? one.human.gaze : undefined));
         const inShot = seated && mySeat === p.at && this.tables.byKind.get(PLACES[p.at].kind)?.hide?.(pose, this.camera.position);
         // Nobody is seen from inside.
-        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < 0.6 && Math.abs(this.camera.position.y - pose.y - 1.2) < 1;
+        const inside = Math.hypot(this.camera.position.x - pose.x, this.camera.position.z - pose.z) < (mine ? 0.6 : 1.05) && Math.abs(this.camera.position.y - y - 1.2) < 1;
         one.human.root.visible = (!mine || this.following) && !inShot && !inside;
-        one.tag.position.set(pose.x, pose.y + (seated ? 1.95 : 2.12), pose.z);
+        if (one.human.root.visible && session) {
+          const minePose = session.poses[session.me];
+          fadeTo(one.human.root, minePose && inWay(one.human.root.position, this.camera.position, new THREE.Vector3(minePose.x, minePose.y + 1.2, minePose.z), 0.35, undefined, !mine && mySeat < 0 ? WALKING : SITTING, TALL) ? 0 : 1, dt);
+        }
+        one.tag.position.set(pose.x, y + (seated ? 1.95 : 2.12), pose.z);
         const away = this.camera.position.distanceTo(one.tag.position);
-        one.tag.visible = !mine && !inShot && away > 1.2;
+        one.tag.visible = !mine && !inShot && away > 1.2 && !(p.at === mySeat && PLACES[mySeat]?.kind === 'poker' && w.tables[mySeat].poker?.hands.length);
         // No larger on the screen than from five metres.
         one.tag.scale.set(1.28, 0.24, 1).multiplyScalar(Math.min(1, away / 5));
+        // At a table a narrow picture would cut a name off: it stays eight pixels inside the edge.
+        if (seated && mySeat === p.at && one.tag.visible) {
+          const at = AT.copy(one.tag.position).project(camera), half = one.wide * one.tag.scale.x / 2 / Math.max(0.1, AWAY.copy(one.tag.position).applyMatrix4(camera.matrixWorldInverse).z * -1) * camera.projectionMatrix.elements[0];
+          const most = 1 - half - 16 / innerWidth;
+          // Whoever sits beside me needs no name: it would float above the picture.
+          if (Math.abs(at.y) > 0.86) one.tag.visible = false;
+          else if (Math.abs(at.x) > most && Math.abs(at.x) < 1.5) { at.x = Math.sign(at.x) * most; one.tag.position.copy(at.unproject(camera)); }
+        }
         one.wave.visible = !mine && talking.has(i);
-        one.wave.position.set(pose.x, pose.y + 2.35, pose.z);
+        one.wave.position.set(pose.x, y + 2.35, pose.z);
         one.wave.lookAt(this.camera.position);
         one.wave.scale.setScalar(1 + Math.sin(performance.now() / 80) * 0.18);
       });
       for (const id of [...this.people.keys()]) if (!w.players[id]) this.forget(id);
-      this.tables.frame(w);
+      this.tables.frame(w, session.me);
       this.tonight.frame(w, session.poses, session.me);
       const gold = w.clock < w.golden;
       scene.ambient.color.lerp(new THREE.Color(gold ? 0xffb020 : 0xfff0de), 0.05);
@@ -233,16 +265,32 @@ export class View {
     const time = w?.clock ?? this.mist.time.value;
     // One minute on the wall for each minute on the HUD. In the lobby it is always five to.
     const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
-    this.clock.root.position.y = cast ? 3.34 : 3.68;
+    this.gates.frame(dt, cast ? undefined : w);
     this.clock.tick(left * 60, time);
-    this.staffFrame(dt, w, session?.poses);
+    // On the steps below it the clock would only show its lower half: it makes way for the salon, like the plants do.
+    fadeTo(this.clock.root, cast || this.camera.position.distanceTo(WATCH_AT) > 5.6 ? 1 : 0, dt);
+    this.staffFrame(dt, w, session?.poses, session?.me);
     this.crown.wear(w && !cast ? this.richest(w) : undefined);
     const seat = w?.players[session!.me]?.at ?? -1;
     this.regulars.frame(dt, cast ? undefined : w, this.camera.position, (at, pose) =>
       Math.hypot(pose.x - this.camera.position.x, pose.z - this.camera.position.z) < 1.05 ||
       (seat >= 0 && at === seat && !!this.tables.byKind.get(PLACES[seat].kind)?.hide?.(pose as Body, this.camera.position)));
+    for (const guest of this.regulars.root.children) {
+      const p = guest.position;
+      p.y = ground(p.x, p.z);
+    }
+    this.makeWay(dt, session?.poses[session.me]);
     this.bits(dt);
     this.camera.updateProjectionMatrix();
+    const at = !cast && w && session ? w.players[session.me]?.at : undefined;
+    let prop = at === undefined ? undefined : this.held.get(at);
+    if (!prop && at !== undefined && PLACES[at]) {
+      prop = this.tables.byKind.get(PLACES[at].kind)?.held?.(this.floor, this.wardrobe);
+      if (prop) this.held.set(at, prop);
+    }
+    if (this.showing !== prop) this.showing?.cancel();
+    this.showing = prop;
+    if (w && session) prop?.frame(this.camera, dt, w, session.me);
     this.camera.updateMatrixWorld();
     this.tables.chairs.sort(this.camera);
     const display = w && !cast && seat >= 0 ? this.tables.byKind.get(PLACES[seat].kind)?.counter?.(w, this.camera) : undefined;
@@ -255,6 +303,10 @@ export class View {
         if (!display.parent) this.camera.add(display);
       }
     }
+    // Specular highlights should glow on brass, never on a card or a face at arm’s length.
+    const felt = !cast && seat >= 0 && ['blackjack', 'poker', 'roulette', 'craps'].includes(PLACES[seat].kind);
+    scene.mood.glow = felt ? 1.15 : casino.glow;
+    scene.mood.bloom = felt ? 0.48 : casino.bloom;
     drawing.draw(scene, camera, performance.now() / 1000, { every: this.weak ? 6 : 1 });
   }
 
@@ -264,7 +316,7 @@ export class View {
     const { x, z } = root.position, blend = 1 - Math.exp(-10 * dt);
     root.position.x += (to.x - x) * blend;
     root.position.z += (to.z - z) * blend;
-    root.position.y += ((w?.shark ? 0 : s.y) - root.position.y) * blend;
+    root.position.y += ((w?.shark ? ground(x, z) : s.y) - root.position.y) * blend;
     if (!w?.shark) return false;
     const pace = Math.max(dt, 1e-3);
     // Next to somebody who owes him he holds out his hand.
@@ -274,7 +326,7 @@ export class View {
     return true;
   }
 
-  private staffFrame(dt: number, w?: World, poses?: Body[]): void {
+  private staffFrame(dt: number, w?: World, poses?: Body[], viewer?: number): void {
     for (const s of this.staff) {
       if (s.human.s === BOSS && this.stroll(dt, s, w)) continue;
       // They look at whoever is closest.
@@ -285,6 +337,7 @@ export class View {
         near = far;
         guest = p;
       });
+      if (viewer !== undefined && w?.players[viewer]?.at === s.place && PLACES[s.place].kind === 'blackjack') guest = poses?.[viewer];
       s.human.gazes = !!guest;
       if (guest) s.human.gaze.set(guest.x, guest.y + 1.5, guest.z);
       // The shark enjoys a visit.
@@ -295,6 +348,26 @@ export class View {
 
   private follow = new Follow();
   private following = false;
+  private hideables: THREE.Object3D[] = [];
+
+  /** Plants, lamps and ornaments nearer than 60 cm, people within arm's reach while walking, and whatever stands between camera and player, fade out and come back softly. */
+  private makeWay(dt: number, me?: { x: number; y: number; z: number }): void {
+    if (!this.hideables.length) this.scene.traverse((obj) => { if (obj.name === HIDEABLE) this.hideables.push(obj); });
+    const cam = this.camera.position, near = this.following ? WALKING : SITTING;
+    const player = me ? new THREE.Vector3(me.x, me.y + 1.2, me.z) : cam;
+    for (const obj of this.hideables) {
+      const at = obj.getWorldPosition(new THREE.Vector3());
+      const box = new THREE.Box3().setFromObject(obj);
+      fadeTo(obj, me && inWay(at, cam, player, 0.4, box) ? 0 : 1, dt);
+    }
+    for (const s of this.staff) {
+      fadeTo(s.human.root, me && inWay(s.human.root.position, cam, player, 0.35, undefined, near, TALL) ? 0 : 1, dt);
+    }
+    for (const guest of this.regulars.root.children) {
+      if (!guest.visible) continue;
+      fadeTo(guest, me && inWay(guest.position, cam, player, 0.35, undefined, near, TALL) ? 0 : 1, dt);
+    }
+  }
 
   private watch(dt: number, w: World, session: Session<World, Act, Event>, yaw: number, pitch: number): void {
     const p = w.players[session.me], pose = session.poses[session.me];
@@ -305,7 +378,8 @@ export class View {
     this.seatedness += ((place ? 1 : 0) - this.seatedness) * (1 - Math.exp(-9 * dt));
     const speed = place ? 0 : Math.hypot(pose.vx, pose.vz);
     if (!place && !down && !settings.first) {
-      this.follow.update(cam, { x: pose.x, y: pose.y, z: pose.z, speed }, { yaw, pitch }, dt, clearAisle, !this.following);
+      this.follow.update(cam, { x: pose.x, y: pose.y + ground(pose.x, pose.z), z: pose.z, speed }, { yaw, pitch }, dt, clearAisle, !this.following);
+      freeAisle(cam.position, pose);
       this.following = true;
       this.offset.set(0, 0);
       this.lean = this.shake = 0;
@@ -317,7 +391,10 @@ export class View {
     this.lean += ((down ? 0.3 : 0) - this.lean) * (1 - Math.exp(-10 * dt));
     const eye = down ? 0.8 : HIGH - this.seatedness * 0.08;
     const want = new THREE.Vector3(pose.x, pose.y + eye + (options.shake ? Math.cos(this.bob) ** 2 * 0.03 * Math.min(1, speed / 4) : 0), pose.z);
-    const framing = place && !down ? frameTable(place, want, this.tables.byKind.get(place.kind)!.camera, this.mouse) : undefined;
+    const framing = place && !down ? frameTable(place, want, this.tables.byKind.get(place.kind)!.camera, this.mouse, this.glance) : undefined;
+    this.glance.x *= Math.exp(-3.2 * dt);
+    this.glance.y *= Math.exp(-3.2 * dt);
+    want.y += ground(pose.x, pose.z);
     // Following on foot is exact. Sitting down and falling glide.
     const glide = place || down || this.seatedness > 0.05 ? 1 - Math.exp(-13 * dt) : 1;
     cam.position.lerp(want, cam.position.distanceTo(want) > 4 ? 1 : glide);
@@ -331,8 +408,10 @@ export class View {
     this.shake = Math.max(0, this.shake - dt);
     if (this.shake && options.shake) { cam.rotateX((Math.random() - 0.5) * 0.09 * this.shake); cam.rotateZ((Math.random() - 0.5) * 0.12 * this.shake); }
     const blend = 1 - Math.exp(-12 * dt);
-    cam.fov += ((framing?.fov ?? this.follow.lens(cam.aspect, speed, dt, 0)) - cam.fov) * blend;
-    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy), blend);
+    // Keep a neighbour in view to each side on a narrow phone. Seated cameras frame their own tables.
+    const extra = THREE.MathUtils.clamp(2 * Math.atan(0.61 / cam.aspect) * 180 / Math.PI - 78, 18, 30);
+    cam.fov += ((framing?.fov ?? this.follow.lens(cam.aspect, speed, dt, 0, extra)) - cam.fov) * blend;
+    this.offset.lerp(new THREE.Vector2(framing?.dx, framing?.dy ?? (cam.aspect < 1 && !down ? innerHeight * 0.047 : 0)), blend);
     if (this.offset.lengthSq() > 1) cam.setViewOffset(innerWidth, innerHeight, this.offset.x, this.offset.y, innerWidth, innerHeight);
     else if (cam.view) cam.clearViewOffset();
   }

@@ -3,11 +3,14 @@ import { sealed } from '../../../../test/sealing';
 import { physicsReady } from '../../../sim/physics';
 import { FakeNet } from '../../../../test/fakenet';
 import { Lobby } from '../../../net/lobby';
-import { Match, invited, type TableSession } from '../match';
-import { idleInput } from '../party/types';
+import { Match, invited } from '../../party/match';
+import type { Session } from '../../party/session';
+import { RULES } from '../sim/game';
+import type { World, Act, Event } from '../sim/world';
+type TableSession = Session<World, Act, Event>;
+import { idleInput } from '../../party/types';
 import { DAYS, standings } from '../sim/world';
 import { PLACES } from '../sim/room';
-import { RED } from '../games/roulette/rules';
 import type { Game } from '../sim/game';
 
 vi.mock('../../../net/heir', async (heir) => (await import('../../../../test/sealing')).watched(heir));
@@ -18,7 +21,7 @@ afterEach(() => void vi.useRealTimers());
 /** The usual plaza room, with only WebRTC replaced by a wire we can advance by hand. */
 class Friend {
   room: Lobby;
-  match?: Match;
+  match?: Match<World, Act, Event>;
   session?: TableSession;
   back = 0;
   constructor(net: FakeNet, i: number, key = 'key-' + i) {
@@ -35,11 +38,11 @@ class Friend {
       },
     }, net.join(name), key);
   }
-  open(): Match {
-    return this.match = new Match(this.room, (s) => this.session = s, () => {
+  open(): Match<World, Act, Event> {
+    return this.match = new Match(this.room, RULES, (s) => this.session = s, () => {
       this.back++;
       this.match = this.session = undefined;
-    });
+    }, 'broke-by-midnight');
   }
   tick(): void {
     if (!this.match?.ready() || !this.session) return;
@@ -84,10 +87,16 @@ it.each([2, 8])('plays five nights with %i friends, then starts again in the sam
   expect(w.players[seat].x).not.toBe(x);
   for (let day = 1; day <= DAYS; day++) {
     expect(w.day).toBe(day);
+    w.players[0].cash = 10000; // Keep a finalist in the room through all five nights.
     w.until = w.clock;
     step(3);
     if (w.dragging) w.until = w.clock;
     step(9);
+    if (day === DAYS) {
+      expect(w.phase).toBe('final');
+      w.until = w.clock; step(3);
+      w.until = w.clock; step(6);
+    }
     for (const f of friends) {
       expect(f.session!.world.phase).toBe(day === DAYS ? 'over' : 'night');
       if (day !== DAYS) f.session!.act({ k: 'ready' });
@@ -367,11 +376,11 @@ it('pays a bet that stayed open through a cut once', () => {
   host.open().start();
   advance(host);
   const g = table(host), w = g.world, seat = owner.session!.me;
-  const s = PLACES.findIndex((p) => p.kind === 'roulette');
+  const s = PLACES.findIndex((p) => p.kind === 'hilo');
   const p = w.players[seat];
   Object.assign(p, { x: PLACES[s].seats[0].x, z: PLACES[s].seats[0].z });
   g.act(seat, { k: 'sit', s });
-  g.act(seat, { k: 'bet', amt: 10, pick: RED });
+  g.act(seat, { k: 'bet', amt: 10, pick: 0 });
   expect(w.tables[s].bets).toHaveLength(1);
   const cash = p.cash;
   owner.room.close();

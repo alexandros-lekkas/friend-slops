@@ -111,12 +111,13 @@ def save(name, a, bend, deep):
 
 g = plan['grid']; W, H, D = g['nx'], g['ny'], g['nz']
 # The floor, just above the rugs. v = 0 is at the back wall, the first row of the picture.
-x0, x1, z0, z1, y = g['x'], g['x'] + g['w'], g['z'], g['z'] + g['d'], 0.02
-floor = mesh_of('floor', np.array([[x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0]], np.float32), 1)
-uv(floor, [[0, 1], [0, 0], [1, 0], [1, 1]])
-FW, FD = 1152, 832
+# Take the actual triangles, including the step down into the pit and the raised salon.
+surface = np.array(plan['carpet'], np.float32)
+floor = mesh_of('floor', surface, len(surface) // 3)
+uv(floor, [[(x - g['x']) / g['w'], 1 - (z - g['z']) / g['d']] for x, y, z in surface])
+FW, FD = round(g['w'] * 32), round(g['d'] * 32)
 light = bake(floor, FW, FD, 96 if draft else 512)[::-1]
-save('floor', soften(light, 0.8), 1.15, 0.6)
+save('floor', soften(light, 0.8), 1.15, 0.78)
 
 # The air: at every point a tiny square facing each of six ways. Pictures of W by D, heights across and ways down.
 ways = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], np.float32)
@@ -143,4 +144,4 @@ for _ in range(6):
             q = np.roll(k, step, axis); s += np.roll(fill * k[None, ..., None], step, axis + 1); c += q
     new = (k == 0) & (c > 0)
     fill[:, new] = s[:, new] / c[new][None, :, None]; k[new] = 1
-save('air', fill.reshape(AD, AW, 3), 0.44, 0.14)
+save('air', fill.reshape(AD, AW, 3), 0.44, 0.34)

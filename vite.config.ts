@@ -22,9 +22,10 @@ const rootIcon: Plugin = {
 /**
  * The film and its picture are for link previews, and the flat loading pictures only for the pages in tools/. Icons for a home
  * screen are fetched when it is put there, .woff is for browsers too old for the game, and nobody plays the licences.
+ * robots.txt is for crawlers, and Cloudflare may add its own lines in front of ours.
  * Of the emotes on the wheel only your own are kept: src/sheets.ts tells the worker which.
  */
-const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png)$|^art\/(share(-v\d+)?\.jpg|icon-(192|512|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
+const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png|robots\.txt)$|^art\/(share(-v\d+)?\.jpg|icon-(192|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
 const imports = new Map<string, string[]>();
@@ -40,7 +41,7 @@ const offlineFiles: Plugin = {
   closeBundle() {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
-    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'index.html' && !UNUSED.test(f)).sort();
+    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'assets.json' && f !== 'index.html' && f !== 'carry/index.html' && !UNUSED.test(f)).sort();
     const { groups, versions, sizes, first } = packs(['index.html', ...files], imports, (name: string) => readFileSync(`${out}/${name}`));
     console.log('Offline bytes (Brotli 4)', sizes, 'First page with plaza', first);
     const worker = readFileSync('public/sw.js', 'utf8')
@@ -50,6 +51,8 @@ const offlineFiles: Plugin = {
         Object.keys(groups).filter((name) => name !== 'page').map((name) => [name, { version: versions[name], files: groups[name] }])
       )) + ';');
     writeFileSync(`${out}/sw.js`, worker);
+    // Also what only a gate or a setting asks for, so the next release can keep it for open pages (deploy/keep.mjs).
+    writeFileSync(`${out}/assets.json`, JSON.stringify(globSync('assets/*.*', { cwd: out }).map((f) => `/${f}`).sort()));
   },
 };
 
@@ -105,7 +108,8 @@ const earlyFiles: Plugin = {
   apply: 'build',
   transformIndexHtml: {
     order: 'post',
-    handler(_html, { bundle }) {
+    handler(_html, { bundle, path }) {
+      if (path.startsWith('/carry/')) return [];
       const first = new Set(['totem.bin']);
       const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => first.has(n))).map((f) => f.fileName).sort();
       // Asked for by the page itself and picked up in shapes.ts. Safari does not find what a preload link has fetched, and fetches it again.
@@ -149,5 +153,5 @@ export default defineConfig({
   // It starts workers by an address next to its own files, which moving them in advance would lose. What it takes from three is prepared with ours, or there would be two.
   optimizeDeps: { exclude: ['three-speedrun'], include: ['three', ...addons()] },
   worker: { format: 'es', plugins: () => [physicsFile] },
-  build: { target: 'es2023', chunkSizeWarningLimit: 1200 },
+  build: { rolldownOptions: { input: { index: 'index.html', carry: 'carry/index.html' } }, target: 'es2023', chunkSizeWarningLimit: 1200 },
 });

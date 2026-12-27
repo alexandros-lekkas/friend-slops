@@ -8,7 +8,7 @@ import type { Kind } from '../sim/room';
 import { ACTS, LASTS, stance as footing, type Act, type Doing } from './acts';
 import { ARM, CHEST, FINGERS, FOOT, FORE, HAND, HEAD, HIPS, SHIN, SKIRT, THIGH, handOf } from './bones';
 import { clearWay, falling, FALL, RISE, rising } from './floor';
-import { holding, type Hold } from './holds';
+import { holding, peek, type Hold } from './holds';
 import type { Manner } from './manners';
 import { bounce, dealing, lending, glance, sitting, standing, talking, washing, type House, type Idle } from './idle';
 import { Posing, turn } from './posing';
@@ -54,6 +54,8 @@ export interface Stance {
   climb?: number;
   /** A pose kept for a picture (holds.ts), and where the rail is from the feet: how high, how far ahead. */
   hold?: Hold;
+  /** A public table action and the game clock when it started. */
+  move?: { act: Act; at: number };
   rail?: readonly [high: number, ahead: number];
   phase?: 'open' | 'count' | 'run' | 'deal' | 'done';
   since: number;
@@ -80,6 +82,11 @@ export class Motion {
   private blend = 12;
   private mode: Mode = '';
   private act?: Act;
+  private move?: Stance['move'];
+  /** The table draws the revealed cards after the first 0.4 seconds. */
+  release?: { show: boolean; t: number };
+  piles = 1;
+  gathering?: number;
   private hold?: Hold;
   private since = 0;
   private turning = false;
@@ -147,6 +154,11 @@ export class Motion {
     if (dt > 0.25 || !this.mode) this.mode = '';
     const fresh = !this.mode;
     if (fresh) { this.heading = s.yaw; this.slow = { x: s.vx, z: s.vz }; }
+    if (s.move && (this.move?.act !== s.move.act || this.move.at !== s.move.at)) {
+      const elapsed = Math.max(0, s.now - s.move.at);
+      if (elapsed < LASTS[s.move.act]) this.does(s.move.act, -elapsed);
+    }
+    this.move = s.move;
     if (this.act && (this.since += dt) > LASTS[this.act]) this.act = undefined;
 
     // --- What they are at -------------------------------------------------------------------------------
@@ -184,8 +196,14 @@ export class Motion {
     if (resting !== this.resting) { this.resting = resting; if (!fresh) this.carry(11); }
     if (rests[0] && !rests[1] && s.hold !== 'cards') doing.lead = 0;
     doing.table = rests[doing.lead] ?? (s.at && this.act === 'bet' ? restAt(s.at, s.seat, doing.lead, true) : undefined);
-    const betting = this.act === 'bet' && doing.table && doing.t >= 0 && !s.down;
-    this.chip = betting && doing.t < 0.39 ? doing.lead : undefined;
+    const push = this.act === 'allin';
+    const betting = (this.act === 'bet' || push) && doing.table && doing.t >= 0 && !s.down;
+    this.chip = betting && doing.t < (push ? 0.56 : 0.39) ? doing.lead : undefined;
+    this.piles = push ? 3 : 1;
+    this.gathering = this.act === 'rake' && !s.down && s.at === 'poker' && doing.t > 0.21 && doing.t < 1.14
+      ? step(0.35, 1.04, doing.t) : undefined;
+    this.release = (this.act === 'fold' || this.act === 'show') && doing.t < 0.4 && doing.t >= 0 && !s.down && s.at === 'poker'
+      ? { show: this.act === 'show', t: doing.t } : undefined;
     const idle: Idle = { now: s.now, own: this.own, calm: this.calm, tense: this.tense, rests: rests.map(Boolean) };
     b.phase = 0;
     b.stand();
@@ -203,7 +221,7 @@ export class Motion {
         if (mode === 'seat') this.sit(s, rests, idle);
         else this.walk(lean, roll, dip, s.now, rests, post);
         if (s.job) this.work(s, dt);
-        else if (s.hold) holding(b, s.hold, s.now, this.own, s.rail?.[0] ?? (rests[0]?.high ?? 0.96) + this.manner.palm * 0.7, s.rail?.[1] ?? rests[0]?.ahead ?? 0.42);
+        else if (s.hold || this.release) holding(b, this.release ? 'cards' : s.hold!, s.now, this.own, s.rail?.[0] ?? (rests[0]?.high ?? 0.96) + this.manner.palm * 0.7, s.rail?.[1] ?? rests[0]?.ahead ?? 0.42);
         else if (s.at === 'sink') washing(b, s.now, this.own);
         else if (mode === 'seat' || s.at) sitting(b, idle);
         else standing(b, idle);
@@ -276,7 +294,11 @@ export class Motion {
     const [aside, down] = glance(s.now, this.own), idle = this.calm * (s.look ? 0.3 : 1) * (this.act || s.hold ? 0 : 1);
     b.add(C.nw, this.lookW.step(clamp(to + aside * idle, -1.2, 1.2), dt));
     b.add(C.np, this.lookP.step(tip + down * idle, dt));
-    if (s.hold === 'cards') b.w[C.np] = clamp(b.w[C.np], -0.12, 0.16);
+    if (s.hold === 'cards') {
+      const inspecting = peek(s.now, this.own);
+      b.w[C.nw] += (0.25 - b.w[C.nw]) * inspecting;
+      b.w[C.np] = clamp(b.w[C.np], -0.12, 0.16) + 0.19 * inspecting;
+    }
     // The chest goes some of the way.
     b.add(C.cw, this.lookW.x * 0.22 * (1 - this.going));
   }
@@ -296,20 +318,22 @@ export class Motion {
       const q = frac(2 * steps.cycle - duty + 0.06), q2 = q - 0.045 * sin(PI * 2 * q);
       const flight = (max(0, 0.5 - duty) * way[W.stride]) / max(steps.pace, 0.6), soar = step(0.5, 0.36, duty);
       const bob = m * size * (soar > 0 ? -cos(PI * 2 * q2) * lerp(-0.008, min(0.03, 0.75 * flight * flight) + 0.008, soar) : cos(PI * 2 * q2) * 0.023);
+      // Plant the hip on the supporting foot before the shoulders follow through.
       const over = cos(a - PI * duty) * m;
+      const follow = cos(a - PI * duty - 0.34) * m;
       const { sway } = this.manner;
-      w[C.hx] = over * lerp(0.054, 0.023, soar) * sway * size - roll * 0.12;
+      w[C.hx] = over * lerp(0.06, 0.023, soar) * (0.34 + 0.66 * sway) * size - roll * 0.12;
       const land = m * size * step(0.52, 0.65, q) * step(0.95, 0.65, q);
-      w[C.hy] = tall - way[W.crouch] * size - 0.017 * land + bob * this.manner.bounce - dip + breath * 0.005 * still;
+      w[C.hy] = tall - way[W.crouch] * size - 0.028 * land + bob * this.manner.bounce - dip + breath * 0.005 * still;
       w[C.hz] = post - dip * 0.15;
       w[C.hp] = way[W.lean] * m + lean + dip * 0.5;
       w[C.hw] = -lead * way[W.hips] - this.spin * 0.02;
-      w[C.hr] = over * 0.065 * sway + roll;
+      w[C.hr] = over * 0.089 * sway + roll;
       w[C.cp] = way[W.hunch] + breath * 0.028 + dip * 1.3 - bob * 1.05;
       w[C.cw] = lead * (way[W.hips] + way[W.chest] * 1.72) + this.spin * 0.024;
-      w[C.cr] = -over * 0.17 * sway - roll * 0.4;
+      w[C.cr] = -follow * 0.185 * sway - roll * 0.4;
       w[C.np] = way[W.lean] * 0.2 * m + dip * 0.7 + breath * 0.006;
-      w[C.nr] = roll * 0.3;
+      w[C.nr] = roll * 0.3 + follow * 0.039 * sway;
       if (rests[0] || rests[1]) { w[C.hp] += 0.12; w[C.cp] += 0.12; }
       return;
     }
@@ -346,6 +370,11 @@ export class Motion {
       const reach = far ? clamp((far - 0.36 * size) / 0.32, 0, 1) : 0;
       w[C.hy] = hip + (b.tall - f.hip[1]); w[C.hz] = -0.05 * size + 0.05 * reach;
       w[C.hp] = 0.04 + 0.2 * reach + (far ? 0 : 0.05); w[C.cp] = 0.09 + 0.17 * reach + breath * 0.028 + this.manner.hunch * 0.6; w[C.np] = 0.02;
+      if (!s.job) {
+        w[C.hp] += 0.085 * this.tense;
+        w[C.cp] += 0.055 * this.tense;
+        w[C.np] -= 0.07 * this.tense;
+      }
       // Up on one hip, over, and down into the leather.
       if (s.climb !== undefined && s.climb < 1) { const up = sin(PI * step(0, 0.85, s.climb)); w[C.hy] += 0.075 * size * up; w[C.hp] += 0.22 * up; w[C.hr] += 0.1 * up; }
       // Whoever reaches with one hand turns that shoulder to it.
@@ -361,7 +390,11 @@ export class Motion {
     }
     for (const i of [0, 1]) {
       const side = i ? -1 : 1, rest = rests[i];
-      if (rest) this.rest(i, rest.high, rest.ahead, rests[1 - i]?.ahead);
+      if (rest && s.at === 'poker' && s.hold === 'cards' && i === 1) {
+        // Anchor the betting hand at the near edge while the other one reads.
+        b.palm(i, -0.13 - 0.06 * own, rest.high + 0.046, rest.ahead + 0.014, 1, 0.13, 0.45);
+        b.elbow(i, 0.55 + 0.63 * own); b.grip(i, 0.24);
+      } else if (rest) this.rest(i, rest.high, rest.ahead, rests[1 - i]?.ahead);
       else {
         // On the thigh, near the knee.
         b.palm(i, side * (f.hip[0] + 0.035 * size), hip + 0.115 * size, 0.2 * size, 1, 0.16, 0.3, 0.12);

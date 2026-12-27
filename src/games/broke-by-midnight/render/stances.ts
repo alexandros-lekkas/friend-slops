@@ -1,11 +1,38 @@
 /** What everybody's body is at, read from the world. Only from what all can see, so every browser shows the same. */
 import type { Act } from '../people/acts';
 import type { Job, Stance } from '../people/motion';
-import type { Body } from '../party/types';
-import { holding } from '../games/poker/rules';
+import type { Body } from '../../party/types';
+import { accusation } from '../games/liars/call';
+import { holding, live, TURN } from '../games/poker/rules';
 import { PLACES } from '../sim/room';
 import type { Event, World } from '../sim/world';
 import { weight, windfall } from './moods';
+
+/** The same tells for friends and guests. Only public bets, seats and actions matter, never card values. */
+export function pokerPose(w: World, place: number, id: number): Partial<Stance> | undefined {
+  const t = w.tables[place], k = t?.poker, h = k?.hands.find(hand => hand.p === id);
+  if (!k || !h) return;
+  const turn = k.hands[k.turn];
+  const seat = turn && turn.p !== id ? PLACES[place].seats[turn.seat] : undefined;
+  const pose: Partial<Stance> = {
+    hold: holding(t, id) ? 'cards' : undefined,
+    tense: !h.out && k.round !== 5 && (k.round >= 3 || k.raises > 0 || turn?.p === id),
+    look: seat && { x: seat.x, y: 1.38, z: seat.z },
+  };
+  if (h.out) pose.move = { act: 'fold', at: h.at };
+  else if (k.round === 5) {
+    if (h.won !== h.all) pose.move = { act: (h.won ?? 0) > h.all ? 'rake' : 'lose', at: k.since };
+  } else if (k.showing) {
+    const at = k.since + live(k).indexOf(h) * TURN;
+    if (w.clock < at) pose.hold = 'cards';
+    else pose.move = { act: 'show', at };
+  } else {
+    // Collect clears the turn label as soon as the last player closes a street.
+    const action = h.did ?? h.last;
+    if (action) pose.move = { act: action === 'all in' ? 'allin' : action === 'check' ? 'check' : 'bet', at: h.at };
+  }
+  return pose;
+}
 
 export function stance(w: World, i: number, body: Body, talks: boolean, look?: Stance['look']): Partial<Stance> {
   const p = w.players[i], t = w.tables[p.at];
@@ -13,7 +40,9 @@ export function stance(w: World, i: number, body: Body, talks: boolean, look?: S
   return {
     now: w.clock, vx, vy, vz, yaw, pitch, at: PLACES[p.at]?.kind, seat: Math.max(0, p.seat), talks, look,
     tense: Boolean(t && (t.phase === 'run' || t.phase === 'deal') && t.bets.some((b) => b.p === i && b.pay === undefined)),
-    hold: holding(t, i) ? 'cards' : undefined, down: Math.max(0, p.down - w.clock), drag: w.dragging && p.short, air: body.y > 0.02 && Math.abs(vy) > 0.5,
+    ...pokerPose(w, p.at, i),
+    ...accusation(t, i),
+    down: Math.max(0, p.down - w.clock), drag: w.dragging && p.short, air: body.y > 0.02 && Math.abs(vy) > 0.5,
   };
 }
 

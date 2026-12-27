@@ -61,7 +61,7 @@ export function base(k: Kit, o: Outline, { lean = 0.17, color = BODY, body = und
   if (!body) panels(k, o, 0.17, 0.69, (y) => -lean * (0.78 - y) / 0.69);
   k.add('metal', BRASS, sweep(grown(o, -lean), [[0.05, 0], [0.05, 0.075], [0.035, 0.095], [-0.03, 0.1]]));
 }
-export const LEATHER_RED = 0x611827, WALNUT = 0x371c12;
+export const LEATHER_RED = 0x4c0a1a, WALNUT = 0x371c12;
 
 export function lowLamp(k: Kit, at: Point, y = 0.5) {
   k.from(at.x, y, at.z);

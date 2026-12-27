@@ -1,0 +1,157 @@
+import type { Plaza } from '../plaza/plaza';
+import type { Stage } from '../render/stage';
+import type { Library, Visit } from './gate';
+import { GATES, keepGame, type GameName, type Gate, type Open } from './load';
+import { invited } from './party/match';
+import { settings } from '../settings';
+
+type Page = Omit<Library, 'id' | 'outside' | 'finish' | 'talking'> & {
+  stage: Stage;
+  island(): boolean;
+  back(): void;
+};
+
+/** Only the module is cached. All scenery, listeners and match state belong to one visit. */
+export class Shell {
+  active?: Visit;
+  private gate?: Gate;
+  private ready = new Map<Gate, Open>();
+  private loading = new Map<Gate, Promise<void>>();
+  private ended = new Set<number>();
+  private arrival?: { round: number; timer: number };
+
+  constructor(private page: Page) {}
+
+  private prepare(gate: Gate): Promise<void> {
+    if (!gate.load || this.ready.has(gate)) return Promise.resolve();
+    const pending = this.loading.get(gate);
+    if (pending) return pending;
+    // Sounds only this game has. They are made while somebody walks up to it.
+    this.page.sound.need(gate.game);
+    const load = gate.load().then(({ default: open }) => { this.ready.set(gate, open); keepGame(gate.game as GameName); })
+      .finally(() => this.loading.delete(gate));
+    this.loading.set(gate, load);
+    return load;
+  }
+
+  connect(plaza: Plaza): void {
+    const ready = plaza.ready;
+    plaza.nearGate = (gate) => {
+      if (gate.load && !this.loading.has(gate) && !this.ready.has(gate))
+        void this.prepare(gate).catch(() => plaza.slop.say('Try again in a moment!'));
+    };
+    plaza.ready = (gate) => {
+      if (!gate.load) return ready(gate);
+      plaza.nearGate?.(gate);
+      return this.ready.has(gate);
+    };
+  }
+
+  private open(gate: Gate): Visit {
+    if (this.active && this.gate === gate) return this.active;
+    this.close();
+    this.gate = gate;
+    const { stage } = this.page;
+    return this.active = this.ready.get(gate)!({
+      ...this.page, id: gate.game,
+      outside: () => stage.plaza?.comeOut(),
+      finish: () => {
+        const room = this.page.room(), plaza = stage.plaza;
+        const back = () => {
+          if (this.page.room() !== room || this.page.island() || this.active?.match) return;
+          plaza?.enter(false);
+          this.page.back();
+        };
+        if (plaza && !plaza.wipe.busy) plaza.wipe.close(gate.color, back);
+        else back();
+      },
+      talking: () => new Set([...document.getElementById('members')!.children].flatMap((row, i) => {
+        const seat = this.active?.match ? this.active.match.seatOf(i) : i;
+        return seat !== undefined && row.classList.contains('speaks') ? [seat] : [];
+      })),
+    });
+  }
+
+  close(): void {
+    if (!this.active) return;
+    this.active.dispose();
+    this.active = this.gate = undefined;
+    this.page.sound.levels(settings.sounds, settings.music);
+  }
+
+  frame(dt: number, seconds: number): boolean {
+    const { stage, sound } = this.page, plaza = stage.plaza;
+    const gate = this.active?.match ? this.gate : stage.showing === 'lobby' ? plaza?.inside : undefined;
+    if (gate?.load && this.page.room() && !this.page.island() && this.ready.has(gate)) {
+      const game = this.open(gate);
+      if (!game.visible) {
+        if (plaza) plaza.hands.on = false;
+        stage.onPlaza = false;
+        delete document.body.dataset.plaza;
+        document.body.dataset.inside = gate.game;
+        document.getElementById('menu')!.hidden = true;
+        if (game.ownSound) sound.mute(true);
+      }
+      if (!game.match) plaza?.idle();
+      game.frame(dt, seconds);
+      plaza?.wipe.open();
+      return true;
+    }
+    if (this.active) {
+      this.close();
+      document.getElementById('menu')!.hidden = this.page.island();
+    }
+    return false;
+  }
+
+  cancel(): void {
+    clearTimeout(this.arrival?.timer);
+    this.arrival = undefined;
+  }
+
+  newRoom(): void {
+    this.cancel();
+    this.ended.clear();
+    this.close();
+  }
+
+  /** The host can end a round while the game code or the first snapshot is in flight. */
+  receive(peer: string, data: unknown): void {
+    const room = this.page.room();
+    if (!room || this.page.island()) return;
+    const m = data as { game: string; round: number; t: string };
+    if (!Number.isSafeInteger(m?.round) || this.ended.has(m.round)) return;
+    if (room.hosting) return this.active?.receive(room, peer, data);
+    if (m.t === 'end') {
+      this.ended.add(m.round);
+      if (this.arrival?.round === m.round) this.cancel();
+    }
+    if (m.t !== 'come' || this.active?.match) {
+      this.active?.receive(room, peer, data);
+      if (this.active?.current && this.arrival?.round === m.round) this.cancel();
+      return;
+    }
+    const gate = GATES.find((g) => g.game === m.game);
+    if (!gate?.load || !invited(data) || this.arrival?.round === m.round) return;
+    if (this.arrival) this.ended.add(this.arrival.round);
+    this.cancel();
+    const decline = () => room.gate('', { t: 'decline', game: gate.game, round: m.round });
+    const pending = this.arrival = { round: m.round, timer: window.setTimeout(() => {
+      if (this.page.room() !== room || this.arrival !== pending) return;
+      this.ended.add(m.round);
+      this.cancel();
+      if (this.active?.match) this.active.end();
+      else decline();
+      this.page.stage.plaza?.slop.say('Couldn’t join this round.');
+    }, 45000) };
+    void this.prepare(gate).then(() => {
+      if (this.page.room() === room && !this.page.island() && this.arrival === pending) this.open(gate).receive(room, peer, data);
+    }).catch(() => {
+      if (this.page.room() !== room || this.arrival !== pending) return;
+      this.ended.add(m.round);
+      this.cancel();
+      decline();
+      this.page.stage.plaza?.slop.say('Try again in a moment!');
+    });
+  }
+}

@@ -47,7 +47,7 @@ function put(g: Game, t: Table, h: Hand, amt: number): number {
   return amt;
 }
 function fold(t: Table, h: Hand, now: number): void {
-  Object.assign(h, { out: true, did: 'fold', at: now });
+  Object.assign(h, { out: true, did: 'fold', last: 'fold', at: now });
   const bet = t.bets.find((b) => b.p === h.p);
   if (bet) bet.pay = 0;
 }
@@ -69,6 +69,7 @@ function say(g: Game, t: Table, s: number, h: Hand, what: 'fold' | 'call' | 'rai
     const amt = put(g, t, h, cost + extra);
     k.price = Math.max(k.price, h.bet);
     h.did = h.allIn ? 'all in' : extra ? (old ? 'raise' : 'bet') : cost ? 'call' : 'check';
+    h.last = h.did;
     h.at = w.clock;
     if (amt) g.events.push({ k: 'bet', p: h.p, s, amt });
   }
@@ -86,7 +87,7 @@ function reveal(g: Game, t: Table): void {
   const k = t.poker!;
   const [c] = deal(1, [...k.board, ...k.hands.flatMap((h) => h.cards)], g.luck);
   k.board.push(c);
-  g.events.push({ k: 'card', p: -1 });
+  g.events.push({ k: 'card', p: -1, s: g.world.tables.indexOf(t) });
   t.until = g.world.clock + REVEAL;
 }
 
@@ -144,7 +145,11 @@ function end(g: Game, t: Table): void {
   share(k.hands, k.board);
   for (const h of k.hands) {
     const from = purse(w, h.p), won = h.won!;
-    if (from) from.cash += won;
+    if (from) {
+      const before = from.cash;
+      from.cash += won;
+      if (h.p >= 0 && from.cash > before) w.players[h.p].earned = w.clock;
+    }
     const bet = t.bets.find((b) => b.p === h.p);
     if (bet) {
       bet.pay = won;
@@ -197,7 +202,7 @@ export const rules: TableRules = {
       g.events.push({ k: 'bet', p: h.p, s, amt });
     }
     g.go(t, 'run', 1.15);
-    g.events.push({ k: 'card', p: k.in[0] });
+    g.events.push({ k: 'card', p: k.in[0], s });
   },
   step(g, t, s) {
     const w = g.world, k = t.poker!, late = w.clock >= t.until;

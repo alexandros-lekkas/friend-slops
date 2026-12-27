@@ -63,7 +63,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const m = new THREE.Matrix4(), size = new THREE.Vector3(), c = new THREE.Color();
   const flipAxis = new THREE.Matrix4();
   const facing = new THREE.Matrix4().makeRotationY(Math.PI / 2);
-  const reveal = ids.map(() => ({ count: 0, at: -1, from: 0, take: 0 }));
+  const reveal = ids.map(() => ({ count: 0, at: -1, take: 0 }));
   const screens = ids.map((s) => {
     const screen = new Screen(1.02, 0.13, 512, 66, 1.15);
     screen.mesh.rotation.y = Math.PI / 2;
@@ -126,7 +126,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
           k.turned('metal', 0xb3adb6, [[0.056, -0.02], [0.05, 0.01], [0.034, 0.02], [0.026, 0.108], [0, 0.114]], horn(0.262), 8);
         }
       }
-      sign('MINES', 0xffb52e, 0.95, -17.65, 3.4, 5.5, Math.PI / 2);
+      sign('MINES', 0xffb52e, 0.95, -17.65, 3.4, -12.3, Math.PI / 2);
     },
     event(view, e, _w, me, at) {
       if (e.k !== 'bomb' || !at) return;
@@ -153,12 +153,10 @@ export function scene(tables: Tables, ids: number[]): Scene {
         if (last.count !== open.length || last.take !== take) {
           last.count = open.length;
           last.at = w.clock;
-          last.from = last.take;
           last.take = take;
         }
         const age = Math.max(0, w.clock - last.at);
         const turn = Math.min(1, age / 0.26);
-        const amount = Math.round(take + (last.from - take) * (1 - Math.min(1, age / 0.28)) ** 2);
         for (let i = 0; i < TILES; i++) {
           const safe = open.includes(i), hit = i === bomb;
           const focus = mine.s === s && mine.over === i && !safe && !hit;
@@ -176,7 +174,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
           if (show) put(gems, gem++, s, i, 0.035 + lift * 0.05, 0xffffff, 1, 1 + lift * 0.24);
         }
         if (bomb >= 0) put(bombs, blown++, s, bomb, 0.03, 0x2a0a10, 1, 1 + Math.sin(w.clock * 20) * 0.08, 0.7);
-        screens[n].show(JSON.stringify([!!b, open.length, bomb, amount]), (g, cw, ch) => {
+        screens[n].show(JSON.stringify([!!b, open.length, bomb, take]), (g, cw, ch) => {
           g.fillStyle = '#190c0b'; g.fillRect(0, 0, cw, ch);
           g.strokeStyle = '#db862d'; g.lineWidth = 3;
           g.beginPath(); g.roundRect(2, 2, cw - 4, ch - 4, 28); g.stroke();
@@ -185,7 +183,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
             g.beginPath(); g.arc(x, ch / 2, 5, 0, 2 * Math.PI); g.fill();
           }
           g.fillStyle = bomb >= 0 ? '#ff5a4a' : '#ffcf6a'; g.font = `54px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText(bomb >= 0 ? 'BOOM' : b && open.length ? money(amount) : b ? 'PICK A TILE' : `${BOMBS} MINES`, cw / 2, ch / 2 + 4, cw - 134);
+          g.fillText(bomb >= 0 ? 'BOOM' : b && open.length ? money(take) : b ? 'PICK A TILE' : `${BOMBS} MINES`, cw / 2, ch / 2 + 4, cw - 134);
         });
       });
       gems.count = gem;

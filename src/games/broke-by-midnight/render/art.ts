@@ -1,4 +1,5 @@
 /** Every picture in the casino, drawn in code. */
+import { PLAIN } from '../../../render/quality';
 import * as THREE from 'three';
 import { SEAT_ANGLES } from '../sim/room';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -91,19 +92,22 @@ export function carpet(half: THREE.Vector2): THREE.MeshStandardMaterial {
       float inside(float d) { float a = max(fwidth(d), .0005); return 1. - smoothstep(-a, a, d); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       {
-        const vec3 plum = vec3(.0415, .0084, .0245), ink = vec3(.0085, .0275, .0335), wine = vec3(.066, .0075, .021), brass = vec3(.3, .165, .052);
-        vec2 mid = spot - vec2(0., 4.15);
+        const vec3 plum = vec3(.036, .0036, .0118), ink = vec3(.0048, .0175, .0165), wine = vec3(.07, .0055, .017), baize = vec3(.007, .031, .0195), brass = vec3(.21, .125, .044);
+        vec2 mid = spot - vec2(0., 5.88);
         float disc = length(mid);
-        // Runners: a loop round the five tables, one from the doors, one on to the shark's desk.
-        float way = abs(slab(spot - vec2(0., 1.45), vec2(11.3, 7.4), 2.6)) - .74;
-        way = min(way, slab(spot - vec2(0., 11.), vec2(.95, 2.4), 0.));
-        way = min(way, slab(spot - vec2(0., 7.2), vec2(.74, 1.6), 0.));
-        way = min(way, slab(spot - vec2(0., -7.6), vec2(1.7, 1.7), 0.));
+        // Runners: a loop round the pit, branching from the doors and leading up to the salon.
+        float way = abs(slab(spot - vec2(0., -.4), vec2(9.27, 6.35), 2.1)) - .81;
+        way = min(way, slab(spot - vec2(0., 10.), vec2(1.6, 5.), 0.));
+        way = min(way, slab(spot - vec2(0., 4.25), vec2(1.6, 3.5), 0.));
+        way = min(way, slab(spot - vec2(0., -9.1), vec2(1.7, 2.7), 0.));
         way = min(way, disc - 2.3);
+        way = min(way, slab(spot - vec2(-7.3, 5.97), vec2(5.1, .8), .75));
         float rim = abs(slab(spot, extent, 0.) + .98) - .3;
         float path = min(way, rim);
         float grey = dot(diffuseColor.rgb, vec3(.3333)) * 2.02;
-        vec3 floorColor = mix(plum, ink, inside(path)) * mix(grey, mix(1., grey, .78), inside(path));
+        // The sunken pit has its own green, so its edge shows from the door.
+        float pit = slab(spot - vec2(0., -.475), vec2(8.35, 5.125), 0.);
+        vec3 floorColor = mix(mix(plum, baize, inside(pit)), ink, inside(path)) * mix(grey, mix(1., grey, .78), inside(path));
         float gold = max(thread(path + .05, .017), thread(path + .125, .006) * .7);
         // The clock: twelve rays, twelve ticks, both hands at the top.
         float turn = atan(mid.x, -mid.y), hour = abs(fract(turn / 6.28318 * 12. + .5) - .5) / 12. * 6.28318 * disc;
@@ -136,13 +140,13 @@ export function carpet(half: THREE.Vector2): THREE.MeshStandardMaterial {
 /** Emerald paper with small lanterns, two to a square. */
 export function wallpaper(): THREE.Texture {
   const t = paint(512, 512, (g, w) => {
-    g.fillStyle = '#17544a';
+    g.fillStyle = '#0d352d';
     g.fillRect(0, 0, w, w);
     const motif = (x: number, y: number) => {
       g.save();
       g.translate(x, y);
       g.scale(0.78, 0.78);
-      g.strokeStyle = '#347a69';
+      g.strokeStyle = '#2c6050';
       g.lineWidth = 5;
       for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
         g.beginPath();
@@ -158,7 +162,7 @@ export function wallpaper(): THREE.Texture {
       g.restore();
     };
     for (const [x, y] of [[128, 128], [384, 384], [128, 640], [384, -128]]) motif(x, y);
-    g.strokeStyle = '#47856377'; g.lineWidth = 3;
+    g.strokeStyle = '#8a713f66'; g.lineWidth = 3;
     for (const x of [-128, 128, 384, 640]) for (const side of [-1, 1]) {
       g.beginPath(); g.moveTo(x, 0);
       g.bezierCurveTo(x + side * 72, 94, x + side * 116, 100, x + side * 128, 256);
@@ -264,16 +268,16 @@ export function neon(signs: Sign[]): THREE.Mesh {
     signs.forEach(({ text, color }, i) => {
       const x = width / 2, y = height * (i + 0.5) + 6;
       g.shadowColor = g.strokeStyle = css(color);
-      for (const [blur, weight] of [[38, 14], [14, 11]]) {
-        g.shadowBlur = blur;
-        g.lineWidth = weight;
-        g.strokeText(text, x, y);
-      }
+      // A bent tube round each letter. Its middle stays dark, so the word reads through the glow.
+      // Weak machines have no glow pass, so there the glow is painted.
+      if (PLAIN) { g.shadowBlur = 46; g.lineWidth = 12; g.strokeText(text, x, y); }
+      g.shadowBlur = 16;
+      g.lineWidth = 9;
+      g.strokeText(text, x, y);
       g.shadowBlur = 0;
-      g.fillStyle = css(color) + '88';
-      g.fillText(text, x, y);
-      g.strokeStyle = '#ffffffdd';
-      g.lineWidth = 5;
+      g.fillStyle = '#000';
+      g.strokeStyle = PLAIN ? '#fffffff0' : '#ffffff99';
+      g.lineWidth = PLAIN ? 4.5 : 3;
       g.strokeText(text, x, y);
     });
   });
@@ -284,7 +288,7 @@ export function neon(signs: Sign[]): THREE.Mesh {
     return panel.rotateY(ry).translate(x, y, z);
   });
   const mat = new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-  mat.color.setScalar(1.25);
+  mat.color.setScalar(0.8);
   return new THREE.Mesh(mergeGeometries(panels), mat);
 }
 

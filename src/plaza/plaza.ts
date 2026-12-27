@@ -25,7 +25,7 @@ import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
 import { Hands } from './hands';
-import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, destination, towards, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
+import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, destination, towards, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { Wipe } from './wipe';
 import { build, type Built } from './place';
@@ -62,9 +62,11 @@ export class Plaza {
   readonly hands = new Hands();
   readonly slop = new Slop();
   readonly wipe = new Wipe();
+  listen?: (list: readonly Body[], me: number, yaw: number, title: boolean) => void;
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
+  nearGate?: (gate: Gate) => void;
   ready: (gate: Gate) => boolean = () => false;
 
   constructor(private view: Drawing) {
@@ -277,6 +279,7 @@ export class Plaza {
         const step = this.target && towards(b, this.target);
         if (!step) this.target = undefined;
         walk(b, step ? { ...step, jump: push.jump } : push, dt);
+        if (!this.title && this.nearGate) for (const g of GATES) if (onPad(g, b.x, b.z)) this.nearGate(g);
         const gate = !this.title && throughGate(b.x, b.z);
         if (gate && this.ready(gate)) this.wipe.close(gate.color, () => { if (!this.title && !b.room) this.into(b, GATES.indexOf(gate) + 1); });
       }
@@ -403,6 +406,7 @@ export class Plaza {
     // The first moment of the title, as in its picture.
     const step = this.title && !time ? 0.0005 : min(0.1, dt);
     this.move(step, time);
+    this.listen?.(this.bodies, this.me, this.hands.yaw, this.title);
     this.toys?.update(this.title ? [] : this.bodies, time, step, this.hands.yaw, swaying(), this.bodies[this.me]);
     this.look(step);
     this.watch(step);

@@ -75,6 +75,8 @@ type FromGuest =
   | { t: 'member'; member: Member }
   /** I press Leave: nobody has to keep my place. A page that only goes says nothing. */
   | { t: 'bye' }
+  /** The page is closing or reloading. Keep my place, but do not wait for the line to die. */
+  | { t: 'away' }
   /** I have seen how this match ended, with whoever ran it before. */
   | { t: 'seen'; match: number }
   /** To a host nobody heard for a while: somebody else runs the match now. */
@@ -573,6 +575,11 @@ export class Lobby {
       if (this.places.has(guest.key)) this.left.add(guest.key);
       this.free(guest.key);
       return foe ? this.callOff(guest.member.name) : undefined;
+    }
+    // Reload or a closed tab: drop them from the list at once, and keep the place as if the line had broken.
+    if (message.t === 'away') {
+      if (this.guests.has(peer)) this.lose(peer);
+      return;
     }
     // Whoever says so is with somebody else. When that was the last one here, it is worth a look.
     if (message.t === 'newer' && typeof message.dice === 'number') {
@@ -1979,6 +1986,9 @@ export class Lobby {
       for (const peer of this.guests.keys()) this.tell(peer, { t: 'bye' });
       this.saidBye = true;
     }
+    // A page that only goes used to say nothing, so friends waited for the dead line (about nine seconds).
+    // Close at once: a reload comes back under the same name in tests, and a delayed close would throw that page out.
+    if (!this.hosting && returning && this.hostPeer) this.tell(this.hostPeer, { t: 'away' });
     // As in handOver, let the last word leave the browser. Otherwise a friend waits for a reload.
     if (this.saidBye) setTimeout(() => this.link.close(), 400);
     else this.link.close();

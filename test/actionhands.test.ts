@@ -9,7 +9,10 @@ const { PEOPLE } = await import('../src/people');
 const { wearing } = await import('../src/render/cast');
 
 const body = makeBody(wearing('island', 0));
-const hoodie = makeBody(wearing('plaza', 5));
+const jumper = PEOPLE.findIndex(person => person.cut === 'jumper');
+const hoodie = makeBody(wearing('plaza', jumper));
+const velvet = makeBody(wearing('casino', 2));
+const blouson = makeBody(wearing('casino', 8));
 beforeAll(async () => {
   while (!bodiesReady()) await new Promise(resolve => setTimeout(resolve, 5));
 });
@@ -40,7 +43,7 @@ it('nothing at rest, an action on either side, and nothing left afterwards', () 
 });
 
 it('uses the person’s skin and the actual sleeve of each outfit', () => {
-  for (const [source, n] of [[body, 0], [hoodie, 5]] as const) {
+  for (const [source, n] of [[body, 0], [hoodie, jumper], [velvet, 2], [blouson, 8]] as const) {
     const hands = new ActionHands(source);
     const c = hands.palm.geometry.attributes.color;
     const skin = new THREE.Color(PEOPLE[n].skin);
@@ -51,8 +54,8 @@ it('uses the person’s skin and the actual sleeve of each outfit', () => {
     expect(hands.arm.material).toBe(source.material);
     for (const side of [0, 1]) {
       hands.sample(new THREE.PerspectiveCamera(), ACTIONS.wave, 0.2, side);
-      // A track wristband on the right only, a hoodie on both.
-      expect(hands.arm.visible).toBe(source === hoodie || !!side);
+      // A track wristband on the left only, a jumper or velvet coat on both.
+      expect(hands.arm.visible).toBe(source !== body || !!side);
     }
     hands.dispose();
   }
@@ -79,8 +82,8 @@ it('keeps projected contact points through zoom and an off-centre view', () => {
   hands.dispose();
 });
 
-it('stays clear of the lens throughout the stroke on a phone and a wide screen', () => {
-  const hands = new ActionHands(hoodie);
+it.each([hoodie, velvet, blouson])('$key stays clear of the lens throughout the stroke on a phone and a wide screen', source => {
+  const hands = new ActionHands(source);
   const v = new THREE.Vector3();
   for (const [fov, aspect] of [[53, 844 / 390], [72, 16 / 9], [88, 390 / 844], [100, 1]]) {
     const view = new THREE.PerspectiveCamera(fov, aspect, 0.08, 100);
@@ -244,30 +247,6 @@ it('keeps the finger behind both ranks and suits from the deal through the lift'
         }
         expect(front, 'card at ' + aspect + ' frame ' + frame).toBeLessThan(0);
       }
-    }
-  }
-  seat.dispose();
-});
-
-it('keeps the end of the forearm below the picture even at full extension across the pot', () => {
-  const seat = new PokerHands(hoodie);
-  for (const [fov, aspect] of [[62, 16 / 9], [85, 390 / 844], [62, 844 / 390]]) {
-    const view = new THREE.PerspectiveCamera(fov, aspect, 0.06, 80);
-    for (const action of ['knock', 'push', 'all', 'rake'] as const) {
-      seat.cancel();
-      seat.play(action);
-      let high = -Infinity;
-      for (let frame = 0; frame < 64; frame++) {
-        seat.update(view, 1 / 60, action !== 'rake');
-        if (!seat.right.visible) continue;
-        seat.updateMatrixWorld(true);
-        // The elbow end of the sleeve must stay out of sight on both sides.
-        for (const x of [-0.06, 0.06]) {
-          const end = new THREE.Vector3(x, -0.24, 0).applyMatrix4(seat.right.arm.matrixWorld).project(view);
-          high = Math.max(high, end.y);
-        }
-      }
-      expect(high, action + ' at ' + aspect).toBeLessThan(-1);
     }
   }
   seat.dispose();

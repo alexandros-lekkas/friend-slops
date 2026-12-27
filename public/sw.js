@@ -1,6 +1,6 @@
 // Keeps a copy of the game so Practice works offline and it can be installed.
 // The build fills in the version and the file list (see vite.config.ts).
-const CACHE = `hungry-totem-${'BUILD'}`;
+const CACHE = `friend-slops-${'BUILD'}`;
 const FILES = ['/'];
 const PACKS = {};
 const packName = (id) => 'slops/' + id + '/' + PACKS[id].version;
@@ -31,7 +31,8 @@ function keep(id) {
 }
 // Resume pages only belong to the main cache. Hashed assets can also live
 // in the current or previous pack of a game, even after a rollback.
-const ours = (name) => name.startsWith('hungry-totem-');
+// Copies from before the name changed are ours too: they are used up and cleared the same way.
+const ours = (name) => /^(friend-slops|hungry-totem)-/.test(name);
 const pack = (name) => Object.keys(PACKS).some((id) => name.startsWith('slops/' + id + '/'));
 async function previous(request, options, consume = false) {
   for (const name of (await caches.keys()).reverse()) {

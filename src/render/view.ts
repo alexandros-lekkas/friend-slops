@@ -36,7 +36,8 @@ import { Call, Nook } from '../sim/nook';
 import { Deal } from '../sim/weight';
 import { thriftyScene } from './still';
 import { speaking } from './motion';
-import { Person, inFront, lookKey, makeBody, moodOf } from './person';
+import { PERSON } from '../safe';
+import { Person, inFront, lookKey, makeBody, moodOf, sculptAhead } from './person';
 import { Pose } from '../sim/move';
 import { nearestTree, perchOf, trunkOf } from '../sim/trees';
 import { Moorings } from './moorings';
@@ -260,6 +261,8 @@ export class View {
     thriftyScene(this.scene);
     this.scene.add(this.stare.mesh, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
     LIFT.lamps?.(this);
+    // Whoever I am, and then everybody else.
+    setTimeout(() => sculptAhead([lookKey({ role: 'survivor', look: Number(localStorage.getItem(PERSON)) || 0 }, 'clown')]));
     // Upload the texture array as soon as its pixels arrive. Otherwise the
     // first lobby draw pays for 10 MB of copies and mipmaps all at once.
     void tilesReady().then(() => {

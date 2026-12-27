@@ -25,10 +25,10 @@ The spotlight doubles the profit on a winning round. During happy hour it covers
 Paths here start at `src/games/broke-by-midnight/`.
 
 - `sim/world.ts` defines the amounts, clock, state and messages. `sim/game.ts` handles actions, the closing bell and settlement. `sim/settle.ts` combines one person’s bets before it applies the spotlight. Use its payout calculation when quoting a cash-out.
-- `games/<kind>/` keeps each table’s rules, tests, panel, drawings and sound together. Register a new table in the lists in `games/` and place it in `sim/room.ts`. The bar, shop, sink and shark use the same layout. See [table interactions](casino-hands.md) for the timing of each action.
-- `match.ts` handles seats and acks on the plaza room. `party/session.ts` sends snapshots and predicts movement. The first snapshot is complete. Following snapshots include positions and changed fields. Each peer gets its own view of private cards.
+- `games/<kind>/` keeps each table’s rules, tests, panel and drawings together. Register a new table in the lists in `games/` and place it in `sim/room.ts`. The bar, shop, sink and shark use the same layout. See [table interactions](casino-hands.md) for the timing of each action. Only a player holding private cards keeps a hand on screen between actions. The table owns the chips, cards, dice and lever, so it remains playable while the outfit loads.
+- `../party/match.ts` handles seats and acknowledgements in the plaza room. `../party/session.ts` sends snapshots and predicts movement. The first snapshot is complete. Following snapshots include positions and changed fields. Each peer gets its own view of private cards.
 - `party/input.ts` uses the shared steering and thumb controls. `sim/move.ts` runs the same stride on the host and the predicting guest. Espresso changes horizontal speed. A shove temporarily takes away steering. The floor uses the shared shoulder camera, with walls and tall cabinets limiting its reach. Seated players get a close view of their table and the pointer back.
-- `audio.ts` mixes synthesized effects. The table sounds live beside each table. All money and prizes stay inside one match.
+- `audio.ts` places sounds in the room. What they are made of is in `src/audio/casino.ts`; steps, blows and buttons are the island’s. `games/sounds.ts` answers every event and `tablesound.ts` what changes on a table without one, so everybody near hears it, never only the panel. A turn of a machine is one recording, or a full room uses up all voices. `band.ts` is the trio. `node tools/broke-by-midnight/listen.mjs` plays each table and moment to a tape and measures it. All money and prizes stay inside one match.
 
 ## Rebuild and check
 

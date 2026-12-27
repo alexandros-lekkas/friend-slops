@@ -1,6 +1,6 @@
 /** Who feels what, and where they look. Only from what the whole room can see, so every browser shows the same faces. */
 import type { FeelingName } from '../people/feelings';
-import type { Body } from '../party/types';
+import type { Body } from '../../party/types';
 import { PLACES } from '../sim/room';
 import { leader, type Event, type World } from '../sim/world';
 

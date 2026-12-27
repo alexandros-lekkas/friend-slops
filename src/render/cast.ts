@@ -6,7 +6,7 @@
  * loaded. Clothes are baked with white skin and with the marks `MAIN` and `DEEP`, which take the colours of whoever wears them.
  */
 import { LENDER_EYES, sharkFace } from './lender';
-import { cuts, evening, eveningFile, house, houseHead } from './evening';
+import { cuts, evening, eveningFile, eveningLook, house, houseHead, uncover } from './evening';
 import { GEAR } from './accessories';
 import { PEOPLE, type Someone } from '../people';
 export { PEOPLE } from '../people';
@@ -223,6 +223,8 @@ const arms = {
   strong: armRows(BASE, [0.104, 0.096, 0.084, 0.082, 0.072], HAND),
   slim: armRows(BASE, [0.067, 0.064, 0.059, 0.056, 0.049], HAND),
 };
+const night = (wear: keyof typeof cuts) => (tint: Tint, _print: Print, look: number) =>
+  evening(cuts[wear](look), tint, BASE, SKULL, ARM, HAND, wear === 'guest');
 const armsOf = (cut: Cut) => cut === 'broad' ? arms.strong : cut === 'tee' || cut === 'blouse' || cut === 'sport' ? arms.slim : arms.regular;
 export const CAST_WRIST = arms.regular[5];
 export function wristOf(key: string): number[] {
@@ -355,8 +357,6 @@ const everyday = (tint: Tint, print: Print, look: number): Clothes => {
     sewTrousers(c, back, legs, 0.62, 0.47, 0.158, end + 0.02, 'rgba(255,255,255,0.22)');
   } };
 };
-const night = (wear: keyof typeof cuts) => (tint: Tint, _print: Print, look: number) =>
-  evening(cuts[wear](look), tint, BASE, SKULL, ARM, HAND);
 const CLOTHES = { plaza: everyday, island: everyday, casino: night('casino'), guest: night('guest'), staff: night('staff') };
 export type Wear = keyof typeof CLOTHES;
 export const WEARS = Object.keys(CLOTHES) as Wear[];
@@ -385,11 +385,22 @@ export function filesOf(key: string): { wear: Wear; clothes: string; head: strin
   const clothes = pattern(wear as Wear, Number(n));
   const head = headKey(wear as Wear, Number(n));
   const person = PEOPLE[Number(n)];
-  const who = head === 'personHouselender' ? { ...person, skin: '#e69a54' } : person;
+  const dressed = head.startsWith('personBare') || head.startsWith('personHouse') ? { ...person, gear: undefined } : person;
+  const who = head === 'personHouselender' ? { ...dressed, skin: '#e69a54' } : wear in cuts ? eveningLook(dressed, Number(n)) : dressed;
   return { wear: wear as Wear, clothes, head, who };
 }
+
+// Gear is sewn into the hair bake. Keep face details (including prescription glasses).
+const removeGear: Partial<Record<Wear, readonly NonNullable<Someone['gear']>[]>> = {
+  casino: ['band', 'sunglasses', 'sunhat', 'visor', 'camera', 'beanie', 'cap', 'headphones', 'daypack', 'satchel'],
+};
+function headKey(wear: Wear, look: number) {
+  if (wear === 'staff' || wear === 'guest') return `personHouse${houseHead(wear, look)}`;
+  const gear = PEOPLE[look].gear;
+  return gear && removeGear[wear]?.includes(gear) ? `personBare${look}` : `person${look}`;
+}
+
 /** What tools/people.mjs bakes. */
-const headKey = (wear: Wear, look: number) => wear === 'staff' || wear === 'guest' ? `personHouse${houseHead(wear, look)}` : `person${look}`;
 const heads = new Set<string>();
 const patterns = new Map<string, { wear: Wear; look: number }>();
 for (const wear of WEARS) PEOPLE.forEach((_, look) => {
@@ -411,17 +422,20 @@ export function pieceUses(wears: readonly Wear[]): Map<string, number> {
   return counts;
 }
 const plain = { frame: BASE, build: BUILD, rough: 0.7, eyes: EYES };
+const nightFace = { ...plain, eyes: eyesOn(SKULL, 0.06, 1.24, 0.022, 0.036) };
 const lender = { ...plain, build: { ...BUILD, head: 1.22 }, eyes: LENDER_EYES };
 /** An outfit for a dressed person, or for one of the two halves. The other half only throws its shade then. */
 export function castOutfit(key: string): Outfit | undefined {
   const marks: Tint = { main: MAIN, deep: DEEP, trousers: '#808080' };
-  const n = /^person(\d+)$/.exec(key)?.[1];
+  const n = /^person(?:Bare)?(\d+)$/.exec(key)?.[1];
   const role = key.startsWith('personHouse') ? house[key.slice('personHouse'.length) as keyof typeof house] : undefined;
   if (role || (n !== undefined && PEOPLE[Number(n)])) {
     const chest = loft([[0.8, 0.17, 0.14], [0.89, 0.156, 0.124], [0.95, 0.122, 0.1], [1.0, 0.084, 0.084], [1.06, 0.066, 0.066]]);
-    const who = role ? { ...PEOPLE[role.look], gear: undefined, color: role.color } : PEOPLE[Number(n)];
+    const who = role ? { ...PEOPLE[role.look], gear: undefined, color: role.color }
+      : key.startsWith('personBare') ? { ...PEOPLE[Number(n)], gear: undefined } : PEOPLE[Number(n)];
     if (role === house.lender) return { ...lender, most: 11500, parts: sharkFace() };
     const hair = hairOf(who);
+    if (key.startsWith('personBare')) uncover(who, hair, SKULL);
     if (role) for (const part of hair) part.shape = below(part.shape, role.crown);
     return { ...plain, most: role ? 9800 : 23500, parts: [headOf(who.skin), ...hair, ...features(who), ...(who.gear ? GEAR[who.gear]() : []), { color: WHITE, ghost: true, shape: chest }] };
   }
@@ -433,7 +447,7 @@ export function castOutfit(key: string): Outfit | undefined {
   const files = filesOf(key);
   if (!files) return undefined;
   const { parts, paint } = CLOTHES[files.wear](files.who.tint, files.who.print, Number(key.slice(files.wear.length)));
-  return { ...(files.clothes === 'staffshark' ? lender : plain), paint, parts: [...parts, headOf(files.who.skin)] };
+  return { ...(files.clothes === 'staffshark' ? lender : files.wear in cuts ? nightFace : plain), paint, parts: [...parts, headOf(files.who.skin)] };
 }
 
 /** As stuff.ts writes a colour into a point, in the steps pack.ts keeps, so that neck and head are exactly alike. */

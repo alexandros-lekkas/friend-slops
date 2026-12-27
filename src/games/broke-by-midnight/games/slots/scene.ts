@@ -1,6 +1,7 @@
+import { tableHands } from '../reach';
 import * as THREE from 'three';
 import { Kit, paint } from '../../party/kit';
-import { PLACES } from '../../sim/room';
+import { PLACES, slotSide } from '../../sim/room';
 import type { Scene, Tables } from '../../render/tables';
 import { BRASS } from '../../render/furniture';
 import { fine } from '../../render/fittings';
@@ -9,7 +10,7 @@ import { reelStrip } from './art';
 import { SWING, lever, place } from './lever';
 import { faces, paying, STOPS } from './rules';
 
-const X = -17.1, WIDE = 0.31, TALL = 0.57, PITCH = 0.32, SHOWN = 1.54 / 6, BEND = 8;
+const WIDE = 0.31, TALL = 0.57, PITCH = 0.32, SHOWN = 1.54 / 6, BEND = 8;
 const PIVOT = 1.4, MOST = 60;
 const noise = (i: number) => { const n = Math.sin(i * 91.7 + 4.1) * 43758.5; return n - Math.floor(n); };
 
@@ -39,9 +40,9 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const at: number[] = [], uv: number[] = [], index: number[] = [];
   const p = drum.attributes.position, each = p.count;
   ids.forEach((s) => { for (let i = 0; i < 3; i++) {
-    const first = at.length / 3;
+    const first = at.length / 3, side = slotSide(PLACES[s].x);
     // A real reel is round: the middle comes forward.
-    for (let v = 0; v < each; v++) at.push(X + 0.425 - 0.075 * (p.getY(v) / (TALL / 2)) ** 2, 1.45 + p.getY(v), PLACES[s].z - (i - 1) * PITCH - p.getX(v));
+    for (let v = 0; v < each; v++) at.push(PLACES[s].x + side * (0.425 - 0.075 * (p.getY(v) / (TALL / 2)) ** 2), 1.45 + p.getY(v), PLACES[s].z - side * ((i - 1) * PITCH + p.getX(v)));
     index.push(...Array.from(drum.index!.array, (n) => n + first));
     uv.push(...drum.attributes.uv.array);
   } });
@@ -76,11 +77,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const wins = new Map<number, { since: number; big: boolean }>();
   const spot = new THREE.Vector3(), tilt = new THREE.Quaternion(), spinning = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
   /** Where coin i is, `t` seconds after it left the tray: it flies, hops once and lies on the floor. */
-  const fall = (i: number, t: number, z: number, big: boolean) => {
+  const fall = (i: number, t: number, X: number, z: number, big: boolean) => {
     const a = noise(i) * 2 - 1, far = 0.35 + noise(i + 40) * 0.95, up = big ? 4.2 + noise(i + 80) * 2 : 1.1 + noise(i + 80) * 1.1, G = 9.8;
     const land = (up + Math.sqrt(up * up + 2 * G * 0.24)) / G, hop = 0.24, on = Math.min(1, t / (land + hop));
     const y = t < land ? 0.25 + up * t - G / 2 * t * t : t < land + hop ? 0.02 + Math.sin((t - land) / hop * Math.PI) * 0.09 : 0.02;
-    spot.set(X + 0.72 + far * on, y, z + a * 0.95 * on + (noise(i + 9) - 0.5) * 0.4);
+    spot.set(X + slotSide(X) * (0.72 + far * on), y, z + a * 0.95 * on + (noise(i + 9) - 0.5) * 0.4);
     tilt.setFromEuler(spinning.set((1 - on) * 14 * (a + 0.3), i, (1 - on) * 11));
   };
   // Where the ball of an arm is: at rest, and pulled down.
@@ -88,12 +89,14 @@ export function scene(tables: Tables, ids: number[]): Scene {
   const ends = [new THREE.Vector3(), new THREE.Vector3()];
   arms.onBeforeRender = (_r, _s, camera) => {
     if (lever.s < 0 || !(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
-    ends.forEach((v, i) => { v.copy(ball[i]); v.x += X - 0.06; v.y += PIVOT; v.z += PLACES[lever.s].z; });
+    const { x, z } = PLACES[lever.s], side = slotSide(x);
+    ends.forEach((v, i) => { v.copy(ball[i]); v.x = x + side * (v.x - 0.06); v.y += PIVOT; v.z = z + side * v.z; });
     place(camera, ends[0], ends[1], 0.095);
   };
   let before = 0;
 
   return {
+    held: tableHands,
     still({ k, stools, sign }) {
       const body = loft([
         [0.12, 1.33, -0.55, 0.595], [0.2, 1.32, -0.545, 0.59], [0.34, 1.265, -0.525, 0.555], [0.5, 1.205, -0.5, 0.515], [0.66, 1.165, -0.485, 0.49],
@@ -114,9 +117,9 @@ export function scene(tables: Tables, ids: number[]): Scene {
       const screw = new THREE.SphereGeometry(0.014, fine(6, 5), fine(5, 3));
       const socket = new THREE.LatheGeometry([[0.07, 0], [0.068, 0.018], [0.048, 0.02]].map(([x, y]) => new THREE.Vector2(x, y)), fine(12, 8)).rotateX(Math.PI / 2);
       for (const s of ids) {
-        const { z } = PLACES[s];
+        const { x: X, z } = PLACES[s];
         stools(s);
-        k.from(X, 0, z, Math.PI / 2);
+        k.from(X, 0, z, slotSide(X) * Math.PI / 2);
         k.add('metal', BRASS, foot).add('satin', LACQUER, body).add('satin', LACQUER, head);
 
         // The door below: a fan in relief, a lock and a coin tray.
@@ -163,7 +166,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         k.turned('metal', BRASS, [[0, 0], [0.175, 0], [0.175, 0.055], [0.155, 0.075], [0, 0.08]], { x: 0.615, y: PIVOT, z: -0.06, rz: -Math.PI / 2 }, 28);
         for (let i = 0; i < 4; i++) k.add('metal', 0x9a6c30, screw, { x: 0.694, y: PIVOT + Math.sin(i * 1.57 + 0.78) * 0.125, z: -0.06 + Math.cos(i * 1.57 + 0.78) * 0.125, sx: 0.5 });
       }
-      sign('SLOTS', 0xff3d7a, 1.1, -17.65, 3.5, -2.9, Math.PI / 2);
+      sign('SLOTS', 0xff785c, 0.6, (PLACES[ids[0]].x + PLACES[ids[2]].x) / 2, 3.29, PLACES[ids[1]].z + 0.68);
     },
     event(view, e, w, me) {
       if (e.k === 'punch' && e.p === me) view.shake = 0.8;
@@ -173,10 +176,10 @@ export function scene(tables: Tables, ids: number[]): Scene {
         if (big && e.p === me) view.shake = 0.25;
       }
     },
-    camera({ z, target, box }) {
+    camera({ x: X, z, target, box }) {
       target.y = 1.46;
-      box(-16.69, target.y, z, 0, 0.9, 1.28);
-      box(X - 0.06, PIVOT + 0.54, z - 0.84, 0.19, 0.19, 0.19);
+      box(X + slotSide(X) * 0.425, target.y, z, 0, 0.9, 1.28);
+      box(X - slotSide(X) * 0.06, PIVOT + 0.54, z - slotSide(X) * 0.84, 0.19, 0.19, 0.19);
     },
     frame(w) {
       let v = 0;
@@ -192,7 +195,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
           // Whole turns of the strip on top, so it leaves from what it showed.
           map.offset.y = rest(to[i]) + (t.phase === 'run' ? left(since, STOPS[i], 4 + i * 3 + rest(from[i]) - rest(to[i])) : 0);
           const hit = t.phase === 'run' && since >= STOPS[i] ? Math.max(0, 1 - (since - STOPS[i]) / 0.18) : 0;
-          const base = lit[i] ? 1.1 + Math.sin(w.clock * 7) * 0.2 : lit.some(Boolean) ? 0.36 : 0.84 + 0.4 * hit;
+          const last = t.phase === 'run' && since > STOPS[1] && since < STOPS[2];
+          const base = last ? (i === 2 ? 1.14 : 0.69) : lit[i] ? 1.1 + Math.sin(w.clock * 7) * 0.2 : lit.some(Boolean) ? 0.36 : 0.84 + 0.4 * hit;
           for (let j = 0; j < each; j++, v++) {
             const up = drum.attributes.uv.getY(j);
             shown.setY(v, map.offset.y + up * SHOWN);
@@ -207,7 +211,9 @@ export function scene(tables: Tables, ids: number[]): Scene {
         if (mine && !lever.held) lever.pull *= Math.exp(-9 * dt);
         if (mine && t.phase === 'done') lever.hand = false;
         const pull = mine && (lever.held || lever.hand) ? lever.pull : auto;
-        m.makeRotationY(Math.PI / 2).setPosition(X - 0.06, PIVOT, PLACES[s].z).multiply(turn.makeRotationX(pull * SWING));
+        const side = slotSide(PLACES[s].x);
+        m.makeRotationY(side * Math.PI / 2).setPosition(PLACES[s].x - side * 0.06, PIVOT, PLACES[s].z).multiply(turn.makeRotationX(pull * SWING));
+        if (mine) lever.knob.set(0.84, 0.54, 0).applyMatrix4(m);
         arms.setMatrixAt(n, m);
       });
       let n = 0;
@@ -218,14 +224,15 @@ export function scene(tables: Tables, ids: number[]): Scene {
         for (let i = 0; i < many && n < MOST; i++) {
           const t = age - 0.1 - i * (big ? 0.045 : 0.05);
           if (t < 0) break;
-          fall(i, t, z, big);
+          fall(i, t, PLACES[s].x, z, big);
           // At the end they sink into the carpet.
           spot.y -= Math.max(0, age - (big ? 3.9 : 1.6)) * 0.1;
           coins.setMatrixAt(n++, m.compose(spot, tilt, one));
         }
         if (!big) continue;
         glory.visible = true;
-        glory.position.set(X - 0.42, 2.1, z);
+        glory.rotation.y = slotSide(PLACES[s].x) * Math.PI / 2;
+        glory.position.set(PLACES[s].x - slotSide(PLACES[s].x) * 0.42, 2.1, z);
         glory.rotation.z = age * 0.5;
         glory.material.opacity = Math.min(1, age * 5) * Math.min(1, Math.max(0, 3.2 - age)) * (0.55 + Math.sin(age * 14) * 0.15);
       }
