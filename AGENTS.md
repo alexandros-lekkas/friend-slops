@@ -45,6 +45,6 @@ It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its firs
 
 ## Going live
 
-- Nowhere yet. It has no address, and putting it on one needs Alex's OK. `.github/workflows/check.yml` only checks.
+- At friend-slops.aflekkas.com, once released. A push only checks. `gh workflow run deploy.yml --ref main -f target=live` checks and releases main, `-f target=back` gives everybody the version before, and the same again comes back. The first release and the later move of Hungry Totem are in `docs/cutover.md`.
 - The live game is https://github.com/alexandros-lekkas/hungry-totem and is released from there. Never deploy to its addresses from here: the remote `hungry-totem` is for fetching only.
 - Take over its fixes with `git fetch hungry-totem` and `git cherry-pick` or `git merge hungry-totem/main`, and leave its deploy files out.

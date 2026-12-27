@@ -20,24 +20,10 @@
     { "name": "ICE_ALL", "namespace_id": "261226005", "simple": { "limit": 120, "period": 60 } },
   ],
   "env": {
-    "staging": {
-      "name": "friend-slops-staging",
-      "routes": [{ "pattern": "staging-friend-slops.aflekkas.com", "custom_domain": true }],
-      // Leave room for the old staging site on the same account during the handoff.
-      "vars": { "FREE_ONLY": "1", "LIMITS": "{\"rows\":50,\"shareRows\":50,\"tests\":50,\"total\":50000000,\"file\":100000000,\"ice\":100,\"iceMonth\":1000}" },
-      "durable_objects": { "bindings": [{ "name": "LOGS", "class_name": "Logs" }] },
-      "ratelimits": [
-        { "name": "EACH", "namespace_id": "261226011", "simple": { "limit": 60, "period": 60 } },
-        { "name": "ALL", "namespace_id": "261226012", "simple": { "limit": 300, "period": 60 } },
-        { "name": "READ", "namespace_id": "261226013", "simple": { "limit": 120, "period": 60 } },
-        { "name": "ICE_EACH", "namespace_id": "261226014", "simple": { "limit": 30, "period": 60 } },
-        { "name": "ICE_ALL", "namespace_id": "261226015", "simple": { "limit": 120, "period": 60 } }
-      ]
-    },
     "live": {
       "name": "friend-slops",
       "routes": [{ "pattern": "friend-slops.aflekkas.com", "custom_domain": true }],
-      // Leave room for the old staging site on the same account during the handoff.
+      // Hungry Totem and its staging site are on the same account.
       "vars": { "FREE_ONLY": "1", "LIMITS": "{\"rows\":300,\"shareRows\":120,\"tests\":50,\"total\":100000000,\"file\":200000000,\"ice\":100,\"iceMonth\":1000}" },
       "durable_objects": { "bindings": [{ "name": "LOGS", "class_name": "Logs" }] },
       "ratelimits": [

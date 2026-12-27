@@ -55,7 +55,7 @@ describe('independent launch and in-place upgrade', () => {
     expect(worker.assets.run_worker_first.sort()).toEqual(['/ice', '/log', '/logs', '/rooms']);
     expect(worker.triggers.crons).toEqual([]);
     const counters = new Set();
-    for (const [target, pattern] of Object.entries({ staging: stage, live, cutover: old })) {
+    for (const [target, pattern] of Object.entries({ live, cutover: old })) {
       const env = worker.env[target];
       expect(env.routes).toEqual([{ pattern, custom_domain: true }]);
       expect(env.vars.FREE_ONLY).toBe('1');
@@ -63,13 +63,13 @@ describe('independent launch and in-place upgrade', () => {
       expect(env.ratelimits).toHaveLength(5);
       for (const r of env.ratelimits) counters.add(r.namespace_id);
     }
-    expect(counters.size).toBe(15);
+    expect(counters.size).toBe(10);
   });
 
   it('reserves space for both original log stores until the switch', () => {
-    const limits = ['staging', 'live'].map((name) => JSON.parse(worker.env[name].vars.LIMITS));
+    const limits = ['live'].map((name) => JSON.parse(worker.env[name].vars.LIMITS));
     const writes = limits.reduce((n, m) => n + m.rows * 5 + m.tests * 6, 0);
-    expect(92000 + 2500 + 300 + writes).toBeLessThan(100000);
+    expect(92000 + 2500 + writes).toBeLessThan(100000);
     expect(limits.reduce((n, m) => n + m.file, 3.8e9)).toBeLessThan(5e9);
   });
 });

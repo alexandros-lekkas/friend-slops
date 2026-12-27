@@ -1,12 +1,13 @@
 # Moving Hungry Totem
 
-**Two independent decisions.** First release Friend Slops at its own address. Only move the original after the migration changes from `8e15afd8` are on main, the combined build passes the rehearsal, the owner accepts the results and explicitly approves the move. Pushes cannot publish. This is an operator runbook. The local rehearsal does not grant permission to deploy.
+The owner approved both on 27 December 2026: Friend Slops at its own address now, the move later and under conditions.
+
+**Two independent decisions.** First release Friend Slops at its own address. Only move the original after the migration changes from `8e15afd8` are on main, the combined build passes the rehearsal, the owner accepts the results and says go. Pushes cannot publish. This is an operator runbook. The local rehearsal does not grant permission to deploy.
 
 The migration code is on main as of `01e4aaf`. The public handoff still requires a fresh rehearsal on the final game, including subsequent plaza, walking and casino changes. Keep the games on the same Workers Free account. Check its plan, other usage and available domain names first. Stop if any of those checks fail. Keep Builds, paid overages and new TURN keys off.
 
 | Release target | Worker and custom domain | Effect |
 | --- | --- | --- |
-| staging | `friend-slops-staging` on `staging-friend-slops.aflekkas.com` | Own room list and logs |
 | live | `friend-slops` on `friend-slops.aflekkas.com` | Friend Slops alone. Both Hungry Totem sites, stores and release pipeline stay untouched. |
 | cutover | existing `hungry-totem` on `hungry-totem.aflekkas.com` | Upgrade in place. Same domain, Worker, migration v1, SQLite class `Logs`, `LOGS` namespace, data, rate-limit IDs, secrets and scheduled trigger. No DNS change. |
 
@@ -14,7 +15,7 @@ The migration code is on main as of `01e4aaf`. The public handoff still requires
 
 Stay on the address the player opened. Redirects strand browser storage, service workers, permissions and installed apps on the old origin. The public share picture and metadata use the new site. Room invitations use the **host's full address**, including the hash. `/#ABCDE` and `/?test#ABCDE` keep their fragments, which never reach the server. Never change the hostname on an invitation.
 
-* The migration build selects Trystero application `hungry-totem.aflekkas.com/15` only on the old hostname. This keeps 0.58 and its successor on that origin in contact. The others use `friend-slop-collection/1`. Staging and the new address have separate Worker stores but can discover a matching code via that same second application. A bare code entered on the wrong domain cannot bridge applications. On the new software, submitting a pasted production link in the Join field keeps the other host and discards query parameters. On an unmodified 0.58 page open the whole invitation directly.
+* The migration build selects Trystero application `hungry-totem.aflekkas.com/15` only on the old hostname. This keeps 0.58 and its successor on that origin in contact. The others use `friend-slop-collection/1`. A bare code entered on the wrong domain cannot bridge applications. On the new software, submitting a pasted production link in the Join field keeps the other host and discards query parameters. On an unmodified 0.58 page open the whole invitation directly.
 * The proof and hello/old exchange happen before admitting a player. 0.58 and the migration build read BUILD from the page’s `/assets/index-*.js`, even if the check itself lives in another chunk. An incompatible guest or idle host verifies the other entry exists before reloading in place. A running match stays on its own version. A rejoining tab may use a one-use cached page for an earlier match with the exact build and room, including a saved host returning. A peer cannot supply an arbitrary URL. Missing versions, failed signalling or refused storage can still prevent joining. Stop the release on a silent split.
 * The same `rooms` Durable Object on the existing Worker handles announcements across the move. The new address has its own list. Each list filters by exact entry filename. An old listing may disappear immediately from the new build’s view. Owners refresh on changes or every 30 seconds. Listings expire after 75 seconds. A temporary gap is normal. The list is optional for invitations.
 * Keep manifest id, scope and start URL at `/` and the worker at `/sw.js`. The label and icons may take time to update. CACHE is `hungry-totem-${BUILD}`, where the digest covers the offline files and page. This digest differs from the network BUILD above. Install fills the cache before activation. Navigations prefer the network. The migration worker limits cleanup to the game's prefix and keeps the prior page and chunks. The unmodified rollback worker still has 0.58’s cleanup behaviour. Keep other apps off this origin. The release also carries the previous day’s hashed files, including lazy Ultra, up to 1,500. Both prepared versions must contain both builds’ hashed files. Avoid another release while matches are active.
@@ -31,19 +32,19 @@ Shared across the whole account. Capacity depends on the rest of the account. Sp
 | [Worker configuration](https://developers.cloudflare.com/workers/platform/limits/) · 100 Workers, 5 cron schedules/account, 64 MiB script, 1 second startup, 64 variables of 5 KB each, 50 subrequests per invocation | Two new Workers, no new clocks. The old schedule stays. The dry run reported about 14 KiB compressed for the script. The public Worker has two configured variables, no external relay calls and a single object per room or log request. More rooms add no Worker definitions. An invalid configuration stops upload. A subrequest limit fails that call. |
 | [Static assets](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) · unlimited matching reads, 20,000 files/version, 25 MiB/file | Zero dynamic requests for game files. 4,000 cold offline copies would be about 56 GB before compression. The local rehearsal with retained files used 505 files, largest 2,308,895 bytes. Wrangler refuses oversized uploads. |
 | [SQLite Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) · 100,000 requests and 13,000 GB-s/day | At most about 36,256 list/log calls for these requests before caching. Two objects continuously active for four hours at 128 MiB each would use about 3,600 GB-s. Both public sites busy for the full four hours could double that. No alarms or sockets. Each new site uses one class out of the account’s 100 and two objects. The example averages about 2.5 object calls per second. Bursts can overload a single object near its soft limit of 1,000/s. Requests fail at quota. |
-| [Object storage](https://developers.cloudflare.com/durable-objects/platform/limits/) · 5 million row reads and 100,000 writes/day, 5 GB total, 1 GB per Free object | Rooms normally stay in memory, with one saved record per list. Even a cold read per list request would be 36,000 record reads plus log queries and maintenance. At most 2,500 saves per production list per day and 300 per staging list. About 1,280 log row operations at five per report before index/maintenance costs. Tables stop accepting reports at configured limits. Account or object caps can refuse writes sooner. No Workers KV, D1, R2 or external database. |
+| [Object storage](https://developers.cloudflare.com/durable-objects/platform/limits/) · 5 million row reads and 100,000 writes/day, 5 GB total, 1 GB per Free object | Rooms normally stay in memory, with one saved record per list. Even a cold read per list request would be 36,000 record reads plus log queries and maintenance. At most 2,500 saves per production list per day. About 1,280 log row operations at five per report before index/maintenance costs. Tables stop accepting reports at configured limits. Account or object caps can refuse writes sooner. No Workers KV, D1, R2 or external database. |
 | [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/) · 3,000 minutes/month, one concurrent, 20 minutes/build | Zero. Only manual releases use this workflow, with [standard public GitHub Actions runners](https://docs.github.com/en/billing/concepts/product-billing/github-actions) and local Wrangler uploads. No Workers Builds, paid runners or release artifacts. An optional manually requested rehearsal artifact expires after one day. If CI stops, the last deployment remains. |
 | [TURN and SFU](https://developers.cloudflare.com/realtime/sfu/platform/pricing/) · first 1,000 GB/month shared, then metered | Zero new TURN grants, zero relayed GB from this release. FREE_ONLY blocks issuance even with inherited secrets, and the retained 15-minute trigger becomes a no-op (allow 96 scheduled events per day). `/ice` returns an empty list. Direct WebRTC, public signalling and STUN remain. Some restricted networks cannot connect. No metered fallback. |
 
-The list refuses excess new rooms (60/minute, six per sender, three simultaneous per sender, 150 total, 50 shown), backs off and empties at its daily budget (45,000 requests live, 5,000 staging). These are application limits. They cannot stop a request from reaching Cloudflare. The [Free plan](https://developers.cloudflare.com/workers/platform/pricing/) is the hard stop. Verify remaining account headroom before each release. No automatic upgrade. Daily account allowances reset at 00:00 UTC. Storage does not reset daily.
+The list refuses excess new rooms (60/minute, six per sender, three simultaneous per sender, 150 total, 50 shown), backs off and empties at its daily budget (45,000 requests). These are application limits. They cannot stop a request from reaching Cloudflare. The [Free plan](https://developers.cloudflare.com/workers/platform/pricing/) is the hard stop. Verify remaining account headroom before each release. No automatic upgrade. Daily account allowances reset at 00:00 UTC. Storage does not reset daily.
 
-The existing game keeps its own budgets until cutover. Afterward the existing Worker uses the lower cutover log limits in `wrangler.jsonc` while retaining its stored history. File guards for the two new logs are 100 MB and 200 MB. The previous game configured 3 GB and 800 MB. The lower provider limit wins. The existing logs’ nominal daily write allowance is 92,000. The new staging and live allowances add 2,350 and their lists add up to 2,800. **Do not reserve those all at once.** The original lists, cleanup, indexes, tests and other games can put the sum over quota. The app samples real visits, keeps automated tests separate and stops sending on refusal. `/logs` requires a bearer key. The private play log excludes names, room codes, typed text and voices. A public room announcement does contain the displayed name and code.
+The existing game keeps its own budgets until cutover. Afterward the existing Worker uses the lower cutover log limits in `wrangler.jsonc` while retaining its stored history. The file guard for the new log is 200 MB. The previous game configured 3 GB and 800 MB. The lower provider limit wins. The existing logs’ nominal daily write allowance is 92,000. The new site adds up to 1,800 for its log and 2,500 for its list. **Do not reserve those all at once.** The original lists, cleanup, indexes, tests and other games can put the sum over quota. The app samples real visits, keeps automated tests separate and stops sending on refusal. `/logs` requires a bearer key. The private play log excludes names, room codes, typed text and voices. A public room announcement does contain the displayed name and code.
 
 The original Worker may still issue four-hour TURN credentials before handoff and again after rollback. Its watcher’s 60 GB/day and 450 GB/31-day gates, key deletion at 150/500 GB and two-hour freshness check are **not a hard billing cap**. The new Worker cannot revoke prior grants or control other games. Verify the existing account separately. Never enable metered relay service to resolve a failed smoke test.
 
 ## Rehearse on one machine
 
-Run from the pushed branch with these tools. It needs Node 24, Git, a signed-in GitHub CLI with Actions access, Chrome, OpenSSL, tar and the read-only reference checkout in `~/.cache/friend-slops-swarm/totem-src`. With no argument it fetches main and pins its current commit. Use this same command after walks, the plaza and the casino land.
+Run from the pushed branch with these tools. It needs Node 24, Git, a signed-in GitHub CLI with Actions access, Chrome, OpenSSL, tar and nothing else. It fetches the original's released commit from its public repository. With no argument it fetches main and pins its current commit. Use this same command after walks, the plaza and the casino land.
 
 ```sh
 node tools/cutover-run.mjs
@@ -55,22 +56,22 @@ For a pre-cutover commit like `01e4aaf`, the runner uses its own original local 
 
 ### Manual equivalent for a combined release
 
-Use Bash, Node 24, npm, Chrome, OpenSSL and Playwright. Use a fresh temporary directory. This copies an exact commit without editing the reference checkout. The published tag `v0.58.0` resolves to `bd9ba04`. The deployed commit `ed05805c39bf1536b11501989df3b4f8b9def987` adds the news entry and can change the JavaScript hash. Use the deployed commit. Repeat against the final combined branch before approval.
+Use Bash, Node 24, npm, Chrome, OpenSSL and Playwright. Use a fresh temporary directory. This copies an exact commit without changing the checkout. The published tag `v0.58.0` resolves to `bd9ba04`. The deployed commit `ed05805c39bf1536b11501989df3b4f8b9def987` adds the news entry and can change the JavaScript hash. Use the deployed commit. Repeat against the final combined branch before approval.
 
 ```sh
 export TMPDIR="$(if command -v box-scratch >/dev/null; then box-scratch; else mktemp -d; fi)"
 export WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
 export WRANGLER_LOAD_DEV_VARS_FROM_DOT_ENV=false
-old="$HOME/.cache/friend-slops-swarm/totem-src"
+git fetch --no-tags https://github.com/alexandros-lekkas/hungry-totem.git ed05805c39bf1536b11501989df3b4f8b9def987
 mkdir "$TMPDIR/old"
-git -C "$old" archive ed05805c39bf1536b11501989df3b4f8b9def987 | tar -x -C "$TMPDIR/old"
+git archive ed05805c39bf1536b11501989df3b4f8b9def987 | tar -x -C "$TMPDIR/old"
 (cd "$TMPDIR/old" && npm ci && npm run build)
 npm ci
 npm run build
 npx vitest run --maxWorkers=2 test/{cutover,newpage,whole,remembered,album,heirs,fullroom,waiting}.test.ts test/{keep,rooms,headers,ice,log,photo}.test.mjs
 npm install --prefix "$TMPDIR" --no-save playwright
 export PLAYWRIGHT_AT="$TMPDIR/node_modules/"
-for env in staging live cutover; do
+for env in live cutover; do
   npx wrangler deploy --dry-run --env "$env" --outdir "$TMPDIR/dry-$env"
 done
 ```
@@ -108,7 +109,7 @@ Chrome uses a disposable profile with a temporary self-signed certificate, a ran
 
 ## Operator steps after approval
 
-1. Use the same Cloudflare account and the existing `aflekkas.com` zone. Confirm Workers Free, account headroom, no conflicting records/custom domains and no Builds integration. Protect the GitHub environments `staging`, `live`, `cutover` for main only. Require a release reviewer for production. Leave cutover credentials unavailable during the first launch.
+1. Use the same Cloudflare account and the existing `aflekkas.com` zone. Confirm Workers Free, account headroom, no conflicting records/custom domains and no Builds integration. Protect the GitHub environments `live` and `cutover` for main only. Require a release reviewer for production. Leave cutover credentials unavailable during the first launch.
 2. Each enabled GitHub environment needs only `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The [Workers permission table](https://developers.cloudflare.com/workers/authorization/workers/) requires **Workers product Admin** in this account to create a Worker and **Zone → Workers Routes → Write** for this zone to attach custom domains. Bootstrap with short-lived rights. For an existing Worker the deployment role is **Editor**. Custom Domains currently require product scope when managed by Wrangler. Keep Routes Write for domain changes. Use individual Worker Editor for version-only operations where supported. No general DNS edit, account administration, storage credentials, TURN or analytics token is required. Worker `LOG_KEY` is optional for private log reads. Keep any existing secrets on the original Worker. Verify the names against `deploy/MOVE.md` once it is on main. Preserve the `ASSETS`, `LOGS`, `EACH`, `ALL`, `READ`, `ICE_EACH` and `ICE_ALL` bindings. The workflow defines `LIMITS` and `FREE_ONLY` itself. Its legacy relay names are `TURN_KEY_ID`, `TURN_KEY_SECRET`, `TURN_WATCH_TOKEN`, `TURN_DELETE_TOKEN`, `CF_ACCOUNT_ID`. Do not copy these or set the optional combined TURN_CONFIG secret.
 3. From a clean checkout of the approved **main** with GitHub CLI access and Node 24, prepare local verification. Commands below access public sites and deployment state. They belong to the release operator.
 
@@ -119,20 +120,14 @@ test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
 test -z "$(git status --porcelain)"
 npm ci
 npm run build
-stage=https://staging-friend-slops.aflekkas.com
 site=https://friend-slops.aflekkas.com
 original=https://hungry-totem.aflekkas.com
-gh workflow run deploy.yml --ref main -f target=staging
+gh workflow run deploy.yml --ref main -f target=live -f first_launch=true
 ```
 
 Wait for the Release run at that SHA to pass before moving on. A failed step or a different SHA stops promotion. The smoke test checks the page and invite URL without following redirects, the entry, CSP and inline hashes, headers, manifest, icons, all offline files and their digest, transfer policy, public list, denied cross-site calls, private logs and relay refusal. It never posts a room or a log, and skips requesting legacy relay credentials. Fragments stay client-side.
 
-```sh
-node tools/cutover-check.mjs "$stage" --dist dist
-gh workflow run deploy.yml --ref main -f target=live -f first_launch=true
-```
-
-4. This is **Friend Slops alone**. It runs the same typecheck, build and six test shards as Check, then stages. After live approval it rebuilds from the same SHA, compares the staged entry and service worker, and only then deploys. Use `-f target=live` without `first_launch` on later releases. Do not approve the handoff until the parity checks below pass.
+4. This is **Friend Slops alone**. It runs the same typecheck, build and six test shards as Check, then serves the build in a local Worker on the runner and looks at it. No address besides the real one is made. Only then it deploys. Use `-f target=live` without `first_launch` on later releases. Do not approve the handoff until the parity checks below pass.
 
 ```sh
 node tools/cutover-check.mjs "$site" --dist dist
@@ -148,7 +143,7 @@ test -n "$before" && printf '%s\n' "$before"
 gh workflow run deploy.yml --ref main -f target=cutover -f previous="$before"
 ```
 
-The handoff checks the staged build and requires it already on Friend Slops. It checks the original page and service worker against an exact rebuild of ed05805c3. It verifies both sets of files and the original Worker configuration, then uploads **two versions without changing traffic**. Copy `back` and `next` from the upload step output into the prepared rollback terminal. The workflow rechecks the single active version and SHA before sending 100% of traffic to `next` in one operation. No route, schedule or migration update. The action is specific to the move from 0.58.0. Stop if another release got there first. For later updates replace the pinned predecessor and checks with those for the then-current version.
+The handoff checks the build in a local Worker and requires it already on Friend Slops. It checks the original page and service worker against an exact rebuild of ed05805c3. It verifies both sets of files and the original Worker configuration, then uploads **two versions without changing traffic**. Copy `back` and `next` from the upload step output into the prepared rollback terminal. The workflow rechecks the single active version and SHA before sending 100% of traffic to `next` in one operation. No route, schedule or migration update. The action is specific to the move from 0.58.0. Stop if another release got there first. For later updates replace the pinned predecessor and checks with those for the then-current version.
 
 ```sh
 read -r back # paste the rollback version ID only
@@ -160,6 +155,16 @@ node tools/cutover-check.mjs "$site" --dist dist
 ```
 
 Both pages must have the same entry and service worker digest. Require empty TURN lists. Finish the old match, use an old invite and confirm both players see one another. List a public room, join and close it on its host’s address. Test each address separately. On an installed device, check name, person, options, voice state, offline Practice, clips, album and optional copy. Keep the old release workflow frozen.
+
+## Go back on Friend Slops
+
+Cloudflare keeps the versions of a Worker. The release log prints each version ID, and its message is the commit. One command gives everybody the version before. The same command again comes back. Add `-f version=ID` for another one. It neither builds nor changes data or addresses.
+
+```sh
+gh workflow run deploy.yml --ref main -f target=back
+```
+
+A page opened on the newer version has its files in its own offline copy, except what only a gate or Ultra asks for. Such a page needs a reload.
 
 ## Roll back the original address within five minutes
 
