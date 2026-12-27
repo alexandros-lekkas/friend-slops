@@ -5,7 +5,7 @@ import { rand } from '../render/kit';
 import { LIVING, MOSSY, STONE, WOOD_X } from '../render/patterns';
 import { PLAIN, WIND } from '../render/surface';
 import { GRAINS } from '../render/thrift';
-import { BRIDGES, ROCKS, SEATS, TERRACES, bridgeHeight, inland, land } from './layout';
+import { FALLS, BRIDGES, ROCKS, SEATS, TERRACES, bridgeHeight, inland, land } from './layout';
 
 const wood = { color: '#785037', pattern: WOOD_X, rough: 0.02 };
 
@@ -105,7 +105,7 @@ export function falls() {
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i), t = 0.5 - p.getY(i);
-    p.setXYZ(i, -11.85 + u * (2.65 + 0.87 * t), 4.76 - 4.93 * t * t, -9.27 + t * 3.84 + Math.sin(u * 35) * 0.036);
+    p.setXYZ(i, FALLS[0] + u * (2.65 + 0.87 * t), 4.76 - 4.93 * t * t, -9.27 + t * 3.84 + Math.sin(u * 35) * 0.036);
   }
   return new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: water, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -196,6 +196,6 @@ export function spray() {
         gl_FragColor = vec4(.96,.97,.94,a*(1.-age)*.73);
       }`,
   }));
-  drops.position.set(-11.85, 0.09, -5.57);
+  drops.position.set(FALLS[0], 0.09, FALLS[1]);
   return drops;
 }

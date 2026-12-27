@@ -1,9 +1,9 @@
 /** The plaza's sound cupboard. As on the island the worker makes these once, including the little bands behind doors. */
 import type { Recipe } from './bank';
 import {
-  between, blank, blend, filter, hiss, level, line, looped, mix, pink, pluck, shape, strike, swell, tone, type Rng,
+  between, blank, blend, filter, level, line, looped, mix, pink, pluck, shape, strike, swell, tone, type Rng,
 } from './dsp';
-import { band, bubble, cloth, contact, CRATE, drum, jitter, pizz, puff, room, splash, thump, tuba, whoosh } from './stuff';
+import { band, breathe, bubble, cloth, contact, CRATE, creak, grunt, jitter, leaves, pizz, puff, room, splash, thump, tuba, whoosh } from './stuff';
 
 /** A soft glass button. The rim rings just after the middle pops in. */
 const button = (f: number, s: number) => blend(s,
@@ -24,53 +24,76 @@ function fair(rng: Rng) {
   return looped(air, 1);
 }
 
-/** Spray over moving water, with the occasional drop big enough to hear on its own. */
-function fountain(rng: Rng) {
-  const x = level(band(pink(5, rng), 320, 4200));
-  mix(x, level(band(hiss(5, rng), 2200, 5800)), 0, 0.6);
-  shape(x, (t) => 0.72 + 0.15 * Math.sin(t * 5.3) + 0.13 * Math.sin(t * 8.2));
-  for (let i = 0; i < 13; i++) mix(x, splash(rng, 0.18, 0.3), 0.25 + rng() * 4.4, 0.7);
-  for (let i = 0; i < 280; i++) {
-    const big = i % 9 === 0;
-    mix(x, bubble(between(rng, big ? 380 : 900, big ? 1100 : 3100), between(rng, 0.025, 0.085)), rng() * 5, big ? 0.62 : 0.18);
+/** Two clear whistles, a rest, then a descending run. */
+function songbird(rng: Rng) {
+  const x = blank(1.3), f = between(rng, 1750, 2280);
+  const trill = between(rng, 0.06, 0.098);
+  for (let i = 0; i < 7; i++) {
+    const s = i < 2 ? 0.16 : trill * 0.81;
+    const start = f * (i < 2 ? 0.88 + i * 0.16 : 1.52 - i * 0.07);
+    const hz = line([0, start], [0.43 * s, start * 1.19], [s, start * (i === 0 ? 1.3 : 0.82)]);
+    const note = shape(tone(hz, s, [1, 0.075]), swell(s * 0.38, s));
+    mix(x, note, i < 2 ? i * 0.2 : 0.59 + (i - 2) * trill, between(rng, 0.55, 1));
   }
-  return looped(x, 0.5);
+  return x;
 }
 
-/** The little birds outside and a deeper, hooting reply from the jungle. */
-function call(rng: Rng, low: boolean) {
-  const x = blank(1.3);
-  const f = between(rng, 1400, 2100) * (low ? 0.36 : 1);
+/** A rapid roll on a hollow limb slows down and trails off, with a faint reply across the clearing. */
+function woodpecker(rng: Rng) {
+  const x = blank(1);
   let at = 0;
-  for (let i = 0; i < (low ? 3 : 5); i++) {
-    const s = (low ? 0.24 : 0.1) * between(rng, 0.75, 1.3);
-    const high = f * between(rng, 1.32, 1.76);
-    const hz = line([0, f], [0.4 * s, high], [s, i % 2 ? f * 0.85 : high * 0.93]);
-    mix(x, shape(tone(hz, s, [1, low ? 0.52 : 0.12, 0.08]), swell(s * 0.38, s)), at, between(rng, 0.5, 1));
-    at += s + (i === 1 ? 0.19 : rng() * 0.06);
+  for (let i = 0; i < 12; i++) {
+    const tap = strike(jitter(rng, [[640, 1, 0.047], [1590, 0.75, 0.026], [3280, 0.5, 0.013]], 0.035), 0.064, 0.0007);
+    const gain = between(rng, 0.76, 1) * (1 - i / 15);
+    mix(x, tap, at, gain);
+    mix(x, tap, at + 0.128, gain * 0.12);
+    at += between(rng, 0.044, 0.05) + 0.00036 * i * i;
   }
   return x;
 }
 
-function jungle(rng: Rng) {
-  const x = band(pink(6.5, rng), 650, 3100);
-  for (let i = 0; i < 24; i++) {
-    if (i % 8 >= 6) continue;
-    const t = 0.25 * i + rng() * 0.024;
-    for (const j of [0, 0.047, 0.09]) mix(x, shape(tone(3870 + 210 * Math.sin(t), 0.035), swell(0.012, 0.035)), t + j, 0.022);
-  }
-  shape(x, (t) => 0.68 + 0.2 * Math.sin(t * 3.5) + 0.1 * Math.sin(t * 11.2));
-  mix(x, call(rng, true), 1.54, 0.32);
-  return looped(x, 0.5);
+/** A gust bends the crowns together. The smaller leaves flutter in its wake. */
+function gust(rng: Rng) {
+  const x = level(whoosh(rng, 3.2, 200, 1200, 0.95));
+  return mix(x, shape(level(leaves(rng, 3.2, 22)), swell(1.3, 3.2)), 0, 1.1);
 }
 
-function drums(rng: Rng) {
-  const x = blank(4);
-  for (const t of [0, 1.5, 3, 4, 5.5, 7, 8, 9.5, 11, 12, 13.5, 14.5]) {
-    const bass = t % 4 === 0;
-    mix(x, drum(bass ? 74 : t % 1 ? 172 : 114, rng, 0.34), t / 4, bass ? 1 : t % 1 ? 0.4 : 0.65);
+/** Air drawn through the mouth sets the hollow stone singing. */
+function temple(rng: Rng) {
+  const x = blank(5.3);
+  mix(x, breathe(rng, 1.67, false, 0.43), 0.05, 0.46);
+  mix(x, breathe(rng, 3.1, true, 0.36), 1.89, 0.72);
+  const hum = tone(line([0, 85], [0.8, 91], [3.1, 72]), 3.1, [0.65, 1, 0.35, 0.13]);
+  mix(x, shape(hum, swell(0.86, 3.1)), 1.92, 0.34);
+  return room(x, 0.65, 0.46);
+}
+
+/** A pile of chips slides together under the ticking pendulum. */
+function chips(rng: Rng) {
+  const x = blank(6);
+  for (let i = 0; i < 6; i++) {
+    mix(x, strike([[1350 - 340 * (i % 2), 1, 0.073], [3370, 0.63, 0.024], [630, 0.5, 0.1]], 0.16, 0.001), i, 0.65);
   }
-  return x;
+  for (const at of [0.35, 2.53, 4.22, 4.67]) {
+    for (let i = 0; i < 6; i++) {
+      const clink = strike(jitter(rng, [[1960, 1, 0.041], [3300, 0.72, 0.026], [4800, 0.4, 0.017]], 0.09), 0.06, 0.001);
+      mix(x, clink, at + i * 0.039 + rng() * 0.028, between(rng, 0.3, 1));
+    }
+  }
+  return filter(room(x, 0.27, 0.34), 'low', 3250);
+}
+
+/** One guest sets another off behind the curtain. */
+function laughter(rng: Rng) {
+  const x = blank(1.54);
+  for (const [start, pitch, size] of [[0, 265, 1.16], [0.41, 184, 0.98]]) {
+    for (let i = 0; i < 4; i++) {
+      const f = pitch * (1.26 - i * 0.09);
+      const ha = grunt(rng, 0.15, f, f * 0.69, 'a', 'a', size, 0.18, 0.44);
+      mix(x, ha, start + i * 0.204 + rng() * 0.036, 1 - i * 0.16);
+    }
+  }
+  return filter(room(x, 0.53, 0.52), 'low', 1450);
 }
 
 /** Bass walks, brushed snare and short answers from the brass section. Only the clock is this side of the door. */
@@ -113,19 +136,15 @@ export const FAIR: Record<string, Recipe> = {
   } },
 
   'plaza-fair': { lufs: -39, loop: true, dull: true, make: fair },
-  'plaza-fountain': { lufs: -33, loop: true, dull: true, make: fountain },
-  'plaza-bird': { lufs: -37, takes: 3, make: (rng) => call(rng, false) },
-  'plaza-flags': { lufs: -35, takes: 2, make: (rng) => {
-    const x = level(whoosh(rng, 1.7, 220, 1050, 0.85));
-    mix(x, level(cloth(rng, 1.15, 9)), 0.27, 0.83);
-    for (const t of [0.38, 0.54, 0.95, 1.06, 1.24]) mix(x, level(puff(rng, 100, 490, 0.004, 0.14)), t, 0.8);
-    return x;
-  } },
-  'plaza-jungle': { lufs: -33, loop: true, dull: true, make: jungle },
-  'plaza-drums': { lufs: -30, loop: true, dull: true, make: drums },
+  'plaza-bird': { lufs: -37, takes: 3, make: songbird },
+  'plaza-woodpecker': { lufs: -38, takes: 2, make: woodpecker },
+  'plaza-leaves': { lufs: -36, takes: 2, make: gust },
+  'plaza-creak': { lufs: -33, takes: 2, make: (rng) => blend(1.42,
+    [creak(rng, 0.79, 85, 42, 0.75)], [creak(rng, 0.55, 43, 67, 0.94), 0.8, 0.55]) },
+  'plaza-temple': { lufs: -32, loop: true, dull: true, make: temple },
   'plaza-midnight': { lufs: -30, loop: true, dull: true, make: midnight },
-  'plaza-clock': { lufs: -32, loop: true, dull: true, make: () => blend(2, ...[0, 1].map((t): [Float32Array, number] =>
-    [strike([[1350 - 340 * t, 1, 0.073], [3370, 0.63, 0.024], [630, 0.5, 0.1]], 0.16, 0.001), t])) },
+  'plaza-chips': { lufs: -33, loop: true, dull: true, make: chips },
+  'plaza-laugh': { lufs: -35, takes: 2, make: laughter },
   'plaza-hammer': { lufs: -32, loop: true, dull: true, make: (rng) => {
     const x = blank(5);
     for (const t of [0, 0.48, 0.9, 2.57, 2.79, 3.25, 3.71]) {

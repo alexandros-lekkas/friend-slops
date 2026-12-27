@@ -9,7 +9,7 @@ interface Walker {
 }
 interface Feet { steps: number; grounded: boolean; last: number; seen: number }
 const layers = {
-  fountain: ['fountain'], jungle: ['jungle', 'drums'], midnight: ['midnight', 'clock'], hammer: ['hammer'],
+  falls: ['falls'], treehouse: [], totem: ['fire', 'plaza-temple'], midnight: ['plaza-midnight', 'plaza-chips'], hammer: ['plaza-hammer'],
 };
 const side = (dx: number, dz: number, yaw: number) =>
   0.68 * (dz * Math.sin(yaw) - dx * Math.cos(yaw)) / Math.max(3, Math.hypot(dx, dz));
@@ -21,7 +21,10 @@ export class Park {
   private frame = 0;
   private next = 0;
   private bird = 0;
-  private flags = 0;
+  private leaves = 0;
+  private woodpecker = 0;
+  private creak = 0;
+  private laugh = 0;
   private changed = -1;
   /** Make room for a band on the other side of a gate. */
   music = 1;
@@ -36,6 +39,7 @@ export class Park {
     this.shots.clear();
     this.feet.clear();
     this.frame = this.next = 0;
+    this.creak = this.laugh = 0;
     this.changed = -1;
     this.music = 1;
   }
@@ -52,7 +56,8 @@ export class Park {
     this.frame++;
     if (this.frame === 1) {
       this.bird = now + 1.2;
-      this.flags = now + 3.6;
+      this.leaves = now + 3.6;
+      this.woodpecker = now + 12 + Math.random() * 10;
     }
     if (now >= this.next) {
       this.next = now + 0.08;
@@ -97,7 +102,7 @@ export class Park {
       if (!w.grounded) continue;
       const surface = this.map.surface(w.x, w.z);
       const strength = jump ? 1.04 : (steps % 2 ? 0.63 : 0.87) * (w.speed > 5 ? 1.1 : 1);
-      this.play(surface === 'stone' ? 'step-stone' : `plaza-step-${surface}`, { gain: gain * strength * (surface === 'water' ? 0.75 : 1), pan, rate: (jump ? 0.86 : 1.04) + Math.random() * 0.12 });
+      this.play(surface === 'stone' || surface === 'dirt' ? `step-${surface}` : `plaza-step-${surface}`, { gain: gain * strength * (surface === 'water' ? 0.75 : 1), pan, rate: (jump ? 0.86 : 1.04) + Math.random() * 0.12 });
     }
     for (const [id, feet] of this.feet) if (feet.seen !== this.frame) {
       this.feet.delete(id);
@@ -112,17 +117,25 @@ export class Park {
 
   private air(me: Walker, yaw: number): void {
     const { now } = this.mix;
-    if (now >= this.bird) {
-      this.play('plaza-bird', { pan: Math.random() * 1.4 - 0.7, rate: 0.85 + Math.random() * 0.35 });
+    if (now >= this.woodpecker) {
+      this.play('plaza-woodpecker', { pan: Math.random() * 1.4 - 0.7, rate: 0.9 + Math.random() * 0.2 });
+      this.woodpecker = now + 25 + Math.random() * 32;
+      this.bird = Math.max(this.bird, now + 1.6);
+    } else if (now >= this.bird) {
+      const trees = this.map.trees;
+      const [x, z] = trees[Math.floor(Math.random() * trees.length)];
+      const dx = x - me.x, dz = z - me.z;
+      const gain = 1.25 - 0.85 * clamp01(Math.hypot(dx, dz) / 28);
+      this.play('plaza-bird', { gain, pan: side(dx, dz, yaw), rate: 0.85 + Math.random() * 0.35 });
       this.bird = now + 5 + Math.random() * 8;
-      this.flags = Math.max(this.flags, now + 1.6);
+      this.leaves = Math.max(this.leaves, now + 1.6);
     }
-    if (now >= this.flags) {
-      this.play('plaza-flags', { pan: Math.random() - 0.5, rate: 0.8 + Math.random() * 0.4 });
-      this.flags = now + 6 + Math.random() * 7;
+    if (now >= this.leaves) {
+      this.play('plaza-leaves', { pan: Math.random() - 0.5, rate: 0.8 + Math.random() * 0.4 });
+      this.leaves = now + 6 + Math.random() * 7;
       this.bird = Math.max(this.bird, now + 2);
     }
-    this.loop('fair', 1, -0.12, now);
+    this.loop('plaza-fair', 1, -0.12, now);
     this.music = 1;
     // One copy of each sound, even for a stream with many bends or a row of building sites.
     const hear = new Map<string, { gain: number; pan: number }>();
@@ -134,10 +147,20 @@ export class Park {
     }
     for (const sound of Object.keys(layers) as (keyof typeof layers)[]) {
       const { gain = 0, pan = 0 } = hear.get(sound) ?? {};
+      if (sound === 'treehouse' && gain > 0.5 && now >= this.creak) {
+        this.play('plaza-creak', { gain, pan, rate: 0.87 + Math.random() * 0.22 });
+        this.creak = now + 5 + Math.random() * 8;
+      }
+      if (sound === 'midnight' && gain > 0.65 && now >= this.laugh) {
+        this.play('plaza-laugh', { gain, pan, rate: 0.93 + Math.random() * 0.16 });
+        this.laugh = now + 7 + Math.random() * 9;
+      }
       for (const name of layers[sound]) {
-        const band = name === 'drums' || name === 'midnight';
-        this.loop(name, gain, pan, band ? now - this.band.plazaStart + 8 : now, band);
-        if (band) this.music = Math.min(this.music, 1 - (name === 'drums' ? 0.36 : 0.46) * gain);
+        const band = name === 'plaza-midnight';
+        // Share the island's water and embers, set further back here.
+        const level = name === 'fire' ? 0.38 : name === 'falls' ? 0.46 : 1;
+        this.loop(name, gain * level, pan, band ? now - this.band.plazaStart + 8 : now, band);
+        if (band) this.music = 1 - 0.46 * gain;
       }
     }
   }
@@ -148,7 +171,7 @@ export class Park {
       voice?.stop(0.32);
       this.loops.delete(name);
     } else if (!voice || voice.over) {
-      const v = this.mix.play('plaza-' + name, { gain, pan, from, fadeIn: 0.45, bus: band ? 'music' : 'body' });
+      const v = this.mix.play(name, { gain, pan, from, fadeIn: 0.45, bus: band ? 'music' : 'body' });
       if (v) this.loops.set(name, v);
     } else {
       voice.fade(gain, 0.25);

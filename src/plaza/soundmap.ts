@@ -1,33 +1,32 @@
-/** All the geography the sound needs. A new park can supply its own surface lookup and move or repeat any source. */
-import { FLOOR, GATES, PAD, RADIUS, padOf } from './layout';
+/** The same ground as the walkers and the same paths as the grass. No renderer needed. */
+import { FALLS, GATES, LADDER, PAD, ROCKS, TREES, ground, inland, land, padOf, terraceAt, traffic } from './layout';
 
-export type Surface = 'stone' | 'grass' | 'planks' | 'water';
-type Source = { at: [number, number]; near: number; far: number; sound: 'fountain' | 'jungle' | 'midnight' | 'hammer' };
+export type Surface = 'stone' | 'dirt' | 'grass' | 'planks' | 'water';
+type Source = { at: [number, number]; near: number; far: number; sound: 'falls' | 'treehouse' | 'totem' | 'midnight' | 'hammer' };
 export interface SoundMap {
   surface(x: number, z: number): Surface;
   sources: Source[];
+  trees: number[][];
 }
 
-// A game without an entry is quiet. A building site can add a hammer source without needing a gate.
-const doors: Record<string, Source['sound']> = { 'hungry-totem': 'jungle', 'broke-by-midnight': 'midnight' };
-const ways = GATES.map((g) => ({ gate: g, sin: Math.sin(g.turn), cos: Math.cos(g.turn), pad: padOf(g) }));
+const doors: Record<string, Source['sound']> = { 'hungry-totem': 'totem', 'broke-by-midnight': 'midnight' };
 export const SOUNDMAP: SoundMap = {
   surface(x, z) {
-    const r = Math.hypot(x, z);
-    // The painted drum, the paving around it and the path from the arrival point.
-    if (r < FLOOR - 0.9) return 'planks';
-    if (r < FLOOR + 1.35 || r >= RADIUS - 0.75 || (z > 0 && Math.abs(x) < 1.5)) return 'stone';
-    for (const { sin, cos, pad } of ways) {
-      if (Math.hypot(x - pad[0], z - pad[1]) < PAD) return 'planks';
-      if (x * sin - z * cos > 0 && Math.abs(x * cos + z * sin) < 1.62) return 'stone';
+    const height = ground(x, z);
+    if (height <= 0) return 'water';
+    if (height !== land(x, z)) {
+      if (terraceAt(x, z) || ROCKS.some((r) => r.top === height && Math.hypot(x - r.x, z - r.z) <= r.r)) return 'stone';
+      return 'planks'; // Bridges, log seats, ladder and treehouse.
     }
-    return 'grass';
+    return inland(x, z) < 1.7 || traffic(x, z) > 0.45 ? 'dirt' : 'grass';
   },
+  trees: TREES,
   sources: [
-    { at: [0, 0], near: 3.25, far: FLOOR + 5, sound: 'fountain' },
-    ...ways.flatMap(({ gate, pad }): Source[] => {
+    { at: FALLS, near: 3, far: 20, sound: 'falls' },
+    { at: [LADDER.x, LADDER.z - LADDER.run * LADDER.steps], near: 2, far: 5, sound: 'treehouse' },
+    ...GATES.flatMap((gate): Source[] => {
       const sound = doors[gate.game];
-      return sound ? [{ at: pad, near: PAD, far: 9, sound }] : [];
+      return sound ? [{ at: padOf(gate), near: PAD, far: 6, sound }] : [];
     }),
   ],
 };

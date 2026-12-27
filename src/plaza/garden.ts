@@ -10,9 +10,9 @@ import { draws, shades, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
 import { blossom, bracken } from './meadow';
 import { daylight, earth } from './day';
-import { GATES, TREES, ROCKS, TORCHES, inland, land, terraceAt } from './layout';
+import { GATES, TREES, ROCKS, TORCHES, inland, land, terraceAt, traffic } from './layout';
 
-const { sin, cos, abs, max, min, hypot } = Math;
+const { sin, cos, abs, max, hypot } = Math;
 const fade = (v: number) => THREE.MathUtils.smoothstep(v, 0, 1);
 
 /** The trees and the outcrops on the far shore share the same footing. */
@@ -25,15 +25,6 @@ export function* headlands() {
     const high = 0.15 + rand(i + 89) ** 2 * 7.3 + max(0, -cos(a)) * 3.2;
     yield { x, z, high, i };
   }
-}
-
-/** Foot traffic peters out across the field. Two well worn ways lead out of it. */
-function traffic(x: number, z: number) {
-  const turn = GATES[1].turn;
-  const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
-  const casino = abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
-  const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
-  return fade((2.28 - min(casino, trail, shore + 0.67) + 0.21 * sin(x * 3 + z)) / 1.45);
 }
 
 export function island() {

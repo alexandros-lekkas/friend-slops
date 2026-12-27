@@ -5,7 +5,7 @@ import { loudness, peak, seeded, thinned } from '../src/audio/dsp';
 import { FAIR } from '../src/audio/fair';
 import type { Mixer, Options } from '../src/audio/mixer';
 import { Park } from '../src/audio/park';
-import { ARRIVE, GATES, padOf } from '../src/plaza/layout';
+import { ARRIVE, BRIDGES, FALLS, GATES, LADDER, ROCKS, SEATS, TERRACES, padOf } from '../src/plaza/layout';
 import { SOUNDMAP, type SoundMap, type Surface } from '../src/plaza/soundmap';
 
 const body = (peer: string) => ({ peer, room: 0, x: 0, z: ARRIVE, speed: 4, grounded: true, actor: { person: { steps: 0 } } });
@@ -20,7 +20,7 @@ function park(surface = SOUNDMAP.surface, sources: SoundMap['sources'] = SOUNDMA
       return v;
     },
   };
-  const p = new Park(mix as unknown as Mixer, { plazaStart: 0 }, { sources, surface });
+  const p = new Park(mix as unknown as Mixer, { plazaStart: 0 }, { sources, surface, trees: SOUNDMAP.trees });
   const me = body('me');
   const step = (friends: typeof me[] = [], yaw = Math.PI, home = false) => {
     mix.now += 0.2;
@@ -29,14 +29,23 @@ function park(surface = SOUNDMAP.surface, sources: SoundMap['sources'] = SOUNDMA
   return { me, step, p, heard, names: () => heard.map((v) => v.name) };
 }
 
-it('hears the path, lawn, drum and an alternative park with a stream at the actual footfalls', () => {
-  expect(SOUNDMAP.surface(0, ARRIVE)).toBe('stone');
-  expect(SOUNDMAP.surface(4, ARRIVE)).toBe('grass');
-  expect(SOUNDMAP.surface(0, 4)).toBe('planks');
+it('matches the worn ways, grass, lagoon and everything above the water', () => {
+  const { surface } = SOUNDMAP;
+  expect(surface(0, ARRIVE)).toBe('dirt');
+  expect(surface(4, 8)).toBe('grass');
+  expect(surface(-11, 0)).toBe('water');
+  for (const { x, z } of [...ROCKS, ...TERRACES]) expect(surface(x, z)).toBe('stone');
+  for (const [a, b] of BRIDGES) expect(surface((a.x + b.x) / 2, (a.z + b.z) / 2)).toBe('planks');
+  for (const { x, z } of SEATS) expect(surface(x, z)).toBe('planks');
+  expect(surface(LADDER.x, LADDER.z - 0.1)).toBe('planks');
+  expect(surface(LADDER.x, LADDER.z - LADDER.run * LADDER.steps - 1)).toBe('planks');
+});
+
+it('hears each surface at the actual footfalls', () => {
   let floor: Surface = 'stone';
   const { me, step, names } = park(() => floor);
   step();
-  for (floor of ['stone', 'grass', 'planks', 'water'] as const) {
+  for (floor of ['dirt', 'stone', 'grass', 'planks', 'water'] as const) {
     me.actor.person.steps++;
     step();
     step();
@@ -49,7 +58,7 @@ it('hears the path, lawn, drum and an alternative park with a stream at the actu
   step();
   step();
   expect(names().filter((n) => /step-|hop|land/.test(n))).toEqual([
-    'step-stone', 'plaza-step-grass', 'plaza-step-planks', 'plaza-step-water', 'plaza-hop', 'plaza-land', 'plaza-step-water',
+    'step-dirt', 'step-stone', 'plaza-step-grass', 'plaza-step-planks', 'plaza-step-water', 'plaza-hop', 'plaza-land', 'plaza-step-water',
   ]);
 });
 
@@ -58,7 +67,7 @@ it('notices a friend once, tracks them across seats and outfits, and ignores act
   const a = body('a'), b = body('b');
   step();
   step([a, b]);
-  a.x = 3;
+  a.x = 3; a.z = 8;
   a.actor.person.steps++;
   b.x = 15;
   b.actor.person.steps++;
@@ -83,37 +92,41 @@ it('keeps my own jump and only the closest two in a crowd, including ties', () =
   expect(names().filter((n) => n === 'plaza-hop')).toHaveLength(3);
 });
 
-it('turns towards water with the camera, plays only nearby gates and lets everything go on exit', () => {
-  const hungry = padOf(GATES.find((g) => g.game === 'hungry-totem')!);
-  const sources: SoundMap['sources'] = [
-    { at: [0, 0], near: 3.25, far: 12, sound: 'fountain' },
-    { at: hungry, near: 2, far: 8, sound: 'jungle' },
-    { at: [15, 0], near: 2, far: 8, sound: 'midnight' },
-    { at: [-15, 0], near: 2, far: 8, sound: 'hammer' },
-  ];
-  expect(SOUNDMAP.sources).toContainEqual(expect.objectContaining({ at: hungry, sound: 'jungle' }));
-  const { me, step, heard, p } = park(undefined, sources);
+it('turns towards the falls, hears only the nearest door and leaves the clearing silent on exit', () => {
+  const { me, step, heard, p, names } = park();
   step([], Math.PI, true);
-  expect(heard.map((v) => v.name)).toEqual(['plaza-fair']);
-  me.x = 7; me.z = 0;
+  expect(names()).toEqual(['plaza-fair']);
+  me.x = 0; me.z = 0;
   step();
-  const water = heard.find((v) => v.name === 'plaza-fountain')!;
+  const water = heard.find((v) => v.name === 'falls')!;
   const before = water.opts.gain!;
   expect(water.opts.pan).toBeLessThan(0);
-  me.x = 3;
+  me.x = FALLS[0] + 2; me.z = FALLS[1];
   step([], 0);
   expect(water.opts.pan).toBeGreaterThan(0);
   expect(water.opts.gain).toBeGreaterThan(before);
-  for (const [i, source] of sources.slice(1).entries()) {
-    [me.x, me.z] = source.at;
+  me.x = LADDER.x; me.z = LADDER.z - 2;
+  step();
+  expect(names()).toContain('plaza-creak');
+  const live = () => heard.filter((v) => BANK[v.name].loop && !v.stop.mock.calls.length).map((v) => v.name);
+  for (const gate of GATES) {
+    const [x, z] = padOf(gate);
+    me.x = x / 2; me.z = z / 2;
     step();
-    const live = heard.filter((v) => BANK[v.name].loop && !v.stop.mock.calls.length);
-    expect(live.map((v) => v.name)).toEqual(['plaza-fair', ...(i === 0 ? ['plaza-jungle', 'plaza-drums'] : i === 1 ? ['plaza-midnight', 'plaza-clock'] : ['plaza-hammer'])]);
-    expect(live.find((v) => v.opts.bus === 'music')?.name).toBe(['plaza-drums', 'plaza-midnight'][i]);
-    expect(p.music < 1).toBe(i < 2);
+    expect(live().filter((name) => !['falls', 'plaza-fair'].includes(name))).toEqual([]);
+    me.x = x; me.z = z;
+    step();
+    const casino = gate.game === 'broke-by-midnight';
+    expect(live().filter((name) => !['falls', 'plaza-fair'].includes(name))).toEqual(
+      casino ? ['plaza-midnight', 'plaza-chips'] : ['fire', 'plaza-temple']);
+    expect(p.music < 1).toBe(casino);
   }
-  for (let i = 0; i < 22; i++) step();
-  for (const name of ['plaza-bird', 'plaza-flags']) expect(heard.some((v) => v.name === name)).toBe(true);
+  expect(names()).toContain('plaza-laugh');
+  expect(heard.find((v) => v.name === 'plaza-midnight')?.opts.bus).toBe('music');
+  for (let i = 0; i < 114; i++) step();
+  expect(names().filter((n) => n === 'plaza-woodpecker')).toHaveLength(1);
+  expect(names()).toContain('plaza-bird');
+  expect(names()).toContain('plaza-leaves');
   p.stop();
   p.stop();
   for (const v of heard) expect(v.stop).toHaveBeenCalledTimes(1);

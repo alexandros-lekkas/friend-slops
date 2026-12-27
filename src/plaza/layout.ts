@@ -34,6 +34,7 @@ export const TREES = [
   [-6.42, -13.6, 0.82], [-7.13, -14.2, 0.76], [-9.32, -20.3, 1.07], [9.44, -19.75, 1.14], [6.35, -13.9, 0.82],
   [5.91, -13.2, 0.72], [16.4, -4.7, 1.28], [14.2, 9.91, 0.71],
 ];
+export const FALLS: [number, number] = [-11.85, -5.57];
 export const HULL = [-4.3, 13.42];
 export const BLOCKS: Block[] = [
   at([-11.1, -17.12], 1.74, true),
@@ -54,6 +55,15 @@ const fade = (value: number) => {
   const t = max(0, min(1, value));
   return t * t * (3 - 2 * t);
 };
+
+/** Foot traffic peters out across the field. Two well worn ways lead out of it. */
+export function traffic(x: number, z: number) {
+  const turn = GATES[1].turn;
+  const shore = abs(z - 4.65 + 0.52 * cos(x)) + 1.7 * max(0, x + 1);
+  const casino = abs(x * cos(turn) + z * sin(turn) + 0.6 * sin(x * 0.4)) + max(0, 0.3 - x);
+  const trail = abs(x - sin(z * 0.56) * 0.39) + max(0, 5 - abs(z)) * 0.095;
+  return fade((2.28 - min(casino, trail, shore + 0.67) + 0.21 * sin(x * 3 + z)) / 1.45);
+}
 
 /** A sandy tongue runs out from the clearing. Negative beyond the waterline. */
 export function inland(x: number, z: number) {
