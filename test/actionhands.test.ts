@@ -200,3 +200,47 @@ it('keeps the edges of moving cards and the poker wrist behind the near plane at
   }
   seat.dispose();
 });
+
+it('fits two sleeves and a single skin per body, with independent hands and one final release', () => {
+  const view = new THREE.PerspectiveCamera();
+  const a = new ActionHands(hoodie), b = new ActionHands(hoodie);
+  expect(a.palm.geometry).toBe(b.palm.geometry);
+  expect(a.arm.geometry).toBe(b.arm.geometry);
+  expect(a.palm.skeleton).not.toBe(b.palm.skeleton);
+  a.sample(view, ACTIONS.wave, 0.2, 0);
+  b.sample(view, ACTIONS.thumb, 0.3);
+  expect(a.palm.morphTargetInfluences).not.toEqual(b.palm.morphTargetInfluences);
+  const skin = vi.spyOn(a.palm.geometry, 'dispose'), cuff = vi.spyOn(a.arm.geometry, 'dispose');
+  a.dispose();
+  a.dispose();
+  expect(skin).not.toHaveBeenCalled();
+  expect(cuff).not.toHaveBeenCalled();
+  b.dispose();
+  expect(skin).toHaveBeenCalledOnce();
+  expect(cuff).toHaveBeenCalledOnce();
+});
+
+it('keeps the finger behind both ranks and suits from the deal through the lift', () => {
+  const seat = new PokerHands(hoodie);
+  const point = new THREE.Vector3(), local = new THREE.Matrix4();
+  for (const [fov, aspect] of [[55, 16 / 9], [87, 390 / 844], [55, 844 / 390]]) {
+    const view = new THREE.PerspectiveCamera(fov, aspect, 0.06, 80);
+    seat.cancel();
+    seat.update(view, 0.4, true);
+    for (let frame = 0; frame <= 8; frame++) {
+      seat.update(view, 0.033, true, frame >= 1);
+      seat.updateMatrixWorld(true);
+      const hand = seat.left.palm;
+      for (const card of seat.cards) {
+        local.copy(card.matrixWorld).invert().multiply(hand.matrixWorld);
+        let front = -Infinity;
+        for (let i = 0; i < hand.geometry.attributes.position.count; i++) {
+          hand.getVertexPosition(i, point).applyMatrix4(local);
+          if (Math.abs(point.x) <= 0.1 && point.y >= -0.035 && point.y <= 0.14) front = Math.max(front, point.z);
+        }
+        expect(front, 'card at ' + aspect + ' frame ' + frame).toBeLessThan(0);
+      }
+    }
+  }
+  seat.dispose();
+});

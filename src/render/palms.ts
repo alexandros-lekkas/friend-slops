@@ -42,8 +42,8 @@ function palm(pose: HandPose): Net {
   const row = (y: number, width: number, depth: number, arch: number, light = 1) =>
     [1, -1].flatMap(s => [-1, -0.48, 0, 0.48, 1].map(u => add(u * width * s, y - arch * u * u, s * depth * (1 - 0.42 * u * u), s < 0 && y > 0 ? light * (0.88 - 0.25 * curl) : light)));
   const elbow = row(-295, 56, 55, 0, 0.68), fore = row(-156, 59, 57, 0, 0.95);
-  const heel = row(-43, 43, 43, 0, 0.86), wrist = row(0, 43, 43, 0, 0.81);
-  const low = row(23, 63, 47, 1), high = row(73, 79, 42, 6), web = row(99, 78, 35, 10, 0.77);
+  const heel = row(-43, 45, 45, 0, 0.88), wrist = row(0, 48, 46, 0, 0.86);
+  const low = row(26, 60, 48, 1), high = row(73, 79, 42, 6), web = row(99, 78, 35, 10, 0.77);
   faces.push([...elbow].reverse());
   join(elbow, fore); join(fore, heel);
   join(heel, wrist); join(wrist, low); join(low, high, 9); join(high, web);
@@ -84,12 +84,12 @@ function palm(pose: HandPose): Net {
       z -= along * sin(turn);
       const next = [1, -1].flatMap(b => ring.map(u => {
         const a = u * b, side = a * a;
-        const w = finger ? 31 * radius : (59 - 4 * close) * (0.41 + 0.59 * radius);
+        const w = finger ? 31 * radius : (59 - 4 * close) * (0.19 + 0.81 * radius);
         const d = b * radius * (finger ? 30 : 36 - 10 * side);
-        const arc = finger ? 0 : (side * (12 + 11 * close) + a * 6) * (1 - 0.22 * bend);
+        const arc = finger ? 0 : (side * (18 + 7 * close) + a * 6) * (1 - 0.22 * bend);
         const shade = b < 0 ? 0.94 - 0.23 * bend : 1 - 0.15 * bend * Math.max(0, angle - 2);
         return add(x + a * w, y + d * sin(turn) - arc * cos(turn), z + d * cos(turn) + arc * sin(turn),
-          shade - (a * (finger ? 1 : -1) > 0.8 ? 0.15 : 0));
+          shade - (a * (finger ? 1 : -1) > 0.8 ? 0.095 : 0));
       }));
       join(edge, next);
       edge = next;
@@ -155,7 +155,7 @@ export function fingers(skin: THREE.Color): THREE.BufferGeometry {
   const joints = [], weights = [], uv = [];
   for (let i = 0; i < g.attributes.position.count; i++) {
     const p = g.attributes.position.getY(i);
-    const wrist = THREE.MathUtils.smoothstep(p, -0.035, 0.043);
+    const wrist = THREE.MathUtils.smoothstep(p, -0.058, 0.062);
     uv.push(0.004, 0.996); // The unpainted swatch on the body atlas.
     joints.push(0, 1, 0, 0);
     weights.push(1 - wrist, wrist, 0, 0);
@@ -190,6 +190,13 @@ export function sleeve(body: Body, side: number): THREE.BufferGeometry {
     }
     if (weight < 0.2) continue;
     remap[i] = xyz.length / 3;
+    // The away camera sees a sleeve from the outside. In first person it is
+    // possible to look down the hollow seam. Taper just the cloth around the wrist.
+    if (Math.floor(color.getW(i) * 0.5 + 0.02) === 2) {
+      const fit = 1 - 0.14 * THREE.MathUtils.smoothstep(p.y, -0.12, -0.01);
+      p.x *= fit;
+      p.z *= fit;
+    }
     xyz.push(p.x, p.y, p.z);
     p.fromBufferAttribute(normal, i).applyQuaternion(rotate);
     normals.push(p.x, p.y, p.z);

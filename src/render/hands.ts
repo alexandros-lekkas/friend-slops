@@ -47,6 +47,15 @@ const GRASP = {
 // A turn stops one component, e.g. height at the top of an arc, while the others carry on.
 const tangent = (a: number, b: number) => a * b <= 0 ? 0 : 2 * a * b / (a + b);
 
+// The two hands of a person have independent bones and pose weights, but the
+// same skin and the same two sleeve cutouts. Upload each shape only once.
+interface Parts {
+  palm: THREE.BufferGeometry;
+  sleeves: THREE.BufferGeometry[];
+  users: number;
+}
+const fitted = new WeakMap<Body, Parts>();
+
 /** Give a game control over the time (e.g. at the moment a slot handle reaches its stop). */
 export class ActionHands extends THREE.Group {
   readonly palm: THREE.SkinnedMesh;
@@ -55,20 +64,27 @@ export class ActionHands extends THREE.Group {
   private elapsed = 0;
   private side = 1;
   private readonly width: number;
-  private readonly sleeves: THREE.BufferGeometry[];
+  private readonly parts: Parts;
+  private disposed = false;
 
   /** A finished cast body, e.g. makeBody(wearing('island', look)) once ready. */
-  constructor(body: Body) {
+  constructor(private readonly body: Body) {
     super();
     const who = filesOf(body.key)?.who;
     if (!who || !body.ready) throw new Error('ActionHands needs a finished cast body');
     this.width = CAST_WRIST[3] * (body.outfit.build?.slim ?? 1);
-    this.palm = new THREE.SkinnedMesh(fingers(new THREE.Color(who.skin)), body.material);
+    let parts = fitted.get(body);
+    if (!parts) {
+      parts = { palm: fingers(new THREE.Color(who.skin)), sleeves: [sleeve(body, 0), sleeve(body, 1)], users: 0 };
+      fitted.set(body, parts);
+    }
+    this.parts = parts;
+    parts.users++;
+    this.palm = new THREE.SkinnedMesh(parts.palm, body.material);
     const bones = [new THREE.Bone(), new THREE.Bone()];
     this.palm.add(...bones);
     this.palm.bind(new THREE.Skeleton(bones));
-    this.sleeves = [sleeve(body, 0), sleeve(body, 1)];
-    this.arm = new THREE.Mesh(this.sleeves[1], body.material);
+    this.arm = new THREE.Mesh(parts.sleeves[1], body.material);
     this.add(this.arm, this.palm);
     for (const mesh of [this.palm, this.arm]) {
       mesh.receiveShadow = true;
@@ -124,7 +140,7 @@ export class ActionHands extends THREE.Group {
     weights.fill(0);
     if (pose !== 'open') weights[POSES.indexOf(pose) - 1] = 1 - mix;
     if (to !== 'open') weights[POSES.indexOf(to) - 1] += mix;
-    arm.geometry = this.sleeves[side];
+    arm.geometry = this.parts.sleeves[side];
     arm.visible = !!arm.geometry.index?.count;
     arm.position.copy(palm.position);
     arm.scale.setScalar(scale);
@@ -145,9 +161,13 @@ export class ActionHands extends THREE.Group {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.cancel();
-    this.palm.geometry.dispose();
     this.palm.skeleton.dispose();
-    for (const g of this.sleeves) g.dispose();
+    if (--this.parts.users) return;
+    fitted.delete(this.body);
+    this.parts.palm.dispose();
+    for (const g of this.parts.sleeves) g.dispose();
   }
 }
