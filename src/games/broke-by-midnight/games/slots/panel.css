@@ -1,0 +1,23 @@
+#panel[data-kind=slots] { width: min(600px, calc(100vw - 16px)); }
+.pays { display: flex; gap: 6px; align-items: center; }
+.pays div { display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 9px; white-space: nowrap; }
+.pays img { width: 30px; }
+.pays .two { color: #ffe4a0; box-shadow: inset 0 0 0 1px #e2a04b73; }
+.pays .skull { color: #ff9a90; }
+.pays .hit { background: var(--gold); color: #2a1408; }
+.pays .skull.hit { background: #c62a40; color: #fff; }
+@media (max-width: 640px), (max-height: 520px) {
+  .pays { gap: 2px; font-size: 13px; }
+  .pays { flex-wrap: wrap; justify-content: center; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #panel[data-kind=slots] { width: var(--side); }
+}
+#panel[data-kind=slots] .pays { display: grid; width: 100%; grid-template-columns: repeat(5, minmax(0, 1fr)) 86px 94px; gap: 3px; }
+#panel .pays div { justify-content: center; padding: 2px; }
+#panel .pays img { width: 36px; }
+@media (max-width: 640px), (max-height: 520px) {
+  #panel[data-kind=slots] .pays { grid-template-columns: repeat(4, 1fr); font-size: 14px; }
+  #panel .pays .two { grid-column: span 2; }
+  #panel .pays img { width: 32px; }
+}

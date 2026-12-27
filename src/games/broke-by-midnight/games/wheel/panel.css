@@ -1,0 +1,12 @@
+.wedges { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#panel .wedge { position: relative; height: 54px; min-height: 0; padding: 4px; background: var(--c); font-size: 22px; }
+#panel .wedge:disabled { opacity: 0.75; } #panel .wedge.won { opacity: 1; outline: 3px solid var(--gold); } #panel .wedge.lost { opacity: 0.35; }
+.wedge em { position: absolute; left: 50%; bottom: -8px; translate: -50% 0; padding: 1px 8px; border-radius: 9px; background: var(--gold); color: #2a1408; font: 800 13px/1.3 Nunito, sans-serif; }
+.on-wedge { position: absolute; right: -4px; top: -9px; display: flex; }
+.on-wedge .who { width: 18px; height: 18px; font-size: 10px; }
+.on-wedge .who + .who { margin-left: -6px; }
+#panel .wedge { height: 60px; }
+#panel .wedge:has(em) { padding-bottom: 20px; }
+#panel .wedge.backed:not(.lost), #panel .wedge.won { filter: none; outline: 2px solid #ffdc80; }
+#panel .wedge.lost { opacity: 0.72; }
+#panel .wedge em { bottom: 3px; }

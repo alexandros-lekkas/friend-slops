@@ -24,7 +24,7 @@ import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
 import { Hands } from './hands';
-import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, destination, towards, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
+import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, destination, towards, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { Wipe } from './wipe';
 import { build, type Built } from './place';
@@ -63,11 +63,10 @@ export class Plaza {
   /** Where I am, for the others. */
   tell?: (bytes: Uint8Array) => void;
   /** Whether the lobby behind this gate is ready to be walked into. Until then one stands at its door. */
-  approach?: (gate: Gate) => void;
   ready: (gate: Gate) => boolean = () => false;
 
   constructor(private view: Drawing) {
-    this.scene.background = new THREE.Color(day.zenith);
+    if (day.zenith) this.scene.background = new THREE.Color(day.zenith);
     this.scene.add(this.place.root, this.slop.root);
     this.hands.point = (e) => {
       const ray = new THREE.Raycaster();
@@ -78,7 +77,28 @@ export class Plaza {
   }
 
   async build(): Promise<void> {
-    const built = (this.built = await build());
+    const { renderer, post } = this.view;
+    // Submit the common shaders while the CPU still has the hills and trees to build.
+    // The usual warm pass checks readiness and uploads the completed scene.
+    const built = (this.built = await build((group) => {
+      const previous = renderer.getRenderTarget();
+      renderer.setRenderTarget(post?.scene ?? null);
+      try {
+        // The cast and the idol arrive asynchronously. A shader linked before
+        // their colours arrive would take RGB and lose the fourth pattern channel.
+        for (const part of [...group.children, ...this.scene.children]) {
+          if (part instanceof THREE.Light) continue;
+          let ready = true;
+          part.traverse(o => {
+            if (o instanceof THREE.Mesh && !o.geometry.attributes.position) ready = false;
+          });
+          if (ready) renderer.compile(part, this.camera, this.scene);
+        }
+        renderer.getContext().flush();
+      } finally {
+        renderer.setRenderTarget(previous);
+      }
+    }));
     this.toys = new Toys(built.toys);
     this.place.root.add(built.root, this.toys.mesh);
     this.fires = new Fires(built.fires.map((f) => { const p = this.place.out(f.x, f.y, f.z); return { x: p.x, y: p.y, z: p.z, size: f.size }; }));
@@ -86,7 +106,6 @@ export class Plaza {
     this.move(0.016, 0);
     this.look(0.016, true);
     this.light(0);
-    const { renderer, post } = this.view;
     await warm(renderer, this.scene, this.camera, post?.scene);
   }
 
@@ -243,7 +262,6 @@ export class Plaza {
         const step = this.target && towards(b, this.target);
         if (!step) this.target = undefined;
         walk(b, step ? { ...step, jump: push.jump } : push, dt);
-        if (!this.title && this.approach) for (const g of GATES) if (onPad(g, b.x, b.z)) this.approach(g);
         const gate = !this.title && throughGate(b.x, b.z);
         if (gate && this.ready(gate)) this.wipe.close(gate.color, () => { if (!this.title && !b.room) this.into(b, GATES.indexOf(gate) + 1); });
       }
@@ -329,6 +347,8 @@ export class Plaza {
     const { place, built } = this;
     if (!built) return;
     const me = this.bodies[this.me] ?? { x: 0, z: 9 };
+    // Warm sky reflected off the path when looking back at the player's face.
+    this.scene.ambient.intensity = day.sky[2] + (this.title ? 0.83 : 0);
     const centre = place.out(me.x * 0.75, 0, me.z * 0.75);
     this.scene.aim(centre.x, centre.y, centre.z);
     const hungry = GATES[0], [px, pz] = padOf(hungry);
@@ -373,7 +393,6 @@ export class Plaza {
     this.slop.place(camera, innerWidth, pictureHeight());
     this.light(time);
     this.shadeUnder();
-    this.view.redress(scene, camera, this.view.tuning);
     this.view.draw(scene, camera, time, { glows: this.glare });
   }
 

@@ -1,0 +1,29 @@
+@import "./ui/style.css";
+@import "./ui/panels.css";
+@import './ui/parts.css';
+
+:host { position: fixed; inset: 0; z-index: 4; --head: Nunito, sans-serif; --brass: #f1bc57; font: 800 17px Nunito, sans-serif; color: #fff3d4; user-select: none; touch-action: none; }
+[hidden] { display: none !important; }
+button { border: none; cursor: pointer; }
+#view, #door { position: absolute; inset: 0; width: 100%; height: 100%; }
+#door { display: grid; place-items: center; background: radial-gradient(ellipse, transparent 50%, #11040c88); }
+#title { position: absolute; top: 4%; width: min(64vw, 44vh); filter: drop-shadow(0 4px 1px #3a1012) drop-shadow(0 6px 10px #180306aa); }
+#back { position: absolute; left: 20px; top: 18px; --h: 48px; }
+#front { position: absolute; bottom: 7%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#front .btn { --h: clamp(52px, 10vh, 80px); }
+@media (max-width: 650px) { #back { top: auto; bottom: 18px; left: 12px; --h: 40px; } #front { bottom: 12%; } }
+#pause { position: absolute; inset: 0; display: grid; place-items: center; background: #15080cc4; }
+#actions { display: grid; justify-items: center; gap: 18px; }
+#actions .btn { --h: clamp(44px, 10vh, 70px); }
+#front strong { font-size: clamp(18px, 3.1vh, 28px); text-shadow: 0 2px 4px #000; }
+@media(max-height: 520px) { #front { bottom: 4%; gap: 5px; } #front .btn { --h: 38px; } #front strong { font-size: 15px; } }
+
+#stick:not(.on) { display: none; }
+#stick { width: 120px; height: 120px; margin: -60px; --x: 0px; --y: 0px; }
+#stick.run { border-color: var(--gold); }
+#t-jump { right: 104px; bottom: 16px; }
+@media (max-height: 520px) { #t-throw { bottom: 104px; } #t-jump { bottom: 18px; } }
+@media (min-width: 700px) and (min-height: 700px) {
+  #stick { width: 156px; height: 156px; margin: -78px; }
+  #stick::after { inset: 42px; }
+}

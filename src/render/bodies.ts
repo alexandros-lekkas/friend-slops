@@ -3,7 +3,7 @@ import { cleanLook } from '../safe';
 import * as THREE from 'three';
 import type { KillerLook } from '../sim/game';
 import { clothesOf } from './clothes';
-import { dress, filesOf, sharedLook, wearing } from './cast';
+import { WEARS, dress, filesOf, pieceUses, sharedLook, wearing, type Wear } from './cast';
 import { HAIR } from './weights';
 import { HEAD, outfitFor, type Mould } from './mould';
 import type { Outfit } from './outfits';
@@ -27,19 +27,6 @@ export const HELD = skinned(new THREE.MeshStandardMaterial({ vertexColors: true 
 /** The killer's weapon: the same shader, but it goes into the dark with him. */
 export const ARMED = skinned(new THREE.MeshStandardMaterial({ vertexColors: true }), false, true);
 
-// dress copies the arrays. Share the unpacked pieces until every combination using them has been made.
-const pieces = new Map<string, { body: Promise<Mould>; left: number }>();
-function piece(name: string, uses: number, later: boolean): Promise<Mould> {
-  let part = pieces.get(name);
-  if (!part) {
-    const body = shapes('moulds', FILES[`../people/${name}.bin`], later).then((m) => m.body);
-    pieces.set(name, (part = { body, left: uses }));
-  }
-  if (--part.left === 0) pieces.delete(name);
-  return part.body;
-}
-
-const made = new Map<string, Body>();
 let waiting = 0;
 
 function fill(g: THREE.BufferGeometry, m: Mould): void {
@@ -50,53 +37,95 @@ function fill(g: THREE.BufferGeometry, m: Mould): void {
   g.setIndex(new THREE.BufferAttribute(m.index, 1));
 }
 
-export function makeBody(key: string, _fine?: number, later = false): Body {
-  // Model tools also accept bare look numbers. Use the same outfit as a match.
-  if (/^\d+$/.test(key)) key = wearing('island', Number(key));
-  const old = made.get(key);
-  if (old) return old;
-  const shared = sharedLook(key);
-  if (shared !== key) {
-    const source = makeBody(shared, _fine, later);
-    const alias = { ...source, key, get ready() { return source.ready; } };
-    made.set(key, alias);
-    return alias;
-  }
-  const outfit = outfitFor(key);
-  const shape = () => {
-    const g = new THREE.BufferGeometry();
-    g.userData.keep = true;
-    return g;
-  };
-  const [map, painted] = clothesOf(key, outfit);
-  const body: Body = {
-    key, outfit, ready: false, geometry: shape(), weapon: outfit.weapon && shape(),
-    material: skinned(new THREE.MeshStandardMaterial({ vertexColors: true, map }), outfit.eyes.glow),
-  };
-  made.set(key, body);
-  waiting++;
-  const cast = filesOf(key);
-  const shaped = cast
-    ? Promise.all([piece(cast.clothes, cast.uses, later), piece(cast.head, cast.heads, later)]).then(([clothes, head]): Record<string, Mould> => ({ body: dress(clothes, head, cast.who) }))
-    : shapes('moulds', FILES[`../people/${key}.bin`], later);
-  void Promise.all([shaped, painted]).then(([m]) => {
-    // Baked models split head weights across two joints. Only the Junkman needs the second for his lamp.
-    const bones = m.body.skinIndex!;
-    if (!outfit.hook) for (let i = 0; i < bones.length; i++) if (bones[i] === HAIR) bones[i] = HEAD;
-    fill(body.geometry, m.body);
-    slim(body.geometry);
-    if (body.weapon) {
-      fill(body.weapon, m.weapon);
-      slim(body.weapon);
+/** Bodies belong to a room. Friends in it share the same clothes and faces, even while the files are on their way. */
+export class Wardrobe {
+  private downloads = new AbortController();
+  readonly signal = this.downloads.signal;
+  private made = new Map<string, Body>();
+  // dress copies the arrays. Share the unpacked pieces until every combination using them has been made.
+  private pieces = new Map<string, { body: Promise<Mould>; left: number }>();
+  private uses: Map<string, number>;
+  constructor(wears: readonly Wear[] = WEARS) { this.uses = pieceUses(wears); }
+
+  private piece(name: string, later: boolean): Promise<Mould> {
+    let part = this.pieces.get(name);
+    if (!part) {
+      const body = shapes('moulds', FILES[`../people/${name}.bin`], later, this.signal).then((m) => m.body);
+      this.pieces.set(name, (part = { body, left: this.uses.get(name) ?? 1 }));
     }
-    body.ready = true;
-    waiting--;
-  });
-  return body;
+    if (--part.left === 0) this.pieces.delete(name);
+    return part.body;
+  }
+
+  body(key: string, later = false): Body {
+    // Model tools also accept bare look numbers. Use the same outfit as a match.
+    if (/^\d+$/.test(key)) key = wearing('island', Number(key));
+    const old = this.made.get(key);
+    if (old) return old;
+    const shared = sharedLook(key);
+    if (shared !== key) {
+      const source = this.body(shared, later);
+      const alias = { ...source, key, get ready() { return source.ready; } };
+      this.made.set(key, alias);
+      return alias;
+    }
+    const outfit = outfitFor(key);
+    const shape = () => {
+      const g = new THREE.BufferGeometry();
+      g.userData.keep = true;
+      return g;
+    };
+    const [map, painted] = clothesOf(key, outfit);
+    const body: Body = {
+      key, outfit, ready: false, geometry: shape(), weapon: outfit.weapon && shape(),
+      material: skinned(new THREE.MeshStandardMaterial({ vertexColors: true, map }), outfit.eyes.glow),
+    };
+    this.made.set(key, body);
+    waiting++;
+    const cast = filesOf(key);
+    const shaped = cast
+      ? Promise.all([this.piece(cast.clothes, later), this.piece(cast.head, later)]).then(([clothes, head]): Record<string, Mould> => ({ body: dress(clothes, head, cast.who) }))
+      : shapes('moulds', FILES[`../people/${key}.bin`], later, this.signal);
+    void Promise.all([shaped, painted]).then(([m]) => {
+      if (this.signal.aborted) return;
+      // Baked models split head weights across two joints. Only the Junkman needs the second for his lamp.
+      const bones = m.body.skinIndex!;
+      if (!outfit.hook) for (let i = 0; i < bones.length; i++) if (bones[i] === HAIR) bones[i] = HEAD;
+      fill(body.geometry, m.body);
+      slim(body.geometry);
+      if (body.weapon) {
+        fill(body.weapon, m.weapon);
+        slim(body.weapon);
+      }
+      body.ready = true;
+    }).catch((error) => {
+      if (!this.signal.aborted) throw error;
+    }).finally(() => waiting--);
+    return body;
+  }
+
+  dispose(): void {
+    this.downloads.abort();
+    for (const { key, material, geometry, weapon } of this.made.values()) {
+      if (sharedLook(key) !== key) continue;
+      geometry.userData.eyes?.dispose();
+      geometry.dispose();
+      weapon?.dispose();
+      material.map?.dispose();
+      material.dispose();
+    }
+    this.pieces.clear();
+    this.made.clear();
+  }
+
+  has(key: string): boolean { return this.made.has(key); }
 }
+
+const page = new Wardrobe(['plaza', 'island']);
+export const makeBody = (key: string, _fine?: number, later = false) => page.body(key, later);
 
 /** For the model pages in tools/. */
 export const bodiesReady = () => waiting === 0;
 
-/** Who plays on the island, as makeBody wants them: people in their everyday clothes, or the killer. */
+/** Who plays on the island, as makeBody wants them: people in their holiday clothes, or the killer. */
 export const lookKey = (p: { role: string; look: number }, killer: KillerLook) => (p.role === 'killer' ? killer : wearing('island', cleanLook(p.look)));

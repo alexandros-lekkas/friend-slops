@@ -4,7 +4,9 @@ import * as THREE from 'three';
 export const MOON_WAY = new THREE.Vector3(-0.5, 0.42, -0.76).normalize();
 /** Three retains typed arrays when it clones a material's uniforms. One direction and strength of low mist for the whole picture. */
 export const sunlight = { value: new Float32Array([...MOON_WAY.toArray(), 1]) };
-for (const u of [THREE.UniformsLib.fog, ...Object.values(THREE.ShaderLib).map((s) => s.uniforms)]) if (u.fogColor) Object.assign(u, { sunlight });
+/** Offsets from the night picture. Zero also works in shaders without a mood. */
+export const gradeShift = { value: new Float32Array(3) };
+for (const u of [THREE.UniformsLib.fog, ...Object.values(THREE.ShaderLib).map((s) => s.uniforms)]) if (u.fogColor) Object.assign(u, { sunlight, gradeShift });
 /** The colour of mist in a direction, from its plain colour. The sky ends in the same colour, so they meet without an edge. */
 export const MIST = `
   uniform vec4 sunlight;

@@ -1,4 +1,5 @@
 import './kept';
+import type { Casino } from './games/broke-by-midnight/entrance';
 import type { GateGame } from './games/gate';
 import { swallowing } from './sim/meal';
 import './carry';
@@ -15,8 +16,8 @@ import { Controls } from './input';
 import { Lobby, cleanCode, codeReady, fillWithBots, newCode, whyOf, type Member } from './net/lobby';
 import { GuestSession, HostSession, matchCode, type Session } from './games/match';
 import { Drawing } from './render/drawing';
-import { GATES, padOf } from './plaza/layout';
-import { gamesAt, keepGames, keepGame } from './games/load';
+import { GATES, padOf, type Gate } from './plaza/layout';
+import { bring, keepGames, keepGame, type GameName } from './games/load';
 import type { Reactions } from './react';
 import type { Portrait } from './render/portrait';
 import { lookKey } from './render/person';
@@ -141,9 +142,8 @@ let bargain: Bargain;
 /** The gate, Practice and a host calling us in all use the same instance. */
 function hungry(): Promise<void> {
   sound.game();
-  return prepared ??= Promise.all([gamesAt['hungry-totem'](), matchCode()]).then(([game]) => {
+  return prepared ??= Promise.all([bring('hungry-totem'), matchCode()]).then(([game]) => {
     ({ view, hud, quiet, reel, opening, aiming, interact, hunter, reactions, portrait, tutorial, bargain } = game.setUp(display, sound, voice, controls));
-    keepGame('hungry-totem');
     if ($('wait').textContent === gateOffline) $('wait').textContent = '';
     stage.matchView = view;
     stage.prepareCamp();
@@ -226,8 +226,9 @@ const map = () => (params.has('test') && params.has('map') ? Number(params.get('
 const crowd = () => (params.has('test') && params.has('players') ? Math.min(8, Number(params.get('players')) || 5) : 5);
 
 const studio = { still: false };
-busy.now = () => playing && !loading;
-busy.soon = () => playing || raising;
+const gatePlaying = () => !!casino?.match;
+busy.now = () => gatePlaying() || (playing && !loading);
+busy.soon = () => gatePlaying() || playing || raising;
 
 /** The story of each match, for the log. */
 const diary = new Diary();
@@ -279,6 +280,7 @@ async function swap(): Promise<void> {
 }
 
 function showMenu(screen: Screen = 'home', note = ''): void {
+  closeCasino();
   // Once done, How to play goes back beside Practice (index.html).
   if (localStorage.getItem('taught')) {
     $('alone').prepend($('learn'));
@@ -592,6 +594,7 @@ function run(now: number): void {
   if (studio.still || (alone && still > 30)) pace.forget();
   // Behind the loading picture the match may fall behind, but the page may not stand still.
   while (!(loading && performance.now() - begun > 8) && pace.step()) {
+    if (casino?.match) { casino.tick(); continue; }
     if (session) totem.tick();
     still = alone ? still + 1 : 0;
     // The engine may start while the pause is open.
@@ -638,26 +641,25 @@ function draw(now: number): void {
   const from = performance.now();
   quality.turn(now);
   // The match goes on at every turn of the screen. The picture may come at every second one, evenly.
-  if (session && !loading && !finished) {
+  drawnAt = now;
+  if (!loading) {
     run(now);
-    drawnAt = now;
     if (quality.skips(now)) return;
   }
   picture(now);
-  if (session && !loading) quality.worked = (performance.now() - from) / 1000;
+  if (!loading) quality.worked = (performance.now() - from) / 1000;
 }
 function picture(now: number): void {
   // Some browsers round their clock: two pictures may bear the same time.
   const dt = Math.min(Math.max((now - last) / 1000, 0.0005), 0.1);
   last = now;
-  if (!loading) run(now);
-  drawnAt = now;
-  controls.fingers?.among(!!lobby);
-  const time = now / 1000;
   display.tuning = settingsBoard.isOpen;
   // A chapter of How to play is a lesson, played alone.
   display.hunted = !!session && !session.world.lesson;
   emotes.dress();
+  if (entrance && showCasino(dt)) return;
+  controls.fingers?.among(!!lobby);
+  const time = now / 1000;
   away.update(lobby, playing && !finished && !loading ? session : undefined, time);
   if (!session || loading) {
     tutorial?.update(undefined, time);
@@ -826,14 +828,11 @@ function signs(): void {
   } else if (!$('lobby').hidden && stage.onPlaza) {
     const walking = stage.plaza!.walking;
     if (walking) {
-      const approaching = GATES.find((gate) => {
-        if (!gate.game) return false;
-        const [x, z] = padOf(gate);
-        return Math.hypot(x - walking.x, z - walking.z) < 8;
-      });
-      if (approaching?.game === 'hungry-totem') {
-        if (!prepared) approach();
-      } else {
+      const far = (gate: Gate) => { const [x, z] = padOf(gate); return Math.hypot(x - walking.x, z - walking.z); };
+      const near = GATES.reduce((a, b) => (far(b) < far(a) ? b : a));
+      const approaching = far(near) < 8 ? near : undefined;
+      if (approaching && !doors[approaching.game].here()) void approach(approaching.game);
+      if (approaching?.game !== 'hungry-totem') {
         const wait = $('wait');
         if (wait.textContent === gateWait || wait.textContent === gateOffline) wait.textContent = '';
       }
@@ -998,7 +997,7 @@ function tellList(): void {
   $('listed').ariaChecked = String(listed);
   $('listed').querySelector('span')!.textContent = listed ? 'Public' : 'Code only';
   const { name, look } = member();
-  const room = mine && listed && !lobby!.shut ? { code: lobby!.code, host: name, look, people: Math.max(1, lobby!.who.length), most: MAX_PLAYERS, playing: raising || loading || (playing && !finished) } : undefined;
+  const room = mine && listed && !lobby!.shut ? { code: lobby!.code, host: name, look, people: Math.max(1, lobby!.who.length), most: MAX_PLAYERS, playing: gatePlaying() || raising || loading || (playing && !finished) } : undefined;
   if (mine) sessionStorage.setItem('listed', listed ? lobby!.code : '');
   const says = room ? JSON.stringify(room) : '';
   if (says === shown) return;
@@ -1063,6 +1062,13 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     if (!met) note('join', { ms: Math.round(performance.now() - called), relays: Object.values(getRelaySockets()).filter((s) => s.readyState === 1).length, failed, why });
     met = true;
   };
+  // The host may end a round while the game code or its first snapshot is in flight.
+  const ended = new Set<number>();
+  let arrival: { round: number; timer: number } | undefined;
+  function cancelArrival() {
+    clearTimeout(arrival?.timer);
+    arrival = undefined;
+  }
   // Away for long, a friend may be running it by now. Then I am a guest in it.
   lobby = new Lobby(code, hosting && !(old && longAgo(code, key)), member(), {
     moved(mine) {
@@ -1075,6 +1081,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       if (finished) $('again').hidden = !($('hold2').hidden = mine);
     },
     members(list, running, called = false) {
+      casino?.match?.members();
       reached(false);
       if (!running) void stage.found();
       else if (!called && !old) {
@@ -1108,6 +1115,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       return raiseFor(world.map, world.size, false);
     },
     start(next) {
+      cancelArrival();
       remember(code);
       rememberPage(code);
       totem.session(next);
@@ -1123,6 +1131,43 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       if (lobby.hosting || !(playing || again)) return;
       $('wait').classList.remove('busy');
       $('wait').textContent = playing ? 'Your friend is playing a different version.' : 'Your friend has an older page. Ask them to reload it.';
+    },
+    gatePlaying,
+    gate(peer, data) {
+      const room = lobby;
+      if (!room || session) return;
+      if (room.hosting) return casino?.receive(room, peer, data);
+      const m = data as { t?: string; round: number };
+      if (!Number.isSafeInteger(m?.round) || ended.has(m.round)) return;
+      if (m.t === 'end') {
+        ended.add(m.round);
+        if (arrival?.round === m.round) cancelArrival();
+      }
+      if (m.t !== 'come' || casino?.match) {
+        casino?.receive(room, peer, data);
+        if (casino?.current && arrival?.round === m.round) cancelArrival();
+        return;
+      }
+      if (arrival?.round === m.round) return;
+      if (arrival) ended.add(arrival.round);
+      cancelArrival();
+      const pending = arrival = { round: m.round, timer: window.setTimeout(() => {
+        if (lobby !== room || arrival !== pending) return;
+        ended.add(m.round);
+        cancelArrival();
+        if (casino?.match) casino.end();
+        else room.gate('', { t: 'decline', round: m.round });
+        stage.plaza?.slop.say('Couldn’t join this round.');
+      }, 45000) };
+      void prepareCasino().then(() => {
+        if (lobby === room && !session && arrival === pending) openCasino().receive(room, peer, data);
+      }).catch(() => {
+        if (lobby !== room || arrival !== pending) return;
+        ended.add(m.round);
+        cancelArrival();
+        room.gate('', { t: 'decline', round: m.round });
+        stage.plaza?.slop.say('Try again in a moment!');
+      });
     },
     place: (peer, bytes) => stage.plaza?.heard(peer, bytes),
     emote(who, seat, emote) {
@@ -1157,6 +1202,11 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       else if (mine) $('wait').textContent = '';
     },
     waiting() {
+      cancelArrival();
+      if (casino?.match) {
+        casino.end();
+        stage.plaza?.slop.say('Your host left. Back to the plaza!');
+      }
       // The results stay up until they have been read, and in a match everybody stands still.
       if ((session || !$('card').hidden) && !finished && !lobby?.awaited) showMenu('lobby');
       $('wait').textContent = 'Waiting for your friend to come back';
@@ -1168,6 +1218,7 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       $('wait').classList.remove('busy');
     },
     closed(reason) {
+      cancelArrival();
       const failed = !!seeking;
       const chose = !!seeking?.picked;
       reached(true, whyOf(reason));
@@ -1207,14 +1258,14 @@ async function renew(room: Lobby, build?: string): Promise<void> {
   renewing = room;
   if (!room.hosting && build) {
     const back = await roomPage(room.code, build);
-    if (back && room === lobby && !room.hosting && !session) return location.replace(back);
+    if (back && room === lobby && !room.hosting && !session && !gatePlaying()) return location.replace(back);
   }
   const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
   // Right after a release the server may hand out the old page for a little longer.
   for (let n = 0; n < 12 && room === lobby; n++) {
     const script = await otherPage();
-    while (script && room === lobby && room.hosting && (session || raising)) await pause(500);
-    if (room !== lobby || (!room.hosting && (session || room.who.length))) break;
+    while (script && room === lobby && room.hosting && (session || busy.soon())) await pause(500);
+    if (room !== lobby || (!room.hosting && (session || gatePlaying() || room.who.length))) break;
     if (script && room === lobby) return goTo(script);
     await pause(5000);
   }
@@ -1341,21 +1392,97 @@ const totem: GateGame<Session> = {
   sound: (effects, music) => sound.levels(effects, music),
   end: finish,
 };
-$('start').onclick = () => { if (lobby) totem.start(lobby); };
 const gateWait = 'Loading…';
 const gateOffline = 'Reconnect to load Hungry Totem.';
-let retryGate = 0;
-function approach(): void {
-  if (performance.now() < retryGate) return;
-  void hungry().catch(() => { retryGate = performance.now() + 3000; });
-  if (lobby?.hosting) void engine().catch(() => undefined);
-}
-stage.onGate = () => {
-  approach();
-  if (!$('wait').textContent) $('wait').textContent = gateWait;
+/** Coming near a gate brings its game. Only crossing the threshold or joining a round opens it. */
+const doors: Record<GameName, { come(): Promise<unknown>; here(): boolean }> = {
+  'hungry-totem': { come: () => { if (lobby?.hosting) void engine().catch(() => undefined); return hungry(); }, here: () => stage.camped },
+  'broke-by-midnight': { come: prepareCasino, here: () => !!entrance },
 };
+let retryGate = 0;
+function approach(game: GameName): Promise<unknown> {
+  if (performance.now() < retryGate) return Promise.resolve();
+  return doors[game].come().catch(() => {
+    retryGate = performance.now() + 3000;
+    if (game === 'broke-by-midnight') stage.plaza?.slop.say('Try again in a moment!');
+  });
+}
+// The camp stands in for a plaza that would not come.
+stage.onLost = () => void approach('hungry-totem');
+$('start').onclick = () => { if (lobby) totem.start(lobby); };
+let casino: Casino | undefined;
+let entrance: typeof Casino | undefined;
+function prepareCasino(): Promise<typeof Casino> {
+  return bring('broke-by-midnight').then(({ Casino }) => (entrance = Casino));
+}
+function openCasino(): Casino {
+  return casino ??= new entrance!({
+    drawing: display,
+    room: () => lobby,
+    outside: () => stage.plaza?.comeOut(),
+    finish: finishCasino,
+    leave: leaveRoom,
+    invite: () => void invite(),
+    settings: () => settingsBoard.open(),
+    tuning: () => settingsBoard.isOpen,
+    mic: () => voice.turn(!voice.on),
+    speaking: () => voice.on,
+    talking: () => new Set([...$('members').children].flatMap((row, i) => {
+      const seat = casino?.match?.seatOf(i);
+      return seat !== undefined && row.classList.contains('speaks') ? [seat] : [];
+    })),
+    test: params.has('test'),
+  });
+}
+function closeCasino(): void {
+  if (!casino) return;
+  casino.dispose();
+  casino = undefined;
+  totem.sound(settings.sounds, settings.music);
+}
+function finishCasino(): void {
+  const room = lobby, plaza = stage.plaza;
+  const back = () => {
+    if (lobby !== room || session || casino?.match) return;
+    plaza?.enter(false);
+    showMenu('lobby');
+    totem.sound(settings.sounds, settings.music);
+  };
+  if (plaza && !plaza.wipe.busy) plaza.wipe.close('#50111f', back);
+  else back();
+}
+function showCasino(dt: number): boolean {
+  const plaza = stage.plaza;
+  if (lobby && !session && (casino?.match || (plaza?.inside?.game === 'broke-by-midnight' && stage.showing === 'lobby'))) {
+    const game = openCasino();
+    if (!game.visible) {
+      if (plaza) plaza.hands.on = false;
+      stage.onPlaza = false;
+      delete document.body.dataset.plaza;
+      document.body.dataset.inside = 'broke-by-midnight';
+      $('menu').hidden = true;
+      sound.mute(true);
+    }
+    if (!game.match) plaza?.idle();
+    game.frame(dt, performance.now());
+    plaza?.wipe.open();
+    return true;
+  }
+  if (casino) {
+    closeCasino();
+    $('menu').hidden = !!session;
+  }
+  return false;
+}
+
 stage.onFound = (plaza) => {
   void stage.ready.then(() => keepGame('plaza'));
+  plaza.ready = ({ game }) => {
+    if (doors[game].here()) return true;
+    void approach(game);
+    if (game === 'hungry-totem' && !$('wait').textContent) $('wait').textContent = gateWait;
+    return false;
+  };
   plaza.tell = (bytes) => lobby?.place(bytes);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
 };
@@ -1439,6 +1566,7 @@ const leavePad = () => { delete document.body.dataset.pad; };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
 controls.onMenu = (pad, now, dt) => {
+  if (casino?.visible && !settingsBoard.isOpen) return casino.controls.gamepad(pad, now, dt);
   const hands = stage.plaza?.hands, wheel = emotes.pad(pad);
   if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;
   if (!wheel) padMenu(pad, now, hands?.on ? hands.down : undefined);
@@ -1449,7 +1577,9 @@ $('gear').onclick = $('tune').onclick = () => settingsBoard.open();
 $('sound').innerHTML = $('hush').innerHTML = icon('sound');
 $('sound').onclick = $('hush').onclick = () => hush(!silent());
 follow(() => {
-  totem.sound(settings.sounds, settings.music);
+  // levels() wakes a muted mix. Only the game on screen should hear a settings change.
+  if (casino?.visible) casino.sound(settings.sounds, settings.music);
+  else totem.sound(settings.sounds, settings.music);
   for (const id of ['sound', 'hush']) $(id).setAttribute('aria-pressed', String(!silent()));
 });
 // Beside the way out it needs no board of its own.
@@ -1476,6 +1606,7 @@ if (controls.touch) {
     else if (settingsBoard.isOpen) settingsBoard.back();
     else if (house.isOpen) house.back();
     else if (whatsNew.isOpen) whatsNew.close();
+    else if (casino?.visible) casino.back();
     else if (playing && !finished) controls.unlock();
     else if (!$('menu').hidden && $('home').hidden && $('lobby').hidden) back();
     else return playing || !!lobby;
@@ -1487,7 +1618,7 @@ addEventListener('hashchange', () => {
   const code = cleanCode(location.hash);
   if (code.length !== 5 || code === lobby?.code) return;
   // Friends in a match are not left by a tap. A chapter and Practice wait for nobody.
-  if (lobby && playing && !finished) return history.replaceState(history.state, '', `#${lobby.code}`);
+  if (lobby && (casino?.match || (playing && !finished))) return history.replaceState(history.state, '', `#${lobby.code}`);
   if (goesIn(code)) {
     if ($('menu').hidden) showMenu('lobby');
     void openRoom(code, false);
@@ -1527,6 +1658,6 @@ if (invited.length === 5) {
 // What was pressed before all this was here (index.html). Not when the link has already taken them into the room.
 if (!lobby && !entering) document.getElementById(document.body.dataset.pressed ?? '')?.click();
 // For scripts, and for public/playlog.js to say what was going on.
-Object.assign(window, { game: () => ({ opening, ready, where: where(), ears: sound.health, doing: loading ? 'loading' : !playing ? 'menu' : finished ? 'results' : 'match', portrait, reactions, studio, idleInput, session, lobby, controls, view: view ?? display, stage, voice, reel, ending, places: PLACES, screens: duelScreens, decor: DECOR, hides: HIDING_SPOTS, locks: LOCKS, cannons: () => CANNONS, boat: BOAT, pier: PIER, land: landHeight, isle: { ROOFS, SPARE, BRIDGES, FALLS, STREAMS, ROADS, SPOTS } }) });
+Object.assign(window, { game: () => ({ casino, opening, ready, where: where(), ears: sound.health, doing: loading ? 'loading' : !playing ? 'menu' : finished ? 'results' : 'match', portrait, reactions, studio, idleInput, session, lobby, controls, view: view ?? display, stage, voice, reel, ending, places: PLACES, screens: duelScreens, decor: DECOR, hides: HIDING_SPOTS, locks: LOCKS, cannons: () => CANNONS, boat: BOAT, pier: PIER, land: landHeight, isle: { ROOFS, SPARE, BRIDGES, FALLS, STREAMS, ROADS, SPOTS } }) });
 requestAnimationFrame(draw);
 keepGames(stage.ready, () => stage.onPlaza && !stage.plaza?.walking?.speed && !session && !raising && !loading);

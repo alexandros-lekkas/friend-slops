@@ -15,7 +15,7 @@ import { nameAt, type Spot } from './onename';
 import { ease } from './follow';
 import { EMOTE_TIME, Emote } from '../sim/emotes';
 import type { Omen } from './omens';
-import { GLOW_MAP, makeSky } from './sky';
+import { GLOW_MAP } from './sky';
 import { ASH_FALL, Fires, LANTERN } from './effects';
 import { TURN, cut, homeOf, partOf, type At } from './home';
 import { rand, surface } from './kit';
@@ -336,7 +336,7 @@ export class Stage {
   private camera = new THREE.PerspectiveCamera(42, 1, 0.1, 150);
   private moon = this.scene.moon;
   private fog = this.scene.fog;
-  private sky = makeSky();
+  private sky = this.scene.sky!;
   private lights = this.scene.lights;
   private bits = new Particles();
   private camp = new Place(FAR, 0, TURN);
@@ -378,8 +378,6 @@ export class Stage {
   private bright = 0;
   private clock = 0;
   private late = 0;
-  private slow = 0;
-  private skip = false;
   private sail = 0;
   private lair = { at: 0, until: 0, seen: 0, gone: true, first: true, over: 0 };
   private mouse = { x: 0.2, y: 0.1, seen: -99 };
@@ -397,7 +395,7 @@ export class Stage {
     this.stare.renderOrder = 4;
     this.sky.material.uniforms.moon.value = this.high;
     this.air = { fill: this.fill.intensity, moon: this.moon.intensity, mist: this.fog.color.clone() };
-    this.scene.add(this.sky, this.camp.root, this.water.root, this.bits.mesh, this.stare);
+    this.scene.add(this.camp.root, this.water.root, this.bits.mesh, this.stare);
     this.bits.lamps = this.lights;
     addEventListener('pointermove', (e) => {
       this.mouse = { x: e.clientX / innerWidth, y: e.clientY / pictureHeight(), seen: this.clock };
@@ -512,7 +510,6 @@ export class Stage {
     else if (this.plaza) this.plaza.played = true;
     if (this.here) {
       this.drawn = what;
-      this.owed = 0;
       document.body.dataset.stage = 'end';
       document.body.dataset.finale = 'leap';
       return;
@@ -533,16 +530,14 @@ export class Stage {
   private founding?: Promise<void>;
   /** For whoever wants to say something to it before it is there. */
   onFound?: (plaza: Plaza) => void;
-  onGate?: () => void;
+  /** The plaza could not come. */
+  onLost?: () => void;
+  /** The set behind the totem's gate has been built. */
+  get camped(): boolean { return this.loaded; }
   found(): Promise<void> {
     return (this.founding ??= (async () => {
       const [{ Plaza }] = await Promise.all([import('../plaza/plaza'), thingsReady('totem')]);
       const plaza = new Plaza(this.view);
-      plaza.ready = (gate) => {
-        if (gate.game !== 'hungry-totem') return false;
-        if (!this.loaded) this.onGate?.();
-        return this.loaded;
-      };
       if (this.company) plaza.setFriends(...this.company);
       // warm() skips empty meshes. If the body arrives a frame later, three
       // links its first skin shader synchronously in front of the first step.
@@ -559,7 +554,7 @@ export class Stage {
       this.onPlaza = false;
       delete document.body.dataset.plaza;
       delete document.body.dataset.inside;
-      this.onGate?.();
+      this.onLost?.();
       console.error(error);
     }));
   }
@@ -866,12 +861,7 @@ export class Stage {
   private goOn(dt: number, time: number): boolean {
     const { finale } = this.matchView;
     const { world, me } = this.here!;
-    this.slow += ((dt > 1 / 40 ? 1 : 0) - this.slow) * min(1, dt);
-    this.skip = !this.skip && finale.beat === 'quiet' && (PLAIN || this.slow > 0.6);
-    this.owed += dt;
-    if (this.skip) return true;
-    this.matchView.render(world, me, { yaw: 0, pitch: 0, first: false }, min(0.1, this.owed), time);
-    this.owed = 0;
+    this.matchView.render(world, me, { yaw: 0, pitch: 0, first: false }, min(0.1, dt), time);
     if (document.body.dataset.finale !== finale.beat) document.body.dataset.finale = finale.beat;
     // Whoever skipped everything is still on the way to the last picture.
     if (finale.beat === 'quiet' && finale.t > 7.5 && !this.taken) {
@@ -952,7 +942,7 @@ export class Stage {
           this.onPlaza = plaza.hands.on = false;
           this.cut = true;
           this.bright = 1;
-          this.late = this.owed = this.settled = 0;
+          this.late = this.settled = 0;
           this.drawn = this.compiled = undefined;
           delete document.body.dataset.plaza;
           document.body.dataset.inside = '';
@@ -1042,7 +1032,6 @@ export class Stage {
     if (this.even < 8 && ++this.tries < 90) return true;
     this.tries = 0;
     this.zero = page;
-    this.owed = 0;
     this.opened = true;
     document.body.dataset.stage = 'menu';
     performance.mark('stage: live');
@@ -1058,7 +1047,6 @@ export class Stage {
     this.below = draw;
   }
   private below?: () => void;
-  private owed = 0;
   /** How many pictures of the camp there have been since the gate. */
   private settled = 0;
   private compiled?: boolean;
@@ -1649,9 +1637,6 @@ export class Stage {
       if (s) l.position.copy(s.at);
     });
     this.glare = list.filter((l) => !l.cold).map(({ at, power }) => ({ x: at.x, y: at.y, z: at.z, color: WARM, tight: 0.6, power: power * 0.0009 }));
-    const { haze, time: clock } = this.sky.material.uniforms;
-    haze.value.copy(this.fog.color);
-    clock.value = time;
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
 
     // The light in the killer's eyes.
@@ -1712,7 +1697,6 @@ export class Stage {
       this.chosen = quality.version;
       this.tufts.count = tuftsNow(this.tufts);
     }
-    this.view.redress(this.scene, this.camera, this.view.tuning);
     this.wide += ((this.view.tuning ? settings.fov - 72 : 0) - this.wide) * ease(9, dt);
   }
   private chosen = 0;

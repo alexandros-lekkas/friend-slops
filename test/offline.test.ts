@@ -99,3 +99,30 @@ it('a line that is up, but where nobody has said yet who they are, is not thrown
   await vi.advanceTimersByTimeAsync(3000);
   expect([net.joins, net.leaves]).toEqual([2, 1]);
 });
+
+it('a host ignores an abandoned offer while a friend reconnects and warns only after progress stops', async () => {
+  relays(1);
+  vi.stubGlobal('RTCPeerConnection', class {
+    connectionState = 'connecting';
+    remoteDescription = {};
+    async setRemoteDescription() {}
+  });
+  const warnings: boolean[] = [];
+  const link = connect('ABCDE', true, {
+    joined() {}, host() {}, left() {}, told() {}, tossed() {}, failed() {},
+    stuck: () => warnings.push(true),
+  });
+  await vi.advanceTimersByTimeAsync(1);
+  const old = new net.Line() as RTCPeerConnection;
+  await old.setRemoteDescription({ type: 'offer' });
+  await vi.advanceTimersByTimeAsync(16000);
+  Object.assign(old, { connectionState: 'failed' });
+  const next = new net.Line() as RTCPeerConnection;
+  await next.setRemoteDescription({ type: 'offer' });
+  await vi.advanceTimersByTimeAsync(16000);
+  expect(warnings).toEqual([]);
+  Object.assign(next, { connectionState: 'failed' });
+  await vi.advanceTimersByTimeAsync(16000);
+  expect(warnings).toEqual([true]);
+  link.close();
+});

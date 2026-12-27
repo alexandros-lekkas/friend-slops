@@ -1,8 +1,22 @@
 /** Register each GateGame's import here. Its offline file list lives in tools/packs.mjs. */
 export const gamesAt = {
   'hungry-totem': () => import('./hungry-totem'),
+  'broke-by-midnight': () => import('./broke-by-midnight/entrance'),
 };
 export type GameName = keyof typeof gamesAt;
+type Code<G extends GameName> = Awaited<ReturnType<(typeof gamesAt)[G]>>;
+
+const coming = new Map<GameName, Promise<unknown>>();
+/** Every game comes this way: once, when somebody nears its gate or a friend calls them in. After a lost line, ask again. */
+export function bring<G extends GameName>(game: G): Promise<Code<G>> {
+  let code = coming.get(game) as Promise<Code<G>> | undefined;
+  if (!code) {
+    coming.set(game, code = gamesAt[game]() as Promise<Code<G>>);
+    code.then(() => keepGame(game), () => coming.delete(game));
+  }
+  return code;
+}
+
 interface Connection { saveData?: boolean; effectiveType?: string; downlink?: number; rtt?: number }
 export function fastEnough(line?: Connection): boolean {
   return !!line && !line.saveData && line.effectiveType === '4g' && (line.downlink ?? 0) >= 5 && (line.rtt ?? Infinity) < 150;

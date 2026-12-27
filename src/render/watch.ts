@@ -53,7 +53,7 @@ export function watch(outside = false) {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const front = new THREE.CircleGeometry(0.9, 56).translate(0, 0, 0.125);
-  const face = new THREE.Mesh(mergeGeometries([front, front.clone().rotateY(Math.PI)]), new THREE.MeshBasicMaterial({ map, color: new THREE.Color().setScalar(outside ? 0.88 : 1.12) }));
+  const face = new THREE.Mesh(mergeGeometries([front, front.clone().rotateY(Math.PI)]), new THREE.MeshBasicMaterial({ map, color: new THREE.Color().setScalar(outside ? 0.88 : 0.93) }));
   root.add(face);
 
   const turned = (profile: number[][], n = 40) => new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), n);

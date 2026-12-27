@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { watch } from '../games/broke-by-midnight/render/watch';
-import { drape, swag } from '../games/broke-by-midnight/render/finery';
+import { WORDMARK } from './wordmark';
+import { watch } from '../render/watch';
+import { drape, swag } from '../render/finery';
 import { shape, solid, blade } from '../render/kit';
 import { IRON, LEAF, SMOOTH, WOOD_X, WORN } from '../render/patterns';
 import { RADIUS, along, type Gate } from './layout';
@@ -52,8 +53,10 @@ function aquarium() {
   const fish = (geo: THREE.BufferGeometry, color: number) => shoal.push(shape(geo, color, 1));
   fish(round(1).scale(0.72, 0.22, 0.19), 0x417588);
   fish(round(1).scale(0.64, 0.134, 0.175).translate(0.08, -0.082, 0.019), 0xb5e2da);
-  fish(round(0.062).translate(0.482, 0.04, 0.142), 0xffeed0);
-  fish(round(0.04).translate(0.509, 0.041, 0.185), 0x101b23);
+  for (const side of [-1, 1]) {
+    fish(round(0.062).translate(0.482, 0.04, 0.142 * side), 0xffeed0);
+    fish(round(0.04).translate(0.509, 0.041, 0.185 * side), 0x101b23);
+  }
   const fin = (x: number, y: number, w: number, h: number, z = 0) => {
     const f = new THREE.Shape().moveTo(x, y).lineTo(x - w, y + h).lineTo(x - w * 0.78, y);
     fish(new THREE.ShapeGeometry(f).translate(0, 0, z), 0x336071);
@@ -83,8 +86,8 @@ export function marquee(g: Gate): THREE.Group {
       // The room behind the threshold is already at night. Light it from its pendant.
       if (z < -1.4 && !light) {
         const d = 0.4 * p.getX(i) ** 2 + (p.getZ(i) + 2.7) ** 2 * 0.25;
-        const pool = (0.7 + 0.48 * normal.getY(i) + 0.21 * normal.getZ(i)) / (1 + d);
-        const t = grain * (0.26 + 1.67 * pool);
+        const pool = (0.61 + 0.48 * normal.getY(i) + 0.33 * normal.getZ(i) - 0.22 * normal.getX(i)) / (1 + d);
+        const t = grain * (0.25 + 1.13 * pool);
         tint.setXYZW(i, tint.getX(i) * t, tint.getY(i) * t * 0.74, tint.getZ(i) * t * 0.54, 1);
       } else {
         const t = light || 0.48 * grain * Math.min(1, 0.4 + p.getY(i));
@@ -132,11 +135,22 @@ export function marquee(g: Gate): THREE.Group {
     for (const [at, z, size] of [[4.01, 0.56, 1], [3.39, 0.88, 0.61]]) {
       add(lathe([[0.4, 0], [0.49, 0.07], [0.35, 0.17], [0.54, 0.42], [0.56, 0.62], [0.44, 0.83], [0.52, 0.9], [0.46, 0.95], [0, 0.91]]).scale(size, size, size), bronze, at * s, 0, z);
       for (const y of [0.1, 0.77, 0.92]) add(new THREE.TorusGeometry((y < 0.9 ? 0.46 : 0.51) * size, 0.027 * size, 5, 20).rotateX(Math.PI / 2), gold, at * s, y * size, z);
-      for (let j = 0; j < 12; j++) {
-        const a = 2.4 * j + s, scale = size * (1.32 - j * 0.035);
-        const leaf = blade([[0, 0, 0], [0.22, 0.65, 0], [0.66, 0.89, 0], [1.01, 0.81, 0], [1.29, 0.53, 0]],
-          (t) => 0.215 * Math.sin(Math.PI * t) ** 0.7, ['#759333', '#376b27', '#5a882a'][j % 3], { cuts: 6, fold: 0.36, tip: '#a5b242' });
-        parts.push(leaf.scale(scale, scale, scale).rotateZ(0.55 - j * 0.1).rotateY(a).translate(at * s, size * 0.87, z));
+      // Three crowns, each hanging a little farther over the lip of the pot.
+      for (let j = 0; j < 21; j++) {
+        const a = 2.4 * j + s, layer = Math.floor(j / 7);
+        const scale = size * (1.36 - layer * 0.1 + 0.13 * Math.sin(j * 3.2 + s));
+        const arch = Array.from({ length: 17 }, (_, i): [number, number, number] => {
+          const t = i / 16;
+          return [1.32 * t, 3.22 * t * (1 - 0.95 * t) + 0.14 * t * Math.sin(a), t * t * 0.28 * Math.cos(a)];
+        });
+        const leaf = blade(arch, (t) => 0.246 * Math.sin(Math.PI * t ** 1.15) ** 0.63,
+          ['#426024', '#225036', '#3e6c27'][j % 3], { cuts: j % 3 ? 0 : 8, fold: 0.47, tip: '#a6ae3d' });
+        const tint = leaf.attributes.color;
+        for (let i = 0; i < tint.count; i++) {
+          const shade = (0.95 - layer * 0.22) * (0.54 + 0.35 * leaf.attributes.position.getX(i));
+          tint.setXYZ(i, tint.getX(i) * shade, tint.getY(i) * shade * 0.77, tint.getZ(i) * shade);
+        }
+        parts.push(leaf.scale(scale, scale, scale).rotateZ(0.65 - layer * 0.43 + 0.12 * Math.cos(a)).rotateY(a).translate(at * s, size * 0.87, z));
       }
     }
   }
@@ -149,11 +163,19 @@ export function marquee(g: Gate): THREE.Group {
   beam(7.4, 0.24, 5.85, deep, 0, 3.86, -2.54);
   for (const s of [-1, 1]) {
     beam(0.35, 3.94, 4.73, deep, s * 3.17, 1.94, -3.42);
+    beam(0.08, 2.67, 4.73, green, s * 2.97, 2.52, -3.42);
+    beam(0.65, 3.5, 0.09, green, s * 2.58, 1.75, -5.57);
+    for (let i = 0; i < 4; i++) {
+      const x = (2.37 + i * 0.13) * s;
+      beam(0.06, 1.5 + 0.3 * i, 0.11, bronze, x, 2.29, -5.42);
+    }
+    for (const y of [0.11, 0.92, 1.13, 3.47]) beam(0.21, 0.058, 4.78, bronze, s * 2.89, y, -3.36);
     for (let i = 0; i < 3; i++) {
       const z = -1.7 - 1.67 * i;
       beam(0.5, 3.7, 0.15, wood, s * 3.08, 1.84, z);
       beam(0.065, 3.6, 0.07, gold, s * 2.8, 1.84, z);
       beam(0.09, 0.085, 1.75, bronze, s * 2.9, 1.2, z - 0.6);
+      add(lathe([[0.08, 0], [0.19, 0.17], [0.16, 0.19], [0.08, 0.17]]), 0xffbb60, s * 2.75, 2.23, z, 0, 1.6);
       add(round(0.104), 0xff9239, s * 2.75, 2.38, z, 0, 2.6);
     }
     const x = s * 1.5;
@@ -162,6 +184,11 @@ export function marquee(g: Gate): THREE.Group {
   }
   beam(4.5, 2.14, 0.12, gold, 0, 2.25, -5.59);
   root.add(aquarium());
+  for (const y of [1.1, 3.4]) {
+    beam(4.85, 0.13, 0.28, wood, 0, y, -5.53);
+    beam(4.73, 0.024, 0.32, gold, 0, y + 0.057, -5.49);
+  }
+  for (const x of [-2.26, 2.26]) beam(0.13, 2.33, 0.32, bronze, x, 2.25, -5.48);
   for (const s of [-1, 1]) {
     const x = s * 1.5;
     add(new THREE.TorusGeometry(0.22, 0.022, 5, 16).rotateX(Math.PI / 2), gold, x, 0.28, -2.72);
@@ -207,11 +234,33 @@ export function marquee(g: Gate): THREE.Group {
       if (u === v) add(turn(new THREE.CircleGeometry(0.082, 9).translate(0.24 * u, 0.24 * v, 0.502).rotateY(Math.PI / 2)), deep, x, y, 0.19);
     }
   }
+  // Keep the name above Slop's speech bubble. The lower edge slips behind the winding loop.
+  for (const x of [-2.7, 2.7]) beam(0.18, 2.8, 0.21, bronze, x, 5.96, -0.74);
+  for (const [w, h, z, color] of [[7.56, 2.86, -0.59, bronze], [7.47, 2.76, -0.51, gold], [7.33, 2.62, -0.43, 0x681b28]]) {
+    add(new RoundedBoxGeometry(w, h, 0.28, 2, 0.13), color, 0, 7.82, z);
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) beam(0.13, 2.21 - i * 0.49, 0.17, gold, side * (3.77 + i * 0.15), 7.82, -0.34);
+  const svg = WORDMARK.replace('<svg ', '<svg width="723" height="230" color="#fff1ce" ');
+  const map = new THREE.TextureLoader().load('data:image/svg+xml,' + encodeURIComponent(svg));
+  map.colorSpace = THREE.SRGBColorSpace;
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(6.44, 2.05), new THREE.MeshBasicMaterial({ map, transparent: true, fog: false }));
+  title.position.set(0, 7.86, -0.27);
+  root.add(title);
   const clock = watch(true).root;
-  clock.scale.setScalar(1.28);
+  clock.scale.setScalar(1.22);
   clock.position.set(0, 4.86, 1.12);
   const casework = solid(parts);
   root.add(casework, new THREE.Mesh(mergeGeometries(bulbs), new THREE.MeshBasicMaterial({ vertexColors: true })), clock);
+  // Contact on the floor under the threshold and the two pairs of urns.
+  const dark = document.createElement('canvas');
+  dark.width = dark.height = 96;
+  const g2 = dark.getContext('2d')!, shade = g2.createRadialGradient(48, 48, 6, 48, 48, 48);
+  shade.addColorStop(0, '#160b08bc'); shade.addColorStop(0.5, '#25141071'); shade.addColorStop(1, '#28180c00');
+  g2.fillStyle = shade; g2.fillRect(0, 0, 96, 96);
+  const patches = [[0, -3.72, 4.1, 2.8], ...[-1, 1].flatMap((s) => [[1.5 * s, -2.72, 1.42, 0.86], [3.86 * s, 0.67, 3.38, 2.2]])];
+  root.add(new THREE.Mesh(mergeGeometries(patches.map(([x, z, w, h]) =>
+    new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2).translate(x, z < 0 ? 0.054 : 0.014, z))),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dark), transparent: true, depthWrite: false })));
   const [x, z] = along(g.turn, RADIUS - 3);
   root.position.set(x, 0, z);
   root.rotation.y = -g.turn;

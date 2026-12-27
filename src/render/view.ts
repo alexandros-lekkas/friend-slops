@@ -24,7 +24,7 @@ import { Cutter, type Plane } from './cut';
 import { Clues, GLOWING } from './clues';
 import { Land, shapeOf } from './land';
 import { makeBoat, makeItem, makeLantern, makeProp, makeTotem, showStuck, stuff, thingsReady, type Totem } from './models';
-import { GLOW_MAP, makeSky, uncut } from './sky';
+import { GLOW_MAP, uncut } from './sky';
 import { Stands } from './stands';
 import { Gleam, left, lights } from './gleam';
 import { Sea, paintFoam, swell } from './sea';
@@ -145,7 +145,7 @@ export class View {
   readonly lights = this.scene.lights;
   readonly land = new Land();
   readonly creatures = new Creatures();
-  private sky = makeSky();
+  private sky = this.scene.sky!;
   people: Person[] = [];
   /** Only a match needs these three. They are made with the island, or the buttons of the menu would wait for them. */
   private made: { sea?: Sea; boat?: THREE.Group; guises?: Guises } = {};
@@ -258,7 +258,7 @@ export class View {
     this.cutter = drawing.cutter;
     this.scene.add(this.cutter.frames);
     thriftyScene(this.scene);
-    this.scene.add(this.stare.mesh, this.sky, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
+    this.scene.add(this.stare.mesh, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
     LIFT.lamps?.(this);
     // Upload the texture array as soon as its pixels arrive. Otherwise the
     // first lobby draw pays for 10 MB of copies and mipmaps all at once.
@@ -750,10 +750,7 @@ export class View {
     // Down there every leaf would be in your face.
     PRONE.value = this.still || finale.on ? 0 : this.eye.prone;
     this.sea.update(time, cam.x, cam.z, this.fog.color, this.moon.color, this.lights, world);
-    const { haze, red, time: clock } = this.sky.material.uniforms;
-    haze.value.copy(this.fog.color);
-    red.value = this.red;
-    clock.value = time;
+    this.sky.material.uniforms.red.value = this.red;
 
     this.effects.update(finale.on && real.bloodMoon ? { ...real, bloodMoon: false } : real, me, dt, time, this.talk);
     this.clues.update(world, time, this.trails);
@@ -849,7 +846,6 @@ export class View {
 
   /** Draws the picture, and what light does to the air in it. */
   private finish(world: World, me: number, dt: number, time: number): void {
-    if (!this.still && !this.fit.size) this.drawing.redress(this.scene, this.camera, this.drawing.tuning);
     const { renderer, scene, camera } = this;
     camera.updateMatrixWorld();
     const mine = world.players[me];
@@ -887,7 +883,7 @@ export class View {
       body?.sink(1);
     };
     this.drawing.draw(scene, camera, time, {
-      paint: draw, water: this.sea.mesh, dots: this.effects.dots, glows: this.glare, camp: false,
+      fixed: !!this.still, paint: draw, water: this.sea.mesh, dots: this.effects.dots, glows: this.glare, camp: false,
       bright: this.still?.film ?? this.strain * this.finale.bright, red: this.red, dread: this.dread,
       ghost: this.finale.on ? this.loss : mine?.status === 'ghost' ? 1 : 0, hunter: this.hunter, walls,
     });

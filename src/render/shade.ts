@@ -163,7 +163,9 @@ if (PLAIN) {
  * without changing its hue, so a face beside a lantern stays a face.
  */
 export const GRADE = `
+  uniform vec3 gradeShift;
   vec3 grade(vec3 c) {
+    if (gradeShift.y != 0.0) c = pow(max(c, 0.0) / 0.18, vec3(1.0 + gradeShift.y)) * 0.18;
     float m = max(max(c.r, c.g), max(c.b, 1e-5));
     // At 0.42 the shoulder meets the straight line with the same slope. Keep colour in hot lamps.
     float to = m < 0.42 ? m : 1.0 - (0.58 * 0.58) / (m + 0.16);
@@ -172,6 +174,6 @@ export const GRADE = `
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     // Keep detail below the trees. The curve still goes through black and meets the old grade at l = 0.09.
     c *= (l + 0.015) / (l + 0.063);
-    return clamp(mix(vec3(l), c, 0.96), 0.0, 1.0);
+    return clamp(mix(vec3(l), c, 0.96 + gradeShift.x), 0.0, 1.0);
   }`;
 swap('tonemapping_pars_fragment', 'vec3 CustomToneMapping( vec3 color ) { return color; }', `${GRADE}\nvec3 CustomToneMapping( vec3 color ) { return grade( color * toneMappingExposure ); }`);

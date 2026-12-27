@@ -4,7 +4,12 @@ import { brotliCompressSync, constants } from 'node:zlib';
 
 // File names below omit Vite's hash. Each gate owns its private code, workers,
 // outfits, art and sounds. Shared imports are counted once, with the first page.
+// Specific patterns go before the island's general rules for models and art.
 export const games = {
+  'broke-by-midnight': {
+    limit: 2_500_000,
+    files: [/^assets\/entrance-.*\.js$/, /^assets\/(air|floor)-.*\.webp$/, /^assets\/(casino|guest|staff|personHouse)\w+-.*\.bin$/],
+  },
   'hungry-totem': {
     limit: 6_800_000,
     files: [/^(art|tex|clips)\//, /^assets\/.*\.(bin|wasm|webp)$/, /^assets\/(hungry-totem|session|save|show|reel|moments|school|tutorial|omens|rapier|rehearse\.worker|tiles\.worker|paper\.worker|crafts\.worker)-/],
