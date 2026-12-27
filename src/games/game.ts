@@ -50,6 +50,11 @@ export interface Game<W extends World, A, E> {
   event?(e: E, me: number, sound: Library['sound']): void;
   prompt?(w: W, me: number): string;
   buttons?: { label: string; key: string; action: A }[];
+  /** A fixed-view table game can put its own interactive board over the scene. */
+  panel?(root: HTMLElement, act: (a: A) => void, signal: AbortSignal): {
+    frame(world: W | undefined, me: number, playing: boolean): void;
+    gamepad?(pad: Gamepad | undefined, now: number, dt: number): void;
+  };
 }
 
 export function game<W extends World, A, E>(spec: Game<W, A, E>): Open {
@@ -94,6 +99,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private paused = false;
   private locked = false;
   private walked = 0;
+  private panel?: ReturnType<NonNullable<Game<W, A, E>['panel']>>;
   private grounded = true;
   visible = false;
 
@@ -116,6 +122,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.mic.ariaLabel = 'Microphone';
     this.hint.hidden = true;
     this.root.append(this.menu, this.prompt, this.mic, this.hint);
+    this.panel = spec.panel?.(this.root, (a) => this.current?.act(a), signal);
     if (this.thumbs) this.root.append(this.thumbs);
     for (const [i, { label, action }] of (spec.buttons ?? []).entries()) {
       const b = button(label, () => this.current?.act(action), 'move');
@@ -140,7 +147,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   }
   private resume(): void {
     this.paused = this.locked = false;
-    void this.app.controls.lock(document.body.dataset.pad !== undefined);
+    if (!this.panel) void this.app.controls.lock(document.body.dataset.pad !== undefined);
   }
   session(next: Session<W, A, E>): void {
     const { controls } = this.app;
@@ -158,6 +165,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.walked = 0;
     this.follow = new Follow();
     this.resume();
+    if (this.panel) controls.unlock();
   }
   protected stopped(): void { this.app.controls.unlock(); }
   emote(row: number, emote: number): void {
@@ -173,7 +181,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     if (!s || !this.match?.ready()) return;
     // Bots wait too. Only friends would notice.
     if (this.paused && this.app.room()?.who.length === 1) return;
-    const controls = this.paused || this.app.tuning() ? undefined : this.app.controls;
+    const controls = this.panel || this.paused || this.app.tuning() ? undefined : this.app.controls;
     if (controls && this.spec.buttons) {
       for (const b of this.spec.buttons) if (controls.tapped(b.key)) s.act(b.action);
     }
@@ -183,6 +191,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     s.tick(input ?? idleInput(this.app.controls.yaw));
     if (document.hidden) s.take();
   }
+  gamepad(pad: Gamepad | undefined, now: number, dt: number): void { this.panel?.gamepad?.(pad, now, dt); }
 
   private screen(room: NonNullable<ReturnType<Library['room']>>, state: string): void {
     const { app, spec, menu, current } = this;
@@ -265,16 +274,17 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     if (!room) return;
     this.visible = true;
     const waiting = this.match?.waitingForFriends;
-    if (s && !s.finished && !this.paused) {
+    if (s && !s.finished && !this.paused && !this.panel) {
       if (app.controls.active) this.locked = true;
       else if (this.locked) this.pause();
     }
     const state = !this.match ? 'lobby' : s?.finished ? 'results' : this.paused ? 'pause' : waiting ? 'wait' : 'play';
     this.screen(room, state);
-    this.hint.hidden = state !== 'play' || app.controls.touch || this.taught;
+    this.hint.hidden = !!this.panel || state !== 'play' || app.controls.touch || this.taught;
     if (this.mic.ariaPressed !== String(app.speaking())) this.mic.ariaPressed = String(app.speaking());
-    const talking = app.talking(), stage = !s || state === 'wait' || state === 'results';
+    const talking = app.talking(), stage = !!this.panel || !s || state === 'wait' || state === 'results';
     const people = s?.world.players ?? room.who;
+    this.panel?.frame(s?.world, s?.me ?? room.me, state === 'play');
     const labels: NameBox[] = [];
     app.drawing.fit.update(scene, dt);
     camera.aspect = innerWidth / pictureHeight();

@@ -23,6 +23,7 @@ const GAMES: Omit<Gate, 'turn'>[] = [
   { game: 'hungry-totem', name: 'Totem', color: '#e0762a' },
   { game: 'broke-by-midnight', name: 'Casino', color: '#8f2d32', model: () => import('../plaza/casino'), load: () => import('./broke-by-midnight/entrance') },
   // Append yours here. Room numbers follow this order, so never reorder.
+  { game: 'paint', name: 'Paint', color: '#c95339', model: () => import('./paint/gate'), load: () => import('./paint/entrance') },
 ];
 
 /** Each game takes the next free place. The plaza clears the ground, the path and the trees for it. */
@@ -32,6 +33,7 @@ export const GATES: Gate[] = GAMES.map((game, i) => ({ ...game, turn: PLACES[i] 
 export const gamesAt = {
   'hungry-totem': () => import('./hungry-totem'),
   'broke-by-midnight': () => import('./broke-by-midnight/entrance'),
+  'paint': () => import('./paint/entrance'),
 };
 export type GameName = keyof typeof gamesAt;
 type Code<G extends GameName> = Awaited<ReturnType<(typeof gamesAt)[G]>>;

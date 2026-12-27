@@ -38,7 +38,7 @@ export function studio() {
     if (s.word) card = { round: s.round, word: s.word };
     return card?.round === s.round ? card.word : undefined;
   }
-  const rules = walking<State, Mark, string>({
+  const base = walking<State, Mark, string>({
     create: () => ({ round: 0, phase: 'paint', fake: -1, turn: 0, until: 16, lines: [], votes: [], lifted: false }),
     bots: 4, bot: () => ({}),
     visible({ state: s }, seat) {
@@ -106,5 +106,15 @@ export function studio() {
     },
     over: ({ state: s, clock }) => s.phase === 'lost' || (s.phase === 'show' && clock >= s.until),
   });
+  const rules = {
+    ...base,
+    // Match seals this sidecar for the next host. It is never part of a guest's snapshot.
+    save: () => card,
+    load(world: Studio, more: unknown) {
+      if (more && typeof more === 'object' && 'round' in more && 'word' in more &&
+          typeof more.round === 'number' && typeof more.word === 'string') card = { round: more.round, word: more.word };
+      return base.load!(world, more);
+    },
+  };
   return { rules, read };
 }
