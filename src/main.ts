@@ -735,6 +735,14 @@ function picture(now: number): void {
   // A chapter of How to play is a lesson, played alone.
   display.hunted = !!session && !session.world.lesson;
   emotes.dress();
+  if (arriving && document.body.dataset.stage) {
+    arriving = false;
+    $('lobby').classList.remove('seeks');
+    $('wait').textContent = '';
+    $('wait').classList.remove('busy');
+    if (lobby) arrived?.();
+    arrived = undefined;
+  }
   nextGame.frame(now);
   const holding = nextGame.holding;
   for (const button of nextGameBlocked) button.disabled = holding;
@@ -1050,6 +1058,8 @@ let entering = 0;
 const games = new Games((code, host) => void openRoom(code, false, { host }));
 /** On the way into somebody's room, and nobody has answered yet. `picked`: from the list, or a code typed in. */
 let seeking: { code: string; picked?: { host?: string } } | undefined;
+let arriving = false;
+let arrived: (() => void) | undefined;
 let patience = 0;
 let checkCode = checkRelease();
 function noAnswer(): string {
@@ -1059,8 +1069,10 @@ function noAnswer(): string {
 }
 function seek(next?: typeof seeking): void {
   clearTimeout(patience);
+  // Found, but the plaza is still being built: the card stays, or there is only an empty sky.
+  arriving = !next && (arriving || !!seeking) && !document.body.dataset.stage;
+  $('lobby').classList.toggle('seeks', !!next || arriving);
   seeking = next;
-  $('lobby').classList.toggle('seeks', !!next);
   $('leave').toggleAttribute('data-back', !!next);
   $('retry').hidden = true;
   $('leave').textContent = !next ? 'Leave' : next.picked && !next.picked.host ? 'Edit code' : 'Back';
@@ -1190,8 +1202,12 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       hosted();
       const hosting = !lobby || lobby.hosting;
       // Whoever is being taken into the match sees only that something moves.
-      $('wait').classList.toggle('busy', !hosting && called);
-      if (!hosting) $('wait').textContent = running && !called ? 'You are in as soon as a place is free.' : '';
+      const say = () => {
+        $('wait').classList.toggle('busy', !hosting && called);
+        if (!hosting) $('wait').textContent = running && !called ? 'You are in as soon as a place is free.' : '';
+      };
+      if (arriving) arrived = say;
+      else say();
       fillWhom(hosting || running || called ? undefined : list[0]);
       $('hold2').textContent = waitFor(list);
       if (!hosting && !running && (session || !$('card').hidden)) showMenu('lobby');
@@ -1253,8 +1269,8 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
     found() {
       if (!seeking) return;
       seek();
-      $('wait').textContent = '';
-      $('wait').classList.remove('busy');
+      $('wait').textContent = arriving ? 'Finding your friend' : '';
+      $('wait').classList.toggle('busy', arriving);
     },
     slow() {
       if (!seeking) return;

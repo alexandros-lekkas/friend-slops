@@ -569,9 +569,10 @@ it('a late host clears the invite warning before the first list arrives', async 
   await vi.advanceTimersByTimeAsync(16000);
   expect($('retry').hidden).toBe(false);
   on.found?.();
-  expect([$('wait').textContent, $('retry').hidden]).toEqual(['', true]);
+  // The card stays until the plaza is drawn, and not with the warning.
+  expect([$('wait').textContent, $('retry').hidden]).toEqual(['Finding your friend', true]);
   on.slow();
-  expect($('wait').textContent).toBe('');
+  expect($('wait').textContent).toBe('Finding your friend');
 });
 
 it('opening the same invite immediately after Leave waits for the old room to close', async () => {
