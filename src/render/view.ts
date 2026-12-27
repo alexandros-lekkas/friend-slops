@@ -774,6 +774,7 @@ export class View {
       const lamp = this.lanterns[i];
       lamp.visible = person.root.visible && person.lampOut && p.pose < Pose.barrel;
       inFront(lamp, person.first);
+      lamp.scale.setScalar(person.lampScale);
       lamp.position.copy(person.handAt);
       lamp.quaternion.copy(person.lampTurn);
       // Your flame cowers and leans away when the killer is close, also from behind.
@@ -1066,6 +1067,7 @@ export class View {
       obj.visible = there;
       // Out of your hands it grows back to its own size as it flies.
       obj.scale.setScalar(obj.scale.x + (1 - obj.scale.x) * (1 - Math.exp(-5 * dt)));
+      if (item.holder === ON_GROUND && obj.userData.inFront && this.people[item.thrower]?.first) this.people[item.thrower].release(item.hot > 0.5);
       const goes = item.holder === ON_GROUND && leaving(obj, item, !!this.people[item.thrower]?.first, dt, item.kind === 'snare');
       if (item.holder < 0) inFront(obj, false);
       if (isPart(item)) {
@@ -1081,6 +1083,7 @@ export class View {
         // Hugged to the chest, where everyone can see who has what.
         this.people[item.holder].hold(obj, holder.yaw, item.kind);
         obj.visible = holder.hiding < 0;
+        if (holder.id === me && self?.first) self.support(obj);
       } else if (item.holder === IN_BOAT) {
         AHEAD.copy(obj.position);
         turn.copy(obj.quaternion);
@@ -1089,6 +1092,7 @@ export class View {
         this.rocking.fly(i, obj, AHEAD, turn, dt);
       } else {
         if (!goes) glide(obj, item, lieAt(item.x, item.z, item.y));
+        else if (item.thrower === me && self?.first) self.support(obj);
         const special = item.kind === 'totem' || (isPart(item) && (!hunting || world.bloodMoon));
         glow.visible = special && obj.visible && !goes;
         if (glow.visible && isPart(item)) glow.material.color.copy(GLOWING[item.kind as PartKind]);
