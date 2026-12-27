@@ -1,13 +1,12 @@
 /** The shark before midnight: he gets up and stands over whoever is short, then drags off everybody who cannot pay. */
 import type { Game } from './game';
 import { route } from './regulars';
-import * as room from './room';
-import { SHARK } from './room';
+import { BACK_DOOR, SHARK } from './room';
 import { DAYS, DOWN, DRAG, PROWL, due, riding, type Player, type World } from './world';
 
 const STRIDE = 3, HAUL = 7, BESIDE = 1.15;
 /** Where he stands up, beside his desk. */
-export const DOOR = { x: SHARK.x + 2.1, z: SHARK.z + 0.3 };
+export const DOOR = { x: SHARK.x + 1.95, z: SHARK.z + 1.12 };
 
 /** Whoever has the least of those who could not pay now. Money on a table is not lost yet. */
 export function shortest(w: World): number {
@@ -81,15 +80,15 @@ export function collect(g: Game): boolean {
   return any;
 }
 
-/** Off they go, over the carpet to the tank, and he walks ahead. */
+/** Off they go, through the kitchen to the back door, and he walks ahead. */
 export function drag(g: Game, dt: number): void {
   const w = g.world;
-  const door = 'BACK_DOOR' in room ? room.BACK_DOOR as typeof DOOR : DOOR;
+  const door = BACK_DOOR;
   if (w.shark) w.shark.yaw = step(w.shark, door, STRIDE * 1.6 * dt).yaw;
   // Side by side in two rows, so that nobody gets up inside somebody else.
   for (const [i, p] of w.players.filter((q) => q.here && q.short).entries()) {
     const { x, z } = p;
-    const remaining = Math.max(dt, w.until - w.clock);
+    const remaining = Math.max(dt, w.until - w.clock - 0.18);
     const to = { x: door.x - 0.8 + (i % 3) * 0.8, z: door.z + Math.floor(i / 3) * 0.85 };
     const speed = Math.max(HAUL, Math.hypot(to.x - x, to.z - z) / remaining * 1.35);
     if (remaining <= dt) Object.assign(p, to);

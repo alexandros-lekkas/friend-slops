@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { spill, sweep } from '../sim/floor';
 import { Game } from '../sim/game';
-import { loan, riding, worth } from '../sim/world';
+import { FINAL, REVEAL } from '../sim/evening';
+import { DAYS, loan, riding, standings, worth } from '../sim/world';
 import { at, dice, goTo, run, started } from './helpers';
 
 it('matches last place even when their money is on the table', () => {
@@ -57,4 +58,18 @@ it('pays a stake once even across a host change and a second settlement', () => 
   h.step();
   expect(h.world.players[1].cash).toBe(loan(1) - 20 + paid);
   expect(h.events.filter((e) => e.k === 'result')).toHaveLength(1);
+});
+
+it('keeps the last receipt when its winner leaves and on a fresh snapshot', () => {
+  const g = started(47, 2), w = g.world;
+  w.day = DAYS;
+  w.players[1].cash = 10000;
+  w.until = w.clock;
+  run(g, FINAL + REVEAL + 6);
+  expect(w.phase).toBe('over');
+  const final = standings(w);
+  expect(final[0].p).toBe(1);
+  g.leave(1);
+  expect(standings(w)).toEqual(final);
+  expect(standings(JSON.parse(JSON.stringify(w)))).toEqual(final);
 });

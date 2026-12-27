@@ -26,6 +26,7 @@ export function spin(g: Game) {
   if (w.clock < w.until) return;
   if (f.result !== undefined) {
     w.phase = 'over';
+    w.receipt = standings(w);
     g.events.push({ k: 'over' });
     return;
   }

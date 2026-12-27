@@ -56,7 +56,11 @@ const soon = async () => {
   }
 };
 afterEach(() => void vi.useRealTimers());
-const press = async (id: string) => { $(id).onclick(); await soon(); };
+const press = async (id: string) => {
+  $(id).onclick();
+  if (id === 'make') (now as any).drawn();
+  await soon();
+};
 let heard: Record<string, ((e?: unknown) => void)[]>;
 let roles: any[];
 /** Which of the things that cover the screen are up. */
@@ -69,7 +73,7 @@ beforeEach(async () => {
   heard = {};
   const all = new Map<string, any>();
   const thing = (id = '') => dumb({
-    id, hidden: new RegExp(`id="${id}"[^>]* hidden`).test(page), value: '', textContent: '', innerHTML: '', dataset: {}, children: [], style: dumb(),
+    id, getAnimations: () => [], hidden: new RegExp(`id="${id}"[^>]* hidden`).test(page), value: '', textContent: '', innerHTML: '', dataset: {}, children: [], style: dumb(),
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, querySelectorAll: () => [], querySelector: () => dumb(), matches: () => false,
   });
   roles = ['survivor', 'killer'].map((role) => Object.assign(thing(), { dataset: { role } }));
@@ -191,10 +195,11 @@ it('the musket of the last match is out of the hands when it ends, is left, and 
 });
 
 vi.mock('../src/games/broke-by-midnight/entrance', () => ({ Casino: class {
+  visible = false; frame() { this.visible = true; } tick() {} sound() {}
   match?: object;
   receive() { this.match = {}; }
-  end() { this.hide(); }
-  hide() { this.match = undefined; }
+  end() { this.match = undefined; }
+  dispose() { this.match = undefined; }
 } }));
 
 it('protects another game from automatic reloads until the room closes', async () => {
@@ -233,4 +238,20 @@ it('cancels a download on end and gives up waiting for the first snapshot', asyn
   invite(6);
   await soon();
   expect(busy.now()).toBe(false);
+});
+
+it('leaves the island silent on a change of camera inside the casino', async () => {
+  await press('host'); await press('make');
+  const room = now.rooms.at(-1);
+  room.hosting = false;
+  room.on.gate('host', { t: 'come', round: 8, seat: 1 });
+  await soon();
+  await picture();
+  const { settings, choose } = await import('../src/settings');
+  const levels = (now as any).levels;
+  levels.mockClear();
+  choose('first', !settings.first);
+  expect(levels).not.toHaveBeenCalled();
+  room.on.closed('Done');
+  expect(levels).toHaveBeenLastCalledWith(settings.sounds, settings.music);
 });

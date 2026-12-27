@@ -7,7 +7,7 @@ import { BRASS } from '../../render/furniture';
 import { fine } from '../../render/fittings';
 import { board, flip, frame, loft, outline, pane, pipe, ENAMEL, NIGHT } from '../../render/deco';
 import { money } from '../../money';
-import { TILES, bombAt, takeMines } from './rules';
+import { BOMBS, TILES, bombAt, takeMines } from './rules';
 import { FACE, X, across, board as mine, look, up } from './touch';
 
 /** Light painted into the edges: bright on top, dark below. */
@@ -20,9 +20,9 @@ function shaded(geo: THREE.BufferGeometry, face = 1): THREE.BufferGeometry {
 /** A cut stone with light behind it: a low dome, bright in the middle, with a shine at the top. */
 function jewel(): THREE.BufferGeometry {
   const W = 0.168, H = 0.142, line = pane(W, H, 0.034).extractPoints(fine(2, 1)).shape.filter((p, i, all) => p.distanceTo(all[(i + 1) % all.length]) > 1e-5);
-  const rings = [[0, 0, 0.3], [0, 0.014, 0.28], [0.009, 0.027, 1.23], [0.021, 0.036, 0.42]].filter((_, i) => i !== fine(-1, 1)).map(([cut, z, light]) => line.map(({ x, y }) =>
+  const rings = [[0, 0, 0.3], [0, 0.014, 0.28], [0.009, 0.031, 1.4], [0.018, 0.038, 0.87]].filter((_, i) => i !== fine(-1, 1)).map(([cut, z, light]) => line.map(({ x, y }) =>
     ({ at: [x * (1 - cut / (W / 2)), y * (1 - cut / (H / 2)), z], light: light + (cut === 0.009 ? y / H * 2.2 - x / W * 0.45 : cut ? 0 : y > 0 ? 0.12 : 0) })));
-  const top = { at: [0, -0.006, 0.041], light: 0.84 }, pos: number[] = [], color: number[] = [];
+  const top = { at: [0, -0.006, 0.041], light: 1.03 }, pos: number[] = [], color: number[] = [];
   const add = (...points: { at: number[]; light: number }[]) => { for (const p of points) { pos.push(...p.at); color.push(p.light, p.light, p.light); } };
   line.forEach((_, i) => {
     const j = (i + 1) % line.length;
@@ -30,6 +30,21 @@ function jewel(): THREE.BufferGeometry {
     add(rings[rings.length - 1][i], rings[rings.length - 1][j], top);
   });
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+}
+
+/** A broad table and five coloured facets, visible even on the smallest board. */
+function diamond() {
+  const geo = new THREE.BufferGeometry();
+  const a = [-0.06, 0.015, 0], b = [-0.035, 0.045, 0], c = [0.035, 0.045, 0], d = [0.06, 0.015, 0];
+  const e = [-0.026, 0.015, 0.02], f = [0.026, 0.015, 0.02], tip = [0, -0.055, 0];
+  const points: number[] = [], colors: number[] = [];
+  const face = (shade: number, ...vertices: number[][]) => {
+    const color = new THREE.Color(shade);
+    for (const v of vertices) { points.push(...v); colors.push(color.r, color.g, color.b); }
+  };
+  face(0x84e1ff, a, e, b, f, d, c); face(0xffffff, b, e, f, b, f, c);
+  face(0x278dd1, a, tip, e); face(0xb9f9ff, e, tip, f); face(0x42caff, f, tip, d);
+  return geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3)).setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
 }
 
 export function scene(tables: Tables, ids: number[]): Scene {
@@ -42,12 +57,13 @@ export function scene(tables: Tables, ids: number[]): Scene {
     return mesh;
   };
   const tiles = many(jewel(), ids.length * TILES);
-  const gems = many(shaded(new THREE.ConeGeometry(0.056, 0.05, 4).rotateX(Math.PI / 2).toNonIndexed()), ids.length * TILES);
+  const gems = many(diamond(), ids.length * TILES);
   const bombs = many(shaded(new THREE.SphereGeometry(0.05, 12, 8), 1), ids.length);
   tiles.onBeforeRender = (_r, _s, camera) => { if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) look(camera); };
   const m = new THREE.Matrix4(), size = new THREE.Vector3(), c = new THREE.Color();
+  const flipAxis = new THREE.Matrix4();
   const facing = new THREE.Matrix4().makeRotationY(Math.PI / 2);
-  const reveal = ids.map(() => ({ count: 0, at: -1 }));
+  const reveal = ids.map(() => ({ count: 0, at: -1, take: 0 }));
   const screens = ids.map((s) => {
     const screen = new Screen(1.02, 0.13, 512, 66, 1.15);
     screen.mesh.rotation.y = Math.PI / 2;
@@ -110,16 +126,16 @@ export function scene(tables: Tables, ids: number[]): Scene {
           k.turned('metal', 0xb3adb6, [[0.056, -0.02], [0.05, 0.01], [0.034, 0.02], [0.026, 0.108], [0, 0.114]], horn(0.262), 8);
         }
       }
-      sign('MINES', 0xffb52e, 0.95, -17.65, 3.4, 5.5, Math.PI / 2);
+      sign('MINES', 0xffb52e, 0.95, -17.65, 3.4, -12.3, Math.PI / 2);
     },
     event(view, e, _w, me, at) {
       if (e.k !== 'bomb' || !at) return;
       view.burst(70, at.x - 1.2, 1.4, at.z, 3.6, 0xff5a20);
       if (e.p === me) view.shake = 0.9;
     },
-    camera({ z, target, box, portrait }) {
-      target.y = 1.46;
-      box(-16.99, target.y, z, 0, 1.08, portrait ? 1.06 : 1.28);
+    camera({ z, eye, target, box, portrait }) {
+      eye.y = target.y = 1.45;
+      box(-16.99, target.y, z, 0, 1.08, portrait ? 1.01 : 1.22);
     },
     frame(w) {
       let gem = 0, blown = 0;
@@ -133,24 +149,41 @@ export function scene(tables: Tables, ids: number[]): Scene {
         const b = t.bets[0];
         const open = b?.cards ?? [], bomb = bombAt(t);
         const last = reveal[n];
-        if (last.count !== open.length) { last.count = open.length; last.at = w.clock; }
-        const pop = Math.sin(Math.PI * Math.min(1, Math.max(0, w.clock - last.at) / 0.32));
+        const take = b ? takeMines(w, s, b) : 0;
+        if (last.count !== open.length || last.take !== take) {
+          last.count = open.length;
+          last.at = w.clock;
+          last.take = take;
+        }
+        const age = Math.max(0, w.clock - last.at);
+        const turn = Math.min(1, age / 0.26);
         for (let i = 0; i < TILES; i++) {
           const safe = open.includes(i), hit = i === bomb;
-          // The one I point at comes out to meet me, and goes in under my finger.
-          const mineNow = mine.s === s && mine.over === i && !safe && !hit;
-          // A tile that was opened sinks into the board and lights up.
-          put(tiles, n * TILES + i, s, i, mineNow && !mine.held ? 0.014 : 0, hit ? 0xff3b30 : safe ? 0xffde90 : 0x169768, hit ? 1.25 + Math.sin(w.clock * 20) * 0.3 : safe ? 1.05 : mineNow ? mine.held ? 0.55 : 1.9 : b || bomb >= 0 ? 0.95 : 0.8, mineNow && !mine.held ? 1.05 : 1, safe || hit ? 0.35 : mineNow && mine.held ? 0.25 : 1);
-          if (safe) {
-            const rise = i === open.at(-1) ? pop : 0;
-            put(gems, gem++, s, i, 0.03 + rise * 0.04, 0x007759, 1 + rise * 1.5, 1 + rise * 0.32);
+          const focus = mine.s === s && mine.over === i && !safe && !hit;
+          const flipping = safe && i === open.at(-1) && turn < 1;
+          const lift = flipping ? Math.sin(Math.PI * turn) : 0;
+          const show = safe && (!flipping || turn >= 0.5);
+          const shade = hit ? 0xff3b30 : flipping ? 0xffd351 : show ? 0x784118 : focus ? 0x77ffa9 : b ? 0x13b377 : 0x117d5a;
+          const height = focus ? mine.held ? 0.025 : 0.013 : lift * 0.049;
+          const scale = focus && mine.held ? 1.075 : focus ? 1.04 : 1;
+          put(tiles, n * TILES + i, s, i, height, shade, 1 + lift, scale, show || hit ? 0.32 : 1);
+          if (flipping) {
+            m.multiply(flipAxis.makeRotationX(Math.PI * Math.min(turn, 1 - turn)));
+            tiles.setMatrixAt(n * TILES + i, m);
           }
+          if (show) put(gems, gem++, s, i, 0.035 + lift * 0.05, 0xffffff, 1, 1 + lift * 0.24);
         }
         if (bomb >= 0) put(bombs, blown++, s, bomb, 0.03, 0x2a0a10, 1, 1 + Math.sin(w.clock * 20) * 0.08, 0.7);
-        screens[n].show(JSON.stringify([open.length, bomb, b && takeMines(w, s, b)]), (g, cw, ch) => {
-          g.fillStyle = '#0d080a'; g.fillRect(0, 0, cw, ch);
+        screens[n].show(JSON.stringify([!!b, open.length, bomb, take]), (g, cw, ch) => {
+          g.fillStyle = '#190c0b'; g.fillRect(0, 0, cw, ch);
+          g.strokeStyle = '#db862d'; g.lineWidth = 3;
+          g.beginPath(); g.roundRect(2, 2, cw - 4, ch - 4, 28); g.stroke();
+          g.fillStyle = '#ffdf74';
+          for (const x of [24, 50, cw - 50, cw - 24]) {
+            g.beginPath(); g.arc(x, ch / 2, 5, 0, 2 * Math.PI); g.fill();
+          }
           g.fillStyle = bomb >= 0 ? '#ff5a4a' : '#ffcf6a'; g.font = `54px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText(bomb >= 0 ? 'BOOM' : b ? money(takeMines(w, s, b)) : 'MINES', cw / 2, ch / 2 + 4);
+          g.fillText(bomb >= 0 ? 'BOOM' : b && open.length ? money(take) : b ? 'PICK A TILE' : `${BOMBS} MINES`, cw / 2, ch / 2 + 4, cw - 134);
         });
       });
       gems.count = gem;

@@ -1,8 +1,8 @@
-import * as room from './room';
+import { visible as diceFor } from '../games/liars/rules';
 import { PERKS, buyIn, inAlley, mayPlay, stake } from './evening';
 import { offer, spin, startSpin } from './final';
 /** The rules. No drawing, no network, no real clock: tests play whole games with it. */
-import { PLACES, START } from './room';
+import { arrival, barriers, PLACES } from './room';
 import type { Body, Input, Rules } from '../party/types';
 import { TICK, move } from './move';
 import { finishPlate, startPlate } from '../games/sink/rules';
@@ -35,7 +35,7 @@ export function walk(w: World, p: Body, me: Player, input: Input): void {
   }
   // A new prediction starts at the last acknowledged press, including any jump buffered in the air.
   if (p !== me && p.jumpHeld === undefined) { p.jumpHeld = me.jumpHeld; p.buffer = me.buffer; }
-  move(p, input, down, me.coffee ? 1.45 : 1);
+  move(p, input, down, me.coffee ? 1.45 : 1, TICK, barriers(w));
 }
 /** How close two people get. */
 const ROOM = 0.62;
@@ -99,8 +99,7 @@ export class Game {
   }
 
   private place(p: Player): void {
-    const start = inAlley(p) ? ('ALLEY_START' in room ? room.ALLEY_START as typeof START : PLACES.find((q) => q.kind === 'sink')!.seats[0]) : START;
-    Object.assign(p, { x: start.x + ((p.id % 4) - 1.5) * 1.3, z: start.z + Math.floor((p.id % MOST) / 4) * 1.2, y: 0, vx: 0, vy: 0, vz: 0, at: -1, down: 0 });
+    Object.assign(p, { ...arrival(p.id, inAlley(p)), y: 0, vx: 0, vy: 0, vz: 0, at: -1, down: 0 });
   }
 
   drive(id: number, input: Input): void {
@@ -143,12 +142,12 @@ export class Game {
       this.events.push({ k: 'ready', p: id });
       return;
     }
-    if (w.clock < p.down) return;
+    // The shark can leave the host down when the last night ends. A new match resets everyone.
     if (a.k === 'start') {
-      if (w.phase === 'lobby') this.morning(1);
-      else if (w.phase === 'over') this.morning(1);
+      if (w.phase === 'lobby' || w.phase === 'over') this.morning(1);
       return;
     }
+    if (w.clock < p.down) return;
     if (w.phase === 'night' || w.phase === 'over' || w.phase === 'final' || w.dragging) return;
     // Finish hands already in play. Nobody changes seats or knocks another player off after the bell.
     if (w.phase === 'last' && (w.clock - w.until >= 5 || a.k === 'sit' || a.k === 'throw' || a.k === 'shove')) return;
@@ -173,6 +172,7 @@ export class Game {
     const taken = new Set(this.world.players.filter((q) => q.here && q.at === s).map((q) => q.seat));
     // A house guest playing a live hand keeps their place until it ends.
     for (const h of this.world.tables[s].poker?.hands ?? []) if (h.p < 0 && !h.out && h.won === undefined) taken.add(h.seat);
+    for (const h of this.world.tables[s].liars?.hands ?? []) if (h.p !== p.id) taken.add(h.seat);
     let best = -1, near = 5;
     place.seats.forEach((seat, i) => {
       // A guest's stool is the last choice, but they do give it up.
@@ -384,6 +384,7 @@ export class Game {
     Object.assign(w, { phase: 'day', day, until: w.clock + DAY, golden: 0, stock: freshStock(), plates: 0, pile: pileFor(w.players.filter((p) => p.here).length), chips: [], dragging: false, tonight: freshNight() });
     delete w.shark;
     delete w.final;
+    delete w.receipt;
     if (day === 1) delete w.demo;
     this.shoes = [];
     w.tables = PLACES.map(freshTable);
@@ -451,6 +452,7 @@ export class Game {
     // Nobody can earn a return or back a contender. Don't play empty nights.
     if (standings(w).every((q) => q.out === 'house')) {
       w.phase = 'over';
+      w.receipt = standings(w);
       this.events.push({ k: 'over' });
       return;
     }
@@ -508,8 +510,9 @@ export const RULES: Rules<World, Act, Event> = {
   valid: (a) => a.k !== 'start',
   create: (world) => new Game(world),
   visible(w, key, seat) {
-    if (key !== 'tables' || !w.tables.some((t) => t.poker?.hands.length)) return;
+    if (key !== 'tables' || !w.tables.some((t) => t.liars || t.poker?.hands.length)) return;
     return w.tables.map((t) => {
+      if (t.liars) return diceFor(t, seat);
       const k = t.poker;
       if (!k) return t;
       const hands = k.hands.map((h) => h.p === seat || (k.showing && !h.out) ? h : { ...h, cards: [52, 52] });

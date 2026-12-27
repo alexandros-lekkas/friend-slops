@@ -2,6 +2,8 @@
 
 Walk through the casino gate. The host can start alone or bring the entire room, up to eight players. Approach a stool, look at its table and press E. Press E again to stand. Space jumps on the floor and plays the main action at a table. Click to shove, F to throw a shoe and V to switch views. The phone has a stick, a look area and action buttons.
 
+At Mines, pick a tile directly or press Dig to stake first. The blue diamond shows what the next safe tile would pay. Take banks the current prize. On a controller, choose a stake and press Dig with A, move between tiles with the D-pad, open one with A and take with Y. On a keyboard use the arrow keys and Enter, then Tab to return to the buttons.
+
 ## One evening
 
 Each of the five nights lasts four minutes plus settlement. Everyone starts the night with the same new loan. At midnight the shark collects the loan plus 10%. Unpaid balances carry over. Nobody gets knocked out. The highest net worth wins, including ties. Solo players compete with the house regulars.

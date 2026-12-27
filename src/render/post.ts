@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { EDGE, GRID, HEIGHTS } from '../sim/island';
 import type { Plane } from './cut';
-import { MIST, sunlight } from './mist';
+import { MIST, gradeShift, sunlight } from './mist';
 import { GRADE } from './shade';
 
 /** Lamps that light up the mist round them. */
@@ -65,11 +65,13 @@ function clouds(): THREE.DataTexture {
  * face, so a hill stood in it like a cut box. Now it lies at the foot and the top stands clear.
  */
 const STEEP = 0.7;
-export function mistBed(heights: Float32Array, grid: number): Float32Array {
-  const bed = heights.map((h) => Math.max(h, 0));
+function* mistBed(heights: Float32Array, grid: number): Generator<void, Float32Array> {
+  const bed = new Float32Array(heights.length);
+  for (let i = 0; i < bed.length; i++) bed[i] = Math.max(heights[i], 0);
   const lean = (at: number, from: number, rise: number) => { if (bed[from] + rise < bed[at]) bed[at] = bed[from] + rise; };
   for (const way of [1, -1]) {
     for (let k = 0; k < bed.length; k++) {
+      if ((k & 16383) === 0) yield;
       const at = way > 0 ? k : bed.length - 1 - k, x = at % grid;
       const row = at - way * grid, inside = row >= 0 && row < bed.length;
       if (way > 0 ? x > 0 : x < grid - 1) lean(at, at - way, STEEP);
@@ -239,6 +241,7 @@ export class Post {
         gl_FragColor = vec4(c * 0.85, 1.0);
       }`, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
     this.last = pass({
+      gradeShift,
       picture: { value: this.scene.texture }, air: { value: this.air.texture }, bloom: { value: this.blooms[0].texture }, depth: { value: depth },
       px: { value: new THREE.Vector2() }, exposure: { value: 1 }, dread: { value: 0 }, red: { value: 0 }, ghost: { value: 0 }, time: { value: 0 }, clip: { value: new THREE.Vector2() }, fine: { value: 1 }, part: { value: new THREE.Vector4(1, 1, 0, 0) },
     }, `
@@ -273,7 +276,7 @@ export class Post {
         }
         // Lamplight gets into corners: near by, what it falls on keeps most of its light, or skin gets dark woven patches.
         float lit = smoothstep(0.06, 0.3, max(c.r, max(c.g, c.b))) * smoothstep(12.0, 7.0, z);
-        c = c * mix(sum.a, 1.0, 0.75 * lit) + sum.rgb + texture2D(bloom, uv0).rgb * 0.32;
+        c = c * mix(sum.a, 1.0, 0.75 * lit) + sum.rgb + texture2D(bloom, uv0).rgb * (0.32 * (1.0 + gradeShift.z));
         vec2 o = uv0 * part.xy + part.zw - 0.5;
         float rim = dot(o, o) * 2.0;
         // It is close: the edges close in, in time with your heart.
@@ -308,16 +311,24 @@ export class Post {
   }
 
   /** The shape of the ground, for mist to lie on. */
-  build(): void {
-    const u = this.airPass.uniforms;
-    this.bed?.dispose();
-    const bed = mistBed(HEIGHTS, GRID);
+  build(): void { for (const _ of this.buildSteps()); }
+
+  *buildSteps(): Generator<void> {
+    const [heights, grid, edge] = [HEIGHTS, GRID, EDGE];
+    const bed = yield* mistBed(heights, grid);
     // The real ground first, then the ground as the mist knows it.
-    const map = new THREE.DataTexture(Uint16Array.from({ length: GRID * GRID * 2 }, (_, i) => THREE.DataUtils.toHalfFloat((i % 2 ? bed : HEIGHTS)[i >> 1])), GRID, GRID, THREE.RGFormat, THREE.HalfFloatType);
+    const data = new Uint16Array(heights.length * 2);
+    for (let i = 0; i < heights.length; i++) {
+      if ((i & 16383) === 0) yield;
+      data[2 * i] = THREE.DataUtils.toHalfFloat(heights[i]);
+      data[2 * i + 1] = THREE.DataUtils.toHalfFloat(bed[i]);
+    }
+    const map = new THREE.DataTexture(data, grid, grid, THREE.RGFormat, THREE.HalfFloatType);
+    this.bed?.dispose();
     map.minFilter = map.magFilter = THREE.LinearFilter;
     map.needsUpdate = true;
     this.bed = map;
-    u.edge.value = EDGE;
+    this.airPass.uniforms.edge.value = edge;
   }
   private bed: THREE.Texture | null = null;
 

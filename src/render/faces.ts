@@ -16,21 +16,14 @@ import { filesOf } from './cast';
 import { speaks } from './manners';
 import type { Mood } from './motion';
 import { skinned } from './skin';
+import { NAMES, REST, type Look } from './expression';
+export { REST, type Look } from './expression';
 import { finest } from './thrift';
 
 const { abs, exp, floor, hypot, max, min, sin, sqrt, PI } = Math;
 
 // --- What a face can do -------------------------------------------------------------------------------------
 
-/**
- * Eyes: width and height against the drawing, upper and lower lid from 0 open to 1 shut, slant (above 0 sad, below 0
- * angry), arch of the line they shut in, and where the ovals slide to. Mouth, in units of half the way between the eyes:
- * half its width, how far it opens up and down, and its corners (above 0 up).
- */
-const NAMES = ['wide', 'tall', 'lid', 'low', 'slant', 'arch', 'dx', 'dy', 'mouth', 'up', 'down', 'smile', 'teeth'] as const;
-type Name = (typeof NAMES)[number];
-export type Look = Record<Name, number>;
-export const REST: Look = { wide: 1, tall: 1, lid: 0, low: 0, slant: 0, arch: 0, dx: 0, dy: 0, mouth: 0, up: 0, down: 0, smile: 0, teeth: 0 };
 const face = (l: Partial<Look>): Look => ({ ...REST, ...l });
 
 export const LOOKS_OF = {
@@ -515,17 +508,23 @@ export class Face {
 
   /** `lid` is the blink, 1 open. */
   update(p: Player, mood: Mood, dt: number, time: number, lid: number, first: boolean, ghost: boolean): void {
-    const { feeling, eyes, ball: mesh } = this;
-    let look: Look = feeling.update(p, mood, dt, time);
+    const { feeling } = this;
+    const look = feeling.update(p, mood, dt, time);
     // Nobody blinks at what frightens them.
     if (STARES.has(feeling.name) || feeling.slip > 0.2) lid = max(lid, 1);
+    this.express(look, time, feeling.resting, lid, first, ghost);
+  }
+
+  /** Games supply a look from their own events. The head, blinking, lids and distance rules stay the same. */
+  express(look: Look, time: number, resting = false, lid = 1, first = false, ghost = false): void {
+    const { eyes, ball: mesh } = this;
     eyes.visible = !first;
     // Its map takes some milliseconds: made now, a slice in every picture, and not in the one where somebody screams.
     if (this.body.ready && !this.body.outfit.eyes.glow && time !== charted && !charts.has(this.body.geometry)) {
       charted = time;
       chartOf(this.body.geometry, this.neck, this.y, this.x, this.h, 24000);
     }
-    const idle = (feeling.resting && (lid > 0.97 || ghost)) || first || this.far > NEAR || this.drawn-- <= 0 || !this.body.ready;
+    const idle = (resting && (lid > 0.97 || ghost)) || first || this.far > NEAR || this.drawn-- <= 0 || !this.body.ready;
     if (idle) {
       if (!this.idle) mesh.geometry = this.rest;
       if (this.skin) this.skin.visible = false;

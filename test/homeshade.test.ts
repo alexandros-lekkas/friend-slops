@@ -16,7 +16,7 @@ function groundOf(post: Passes, renderer: { render: unknown }, sea: boolean): TH
   renderer.render = () => { if (post['quad'].material === post['airPass']) bed = post['airPass'].uniforms.bed.value; };
   const scene = new LitScene(night);
   scene.moon.shadow.map = { depthTexture: new THREE.DepthTexture(1, 1) } as never;
-  const view = Object.assign(Object.create(Drawing.prototype), { renderer, post });
+  const view = Object.assign(Object.create(Drawing.prototype), { fit: { size: [800, 600] }, renderer, post });
   const stage = { view, scene, camera: new THREE.PerspectiveCamera(), water: { root: { visible: sea } }, bright: 1 };
   Stage.prototype['draw'].call(stage as never, 0);
   if (bed === undefined) throw new Error('the mist was never drawn');
@@ -29,7 +29,15 @@ it('takes the camp behind the menu for land, whatever island comes next, and the
   expect(groundOf(post, renderer, false)).toBeNull();
   for (const map of [7, 8]) {
     buildIsland(map, sizeFor(5));
-    post.build();
+    if (map === 7) post.build();
+    else {
+      const previous = groundOf(post, renderer, true);
+      const steps = post.buildSteps();
+      expect(steps.next().done).toBe(false);
+      expect(groundOf(post, renderer, true)).toBe(previous);
+      for (const _ of steps);
+      expect(groundOf(post, renderer, true)).not.toBe(previous);
+    }
     // Both sets lie far off the island, where its map goes on as its edge does: as sea.
     for (let k = 0; k < GRID; k++) expect(HEIGHTS[k * GRID + GRID - 1]).toBeLessThan(-0.1);
     expect(EDGE).toBeLessThan(1000);

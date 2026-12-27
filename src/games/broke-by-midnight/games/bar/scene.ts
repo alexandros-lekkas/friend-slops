@@ -1,5 +1,6 @@
+import { glasses } from './glasses';
 import * as THREE from 'three';
-import { BAR, HALF_Z } from '../../sim/room';
+import { BAR } from '../../sim/room';
 import { Kit, paint } from '../../party/kit';
 import type { Scene, Tables } from '../../render/tables';
 import { BARMAN } from '../../render/people';
@@ -7,9 +8,9 @@ import { loft, pipe } from '../../render/deco';
 import { cut, grown, length, pad, slab, sweep, type Outline } from '../../render/joinery';
 import { BRASS, DEEP, fine, IVORY, panel, WALNUT } from '../../render/fittings';
 
-const TOP = 1.04, LEFT = 10.78, FRONT = 0.34, LINE = Math.PI / 2;
+const TOP = 1.04, LEFT = -3.57, FRONT = 0.34, LINE = Math.PI / 2;
 /** The wall of bottles: its middle, half its width and where its three bays part. */
-const MID = 14.55, HALF = 3.15, PARTS = [-HALF, -1.15, 1.15, HALF], SHELVES = [1.0, 1.56, 2.12, 2.68];
+const MID = 0.2, HALF = 3.15, PARTS = [-HALF, -1.15, 1.15, HALF], SHELVES = [1.0];
 
 /** Bottles, each with where its label sits: how wide, how far out, how high. */
 const BOTTLES: [(k: Kit, x: number, y: number, z: number, s: number, color: number) => void, number, number, number][] = [
@@ -24,6 +25,8 @@ const DRINKS = [0xe89a28, 0xc3263c, 0x35a05c, 0x3566d8, 0xf0c25a, 0xb4581c, 0xe8
 const steps = (o: Outline, step: number): Outline => { const long = length(o), n = Math.round(long / step); return Array.from({ length: n + 1 }, (_, i) => cut(o, Math.min(long - 1e-4, (i / n) * long), long)[0]); };
 
 export function scene(tables: Tables, [place]: number[]): Scene {
+  const clink = glasses();
+  let raised = -1;
   // The light behind the bottles: one soft lamp under every shelf.
   const glow = paint(256, 256, (g, w, h) => {
     g.fillStyle = '#3a1406'; g.fillRect(0, 0, w, h);
@@ -33,18 +36,23 @@ export function scene(tables: Tables, [place]: number[]): Scene {
       g.fillStyle = up; g.fillRect(0, at - h * 0.25, w, h * 0.25);
     });
   });
-  const lit = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 2.3), new THREE.MeshBasicMaterial({ map: glow }));
-  tables.add(lit, MID, 2.1, -HALF_Z + 0.07);
+  const lit = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 0.54), new THREE.MeshBasicMaterial({ map: glow }));
+  lit.rotation.y = -Math.PI / 2;
+  tables.add(lit, BAR.x + 1.98, 1.25, BAR.z + MID);
 
   return {
-    staff: [BARMAN, BAR.x - 0.5, BAR.z - 0.75, 0, 0],
+    event(_view, e, w, me) {
+      if (e.k === 'toast' && e.p === me) raised = w.clock;
+    },
+    counter: (w, camera) => clink(camera, w.clock - raised),
+    staff: [BARMAN, BAR.x + 0.75, BAR.z - 0.5, -Math.PI / 2, 0],
     still({ k, calm, stools }) {
       stools(place);
       // --- The counter comes out of the back wall, turns, and runs to the side wall.
-      k.from(); calm.from();
-      const z = BAR.z + FRONT, r = 0.55, side: Outline = [[LEFT, -HALF_Z], [LEFT, z - r]];
+      k.on(new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(BAR.x, 0, BAR.z));
+      const z = FRONT, r = 0.55, side: Outline = [[LEFT, -2.05], [LEFT, z - r]];
       for (let i = 1; i <= 7; i++) { const a = (i / 7) * LINE; side.push([LEFT + r - Math.cos(a) * r, z - r + Math.sin(a) * r]); }
-      side.push([18, z]);
+      side.push([3.65, z]);
       k.add('wood', DEEP, sweep(grown(side, -0.05), [[0, 0], [0, 0.15]], false));
       k.add('metal', BRASS, sweep(side, [[0.0, 0.135], [0.012, 0.15], [0.012, 0.185], [0, 0.19]], false));
       // Bottle-green leather in upright channels.
@@ -53,27 +61,27 @@ export function scene(tables: Tables, [place]: number[]): Scene {
       k.add('metal', BRASS, sweep(side, [[0.03, 0.87], [0.045, 0.885], [0.045, 0.915], [0.03, 0.925]], false));
       calm.add('glow', 0xffb45a, sweep(side, [[0.05, 0.93], [0.075, 0.955]], false), { bright: 1.35 });
       k.add('wood', WALNUT, sweep(side, [[0.0, 0.94], [0.1, 0.955], [0.13, 0.975], [0.13, TOP - 0.01], [0.12, TOP]], false));
-      const plate = [...grown(side, 0.12), [18, BAR.z - 0.4], [LEFT + 0.72, BAR.z - 0.4], [LEFT + 0.72, -HALF_Z]] as Outline;
+      const plate = [...grown(side, 0.12), [3.65, -0.4], [LEFT + 0.72, -0.4], [LEFT + 0.72, -2.05]] as Outline;
       k.add('wood', 0x6e452b, slab(plate, TOP));
       k.add('metal', BRASS, sweep(grown(side, -0.09), [[0, TOP + 0.002], [-0.022, TOP + 0.002]], false));
       k.add('leather', 0x74172c, sweep(side, pad(0.045, TOP + 0.002, 0.17, 0.09, fine(7, 4)), false));
       // The rail for tired feet.
       const foot = grown(side, 0.2), round = Array.from({ length: 7 }, (_, i): [number, number] => [Math.cos((i / 6) * Math.PI * 2) * 0.026, 0.19 + Math.sin((i / 6) * Math.PI * 2) * 0.026]);
       k.add('metal', BRASS, sweep(foot, round, false));
-      for (const x of [11.4, 12.4, 13.4, 14.4, 15.4, 16.4, 17.4]) k.add('metal', BRASS, pipe([[x, 0.19, z + 0.2], [x, 0.19, z + 0.06], [x, 0.21, z]], 0.017, 4, 6)).tube('metal', BRASS, 0.016, 0.022, 0.19, { x, y: 0.095, z: z + 0.2 }, 8);
+      for (const x of [-3, -2, -1, 0, 1, 2, 3]) k.add('metal', BRASS, pipe([[x, 0.19, z + 0.2], [x, 0.19, z + 0.06], [x, 0.21, z]], 0.017, 4, 6)).tube('metal', BRASS, 0.016, 0.022, 0.19, { x, y: 0.095, z: z + 0.2 }, 8);
 
       // --- On the counter: a tap with three handles, a bowl of lemons, clean glasses.
-      k.from(BAR.x + 1.7, TOP, BAR.z - 0.08);
+      k.from(1.7, TOP, -0.08);
       k.turned('metal', BRASS, [[0.11, 0], [0.1, 0.02], [0.05, 0.04], [0.042, 0.3], [0.06, 0.32], [0.06, 0.34]], {}, 18).pill('metal', BRASS, 0.05, 0.4, { y: 0.37, rz: LINE });
       for (const x of [-0.17, 0, 0.17]) k.add('metal', BRASS, pipe([[x, 0.36, 0], [x, 0.36, -0.1], [x, 0.28, -0.12]], 0.014, 5, 6)).turned('gloss', [0x8a1c36, IVORY, 0x17604c][Math.round(x / 0.17) + 1], [[0.012, 0], [0.022, 0.05], [0.026, 0.14], [0, 0.155]], { x, y: 0.41 }, 10);
-      k.from(BAR.x - 1.5, TOP, BAR.z - 0.12);
+      k.from(-1.5, TOP, -0.12);
       k.turned('metal', BRASS, [[0.05, 0], [0.055, 0.01], [0.02, 0.03], [0.1, 0.06], [0.15, 0.11], [0.14, 0.11], [0.02, 0.05]], {}, 20);
       for (const [x, y, q] of [[-0.06, 0.12, 0.04], [0.06, 0.12, 0.03], [0, 0.12, -0.06], [0, 0.185, 0.01]]) k.ball('satin', 0xf2c832, 0.052, { x, y, z: q, sx: 1.2, ry: x * 20 }, 10);
-      calm.from(BAR.x + 0.75, TOP, BAR.z - 0.18);
+      calm.from(0.75, TOP, -0.18);
       for (let i = 0; i < 6; i++) calm.turned('glass', 0xe8f4f2, [[0.035, 0], [0.006, 0.01], [0.006, 0.07], [0.05, 0.1], [0.055, 0.14]], { x: (i % 3) * 0.13, z: i < 3 ? 0 : -0.13 }, 10);
 
       // --- The wall of bottles.
-      calm.from(MID, 0, -HALF_Z);
+      calm.from(MID, 0, -2.05);
       calm.box('wood', DEEP, HALF * 2 + 0.1, 0.94, 0.46, { y: 0.47, z: 0.23 }, 0);
       calm.box('wood', WALNUT, HALF * 2 + 0.2, 0.06, 0.52, { y: 0.965, z: 0.26 }, 0.015);
       calm.box('metal', BRASS, HALF * 2 + 0.2, 0.014, 0.012, { y: 0.965, z: 0.522 }, 0);
@@ -110,26 +118,27 @@ export function scene(tables: Tables, [place]: number[]): Scene {
         }
       });
       // A cocktail in neon.
-      const neon = (color: number, points: [number, number][], r = 0.017) => calm.add('glow', color, pipe(points.map(([x, y]) => [x, y, 0.32]), r, points.length * 3, 6), { x: -2.1, y: 3.74, bright: 1.75 });
+      calm.from(-2.87, 0, 0.12);
+      const neon = (color: number, points: [number, number][], r = 0.017) => calm.add('glow', color, pipe(points.map(([x, y]) => [x, y, 0.32]), r, points.length * 3, 6), { x: 0, y: 3.74, bright: 1.75 });
       neon(0x52e0ff, [[-0.3, 0.68], [-0.02, 0.36], [0, 0.32], [0, 0.04]]); neon(0x52e0ff, [[0.3, 0.68], [0.02, 0.36], [0, 0.32]]);
       neon(0x52e0ff, [[-0.3, 0.68], [0, 0.68], [0.3, 0.68]]); neon(0x52e0ff, [[-0.17, 0.04], [0, 0.04], [0.17, 0.04]]);
       neon(0xff5a8a, [[-0.2, 0.55], [0, 0.55], [0.2, 0.55]]); neon(0xffd060, [[0.02, 0.5], [0.13, 0.66], [0.22, 0.8]], 0.011);
 
       // --- Three brass lamps over the counter.
-      for (const x of [12.3, 14.4, 16.5]) {
-        calm.from(x, 0, BAR.z + 0.1);
+      for (const x of [-2.05, 0.05, 2.15]) {
+        calm.from(x, 0, 0.1);
         calm.tube('metal', BRASS, 0.012, 0.012, 2.95, { y: 4.1 }, 6);
         calm.turned('metal', BRASS, [[0.24, 2.32], [0.235, 2.36], [0.17, 2.47], [0.06, 2.55], [0.04, 2.64], [0, 2.65]], {}, 20).turned('gloss', IVORY, [[0.05, 2.53], [0.16, 2.45], [0.228, 2.33]], {}, 20);
         calm.ball('glow', 0xffd79a, 0.075, { y: 2.37, bright: 2 }, 10);
       }
-      calm.from(); k.from();
+      k.on();
     },
-    camera({ eye, target, box, x, portrait }) {
+    camera({ eye, target, box, z, portrait }) {
       eye.y = 1.62;
-      eye.x += (x - eye.x) * 0.7;
-      eye.z += 0.5;
-      target.set(x - 0.5, 1.52, BAR.z - 0.75);
-      box(target.x, 1.54, target.z, portrait ? 1.75 : 2.45, 1.64, 0.2);
+      eye.z += (z - eye.z) * 0.7;
+      eye.x -= 0.5;
+      target.set(BAR.x + 0.75, portrait ? 1.4 : 1.52, portrait ? z - 0.5 : z + (innerHeight <= 520 ? 0.04 : 0.45));
+      box(target.x, target.y, target.z, 0.2, 1.64, portrait ? 1.75 : 2.45);
     },
   };
 }

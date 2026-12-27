@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { HALF_Z, SHOP } from '../../sim/room';
-import type { Kit } from '../../party/kit';
+import { SHOP } from '../../sim/room';
+import { Kit } from '../../party/kit';
 import type { Scene } from '../../render/tables';
+import { screen } from '../../screen';
+import { onCounter } from '../counter';
 import { counterCamera } from '../../render/framing';
 import { PAWN } from '../../render/people';
 import { board, loft, outline, pipe } from '../../render/deco';
@@ -86,11 +88,61 @@ const PLEDGES: ((k: Kit) => void)[] = [
   },
 ];
 
+/** The four goods from the shop window, in the same order as the tags. */
+function display() {
+  const tray = new THREE.Group();
+  const goods = [
+    (k: Kit) => {
+      k.add('matte', IVORY, loft([[0, 0.34, -0.07, 0.07], [0.048, 0.345, -0.072, 0.072]], 0.046, 0.009));
+      const shoe = outline([[-0.162, 0.038], [-0.154, 0.08], [-0.135, 0.095], [-0.08, 0.11],
+        [0.01, 0.205], [0.042, 0.211], [0.074, 0.174], [0.115, 0.174], [0.151, 0.20], [0.16, 0.038]]);
+      k.add('satin', 0xd82722, board(shoe, 0.13, 0.018), { z: -0.065 });
+      k.ball('matte', 0x57181d, 0.041, { x: 0.095, y: 0.177, sy: 0.32 }, 12);
+      for (let i = 0; i < 3; i++) k.pill('matte', IVORY, 0.009, 0.045, { x: -0.059 + i * 0.025, y: 0.108 + i * 0.025, z: 0.066, rz: 1.85 });
+      k.ball('matte', IVORY, 0.024, { x: 0.105, y: 0.116, z: 0.066, sz: 0.35 }, 12);
+    },
+    (k: Kit) => WARES[4](k, 0, 0),
+    (k: Kit) => {
+      for (const x of [-0.13, 0.13]) {
+        k.turned('metal', BRASS, [[0, 0], [0.056, 0], [0.056, 0.018], [0.015, 0.04], [0.015, 0.2]], { x }, 16);
+        k.ball('metal', 0xffc749, 0.041, { x, y: 0.2 }, 14);
+      }
+      k.add('felt', 0xce1334, pipe([[-0.13, 0.17, 0], [0, 0.096, 0], [0.13, 0.17, 0]], 0.019, 12, 8));
+    },
+    (k: Kit) => WARES[3](k, 0, 0),
+  ].map((draw) => {
+    const k = new Kit();
+    draw(k);
+    const model = k.build(false);
+    tray.add(model);
+    return model;
+  });
+  return (camera: THREE.PerspectiveCamera) => {
+    const items = screen.querySelectorAll<HTMLElement>('#panel .ware i');
+    if (items.length !== goods.length) return;
+    items.forEach((item, i) => {
+      const goodsButton = item.parentElement!;
+      const box = item.getBoundingClientRect();
+      const lifted = goodsButton.matches(':enabled:is(:hover, :focus-visible)');
+      const size = Math.min(box.width, box.height * 1.12);
+      const model = goods[i];
+      onCounter(camera, model, box.left + box.width / 2, box.bottom - (lifted ? 0.27 : 0.17) * size, size * [2.54, 2.35, 2.38, 3.35][i]);
+      model.rotation.set(0, -Math.atan2(model.position.x, -model.position.z), 0);
+      model.rotateX(0.35 + Math.atan2(model.position.y, -model.position.z));
+      if (i === 0) model.rotateY(-0.2);
+      if (goodsButton.matches(':disabled')) model.scale.multiplyScalar(0.68);
+    });
+    return tray;
+  };
+}
+
 export function scene(): Scene {
+  const shelf = display();
   return {
-    staff: [PAWN, SHOP.x, SHOP.z + 0.75, Math.PI, 0],
+    counter: (_w, camera) => shelf(camera),
+    staff: [PAWN, SHOP.x, SHOP.z - 0.75, 0, 0],
     still({ k, calm, sign }) {
-      k.from(SHOP.x, 0, SHOP.z, Math.PI);
+      k.from(SHOP.x, 0, SHOP.z, 0);
       const plan = rounded(4.86, 0.9, [0.3, 0.06, 0.06, 0.3], 7);
       k.add('wood', DEEP, sweep(plan, [[0.06, 0], [0.06, 0.09], [0.045, 0.115], [0, 0.125]]));
       k.add('wood', WALNUT, sweep(plan, [[0, 0.12], [0, 0.94], [0.03, 0.965]]));
@@ -101,23 +153,23 @@ export function scene(): Scene {
       const ribs: [number, number][] = [-1.5, -0.5, 0.5, 1.5].map((i) => [i * 0.85, 0.45]);
       for (const s of [-1, 1]) for (const a of [0.12, 0.45, 0.79, 1.12, 1.45]) ribs.push([s * (2.13 + Math.sin(a) * 0.3), 0.15 + Math.cos(a) * 0.3]);
       for (const [x, z] of ribs) k.tube('wood', WALNUT, 0.036, 0.036, 0.72, { x, y: 0.53, z }, 8);
-      for (const s of [-1, 1]) for (const [d, w] of [[s * 0.13, 0.48]]) { k.from(SHOP.x - s * 2.43, 0, SHOP.z, Math.PI + s * Math.PI / 2); panel(k, d, 0.53, 0, w, 0.68); }
-      k.from(SHOP.x, 0, SHOP.z, Math.PI);
+      for (const s of [-1, 1]) for (const [d, w] of [[s * 0.13, 0.48]]) { k.from(SHOP.x + s * 2.43, 0, SHOP.z, s * Math.PI / 2); panel(k, d, 0.53, 0, w, 0.68); }
+      k.from(SHOP.x, 0, SHOP.z, 0);
       // Everything he sells, on trays, clear of the man himself.
-      [-2.02, -1.36, -0.7, 0.7, 1.36, 2.02].forEach((x, i) => {
+      [-2.02, -1.55, 1.55, 2.02].forEach((x, i) => {
         k.box('wood', DEEP, 0.54, 0.03, 0.42, { x, y: 1.05, z: 0.1 }, 0.012);
         k.box('metal', BRASS, 0.5, 0.014, 0.38, { x, y: 1.069, z: 0.1 }, 0);
         k.box('felt', 0x6a1626, 0.475, 0.014, 0.355, { x, y: 1.076, z: 0.1 }, 0);
-        k.from(SHOP.x, 0, SHOP.z - 0.1, Math.PI);
-        WARES[i](k, x, 1.083);
-        k.from(SHOP.x, 0, SHOP.z, Math.PI);
+        k.from(SHOP.x, 0, SHOP.z + 0.1, 0);
+        WARES[[0, 1, 4, 5][i]](k, x, 1.083);
+        k.from(SHOP.x, 0, SHOP.z, 0);
       });
       // What people left with him, on one lit shelf.
       k.box('wood', WALNUT, 5, 0.07, 0.4, { y: 1.72, z: -1.38 }, 0.02);
       k.box('metal', BRASS, 4.96, 0.02, 0.014, { y: 1.72, z: -1.175 }, 0);
       k.box('glow', 0xffc268, 4.8, 0.018, 0.05, { y: 1.682, z: -1.45, bright: 1.7 }, 0);
-      PLEDGES.forEach((one, i) => { k.from(SHOP.x - (i - 2.5) * 0.82, 1.755, SHOP.z + 1.36, Math.PI); one(k); });
-      k.from(SHOP.x, 0, SHOP.z, Math.PI);
+      PLEDGES.forEach((one, i) => { k.from(SHOP.x + (i - 2.5) * 0.82, 1.755, SHOP.z - 1.36, 0); one(k); });
+      k.from(SHOP.x, 0, SHOP.z, 0);
       // The three brass balls of his trade.
       k.add('metal', BRASS, pipe([[0, 0, 0], [0, 0.1, 0.2], [0, 0.04, 0.42]], 0.018, 8, 6), { x: 2.98, y: 2.75, z: -1.58 });
       k.box('metal', BRASS, 0.12, 0.2, 0.03, { x: 2.92, y: 2.76, z: -1.57 }, 0.012);
@@ -126,15 +178,20 @@ export function scene(): Scene {
         k.add('metal', BRASS, pipe([[x, y, 0], [0, 2.79, 0]], 0.007, 1, 4), { x: 2.92, z: -1.17 });
       }
       // A stepped canopy with bulbs along its edge.
-      calm.from(SHOP.x, 0, SHOP.z, Math.PI);
+      calm.from(SHOP.x, 0, SHOP.z, 0);
       for (const [w, y, d] of [[5.3, 2.92, 0.95], [5.02, 3.05, 0.8], [4.7, 3.17, 0.64]]) {
         calm.box('wood', w === 5.02 ? 0x74172c : WALNUT, w, 0.13, d, { y, z: d / 2 - 1.6 }, 0);
         calm.box('metal', BRASS, w + 0.03, 0.022, d + 0.015, { y: y - 0.056, z: d / 2 - 1.6 }, 0);
       }
       for (let i = 0; i < 15; i++) calm.ball('glow', 0xffd79a, 0.036, { x: (i - 7) * 0.36, y: 2.93, z: -0.64, bright: 1.9 }, 8);
       calm.box('glow', 0xffc878, 4.9, 0.02, 0.06, { y: 2.85, z: -0.85, bright: 1.6 }, 0);
-      sign('PAWN', 0xffd23c, 1, SHOP.x, 4.02, HALF_Z - 0.7, Math.PI);
+      sign('PAWN', 0xffd23c, 1, SHOP.x, 4.02, SHOP.z - 0.74, 0);
     },
-    camera: counterCamera,
+    camera(shot) {
+      counterCamera(shot);
+      shot.eye.x = shot.x;
+      shot.target.x = shot.x;
+      shot.eye.y = 1.72;
+    },
   };
 }

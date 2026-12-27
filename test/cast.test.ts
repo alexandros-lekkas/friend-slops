@@ -4,9 +4,13 @@ import { proportion } from '../src/render/dress';
 import './measure';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
-const { Person, bodiesReady, makeBody } = await import('../src/render/person');
+const { Person, bodiesReady } = await import('../src/render/person');
 const { BAKED, PEOPLE, WEARS, filesOf, wearing } = await import('../src/render/cast');
 
+// The bake tries all outfits in one place. The game uses separate wardrobes.
+const { Wardrobe } = await import('../src/render/bodies');
+const studio = new Wardrobe(WEARS);
+const makeBody = (key: string) => studio.body(key);
 const FILES = Object.keys(import.meta.glob('../src/people/*.bin'));
 const KEYS = WEARS.flatMap((wear) => PEOPLE.map((_, i) => wearing(wear, i)));
 const loaded: string[] = [];
@@ -44,11 +48,19 @@ describe('the cast', () => {
     expect(filesOf('hermit')).toBeUndefined();
     expect(wearing('plaza', PEOPLE.length + 1)).toBe('plaza1');
   });
-  it.each(KEYS)('%s has the bones, the eyes and the head of everybody else', (key) => {
+  it.each(KEYS)('%s uses the shared bones and the right head for its role', (key) => {
     const [a, b] = [makeBody(KEYS[0]).outfit, makeBody(key).outfit];
     expect(b.frame).toEqual(a.frame);
-    expect(b.eyes).toEqual(a.eyes);
     expect(b.build).toEqual(a.build);
+    if (key === wearing('staff', 5)) {
+      // Only the shark has a longer jaw and eyes set forward in tinted spectacles.
+      expect(filesOf(key)!.head).toBe('personHouselender');
+      const skull = points(key, 1).filter(p => p.head > 0.99);
+      expect(Math.max(...skull.map(p => p.x))).toBeGreaterThan(0.3);
+      expect(b.eyes.z * b.build!.head).toBeGreaterThan(Math.max(...skull.map(p => p.z)));
+      return;
+    }
+    expect(b.eyes).toEqual(a.eyes);
     const chin = (k: string) => Math.min(...points(k, 1).filter((p) => p.head > 0.99).map((p) => p.y));
     expect(chin(key)).toBeCloseTo(chin(KEYS[0]), 2);
     // Catch stale bakes when head and outfit are both scaled, but about different origins.

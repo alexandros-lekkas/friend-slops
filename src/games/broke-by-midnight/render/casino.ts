@@ -1,14 +1,29 @@
 /** The building and everything in it that never moves. */
 import * as THREE from 'three';
-import { detail, FINISHES, GRAIN } from '../party/kit';
-import { PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS, TRACK } from '../sim/room';
+import { detail, FINISHES, GRAIN, type Kit } from '../party/kit';
+import { BAR, CRAPS, ground, LIARS, SALON, PLACES, PLANTS, HALF_X, HALF_Z, SHOP, SOFAS, TRACK } from '../sim/room';
 import type { Tables } from './tables';
 import { stool } from './chairs';
+import { PENDANT } from './lamps';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BRASS, curtain, DEEP, doors, framed, palm, panel, plant, velvet, sconce, sofa, WALNUT } from './fittings';
+import { floorPlan, rooms } from './rooms';
 import * as art from './art';
 
 const TALL = 5.6;
+export const WATCH_AT = new THREE.Vector3(0, 3.96, SALON.front + 1.12);
+
+/** A green enamel dome. The lower lip and the opal glass are visible from every stool. */
+function pokerLamp(k: Kit, { x, z }: { x: number; z: number }, y = PENDANT.y): void {
+  k.from(x, y, z);
+  k.turned('metal', BRASS, [[0.08, 0.33], [0.1, 0.39], [0.055, 0.43], [0.078, 0.46], [0.034, 0.51], [0.02, 0.54],
+    [0.02, TALL - y - 0.14], [0.15, TALL - y - 0.04], [0.16, TALL - y]], {}, 16);
+  k.turned('satin', 0x10573e, [[0.56, 0.04], [0.54, 0.13], [0.49, 0.21], [0.4, 0.28], [0.27, 0.34], [0.13, 0.37], [0, 0.37]], {}, 36);
+  k.turned('metal', BRASS, [[0.48, 0.04], [0.505, -0.01], [0.56, -0.01], [0.575, 0.02], [0.56, 0.058], [0.53, 0.065]], {}, 36);
+  k.ring('metal', BRASS, 0.21, 0.014, { y: 0.357, rx: Math.PI / 2 });
+  k.turned('glow', 0xffcb76, [[0, -0.055], [0.23, -0.047], [0.49, 0.005], [0.526, 0.067]], { bright: 1.9 }, 36);
+  k.turned('glow', 0xffbf5d, [[0.566, -0.004], [0.58, 0.01]], { bright: 1.4 }, 36);
+}
 
 export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   const root = new THREE.Group();
@@ -19,7 +34,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   const flat = (map: THREE.Texture, w: number, d: number, x: number, y: number, z: number, round = false) => {
     const mesh = new THREE.Mesh(round ? new THREE.CircleGeometry(w / 2, 48) : new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map, roughness: 0.92 }));
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, y, z);
+    mesh.position.set(x, y + ground(x, z), z);
     mesh.receiveShadow = true;
     root.add(mesh);
     return mesh;
@@ -36,13 +51,13 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
     const m = ry === undefined ? new THREE.Matrix4().makeRotationX(-Math.PI / 2) : new THREE.Matrix4().makeRotationY(ry);
     washes.push({ m: m.scale(new THREE.Vector3(w, h, 1)).setPosition(x, y, z), c: new THREE.Color(color).multiplyScalar(power) });
   };
-  wash(SHOP.x, 2.2, HALF_Z - 0.04, 7, 2.2, 0xffa040, 0.3, Math.PI);
+  wash(SHOP.x, 2.2, SHOP.z - 1.14, 5, 1.6, 0xffa040, 0.3, 0);
 
   // The posts, mouldings and tiny fittings on the machines are seen mostly from the aisle.
   const low = detail.low;
   detail.low = true;
   // Floor and walls.
-  const carpet = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), art.carpet(new THREE.Vector2(HALF_X, HALF_Z)));
+  const carpet = new THREE.Mesh(floorPlan(), art.carpet(new THREE.Vector2(HALF_X, HALF_Z)));
   carpet.rotation.x = -Math.PI / 2;
   carpet.receiveShadow = true;
   // The colour it throws back into the room.
@@ -138,13 +153,19 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
 
   const stools = (p: number) => { for (const s of PLACES[p].seats) stool(k, s); };
 
-  for (const scene of scenes) {
-    k.from();
+  for (const [kind, scene] of tables.byKind) {
+    const { x, z } = PLACES.find(p => p.kind === kind)!;
+    k.on(new THREE.Matrix4().makeTranslation(0, ground(x, z), 0));
     scene.still?.({ k, root, stools, sign, flat, calm });
   }
+  k.on();
+  rooms(k);
+  pokerLamp(k, PENDANT);
+  pokerLamp(k, LIARS);
+  pokerLamp(k, { x: CRAPS.x, z: CRAPS.z - 0.4 }, 3.35);
 
   // A pair of scrolls holds the watch by its winding loop.
-  k.from(0, 3.68, 2.55);
+  k.from(WATCH_AT.x, WATCH_AT.y, WATCH_AT.z);
   k.turned('metal', BRASS, [[0, 1.33], [0.09, 1.36], [0.066, 1.45], [0.13, 1.53], [0.12, 1.76], [0.2, 1.8]], {}, 15);
   for (const side of [-1, 1]) {
     const path = new THREE.CatmullRomCurve3([[0, 1.53], [0.26, 1.44], [1, 1.38], [1.32, 1.18], [1.24, 0.94], [1.11, 1.04]].map(([x, y]) => new THREE.Vector3(x * side, y, 0)));
@@ -159,9 +180,11 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
     plant(k.from(x, 0, z), i * 1.3);
     palm(k, i * 1.3, i < 4 ? 2.35 : x < 0 ? 2.02 : 1.56);
   });
-  velvet(k.from(-8.6, 0, -12.43), 7.5, 4.46, 1.38);
-  velvet(k.from(7.2, 0, -12.43), 5.3, 4.46, 1.33);
+  velvet(k.from(0, 0, SALON.front + 0.55), 14.15, 5.31, 2.48);
+  velvet(k.from(-12.98, 0, -14.52), 5.1, 4.4, 1.04);
   velvet(k.from(0, 0, HALF_Z - 0.44, Math.PI), 7.6, 4.33, 1.72);
+  // The far seats at poker look across the track. Frame the sign behind them in velvet.
+  velvet(k.from(-HALF_X + 0.32, 0, TRACK.z, Math.PI / 2), 5.04, 4.35, 1.08);
   doors(calm.from(0, 0, HALF_Z, Math.PI));
   // On the long walls: pictures between the lamps, and a drape in the corner by Mines.
   const hung: THREE.BufferGeometry[] = [];
@@ -193,8 +216,8 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   k.from();
 
   // Lamps behind the shelf and on either side of the bookie.
-  for (const y of [1.12, 1.68, 2.24, 2.8]) wash(14.55, y, -HALF_Z + 0.08, 7.3, 0.54, 0xffa232, 0.54, 0);
-  wash(HALF_X - 0.16, 2.1, 0, 5.7, 3, 0xffb451, 0.37, -Math.PI / 2);
+  wash(BAR.x + 1.89, 1.17, BAR.z, 7.3, 0.54, 0xffa232, 0.54, -Math.PI / 2);
+  wash(-HALF_X + 0.16, 2.1, TRACK.z, 5.7, 3, 0xffb451, 0.37, Math.PI / 2);
   const lit = new THREE.InstancedMesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: art.pool(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), washes.length);
   washes.forEach(({ m, c }, i) => { lit.setMatrixAt(i, m); lit.setColorAt(i, c); });
   lit.renderOrder = -1;

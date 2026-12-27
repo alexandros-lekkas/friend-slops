@@ -1,14 +1,12 @@
 /** The skeleton of one person. Positions and targets are in the room of `root`: feet at 0, looking along +z, left hand at +x. */
 import * as THREE from 'three';
-import { ALL_BONES, ARM, CHEST, FINGERS, FOOT, FORE, HAIR, HALF, HAND, HEAD, HIPS, SHIN, SKIRT, THIGH, TIE, handOf } from './bones';
+import { ALL_BONES, ARM, CHEST, FINGERS, FOOT, FORE, HAIR, HALF, HAND, HEAD, HIPS, SHIN, SKIRT, THIGH, PACK, handOf } from './bones';
 import type { Frame } from '../../../render/dress';
 import type { V } from '../../../render/sculpt';
 
-/** Until the real body is there. */
-const PLAIN: Frame = { hip: [0.123, 0.69, 0], knee: [0.14, 0.41, 0], ankle: [0.145, 0.13, 0], shoulder: [0.22, 1.19, 0], elbow: [0.32, 0.96, 0], hand: [0.39, 0.7, 0.04], waist: 0.81, neck: 1.32 };
 /** What each bone hangs on. */
 const ON: number[] = [];
-ON[HIPS] = -1; ON[CHEST] = HIPS; ON[HEAD] = CHEST; ON[SKIRT] = HIPS; ON[HAIR] = HEAD; ON[TIE] = CHEST;
+ON[HIPS] = -1; ON[CHEST] = HIPS; ON[HEAD] = CHEST; ON[SKIRT] = HIPS; ON[HAIR] = HEAD; ON[PACK] = CHEST;
 for (const s of [0, 1]) {
   ON[ARM + s] = ON[HALF + s] = CHEST;
   ON[FORE + s] = ON[HALF + 2 + s] = ARM + s;
@@ -34,25 +32,21 @@ const facing = (out: THREE.Quaternion, way: THREE.Vector3, pole: THREE.Vector3):
   return out.setFromRotationMatrix(M.makeBasis(X, Y, Z));
 };
 
+const fitted = new WeakSet<THREE.BufferGeometry>();
+
 export class Rig {
   readonly bones = Array.from({ length: ALL_BONES }, () => new THREE.Bone());
   readonly skeleton = new THREE.Skeleton(this.bones, this.bones.map(() => new THREE.Matrix4()));
   /** Where each bone turns when standing still. */
   readonly rest = this.bones.map(() => new THREE.Vector3());
-  frame: Frame = PLAIN;
 
-  constructor(root: THREE.Object3D) {
+  constructor(root: THREE.Object3D, readonly frame: Frame) {
     this.bones.forEach((b, i) => { b.rotation.order = 'YXZ'; (ON[i] < 0 ? root : this.bones[ON[i]]).add(b); });
-    this.fit(PLAIN);
-  }
-
-  /** Takes on the joints of another body. */
-  fit(f: Frame): void {
-    this.frame = f;
+    const f = frame;
     const [, wrist, knuckle] = handOf(f);
     const at = (b: number, v: V, side = 0) => this.rest[b].set(side ? -v[0] : v[0], v[1], v[2]);
     at(HIPS, [0, f.waist - 0.06, 0]); at(CHEST, [0, f.waist + 0.06, 0]); at(HEAD, [0, f.neck, 0]);
-    at(SKIRT, [0, f.waist, 0]); at(HAIR, [0, f.neck + 0.17, 0]); at(TIE, [0, f.neck - 0.06, 0.1]);
+    at(SKIRT, [0, f.waist, 0]); at(HAIR, [0, f.neck + 0.17, 0]); at(PACK, [0, f.neck - 0.06, 0.1]);
     for (const s of [0, 1]) {
       at(ARM + s, f.shoulder, s); at(HALF + s, f.shoulder, s); at(FORE + s, f.elbow, s); at(HALF + 2 + s, f.elbow, s);
       at(THIGH + s, f.hip, s); at(HALF + 4 + s, f.hip, s); at(SHIN + s, f.knee, s); at(HALF + 6 + s, f.knee, s);
@@ -63,6 +57,33 @@ export class Rig {
       if (ON[i] >= 0) b.position.sub(this.rest[ON[i]]);
       this.skeleton.boneInverses[i].makeTranslation(-this.rest[i].x, -this.rest[i].y, -this.rest[i].z);
     });
+  }
+
+  /** The cast bakes the whole forearm on one joint. In this game the palm can turn and curl independently.
+   * Each casino look owns its geometry. All players in that outfit share the same wrist weights. */
+  fitHands(geometry: THREE.BufferGeometry, boss: boolean): void {
+    if (fitted.has(geometry)) return;
+    fitted.add(geometry);
+    const { position, color, skinIndex, skinWeight } = geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      if (boss) {
+        // Round the waist and lapels together. Keep the arms and collar free.
+        const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+        const round = Math.max(0, 1 - ((y - 0.742) / 0.27) ** 2) * (1 - THREE.MathUtils.smoothstep(Math.abs(x), 0.175, 0.235));
+        position.setXYZ(i, x * (1 + 0.19 * round), y, z * (1 + 0.53 * round));
+      }
+      if (Math.floor(color.getW(i) / 2 + 0.02) !== 1) continue;
+      const side = position.getX(i) < 0 ? 1 : 0;
+      const fore = FORE + side;
+      if (skinIndex.getX(i) !== fore || skinWeight.getX(i) < 0.98) continue;
+      const y = position.getY(i);
+      const hand = 1 - THREE.MathUtils.smoothstep(y, this.rest[HAND + side].y - 0.018, this.rest[HAND + side].y + 0.025);
+      if (!hand) continue;
+      const curl = 1 - THREE.MathUtils.smoothstep(y, this.rest[FINGERS + side].y - 0.014, this.rest[FINGERS + side].y + 0.021);
+      skinIndex.setXYZW(i, fore, HAND + side, FINGERS + side, 0);
+      skinWeight.setXYZW(i, 1 - hand, hand - curl, curl, 0);
+    }
+    skinIndex.needsUpdate = skinWeight.needsUpdate = true;
   }
 
   /** Where a bone is now. */

@@ -8,9 +8,12 @@ export const BOMBS = 4;
 /** Fair: what you win grows exactly as fast as it gets dangerous. */
 export const minesPay = (opened: number) => { let m = 1; for (let i = 0; i < opened; i++) m *= (TILES - i) / (TILES - BOMBS - i); return Math.floor(m * 100) / 100; };
 
+export function quoteMines(w: World, s: number, stake: number, opened: number, id: number): number {
+  return payout(w, s, stake, Math.floor(stake * minesPay(opened) + 1e-6), id);
+}
+
 export function takeMines(w: World, s: number, b: Bet): number {
-  const pay = Math.floor(b.amt * minesPay(b.cards!.length) + 1e-6);
-  return b.pay ?? payout(w, s, b.amt, pay, b.p);
+  return b.pay ?? quoteMines(w, s, b.amt, b.cards!.length, b.p);
 }
 
 /** The tile that blew up, or -1. Insurance may still have paid the stake back. */

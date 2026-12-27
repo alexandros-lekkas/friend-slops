@@ -38,7 +38,9 @@ function geometry(): THREE.BufferGeometry {
       parts.push(shape(relief.rotateZ(turn).rotateY(face < 0 ? PI : 0), PALE, SMOOTH, { at: [0, R + 0.008, z] }));
     }
   }
-  return (whole = join(parts));
+  whole = join(parts);
+  whole.userData.keep = true;
+  return whole;
 }
 const make = (): THREE.Object3D => {
   const mesh = new THREE.Mesh(geometry(), smooth);

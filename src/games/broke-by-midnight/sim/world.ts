@@ -103,6 +103,7 @@ export interface Table {
   shooter?: number;
   /** Poker: the hand being played, and the seat with the dealer button. */
   poker?: Poker;
+  liars?: import('../games/liars/rules').Round;
   button?: number;
   rank?: number;
 }
@@ -117,10 +118,14 @@ export interface Hand {
   was: number;
   all: number;
   out?: boolean;
+  /** Still all in even if a different table pays out during the hand. */
+  allIn?: boolean;
   /** Has had their say in this round. */
   acted?: boolean;
   /** What they did last and when, and when a guest makes the next move. */
   did?: 'check' | 'call' | 'bet' | 'raise' | 'all in' | 'fold';
+  /** Still available to animate a closing check or call after the street clears. */
+  last?: Hand['did'];
   at: number;
   due?: number;
   /** The winning five, only after the showdown. */
@@ -163,6 +168,8 @@ export interface Tonight {
 export interface Stand extends Entry { p: number; look: number; name: string; cash: number; worth: number }
 
 export interface World {
+  /** The last receipt stays the same until everybody has read it. */
+  receipt?: Stand[];
   phase: Phase;
   demo?: boolean;
   final?: { solo: boolean; bets: Record<number, { amt: number; pick: number }>; result?: number };
@@ -264,6 +271,7 @@ export const most = (w: World, s: number, p: number): number =>
 const pledged = (w: World, p: number): number => w.tables.reduce((n, t) => n + (t.poker?.hands.find((h) => h.p === p && !h.out && h.won === undefined)?.all ?? 0), 0);
 /** Everybody, the richest first. Money on a table still counts. Alone you play against the guests of the house. */
 export function standings(w: World): Stand[] {
+  if (w.receipt) return w.receipt;
   const all: Stand[] = w.players.filter((p) => p.here).map((p) => ({ p: p.id, out: p.out, look: p.look, name: p.name, cash: p.cash, worth: worth(p) + riding(w, p.id) }));
   if (w.final?.solo ?? (all.length < 2)) for (const r of w.regulars ?? []) all.push({ p: -1 - r.look, out: r.out, look: r.look, name: GUESTS[r.look], cash: r.cash, worth: worth(r) + pledged(w, -1 - r.look) });
   return all.sort((a, b) => Number(!!a.out) - Number(!!b.out) || b.worth - a.worth);

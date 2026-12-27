@@ -1,5 +1,6 @@
 import './kept';
 import type { Casino } from './games/broke-by-midnight/entrance';
+import { gamesAt } from './games/load';
 import type { GateGame } from './games/gate';
 import { swallowing } from './sim/meal';
 import './carry';
@@ -45,7 +46,7 @@ import { Game, MAX_PLAYERS, REVEAL_TIME, TICK, idleInput, type GameEvent, type R
 import { BOAT, BRIDGES, CANNONS, DECOR, FALLS, HIDING_SPOTS, LOCKED, LOCKS, PIER, PLACES, ROADS, ROOFS, SPARE, SPOTS, STREAMS, dist, landHeight, prepareIsland } from './sim/island';
 import { Deck, card, inDeck, matchNight } from './deck';
 import { askedLock, begun, booming, escaping, hanging, nextIsland, nightOver, toBang, toLearn, wanted } from './nights';
-import { engine, physicsReady } from './sim/physics';
+import { engine, physicsHere, physicsReady, prepareLand } from './sim/physics';
 import { startTicker } from 'three-speedrun';
 import { Pace } from './pace';
 import type { ChapterCard } from './sim/school/chapter';
@@ -267,7 +268,7 @@ async function swap(): Promise<void> {
 }
 
 function showMenu(screen: Screen = 'home', note = ''): void {
-  hideCasino();
+  closeCasino();
   // Once done, How to play goes back beside Practice (index.html).
   if (Tutorial.seen) {
     $('alone').prepend($('learn'));
@@ -429,6 +430,20 @@ async function raiseIsland(isle: number, size: number): Promise<void> {
     from = performance.now();
   });
 }
+/** A host needs the paths and solid ground before the first tick. Start before
+ * the much slower scenery, and finish in short turns if Start came first. */
+async function prepareHost(wanted: () => boolean): Promise<void> {
+  let from = performance.now();
+  for (const work of physicsHere() ? [surveying(), prepareLand()] : [surveying()]) {
+    for (const _ of work) {
+      if (performance.now() - from < share()) continue;
+      await rest();
+      if (!wanted()) return;
+      from = performance.now();
+    }
+  }
+}
+
 /** The same for a match somebody waits for. False when they changed their mind. The last match ends first: it needs its own island. */
 async function raiseFor(isle: number, size: number, running = true): Promise<boolean> {
   const turn = ++asked;
@@ -440,7 +455,10 @@ async function raiseFor(isle: number, size: number, running = true): Promise<boo
   void controls.lock();
   await raiseIsland(isle, size);
   // Whoever runs a match needs the physics engine. Guests do not wait for it.
-  if (running) await engine();
+  if (running) {
+    await engine();
+    if (turn === asked && !session) await prepareHost(() => turn === asked && !session);
+  }
   if (turn === asked) raising = false;
   return turn === asked && !session;
 }
@@ -491,10 +509,9 @@ async function stand(isle: number, size: number, wanted: () => boolean): Promise
   const me = { ...member(), bot: false };
   await raiseIsland(isle, size);
   if (!wanted()) return;
-  await view.ahead();
+  if (!lobby || lobby.hosting) await prepareHost(wanted);
   if (!wanted()) return;
-  // The computer players' map of it is remembered, so the match does not make it again.
-  for (const _ of surveying()) await rest();
+  await view.ahead();
   if (!wanted()) return;
   // Only its island is looked at, nothing in it ever moves.
   const still = new Game(fillWithBots([me], 5), seed(), isle, undefined, size, undefined, true);
@@ -662,27 +679,25 @@ function draw(now: number): void {
   const from = performance.now();
   quality.turn(now);
   // The match goes on at every turn of the screen. The picture may come at every second one, evenly.
-  if (session && !loading && !finished) {
+  drawnAt = now;
+  if (!loading) {
     run(now);
-    drawnAt = now;
     if (quality.skips(now)) return;
   }
   picture(now);
-  if (session && !loading) quality.worked = (performance.now() - from) / 1000;
+  if (!loading) quality.worked = (performance.now() - from) / 1000;
 }
 function picture(now: number): void {
   // Some browsers round their clock: two pictures may bear the same time.
   const dt = Math.min(Math.max((now - last) / 1000, 0.0005), 0.1);
   last = now;
-  if (!loading) run(now);
-  drawnAt = now;
-  emotes.dress();
-  if (casino && showCasino(dt)) return;
-  controls.fingers?.among(!!lobby);
-  const time = now / 1000;
   view.tuning = settingsBoard.isOpen;
   // A chapter of How to play is a lesson, played alone.
   view.hunted = !!session && !session.world.lesson;
+  emotes.dress();
+  if (entrance && showCasino(dt)) return;
+  controls.fingers?.among(!!lobby);
+  const time = now / 1000;
   away.update(lobby, playing && !finished && !loading ? session : undefined, time);
   if (!session || loading) {
     tutorial.update(undefined, time);
@@ -1144,8 +1159,8 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
         casino?.end();
         stage.plaza?.slop.say('Couldn’t join this round.');
       }, 45000) };
-      void prepareCasino().then((game) => {
-        if (lobby === room && !session && arrival === pending) game.receive(room, peer, data);
+      void prepareCasino().then(() => {
+        if (lobby === room && !session && arrival === pending) openCasino().receive(room, peer, data);
       }).catch(() => {
         if (arrival !== pending) return;
         cancelArrival();
@@ -1275,8 +1290,10 @@ $('host').onclick = async () => {
 };
 $('make').onclick = async () => {
   const turn = entering;
-  // Worked out in the background since the page came.
-  await codeReady;
+  // A fast click can beat the first 3D picture. Keep the start page in
+  // place until the plaza is visible, including the opening sky fading out.
+  await Promise.all([codeReady, stage.ready]);
+  await Promise.allSettled($('scene').getAnimations().map((a) => a.finished));
   // They went back, or into another room.
   if (turn !== entering || $('games').hidden) return;
   return openRoom(newCode(), true);
@@ -1363,30 +1380,37 @@ const totem: GateGame<Session> = {
 };
 $('start').onclick = () => { if (lobby) totem.start(lobby); };
 let casino: Casino | undefined;
-let approaching: Promise<Casino> | undefined;
-function prepareCasino(): Promise<Casino> {
-  return approaching ??= import('./games/broke-by-midnight/entrance')
-    .then(({ Casino }) => casino = new Casino({
-      room: () => lobby,
-      outside: () => stage.plaza?.comeOut(),
-      finish: finishCasino,
-      leave: leaveRoom,
-      invite: () => void invite(),
-      settings: () => settingsBoard.open(),
-      tuning: () => settingsBoard.isOpen,
-      mic: () => voice.turn(!voice.on),
-      speaking: () => voice.on,
-      talking: () => new Set([...$('members').children].flatMap((row, i) => {
-        const seat = casino?.match?.seatOf(i);
-        return seat !== undefined && row.classList.contains('speaks') ? [seat] : [];
-      })),
-      test: params.has('test'),
-    }))
+// Coming near downloads the game. Only crossing the threshold or joining a round creates a room.
+let entrance: typeof Casino | undefined;
+let approaching: Promise<typeof Casino> | undefined;
+function prepareCasino(): Promise<typeof Casino> {
+  return approaching ??= gamesAt['broke-by-midnight']()
+    .then(({ Casino }) => entrance = Casino)
     .catch((err) => { approaching = undefined; throw err; });
 }
-function hideCasino(): void {
-  if (!casino?.visible && !casino?.match) return;
-  casino.hide();
+function openCasino(): Casino {
+  return casino ??= new entrance!({
+    drawing: view,
+    room: () => lobby,
+    outside: () => stage.plaza?.comeOut(),
+    finish: finishCasino,
+    leave: leaveRoom,
+    invite: () => void invite(),
+    settings: () => settingsBoard.open(),
+    tuning: () => settingsBoard.isOpen,
+    mic: () => voice.turn(!voice.on),
+    speaking: () => voice.on,
+    talking: () => new Set([...$('members').children].flatMap((row, i) => {
+      const seat = casino?.match?.seatOf(i);
+      return seat !== undefined && row.classList.contains('speaks') ? [seat] : [];
+    })),
+    test: params.has('test'),
+  });
+}
+function closeCasino(): void {
+  if (!casino) return;
+  casino.dispose();
+  casino = undefined;
   totem.sound(settings.sounds, settings.music);
 }
 function finishCasino(): void {
@@ -1402,9 +1426,9 @@ function finishCasino(): void {
 }
 function showCasino(dt: number): boolean {
   const plaza = stage.plaza;
-  if (!casino) return false;
-  if (lobby && !session && (casino.match || (plaza?.inside?.game === 'broke-by-midnight' && stage.showing === 'lobby'))) {
-    if (!casino.visible) {
+  if (lobby && !session && (casino?.match || (plaza?.inside?.game === 'broke-by-midnight' && stage.showing === 'lobby'))) {
+    const game = openCasino();
+    if (!game.visible) {
       if (plaza) plaza.hands.on = false;
       stage.onPlaza = false;
       delete document.body.dataset.plaza;
@@ -1412,13 +1436,13 @@ function showCasino(dt: number): boolean {
       $('menu').hidden = true;
       sound.mute(true);
     }
-    if (!casino.match) plaza?.idle();
-    casino.frame(dt, performance.now());
+    if (!game.match) plaza?.idle();
+    game.frame(dt, performance.now());
     plaza?.wipe.open();
     return true;
   }
-  if (casino.visible || casino.match) {
-    hideCasino();
+  if (casino) {
+    closeCasino();
     $('menu').hidden = !!session;
   }
   return false;
@@ -1426,13 +1450,13 @@ function showCasino(dt: number): boolean {
 
 stage.onFound = (plaza) => {
   const ready = plaza.ready;
-  plaza.approach = (gate) => {
+  plaza.preloadGate = (gate) => {
     if (gate.game === 'broke-by-midnight') void prepareCasino().catch(() => plaza.slop.say('Try again in a moment!'));
   };
   plaza.ready = (gate) => {
     if (gate.game !== 'broke-by-midnight') return ready(gate);
-    plaza.approach?.(gate);
-    return !!casino;
+    plaza.preloadGate?.(gate);
+    return !!entrance;
   };
   plaza.tell = (bytes) => lobby?.place(bytes);
   plaza.slop.voice = (name, take, rate) => sound.chirp(name, take, rate);
@@ -1516,7 +1540,7 @@ $('again').onclick = () => {
 const leavePad = () => { delete document.body.dataset.pad; };
 addEventListener('keydown', leavePad);
 addEventListener('pointerdown', leavePad);
-controls.onMenu = (pad, now, dt) => {
+controls.onMenu = (pad, now, dt = 1 / 60) => {
   if (casino?.visible && !settingsBoard.isOpen) return casino.controls.gamepad(pad, now, dt);
   const hands = stage.plaza?.hands, wheel = emotes.pad(pad);
   if (hands?.on && hands.pad(wheel ? undefined : pad, now, dt)) hands.turned = now / 1000;
@@ -1528,8 +1552,9 @@ $('gear').onclick = $('tune').onclick = () => settingsBoard.open();
 $('sound').innerHTML = $('hush').innerHTML = icon('sound');
 $('sound').onclick = $('hush').onclick = () => hush(!silent());
 follow(() => {
-  totem.sound(settings.sounds, settings.music);
-  casino?.sound(settings.sounds, settings.music);
+  // levels() wakes a muted mix. Only the game on screen should hear a settings change.
+  if (casino?.visible) casino.sound(settings.sounds, settings.music);
+  else totem.sound(settings.sounds, settings.music);
   for (const id of ['sound', 'hush']) $(id).setAttribute('aria-pressed', String(!silent()));
 });
 // Beside the way out it needs no board of its own.

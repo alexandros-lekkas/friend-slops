@@ -15,6 +15,7 @@ import { FILL, LitScene, MOON, NIGHT, WARM, night } from './light';
 import { WAKES } from '../sim/musket';
 import { gunSparks } from './musket';
 import { preyLamps } from './hunter';
+import { NearLamps } from './near-lamps';
 import type { Glow } from './post';
 import { shadeUnder } from './shade';
 import { Effects } from './effects';
@@ -23,7 +24,7 @@ import { Cutter, type Plane } from './cut';
 import { Clues, GLOWING } from './clues';
 import { Land, shapeOf } from './land';
 import { makeBoat, makeItem, makeLantern, makeProp, makeTotem, showStuck, stuff, thingsReady, type Totem } from './models';
-import { GLOW_MAP, makeSky, uncut } from './sky';
+import { GLOW_MAP, uncut } from './sky';
 import { Stands } from './stands';
 import { Gleam, left, lights } from './gleam';
 import { Sea, paintFoam, swell } from './sea';
@@ -139,7 +140,7 @@ export class View extends Drawing {
   readonly lights = this.scene.lights;
   readonly land = new Land();
   readonly creatures = new Creatures();
-  private sky = makeSky();
+  private sky = this.scene.sky!;
   people: Person[] = [];
   /** Only a match needs these three. They are made with the island, or the buttons of the menu would wait for them. */
   private made: { sea?: Sea; boat?: THREE.Group; guises?: Guises } = {};
@@ -197,6 +198,7 @@ export class View extends Drawing {
   readonly eye = new Eye(this.camera);
   private busy = 0;
   private glare: Glow[] = [];
+  private nearLamps = new NearLamps();
   /** How often the boat has called. */
   private turn = 0;
   private dread = 0;
@@ -257,7 +259,7 @@ export class View extends Drawing {
     this.cutter = new Cutter(this.renderer);
     this.scene.add(this.cutter.frames);
     thriftyScene(this.scene);
-    this.scene.add(this.stare.mesh, this.sky, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
+    this.scene.add(this.stare.mesh, this.land.root, this.match, this.effects.mesh, this.creatures.root, this.clues.root, this.flight.root, this.dust.root);
     LIFT.lamps?.(this);
     // Whoever I am, and then everybody else.
     setTimeout(() => sculptAhead([lookKey({ role: 'survivor', look: Number(localStorage.getItem('look')) || 0 }, 'clown')]));
@@ -283,7 +285,10 @@ export class View extends Drawing {
   reeling(on: boolean): void {
     if (on === !!this.ended) return;
     if (on) [this.ended, this.finale] = [this.finale, new Finale()];
-    else [this.finale, this.ended] = [this.ended!, undefined];
+    else {
+      this.finale.dispose();
+      [this.finale, this.ended] = [this.ended!, undefined];
+    }
     // The ending seats people inside the boat. In the film they stand where they stood in the match.
     if (on) this.match.add(...this.people.map((p) => p.root));
     this.camera.clearViewOffset();
@@ -336,7 +341,7 @@ export class View extends Drawing {
     yield* this.creatures.raise(this.land.root, shapeOf);
     yield;
     this.bed = true;
-    this.passes?.build();
+    if (this.passes) yield* this.passes.buildSteps();
   }
 
   /** Builds the island a few milliseconds at a time, so the page never freezes. False when another island took its place meanwhile. */
@@ -411,6 +416,7 @@ export class View extends Drawing {
     });
     this.names = world.players.map((p) => nameTag(p.id === me ? '' : p.name, p.look));
     this.called = world.players.map((p) => p.name);
+    for (const cover of this.covers) cover.dispose();
     this.covers = world.players.map(() => new Covered(this.camera));
     this.match.add(...this.people.map((p) => p.root), ...this.lanterns, ...this.items, ...this.props, ...this.glows, ...this.names, ...this.covers.map((c) => c.plate));
     this.guises.begin();
@@ -678,6 +684,7 @@ export class View extends Drawing {
       const lamp = this.lanterns[i];
       lamp.visible = person.root.visible && person.lampOut && p.pose < Pose.barrel;
       inFront(lamp, person.first);
+      lamp.scale.setScalar(person.lampScale);
       lamp.position.copy(person.handAt);
       lamp.quaternion.copy(person.lampTurn);
       // Your flame cowers and leans away when the killer is close, also from behind.
@@ -743,10 +750,7 @@ export class View extends Drawing {
     // Down there every leaf would be in your face.
     PRONE.value = this.still || finale.on ? 0 : this.eye.prone;
     this.sea.update(time, cam.x, cam.z, this.fog.color, this.moon.color, this.lights, world);
-    const { haze, red, time: clock } = this.sky.material.uniforms;
-    haze.value.copy(this.fog.color);
-    red.value = this.red;
-    clock.value = time;
+    this.sky.material.uniforms.red.value = this.red;
 
     this.effects.update(finale.on && real.bloodMoon ? { ...real, bloodMoon: false } : real, me, dt, time, this.talk);
     this.clues.update(world, time, this.trails);
@@ -842,7 +846,6 @@ export class View extends Drawing {
 
   /** Draws the picture, and what light does to the air in it. */
   private finish(world: World, me: number, dt: number, time: number): void {
-    if (!this.still && !this.fit.size) this.redress(this.scene, this.camera, this.tuning);
     const { renderer, scene, camera } = this;
     camera.updateMatrixWorld();
     const mine = world.players[me];
@@ -880,7 +883,7 @@ export class View extends Drawing {
       body?.sink(1);
     };
     this.draw(scene, camera, time, {
-      paint: draw, water: this.sea.mesh, dots: this.effects.dots, glows: this.glare, camp: false,
+      fixed: !!this.still, paint: draw, water: this.sea.mesh, dots: this.effects.dots, glows: this.glare, camp: false,
       bright: this.still?.film ?? this.strain * this.finale.bright, red: this.red, dread: this.dread,
       ghost: this.finale.on ? this.loss : mine?.status === 'ghost' ? 1 : 0, hunter: this.hunter, walls,
     });
@@ -954,6 +957,7 @@ export class View extends Drawing {
       obj.visible = there;
       // Out of your hands it grows back to its own size as it flies.
       obj.scale.setScalar(obj.scale.x + (1 - obj.scale.x) * (1 - Math.exp(-5 * dt)));
+      if (item.holder === ON_GROUND && obj.userData.inFront && this.people[item.thrower]?.first) this.people[item.thrower].release(item.hot > 0.5);
       const goes = item.holder === ON_GROUND && leaving(obj, item, !!this.people[item.thrower]?.first, dt, item.kind === 'snare');
       if (item.holder < 0) inFront(obj, false);
       if (isPart(item)) {
@@ -969,6 +973,7 @@ export class View extends Drawing {
         // Hugged to the chest, where everyone can see who has what.
         this.people[item.holder].hold(obj, holder.yaw, item.kind);
         obj.visible = holder.hiding < 0;
+        if (holder.id === me && self?.first) self.support(obj);
       } else if (item.holder === IN_BOAT) {
         AHEAD.copy(obj.position);
         turn.copy(obj.quaternion);
@@ -977,6 +982,7 @@ export class View extends Drawing {
         this.rocking.fly(i, obj, AHEAD, turn, dt);
       } else {
         if (!goes) glide(obj, item, lieAt(item.x, item.z, item.y));
+        else if (item.thrower === me && self?.first) self.support(obj);
         const special = item.kind === 'totem' || (isPart(item) && (!hunting || world.bloodMoon));
         glow.visible = special && obj.visible && !goes;
         if (glow.visible && isPart(item)) glow.material.color.copy(GLOWING[item.kind as PartKind]);
@@ -1190,19 +1196,23 @@ export class View extends Drawing {
     if (!this.post) return;
     // Mist glows round lamps much further off than they light the ground.
     const cam = this.camera.position;
-    const away = (s: Spark) => Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z);
     // First what shows people the way: the boat, and signs over parts nearby.
     // For the killer: the people.
     const hunts = world.players[me]?.role === 'killer';
     // The boat needs a place of its own among the glows. There is room for ten.
     const goes = world.sailing > 0 && world.phase === 'play' && !finale.on;
     const room = goes ? 8 : 9;
-    const signs = [...this.clues.glows(cam, time).slice(0, hunts ? 1 : room), ...(this.vaults?.glows ?? []), ...(this.table?.glows ?? []), ...preyLamps(world, me, (i) => this.people[i]?.handAt, cam, time)];
-    const far2 = [...LAMPS.map((l) => ({ ...l, power: 1.4 * (l.power ?? 10) })), ...sparks.filter((s) => s.power < 8 && !s.color && !hunts)].map((s) => ({ ...s, d: away(s) })).filter((s) => s.d < 75).sort((a, b) => a.d - b.d);
+    const signs: Glow[] = [...this.clues.glows(cam, time).slice(0, hunts ? 1 : room), ...(this.vaults?.glows ?? []), ...(this.table?.glows ?? []), ...preyLamps(world, me, (i) => this.people[i]?.handAt, cam, time)];
+    this.nearLamps.pick(cam, LAMPS, sparks, hunts);
+    const lamps = this.nearLamps.list;
     // Always the same number, or a sign that comes or goes would switch a lamp. Whatever is next to be left out has faded by then.
     const most = Math.max(0, Math.min(6, room - signs.length));
-    const edge = Math.min(75, far2[most]?.d ?? 75);
-    this.glare = [...signs, ...far2.slice(0, most).map((s) => ({ x: s.x, y: s.y, z: s.z, color: WARM, tight: 0.6, power: s.power * 0.0008 * Math.min(1, (75 - s.d) / 20) * Math.min(1, (edge - s.d) / Math.min(8, edge * 0.25)) * Math.min(1, 0.15 + s.d / 5) }))];
+    const edge = lamps[most].d;
+    this.glare = signs;
+    for (let i = 0; i < most && lamps[i].d < 75; i++) {
+      const s = lamps[i];
+      this.glare.push({ x: s.x, y: s.y, z: s.z, color: WARM, tight: 0.6, power: s.power * 0.0008 * Math.min(1, (75 - s.d) / 20) * Math.min(1, (edge - s.d) / Math.min(8, edge * 0.25)) * Math.min(1, 0.15 + s.d / 5) });
+    }
     // The engine runs: seen in the mist from far off. Faster as time runs out, never twice a second, and faint when you stand beside it.
     if (goes) {
       const hurry = 1 - Math.min(1, world.sailing / 25);

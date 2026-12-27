@@ -10,6 +10,11 @@ export const groups = (cards: number[]): [rank: number, times: number][] => {
   for (const c of cards) same.set(rank(c), (same.get(rank(c)) ?? 0) + 1);
   return [...same].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
 };
+/** Put matches together in the winning five, e.g. three tens then two kings. */
+export function grouped(cards: number[]): number[] {
+  const order = groups(cards);
+  return order.length === cards.length ? cards : order.flatMap(([r]) => cards.filter((c) => rank(c) === r));
+}
 /** Which of the HANDS it is. */
 export function kind(cards: number[]): number {
   const all = groups(cards), [first, second] = all.map(([, n]) => n), ranks = all.map(([r]) => r);

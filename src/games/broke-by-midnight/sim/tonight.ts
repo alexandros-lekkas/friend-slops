@@ -1,14 +1,15 @@
 /** The moving light, and some nights the envelopes. */
-import { areaOf, canLight, isOpen, mayPlay } from './evening';
+import { canLight, isOpen, mayPlay } from './evening';
 import { PARCEL, PARCEL_GAP, SPOT, share, twist, type Player } from './world';
-import { PLACES, SHARK } from './room';
+import { BOXES, PLACES, SHARK } from './room';
 import type { Game } from './game';
 
 /** Tables the light visits: those with room for everybody. At poker you win from each other, not from the house. */
 export const SPOTS = PLACES.flatMap((p, s) => (p.seats.length === 6 && canLight(p.kind) ? [s] : []));
 /** Envelopes turn up behind a chair far from the shark. */
-export const DROPS = PLACES.flatMap((p) => p.seats.slice(0, 1).map(({ x, z, yaw }) => ({ area: areaOf(p.kind), x: x - Math.sin(yaw) * 0.9, z: z - Math.cos(yaw) * 0.9 })))
-  .filter(({ x, z }) => Math.hypot(x - SHARK.x, z - SHARK.z) > 14);
+export const DROPS = PLACES.flatMap((p) => p.seats.slice(0, 1).map(({ x, z, yaw }) => ({ area: p.area, x: x - Math.sin(yaw) * 0.9, z: z - Math.cos(yaw) * 0.9 })))
+  .filter(({ x, z }) => Math.hypot(x - SHARK.x, z - SHARK.z) > 14 &&
+    !BOXES.some(b => Math.abs(x - b.x) < b.w / 2 + 0.33 && Math.abs(z - b.z) < b.d / 2 + 0.33));
 export const REACH = 1;
 export const DELIVER = 3;
 

@@ -150,8 +150,9 @@ describe('knocked over', () => {
   it('a glove throws people much farther than a hand', () => {
     const far = [0, 1].map((glove) => {
       const { g, a, b } = pair();
-      Object.assign(a, { x: 0, z: 9.3 });
-      Object.assign(b, { x: 1, z: 9.3, glove });
+      // Measure on the open aisle behind the pit, clear of the slot cabinets.
+      Object.assign(a, { x: 0, z: -6.5 });
+      Object.assign(b, { x: 1, z: -6.5, glove });
       g.act(1, { k: 'shove' });
       for (let i = 0; i < 90; i++) { g.step(); move(a, idleInput(), true, 1); }
       return Math.abs(a.x);
@@ -306,7 +307,9 @@ describe('the ranking', () => {
     run(g, DAY + 26);
     expect(w.phase).toBe('over');
     expect(leader(w)).toBe(1);
+    w.players[0].down = w.clock + DOWN; // The host can still be down from the collection.
     g.act(0, { k: 'start' });
+    expect(w.players[0].down).toBe(0);
     expect(w).toMatchObject({ phase: 'day', day: 1 });
     expect(new Set(w.players.map(worth))).toEqual(new Set([loan(1) - debt(1)]));
   });

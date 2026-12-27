@@ -23,8 +23,8 @@ export class Fit {
     const { samples } = quality.now;
     this.done = quality.version;
     this.sharp = this.size ? 1 : quality.ratio(w, h);
-    this.renderer.setPixelRatio(this.sharp);
-    this.renderer.setSize(w, h, false);
+    // setPixelRatio also resizes the canvas, with the old width and height.
+    this.renderer.setDrawingBufferSize(w, h, this.sharp);
     const { post, renderer: { domElement } } = this;
     if (post && post.scene.samples !== samples) {
       post.scene.samples = samples;
@@ -83,10 +83,17 @@ export class Fit {
     });
   }
 
+  release(scene: LitScene): void {
+    if (scene !== this.active) return;
+    scene.leave();
+    this.active = undefined;
+  }
+
   /** Start a picture with the active place's shadow map at the current resolution. */
   update(scene: LitScene, dt: number, busy = 0, menu = false): void {
     if (scene !== this.active) {
       this.active?.leave();
+      scene.enter(this.renderer);
       this.active = scene;
       this.frame = 0;
       quality.between();

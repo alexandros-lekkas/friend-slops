@@ -1,7 +1,7 @@
 /** What the room is fitted with: panelling, lamps, sofas, plants and the doors. */
 import * as THREE from 'three';
 import { detail, type Kit } from '../party/kit';
-import { fabric as sheet, frond, drape, swag } from './finery';
+import { fabric as sheet, frond, drape, swag } from '../../../render/finery';
 import { board, crease, pane } from './deco';
 
 export const WALNUT = 0x5a3a24, DEEP = 0x3a2418, BRASS = 0xd9a24a, HIDE = 0x74172c, IVORY = 0xf3e6c8;

@@ -1,5 +1,6 @@
 /** The place behind the menus: a felt table by the entrance, the crew at its rail, the casino behind them. Buttons lie on the felt (ui/menu.css). */
 import * as THREE from 'three';
+import type { Wardrobe } from '../../../render/bodies';
 import { Kit, paint } from '../party/kit';
 import { DISPLAY, nap } from './art';
 import { Crown } from './crown';
@@ -54,11 +55,11 @@ export class Stage {
   private eye = EYE;
   private side = 0;
   private steps?: THREE.Group;
-  private crown = new Crown();
+  readonly crown = new Crown();
 
-  constructor(scene: THREE.Scene, private weak: boolean) {
+  constructor(scene: THREE.Scene, private weak: boolean, private wardrobe: Wardrobe) {
     // Turned so that the shark's tank is seen between the people.
-    this.root.position.set(-2.6, 0, 12);
+    this.root.position.set(-0.74, 0, 12.45);
 
     const k = new Kit();
     // Its own cloth, painted with its light, with a thin line of brass along the rail and the light in the middle.
@@ -111,7 +112,7 @@ export class Stage {
     const fresh = !this.lens || !this.root.visible;
     this.root.visible = true;
     const tall = innerWidth < innerHeight, spots = (podium ? ranked(crew.length, tall) : places(crew.length, choosing, tall)).slice(0, crew.length);
-    this.root.rotation.y = tall ? -0.135 : 0.16;
+    this.root.rotation.y = tall ? -0.125 : 0.09;
     if (podium) this.steps ??= this.build();
     if (this.steps) { this.steps.visible = Boolean(podium); this.steps.position.y = tall && crew.length > 3 ? LIFT : 0; }
     // Whoever is wanted under another number stays where they are.
@@ -183,7 +184,7 @@ export class Stage {
     return (one.top ?? 1.75) + 0.03;
   }
   private add(a: Actor, angle: number, back: number, high: number): One {
-    const one: One = { human: new Human(LOOKS[a.look % LOOKS.length], this.weak), look: a.look, angle, back, high };
+    const one: One = { human: new Human(LOOKS[a.look % LOOKS.length], this.weak, this.wardrobe), look: a.look, angle, back, high };
     this.root.add(one.human.root);
     this.crew.set(a.id, one);
     return one;

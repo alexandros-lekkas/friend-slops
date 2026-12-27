@@ -13,3 +13,6 @@ export { scene as sink } from './sink/scene';
 export { scene as shop } from './shop/scene';
 export { scene as shark } from './shark/scene';
 export { scene as bar } from './bar/scene';
+export { scene as pusher } from './pusher/scene';
+export { scene as cups } from './cups/scene';
+export { scene as liars } from './liars/scene';

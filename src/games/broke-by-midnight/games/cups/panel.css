@@ -1,0 +1,7 @@
+#panel[data-kind=cups] {
+  width: min(335px, calc(100vw - 16px)); overflow: visible;
+  & .only { font-size: clamp(17px, 5vw, 22px); }
+  & .only:disabled { background: #28120e; opacity: 1; color: #ffe3a2; }
+  & .shell { position: absolute; top: 0; left: 0; aspect-ratio: 1; min-height: 44px; border-radius: 22%; background: transparent; }
+  & .shell:is(:hover, :focus-visible) { outline: 3px solid #ffd370; background: #ffcd561c; box-shadow: 0 0 20px #ffa72b55; }
+}

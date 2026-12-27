@@ -1,17 +1,16 @@
 import type { Panel } from '../../ui/panels';
 import { money } from '../../money';
-import { bestFive, title } from '../../sim/hands';
+import { bestFive, grouped, title } from '../../sim/hands';
 import type { Hand, Poker, World } from '../../sim/world';
 import { button, cards, el } from '../../ui/dom';
-import { nameOf, who } from '../friends';
-import { keys } from '../keys';
+import { nameOf } from '../friends';
+import { keys } from '../../screen';
 import { Tags } from '../tags';
-import { cardBoxes, mine, signs, turned } from './cards';
-import { bigBlind, canRaise, pot, smallBlind, toCall } from './rules';
+import { cardBoxes, signs, turned, wagers } from './cards';
+import { REVEAL, TURN, bigBlind, canRaise, live, pot, smallBlind, toCall } from './rules';
 
 const SAID = { check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise', 'all in': 'All in', fold: 'Fold' };
 const signed = (n: number) => n ? `${n > 0 ? '+' : ''}${money(n)}` : 'Push';
-const streets = ['Preflop', 'Flop', 'Turn', 'River'];
 
 function result(w: World, k: Poker, h?: Hand): string {
   if (h?.won) return signed(h.won - h.all);
@@ -31,7 +30,7 @@ export function panel(): Panel {
   });
   return {
     service: true,
-    clear() { tags.clear(); mine.seen = -1e9; },
+    clear() { tags.clear(); },
     key: (w, p, t) => [t.poker, w.day, p.cash],
     build({ ui, w, p, t, body }) {
       press = {};
@@ -39,7 +38,8 @@ export function panel(): Panel {
       const deck = el('div', 'table-deck'), left = el('div', 'left'), line = el('div', 'money'), moves = el('div', 'moves three');
       left.append(line);
       deck.append(left, moves);
-      body.push(deck);
+      const handName = el('div', 'hand-name');
+      body.push(deck, handName);
       const slot = (text: string, note: string, cls: string, key: string, on: boolean, does: () => void) => {
         const b = button('', `big ${cls}`, does);
         b.append(el('span', '', text));
@@ -49,10 +49,26 @@ export function panel(): Panel {
         moves.append(b);
         return b;
       };
-      if (k?.round === 5 && k.showing) {
-        const winner = k.hands.find((q) => q.won && q.best)!;
+      if (k?.showing && k.round < 5) {
+        line.textContent = 'Showdown';
         const show = el('div', 'showdown');
-        show.append(cards(winner.best!), el('span', '', title(winner.best!)));
+        // At an end seat or on portrait the other end of the rail may be out of shot.
+        // Show each pair in the tray in lockstep with the dealer turning it up.
+        const left = live(k);
+        let last = -1;
+        ui.live.push((world) => {
+          const index = Math.min(left.length - 1, Math.floor((world.clock - k.since - 0.41) / TURN));
+          if (index < 0 || last === index) return;
+          last = index;
+          const q = left[index];
+          line.textContent = nameOf(world, q.p);
+          show.replaceChildren(cards(q.cards), el('span', '', title(bestFive([...k.board, ...q.cards]))));
+        });
+        moves.append(show);
+      } else if (k?.round === 5 && k.showing) {
+        const winner = h?.won ? h : k.hands.reduce((a, b) => (a.won ?? 0) >= (b.won ?? 0) ? a : b);
+        const show = el('div', 'showdown');
+        show.append(cards(grouped(winner.best!)), el('span', '', title(winner.best!)));
         moves.append(show);
         line.textContent = result(w, k, h);
       } else if (k && h && !h.out && k.round < 5) {
@@ -63,11 +79,19 @@ export function panel(): Panel {
         if (now) ui.main = () => call.click();
         const room = p.cash - cost;
         let extra = Math.min(room, k.minimum);
-        const bet = slot(k.price ? 'Raise' : 'Bet', '', 'gold', 'R', raise, () => ui.act({ k: 'raise', amt: extra }));
-        const amount = el('small', '', room > 0 ? money(cost + extra) : '');
+        const chips = el('div', 'stakes');
+        chips.hidden = true;
+        const bet = slot(k.price ? 'Raise' : 'Bet', '', 'gold', 'R', raise, () => {
+          if (!chips.hidden) return ui.act({ k: 'raise', amt: extra });
+          chips.hidden = false;
+          bet.setAttribute('aria-expanded', 'true');
+          bet.firstElementChild!.textContent = 'Confirm';
+          amount.textContent = money(cost + extra);
+        });
+        bet.setAttribute('aria-expanded', 'false');
+        const amount = el('small');
         bet.append(amount);
         if (raise) {
-          const chips = el('div', 'stakes');
           for (const n of new Set([k.minimum, k.minimum * 2, k.minimum * 4, room].filter((n) => n <= room))) {
             const b = button(n === room ? 'All in' : `+${money(n)}`, n === room ? 'chip all' : 'chip', () => {
               extra = n;
@@ -81,10 +105,10 @@ export function panel(): Panel {
         }
         const status = el('div', 'status');
         body.push(status);
-        line.textContent = k.showing ? 'Showdown' : !p.cash ? 'All in' : h.bet ? `Bet ${money(h.bet)}` : streets[k.round - 1];
+        line.textContent = h.allIn ? 'All in' : '';
         ui.live.push((world) => {
           const q = world.tables[p.at], a = q.poker!, hand = a.hands[a.turn];
-          const text = hand ? `${now ? 'Your turn' : nameOf(world, hand.p)} · ${Math.max(0, Math.ceil(q.until - world.clock))}` : '';
+          const text = hand ? `${now ? 'Your turn' : nameOf(world, hand.p)} · ${Math.max(0, Math.ceil(q.until - world.clock - 1e-6))}` : '';
           if (status.textContent !== text) status.textContent = text;
         });
       } else {
@@ -97,21 +121,30 @@ export function panel(): Panel {
       // Recalculate hand names only on a new snapshot, not on every frame.
       const names = new Map<number, string>();
       for (const q of k?.hands ?? []) if (q.p === p.id || (k!.showing && !q.out)) names.set(q.p, title(bestFive([...k!.board, ...q.cards])));
+      // Keep the old name until the new face can actually be read.
+      const prior = h && k?.board.length ? title(bestFive([...k.board.slice(0, -1), ...h.cards])) : '';
       ui.live.push((world) => {
-        mine.p = p.id;
-        mine.seen = performance.now();
         if (k?.hands.length) {
           const at = signs.get('pot'), total = pot(k);
           if (at && k.round < 5) tags.set('pot', at, 'pot', String(total), () => ['Pot ', el('em', 'win', money(total))]);
+          const age = world.clock - k.since;
+          const ready = k.showing || k.round === 5 || age >= (k.round === 1 ? 1 : (k.round === 2 ? (k.board.length - 1) * REVEAL : 0) + 0.3);
           for (const q of k.hands) {
             const place = signs.get(q.p), my = q.p === p.id, now = k.hands[k.turn] === q;
-            if (!place || q.out) continue;
-            const label = (my || turned.has(q.p)) ? names.get(q.p) : now ? nameOf(world, q.p) : q.did ? SAID[q.did] : '';
+            if (!place) continue;
+            if (my) {
+              const name = !q.out && !k.showing && k.round < 5 ? (ready ? names.get(q.p) : prior) || '' : '';
+              if (handName.textContent !== name) handName.textContent = name;
+              continue;
+            }
+            const label = turned.has(q.p) ? (q.won ? names.get(q.p) : '') : q.did ? SAID[q.did] : '';
             const amount = q.won || q.bet;
-            tags.set(String(q.p), place, `${my ? 'me' : ''}${now ? ' now' : ''}${q.won ? ' winner' : ''}`, `${label}|${amount}|${q.seat}`, () => [
-              ...(my ? [] : [who(world, q.p)]), ...(q.seat === t.button ? [el('b', 'dealer-button', 'D')] : []),
-              label || '', ...(!my && amount ? [el('em', q.won ? 'win' : '', money(amount))] : []),
+            tags.set(String(q.p), place, `friend${now ? ' now' : ''}${q.won ? ' winner' : ''}`, `${label}|${amount}|${q.seat}|${t.button}`, () => [
+              ...(q.seat === t.button ? [el('b', 'dealer-button', 'D')] : []),
+              nameOf(world, q.p), ...(label ? [el('em', q.won ? 'win' : '', label)] : []),
             ]);
+            const spot = wagers.get(q.p);
+            if (spot && amount && !q.out) tags.set('bet' + q.p, spot, 'wager', String(amount), () => [money(amount)]);
           }
         }
         tags.place(cardBoxes());

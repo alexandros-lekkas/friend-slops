@@ -1,7 +1,7 @@
 /** The light over the lucky table, the envelope, and money on the floor. */
 import * as THREE from 'three';
 import { Kit } from '../party/kit';
-import { PLACES } from '../sim/room';
+import { ground, PLACES } from '../sim/room';
 import type { Body } from '../party/types';
 import { loan, twist, type World } from '../sim/world';
 
@@ -93,6 +93,7 @@ export class Tonight {
     // Whoever sits in the light would only look through it.
     this.beam.visible = Boolean(place) && w!.players[me]?.at !== w!.tonight.spot;
     if (place) {
+      this.beam.position.y = ground(place.x, place.z);
       this.beam.position.x += (place.x - this.beam.position.x) * 0.08;
       this.beam.position.z += (place.z - this.beam.position.z) * 0.08;
     }
@@ -110,7 +111,8 @@ export class Tonight {
       this.envelope.position.set(x, by ? by.y + 2.55 + bob : 0.7 + bob, z);
       this.envelope.rotation.set(0, w.clock * 1.8, 0);
     }
-    this.halo.position.set(x, 0.04, z);
+    this.envelope.position.y += ground(x, z);
+    this.halo.position.set(x, ground(x, z) + 0.04, z);
     const pulse = 1 + Math.sin(w.clock * 4) * 0.12;
     this.halo.scale.set(pulse, pulse, 1);
   }
