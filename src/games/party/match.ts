@@ -40,6 +40,7 @@ export class Match<W extends PartyWorld, A, E> {
   private host?: HostSession<W, A, E>;
   private guest?: GuestSession<W, A, E>;
   private round = 0;
+  get number(): number { return this.round; }
   private seat = 0;
   private seats = new Map<string, number>();
   private changed = new Set<string>();
@@ -61,7 +62,7 @@ export class Match<W extends PartyWorld, A, E> {
   private alone = false;
 
   constructor(readonly room: Room, private rules: Rules<W, A, E>, /** `goesOn`: the same round, from another browser. */ private play: (s: Session<W, A, E>, goesOn?: boolean) => void,
-    private back: (again: boolean) => void, readonly game: string, private players: [min: number, max: number] = [1, 8]) {}
+    private back: (again: boolean) => void, readonly game: string, private players: [min: number, max: number] = [1, 8], private reading = () => false) {}
 
   private send(peer: string, packet: object): void {
     this.room.gate(peer, { ...packet, game: this.game, round: this.round });
@@ -308,7 +309,7 @@ export class Match<W extends PartyWorld, A, E> {
     }
     if (this.rules.over(host.world)) {
       host.finish();
-      if (this.rules.returnAfter && ++this.results >= 60 * this.rules.returnAfter) this.end();
+      if (this.rules.returnAfter && !this.reading() && ++this.results >= 60 * this.rules.returnAfter) this.end();
       return false;
     }
     return true;

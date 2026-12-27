@@ -6,6 +6,7 @@ import { Sound } from './audio';
 import type { Session } from '../party/session';
 import { RULES } from './sim/game';
 import type { World, Act, Event } from './sim/world';
+import { padMenu } from '../../padmenu';
 import { Results } from './ui/results';
 import { Stake } from './ui/stake';
 import { Controls } from './party/input';
@@ -75,6 +76,7 @@ class Casino extends Round<World, Act, Event> {
       if (this.current?.world.phase === 'night') this.act({ k: 'ready' });
       else if (this.current?.world.phase === 'over' && app.room()?.hosting) this.end();
     };
+    $('next-match').onclick = () => app.nextGame?.open();
     $('talk').onclick = app.mic;
     $('t-menu').onclick = () => this.pause();
     $('t-menu').append(icon('menu'));
@@ -113,6 +115,8 @@ class Casino extends Round<World, Act, Event> {
   }
 
   gamepad(pad: Gamepad | undefined, now: number, dt: number): void {
+    if (this.current?.world.phase === 'over') return padMenu(pad, now, undefined, $('receipt'));
+    if (!this.match) return padMenu(pad, now, undefined, $('door'));
     this.controls.gamepad(pad, now, dt);
     if (this.current?.world.phase === 'final') this.stake.gamepad(pad, now);
   }
@@ -262,11 +266,11 @@ class Casino extends Round<World, Act, Event> {
       $('hud').inert = false;
       this.board = '';
       if (w.phase === 'final') { this.results.hide(); this.stake.frame(w, s.me, ranks); }
-      else { this.stake.hide(); this.results.frame(w, s.me, room.hosting, ranks); }
+      else { this.stake.hide(); this.results.frame(w, s.me, room.hosting, ranks, !!this.app.nextGame); }
     } else {
       this.results.hide();
       this.stake.hide();
-      const key = JSON.stringify([room.hosting, room.who.length, !!this.match]);
+      const key = JSON.stringify([room.hosting, room.who.length, !!this.match, this.app.nextGame?.holding()]);
       if (key !== this.board) {
         this.board = key;
         $('door').hidden = false;
@@ -274,8 +278,10 @@ class Casino extends Round<World, Act, Event> {
         const front = $('front');
         front.replaceChildren();
         if (this.match) front.append(el('strong', '', 'Waiting for friends…'));
-        else for (const { label, main, press } of this.lobbyChoices(room)) {
-          front.append(press ? button(label, main ? 'btn main' : 'btn', press) : el('strong', '', label));
+        else for (const { label, main, press, disabled } of this.lobbyChoices(room)) {
+          const item = press ? button(label, main ? 'btn main' : 'btn', press) : el('strong', '', label);
+          if (item instanceof HTMLButtonElement) item.disabled = !!disabled;
+          front.append(item);
         }
       }
     }

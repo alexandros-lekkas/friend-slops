@@ -90,9 +90,10 @@ export class Shell {
       ...this.page, id: gate.game,
       outside: () => stage.plaza?.comeOut(),
       finish: () => {
+        if (this.page.nextGame?.departing()) return;
         const room = this.page.room(), plaza = stage.plaza;
         const back = () => {
-          if (this.page.room() !== room || this.page.island() || this.active?.match) return;
+          if (this.page.room() !== room || this.page.island() || this.active !== visit || this.active.match) return;
           plaza?.enter(false);
           this.page.back();
         };

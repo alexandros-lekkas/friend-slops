@@ -20,7 +20,7 @@ const args = process.argv.slice(2);
 const opt = (name, other) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : other);
 const has = (name) => args.includes(`--${name}`);
 const PARTS = ['offline', 'wrong', 'relays', 'rounds', 'late', 'reload', 'leave', 'hidden', 'host-reload', 'host-leaves', 'cheat', 'flap', 'results', 'blast', 'fuse'];
-PARTS.push('read', 'read-slow', 'read-late', 'read-leave', 'read-heir', 'read-host-reload', 'read-alone', 'read-ring', 'back');
+PARTS.push('read', 'read-slow', 'read-late', 'read-leave', 'read-heir', 'read-host-reload', 'read-alone', 'read-ring', 'back', 'next-game');
 if (has('list')) { console.log(PARTS.join('\n')); process.exit(0); }
 if (!has('blind')) waitForCard();
 const given = args.filter((a, i) => !a.startsWith('--') && !['--players', '--rounds', '--dist', '--url', '--shots'].includes(args[i - 1])).join(',').split(',').filter(Boolean);
@@ -50,7 +50,7 @@ async function browser(kind) {
   if (!running.has(kind)) {
     running.set(kind, await (kind === 'firefox' ? firefox.launch({ headless: !process.env.DISPLAY, firefoxUserPrefs: { 'webgl.force-enabled': true, 'layout.throttled_frame_rate': 60 } })
       : kind === 'webkit' ? webkit.launch({ headless: !process.env.DISPLAY })
-      : chromium.launch({ ...(existsSync('/usr/bin/google-chrome') && { channel: 'chrome' }), args: [...FLAGS, '--ignore-gpu-blocklist', '--mute-audio'] })));
+      : chromium.launch({ ...(existsSync('/usr/bin/google-chrome') && { channel: 'chrome' }), args: [...FLAGS, ...(!has('blind') ? ['--enable-features=Vulkan'] : []), '--ignore-gpu-blocklist', '--mute-audio'] })));
   }
   return running.get(kind);
 }
@@ -157,8 +157,12 @@ async function openAlone(name, path = '', left = 0) {
   };
 }
 
-async function open(name, kind = 'chrome', { path = '', noRelays } = {}) {
-  const context = await (await browser(kind)).newContext({ viewport: { width: 640, height: 400 } });
+async function open(name, kind = 'chrome', { path = '', noRelays, phone = false } = {}) {
+  const viewport = phone ? { width: 390, height: 844 }
+    : parts.includes('next-game') ? { width: 1280, height: 720 } : { width: 640, height: 400 };
+  const context = await (await browser(kind)).newContext(phone ? { viewport, isMobile: true, hasTouch: true } : {
+    viewport,
+  });
   const p = await context.newPage();
   p.on('pageerror', (e) => { wrong++; console.log(name, 'PAGE ERROR', String(e.stack ?? e).slice(0, 500)); });
   p.on('response', (r) => r.status() >= 400 && missing.add(new URL(r.url()).pathname));
@@ -804,6 +808,83 @@ const DO = {
       await g.p.evaluate(() => document.querySelector('#home2').click());
       say(await g.p.evaluate(() => !document.querySelector('#home').hidden && !document.querySelector('#menu').hidden), `${g.name} then goes to the menu`);
     }
+    await finishAll();
+  },
+  async 'next-game'() {
+    const shots = opt('shots');
+    const host = await makeRoom();
+    sleepers.push(host);
+    const path = `#${host.code}`;
+    const phone = await open('Phone', 'chrome', { path, phone: true });
+    sleepers.push(phone);
+    const guest = await open('Guest', 'chrome', { path });
+    sleepers.push(guest);
+    const party = [host, phone, guest];
+    await until(host.p, () => window.game().lobby?.guests.size === 2);
+    await start(host, party);
+    await calm(host);
+    await host.p.evaluate(() => { window.game().session.game.world.phase = 'over'; });
+    await Promise.all(party.map(({ p }) => until(p, () => !document.querySelector('#end').hidden)));
+    await guest.p.evaluate(() => {
+      window.game().controls.forced = false;
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false }));
+      window.padPress = (n, down) => { buttons[n].pressed = down; };
+      navigator.getGamepads = () => [{ connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons }];
+      window.dispatchEvent(new Event('gamepadconnected'));
+    });
+    if (shots) await host.p.screenshot({ path: join(shots, 'r0.png') });
+
+    const next = guest.p.locator('#end #next-match');
+    await next.waitFor({ state: 'visible' });
+    await until(guest.p, () => document.querySelector('#end #next-match').checkVisibility({ visibilityProperty: true }));
+    await next.focus();
+    say(await next.evaluate((button) => button === document.activeElement), 'Next game takes focus after the finale');
+    await guest.p.evaluate(() => window.padPress(0, true));
+    await guest.p.locator('#next-game[open]').waitFor();
+    if (shots) await guest.p.screenshot({ path: join(shots, 'gamepad.png') });
+    await guest.p.evaluate(() => { window.padPress(0, false); window.padPress(1, true); });
+    await guest.p.locator('#next-game[open]').waitFor({ state: 'hidden' });
+    await guest.p.evaluate(() => window.padPress(1, false));
+    say(true, 'gamepad opens the picker and goes back to the results');
+
+    await host.p.click('#end #next-match');
+    const pick = (p, text) => p.locator('#next-game').getByRole('button', { name: text, exact: true });
+    if (shots) await host.p.screenshot({ path: join(shots, 'desktop.png') });
+    await pick(host.p, 'Casino').click();
+    const show = (p) => p.locator('#next-game[open]').waitFor();
+    await Promise.all([show(phone.p), show(guest.p)]);
+    if (shots) await host.p.screenshot({ path: join(shots, 'voting.png') });
+    await pick(phone.p, 'Surprise us').tap();
+    await phone.p.locator('#next-game button[aria-pressed=true]').waitFor();
+    if (shots) await phone.p.screenshot({ path: join(shots, 'phone.png') });
+
+    // A slow renderer stays at the old gate for a little while.
+    await guest.p.evaluate(() => {
+      const plaza = window.game().stage.plaza, follow = plaza.walkToGate;
+      window.letWalk = () => { plaza.walkToGate = follow; };
+      plaza.walkToGate = () => {};
+    });
+    const film = shots && (async () => {
+      for (let frame = 0; frame < 20; frame++) {
+        await host.p.screenshot({ path: join(shots, `walk-${frame}.jpg`), quality: 75 });
+        await host.p.waitForTimeout(220);
+      }
+    })();
+    await guest.p.keyboard.press('ArrowRight');
+    await guest.p.keyboard.press('Enter');
+    const casino = () => window.game().stage.plaza?.inside?.game === 'broke-by-midnight' && window.game().casino?.visible;
+    await until(host.p, casino, null, 45000);
+    const startButton = host.p.locator('#front').getByRole('button', { name: 'Start', exact: true });
+    say(await startButton.isDisabled(), 'Start waits while one friend is still on the plaza');
+    await guest.p.evaluate(() => window.letWalk());
+    await Promise.all(party.map(({ p }) => until(p, casino, null, 45000)));
+    if (shots) await host.p.screenshot({ path: join(shots, 'arrived.png') });
+    say((await Promise.all(party.map(({ p }) => p.evaluate(() => window.game().lobby.code)))).every((code) => code === host.code),
+      'mouse, touch and keyboard votes took three friends to the same gate and room');
+    await film;
+    await startButton.click();
+    await Promise.all(party.map(({ p }) => until(p, () => !!window.game().casino?.current, null, 45000)));
+    say(true, 'every friend gets the next round');
     await finishAll();
   },
 };

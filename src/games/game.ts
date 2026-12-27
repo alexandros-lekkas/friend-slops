@@ -206,7 +206,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private screen(room: NonNullable<ReturnType<Library['room']>>, state: string): void {
     const { app, spec, menu, current } = this;
     const n = room.who.length;
-    const key = JSON.stringify([state, room.hosting, n, room.who[0]?.name]);
+    const key = JSON.stringify([state, room.hosting, n, room.who[0]?.name, app.nextGame?.holding()]);
     if (this.page === key) return;
     this.page = key;
     this.root.dataset.screen = state;
@@ -244,9 +244,10 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     if (state !== 'pause' && (!result || room.hosting)) {
       choices.unshift({ label: 'Plaza', back: true, press: result ? () => this.end() : app.outside });
     }
-    for (const { label, main, press, back, leave } of choices) {
+    for (const { label, main, press, back, leave, disabled } of choices) {
       const item = press ? button(label, press, main ? 'main' : leave ? 'leave' : '') : element('b', label);
       if (back) item.dataset.back = '';
+      if (item instanceof HTMLButtonElement) item.disabled = !!disabled;
       actions.append(item);
     }
     if (document.body.dataset.pad !== undefined) actions.querySelector<HTMLElement>('.main')?.focus({ preventScroll: true });
