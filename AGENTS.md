@@ -46,6 +46,7 @@ It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its firs
 - After changing the map, `node tools/islands.mjs check --count 340` looks for faults on many islands, `same` compares Node, Chrome and Firefox, and `sheet` draws many maps in one picture.
 - `tools/look.mjs` plays your dev server, or the address in `GAME_URL`, in Chrome, saves screenshots and joins two browsers in one room.
 - `tools/party.mjs` plays two rounds with Chrome and Firefox in one room and checks offline play. `tools/evening.mjs` films a whole evening with three friends, `tools/first-visit.mjs` times a first visit on a slow phone and `tools/late-join.mjs` what a late friend costs. `tools/phone.mjs` checks touch on an emulated phone. `tools/boards.mjs` changes every setting on both boards by touch, without a graphics card. Run both on a machine with a GPU: software rendering makes players look out of sync.
+- `tools/other-browsers.mjs` plays an evening in WebKit, as an iPhone upright or sideways, or in Firefox, together with a Chrome: `node tools/other-browsers.mjs iphone plaza`. Its top says what a machine without a screen needs. WebKit on Linux is not Safari.
 - Chrome restarts its graphics process about a second after launch, which logs a shader error and a lost context. It is not the game.
 - `?test` in the address lets scripts use the keyboard without a mouse lock and exposes `window.game()`.
 - Public relays come and go. If joining gets slow, time them again and update `RELAYS`.
