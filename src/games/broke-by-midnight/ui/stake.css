@@ -1,17 +1,17 @@
 #stake { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--bone); }
 #tags span, #count { position: absolute; left: 0; top: 0; }
-#tags span { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 9px; border-radius: 13px; background: #1b0b10d9; font: 900 16px/1.2 var(--head); font-variant-numeric: tabular-nums; white-space: nowrap; transition: background 0.2s; }
+#tags span { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 9px; border-radius: 13px; background: #1b0b10d9; font: 900 calc(16px * var(--text-scale, 1))/1.2 var(--head); font-variant-numeric: tabular-nums; white-space: nowrap; transition: background 0.2s; }
 #tags .me { background: #fbeed6; color: #38160f; }
 #tags i { font-style: normal; color: #fff3cf; border-radius: 99px; padding: 0 9px; box-shadow: inset 0 0 0 1.5px #ffdf97b0; }
 #tags i:empty, #tags b:empty, #tags span:has(b:empty) { display: none; }
 #tags .won { background: #176345; color: #fff3cf; }
 #tags .lost { opacity: 0.75; }
-#count { font: 900 27px/1 var(--head); color: #fff3cf; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #1a0408, 0 0 5px #1a0408; }
-#count.soon { color: #ffc84a; font-size: 34px; }
+#count { font: 900 calc(27px * var(--text-scale, 1))/1 var(--head); color: #fff3cf; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #1a0408, 0 0 5px #1a0408; }
+#count.soon { color: #ffc84a; font-size: calc((34px) * var(--text-scale, 1)); }
 #put { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); width: min(560px, calc(100% - 20px)); transform: translateX(-50%); display: grid; gap: 9px; pointer-events: auto; }
 #put[hidden], #tags[hidden], #amount[hidden] { display: none; }
 #amount { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; padding: 4px 18px; border-radius: 99px; background: #1b0b10e6; box-shadow: inset 0 0 0 2px #b2794280; }
-#sum { min-width: 4.6em; text-align: right; font: 900 24px/1 var(--head); color: #ffdf97; font-variant-numeric: tabular-nums; }
+#sum { min-width: 4.6em; text-align: right; font: 900 calc(24px * var(--text-scale, 1))/1 var(--head); color: #ffdf97; font-variant-numeric: tabular-nums; }
 #much { appearance: none; width: 100%; height: 38px; margin: 0; background: none; cursor: pointer; touch-action: none; }
 #much::-webkit-slider-runnable-track { height: 9px; border-radius: 9px; background: linear-gradient(90deg, #e6ab4e var(--at), #5a3a30 var(--at)); }
 #much::-moz-range-track { height: 9px; border-radius: 9px; background: linear-gradient(90deg, #e6ab4e var(--at), #5a3a30 var(--at)); }
@@ -23,5 +23,6 @@
 #prizes .on { --rim: linear-gradient(#fff, #ffe9b0); transform: translateY(-4px); box-shadow: 0 0 0 3px #fff3cf, 0 9px 18px #000a; }
 #prizes small { display: flex; gap: 3px; }
 #prizes u { width: 9px; height: 5px; border-radius: 2px; background: #fff3cfcc; }
-@media (max-width: 649px) { #tags span { font-size: 14px; } #tags .rest { display: none; } #count { font-size: 21px; } #count.soon { font-size: 26px; } }
-@media (max-height: 520px) { #put { grid-template-columns: 1.1fr 1fr; align-items: center; width: min(760px, calc(100% - 20px)); bottom: 8px; } #put:has(#amount[hidden]) { grid-template-columns: 1fr; } #prizes .btn { --h: 46px; } #tags span { font-size: 13px; padding: 2px 7px; } #count { font-size: 16px; } #count.soon { font-size: 19px; } }
+@media (max-width: 649px) { #tags span { font-size: calc((14px) * var(--text-scale, 1)); } #tags .rest { display: none; } #count { font-size: calc((21px) * var(--text-scale, 1)); } #count.soon { font-size: calc((26px) * var(--text-scale, 1)); } }
+@media (max-height: 520px) { #put { grid-template-columns: 1.1fr 1fr; align-items: center; width: min(760px, calc(100% - 20px)); bottom: 8px; } #put:has(#amount[hidden]) { grid-template-columns: 1fr; } #prizes .btn { --h: 46px; } #tags span { font-size: calc((13px) * var(--text-scale, 1)); padding: 2px 7px; } #count { font-size: calc((16px) * var(--text-scale, 1)); } #count.soon { font-size: calc((19px) * var(--text-scale, 1)); } }
+#prizes .btn:disabled { opacity: 0.32; filter: saturate(0.4); cursor: default; }

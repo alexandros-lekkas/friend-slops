@@ -1,9 +1,10 @@
 import type { BufferGeometry } from 'three';
+import { SMOOTH } from '../../render/patterns';
 import { box, shape, solid, tube, type Vec3 } from '../../render/kit';
 
-export const iron = '#32605a', brass = '#ac823e', brick = '#915744';
-export function bar(parts: BufferGeometry[], at: Vec3, size: Vec3, color = iron, tilt = 0) {
-  parts.push(shape(box(...size), color, undefined, { at, turn: [0, 0, tilt] }));
+export const iron = '#dcdcc6', brass = '#ac823e', brick = '#915744';
+export function bar(parts: BufferGeometry[], at: Vec3, size: Vec3, color = iron, tilt = 0, pattern = SMOOTH) {
+  parts.push(shape(box(...size), color, pattern, { at, turn: [0, 0, tilt] }));
 }
 
 /** A barrel-vaulted palm house, with scalloped ironwork and a lantern along its ridge. */

@@ -16,9 +16,11 @@ export class Results {
     $('receipt').hidden = true;
   }
 
-  frame(w: World, me: number, host: boolean, all: Stand[]) {
+  frame(w: World, me: number, host: boolean, all: Stand[], nextGame: boolean) {
     const over = w.phase === 'over', box = $('receipt'), p = w.players[me];
     const next = $('next') as HTMLButtonElement;
+    const nextMatch = $('next-match');
+    nextMatch.hidden = !over || !nextGame;
     const left = Math.max(0, Math.ceil(w.until - w.clock));
     const countdown = `${night(w.day + 1).opens} · ${left}s`;
     if (!over && $('soon').textContent !== countdown) $('soon').textContent = countdown;
@@ -61,7 +63,7 @@ export class Results {
     next.disabled = !over && !!p?.ready;
     next.textContent = over ? 'Plaza' : p?.ready ? 'Ready' : 'Next night';
     this.choices(w, p, all);
-    if (entering && !next.hidden) (again.hidden ? next : again).focus({ preventScroll: true });
+    if (entering) (!again.hidden ? again : !next.hidden ? next : nextMatch).focus({ preventScroll: true });
   }
 
   private choices(w: World, p: Player, all: Stand[]) {

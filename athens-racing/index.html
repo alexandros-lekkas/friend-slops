@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Athens Racing</title>
+    <meta name="description" content="Race your friends along 10.3 km of real Athens coast road. In the browser, with touch, keys or a gamepad." />
+    <meta name="theme-color" content="#070b11" />
+    <meta property="og:title" content="Athens Racing" />
+    <meta property="og:description" content="Race your friends along 10.3 km of real Athens coast road." />
+    <meta property="og:url" content="https://athensracing.com/" />
+    <meta property="og:image" content="https://friend-slops.aflekkas.com/art/share-racing.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>html, body { margin: 0; height: 100%; background: #070b11; overflow: hidden; }
+      /* The microphone shows only while it is on. The game's own menu turns it. */
+      body #mic#mic { top: calc(max(8px, env(safe-area-inset-top)) + 60px); left: max(14px, env(safe-area-inset-left)); right: auto; }
+      body:not([data-mic]) #mic, body:not([data-mic]) #askclips { display: none; }</style>
+  </head>
+  <body>
+    <script type="module" src="/src/racing.ts"></script>
+  </body>
+</html>

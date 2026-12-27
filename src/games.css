@@ -3,37 +3,37 @@
 /* Here one chooses a game. Everything else waits on the first page. */
 #menu:has(#games:not([hidden])) > :is(#gear, #hush, #whole, #offer) { display: none; }
 #games .post { flex: none; }
-#games #make.main { width: calc(var(--w) * 1.04); font-size: min(38px, var(--w) * 0.12); }
-#games #joiner { --h: max(60px, var(--w) * 0.2); font-size: max(20px, var(--w) * 0.075); }
+#games #make.main { width: calc(var(--w) * 1.04); font-size: calc((min(38px, var(--w) * 0.12)) * var(--text-scale, 1)); }
+#games #joiner { --h: max(60px, var(--w) * 0.2); font-size: calc((max(20px, var(--w) * 0.075)) * var(--text-scale, 1)); }
 
 #open { display: flex; flex-direction: column; flex: 0 1 560px; min-width: 0; max-height: 100%; padding: 22px 22px 26px; border: 0 solid transparent; border-image: url(./ui/dark.webp) 34 44 fill / 24px 30px; filter: drop-shadow(0 6px 12px #0008); }
 #rooms { display: flex; flex-direction: column; gap: 10px; min-height: 0; margin: 0; padding: 3px; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #a5704a transparent; list-style: none; }
 #rooms:empty { display: none; }
 #rooms li { flex: none; }
-.game { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 78px; padding: 6px 18px 6px 10px; border-radius: 14px 11px 15px 10px; background: #ead9b0; box-shadow: 0 3px 0 #0008, inset 0 0 0 2px #fff3d6; color: var(--ui-ink); font: 400 27px / 1.1 var(--ui-hand); text-align: left; cursor: pointer; touch-action: pan-y; }
+.game { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 78px; padding: 6px 18px 6px 10px; border-radius: 14px 11px 15px 10px; background: #ead9b0; box-shadow: 0 3px 0 #0008, inset 0 0 0 2px #fff3d6; color: var(--ui-ink); font: 400 calc(27px * var(--text-scale, 1)) / 1.1 var(--ui-hand); text-align: left; cursor: pointer; touch-action: pan-y; }
 .game:hover { background: #f6e8c6; }
 .game:active { translate: 0 3px; box-shadow: inset 0 0 0 2px #fff3d6; }
 .game:focus-visible { outline: 3px solid #ffb54a; outline-offset: 0; }
 .game img { flex: none; width: 60px; height: 60px; object-fit: contain; }
 .game b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; padding: 2px 0 4px; font-size: calc(1em * var(--fit, 1)); }
-.game span { flex: none; display: grid; justify-items: end; gap: 2px; font: 700 18px / 1.15 Cabin, system-ui, sans-serif; }
-.game small { font-size: 16px; font-weight: 600; opacity: 0.85; }
+.game span { flex: none; display: grid; justify-items: end; gap: 2px; font: 700 calc(18px * var(--text-scale, 1)) / 1.15 Cabin, system-ui, sans-serif; }
+.game small { font-size: calc((16px) * var(--text-scale, 1)); font-weight: 600; opacity: 0.85; }
 /* A match is on, or no place is left: the same strip out of the light. */
 .game.on { background: #c9b48a; }
 .game:disabled { background: #6d4c36; box-shadow: inset 0 0 0 1px #f3d9a83d; color: var(--ui-paper); cursor: default; }
 .game:disabled img { opacity: 0.6; }
-#none { margin: 0; padding: 12px 8px; font: 400 25px / 1.25 var(--ui-hand); color: var(--ui-paper); text-align: center; text-wrap: balance; }
+#none { margin: 0; padding: 12px 8px; font: 400 calc(25px * var(--text-scale, 1)) / 1.25 var(--ui-hand); color: var(--ui-paper); text-align: center; text-wrap: balance; }
 #none:empty, #roomHint:empty { display: none; }
 #none:has(+ #roomHint:not(:empty)) { padding-bottom: 4px; }
 #roomHint { margin: 0; padding: 0 6px 10px; text-align: center; text-wrap: balance; color: var(--ui-paper); font: 600 clamp(16px, 2.2vh, 19px) / 1.25 Cabin, sans-serif; }
 
 /* On the way into somebody's room there is nothing to send yet. */
 #lobby.seeks :is(#room, #tonight, #bots, #whom, .voice, .wave) { display: none; }
-#lobby.seeks #wait { font-size: 25px; }
-#retry { --h: 78px; font-size: 27px; }
+#lobby.seeks #wait { font-size: calc((25px) * var(--text-scale, 1)); }
+#retry { --h: 78px; font-size: calc((27px) * var(--text-scale, 1)); }
 
 /* Who finds this room: one switch. */
-#listed { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px 0 10px; border-radius: 24px; background: #2b1a10e0; box-shadow: inset 0 0 0 1px #f3d9a833; color: var(--ui-paper); font: 400 19px / 1 var(--ui-hand); white-space: nowrap; }
+#listed { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px 0 10px; border-radius: 24px; background: #2b1a10e0; box-shadow: inset 0 0 0 1px #f3d9a833; color: var(--ui-paper); font: 400 calc(19px * var(--text-scale, 1)) / 1 var(--ui-hand); white-space: nowrap; }
 #listed i { position: relative; flex: none; width: 42px; height: 24px; border-radius: 12px; background: #0b0705; box-shadow: inset 0 0 0 1px #f3d9a84d; transition: background 0.15s; }
 #listed i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #d8c39a; transition: translate 0.15s; }
 #listed[aria-checked=true] i { background: var(--ui-moss); }
@@ -51,14 +51,14 @@
   #open { flex: 0 1 auto; min-height: 0; width: min(560px, 100%); padding: 18px 16px 22px; }
   #games .post { display: flex; width: min(310px, 86vw); align-items: flex-start; gap: 5px; }
   #games .post::before { left: 28px; top: -14px; }
-  #games #make.main { --h: clamp(68px, 10vh, 94px); width: calc(100% - 20px); margin-left: calc(47px - var(--k) * 61); font-size: 29px; }
-  #games #joiner { --h: 66px; width: 82%; font-size: 24px; }
+  #games #make.main { --h: clamp(68px, 10vh, 94px); width: calc(100% - 20px); margin-left: calc(47px - var(--k) * 61); font-size: calc((29px) * var(--text-scale, 1)); }
+  #games #joiner { --h: 66px; width: 82%; font-size: calc((24px) * var(--text-scale, 1)); }
   #games .post .btn { margin-left: calc(47px - var(--k) * 48); }
   #games .out { --h: 56px; min-width: 100px; }
-  .game { min-height: 68px; gap: 10px; font-size: 24px; }
+  .game { min-height: 68px; gap: 10px; font-size: calc((24px) * var(--text-scale, 1)); }
   .game img { width: 50px; height: 50px; }
-  .game span { font-size: 17px; }
-  #none { font-size: 23px; }
+  .game span { font-size: calc((17px) * var(--text-scale, 1)); }
+  #none { font-size: calc((23px) * var(--text-scale, 1)); }
   #lobby.seeks #wait { width: auto; margin: 0; text-align: center; text-shadow: var(--ui-cutout); }
   /* No room beside the way out: above it. */
   #lobby .row:has(#listed:not([hidden])) { margin-top: 54px; }
@@ -70,22 +70,22 @@
   .panel#games { gap: 22px; }
   #open { padding: 16px 16px 20px; }
   #rooms { gap: 7px; }
-  .game { min-height: 60px; font-size: 23px; }
+  .game { min-height: 60px; font-size: calc((23px) * var(--text-scale, 1)); }
   .game img { width: 46px; height: 46px; }
-  .game span { font-size: 16px; }
-  .game small { font-size: 14px; }
+  .game span { font-size: calc((16px) * var(--text-scale, 1)); }
+  .game small { font-size: calc((14px) * var(--text-scale, 1)); }
   #games .post { width: 252px; }
-  #games #make.main { --h: 84px; width: 100%; font-size: 27px; }
-  #games #joiner { --h: 54px; font-size: 19px; }
-  #listed { font-size: 17px; }
-  #lobby.seeks #wait { width: 250px; font-size: 22px; }
+  #games #make.main { --h: 84px; width: 100%; font-size: calc((27px) * var(--text-scale, 1)); }
+  #games #joiner { --h: 54px; font-size: calc((19px) * var(--text-scale, 1)); }
+  #listed { font-size: calc((17px) * var(--text-scale, 1)); }
+  #lobby.seeks #wait { width: 250px; font-size: calc((22px) * var(--text-scale, 1)); }
   #tiles { --size: 46px; }
 }
 @media (max-width: 350px) and (max-aspect-ratio: 11/10) {
-  #games #joiner { font-size: 18px; --h: 54px; }
+  #games #joiner { font-size: calc((18px) * var(--text-scale, 1)); --h: 54px; }
   #games .post { gap: 4px 8px; padding-bottom: 6px; }
   #games .out { --h: 50px; min-width: 88px; }
-  .game { font-size: 20px; }
+  .game { font-size: calc((20px) * var(--text-scale, 1)); }
 }
 
 /* The name and the head are the way in. Full rooms have no arrow. */
@@ -103,8 +103,8 @@
 @media (max-aspect-ratio: 11/10) {
   .game { padding-inline: 5px 19px; gap: 8px; }
   .game:disabled { padding-right: 35px; }
-  .game span { font-size: 16px; }
-  .game small { font-size: 14px; }
+  .game span { font-size: calc((16px) * var(--text-scale, 1)); }
+  .game small { font-size: calc((14px) * var(--text-scale, 1)); }
   #lobby #code { --size: min(47px, 5.7vh); }
 }
 @media (min-aspect-ratio: 11/10) {

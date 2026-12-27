@@ -3,6 +3,7 @@
  * sees the keys as well, there and in the first seconds of play (hud.ts). Always about yourself: nothing here asks about anybody else.
  */
 import { act } from './acts';
+import { onPad } from './gamepad';
 import type { KillerLook, Role } from './sim/game';
 import { capOf, capsOf, type Deed } from './settings';
 import { icon as sign } from './ui';
@@ -20,8 +21,8 @@ export const capFor = (key: Deed): string => `<kbd>${capOf(key, sign)}</kbd>`;
 export const capsFor = (key: Deed): string => capsOf(key, sign).map((cap) => `<kbd>${cap}</kbd>`).join('');
 
 /** Read the layout again each time, including after a rebind. */
-export const walkKeys = () => `<div class="wasd">${(['KeyW', 'KeyA', 'KeyS', 'KeyD'] as const).map(capFor).join('')}</div>`;
-export const lookSign = '<span class="looks" aria-hidden="true"></span>';
+export const walkKeys = () => onPad() ? '<kbd>LS</kbd>' : `<div class="wasd">${(['KeyW', 'KeyA', 'KeyS', 'KeyD'] as const).map(capFor).join('')}</div>`;
+export const lookSign = () => onPad() ? '<kbd>RS</kbd>' : '<span class="looks" aria-hidden="true"></span>';
 
 interface Can { picture: string; badge?: string; word: string; key?: Deed }
 const HIT: Can = { key: 'Click', picture: 'swipe', word: 'Hit' };

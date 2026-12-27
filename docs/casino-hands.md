@@ -21,7 +21,7 @@ No idle first-person hands, including at the bar. Reach in for one act, touch an
 | Rocket | Press Launch at 90 ms on a bet. Tap Take at 60 ms on a manual grab. No reach for a burst or automatic settlement. |
 | Mines | Press Dig at 90 ms, or touch the chosen tile at release using the board's held state and tile centre. A first tile can place the bet too, so use one reach. Tap Take at 60 ms. |
 | Plinko | Tap Drop at 70 ms. Retrigger from the current pose for repeated drops. Leave before the first bounce at 360 ms. |
-| Hi-Lo | Lay one chip on the chosen box at 120 ms, left for Lower and right for Higher. The dealer turns the card. |
+| Hi-Lo | The dealer stands opposite, behind the chips. Lay one chip on the chosen box at 120 ms, left for Lower and right for Higher. The dealer turns the card. |
 | Wash up | Touch the sponge to the plate at 80 ms. Alternate short strokes with each scrub, about 170 ms apart while held. Lift on release or when the plate pays. |
 | Bar | On an accepted Cheers, follow the two glasses already drawn in `games/bar/glasses.ts`. Clink at 140 ms, then withdraw as the glasses lower by 780 ms. No cost. The host echoes a `toast` event so nearby friends hear the glasses and see the bartender respond. |
 | Shop | Reach for the model over the matching `.ware[data-item]` price tag on an accepted buy. Contact at 120 ms and withdraw as the item lifts. For espresso, tip the cup once. |

@@ -1,25 +1,22 @@
-import { Group } from 'three';
-import { furniture, workshop } from './woodwork';
+import { Bench, carton, furniture } from './woodwork';
+import { BRICKS, GLOW, IRON, STONE, WOOD_X } from '../../render/patterns';
 
-/** A furniture shop's crooked door and the sofa that got stuck in it. */
+/** A front door gone crooked, and the sofa that did it. */
 export default function model() {
-  const gate = new Group(), cut = workshop();
-  cut(gate, '#354f49', 0, 0.08, 0.2, 5.9, 0.28, 2.9, 0.08);
-  for (const x of [-2.15, 2.15]) {
-    const jamb = cut(gate, '#397a75', x, 1.6, 0.1, 0.42, 3.1, 0.63, 0.05);
-    jamb.rotation.z = x < 0 ? -0.05 : 0.05;
-    cut(gate, '#ceac7a', x, 0.24, 0.09, 0.63, 0.44, 0.77, 0.03);
+  const b = new Bench(), teal = '#2f706b', oak = '#8f5c39';
+  b.put('#b9a58a', STONE, [0, 0.08, 0.2], [5.9, 0.28, 2.9], 0.06).put('#cbb99b', STONE, [0, 0.12, 1.5], [4.4, 0.2, 0.7], 0.05);
+  for (const x of [-2.2, 2.2]) {
+    b.put('#a5573f', BRICKS, [x * 1.13, 1.6, -0.1], [0.85, 3.1, 0.6], 0.05);
+    b.put(teal, WOOD_X, [x * 0.93, 1.65, 0.12], [0.4, 3.1, 0.66], 0.05, [0, 0, x < 0 ? -0.05 : 0.05]);
+    b.put(oak, WOOD_X, [x * 0.94, 0.42, 0.12], [0.58, 0.5, 0.8], 0.04);
+    b.put('#3a3638', IRON, [x * 1.15, 2.42, 0.3], [0.1, 0.1, 0.3], 0.03).turned('#ffce75', GLOW, [x * 1.15, 2.1, 0.45], 0.14, 0.1, 0.3).turned('#3a3638', IRON, [x * 1.15, 2.4, 0.45], 0.03, 0.2, 0.14);
   }
-  cut(gate, '#466b58', 0, 3.2, 0.1, 4.65, 0.47, 0.76, 0.055).rotation.z = 0.045;
-  cut(gate, '#d3a464', 0, 3.49, 0.08, 4.9, 0.16, 0.89, 0.035).rotation.z = 0.045;
-  for (const x of [-1.73, 1.73]) {
-    cut(gate, '#daaf78', x, 2.55, 0.49, 0.15, 0.34, 0.16, 0.04);
-    cut(gate, '#f5d891', x, 2.55, 0.56, 0.12, 0.24, 0.1, 0.025);
-  }
-  const sofa = furniture(0, cut);
-  sofa.position.set(0, 0.22, 0.52);
-  sofa.rotation.set(0.1, 0.44, -0.19);
-  gate.add(sofa);
-  for (let i = 0; i < 4; i++) cut(gate, '#a57b55', -2 + i * 0.37, 0.19, 1.45, 0.34, 0.09, 0.38, 0.022);
+  b.put('#a5573f', BRICKS, [0, 3.35, -0.1], [5.8, 0.5, 0.6], 0.05).put(teal, WOOD_X, [0, 3.2, 0.14], [4.7, 0.44, 0.74], 0.05, [0, 0, 0.045]);
+  b.put('#c79049', WOOD_X, [0, 3.62, 0.08], [6.1, 0.17, 0.95], 0.04, [0, 0, 0.02]);
+  b.place(carton(0.8, 0.55, 0.6), [-2.35, 0.22, 1.05], 0.3).place(carton(0.55, 0.4, 0.45, '#cda06a'), [-2.3, 0.77, 1.05], -0.2).place(carton(0.7, 0.5, 0.55), [2.45, 0.22, 1.1], -0.35);
+  const gate = b.mesh(), stuck = furniture(0);
+  stuck.position.set(0, 0.3, 0.52);
+  stuck.rotation.set(0.1, 0.44, -0.19);
+  gate.add(stuck);
   return gate;
 }

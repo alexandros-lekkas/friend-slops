@@ -30,18 +30,18 @@
 .way.timed { margin-bottom: 31px; }
 .way .when { position: absolute; z-index: 1; left: 50%; top: calc(100% + 1px); translate: -50% 0; display: flex; align-items: center; gap: 4px; padding: 1px 9px 1px 6px; border-radius: 99px; background: var(--ui-disc); box-shadow: 0 0 0 2px var(--ui-lamp); color: var(--ui-paper); }
 .way .when svg { width: 20px; height: 20px; fill: currentColor; }
-#duelend .way .when strong, .dsteps .way .when strong { font: 400 25px / 1.1 var(--ui-hand); color: inherit; text-shadow: none; }
+#duelend .way .when strong, .dsteps .way .when strong { font: 400 calc(25px * var(--text-scale, 1)) / 1.1 var(--ui-hand); color: inherit; text-shadow: none; }
 
 /* --- The card before a round --- */
 .dpips { order: -1; display: flex; gap: 12px; margin-bottom: 18px; }
-.dpips i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #35211bee; font: 400 27px / 1 var(--ui-hand); color: var(--ui-paper); opacity: 0.6; }
+.dpips i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #35211bee; font: 400 calc(27px * var(--text-scale, 1)) / 1 var(--ui-hand); color: var(--ui-paper); opacity: 0.6; }
 .dpips .on { background: var(--ui-lamp); color: var(--ui-ink); opacity: 1; }
 .dsteps { order: 0; display: flex; align-items: center; gap: 30px; margin-top: 22px; --icon: 30px; }
 .dsteps :is(.todo, .beat) { display: flex; align-items: center; gap: 14px; }
 .dsteps .todo i { box-sizing: border-box; width: 74px; height: 74px; padding: 12px; border-radius: 50%; background: var(--ui-disc); box-shadow: var(--sign-soft); }
 .dsteps .todo i > * { display: block; width: 100%; height: 100%; object-fit: contain; }
 .dsteps .beat { --m: 62px; gap: 20px; }
-.dsteps strong { font: 400 54px / 1 var(--ui-hand); font-variant-numeric: tabular-nums; text-shadow: var(--ui-cutout); }
+.dsteps strong { font: 400 calc(54px * var(--text-scale, 1)) / 1 var(--ui-hand); font-variant-numeric: tabular-nums; text-shadow: var(--ui-cutout); }
 /* Whoever runs, alone on the pier before him. */
 #shot .front .runner { position: absolute; left: 43%; top: 10%; width: auto; height: 90%; }
 /* His names stand here in a room of many. In a duel the card says whom to catch. */
@@ -54,7 +54,7 @@
 #duelclock .ring > span { display: grid; place-items: center; width: 80%; height: 80%; border-radius: 50%; background: var(--ui-disc); }
 #duelclock .ring > span > .ui-icon, #duelclock .ring > span > svg { width: 62%; height: 62%; color: #fff3d6; }
 #duelclock .ring > span > .person { display: block; width: 88%; height: 88%; border-radius: 50%; background-size: cover; }
-#duelclock strong { min-width: 1.75em; font: 400 46px / 1 var(--ui-hand); font-variant-numeric: tabular-nums; text-shadow: var(--ui-cutout); }
+#duelclock strong { min-width: 1.75em; font: 400 calc(46px * var(--text-scale, 1)) / 1 var(--ui-hand); font-variant-numeric: tabular-nums; text-shadow: var(--ui-cutout); }
 #duelclock[data-state=last] .ring { background: conic-gradient(var(--danger) var(--full, 100%), #ffffff26 0); }
 #duelclock[data-state=last] strong { color: #ffb3a3; }
 .mapped #duelclock { visibility: hidden; }
@@ -73,7 +73,7 @@
 #end[data-duel] :is(#results, .wave) { display: none; }
 #end[data-duel=swap]::before { background: #060a12b8; }
 #end[data-duel=swap] .panel { justify-content: center; gap: 4.5vh; }
-#end[data-duel=swap] .panel h2 { margin: 0; font-size: clamp(54px, 11vh, 104px); padding: 0; border-image: none; border: 0; rotate: 0deg; color: var(--ui-paper); text-shadow: var(--ui-cutout); }
+#end[data-duel=swap] .panel h2 { margin: 0; font-size: calc((clamp(54px, 11vh, 104px)) * var(--text-scale, 1)); padding: 0; border-image: none; border: 0; rotate: 0deg; color: var(--ui-paper); text-shadow: var(--ui-cutout); }
 #end[data-duel=swap] .panel h2::after { content: none; }
 #end[data-duel=swap] .row { position: absolute; right: 24px; bottom: max(3vh, env(safe-area-inset-bottom)); margin: 0; }
 #end[data-duel=swap] #duelend { gap: 4.5vh; }
@@ -81,7 +81,7 @@
 #end[data-duel=swap] #replay { display: none; }
 #duelend .pair { display: flex; align-items: center; gap: clamp(26px, 6vw, 80px); --icon: 64px; --m: clamp(104px, 24vmin, 180px); color: var(--ui-paper); }
 #duelend .pair > div { display: grid; justify-items: center; gap: 16px; }
-#duelend .sign { position: relative; width: auto; font-size: max(17px, calc(26px * var(--fit, 1))); }
+#duelend .sign { position: relative; width: auto; font-size: calc((max(17px, calc(26px * var(--fit, 1)))) * var(--text-scale, 1)); }
 #duelend .beat { display: flex; align-items: center; gap: 22px; margin: 0; --m: 60px; }
 #duelend strong { font: 400 clamp(38px, 7vh, 54px) / 1 var(--ui-hand); font-variant-numeric: tabular-nums; color: var(--ui-paper); text-shadow: 0 1px 2px #0b0705; }
 #end[data-duel=over] #tale { order: 1; margin: 0; font: 400 clamp(22px, 3.6vh, 32px) / 1.1 var(--ui-hand); color: var(--ui-paper); text-shadow: var(--ui-cutout); }
@@ -126,11 +126,11 @@ body[data-finale=leap] #end[data-duel] { opacity: 0; pointer-events: none; }
   .begin:has(#duel:not([hidden])) { margin-right: 0; }
   #duelclock { left: 72px; translate: 0; top: max(12px, env(safe-area-inset-top)); gap: 8px; }
   #duelclock .ring { width: 48px; height: 48px; }
-  #duelclock strong { font-size: 34px; }
+  #duelclock strong { font-size: calc((34px) * var(--text-scale, 1)); }
   .dsteps { gap: 22px; }
   .dsteps .todo { gap: 9px; }
   .dsteps .todo i { width: 58px; height: 58px; padding: 9px; }
-  .dsteps strong { font-size: 40px; }
+  .dsteps strong { font-size: calc((40px) * var(--text-scale, 1)); }
   .dsteps .beat { --m: 46px; gap: 14px; }
   #shot .front .runner { left: 27%; top: 23%; height: 48%; }
   #duelend ul { grid-template-columns: auto auto; gap: 20px clamp(10px, 3.4vw, 14px); padding: 32px clamp(30px, 10vw, 44px) 38px; }
@@ -139,26 +139,26 @@ body[data-finale=leap] #end[data-duel] { opacity: 0; pointer-events: none; }
   #duelend li :is(.way, .way.timed) { --s: clamp(35px, 11.4vw, 46px); --gap: clamp(8px, 2.6vw, 11px); grid-area: 2 / 2; }
   #duelend li .sign { grid-area: 1 / 2; }
   #duelend .beat { gap: 14px; --m: 48px; }
-  #duelend strong { font-size: 30px; }
+  #duelend strong { font-size: calc((30px) * var(--text-scale, 1)); }
   #end[data-duel=swap] .row { left: 0; right: 0; justify-content: center; }
 }
 /* --- And sideways --- */
 @media (max-height: 520px) {
   #duelclock { top: max(10px, env(safe-area-inset-top)); gap: 8px; }
   #duelclock .ring { width: 46px; height: 46px; }
-  #duelclock strong { font-size: 34px; }
+  #duelclock strong { font-size: calc((34px) * var(--text-scale, 1)); }
   .dueling #hud #top { top: 66px; }
   .dpips { margin-bottom: 8px; }
-  .dpips i { width: 36px; height: 36px; font-size: 21px; }
+  .dpips i { width: 36px; height: 36px; font-size: calc((21px) * var(--text-scale, 1)); }
   .dsteps { margin-top: 10px; }
   .dsteps .todo i { width: 50px; height: 50px; padding: 8px; }
-  .dsteps strong { font-size: 38px; }
+  .dsteps strong { font-size: calc((38px) * var(--text-scale, 1)); }
   .dsteps .beat { --m: 44px; }
   #end[data-duel=swap] .panel, #end[data-duel=swap] #duelend { gap: 12px; }
   #duelend .pair { --m: 92px; --icon: 46px; }
   #duelend .pair > div { gap: 8px; }
   #duelend .beat { --m: 42px; }
-  #duelend strong { font-size: 34px; }
+  #duelend strong { font-size: calc((34px) * var(--text-scale, 1)); }
   /* Beside those who stand there, not before their heads. */
   #end[data-duel=over] .panel { padding-left: 50vw; }
   #end[data-duel=over] .row { position: absolute; left: 0; right: 50vw; bottom: max(3vh, env(safe-area-inset-bottom)); justify-content: center; margin: 0; }
@@ -167,9 +167,9 @@ body[data-finale=leap] #end[data-duel] { opacity: 0; pointer-events: none; }
   #duelend li .dmug { grid-row: span 2; }
   #duelend li :is(.way, .way.timed) { --s: 40px; --gap: 11px; grid-area: 2 / 2; }
   #duelend li .sign { grid-area: 1 / 2; }
-  #duelend .way .when strong { font-size: 21px; }
+  #duelend .way .when strong { font-size: calc((21px) * var(--text-scale, 1)); }
 }
-#end[data-duel=swap] .panel h2 { font-size: clamp(34px, min(10vw, 8vh), 76px); }
+#end[data-duel=swap] .panel h2 { font-size: calc((clamp(34px, min(10vw, 8vh), 76px)) * var(--text-scale, 1)); }
 #duelend .pair { gap: clamp(10px, 3.2vw, 54px); }
 #duelend .pair .sign { display: block; line-height: 42px; max-width: 41vw; padding-inline: 16px 12px; overflow: hidden; text-overflow: ellipsis; }
 body[data-finale=leap] #end[data-duel=over] { opacity: 1; }
@@ -177,10 +177,10 @@ body[data-finale=leap] #end[data-duel=over] { opacity: 1; }
   #end[data-duel=over] .panel .row { display: grid; grid-template-columns: auto auto; justify-items: center; gap: 9px 10px; margin: 0; }
   #end[data-duel=over] .row :is(#again,#hold2) { grid-column: 1 / -1; grid-row: 2; }
   #end[data-duel=over] .panel #more { position: absolute; left: max(8px, env(safe-area-inset-left)); bottom: 4px; }
-  #end[data-duel=over] .panel #replay { --h: 50px; font-size: 18px; }
+  #end[data-duel=over] .panel #replay { --h: 50px; font-size: calc((18px) * var(--text-scale, 1)); }
 }
-#duelend .won .when strong { font-size: 29px; }
+#duelend .won .when strong { font-size: calc((29px) * var(--text-scale, 1)); }
 @media (max-height: 520px), (max-width: 650px) {
-  #duelend .won .when strong { font-size: 25px; }
-  #duelend .pair .sign { font-size: max(15px, calc(22px * var(--fit, 1))); }
+  #duelend .won .when strong { font-size: calc((25px) * var(--text-scale, 1)); }
+  #duelend .pair .sign { font-size: calc((max(15px, calc(22px * var(--fit, 1)))) * var(--text-scale, 1)); }
 }

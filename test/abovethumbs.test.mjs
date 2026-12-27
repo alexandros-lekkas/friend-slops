@@ -62,7 +62,8 @@ function layout(w, h) {
   const at = (more) => px(last(own, ['#prowl > .tell', '.fingers #prowl > .tell', ...more], 'bottom'), vars);
   // The face, the ring with its room, two gaps and the words in one line. SIGN: measured in the running game.
   const face = last(own, ['.fingers #prowl .tell .cross > :first-child'], 'display') === 'none' ? 0 : 64;
-  const font = parseFloat(last(own, ['#prowl .tell > div', '.fingers #prowl .tell .cross'], 'font-size') ?? last(own, ['#prowl .tell > div, #prowl > .hush'], 'font-size') ?? '26');
+  // As it comes. Large letters are a choice (--text-scale).
+  const font = parseFloat(/[\d.]+px/.exec(last(own, ['#prowl .tell > div', '.fingers #prowl .tell .cross'], 'font-size') ?? last(own, ['#prowl .tell > div, #prowl > .hush'], 'font-size') ?? '26px')[0]);
   const ring = parseFloat(last(own, ['#prowl .tell .not'], 'width'));
   const wide = face + ring + 30 + 10 + font * SIGN;
   const cross = at(['#prowl > .tell:has(.cross)', '.fingers #prowl > .tell:has(.cross)']);

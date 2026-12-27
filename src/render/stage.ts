@@ -1,3 +1,4 @@
+import { reducedMotion } from '../settings';
 import { pictureHeight } from '../glass';
 /**
  * What you see behind the menu, the room, the results and the card that says who you are: small sets built from the
@@ -56,7 +57,6 @@ interface Shot {
   up: number;
 }
 
-const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COLD = new THREE.Color('#9fbcff');
 const DEEP = new THREE.Color('#ff7a2c');
 const glow = (color: string) => new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_MAP, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
@@ -1467,7 +1467,7 @@ export class Stage {
     if (!boat || !sea) return;
     // Quickly away from the pier, then ever slower, so it never quite leaves the picture.
     this.sail += dt;
-    const out = CALM ? 7 : 8.5 * (1 - exp(-this.sail / 9)) + this.sail * 0.03;
+    const out = reducedMotion() ? 7 : 8.5 * (1 - exp(-this.sail / 9)) + this.sail * 0.03;
     const [x, z] = [sin(HEADING) * out, cos(HEADING) * out];
     const bob = sin(time * 0.9) * 0.09 + sin(time * 0.57 + 1) * 0.07;
     boat.position.set(x, 0.62 + bob, z);
@@ -1515,8 +1515,8 @@ export class Stage {
       ? big ? [[0.3, 1.0, 7.8], [0, 1.65, 2.4], 36, 50, 1.4] : [[-0.25, 1.1, 7.1], [0, 1.0, 3.1], 33, 46, 0.3]
       : sea ? [[this.ship.x - 0.8, 1.6, this.ship.y + far], [this.ship.x - 0.05, 2.35, this.ship.y], wideAs, wideAs, 0]
         : [[0.3, 1.1, depth + far], [0.3, 1.1 + far * 0.2, depth - 0.4], wideAs, wideAs, 0];
-    const drift = CALM ? 0 : now === 'card' ? 0.35 : 1;
-    const near = CALM ? 0 : 0.25;
+    const drift = reducedMotion() ? 0 : now === 'card' ? 0.35 : 1;
+    const near = reducedMotion() ? 0 : 0.25;
     if (now === 'menu') return this.aimHome(dt, time);
     const want = place.out(
       from[0] + sin(time * 0.11) * 0.42 * drift + (this.mouse.x - 0.5) * near, from[1] + sin(time * 0.083 + 1) * 0.12 * drift - (this.mouse.y - 0.5) * near * 0.4,
@@ -1573,7 +1573,7 @@ export class Stage {
   /** The whole picture of home.ts, cut to the window as its photograph is. It hangs still at first, then begins to sway. */
   private aimHome(dt: number, time: number): void {
     const home = homeOf(innerWidth, pictureHeight());
-    const sway = CALM ? 0 : smooth(1, 7, time);
+    const sway = reducedMotion() ? 0 : smooth(1, 7, time);
     const [x, y, z] = home.from;
     const want = this.camp.out(x + (sin(time * 0.11) * 0.34 + (this.mouse.x - 0.5) * 0.25) * sway, y + (sin(time * 0.083 + 1) * 0.08 - (this.mouse.y - 0.5) * 0.1) * sway, z + sin(time * 0.071 + 2) * 0.3 * sway);
     const k = this.cut ? 1 : ease(1.7, dt);

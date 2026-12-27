@@ -1,3 +1,4 @@
+import { reducedMotion } from '../../../../settings';
 import type { Panel } from '../../ui/panels';
 import { button, el } from '../../ui/dom';
 import { money } from '../../money';
@@ -27,7 +28,7 @@ export const panel = (): Panel => ({
     /** Keep every horse and its odds in place when a bet is refused. */
     const refuse = (b: HTMLElement, text: string) => {
       notice.textContent = text;
-      b.animate([{ translate: '-5px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], 200);
+      if (!reducedMotion()) b.animate([{ translate: '-5px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], 200);
       clearTimeout(timer);
       timer = window.setTimeout(() => { notice.textContent = ''; }, 1500);
     };

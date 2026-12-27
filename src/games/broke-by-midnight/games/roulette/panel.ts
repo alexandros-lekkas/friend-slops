@@ -1,3 +1,4 @@
+import { reducedMotion } from '../../../../settings';
 import { keys, screen } from '../../screen';
 import type { Panel, Panels } from '../../ui/panels';
 import { button, el } from '../../ui/dom';
@@ -28,7 +29,7 @@ export function panel(): Panel {
     const { ui, w, p, mine } = now, amt = Math.min(ui.amount(), most(w, p.at, p.id));
     if (amt < 1 || (mine.length >= MOST_PICKS && !mine.some((b) => b.pick === pick))) {
       // No more fits: say so where the stakes are.
-      screen.querySelector('#panel .stakes')?.animate([{ translate: '-5px' }, { translate: '5px' }, { translate: '0' }], 140);
+      if (!reducedMotion()) screen.querySelector('#panel .stakes')?.animate([{ translate: '-5px' }, { translate: '5px' }, { translate: '0' }], 140);
       return;
     }
     send([[pick, amt]]);
@@ -58,7 +59,10 @@ export function panel(): Panel {
   /** The numbers before this one. The newest comes first. */
   function recent(t: Table): HTMLElement {
     const row = el('div', 'recent');
-    for (const n of t.last ?? []) row.append(el('i', colorName(n), String(n)));
+    for (const n of t.last ?? []) {
+      const item = el('i', colorName(n), `${n} ${n === 0 ? '−' : REDS.has(n) ? '◆' : '●'}`);
+      item.ariaLabel = `${n} ${colorName(n)}`; row.append(item);
+    }
     return row;
   }
   const landed = (n: number) => {

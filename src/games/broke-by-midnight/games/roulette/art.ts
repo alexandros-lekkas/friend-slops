@@ -18,7 +18,9 @@ export const wheelFace = () => paint(1280, 1280, (g, w) => {
     wedge(ROTOR.edge * 1.01, n === 0 ? '#12804a' : REDS.has(n) ? '#b3202e' : '#1b171d');
     wedge(ROTOR.pocket, n === 0 ? '#0c5c36' : REDS.has(n) ? '#8e1622' : '#120f14');
     g.save(); g.rotate(i * step); g.translate(0.641 * m, 0); g.rotate(Math.PI / 2);
-    g.fillStyle = '#fff3d8'; g.fillText(String(n), 0, 4); g.restore();
+    g.fillStyle = '#fff3d8'; g.fillText(String(n), 0, 4);
+    g.font = `${0.026 * m}px ${DISPLAY}`; g.fillText(n === 0 ? '−' : REDS.has(n) ? '◆' : '●', 0, 0.043 * m);
+    g.font = `${0.064 * m}px ${DISPLAY}`; g.restore();
   });
   g.strokeStyle = '#d9b066'; g.lineWidth = 5;
   for (let i = 0; i < 37; i++) { const a = (i + 0.5) * step; g.beginPath(); g.moveTo(Math.cos(a) * ROTOR.pocket * m, Math.sin(a) * ROTOR.pocket * m); g.lineTo(Math.cos(a) * w, Math.sin(a) * w); g.stroke(); }
@@ -43,6 +45,10 @@ export const felt = (g: CanvasRenderingContext2D, tall: boolean, reverse = false
     g.save(); g.translate(x + w / 2, y + h / 2);
     if (tall) g.rotate(-Math.PI / 2);
     else if (reverse) g.rotate(Math.PI);
+    if (pick > 0 && pick <= 36) {
+      g.font = `36px ${DISPLAY}`;
+      words(g, REDS.has(pick) ? '◆' : '●', (tall ? h : w) * 0.3, (tall ? w : h) * -0.3, 0.036);
+    }
     const size = label.length < 3 ? 0.113 : tall ? 0.072 : 0.084;
     // Give the longer outside bets the full height of the cell without crossing a rule.
     g.font = `${size * 1000}px ${DISPLAY}`;

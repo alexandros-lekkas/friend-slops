@@ -1,4 +1,5 @@
 /** The same ground as the walkers and the same paths as the grass. No renderer needed. */
+import { paved } from './square';
 import { FALLS, GATES, LADDER, PAD, ROCKS, TREES, ground, land, padOf, soil, terraceAt, type Gate } from './layout';
 
 export type Surface = 'stone' | 'dirt' | 'grass' | 'planks' | 'water';
@@ -23,7 +24,7 @@ export const SOUNDMAP: SoundMap = {
     const height = ground(x, z);
     if (height <= 0) return 'water';
     if (height !== land(x, z)) {
-      if (terraceAt(x, z) || ROCKS.some((r) => r.top === height && Math.hypot(x - r.x, z - r.z) <= r.r)) return 'stone';
+      if (paved(x, z) && height - land(x, z) < 0.1 || terraceAt(x, z) || ROCKS.some((r) => r.top === height && Math.hypot(x - r.x, z - r.z) <= r.r)) return 'stone';
       return 'planks'; // Bridges, log seats, ladder and treehouse.
     }
     return 'dirt'; // Damp sand just above the waterline.
