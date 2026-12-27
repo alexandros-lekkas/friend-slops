@@ -50,7 +50,8 @@
   const safari = /\bVersion\/(\d{1,3})\b.*\bSafari\//.exec(agent);
   const browser = edge ? 'Edge' : version ? ({ FxiOS: 'Firefox', CriOS: 'Chrome' }[version[1]] ?? version[1]) : safari ? 'Safari' : 'other';
   const major = edge?.[1] ?? version?.[2] ?? safari?.[1];
-  log('device', { browser, major: major === undefined ? undefined : Number(major), cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, screen: [screen.width, screen.height, devicePixelRatio], window: [innerWidth, innerHeight], touch: navigator.maxTouchPoints });
+  const mobile = /Mobi|Android|iPhone|iPad|Macintosh/.test(agent);
+  log('device', { browser, major: major === undefined ? undefined : Number(major), mobile, cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, screen: [screen.width, screen.height, devicePixelRatio], window: [innerWidth, innerHeight], touch: navigator.maxTouchPoints });
   const [device] = lines;
   // Raw window and actual drawing area, at a turn (0) and after it settles (1).
   // Never poll during play. Coalesce the stream of changes from Safari's bars.

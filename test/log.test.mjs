@@ -188,12 +188,12 @@ it('drops free-form fault fields before writing a report', async () => {
 it('accepts only coarse browser and graphics labels for storage', async () => {
   const e = env();
   const lines = [
-    { kind: 'device', browser: 'Chrome', major: 140, card: 'nvidia' },
-    { kind: 'device', browser: 'Chrome/140.45.1 Custom text', major: 140.45, card: 'NVIDIA exact device model' },
+    { kind: 'device', browser: 'Chrome', major: 140, mobile: false, card: 'nvidia' },
+    { kind: 'device', browser: 'Chrome/140.45.1 Custom text', major: 140.45, mobile: 'true', card: 'NVIDIA exact device model' },
   ];
   expect((await site.fetch(post({ id: 'abcdef1', n: 0, lines }), e, ctx)).status).toBe(204);
   expect(JSON.parse(e.added[0].body).lines).toEqual([
-    { t: 0, kind: 'device', browser: 'Chrome', major: 140, card: 'nvidia' },
+    { t: 0, kind: 'device', browser: 'Chrome', major: 140, mobile: false, card: 'nvidia' },
     { t: 0, kind: 'device' },
   ]);
 });
@@ -212,16 +212,16 @@ const page = (answer, more = {}) => {
 };
 
 it.each([
-  ['Chrome/130.20.1 Edg/131.40.1', 'Edge', 131],
-  ['FxiOS/132.31 Mobile Safari/999.1', 'Firefox', 132],
-  ['Version/18.1 Mobile Safari/999.1', 'Safari', 18],
-  ['Unknown browser and exact device model', 'other', undefined],
-])('reports only the browser family, major version and graphics category for %s', async (userAgent, browser, major) => {
+  ['Chrome/130.20.1 Edg/131.40.1', 'Edge', 131, false],
+  ['FxiOS/132.31 Mobile Safari/999.1', 'Firefox', 132, true],
+  ['Version/18.1 Mobile Safari/999.1', 'Safari', 18, true],
+  ['Unknown browser and exact device model', 'other', undefined, false],
+])('reports coarse device categories for %s', async (userAgent, browser, major, mobile) => {
   const p = page(async () => ({ ok: true }), { userAgent });
   p.world.document.querySelector = () => ({ dataset: { card: 'ANGLE (Intel, exact device details)' } });
   await p.turn();
   const device = p.sent[0].lines.find((l) => l.kind === 'device');
-  expect(device).toMatchObject({ browser, card: 'intel' });
+  expect(device).toMatchObject({ browser, mobile, card: 'intel' });
   expect(device.major).toBe(major);
   expect(JSON.stringify(device)).not.toMatch(/exact|ANGLE|Safari\//);
 });

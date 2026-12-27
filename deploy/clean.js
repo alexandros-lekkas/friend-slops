@@ -22,7 +22,7 @@ const KINDS = {
   viewport: { after: number, screen: numbers(2), inner: numbers(2), visual: numbers(5), dvh: number, safe: numbers(4), app: number, turn: number, box: numbers(4) },
   device: {
     browser: only(/^(Chrome|Edge|Firefox|Safari|other)$/), major: (v) => Number.isInteger(v) && v >= 0 && v <= 999 ? v : undefined,
-    cores: number, memory: number, screen: numbers(3), window: numbers(2), touch: number,
+    mobile: yes, cores: number, memory: number, screen: numbers(3), window: numbers(2), touch: number,
     card: only(/^(amd|radeon|nvidia|intel|apple|adreno|mali|powervr|software|other|no webgl2)$/),
   },
   error: { source: only(/^(window|promise)$/), line: position, column: position }, 'console-error': {}, 'console-warn': {},
