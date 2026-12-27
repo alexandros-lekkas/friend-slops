@@ -20,7 +20,7 @@ vi.mock('../src/render/view', () => ({ View: class { constructor() { return dumb
 vi.mock('../src/render/stage', () => ({ Stage: class { constructor() { return dumb({ ready: new Promise<void>((done) => ((now as any).drawn = done)) }); } } }));
 vi.mock('../src/render/portrait', () => ({ Portrait: class { constructor() { return dumb({ begin: async () => undefined }); } } }));
 vi.mock('../src/render/person', () => ({ lookKey: () => '', makeBody: () => undefined }));
-vi.mock('../src/start/photo', () => ({ pose: () => undefined, seen: async () => undefined }));
+vi.mock('../src/start/photo', () => ({ pose: () => undefined, seen: async () => undefined, stands: () => false }));
 vi.mock('../src/render/motion', () => ({ heard: () => undefined }));
 vi.mock('../src/render/quality', () => ({ PLAIN: false, ULTRA: false, SOFT: /none/, quality: { swap: false, unsure: false, turn() {}, skips: () => false } }));
 vi.mock('../src/render/tools', () => ({ tools: {} }));

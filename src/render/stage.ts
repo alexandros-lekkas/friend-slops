@@ -42,7 +42,7 @@ import { draws, shades, slim, whole } from './thrift';
 import { breathe, warm } from './warm';
 import type { Drawing } from './drawing';
 import type { View } from './view';
-import { FADE, HOLD, gone as photoGone, stands } from '../start/photo';
+import { FADE, HOLD, gone as photoGone, skip as skipPhoto, stands } from '../start/photo';
 import type { DecorKind } from '../sim/island';
 import type { Friend, Plaza } from '../plaza/plaza';
 
@@ -568,14 +568,17 @@ export class Stage {
     if (!this.onPlaza || plaza.title !== title) {
       this.onPlaza = true;
       // Whoever pressed Play at the picture walks in from where it was taken.
-      if (!title && !this.drawn && stands()) plaza.enter(true);
+      if (!title && !this.drawn && stands()) {
+        plaza.enter(true);
+        skipPhoto();
+      }
       plaza.enter(title, document.body.dataset.inside !== undefined);
       delete document.body.dataset.inside;
     }
     this.below?.();
     this.below = undefined;
     // Its first moment is the one in the picture, and stays until that has faded.
-    this.dawn ??= page + (stands() ? FADE : 0);
+    this.dawn ??= page + (title && stands() ? FADE : 0);
     this.clock = HOLD ? 0 : max(0, page - this.dawn);
     plaza.render(dt, this.clock);
     plaza.wipe.open();

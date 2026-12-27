@@ -35,7 +35,7 @@ import type { View } from './render/view';
 import { breathe, gently, rest, share, within } from './render/warm';
 import { Loading } from './loading';
 import { ready } from './start/ready';
-import { pose as posePhoto, seen } from './start/photo';
+import { pose as posePhoto, seen, stands } from './start/photo';
 import { Behind } from './start/behind';
 import type { Opening } from './opening/film';
 import { mended } from './mended';
@@ -1311,10 +1311,13 @@ $('host').onclick = async () => {
 };
 $('make').onclick = async () => {
   const turn = entering;
-  // A fast click can beat the first 3D picture. Keep the start page in
-  // place until the plaza is visible, including the opening sky fading out.
-  await Promise.all([codeReady, stage.ready]);
-  await Promise.allSettled($('scene').getAnimations().map((a) => a.finished));
+  await codeReady;
+  // A fast click can beat the first 3D picture. The room opens over the picture of the plaza, which
+  // the living one takes over from the same place. Without it, wait until the opening sky has faded out.
+  if (!stands()) {
+    await stage.ready;
+    await Promise.allSettled($('scene').getAnimations().map((a) => a.finished));
+  }
   // They went back, or into another room.
   if (turn !== entering || $('games').hidden) return;
   return openRoom(newCode(), true);

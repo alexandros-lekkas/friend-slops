@@ -20,11 +20,18 @@ export function pose(look: number): void {
 }
 /** Whether the picture is what one sees now. */
 export const stands = (): boolean => !!photo()?.getAttribute('src');
+/** Straight over to the living scene. Nobody sees it, as both show the same: for whoever walks off at once. */
+export function skip(): void {
+  document.getElementById('scene')!.style.transition = 'none';
+}
 /** The living scene has taken over. It does not come back. The service worker keeps this one for a start without a line. */
 export function gone(): void {
   const one = photo();
   if (!one) return;
   const path = one.currentSrc && new URL(one.currentSrc).pathname;
   if (path && import.meta.env.PROD) void navigator.serviceWorker?.ready.then(({ active }) => active?.postMessage({ photo: path }));
-  setTimeout(() => one.remove(), FADE * 1000 + 100);
+  setTimeout(() => {
+    one.parentElement!.style.transition = '';
+    one.remove();
+  }, FADE * 1000 + 100);
 }
