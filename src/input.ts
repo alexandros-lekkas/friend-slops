@@ -158,6 +158,8 @@ export class Controls extends Steering {
   private twice = false;
   /** Keys, mouse, thumbs and pad all go through here. */
   press(key: string): void {
+    // Remote keyboards can send another keydown without marking it as a repeat.
+    if (key === 'KeyF' && this.down.has(key)) return;
     this.down.add(key);
     this.taps.add(key);
     if (key === 'KeyV') this.first = !this.first;

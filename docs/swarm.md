@@ -56,11 +56,15 @@ Adding a game is straightforward, and it looks and feels good from the first day
 
 ## The plaza
 
-A grassy clearing in Hungry Totem's own jungle, by day, that feels like a part of that map: grass, worn stone and earth ways, rocks, big trees, hills in the haze. A place to hang about with friends: somewhere to sit together, an open middle, and a parkour over rocks, roots, logs, ropes and ledges up to a view worth the climb. The stone mouth of Hungry Totem and the front door of the casino both belong to the place. The bar for its feel is a painting: `bar/day-target.jpg` in `~/.cache/friend-slops-swarm/`.
+A grassy clearing by a waterfall in a warm old oak forest, by day, made with the same care as Hungry Totem's map but neutral ground: no palms or big tropical leaves, no block or ball trees. Each gate brings its own world only right around itself and blends into the forest within a few steps. In it: grass, worn stone and earth ways, rocks, big trees, hills in the haze. A place to hang about with friends: somewhere to sit together, an open middle, and a parkour over rocks, roots, logs, ropes and ledges up to a view worth the climb. The stone mouth of Hungry Totem and the front door of the casino both belong to the place. The bar for its feel is a painting: `bar/day-target.jpg` in `~/.cache/friend-slops-swarm/`.
 
 ## Hands in first person
 
 No idle hands on the screen, in any game. Hands come in only for an action (take, throw, pay, deal, pull, wave, eat), quickly and with weight, and leave again. What somebody carries may stay in view, low at the side, because it tells them something. One shared set of hands and actions, in the person's own skin and sleeves.
+
+## People
+
+The bar is the eight originals of Hungry Totem, shown beside ours in every judging picture. Put among them, nobody could tell which are new. Plain white oval eyes, hardly any face, one bold thing at most (moustache, beard, glasses). Hair of a few big matt masses. Oversized simple headgear. Everybody in their own clothes, not one garment in ten colours. One body and head size; stance and clothes make the difference.
 
 ## The look: Hungry Totem's own
 
