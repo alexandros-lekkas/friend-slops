@@ -50,7 +50,7 @@ export function spin(g: Game) {
     const pay = moneyWheelPay(b.pick, f.result);
     p.cash += b.amt * (pay - 1);
     if (w.players.length === 2 && pay > 0 && b.amt > 0 && top > b.amt) {
-      p.cash += Math.floor(b.amt * pay * (top / b.amt - 1));
+      p.cash += (top - b.amt) * pay;
     }
   }
   w.until = w.clock + REVEAL;

@@ -298,7 +298,7 @@ it('brings both players back for a two-player final duel', () => {
   expect(standings(w).filter((s) => !s.out)).toHaveLength(2);
 });
 
-it('pays the smaller winning stake more in a two-player duel', () => {
+it.each([[400, 200], [6, 5]])('pays the smaller winning stake more in a two-player duel (%i vs %i)', (large, small) => {
   const g = started(3, 2), w = g.world;
   w.day = DAYS;
   w.players[0].cash = debt(DAYS) + 2000;
@@ -306,14 +306,14 @@ it('pays the smaller winning stake more in a two-player duel', () => {
   close(g);
   expect(w.phase).toBe('final');
   const [rich, poor] = w.players[0].cash >= w.players[1].cash ? w.players : [w.players[1], w.players[0]];
-  g.act(rich.id, { k: 'final', pick: 0, amt: 400 });
-  g.act(poor.id, { k: 'final', pick: 0, amt: 200 });
+  g.act(rich.id, { k: 'final', pick: 0, amt: large });
+  g.act(poor.id, { k: 'final', pick: 0, amt: small });
   const before = [rich.cash, poor.cash];
   const h = new Game(structuredClone(w), () => 0);
   next(h);
   expect(h.world.final?.result).toBe(0);
-  expect(h.world.players[rich.id].cash).toBe(before[0] + 400);
-  expect(h.world.players[poor.id].cash).toBe(before[1] + 600);
+  expect(h.world.players[rich.id].cash).toBe(before[0] + large);
+  expect(h.world.players[poor.id].cash).toBe(before[1] + 2 * large - small);
 });
 
 it('leaves a four-player final on the old shared spin', () => {

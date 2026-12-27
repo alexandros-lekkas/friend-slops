@@ -81,7 +81,9 @@ function round(s: number, luck: Luck, bold: boolean, amt: number, lanes: number[
 
 function survey(size: number, n: number) {
   const out = Array<number>(DAYS).fill(0), counts = out.slice(), humans = out.slice();
-  const used = { pusher: 0, cups: 0, liars: 0 };
+  const used = Object.fromEntries([...games.map((s) => PLACES[s].kind), 'cups'].map((kind) => [kind, 0]));
+  const totals = games.map((s) => ({ kind: PLACES[s].kind, rounds: 0, wins: 0, staked: 0, paid: 0 }));
+  const bySeat = new Map(games.map((s, i) => [s, totals[i]]));
   let walking = 0, longest = 0;
   const walk = (...args: Parameters<typeof travel>) => {
     const time = travel(...args);
@@ -101,7 +103,7 @@ function survey(size: number, n: number) {
       cash: w.players[0].cash, owes: due(w),
     }));
     const played = new Set<string>();
-    let third: number | undefined, later = false;
+    let later = false;
     // Jump to a phase boundary between regulars' pathfinding ticks.
     const advance = () => { w.clock = Math.ceil(w.until * 5) / 5 + 0.03; g.step(); };
     for (let day = 1; day <= DAYS; day++) {
@@ -178,6 +180,11 @@ function survey(size: number, n: number) {
           const goal = missing > 0 && DAY - time <= 60 ? missing : Math.floor(p.cash * (bold ? 0.34 : weak ? 0.23 : 0.11));
           const amt = kind === 'liars' ? ANTE : kind === 'pusher' ? COIN : Math.min(p.cash, limit(w), Math.max(5, goal));
           const pay = Math.floor(amt * round(s, luck, bold, amt, lanes) + 1e-6);
+          const total = bySeat.get(s)!;
+          total.rounds++;
+          total.wins += Number(pay > amt);
+          total.staked += amt;
+          total.paid += pay;
           p.cash -= amt;
           payRound(w, s, [{ s, bet: { p: p.id, amt, pay, pick: 0 } }]);
         }
@@ -203,25 +210,26 @@ function survey(size: number, n: number) {
       advance(); g.step();
       if (w.dragging) advance();
       const alive = standings(w).filter((s) => !s.out);
-      if (day === 3 && alive[0] && alive[0].cash !== alive[1]?.cash) { third = alive[0].p; leaders++; }
       if (w.phase === 'over') {
         empty++;
         if (day < DAYS) early++;
         break;
       }
       if (day === DAYS) {
+        const leader = alive[0]?.worth !== alive[1]?.worth ? alive[0]?.p : undefined;
+        if (leader !== undefined) leaders++;
         for (const p of w.players) if (!p.out) g.act(p.id, { k: 'final', amt: Math.floor(p.cash * [0.2, 0.8, 0.5][style(p.id)]), pick: pick(3, luck) });
         advance(); advance();
         const winners = standings(w).filter((s) => !s.out);
         if (!winners.length) empty++;
-        if (third !== undefined && winners[0]?.p === third && winners[0].cash !== winners[1]?.cash) held++;
+        if (leader !== undefined && winners[0]?.p === leader && winners[0].worth !== winners[1]?.worth) held++;
       } else {
         for (const p of w.players) if (!p.out) g.act(p.id, { k: 'perk', perk: perks[pick(3, luck)] });
         advance();
       }
     }
     if (w.phase !== 'over') throw Error('Evening did not finish');
-    for (const k of Object.keys(used) as (keyof typeof used)[]) used[k] += Number(played.has(k));
+    for (const k of Object.keys(used)) used[k] += Number(played.has(k));
     seconds += w.clock;
     any += Number(later);
   }
@@ -229,7 +237,8 @@ function survey(size: number, n: number) {
   return { size, later: pct(any), safe: pct(safe, careful), eviction: out.map((a) => pct(a)), returned: pct(returns, tickets),
     allOuts: pct(returns, evictions), held: pct(held, leaders), empty: pct(empty), early: pct(early), seconds: Math.round(seconds / n),
     meanOut: counts.map((c) => +(c / n).toFixed(2)), peopleOut: humans.map((c) => +(c / n).toFixed(2)),
-    walking: +(walking / n / size).toFixed(1), longest: +longest.toFixed(1), use: Object.values(used).map((u) => pct(u)),
+    walking: +(walking / n / size).toFixed(1), longest: +longest.toFixed(1), tables: totals.map(({ kind, rounds, wins, staked, paid }) => ({ kind, use: pct(used[kind]), rounds,
+      wins: pct(wins, rounds), returned: pct(paid, staked) })), cups: pct(used.cups),
     perks: choices.map(([a, b]) => pct(b, a)) };
 }
 
