@@ -30,37 +30,30 @@
   .status { left: 108px; right: 56px; font-size: 13px; top: 20px; }
 }
 
-/* The brass rail belongs to these seven tables. The rest of the casino shares its finishes. */
-#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses]) {
-  border: 4px solid transparent;
-  border-radius: 24px 24px 17px 17px;
-  background:
-    linear-gradient(175deg, #fff5cd24, transparent 23%) padding-box,
-    linear-gradient(#ffc67d38, transparent 9px, transparent 90%, #1203038c) padding-box,
-    repeating-linear-gradient(178deg, transparent 0 2px, #ffc98606 3px, #25080826 4px 5px) padding-box,
-    radial-gradient(ellipse at 42% -20%, #5e291e, #361317 64%, #200c10) padding-box,
-    var(--rim) border-box;
-  box-shadow: inset 0 0 0 2px #260b0b, inset 0 0 0 3px #d5934b77, inset 0 3px 14px #160506dd, 0 1px 0 #fcd589, 0 5px 0 #673713, 0 6px 18px #130505a8;
-  grid-template-columns: minmax(0, 1fr);
-  color: var(--bone);
-  font-variant-numeric: tabular-nums;
-
-  & h2 {
-    display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 900;
-    color: #ffe3a2; text-shadow: 0 1px 0 #965724, 0 2px 0 #381012, 0 3px 4px #130504;
+/* The felt and rail show through between the controls. */
+:host(.seated) #hud:has(#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])) #ranks { display: none; }
+#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])[data-kind] {
+  --bar-width: 640px;
+  left: 50%; right: auto; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom));
+  width: min(var(--bar-width), calc(100vw - 18px)); gap: 7px; padding: 0; border: 0; background: none;
+  box-shadow: none; overflow: visible; pointer-events: none; grid-template-columns: minmax(0, 1fr);
+  color: var(--bone); font-variant-numeric: tabular-nums;
+  & :is(button, details, .pass-to) { pointer-events: auto; }
+  & h2 { display: none; }
+  & header { position: absolute; right: min(0px, var(--bar-width) / 2 + 12px - 50vw); bottom: calc(100dvh - 128px); width: auto; gap: 5px; }
+  & .close { background: #210c0bbd; border-radius: 50%; }
+  & :is(.stakes, .money, .closed, .wait:not(:empty), .pays, .said:not(:empty), .pass-to, .nets, .landed, .table-rules:not([open])) {
+    background: #210c0bd9; border-radius: 24px; padding: 4px 8px;
   }
-  & h2::before {
-    content: ''; width: 10px; height: 10px; transform: rotate(45deg);
-    background: conic-gradient(#ffdf94 25%, #ae6927 0 50%, #d49237 0 75%, #ffefb7 0);
-    box-shadow: 1px 1px 0 #321108, 0 0 0 2px #31120e, 0 0 0 3px #cf8a38;
-  }
-  & header { gap: 8px; }
+  & .wait { font-size: 17px; text-align: center; }
+  & .wait:empty { display: none; }
+  & .line { height: 52px; }
   & .close { display: grid; place-content: center; padding: 0; color: #f7dab0; }
   & .close .icon { width: 30px; height: 30px; background: #21090988; border: 1px solid #e6ad6255; border-radius: 50%; font-size: 21px; }
   & :is(.big, .tool) {
     --face: var(--lacquer);
     border: 2px solid transparent;
-    border-radius: 16px;
+    border-radius: 28px;
     background: var(--face) padding-box, var(--rim) border-box;
     box-shadow: inset 0 0 0 1px #280c0a99, inset 0 3px 3px #ffefcf38, 0 3px 0 #734018, 0 5px 5px #15030499;
     text-shadow: 0 1px 2px #250906;
@@ -96,9 +89,9 @@
   }
   & :is(button, summary):focus-visible { outline: 3px solid white; outline-offset: 2px; }
   & .chip:active { transform: translateY(2px); }
-  & .table-rules { position: absolute; top: 7px; left: 47%; width: auto; }
+  & .table-rules { position: absolute; left: auto; right: min(0px, var(--bar-width) / 2 + 12px - 50vw); top: auto; bottom: calc(100dvh - 182px); width: auto; }
   & .table-rules summary { display: grid; place-items: center; min-height: 44px; padding-inline: 12px; color: #f4d7ae; font-size: 15px; }
-  & .table-rules[open] { inset: 4px; background: #341517; border-radius: 14px; padding: 6px 12px; display: flex; align-items: center; gap: 8px; max-width: none; z-index: 3; color: var(--ink); }
+  & .table-rules[open] { inset: auto 0 0; min-height: 110px; background: #341517; border-radius: 14px; padding: 6px 12px; display: flex; align-items: center; gap: 8px; max-width: none; z-index: 3; color: var(--ink); }
   & .table-rules[open] summary { border: 1px solid var(--brass); border-radius: 12px; }
   & .table-rules p { margin: 0; }
   & :is(.status, .wait):not(:empty)::after { content: 's'; }
@@ -129,22 +122,14 @@
 #panel .moves [data-key] { padding-top: 10px; }
 :host(.touch) #panel .moves [data-key] { padding-top: 4px; }
 
-#panel[data-kind=craps] .pair { grid-template-columns: minmax(0, 1fr) 212px; }
-#panel .lanes { display: grid; height: 100%; gap: 6px; grid-template-columns: 2fr 3fr; }
-#panel .lanes .big { padding: 3px; font-size: 17px; }
-#panel[data-kind=craps] .said { left: 52%; right: 60px; justify-content: flex-end; gap: 8px; }
-#panel[data-kind=craps] .table-rules { left: 161px; }
-#panel[data-kind=craps] .table-rules[open] { inset: 4px; }
-@media (max-width: 640px), (max-height: 520px) and (orientation: landscape) {
-  #panel[data-kind=craps] .pair { grid-template-columns: minmax(0, 1fr); }
-  #panel[data-kind=craps] .said { position: static; justify-content: center; min-height: 18px; }
-}
-@media (max-width: 640px) and (orientation: portrait) {
-  :host(.seated) #hud:has(#panel:is([data-kind=blackjack], [data-kind=poker], [data-kind=roulette], [data-kind=craps], [data-kind=wheel], [data-kind=slots], [data-kind=horses])) #ranks {
-    top: 76px; left: auto; right: 12px;
-    & ol { display: flex; flex-direction: row-reverse; height: auto; gap: 4px; transition: none; }
-    & ol li { position: relative; transform: none; transition: none; order: calc(-1 * var(--row)); }
-    & .face { width: 23px; height: 23px; }
+#panel[data-kind=craps]:has(.pair) {
+  & .pair { grid-template: 52px / minmax(0, 1fr) 240px; height: auto; }
+  & .lanes { display: grid; height: 100%; gap: 6px; grid-template-columns: 2fr 3fr; }
+  & .lanes .big { padding: 3px; font-size: 17px; }
+  & .said { position: absolute; inset: auto auto calc(100% + 6px); min-height: 0; justify-content: center; }
+  @media (max-width: 640px) {
+    & .pair { grid-template: 52px 48px / minmax(0, 1fr); gap: 6px; }
+    & .pair .left { justify-content: center; }
   }
 }
 
@@ -177,10 +162,6 @@
   #panel .table-rules[open] p { line-height: 1.2; font-size: 15px; }
   #panel .table-rules[open] summary { min-height: 36px; }
 }
-/* At eight seats the vertical standings can cover the outer hands. */
-@media (max-width: 1000px), (max-height: 600px) {
-  :host(.seated) #hud:has(#panel[data-kind=poker]) #ranks { display: none; }
-}
 @media (min-width: 641px) and (max-width: 810px) and (min-height: 521px) {
   .table-deck { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
 }
@@ -190,15 +171,8 @@
 #panel[data-kind=craps] .left:has(.pass-to) .money { font-size: 16px; }
 
 /* The rail itself is the bar for the buttons. Keep the centre clear for the hand. */
-:host(.seated) #hud:has(#panel[data-kind=poker]) #ranks { display: none; }
 #panel[data-kind=poker]:has(.table-deck) {
-  left: 50%; right: auto; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom));
-  width: min(460px, calc(100vw - 18px)); padding: 0; gap: 0; background: none;
-  border: none; box-shadow: none; overflow: visible; pointer-events: none;
-  & button { pointer-events: auto; }
-  & header { position: absolute; right: 0; bottom: calc(100% + 6px); width: auto; }
-  & h2 { display: none; }
-  & .close { border-radius: 50%; background: #210c0bbd; }
+  --bar-width: 460px; gap: 0;
   & .table-deck { display: block; min-height: 0; text-align: center; }
   & .moves { height: 48px; grid-template-columns: repeat(3,minmax(0,1fr)); }
   & .moves > :nth-child(2):not(:last-child) { grid-row: auto; grid-column: auto; }
@@ -214,7 +188,6 @@
   & .hand-name { bottom: 60px; left: 0; font: 900 17px/1.1 var(--head); }
   & .status:empty, & .hand-name:empty { display: none; }
   & .showdown { flex-direction: row; background: #240e0bde; border-radius: 16px; }
-  &:has(.status) header { right: -48px; bottom: 0; }
 }
 @media (max-width: 800px), (max-height: 520px) {
   #panel[data-kind=poker]:has(.table-deck) {
@@ -224,7 +197,6 @@
     & .left:has(.stakes) { left: 50%; bottom: 94px; }
     & .left:has(.money) { bottom: 57px; }
     & .status, & .hand-name { bottom: 59px; font-size: 14px; }
-    &:has(.status) header { right: 0; bottom: calc(100dvh - 124px); }
   }
 }
 #panel[data-kind=poker]:has(.table-deck) {

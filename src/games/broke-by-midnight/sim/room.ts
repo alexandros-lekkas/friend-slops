@@ -67,7 +67,8 @@ export const PLACES: Place[] = [
   { kind: 'rocket', name: 'Rocket', ...ROCKET, look: [ROCKET.x, 2.1, ROCKET.z], seats: row(ROCKET.x - 2.9, 1.16, 6, (x) => facing(x, ROCKET.z + 3.4, ROCKET.x, ROCKET.z)) },
   { kind: 'plinko', name: 'Plinko', ...PLINKO, look: [PLINKO.x, 2.05, PLINKO.z], seats: row(PLINKO.x - 2.9, 1.16, 6, (x) => facing(x, PLINKO.z + 3.6, PLINKO.x, PLINKO.z)) },
   { kind: 'horses', name: 'Horses', ...TRACK, look: [TRACK.x + 0.3, 0.4, TRACK.z], seats: row(-3.7, 1.48, 6, (z) => facing(12.5, z, TRACK.x, z * 0.5)) },
-  { kind: 'craps', name: 'Street Craps', ...CRAPS, look: [CRAPS.x, 0.88, CRAPS.z - 0.4], seats: arc(CRAPS.x, CRAPS.z) },
+  { kind: 'craps', name: 'Street Craps', ...CRAPS, look: [CRAPS.x, 0.88, CRAPS.z - 0.4], seats: [1, -1].flatMap((side) =>
+    [-1.34, 0, 1.34].map((x) => facing(CRAPS.x + x * side, CRAPS.z - 0.4 + side * 1.8, CRAPS.x, CRAPS.z - 0.4))) },
   { kind: 'wheel', name: 'Money Wheel', ...MONEY_WHEEL_AT, look: [MONEY_WHEEL_AT.x, 1.9, MONEY_WHEEL_AT.z],
     seats: row(MONEY_WHEEL_AT.x - 2.35, 0.94, 6, (x) => facing(x, MONEY_WHEEL_AT.z + 2.74 - 0.18 * (x - MONEY_WHEEL_AT.x) ** 2, MONEY_WHEEL_AT.x, MONEY_WHEEL_AT.z)) },
   { kind: 'hilo', name: 'Hi-Lo', ...HILO, look: [HILO.x, 0.88, HILO.z - 0.4], seats: arc(HILO.x, HILO.z) },

@@ -31,7 +31,7 @@ export const wheelFace = () => paint(1280, 1280, (g, w) => {
 export const LAYOUT = { w: 2.32, d: 1.2 };
 /** Standing up, for a phone held upright: the same boxes, with every word turned to be read from the far end. */
 export const felt = (g: CanvasRenderingContext2D, tall: boolean, reverse = false) => {
-  const a = LAYOUT.w / LONG, b = LAYOUT.d / WIDE, red = '#a81c2b', black = '#1b171d';
+  const a = LAYOUT.w / LONG, b = LAYOUT.d / WIDE, red = '#800714', black = '#1b171d';
   CELLS.forEach((c, pick) => {
     const x = (c.u - LONG / 2) * a, y = (c.v - WIDE / 2) * b, w = c.w * a, h = c.h * b;
     const color = pick === 0 ? '#12804a' : pick === RED || (pick <= 36 && REDS.has(pick)) ? red : pick === BLACK || pick <= 36 ? black : undefined;
