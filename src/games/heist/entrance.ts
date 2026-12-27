@@ -1,6 +1,6 @@
 import { game } from '../game';
 import { closing, heist, loot, stuck, target } from './rules';
-import { hall, hands, heard, moonlight, stance } from './scene';
+import { hall, hands, heard, moonlight, retreat, stance } from './scene';
 
 export default game({
   title: 'The Golden Goose', players: [1, 8], rules: heist, mood: moonlight, scene: hall,
@@ -10,6 +10,11 @@ export default game({
   inside: (x, z, pad) => Math.abs(x) + pad > 12.4 || z - pad < -18.9 || z + pad > 6.9,
   pose: (id, _count, runner) => stance(id, runner),
   arms: (w, id, time, person) => hands(w, id, time, { arms: person.arms.bind(person) }),
+  // Nothing of the round goes through here. It is how the camera takes a step back.
+  props(_scene, camera) {
+    let me: number | undefined;
+    return { press() {}, frame(s) { me = s?.me; return undefined; }, pose(_actor, id) { if (!id) retreat(camera, me); } };
+  },
   scores: w => w.players.map(p => w.state.bags[p.id].safe),
   winner(w) {
     const best = Math.max(...w.players.map(p => w.state.bags[p.id].safe));

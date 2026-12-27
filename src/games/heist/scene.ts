@@ -1,4 +1,4 @@
-import { AdditiveBlending, AlwaysDepth, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SpotLight, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { type PerspectiveCamera, AdditiveBlending, AlwaysDepth, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SpotLight, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
 import type { Anchors } from '../game';
 import type { Library } from '../gate';
 import type { Juice } from '../juice';
@@ -11,18 +11,20 @@ import { guard } from './guard';
 import { museum, VAN } from './hall';
 import { treasure } from './loot';
 import './heist.css';
-import { beamOn, closing, displays, goose, lasers, SHOW, stuck, type Cue, type Hall } from './rules';
+import { beamOn, closing, displays, goose, lasers, SHOW, stuck, ZAP, type Cue, type Hall } from './rules';
 
 export const moonlight: Mood = {
   ...night, sun: ['#a9c8ff', 2.1], sky: ['#8fb4e6', '#7d6a58', 0.95], direction: [-0.42, 0.84, -0.42], fog: ['#24435a', 0.008],
-  exposure: 1.42, lamps: [8.5, 1.5, 4], glow: 0.95, bloom: 0.6, saturation: 1.12, contrast: 1.05,
+  exposure: 1.42, lamps: [8.5, 1.5, 5], glow: 0.95, bloom: 0.6, saturation: 1.12, contrast: 1.05,
 };
 const { sin, cos, max, min, abs, exp, atan2, hypot, PI } = Math;
 const ease = (t: number) => { const k = max(0, min(1, t)); return k * k * (3 - 2 * k); };
-const RISE = 0.42;
+const RISE = 0.5;
 
+/** From inside, a shaft of light would only be fog. */
+const clear = (x: number, z: number) => eye ? ease((hypot(eye.x - x, eye.z - z) - 1) / 2.2) : 1;
 /** The world the pictures are drawn from, for `pose` and `event`. */
-let now: Hall | undefined, turning = 0, tap: Library['sound'] | undefined;
+let now: Hall | undefined, back = 0, eye: Vector3 | undefined, tap: Library['sound'] | undefined;
 const cues: Cue[] = [];
 export const heard = (e: Cue, sound: Library['sound']) => { tap = sound; cues.push(e); };
 export const spot = (seat: number) => now?.players[seat] ?? { x: 0, y: 0, z: 0 };
@@ -30,12 +32,31 @@ export const spot = (seat: number) => now?.players[seat] ?? { x: 0, y: 0, z: 0 }
 const shown = (w: Hall, id: number) => w.clock < w.state.bags[id].box ? SHOW - (w.state.bags[id].box - w.clock) : -1;
 const carries = (w: Hall, id: number) => w.state.lift.length === 2 && w.state.lift.includes(id);
 
+const starts: number[] = [];
+const spin = (id: number, t: number) => (starts[id] ?? 0) + PI + t * 1.5;
+
+/** A step back for whoever has their arms full of goose, or stands on a plinth. After the usual camera, before the names. */
+export function retreat(camera: PerspectiveCamera, me: number | undefined): void {
+  eye = camera.position;
+  if (me === undefined || !now?.clock) { back = 0; return; }
+  const want = carries(now, me) || now.state.lift.includes(me) ? 1.5 : shown(now, me) >= 0 ? 1.7 : 0;
+  back += (want - back) * 0.09;
+  if (back < 0.01) return;
+  const e = camera.matrixWorld.elements;
+  camera.position.set(max(-12, min(12, camera.position.x + e[8] * back)), camera.position.y + back * 0.14, max(-18.5, min(6.6, camera.position.z + e[10] * back)));
+  camera.rotateX(-0.045 * back);
+  camera.updateMatrixWorld();
+}
+
 /** On show they turn slowly on their plinth. Two with a goose face each other. */
 export function stance(id: number, runner: { x: number; y: number; z: number; yaw: number }): void {
   if (!now?.clock) return;
   const t = shown(now, id);
-  if (t >= 0) { runner.y = RISE * ease(t / 0.25) * ease((SHOW - t) / 0.2); runner.yaw = PI + turning * 1.3 + id; }
-  else if (carries(now, id)) {
+  if (t >= 0) { runner.y = RISE * ease(t / 0.25) * ease((SHOW - t) / 0.2); starts[id] ??= runner.yaw; runner.yaw = spin(id, t); return; }
+  delete starts[id];
+  const left = now.state.bags[id].zap - now.clock;
+  if (left > 0) { runner.y = abs(sin(left / ZAP * PI * 2)) * 0.45; runner.yaw += left * 14; return; }
+  if (carries(now, id)) {
     const pal = now.players[now.state.lift.find((n) => n !== id)!];
     if (hypot(pal.x - runner.x, pal.z - runner.z) > 0.2) runner.yaw = atan2(pal.x - runner.x, pal.z - runner.z);
   }
@@ -125,6 +146,13 @@ export function hall(scene: LitScene, signal: AbortSignal, juice: Juice) {
   signal.addEventListener('abort', () => { hud.remove(); now = tap = undefined; cues.length = 0; }, { once: true });
 
   museum(scene);
+  // The only sign in the house.
+  const { map: words } = paper(1024, 150, (c) => {
+    c.fillStyle = '#f2e5c8'; c.fillRect(0, 0, 1024, 150); c.strokeStyle = '#a72c3b'; c.lineWidth = 9; c.strokeRect(10, 10, 1004, 130);
+    c.fillStyle = '#a72c3b'; c.font = '900 74px Nunito, sans-serif'; c.fillText('Exit through the gift shop', 512, 80, 940);
+  });
+  const sign = new Mesh(new PlaneGeometry(4.8, 0.7), new MeshBasicMaterial({ map: words, color: '#d8d4cc' }));
+  sign.position.set(0, 6.05, 6.75); sign.rotation.y = PI; scene.add(sign);
   // What must never fade before the camera hangs in here: it is as wide as the hall.
   const room = new Group();
   room.add(new Mesh(box(26, 0.01, 26).translate(0, -20, 0), new MeshBasicMaterial()));
@@ -139,17 +167,17 @@ export function hall(scene: LitScene, signal: AbortSignal, juice: Juice) {
     lamp.position.set(d.x, 3.2, d.z); room.add(lamp);
     return { g, thing, glass, lamp, up: 0 };
   });
-  scene.lights.forEach((l, i) => { l.color.set('#ffc37d'); l.intensity = 34; l.position.set(i % 2 ? 5.5 : -5.5, 3.5, i < 2 ? -5 : -13); });
+  scene.lights.forEach((l, i) => { l.color.set('#ffc37d'); l.intensity = 34; l.position.set(i % 2 ? 5.5 : -5.5, 3.5, i < 2 ? -5 : -13); if (i === 4) l.position.set(0.6, 3.6, 8.2); });
 
   const star = bird(), spare = bird();
   room.add(star.root, spare.root);
   spare.root.position.set(VAN.x + 0.5, VAN.y, VAN.z); spare.root.rotation.y = PI;
-  const crownLight = new SpotLight('#ffd58a', 95, 12, 0.36, 0.55, 1.1);
+  const crownLight = new SpotLight('#fff0cf', 80, 12, 0.36, 0.55, 1.1);
   crownLight.position.set(0, 7.6, goose.z + 4.2); crownLight.target.position.set(0, 1.5, goose.z);
   const halo = shaft(0.3, 1.5, 6.4, '#ffcf74', 0.22);
   halo.position.set(0, 4.1, goose.z);
   room.add(crownLight, crownLight.target, halo);
-  const HONKS = cry('HONK!', '#c8501f'); scene.add(HONKS);
+  const HONKS = cry('HONK!', '#c8501f'), ZAPS = cry('ZAP!', '#c22745'); scene.add(HONKS, ZAPS);
 
   const shutter = solid([shape(box(4.7, 4.9, 0.1), '#56646e', SMOOTH, { at: [0, 2.45, 0] }), ...Array.from({ length: 13 }, (_, i) => shape(box(4.7, 0.05, 0.07), '#8fa0aa', SMOOTH, { at: [0, 0.2 + i * 0.38, -0.05] })), shape(box(4.7, 0.2, 0.16), '#f2b53a', SMOOTH, { at: [0, 0.1, 0] })], smooth);
   shutter.position.z = 6.95; scene.add(shutter);
@@ -203,7 +231,7 @@ export function hall(scene: LitScene, signal: AbortSignal, juice: Juice) {
 
   return (w: Hall, dt: number, seconds: number, me: number, people: Anchors[]) => {
     if (w.clock < last) { packs.forEach((p) => p.root.removeFromParent()); packs.length = 0; cried = -9; alarm = -1; place.set(goose.x, 1.06, goose.z); }
-    last = w.clock; now = w; turning = seconds;
+    last = w.clock; now = w;
     const s = w.state, playing = w.clock > 0 && w.clock < closing, still = reducedMotion();
     for (const e of cues.splice(0)) cue(e, w, me);
 
@@ -222,7 +250,7 @@ export function hall(scene: LitScene, signal: AbortSignal, juice: Juice) {
       d.thing.visible = here; d.thing.scale.setScalar((0.82 + displays[i].value * 0.14) * max(0.01, d.up));
       d.thing.rotation.y = seconds * 0.5 + i;
       // An empty stand has its glass tipped off, and no light.
-      d.glass.visible = d.up > 0.5; (d.lamp.material as MeshBasicMaterial).opacity = 0.03 + 0.17 * d.up;
+      d.glass.visible = d.up > 0.5; (d.lamp.material as MeshBasicMaterial).opacity = (0.03 + 0.17 * d.up) * clear(d.g.position.x, d.g.position.z);
     });
 
     // The one everybody wants.
@@ -252,8 +280,12 @@ export function hall(scene: LitScene, signal: AbortSignal, juice: Juice) {
     star.root.scale.setScalar((b ? 0.92 : 1.22) * (away ? 0.01 : 1));
     star.pose({ turn: close < 14 ? turn : sin(seconds * 0.5) * 0.9, up: b ? 0.35 : close < 5 ? -0.25 : 0.05, honk: loud, wriggle: still ? 0.25 : b ? 1 : s.lift.length ? 0.55 : 0, walk }, seconds, dt);
     HONKS.visible = playing && c >= 0 && c < 0.8 && (!!b || walk > 0 || s.lift.length > 0);
-    if (HONKS.visible) { const k = 0.7 + 0.3 * ease(c / 0.12); HONKS.position.set(place.x, place.y + 2.35, place.z); HONKS.scale.set(1.5 * k, 0.75 * k, 1); }
-    halo.visible = !away; crownLight.intensity = away || b ? 30 : 95;
+    if (HONKS.visible) { const k = 0.7 + 0.3 * ease(c / 0.12); HONKS.position.set(place.x, place.y + (b ? 2.35 : 2.75), place.z); HONKS.scale.set(1.3 * k, 0.65 * k, 1); }
+    halo.visible = !away; (halo.material as MeshBasicMaterial).opacity = 0.22 * clear(goose.x, goose.z); crownLight.intensity = away || b ? 26 : 80;
+
+    const hit = playing ? w.players.filter((p) => w.clock < s.bags[p.id].zap).sort((p, q) => s.bags[q.id].zap - s.bags[p.id].zap)[0] : undefined;
+    ZAPS.visible = !!hit;
+    if (hit) { ZAPS.position.set(hit.x, 2.95, hit.z); ZAPS.scale.set(1.35, 0.68, 1); }
 
     const total = s.bags.reduce((sum, q) => sum + q.safe, 0);
     heap.forEach((g, i) => { g.visible = total > i * 3; });
@@ -275,7 +307,7 @@ export function hall(scene: LitScene, signal: AbortSignal, juice: Juice) {
       sleep[i].forEach((z, n) => {
         const t = (seconds * 0.55 + n / 3) % 1;
         z.visible = to.asleep && playing;
-        z.position.set(to.x + sin(t * 5 + n) * 0.14 + t * 0.35, 2.35 + t * 0.95, to.z); z.scale.set(0.55 * (0.5 + t * 0.7), 0.275 * (0.5 + t * 0.7), 1);
+        z.position.set(to.x + sin(t * 5 + n) * 0.14 + t * 0.35, 2.35 + t * 0.95, to.z); z.scale.set(0.95 * (0.5 + t * 0.7), 0.475 * (0.5 + t * 0.7), 1);
       });
     });
 
@@ -292,7 +324,7 @@ export function hall(scene: LitScene, signal: AbortSignal, juice: Juice) {
           const drop = max(0, 1 - t / 0.2), lift = ease((t - SHOW + 0.42) / 0.42);
           show.glass.position.y = drop * drop * 4 + lift * 4 + abs(sin(min(1, max(0, t - 0.2) / 0.3) * PI)) * 0.12;
           show.glass.rotation.z = lift * 0.3;
-          show.turn.rotation.y = turning * 1.3 + p.id + PI;
+          show.turn.rotation.y = spin(p.id, t);
         }
       }
       let pack = packs[p.id];

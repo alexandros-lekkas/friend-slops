@@ -4,9 +4,9 @@ import { SMOOTH } from '../../render/patterns';
 import { egg, limb, melt, mirror, sculpt } from '../../render/sculpt';
 import { rimmed } from '../../render/surface';
 
-export const GOLD = '#f6b42c';
+export const GOLD = '#f9c02f';
 /** Polished, and a little light of its own, so it is the first thing one sees. */
-export const gilt = rimmed(new MeshStandardMaterial({ vertexColors: true, roughness: 0.27, metalness: 0.42, emissive: '#7a4200', emissiveIntensity: 0.62 }), 0.4, { color: '#ffe9b0' });
+export const gilt = rimmed(new MeshStandardMaterial({ vertexColors: true, roughness: 0.27, metalness: 0.42, emissive: '#7a5200', emissiveIntensity: 0.55 }), 0.4, { color: '#ffe9b0' });
 const { sin, max, min, abs, exp, PI } = Math;
 const dot = (x: number, y: number, z: number, sx: number, sy: number, sz: number, color: string) => shape(ball(1, 16), color, SMOOTH, { at: [x, y, z], size: [sx, sy, sz] });
 /** What stands still of any goose here: a pear with a tail. Feet at y = 0, front towards +z. */
@@ -42,27 +42,27 @@ export function goose(body: string = GOLD, stuff: Material = gilt) {
   });
   let on: Group = torso;
   for (let i = 0; i < BONES; i++) {
-    const bone = new Group(), r = 0.185 - i * 0.012;
+    const bone = new Group(), r = 0.185 - i * 0.013;
     bone.position.set(0, i ? 0.125 : 0.86, i ? 0 : 0.34);
-    bone.add(solid([dot(0, 0.05, 0, r, r * 1.45, r, body)], stuff));
+    bone.add(solid([dot(0, 0.05, 0, r, r * 1.75, r, body)], stuff));
     on.add(bone);
     neck.push(on = bone);
   }
   const head = new Group(), jaw = new Group();
   head.position.set(0, 0.17, 0.05);
   on.add(head);
-  head.add(solid([dot(0, 0, 0, 0.2, 0.195, 0.235, body)], stuff), jaw);
-  head.add(solid([dot(0, -0.015, 0.31, 0.105, 0.055, 0.19, '#ef7a24'), dot(0, 0.045, 0.2, 0.09, 0.075, 0.1, '#ef7a24')], smooth));
+  head.add(solid([dot(0, 0, 0, 0.225, 0.215, 0.255, body)], stuff), jaw);
+  head.add(solid([dot(0, -0.015, 0.36, 0.1, 0.05, 0.25, '#e8661a'), dot(0, 0.045, 0.23, 0.085, 0.08, 0.13, '#e8661a')], smooth));
   jaw.position.set(0, -0.05, 0.13);
-  jaw.add(solid([dot(0, -0.012, 0.16, 0.085, 0.035, 0.17, '#d9611b'), dot(0, 0.012, 0.15, 0.05, 0.02, 0.12, '#c2293b')], smooth));
+  jaw.add(solid([dot(0, -0.014, 0.2, 0.08, 0.032, 0.21, '#c9500f'), dot(0, 0.008, 0.18, 0.05, 0.018, 0.14, '#a51f33')], smooth));
   const eyes = [-1, 1].map((s) => {
     const eye = new Group(), pupil = new Group(), lid = new Group();
-    eye.position.set(s * 0.125, 0.085, 0.13);
-    eye.rotation.y = s * 0.42;
-    eye.add(solid([dot(0, 0, 0, 0.092, 0.105, 0.05, '#fffaf0')], smooth), pupil, lid);
-    pupil.add(solid([dot(0, 0, 0.04, 0.045, 0.058, 0.02, '#241712'), dot(-0.014, 0.022, 0.056, 0.013, 0.015, 0.008, '#ffffff')], smooth));
+    eye.position.set(s * 0.12, 0.085, 0.175);
+    eye.rotation.y = s * 0.36;
+    eye.add(solid([dot(0, 0, 0, 0.098, 0.115, 0.062, '#fffaf0')], smooth), pupil, lid);
+    pupil.add(solid([dot(0, 0, 0.052, 0.05, 0.064, 0.02, '#241712'), dot(-0.016, 0.024, 0.069, 0.015, 0.017, 0.008, '#ffffff')], smooth));
     lid.position.y = 0.085;
-    lid.add(solid([dot(0, 0, 0.012, 0.115, 0.05, 0.075, body)], stuff));
+    lid.add(solid([dot(0, 0.02, 0.035, 0.105, 0.024, 0.045, '#8a4a10')], smooth));
     head.add(eye);
     return { pupil, lid, s };
   });

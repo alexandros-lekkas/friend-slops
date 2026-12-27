@@ -130,7 +130,7 @@ export function museum(scene: LitScene) {
   for (const x of [-5.4, 5.4]) shell.push(drum(x, 3.05, BACK + 0.7, 0.36, 0.44, 5.1, CREAM), cube(x, 0.25, BACK + 0.7, 1.12, 0.5, 1.12, '#9d968a'), cube(x, 5.8, BACK + 0.7, 1.12, 0.3, 1.12, CREAM));
   // The way in and out.
   for (const s of [-1, 1]) shell.push(cube(s * 7.9, HIGH / 2 + 1.2, FRONT + 0.2, 10.8, HIGH + 2.4, 0.4, TEAL), cube(s * 7.9, 0.65, FRONT - 0.06, 10.8, 1.3, 0.14, DEEP), cube(s * 2.65, 2.55, FRONT, 0.5, 5.1, 0.7, CREAM));
-  shell.push(cube(0, 6.95, FRONT + 0.2, 5, 4.1, 0.4, TEAL), cube(0, 5.2, FRONT, 6.2, 0.4, 0.85, CREAM), cube(0, 5.45, FRONT, 6.5, 0.12, 0.95, BRASS), shape(tube(0.24, 0.24, 0.3, 12), '#79f0b4', GLOW, { at: [0, 5.75, FRONT - 0.3], turn: [PI / 2, 0, 0] }));
+  shell.push(cube(0, 6.95, FRONT + 0.2, 5, 4.1, 0.4, TEAL), cube(0, 5.2, FRONT, 6.2, 0.4, 0.85, CREAM), cube(0, 5.45, FRONT, 6.5, 0.12, 0.95, BRASS), ...[-1, 1].map((s) => shape(ball(1, 12), '#79f0b4', GLOW, { at: [s * 2.75, 5.0, FRONT - 0.42], size: [0.15, 0.15, 0.1] })));
   // Ribs of a glass roof. Their shadows lie on the floor.
   for (const z of arch) shell.push(shape(new TorusGeometry(SIDE, 0.17, 6, 40, PI), CREAM, SMOOTH, { at: [0, HIGH, z], size: [1, 0.3, 1] }));
   for (let i = 1; i < 10; i++) { const a = i / 10 * PI; shell.push(cube(cos(a) * SIDE, HIGH + sin(a) * SIDE * 0.3, (BACK + FRONT) / 2, i === 5 ? 0.3 : 0.12, 0.12, FRONT - BACK, i === 5 ? BRASS : CREAM)); }
@@ -193,12 +193,12 @@ export function museum(scene: LitScene) {
 /** Outside: a lane, and a van with its doors open. */
 function street(scene: LitScene) {
   const p: Part[] = [cube(0, -0.1, FRONT + 9, 40, 0.2, 18, '#3f4a5c'), cube(0, 0.0, FRONT + 0.9, 7, 0.16, 1.5, '#8f8a84')];
-  const van = '#c9b48a', z = FRONT + 3.9;
+  const van = '#e2574c', z = FRONT + 3.1;
   p.push(block(3.1, 0.2, 4.2, '#2a2f38', SMOOTH, 0.05, { at: [0, 0.62, z + 0.7] }), block(3.1, 0.14, 4.2, van, SMOOTH, 0.06, { at: [0, 3.05, z + 0.7] }), cube(0, 1.8, z + 2.7, 3, 2.4, 0.12, '#ffcf82', GLOW));
   for (const s of [-1, 1]) {
-    p.push(block(0.12, 2.5, 4.2, van, SMOOTH, 0.04, { at: [s * 1.5, 1.85, z + 0.7] }), block(1.45, 2.35, 0.1, van, SMOOTH, 0.04, { at: [s * 2.1, 1.85, z - 1.85], turn: [0, s * 0.62, 0] }), shape(tube(0.46, 0.46, 0.3, 18), '#1d2026', SMOOTH, { at: [s * 1.5, 0.46, z + 0.2], turn: [0, 0, PI / 2] }), orb(s * 1.4, 0.85, z - 1.43, 0.13, '#ff5148', GLOW));
+    p.push(block(0.12, 2.5, 4.2, van, SMOOTH, 0.04, { at: [s * 1.5, 1.85, z + 0.7] }), block(1.45, 2.35, 0.1, van, SMOOTH, 0.04, { at: [s * 2.1, 1.85, z - 1.85], turn: [0, s * 0.62, 0] }), shape(tube(0.46, 0.46, 0.3, 18), '#1d2026', SMOOTH, { at: [s * 1.5, 0.46, z - 0.6], turn: [0, 0, PI / 2] }), orb(s * 1.4, 0.85, z - 1.43, 0.13, '#ff5148', GLOW));
   }
   for (let i = 0; i < 9; i++) { const x = (i - 4) * 5.2, h = 5 + abs(sin(i * 3)) * 4; p.push(cube(x, h / 2, FRONT + 17, 5, h, 3, i % 2 ? '#33405a' : '#2c3850'), ...[0, 1, 2].map((k) => cube(x - 1.4 + k * 1.4, h * 0.62, FRONT + 15.45, 0.7, 1, 0.1, (i + k) % 3 ? '#26304a' : '#ffc56b', (i + k) % 3 ? SMOOTH : GLOW))); }
   scene.add(solid(p, surface));
 }
-export const VAN = { x: 0, y: 0.72, z: FRONT + 3.2 };
+export const VAN = { x: 0, y: 0.72, z: FRONT + 2.1 };

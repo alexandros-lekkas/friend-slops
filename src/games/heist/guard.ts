@@ -99,7 +99,7 @@ export function guard() {
       bulb.visible = on > 0.5;
       pool.visible = beam.visible = on > 0.02;
       for (const o of [pool, beam]) o.material.color.copy(WARM).lerp(ANGRY, cross * 0.6);
-      pool.material.opacity = 0.5 * on; beam.material.opacity = 0.2 * on;
+      pool.material.opacity = 0.62 * on; beam.material.opacity = 0.34 * on;
       light.intensity = 30 * on;
       light.color.copy(WARM).lerp(ANGRY, cross * 0.45);
     },
