@@ -39,6 +39,13 @@ function berth(p: Runner) {
   const a = [0, 4, 2, 6, 1, 5, 3, 7][p.id] * Math.PI / 4;
   Object.assign(p, walker(2.6 * sin(a), 2.4 * cos(a), atan2(-sin(a), -cos(a))));
 }
+/** Swimmers are always next to the raft, never under it. */
+function beside(w: Voyage, p: { x: number; z: number }) {
+  const x = beam(w) + 0.5, z = LENGTH + 0.5;
+  if (Math.abs(p.x) >= x || Math.abs(p.z) >= z) return;
+  if (x - Math.abs(p.x) < z - Math.abs(p.z)) p.x = p.x < 0 ? -x : x;
+  else p.z = p.z < 0 ? -z : z;
+}
 function closest(w: Voyage, p: Runner, reach = Infinity) {
   let near: Runner | undefined;
   for (const q of dry(w)) {
@@ -155,13 +162,9 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
       return;
     }
     if (s.wet[p.id]) {
-      // Slow in the water, always beside the raft and never under it.
+      // Slow in the water.
       p.x -= p.vx * 0.35 * TICK; p.z -= p.vz * 0.35 * TICK;
-      const x = beam(w) + 0.5, z = LENGTH + 0.5;
-      if (Math.abs(p.x) < x && Math.abs(p.z) < z) {
-        if (x - Math.abs(p.x) < z - Math.abs(p.z)) p.x = p.x < 0 ? -x : x;
-        else p.z = p.z < 0 ? -z : z;
-      }
+      beside(w, p);
       p.x = clamp(p.x, -BEAM - 2.4, BEAM + 2.4); p.z = clamp(p.z, -LENGTH - 2.4, LENGTH + 1.5);
       p.y = SEA - 1 + s.climb[p.id] * 0.8; p.vy = 0; p.grounded = false;
       return;
@@ -314,6 +317,7 @@ export const keel = walking<Voyage['state'], { k: 'shove' }, Noise>({
         p.x = clamp(p.x, 0.6 - beam(w), beam(w) - 0.6); p.z = clamp(p.z, 0.6 - LENGTH, LENGTH - 0.6);
         s.wet[s.victor] = false; s.wins[s.victor]++; sounds.push('crowd-cheer');
       }
+      for (const p of w.players) if (s.wet[p.id]) beside(w, p);
       s.rest = w.clock + 3;
     }
   },

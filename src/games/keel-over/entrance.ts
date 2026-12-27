@@ -67,11 +67,12 @@ export default game({
     const s = w.state, now = age(w), by = s.by[me];
     if (s.rest) return s.victor < 0 ? 'Everybody is wet!' : s.victor === me ? 'You stayed dry!' : w.players[s.victor].name + ' stayed dry!';
     if (s.wet[me]) {
+      if (now >= LAST - 4 && now < LAST) return 'Last chance to climb!';
       if (now < LAST) return w.clock - s.fell[me] < 1.6 && by >= 0 ? w.players[by].name + ' got you!' : 'Swim to the raft!';
-      return 'Pull them in!';
+      return now < LAST + 2.5 ? 'No more climbing back!' : 'Pull them in!';
     }
     if (now >= KEEL - 1) return 'She’s going over!';
-    if (now >= LAST - 1.5 && now < LAST + 3) return 'No more climbing back!';
+    if (now >= LAST && now < LAST + 2.5) return 'It’s breaking up!';
     if (now < GO) return s.round === 1 ? 'Last one dry wins' : 'Round ' + s.round;
     if (s.round === 1 && now < 9 && s.wind[me] < 0 && !matchMedia('(pointer: coarse)').matches) return (document.body.dataset.pad === undefined ? keyOf('KeyE').replace(/^Key/, '') : 'X') + ' to shove';
     if (s.surprise >= 0 && w.clock - s.surpriseAt < 2) return ['A log!', 'A fish!', 'Gulls!'][s.surprise] ?? '';
