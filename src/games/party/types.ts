@@ -20,6 +20,8 @@ export interface Rules<W extends PartyWorld, A, E> {
   /** A game can start as soon as the invited players have acknowledged their seats. */
   start?(game: Sim<W, A, E>): void;
   over(world: W): boolean;
+  /** How high the ground is there for this seat, for drawing. Whoever moves the bodies uses the same. */
+  floor?(world: W, x: number, z: number, seat: number): number;
   /** Seats a new friend may take now. Without an answer, every one nobody sits in. */
   open?(world: W): number[] | undefined;
   /** Seconds to show the results before returning automatically. Omit to wait for the host. */
