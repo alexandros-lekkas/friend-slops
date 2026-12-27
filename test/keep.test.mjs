@@ -36,6 +36,15 @@ it('refuses a cutover without the previous page or a deferred chunk, and keeps U
   files['/assets/ultra-abc.js'] = 'hi';
   expect(await keep(dir, 'https://x', site(files), NOW, true)).toBe(2);
 });
+it('does not expire the lazy file that both builds still need', async () => {
+  const shared = 'import("./ultra-abc.js")';
+  writeFileSync(join(dir, 'sw.js'), worker('/assets/index-after.js'));
+  writeFileSync(join(dir, 'assets/index-after.js'), shared);
+  writeFileSync(join(dir, 'assets/ultra-abc.js'), 'mine');
+  const files = { '/sw.js': worker('/assets/index-before.js'), '/assets/index-before.js': shared };
+  expect(await keep(dir, 'https://x', site(files), NOW, true)).toBe(1);
+  expect(JSON.parse(readFileSync(join(dir, 'kept.json'), 'utf8'))[0][0]).toBe('/assets/index-before.js');
+});
 it('goes on without a file it cannot get, and without a list of kept ones', async () => {
   expect(await keep(dir, 'https://x', site({ '/sw.js': worker('/assets/a-1.js', '/assets/b-1.js'), '/assets/b-1.js': 'b' }), NOW)).toBe(1);
 });
