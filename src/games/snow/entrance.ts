@@ -7,7 +7,7 @@ import './snow.css';
 
 export default game({
   title: 'Snowcap Scramble',
-  players: [2, 8],
+  players: [1, 8],
   rules: snow,
   mood: blueHour,
   color: '#a4dbf0',
