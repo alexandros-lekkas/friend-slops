@@ -24,7 +24,7 @@ import { Toys } from './toys';
 import { X, Z } from './day';
 import { walker } from '../sim/stride';
 import { Hands } from './hands';
-import { GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
+import { ARRIVE, GATES, RADIUS, along, arrival, clearBehind, ground, seatAt, onPad, outside, packPlace, padOf, readPlace, throughGate, walk, type Gate, type Walker } from './layout';
 import { Slop } from './slop';
 import { Wipe } from './wipe';
 import { build, type Built } from './place';
@@ -280,19 +280,23 @@ export class Plaza {
     const me = this.bodies[this.me] ?? { ...walker(), ...arrival(0) };
     const [w, h] = [innerWidth, pictureHeight()];
     camera.aspect = w / h;
+    // Frame both gates on narrow phones. Keep the walk straight down the path.
+    const narrow = min(1, max(0, (0.66 - camera.aspect) * 5));
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
       const wide = w > h, off = wide ? -0.37 : -1.32, back = wide ? 4.82 : 5.92, sway = sin(performance.now() / 4000) * 0.12;
       camera.fov = wide ? 56 : 68;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
-      camera.lookAt(this.place.out(me.x + (wide ? -2.25 : 0.44), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
+      camera.lookAt(this.place.out(me.x + (wide ? -2.25 : 0.44 + narrow * 0.82), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
       if (camera.view?.enabled) camera.clearViewOffset();
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       SEEN.value.set(this.place.out(me.x, 0, me.z).x, this.eye.z);
       return;
     }
-    this.follow.update(camera, { ...me, y: ground(me.x, me.z) + me.y }, hands, dt, clearBehind, cut);
+    const near = max(0, 1 - hypot(me.x, me.z - ARRIVE) / 7);
+    const yaw = hands.yaw - 0.19 * narrow * near * max(0, -cos(hands.yaw));
+    this.follow.update(camera, { ...me, y: ground(me.x, me.z) + me.y }, { yaw, pitch: hands.pitch }, dt, clearBehind, cut);
     camera.position.add(this.place.root.position);
     // Ease from the live title into the moving follow camera. Input stays live.
     const start = this.titleStart;
