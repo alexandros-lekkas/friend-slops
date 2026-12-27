@@ -1,190 +1,104 @@
-/** What stands on the plaza: a round toy park in the sky that belongs to no game. Only the corner before a gate looks like the game behind it. */
+/** Everybody lands at the same beach. */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { DecorKind } from '../sim/island';
-import { ball, box, rand, shape, solid, surface, tube } from '../render/kit';
+import { Clay, clayed } from '../render/clay';
 import { shapeOf } from '../render/land';
-import { SCENERY, makeTotem, type Totem } from '../render/models';
-import { GROUND, MOSSY, WORN, WOOD_Z } from '../render/patterns';
-import { draws, shades, slim, whole } from '../render/thrift';
+import { LIVING, WOOD_X } from '../render/patterns';
+import { slim, thrifty } from '../render/thrift';
 import { breathe } from '../render/warm';
-import { FLOOR, GATES, PAD, RADIUS, along, padOf, type Gate } from './layout';
+import { daylight } from './day';
+import { woods } from './oak';
+import { grove, island } from './garden';
+import { lintel, midnight, temple } from './gates';
+import { horizon } from './horizon';
+import { camp, crossings, falls, lagoon, spray } from './lagoon';
+import { FLOOR, GATES, HULL, LEVEL, TREES, RADIUS, TORCHES, along, ground, land, soil } from './layout';
+import type { Playground } from './toys';
+import { lookout } from './lookout';
 
-const { sin, cos, PI, hypot, max, round } = Math;
-type Spot = [x: number, z: number, scale: number, turn: number];
-type Geo = THREE.BufferGeometry;
-
-const made = (parts: Geo[], shadow = true): THREE.Mesh => {
-  const mesh = new THREE.Mesh(mergeGeometries(parts)!, surface);
-  mesh.castShadow = shadow;
-  mesh.receiveShadow = true;
-  return mesh;
-};
-const part = (g: Geo, color: THREE.ColorRepresentation, at?: [number, number, number], turn?: [number, number, number], size?: [number, number, number] | number) => shape(g, color, WORN, { at, turn, size });
-
-const [CREAM, NAVY, GOLD, WHITE, RED] = ['#fff1d0', '#25356e', '#f6bd3a', '#ffffff', '#e8453c'];
-
-/** A slice of a ring lying flat. */
-const slice = (inner: number, outer: number, color: string, y: number, from = 0, wide = PI * 2, pattern = WORN) =>
-  shape(new THREE.RingGeometry(inner, outer, max(2, round(wide * 16)), 1, from, wide).rotateX(-PI / 2), color, pattern, { at: [0, y, 0] });
-/** Something flat with an outline of its own, as thick as `h`. x to the right, the other to where one walks. */
-const slab = (points: [number, number][], h: number, color: string) => {
-  const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth: h, bevelEnabled: false });
-  return shape(g.rotateX(-PI / 2), color, WOOD_Z);
-};
-
-/** The round floor, the grass, and a coloured way with teeth to each gate. */
-function* floor(): Generator<THREE.Mesh> {
-  const rim = RADIUS + 1.5;
-  const parts: Geo[] = [
-    slice(0, FLOOR, CREAM, 0), slice(FLOOR - 0.35, FLOOR, GOLD, 0.012), slice(FLOOR, FLOOR + 1.1, NAVY, 0), slice(FLOOR + 1.1, FLOOR + 1.35, CREAM, 0.006),
-    slice(RADIUS - 0.5, rim, CREAM, 0.004), slice(RADIUS - 0.75, RADIUS - 0.5, RED, 0.01),
-  ];
-  // Rays from the middle, as on a drum.
-  for (let i = 0; i < 12; i++) parts.push(slice(0, FLOOR - 0.9, i % 2 ? '#ffd98a' : '#ffb45e', 0.01, (i / 12) * PI * 2, PI / 12));
-  for (let i = 0; i < 40; i++) parts.push(part(tube(0.13, 0.13, 0.03, 10), GOLD, [sin((i / 40) * PI * 2) * (FLOOR + 0.55), 0.01, cos((i / 40) * PI * 2) * (FLOOR + 0.55)]));
-  yield made(parts, false);
-  yield made([slice(FLOOR + 1.35, RADIUS - 0.75, '#617b40', 0, 0, PI * 2, GROUND)], false);
-  // Scallops round the edge, over a belly in stripes: from the side one sees that it floats.
-  const edge: Geo[] = [];
-  for (let i = 0; i < 48; i++) edge.push(part(new THREE.CylinderGeometry(1.36, 1.36, 0.7, 14), i % 2 ? '#3f8fe0' : RED, [sin((i / 48) * PI * 2) * rim, -0.4, cos((i / 48) * PI * 2) * rim]));
-  edge.push(part(tube(rim + 0.35, rim + 0.2, 0.34, 72), CREAM, [0, -0.2, 0]));
-  for (const [i, color] of [NAVY, CREAM, '#3f8fe0', CREAM, NAVY].entries()) edge.push(part(tube(rim * cos(i * 0.31), rim * cos((i + 1) * 0.31), 2.6, 48), color, [0, -1.9 - i * 2.6, 0]));
-  yield made(edge, false);
-  const ways: Geo[] = [];
-  for (const g of GATES) {
-    const [near, far] = [FLOOR - 0.35, RADIUS + 1.2], teeth = 18;
-    const saw = (half: number, deep: number): [number, number][] => {
-      const side = Array.from({ length: teeth * 2 + 1 }, (_, i): [number, number] => [half + (i % 2 ? deep : 0), near + ((far - near) * i) / (teeth * 2)]);
-      return [...side, ...side.map(([x, y]): [number, number] => [-x, y]).reverse()];
-    };
-    for (const [half, deep, h, color] of [[1.62, 0, 0.02, CREAM], [1.18, 0.26, 0.032, g.color]] as const) ways.push(slab(saw(half, deep), h, color).rotateY(-g.turn));
-    // A light line down the middle.
-    ways.push(slab([[-0.14, near], [0.14, near], [0.14, far], [-0.14, far]], 0.038, '#ffffff').rotateY(-g.turn));
-  }
-  ways.push(slab([[-1.5, -(RADIUS + 1)], [1.5, -(RADIUS + 1)], [1.5, -FLOOR], [-1.5, -FLOOR]], 0.03, CREAM));
-  yield made(ways, false);
-}
-
-/** Round trees, hedges, flowers and balloons on the lawns, off every way. */
-function garden(): THREE.Mesh {
-  const parts: Geo[] = [];
-  const clear = (x: number, z: number, room: number) => GATES.every((g) => { const a = Math.atan2(x, -z) - g.turn, r = hypot(x, z); return cos(a) < 0 || Math.abs(sin(a) * r) > room; }) && !(z > 0 && Math.abs(x) < room);
-  for (const [turn, scale] of TREES) {
-    const [x, z] = along(turn, RADIUS + 0.35), g = ['#36a848', '#46b83c', '#2c9d62'][round(rand(turn * 9) * 2)];
-    parts.push(part(tube(0.16 * scale, 0.22 * scale, 1.5 * scale, 10), '#a8683c', [x, 0.75 * scale, z]), part(ball(1.02 * scale, 22), g, [x, 2.2 * scale, z]), part(ball(0.72 * scale, 18), g, [x, 3.15 * scale, z]));
-    for (let i = 0; i < 6; i++) { const a = i * 2.4 + turn; parts.push(part(ball(0.12 * scale, 8), i % 2 ? RED : GOLD, [x + sin(a) * 0.98 * scale, (1.9 + (i % 3) * 0.32) * scale, z + cos(a) * 0.98 * scale])); }
-  }
-  for (let i = 0; i < 90; i++) {
-    const a = rand(i + 5) * PI * 2, r = FLOOR + 2 + rand(i + 400) * (RADIUS - FLOOR - 3.4), [x, z] = [sin(a) * r, cos(a) * r];
-    if (!clear(x, z, 2.1)) continue;
-    const c = [WHITE, '#ff8fb8', GOLD, '#9ad4ff'][i % 4];
-    parts.push(part(tube(0.015, 0.02, 0.2, 5), '#2f8a34', [x, 0.1, z]), part(ball(0.05, 6), GOLD === c ? RED : GOLD, [x, 0.23, z]), ...[0, 1, 2, 3, 4].map((n) => part(ball(0.055, 6), c, [x + sin(n * 1.257) * 0.075, 0.215, z + cos(n * 1.257) * 0.075], undefined, [1, 0.5, 1])));
-  }
-  return made(parts);
-}
-const TREES: [turn: number, scale: number][] = [[-0.45, 1.05], [0.45, 0.9], [1.1, 1.1], [1.32, 0.85], [2.2, 1.1], [2.5, 0.85], [2.75, 1], [-2.2, 1], [-2.46, 1.15], [-2.75, 0.85]];
-
-/** All of one kind from a game's own scenery, drawn in one go. */
-function crowd(kind: DecorKind, list: Spot[]): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(shapeOf(kind, false), SCENERY[kind].material ?? surface, list.length);
-  const m = new THREE.Object3D();
-  list.forEach(([x, z, scale, turn], i) => {
-    m.position.set(x, -0.04, z);
-    m.rotation.y = turn;
-    m.scale.setScalar(scale);
-    m.updateMatrix();
-    mesh.setMatrixAt(i, m.matrix);
-  });
-  mesh.frustumCulled = false;
-  mesh.receiveShadow = mesh.castShadow = true;
-  const g = mesh.geometry;
-  slim(g);
-  mesh.onBeforeRender = () => draws(g, 3);
-  mesh.onAfterRender = mesh.onAfterShadow = () => whole(g);
-  mesh.onBeforeShadow = () => shades(g);
-  const { index, userData: { shade } } = g;
-  if (shade) {
-    mesh.onBeforeShadow = () => g.setDrawRange(shade[0], shade[1]);
-    mesh.onAfterShadow = () => g.setDrawRange(0, index!.count - shade[1]);
-  }
-  return mesh;
-}
-
-const picture = (url: string) => new Promise<THREE.Texture | undefined>((done) => new THREE.TextureLoader().load(url, (t) => {
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  done(t);
-}, undefined, () => done(undefined)));
-
-/** A ring on the ground before a gate. It fills while everybody stands on it. */
-export interface Pad { gate: Gate; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; fill: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial> }
-function pad(gate: Gate): { root: THREE.Group; pad: Pad } {
-  const root = new THREE.Group(), [x, z] = padOf(gate);
-  root.position.set(x, 0, z);
-  const light = (color: string, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(PAD - 0.36, PAD - 0.12, 48).rotateX(-PI / 2), light('#ffffff', 0.9));
-  const fill = new THREE.Mesh(new THREE.CircleGeometry(PAD - 0.42, 40).rotateX(-PI / 2), light('#fff3a8', 0.7));
-  ring.position.y = 0.125;
-  fill.position.y = 0.122;
-  ring.renderOrder = fill.renderOrder = 6;
-  root.add(made([part(tube(PAD, PAD + 0.1, 0.12, 48), NAVY, [0, 0.05, 0]), part(tube(PAD - 0.42, PAD - 0.42, 0.02, 48), gate.color, [0, 0.108, 0])], false), ring, fill);
-  return { root, pad: { gate, ring, fill } };
-}
-
-/** Hungry Totem: the stone itself, as large as a house, sunk so far that its mouth is a door, with a bit of its jungle. */
-const STONE_SIZE = 7;
-async function hungry(gate: Gate): Promise<{ root: THREE.Group; totem: Totem }> {
-  const root = new THREE.Group(), [x, z] = along(gate.turn, RADIUS + 2.6);
-  root.position.set(x, 0, z);
-  // Its face to the middle.
-  root.rotation.y = -gate.turn;
-  const totem = makeTotem();
-  totem.root.scale.setScalar(STONE_SIZE);
-  totem.root.position.y = -1.7;
-  // Broken steps up to the lip.
-  const steps = solid([0, 1, 2].map((i) => shape(box(3.6 - i * 0.3, 0.26, 0.7), ['#8d857a', '#9a9186', '#877f74'][i], MOSSY, { at: [0, 0.1 + i * 0.22, 4.1 - i * 0.55], turn: [0, (rand(i) - 0.5) * 0.06, 0] })), surface);
-  // An island of its own behind the edge, where the jungle stands.
-  root.add(totem.root, steps, made([part(tube(8.2, 7.2, 1.2, 40), '#4c7a34', [0, -0.66, -1.2]), part(tube(7.2, 2.5, 4.5, 40), '#8a6242', [0, -3.5, -1.2])]));
-  const logo = await picture('/art/logo.webp');
-  if (logo) {
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 3.64), new THREE.MeshBasicMaterial({ map: logo, alphaTest: 0.5, side: THREE.DoubleSide, fog: false }));
-    board.position.set(0, 8.9, 1.6);
-    board.castShadow = true;
-    board.name = 'logo';
-    root.add(board);
-  }
-  return { root, totem };
-}
-
-export interface Built { root: THREE.Group; totem: Totem; pads: Pad[]; fires: { x: number; y: number; z: number; size: number }[] }
-/** One thing at a time, with room for the page in between. */
-export async function build(): Promise<Built> {
-  const root = new THREE.Group();
-  for (const mesh of floor()) {
-    root.add(mesh);
-    await breathe();
-  }
-  root.add(garden());
-  await breathe();
-  const pads: Pad[] = [], fires: Built['fires'] = [], torches: Spot[] = [];
-  let totem!: Totem;
-  for (const g of GATES) {
-    const made = await hungry(g), spot = pad(g);
-    totem = made.totem;
-    root.add(made.root, spot.root);
-    pads.push(spot.pad);
-    for (const s of [-3.5, 3.5]) {
-      const [x, z] = along(g.turn, RADIUS - 3, s);
-      torches.push([x, z, 1.25, 0]);
-      fires.push({ x, y: 1.72 * 1.25 - 0.05, z, size: 0.75 });
+/** Hang a plank from the oak just beside the path in. Both ropes turn at the bough. */
+function swing(root: THREE.Group): Playground['swing'] {
+  const [tx, tz] = TREES[0], yaw = 1.13, length = 3.08;
+  const x = tx + 2.45 * Math.cos(yaw), z = tz - 2.45 * Math.sin(yaw), y = ground(x, z) + 0.49;
+  const oak = new Clay(37), seat = new Clay(53);
+  oak.tube([[2.45, -1.26, 0], [1.73, -0.37, 0], [0.83, 0, 0], [-0.73, 0, 0], [-1.44, 0.39, 0.1]],
+    t => 0.34 - t * 0.25, { sides: 10, pattern: LIVING, color: '#674831' });
+  oak.tube([[1.74, -0.38, 0], [1.25, 0.52, -0.24], [0.89, 0.79, -0.3]], t => 0.15 - t * 0.1, { pattern: LIVING, color: '#65472d' });
+  oak.moss([1.98, -0.34, 0.06], [1.34, 0.14, 0.02], 0.091);
+  oak.moss([-0.76, 0.17, 0.05], [-1.34, 0.42, 0.09], 0.084);
+  const plank = { color: '#a57040', pattern: WOOD_X, bevel: 0.037, rough: 0.013 };
+  for (const side of [-1, 1]) {
+    const u = side * 0.58;
+    for (let i = -1; i < 2; i++) {
+      const v = u + i * 0.055;
+      oak.tube([[v, -0.16, -0.02], [v, 0, -0.21], [v, 0.24, 0], [v, 0, 0.21], [v, -0.16, 0.02]], 0.038, { color: '#cb9d61' });
     }
-    const near = (list: [far: number, aside: number, scale: number][]): Spot[] => list.map(([far, aside, scale], i) => [...along(g.turn, RADIUS + far, aside), scale, i * 1.7]);
-    for (const [kind, list] of [
-      ['torch', torches], ['palm', near([[4, -5.6, 1.05], [6.5, -3.4, 1.25], [4.6, 5.7, 1.1], [7, 3.2, 1.2]])],
-      ['bush', near([[2.2, -4.7, 1.3], [2.4, 4.8, 1.35], [4.4, -4.6, 1.5], [4.2, 4.5, 1.4]])], ['fern', near([[1, -3.9, 1.3], [0.9, 4, 1.25], [1.6, -5.6, 1.2], [1.6, 5.8, 1.2]])],
-    ] as [DecorKind, Spot[]][]) root.add(crowd(kind, list));
+    seat.rope([u, 0.09, 0], [u, -length - 0.21, 0], 0, 0.035, '#c49760');
+    seat.blob([u, -0.19, 0], [0.065, 0.085, 0.068], { color: '#99734b', fine: 6 });
+    seat.blob([u, -length - 0.15, 0], [0.086, 0.068, 0.082], { color: '#926738', fine: 6 });
+    seat.box([0, -length - 0.05, side * 0.136], [1.46, 0.11, 0.27], plank);
+    // Shoes wear the lip smooth. Short dark splits run along the grain from each end.
+    seat.tube([[-0.65, -length - 0.026, side * 0.264], [0, -length - 0.021, side * 0.266], [0.65, -length - 0.03, side * 0.264]],
+      0.012, { color: '#cf9754', sides: 4, steps: 4 });
+    seat.tube([[side * 0.71, -length - 0.059, 0.27], [side * 0.55, -length - 0.066, 0.272], [side * 0.29, -length - 0.055, 0.27]],
+      t => 0.012 - 0.01 * t, { color: '#563421', sides: 4, steps: 4 });
+  }
+  const bough = oak.mesh(), board = seat.mesh();
+  bough.castShadow = board.castShadow = false;
+  bough.position.set(x, y + length, z);
+  bough.rotation.y = yaw;
+  bough.scale.x = -1;
+  bough.add(board);
+  root.add(bough);
+  return { x, y, z, length, yaw, tilt(angle) { board.rotation.x = -angle; } };
+}
+
+export type Built = Awaited<ReturnType<typeof build>>;
+
+/** Let the page draw and answer taps between jobs, including on the way to a match. */
+export async function build() {
+  const root = new THREE.Group();
+  for (const make of [island, lagoon, falls, spray, horizon, ...(GATES[1] ? [midnight] : []), woods, lintel, crossings, camp]) {
+    root.add(await make());
     await breathe();
   }
-  return { root, totem, pads, fires };
+  const flowers: Playground['flowers'] = [];
+  const { show, press } = await grove(root, flowers);
+  const toys: Playground = {
+    floor: { x: 0, z: 0, radius: FLOOR }, flowers, press, height: ground, soil, swing: swing(root),
+    gates: GATES.map(({ turn, game }, i) => {
+      // The stone lintel and the brass hooks under the casino marquee.
+      const shrine = game === 'hungry-totem';
+      function knot(side: number) {
+        const [x, z] = along(turn, shrine ? 16.02 : RADIUS - 2.82, side * (shrine ? 3.63 : 2.81));
+        return { x, y: LEVEL + (shrine ? 4.18 : 3.23), z };
+      }
+      return { room: i + 1, a: knot(-1), b: knot(1) };
+    }),
+  };
+  const torches = new THREE.InstancedMesh(shapeOf('torch', false), daylight, TORCHES.length);
+  torches.receiveShadow = true;
+  root.add(torches);
+  const fires = TORCHES.map(([x, z], i) => {
+    const size = 1.17, y = land(x, z);
+    torches.setMatrixAt(i, new THREE.Matrix4().makeScale(size, size, size).setPosition(x, y, z));
+    return { x, z, y: y + size * 1.72, size: 0.89 };
+  });
+  const boat = new THREE.Mesh(shapeOf('rowboat', false), clayed), totem = temple(), top = lookout();
+  slim(boat.geometry);
+  thrifty(boat);
+  boat.receiveShadow = true;
+  boat.position.set(HULL[0], 0, HULL[1]);
+  boat.rotation.y = 1.21;
+  root.add(boat, totem.root, top.root);
+  // In a crowd keep contact shading and the nearby walkers' shadows. Avoid
+  // drawing the entire static set again into the sun map behind them.
+  const scenery: THREE.Object3D[] = [];
+  root.traverse(o => { if (o.castShadow) scenery.push(o); });
+  return { root, totem, fires, toys, move(time: number, camera: THREE.Camera, party: number, jump: number) {
+    for (const o of scenery) o.castShadow = party < 4;
+    show(camera, party);
+    top.move(time, jump);
+    boat.position.y = Math.sin(time * 1.5) * 0.048;
+    boat.rotation.z = Math.sin(time * 0.94) * 0.038;
+  } };
 }
