@@ -117,7 +117,7 @@ floor = mesh_of('floor', surface, len(surface) // 3)
 uv(floor, [[(x - g['x']) / g['w'], 1 - (z - g['z']) / g['d']] for x, y, z in surface])
 FW, FD = round(g['w'] * 32), round(g['d'] * 32)
 light = bake(floor, FW, FD, 96 if draft else 512)[::-1]
-save('floor', soften(light, 0.8), 1.15, 0.6)
+save('floor', soften(light, 0.8), 1.15, 0.78)
 
 # The air: at every point a tiny square facing each of six ways. Pictures of W by D, heights across and ways down.
 ways = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], np.float32)
@@ -144,4 +144,4 @@ for _ in range(6):
             q = np.roll(k, step, axis); s += np.roll(fill * k[None, ..., None], step, axis + 1); c += q
     new = (k == 0) & (c > 0)
     fill[:, new] = s[:, new] / c[new][None, :, None]; k[new] = 1
-save('air', fill.reshape(AD, AW, 3), 0.44, 0.14)
+save('air', fill.reshape(AD, AW, 3), 0.44, 0.34)

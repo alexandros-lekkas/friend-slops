@@ -80,6 +80,16 @@ export function scene(tables: Tables, ids: number[]): Scene {
       k.box('satin', 0x451623, 4.58, 0.86, 0.17, { y: 0.86, z: 0.15 }, 0.035);
       // The board. Blue stays behind the pegs, lacquer fills the corners.
       k.box('satin', LACQUER, 4.4, 3.5, 0.18, { y: 2.6, z: -0.34 }, 0.03);
+      // Its back stands in the way to the bar: walnut frame, green cloth and a brass sun.
+      k.from(PLINKO.x, 0, PLINKO.z - 0.43, Math.PI);
+      for (const s of [-1, 1]) k.box('wood', WOOD, 0.2, 3.4, 0.07, { x: s * 1.94, y: 2.6 }, 0.015).box('wood', WOOD, 3.7, 0.2, 0.07, { y: 2.6 + s * 1.6 }, 0.015);
+      k.box('felt', 0x0f3a2c, 3.68, 3.0, 0.02, { y: 2.6 }, 0);
+      for (const s of [-1, 1]) k.box('metal', BRASS, 0.03, 3.0, 0.05, { x: s * 1.8, y: 2.6 }, 0).box('metal', BRASS, 3.6, 0.03, 0.05, { y: 2.6 + s * 1.46 }, 0);
+      const ray = board(outline([[-0.022, 0.42], [0.022, 0.42], [0.075, 1.3], [0, 1.42], [-0.075, 1.3]]), 0.03, 0.01);
+      for (let i = -6; i <= 6; i++) k.add('metal', i % 2 ? 0xb07a30 : BRASS, ray, { y: 1.75, z: 0.01, rz: i * 0.245, sy: i % 2 ? 0.86 : 1 });
+      k.add('metal', BRASS, board(new THREE.Shape().moveTo(0.34, 0).absarc(0, 0, 0.34, 0, Math.PI, false).lineTo(0.34, 0) as THREE.Shape, 0.05, 0.012, 12), { y: 1.75, z: 0.01 });
+      k.box('metal', BRASS, 3.1, 0.04, 0.05, { y: 1.72 }, 0);
+      k.from(PLINKO.x, 0, PLINKO.z);
       const corner: [number, number][] = [[0.44, 4.22], [2.14, 4.22], [2.14, 1.86]];
       const slope = Math.atan2(4.22 - 1.86, 2.14 - 0.44), run = Math.hypot(2.36, 1.7);
       const strip = board(pane(run - 0.06, 0.1, 0.04), 0.05, 0.015), neon = pipe([[-run / 2 + 0.16, 0, 0], [0, 0, 0], [run / 2 - 0.16, 0, 0]], 0.022, 2, 8);

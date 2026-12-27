@@ -1,6 +1,6 @@
 # Add a game
 
-A game is one folder, `src/games/<name>/`, and one line in `src/games/load.ts`. For that it gets a gate on the next free place of the plaza, with the path, the ground and the trees cleared for it. Behind the gate it has a lobby with friends, invite and start. Walking, camera, light, voice, pause, touch, gamepad, results and the way back are there too. Its files are fetched when somebody comes near the gate.
+A game is one folder, `src/games/<name>/`, and one line in `src/games/load.ts`. For that it gets a gate on the next free place of the plaza, with the path, the ground and the trees cleared for it. Behind the gate it has a lobby with friends, invite and start. Walking, camera, light, voice, pause, touch, gamepad, results and the way back are there too, and bots, a sea and scores if you ask for them. Its files are fetched when somebody comes near the gate.
 
 ## Copy the example
 
@@ -32,6 +32,8 @@ import { walking } from '../party/walking';
 /** First over the stripe in the air. Crossing on foot costs another run. */
 export const hop = walking({
   create: () => ({ winner: -1 }),
+  bots: 4,
+  bot: ({ id, z }, { clock }) => ({ mz: clock > 2 + id * 0.6 ? -1 : 0, jump: z < -1.3 }),
   fence(p) {
     p.x = Math.min(6.6, Math.max(-6.6, p.x));
     p.z = Math.min(6.2, p.z);
@@ -69,15 +71,20 @@ export default () => solid([
 
 ```ts
 import { game } from '../game';
-import { box, shape, surface, solid } from '../../render/kit';
+import { box, shape, surface, solid, tube } from '../../render/kit';
 import { WOOD_X } from '../../render/patterns';
+import { palm, rock } from '../../render/plants';
 import hurdle from './gate';
 import { hop } from './rules';
 
 export default game({
   title: 'Hop the Line', players: [1, 8], rules: hop,
+  color: '#ffc044', style: { letters: '#fffcec', plate: '#134879' },
   winner: (w) => w.state.winner < 0 ? 'Time’s up!' : w.state.winner,
+  scores: (w) => w.players.map((p) => Math.min(100, Math.max(0, Math.round(p.z * -50)))),
   prompt: (w) => 'Jump the stripe · ' + Math.max(0, Math.ceil(15 - w.clock)) + 's',
+  shore: (x, z) => Math.min(-0.05, 1.1 - Math.hypot(x, z) * 0.11),
+  inside: (_x, z, pad) => z > 7 - pad,
   scene(scene) {
     const end = hurdle();
     end.position.z = -5;
@@ -85,7 +92,20 @@ export default game({
     scene.add(end, solid([
       ...Array.from({ length: 22 }, (_, i) => shape(box(14, 0.45, 0.59), i % 2 ? '#b76532' : '#c47c4c', WOOD_X, { at: [0, -0.225, i * 0.6 - 6] })),
       shape(box(14, 0.015, 0.25), '#fff4af', WOOD_X, { at: [0, 0, -2] }),
+      shape(box(14, 2.6, 0.2), '#134879', WOOD_X, { at: [0, 1.3, 7.1] }),
     ], surface));
+    for (const [i, x, z] of [[0, -8.6, -3], [1, 8.4, -5.4], [2, 8.2, 2]]) {
+      const thing = solid([i ? palm() : rock()], surface);
+      thing.position.set(x, -0.05, z);
+      thing.rotation.y = i * 2.1;
+      scene.add(thing);
+    }
+    // Whoever is in front wears the hat.
+    const hat = solid([shape(tube(0.02, 0.2, 0.42), '#ee5145', WOOD_X, { at: [0, 0.2, 0] })], surface);
+    return ({ players }, _dt, _seconds, _me, people) => {
+      const first = players.reduce((a, b) => b.z < a.z ? b : a);
+      people[first.id].head.add(hat);
+    };
   },
 });
 ```
@@ -109,15 +129,22 @@ export default game({
 | `players` | `[fewest, most]`, up to 8 | needed |
 | `rules` | From rules.ts | needed |
 | `winner(w)` | The seat that won, or words such as `'Draw'` | needed |
-| `scene(scene, signal)` | Build the place once. Return `(w, dt, seconds, me) => { … }` to move things in every picture. Give `signal` to listeners and downloads | needed |
-| `mood` | Light, sky and fog: `day` or `night` from `src/render/light.ts`, or your own `{ ...day, sun: ['#ffd0a0', 3] }` | `day`, the light of the plaza |
+| `scene(scene, signal)` | Build the place once. Return `(w, dt, seconds, me, people) => { … }` to move things in every picture, in the lobby too, where `w` is a world that has not begun. `people[seat].head`, `.chest` and `.hand` carry whatever you `add` to them. Give `signal` to listeners and downloads | needed |
+| `mood` | Light, sky and fog: `day` or `night` from `src/render/light.ts`, or your own, as below | `day`, the light of the plaza |
 | `color` | Of the main button | `'#ffc044'` |
+| `style` | `{ letters, plate, font? }`: colours of the writing and of the plate under it, and a CSS font | dark on cream |
+| `scores(w)` | A number for each seat, for the results | none |
+| `shore(x, z)` | Sand and the island's sea: how high the ground is. People walk at 0, the sea lies 0.6 lower, a beach falls about 1 in 10 | none |
+| `inside(x, z, pad)` | Whether a wall is nearer than `pad` to this spot. The camera stays out of it. Friends and loose things in the scene fade by themselves when they are in the way, so add what is not a wall or the ground as a mesh of its own | no walls |
 | `music` | `'plaza'`, `'menu'` (a night by the fire) or `'silent'` | `'plaza'` |
 | `outfit` | Clothes for everybody, a name from `WEARS` in `src/render/cast.ts` | `'plaza'`, their own |
 | `prompt(w, me)` | One short line at the top | none |
 | `buttons` | `[{ label: 'Push', key: 'KeyE', action: { k: 'push' } }]`. KeyE, KeyF and KeyG are X, Y and B on a gamepad | none |
 | `event(e, me, sound)` | What to do with an event from the rules, such as `sound.effect('knock')`. The names are in `effects` in `src/audio.ts` | nothing |
-| `clear(x, z, yaw, most)` | How far the camera may stand behind somebody, for walls | always `most` |
+
+The light is `{ ...day, … }` with any of these. `sun: [colour, strength]` and the `direction: [x, y, z]` it comes from. `sky: [above, below, strength]` is the soft light, `fog: [colour, density]`, `zenith` the top of the sky, or `false` indoors. `lamps: [reach, decay, count]` makes `scene.lights`, which you place and give an `intensity`. `exposure`, `saturation` and `contrast` are of the whole picture, and `glow` (from how bright on) and `bloom` (how much) of what shines. `skin: [r, g, b]` multiplies the light on faces: `[0.82, 1.08, 1.12]` keeps them from turning orange in a sunset.
+
+Ready scenery is in `src/render/`: palms, bushes, ferns and rocks in `plants.ts`, `Fires` in `effects.ts`. They are shapes, so wrap them in `solid([…], surface)`.
 
 **`walking({ … })` in rules.ts**
 
@@ -127,10 +154,14 @@ export default game({
 | `step(w, events)` | What happens. `w` has `players`, `clock` and your `state`. Push events for sounds and sparks | needed |
 | `over(w)` | Whether the round is over | needed |
 | `spawn(p, w)` | Where `p` starts | in a row on z = 0, facing −z |
-| `fence(p, w)` | Keep `p` inside. Host and guest both run it, so no luck in here | no edge |
+| `bots` | With fewer people than this, bots take the seats that are left. A friend who comes late takes one over | none |
+| `bot(p, w)` | The keys a bot presses now: `{ mx, mz, sprint, jump }`, with `mx` and `mz` a direction | they run about near the middle |
+| `fence(p, w)` | Keep `p` inside. `p.id` is the seat, for whoever is slower or may go further. Host and guest both run it, so no luck in here | no edge |
 | `valid(a)` | Whether an action from a button has the right shape | every action is refused |
 | `act(w, seat, a, events)` | Do it, after checking whose turn it is | nothing |
 | `visible(w, seat)` | The state this seat may see, for secrets | everything |
+
+For bots of your own, call `join(name, look)` in `start` of the [Rules](../src/games/party/types.ts) and move them with `stride` from `src/sim/stride.ts` in `step`.
 
 A player's `id` is their seat and stays theirs. Skip those with `here` false: they left, and get their seat back when they return. Players and events are public, so secrets belong in the state. Whoever comes during a round plays the next one.
 

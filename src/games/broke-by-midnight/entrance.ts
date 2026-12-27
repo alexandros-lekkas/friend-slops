@@ -287,7 +287,7 @@ class Casino extends Round<World, Act, Event> {
     if (this.paused && controls.active && !controls.forced) controls.unlock();
     const talking = this.app.talking(), seat = this.reach();
     const use = keyOf('KeyE').replace(/^Key/, '');
-    const hint = this.guide || seat >= 0 ? (controls.touch ? '' : use + '  ') + (this.guide || PLACES[seat].name) : controls.free ? 'Click to look around' : '';
+    const hint = this.guide || seat >= 0 ? (controls.touch ? '' : use + '  ') + (this.guide.replace('Sit · ', '') || PLACES[seat].name) : controls.free ? 'Click to look around' : '';
     this.hud.frame(s, hint, dt, talking);
     hall.classList.toggle('seated', this.seated);
     $('cue-walk').hidden = controls.walked || this.seated;

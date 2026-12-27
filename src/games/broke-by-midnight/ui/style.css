@@ -45,7 +45,8 @@ button:disabled { cursor: default; opacity: 0.4; }
 @media (prefers-reduced-motion: reduce) { #ranks li, #ranks ol { transition: none; } }
 #golden { position: absolute; top: 116px; left: 50%; transform: translateX(-50%); font: 900 20px var(--head); color: #2a1408; padding: 5px 20px; border-radius: 99px; background: linear-gradient(90deg, var(--gold) calc(var(--left) * 100%), #a8741c 0); }
 #cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fffc; box-shadow: 0 0 4px #000; }
-#hint { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; font: 900 22px var(--head); white-space: pre; text-shadow: 0 2px 8px #000, 0 0 3px #000; }
+/* Below the feet, not across the back. */
+#hint { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font: 900 22px var(--head); white-space: pre; text-shadow: 0 2px 8px #000, 0 0 3px #000; }
 #bag { position: absolute; left: 20px; bottom: 20px; display: flex; gap: 8px; } #bag > span { padding: 6px 12px; border-radius: 10px; background: #1a0b10c0; font-size: 18px; } #bag > span:not(.icon) { display: flex; align-items: center; gap: 7px; }
 #corner { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); display: flex; gap: 8px; }
 #corner button { width: 46px; height: 46px; border-radius: 50%; background: #1a0b10d0; color: var(--dim); }
@@ -103,7 +104,7 @@ em { font-style: normal; } .felt em, .runner em { position: absolute; right: -4p
   #top { left: max(14px, env(safe-area-inset-left)); transform: none; text-align: left; } #ranks { top: calc(max(16px, env(safe-area-inset-top)) + 106px); left: max(14px, env(safe-area-inset-left)); --step: 40px; } #ranks li { font-size: 15px; gap: 7px; } .face { width: 32px; height: 32px; }
   #time { top: calc(max(16px, env(safe-area-inset-top)) + 64px); left: max(14px, env(safe-area-inset-left)); display: flex; align-items: baseline; gap: 9px; } #clock { font-size: 20px; }
   #corner { gap: 6px; right: 10px; } #corner button { width: 44px; height: 44px; } #golden { top: 66px; left: auto; right: 10px; transform: none; font-size: 13px; padding: 4px 12px; white-space: nowrap; }
-  :host(.touch) #hint { bottom: max(24%, 232px); }
+  :host(.touch) #hint { left: 20px; right: auto; bottom: 84px; text-align: left; font-size: 18px; }
   #panel { width: max-content; }
   /* Seated, only the faces stay, in a row, so nothing lies over the machine. */
   :host(.seated) #ranks { --step: 0px; } :host(.seated) #ranks li { transform: translateX(calc(var(--row) * 40px)); } :host(.seated) :is(#ranks b, #ask) { display: none; }
