@@ -162,15 +162,17 @@ export class IslandHands extends THREE.Group {
       const up = step(0, 0.24, t) * (1 - step(end - 0.3, end, t));
       if (this.gesture === Emote.wave) {
         const five = step(0.06, 0.54, m.acting.five);
-        const swing = sin(max(0, t - 0.3) * 7.4) * (1 - step(1.42, 2.4, t) * 0.6);
-        const late = sin(max(0, t - 0.39) * 7.4) * (1 - 0.6 * step(0.9, 2.21, t));
+        const swing = sin(max(0, t - 0.3) * 7.4) * (1.14 - step(0.52, 2.13, t) * 0.83);
+        const late = sin(max(0, t - 0.39) * 7.4) * (1.17 - 0.83 * step(0.63, 2.21, t));
+        const spring = step(0.4, 0.53, m.acting.five) - step(0.53, 0.7, m.acting.five);
         hand.place(eye, s, (0.53 + 0.075 * swing) * (1 - five), -1.64 + 1.15 * up + 0.18 * five,
-          0.45 + 0.106 * five, 12 - 16 * five, 7 + 7 * swing * (1 - five), (13 - 21 * late) * (1 - five), 'palm', 'open', up);
+          0.45 + 0.071 * five + 0.035 * spring, 12 - 13 * five - 7 * spring, 7 + 7 * swing * (1 - five), (13 - 21 * late) * (1 - five), 'palm', 'open', up);
       } else if (this.gesture === Emote.come) {
         const beat = max(0, t - 0.24) / 0.81, pull = beat < 2 ? sin(PI * (beat % 1)) ** 2 : 0;
-        hand.place(eye, s, 0.44 + 0.09 * pull, -1.68 + 1.07 * up + 0.06 * pull,
-          0.53 - 0.11 * pull, 37 - 31 * pull, 148 - 35 * pull, 42 - 27 * pull,
-          'palm', 'crook', pull);
+        // Keep the other fingers tucked so the index curls in silhouette.
+        hand.place(eye, s, 0.41 + 0.05 * pull, -1.68 + 1.14 * up + 0.035 * pull,
+          0.5 - 0.056 * pull, 17 - 23 * pull, 149 - 13 * pull, 29 - 13 * pull,
+          'point', 'crook', pull);
       } else hand.sample(eye, this.gesture === Emote.point ? POINT : this.gesture === Emote.hush ? HUSH : ACTIONS.thumb, this.gesture === Emote.thumb ? t * 1.02 / end : t, s);
     } else if (this.release) {
       if (hand.sample(eye, this.release, m.toss, s)) {
