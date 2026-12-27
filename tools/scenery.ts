@@ -142,7 +142,9 @@ async function start() {
     controls.target.set(0, whole ? 1.4 : 0.8, whole ? -2 : 0);
     camera.position.set(whole ? 14 : 5, whole ? 9 : 3.4, whole ? 20 : 6);
     const aspect = innerWidth / innerHeight;
-    const scale = aspect < 0.8 ? 2.2 : aspect > 2 ? 0.85 : 1;
+    camera.fov = aspect < 0.8 ? 68 : 44;
+    camera.updateProjectionMatrix();
+    const scale = aspect < 0.8 ? 1.4 : aspect > 2 ? 0.85 : 1;
     camera.position.sub(controls.target).multiplyScalar(scale).add(controls.target);
     controls.update();
   }
