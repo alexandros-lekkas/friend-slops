@@ -11,17 +11,17 @@ const gate = GATES.find((g) => g.game === 'athens-racing'), sill = gatePoint(gat
 
 const opened = [];
 export const last = () => opened.at(-1);
-export async function open(browser, url, { name = 'Sam', quality, room, ...context } = {}) {
+export async function open(browser, url, { name = 'Sam', person = 0, quality, room, ...context } = {}) {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, ...context })).newPage();
   opened.push(page);
   page.setDefaultTimeout(30_000);
   page.said = [];
   page.on('pageerror', (e) => page.said.push('error: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') page.said.push(m.type() + ': ' + m.text().slice(0, 300)); });
-  await page.addInitScript(([name, quality]) => {
-    localStorage.setItem('listed', 'no'); localStorage.setItem('friend-slops person', '0'); localStorage.setItem('name', name);
+  await page.addInitScript(([name, quality, person]) => {
+    localStorage.setItem('listed', 'no'); localStorage.setItem('friend-slops person', String(person)); localStorage.setItem('name', name);
     if (quality) localStorage.setItem('vouliagmeni.settings.v1', JSON.stringify({ quality }));
-  }, [name, quality]);
+  }, [name, quality, person]);
   await page.goto(url + '/?test' + (room ? '#' + room : ''));
   await page.waitForFunction(() => !!window.game?.().stage.plaza);
   if (!room) await page.evaluate(() => { document.getElementById('host').click(); document.getElementById('make').click(); });

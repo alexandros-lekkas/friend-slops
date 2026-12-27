@@ -47,7 +47,7 @@ export const SETTINGS = [
   // ABS off locks the front wheels under a hard pedal (Tools/rear-drive.js car.absOff): slower, so it posts untagged.
   {id:'abs', label:'ABS', page:'driving', values:[true,false], format:v=>v?'On':'Off',
     about:'Off: a hard pedal locks the front wheels and the car stops steering until you ease off.'},
-  {id:'stability', label:'Stability', page:'driving', values:[1,.5,0], names:{1:'On',0.5:'Sport',0:'Off'}},
+  {id:'stability', label:'Stability', page:'driving', values:[1,.5,.25,0], names:{1:'On',0.5:'Sport',0.25:'Slides',0:'Off'}},
   {id:'light', label:'Time of day', values:['sunrise','day','golden','dusk','night'], names:{sunrise:'Sunrise', day:'Day', golden:'Golden hour', dusk:'Dusk', night:'Night'}},
   // Weather lane (Tools/weather.js). Rain and Storm are wet: lower grip, kept off the dry leaderboard.
   {id:'weather', label:'Weather', values:['clear','overcast','rain','storm'], names:{clear:'Clear', overcast:'Overcast', rain:'Rain', storm:'Storm'}},
@@ -81,7 +81,7 @@ export const PAGES = [
   {id:'access', label:'Accessibility', icon:'set-hud'},
 ];
 export const pageOf = row => row.page ?? PAGES.find(page => page.rows?.includes(row.id))?.id ?? 'race';
-export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', gearbox:'auto', line:'off', autobrake:false, steerhelp:false, abs:true, weather:'clear', damage:'full', shake:1, vibration:1, palette:'standard', hud:1, contrast:false, throttle:'hold', hands:'off'};
+export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.25, light:'golden', gearbox:'auto', line:'off', autobrake:false, steerhelp:false, abs:true, weather:'clear', damage:'full', shake:1, vibration:1, palette:'standard', hud:1, contrast:false, throttle:'hold', hands:'off'};
 
 export function formatSetting(row, value) {
   return row.format ? row.format(value) : row.names?.[value] ?? String(value);

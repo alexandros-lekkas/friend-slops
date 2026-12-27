@@ -26,7 +26,7 @@ const rootIcon: Plugin = {
  * robots.txt is for crawlers, and Cloudflare may add its own lines in front of ours.
  * Of the emotes on the wheel only your own are kept: src/sheets.ts tells the worker which.
  */
-const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png|robots\.txt)$|^art\/(share(-v\d+)?\.jpg|icon-(192|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
+const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png|robots\.txt)$|^art\/(share(-v\d+|-racing)?\.jpg|icon-(192|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
 const imports = new Map<string, string[]>();
@@ -44,7 +44,7 @@ const offlineFiles: Plugin = {
   closeBundle() {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
-    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'assets.json' && f !== 'index.html' && f !== 'carry/index.html' && !UNUSED.test(f)).sort();
+    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'assets.json' && f !== 'index.html' && f !== 'carry/index.html' && f !== 'athens-racing/index.html' && !UNUSED.test(f)).sort();
     const { groups, versions, sizes, first } = packs(['index.html', ...files], imports, (name: string) => readFileSync(`${out}/${name}`), owners);
     console.log('Offline bytes (Brotli 4)', sizes, 'First page with plaza', first);
     const worker = readFileSync('public/sw.js', 'utf8')
@@ -113,13 +113,16 @@ const earlyFiles: Plugin = {
     order: 'post',
     handler(html, { bundle, path }) {
       if (path.startsWith('/carry/')) return [];
+      // It says which version it is by the page script it does without (BUILD in src/net/newpage.ts). A browser does not load this one.
+      const main = Object.values(bundle ?? {}).find((f) => f.type === 'chunk' && f.isEntry && f.name === 'index');
+      if (path.startsWith('/athens-racing/')) return [{ tag: 'script', attrs: { type: 'text/plain', src: '/' + main?.fileName }, injectTo: 'head-prepend' as const }];
       const first = new Set(['totem.bin']);
       const names = Object.values(bundle ?? {}).filter((f) => f.type === 'asset' && f.names.some((n) => first.has(n))).map((f) => f.fileName).sort();
       // Asked for by the page itself and picked up in shapes.ts. Safari does not find what a preload link has fetched, and fetches it again.
       const children = `!location.hash&&!location.search.includes('resume=')&&window.fetch&&(window.early={},${JSON.stringify(names.map((name) => `/${name}`))}.forEach(function(f){early[f]=fetch(f,{priority:'low'}).catch(function(){})}))`;
       // The plaza is a file of its own, asked for by the page script: have it here by then.
       const chunks = Object.values(bundle ?? {}).filter((f) => f.type === 'chunk');
-      const plaza = chunks.find((f) => f.facadeModuleId?.endsWith('/src/plaza/plaza.ts')), page = chunks.find((f) => f.isEntry);
+      const plaza = chunks.find((f) => f.facadeModuleId?.endsWith('/src/plaza/plaza.ts')), page = chunks.find((f) => f.isEntry && f.name === 'index');
       if (!plaza) return this.error('The plaza has no file of its own any more. Look at earlyFiles in vite.config.ts.');
       const ahead = [plaza.fileName, ...plaza.imports.filter((f) => !page?.imports.includes(f))].map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, fetchpriority: 'low', href: `/${f}` }, injectTo: 'head' as const }));
       // The title picture and the script are both urgent to a browser, and the picture came last. Asked for all the same, but after it.
@@ -159,7 +162,7 @@ export default defineConfig({
   // It starts workers by an address next to its own files, which moving them in advance would lose. What it takes from three is prepared with ours, or there would be two.
   optimizeDeps: { exclude: ['three-speedrun'], include: ['three', ...addons()] },
   worker: { format: 'es', plugins: () => [physicsFile] },
-  build: { rolldownOptions: { input: { index: 'index.html', carry: 'carry/index.html' },
+  build: { rolldownOptions: { input: { index: 'index.html', carry: 'carry/index.html', racing: 'athens-racing/index.html' },
     // Its door is named as its files are (tools/packs.mjs).
     output: { chunkFileNames: (chunk) => chunk.facadeModuleId?.endsWith('/athens-racing/entrance.ts') ? 'assets/race-entrance-[hash].js' : 'assets/[name]-[hash].js' } }, target: 'es2023', chunkSizeWarningLimit: 1200 },
 });

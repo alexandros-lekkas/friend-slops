@@ -1,6 +1,7 @@
 import {bodyLean,leaning,hubHeight} from './car-lean.js';
 import {nickname,FLAG} from './peer-room.js';
 import {friends} from './address.js';
+import {friendFigure} from './friend-figure.js';
 import {attachCarContact} from './car-contact.js';
 import {remoteCars} from './remote-cars.js';
 import {roomChecks} from './room-checks.js';
@@ -225,7 +226,14 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
     // The body leans on its springs over the standing wheels, about the same point as the player's (play.js sprung).
     const body3=car.getObjectByName('Body'),sprung=new T.Group();
     if(body3){sprung.position.y=.42;body3.position.y-=.42;sprung.add(body3);car.add(sprung);}
-    return {car,sprung,lean:leaning(),leanAt:0,paint,fade,wheels,sig:signature(player),dispose(){ghost.dispose();paint.dispose();for(const x of made)x.dispose();}};
+    // The friend themself at the wheel, as soon as their figure is there.
+    let figure=null,gone=false;
+    friends?.figure(player.id).then(data=>{
+      if(gone||!data)return;
+      figure=friendFigure(data,{back:1});figure.group.position.y-=.42;sprung.add(figure.group);meshes.push([figure.mesh,figure.mesh.material]);
+      if(pale)figure.mesh.material=ghost;
+    }).catch(()=>{});
+    return {car,sprung,steer:angle=>figure?.steer(angle),lean:leaning(),leanAt:0,paint,fade,wheels,sig:signature(player),dispose(){gone=true;figure?.dispose();ghost.dispose();paint.dispose();for(const x of made)x.dispose();}};
   }
   function clean(){
     // No race, no horns: a horn held when the race ended or the driver left stops now.
@@ -397,6 +405,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
         car.rotation.set(b.roll,-b.yaw,b.pitch,'YXZ');
         const L=bodyLean(entry.lean,b.acc,(b.vx*Math.cos(b.yaw)+b.vy*Math.sin(b.yaw))*b.w,entry.leanAt?Math.min(.1,Math.max(0,(clock-entry.leanAt)/1000)):0);
         entry.leanAt=clock;entry.sprung.rotation.set(L.roll,0,L.pitch,'ZXY');
+        entry.steer(Math.max(-1.6,Math.min(1.6,-9*b.w/Math.max(6,Math.hypot(b.vx,b.vy))*2.2)));
         // Station already travels with every pose, including during a tow.
         for(const hub of entry.wheels){hub.rotation.z=-b.s/.335;hub.position.y=hubHeight(hub);}
       }

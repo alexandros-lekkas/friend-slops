@@ -14,6 +14,7 @@ import * as T from 'three';
 import {rimAngle} from './gamepad.js';
 import {skinMaterial} from './driver-skin.js';
 import {driverFigure} from './driver-figure.js';
+import {friendFigure} from './friend-figure.js';
 
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4;
 const TAU=Math.PI*2,DEG=Math.PI/180;
@@ -1097,7 +1098,15 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
  let parkHeld=false;
  const queue=[];
  const api={handsMesh:real?.mesh??null,real,group:rig,figure,sit,skeleton,bones,hands:handState,cabin:CABIN,
-  debug:{steer:null},info:null,trigger,update,setView,fade,reset};
+  debug:{steer:null},info:null,trigger,update,setView,fade,reset,wear};
+ // Friend Slops: whoever stands on the plaza sits here, with their own sleeves and fists. The hands
+ // above are still solved, and lead those fists.
+ let friend=null;
+ function wear(data){
+  friend?.dispose();friend=friendFigure(data);rig.add(friend.group);
+  for(const m of [real?.mesh,figure?.figure,figure?.limbs])if(m)m.visible=false;
+  friend.inside(shownAlpha===0);friend.follow(handState,sit);
+ }
  // Both hands back on the wheel at once, nothing queued.
  function reset(){
   queue.length=0;ST[9]=0;
@@ -1144,6 +1153,7 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
    figure.alpha=a;
   }
   shownAlpha=a;
+  friend?.inside(a<.5);
   return was;
  }
  function setView(view){
@@ -1413,6 +1423,7 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
   BD[22]=Math.abs(bend)<1.3?bend:0;
   live(pose,dt,breath,steering_);
   poseAll(ST[0],breath,ST[5]);
+  friend?.follow(handState,sit);
   // The rolled sleeve rides up on the inside of a bent elbow. Tilt
   // only the cloth around the roll, keeping the open arm edge covered.
   if(real){

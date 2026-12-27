@@ -2346,33 +2346,8 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
  return warm;
 }
 
-// The loading bar carries on over the title as a thin red strip along the
-// bottom edge while the background warm-up runs (Tools/player.html
-// #load-strip, in the loading screen's block); it stays lit, a little
-// taller, while the countdown (or the benchmark) waits for the first
-// kilometre, and fades out when the warm-up is done. Monotonic.
-export function warmBar(){
- let line=document.getElementById('load-strip');
- if(!line){
-  line=document.createElement('div');line.id='load-strip';
-  line.style.cssText='position:fixed;left:0;bottom:0;height:2px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:#ff3b2f;z-index:6;pointer-events:none;transition:transform .5s linear,opacity .6s';
-  document.body.append(line);
- }
- let shown=-1,held=false;
- return {
-  set(fraction){
-   const k=Math.max(shown,Math.round(fraction*200)/200);
-   if(k===shown)return;
-   shown=k;
-   line.style.transform=`scaleX(${k})`;
-   line.style.opacity=k>=1?'0':'1';
-  },
-  hold(on){
-   if(on===held)return;
-   held=on;line.style.height=on?'3px':'2px';
-  }
- };
-}
+// What still warms up behind the title shows nowhere: a second bar at the edge of a phone looked like a fault.
+export const warmBar=()=>({set(){},hold(){}});
 
 // ---------------------------------------------------------------------------
 // Sky-probe and main-view check (performance round 4: the owner's Mac drew

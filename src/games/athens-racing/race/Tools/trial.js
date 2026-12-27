@@ -1177,7 +1177,7 @@ export function trialMenu(course,onReset,hooks={}){
   // A click on the footer's Back prompt does what Esc does.
   get('prompts').addEventListener('click',e=>{const pb=e.target.closest('.pb');if(pb&&/back$/i.test(pb.textContent.trim()))dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true}));});
   // The game's own speed readout and the map join the HUD layer.
-  const map=touch?null:minimap(course,fractions,true);
+  const map=minimap(course,fractions,true);
   if(map)get('hud').append(map.element);
   get('controls').hidden=false; // touch: opens the touch setup (Tools/touch-setup.js)
   // Rooms race the forward course.

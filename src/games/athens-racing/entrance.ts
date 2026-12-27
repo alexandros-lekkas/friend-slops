@@ -1,6 +1,7 @@
 import { ahead, page } from 'virtual:athens-racing';
 import type { Library, Visit } from '../gate';
 import type { Lobby } from '../../net/lobby';
+import type { Figure } from './figure';
 import { RaceRoom, type Kept } from './room';
 
 /** What the game's page finds on its frame (race/Tools/address.js). */
@@ -18,6 +19,8 @@ interface Friends {
   lost(): void;
   leave(): void;
   invite(): Promise<string>;
+  /** The body of whoever drives as `id`, or my own. */
+  figure(id?: string): Promise<Figure>;
   mic(): void;
   speaking(): boolean;
 }
@@ -56,6 +59,10 @@ class Racing implements Visit {
       lost: () => { if (this.tries++ < 5) setTimeout(() => { if (!this.gone.signal.aborted) this.open(); }, 1500 * this.tries); },
       leave: () => { if (this.room.meeting) this.room.end(); else app.outside(); },
       invite: async () => await app.invite() ?? '',
+      figure: async (id) => {
+        const { figureOf } = await import('./figure');
+        return figureOf(this.room.lookOf(id), this.gone.signal);
+      },
       mic: app.mic,
       speaking: app.speaking,
     };
@@ -141,6 +148,7 @@ class Racing implements Visit {
   dispose(): void {
     this.gone.abort();
     this.shut();
+    void import('./figure').then(({ forget }) => forget(), () => undefined);
   }
 }
 
