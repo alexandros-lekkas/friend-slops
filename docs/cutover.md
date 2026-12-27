@@ -1,5 +1,7 @@
 # Moving Hungry Totem
 
+**Done on 27 December 2026 at 11:17 Athens** with `eec868bb`, Worker version `0d893b2b-2cb4-48be-b2c9-664bcae99808`. Going back: target `cutover-back`, version `9d4e87a5-5e64-4597-9e26-a0c919d17287`. The rest of this page is how it was prepared.
+
 The owner approved both on 27 December 2026: Friend Slops at its own address now, the move later and under conditions.
 
 **Two independent decisions.** First release Friend Slops at its own address. Only move the original after the migration changes from `8e15afd8` are on main, the combined build passes the rehearsal, the owner accepts the results and says go. Pushes cannot publish. This is an operator runbook. The local rehearsal does not grant permission to deploy.
