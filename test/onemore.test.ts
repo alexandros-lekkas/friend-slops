@@ -195,6 +195,7 @@ it('the musket of the last match is out of the hands when it ends, is left, and 
 });
 
 vi.mock('../src/games/broke-by-midnight/entrance', () => ({ Casino: class {
+  visible = false; frame() { this.visible = true; } tick() {} sound() {}
   match?: object;
   receive() { this.match = {}; }
   end() { this.match = undefined; }
@@ -237,4 +238,20 @@ it('cancels a download on end and gives up waiting for the first snapshot', asyn
   invite(6);
   await soon();
   expect(busy.now()).toBe(false);
+});
+
+it('leaves the island silent on a change of camera inside the casino', async () => {
+  await press('host'); await press('make');
+  const room = now.rooms.at(-1);
+  room.hosting = false;
+  room.on.gate('host', { t: 'come', round: 8, seat: 1 });
+  await soon();
+  await picture();
+  const { settings, choose } = await import('../src/settings');
+  const levels = (now as any).levels;
+  levels.mockClear();
+  choose('first', !settings.first);
+  expect(levels).not.toHaveBeenCalled();
+  room.on.closed('Done');
+  expect(levels).toHaveBeenLastCalledWith(settings.sounds, settings.music);
 });

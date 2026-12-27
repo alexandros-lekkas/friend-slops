@@ -320,3 +320,18 @@ describe('the guests of the house', () => {
     expect(live(K(h)).length).toBeGreaterThan(0);
   });
 });
+
+it.each([true, false])('locks an all-in through an outside payout, leaving the seat = %s', (leave) => {
+  const g = friends(2), [big, small] = K(g).hands;
+  g.act(small.p, { k: 'raise', amt: 240 });
+  if (leave) g.act(small.p, { k: 'leave' });
+  g.world.players[small.p].cash++;
+  g.world.players[big.p].cash += 100;
+  g.step();
+  expect(small.out).toBeFalsy();
+  expect(canRaise(g.world, K(g), big)).toBe(false);
+  g.act(big.p, { k: 'call' });
+  until(g, () => K(g).round === 5);
+  expect(K(g).board).toHaveLength(5);
+  expect(small.won! + big.won!).toBe(500);
+});

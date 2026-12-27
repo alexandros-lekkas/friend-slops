@@ -4,9 +4,13 @@ import { proportion } from '../src/render/dress';
 import './measure';
 
 vi.mock('../src/render/clothes', async () => { const { Texture } = await import('three'); return { clothesOf: () => [new Texture(), undefined] }; });
-const { Person, bodiesReady, makeBody } = await import('../src/render/person');
+const { Person, bodiesReady } = await import('../src/render/person');
 const { BAKED, PEOPLE, WEARS, filesOf, wearing } = await import('../src/render/cast');
 
+// The bake tries all outfits in one place. The game uses separate wardrobes.
+const { Wardrobe } = await import('../src/render/bodies');
+const studio = new Wardrobe(WEARS);
+const makeBody = (key: string) => studio.body(key);
 const FILES = Object.keys(import.meta.glob('../src/people/*.bin'));
 const KEYS = WEARS.flatMap((wear) => PEOPLE.map((_, i) => wearing(wear, i)));
 const loaded: string[] = [];

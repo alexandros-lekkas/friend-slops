@@ -3,7 +3,7 @@ import { cleanLook } from '../safe';
 import * as THREE from 'three';
 import type { KillerLook } from '../sim/game';
 import { clothesOf } from './clothes';
-import { PEOPLE, dress, filesOf, wearing } from './cast';
+import { PEOPLE, WEARS, dress, filesOf, pieceUses, wearing, type Wear } from './cast';
 import { HAIR } from './weights';
 import { HEAD, outfitFor, type Mould } from './mould';
 import { KILLERS, type Outfit } from './outfits';
@@ -44,11 +44,14 @@ export class Wardrobe {
   private made = new Map<string, Body>();
   // dress copies the arrays. Share the unpacked pieces until every combination using them has been made.
   private pieces = new Map<string, { body: Promise<Mould>; left: number }>();
-  private piece(name: string, uses: number, later: boolean): Promise<Mould> {
+  private uses: Map<string, number>;
+  constructor(wears: readonly Wear[] = WEARS) { this.uses = pieceUses(wears); }
+
+  private piece(name: string, later: boolean): Promise<Mould> {
     let part = this.pieces.get(name);
     if (!part) {
       const body = shapes('moulds', FILES[`../people/${name}.bin`], later, this.signal).then((m) => m.body);
-      this.pieces.set(name, (part = { body, left: uses }));
+      this.pieces.set(name, (part = { body, left: this.uses.get(name) ?? 1 }));
     }
     if (--part.left === 0) this.pieces.delete(name);
     return part.body;
@@ -74,7 +77,7 @@ export class Wardrobe {
     waiting++;
     const cast = filesOf(key);
     const shaped = cast
-      ? Promise.all([this.piece(cast.clothes, cast.uses, later), this.piece(cast.head, cast.heads, later)]).then(([clothes, head]): Record<string, Mould> => ({ body: dress(clothes, head, cast.who) }))
+      ? Promise.all([this.piece(cast.clothes, later), this.piece(cast.head, later)]).then(([clothes, head]): Record<string, Mould> => ({ body: dress(clothes, head, cast.who) }))
       : shapes('moulds', FILES[`../people/${key}.bin`], later, this.signal);
     void Promise.all([shaped, painted]).then(([m]) => {
       if (this.signal.aborted) return;
@@ -110,7 +113,7 @@ export class Wardrobe {
   has(key: string): boolean { return this.made.has(key); }
 }
 
-const page = new Wardrobe();
+const page = new Wardrobe(['plaza', 'island']);
 export const makeBody = (key: string, _fine?: number, later = false) => page.body(key, later);
 
 /** For the model pages in tools/. */
