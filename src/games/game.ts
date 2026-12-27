@@ -61,6 +61,8 @@ export interface Game<W extends World, A, E> {
   prompt?(w: W, me: number): string;
   /** The point a disguised player or spectator follows. Network bodies stay public. */
   follow?(w: W, seat: number): Pick<Body, 'x' | 'y' | 'z'> | undefined;
+  /** Keep the mouse available for aiming gestures in an overview game. */
+  freeCursor?: boolean;
   buttons?: { label: string; key: string; action: A }[];
 }
 
@@ -155,7 +157,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   }
   private resume(): void {
     this.paused = this.locked = false;
-    void this.app.controls.lock(document.body.dataset.pad !== undefined);
+    void this.app.controls.lock(this.spec.freeCursor || document.body.dataset.pad !== undefined);
   }
   session(next: Session<W, A, E>): void {
     const { controls } = this.app;
