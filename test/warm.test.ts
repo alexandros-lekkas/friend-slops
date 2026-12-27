@@ -5,6 +5,7 @@ vi.stubGlobal('location', { search: '' });
 vi.stubGlobal('document', { hidden: true });
 vi.stubGlobal('addEventListener', () => {});
 const { warm } = await import('../src/render/warm');
+const { mayFade, otherLook } = await import('../src/render/makeway');
 
 test('warming spreads large uploads, reuses finished shapes and notices a replacement material', async () => {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
@@ -33,4 +34,21 @@ test('warming spreads large uploads, reuses finished shapes and notices a replac
   await prepare();
   expect(batches).toEqual([1, 1]);
   expect(renderer.compile).toHaveBeenCalledTimes(2);
+});
+
+test('what may fade gets both of its looks ready, once for each way of drawing', async () => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()), scene = new THREE.Scene().add(mesh) as THREE.Scene;
+  mayFade(scene);
+  const solid = mesh.material, glass = otherLook(mesh), compiled: unknown[] = [], drawn: unknown[] = [];
+  const renderer = {
+    getContext: () => ({ fenceSync: () => null, flush() {} }), domElement: new EventTarget(), info: { programs: [] }, shadowMap: {}, setRenderTarget() {},
+    compile: (o: THREE.Object3D) => o.traverse((m) => compiled.push((m as THREE.Mesh).material)), render: () => drawn.push(mesh.material),
+  } as unknown as THREE.WebGLRenderer;
+  const target = new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) });
+  for (const to of [target, undefined]) {
+    for (let i = 0; i < 2; i++) await warm(renderer, scene, new THREE.PerspectiveCamera(), to);
+    expect(compiled.splice(0)).toEqual([solid, glass]);
+    expect(drawn.splice(0)).toEqual([solid, glass]);
+    expect(mesh.material).toBe(solid);
+  }
 });

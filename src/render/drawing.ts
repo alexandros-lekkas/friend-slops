@@ -4,6 +4,7 @@ import { settings } from '../settings';
 import { Fit } from './fit';
 import { Cutter } from './cut';
 import { smooth, surface } from './kit';
+import { otherLook } from './makeway';
 import { LIFT } from './lift';
 import type { LitScene } from './light';
 import { gradeShift, sunlight } from './mist';
@@ -98,6 +99,10 @@ export class Drawing {
     void Promise.all([warm(this.renderer, scene, camera, post?.scene, () => mine === this.other), post?.compile(), post && this.dots?.warm(this.renderer, camera)])
       .catch(() => undefined).then(() => (mine.ready = true));
   }
+  /** What came into a place while it is on the screen, before it has to be there at once: a few milliseconds at a time. */
+  getReady(scene: THREE.Scene, camera: THREE.PerspectiveCamera, alive: () => boolean): Promise<void> {
+    return warm(this.renderer, scene, camera, this.post?.scene, alive);
+  }
   private dressFor(bare: boolean): Post | undefined {
     if (bare) return undefined;
     if (!this.passes) {
@@ -125,7 +130,7 @@ export class Drawing {
         if (o.geometry.userData.keep) return; // the wardrobe owns these
         resources.add(o.geometry);
       } else if (!(o instanceof THREE.Sprite)) return;
-      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      for (const m of [o.material, otherLook(o) ?? []].flat()) {
         if (m === surface || m === smooth || resources.has(m)) continue;
         resources.add(m);
         for (const value of Object.values(m)) if (value instanceof THREE.Texture) resources.add(value);
