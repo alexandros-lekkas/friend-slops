@@ -94,9 +94,10 @@ it('releases all head moulds once each wardrobe has dressed its own cast', () =>
   })));
   try {
     for (let i = 0; i < PEOPLE.length; i++) {
-      page.body(wearing('plaza', i));
-      expect(page['pieces'].has('person' + i)).toBe(true);
-      page.body(wearing('island', i));
+      const plaza = page.body(wearing('plaza', i));
+      // Both names use the same cut. A second head will never be requested.
+      expect(page['pieces'].has('person' + i)).toBe(false);
+      expect(page.body(wearing('island', i)).geometry).toBe(plaza.geometry);
       hall.body(wearing('casino', i));
     }
     expect([...page['pieces'].keys()]).toEqual([]);

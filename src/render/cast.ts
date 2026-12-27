@@ -398,7 +398,7 @@ export const BAKED = [...patterns.keys(), ...heads];
 /** Only combinations made in this wardrobe can reuse an unpacked piece. */
 export function pieceUses(wears: readonly Wear[]): Map<string, number> {
   const counts = new Map<string, number>();
-  const unique = new Set(wears.map((wear) => sharedLook(wear + 0).slice(0, -1) as Wear));
+  const unique = new Set(wears.map((wear) => WEARS.find((other) => CLOTHES[other] === CLOTHES[wear])!));
   for (const wear of unique) PEOPLE.forEach((_, look) => {
     for (const name of [headKey(wear, look), pattern(wear, look)]) counts.set(name, (counts.get(name) ?? 0) + 1);
   });
