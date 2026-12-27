@@ -53,6 +53,8 @@ export default game({
     if (s.fell[me]) {
       const by = players[s.by[me]];
       if (s.tick - s.fell[me] < LAND + 70) return by ? by.name + ' dropped you!' : 'Splat!';
+      // Known by now, and it would hide whoever stands right above.
+      if (s.thrown[me] > s.fell[me]) return '';
       return s.tick < WITHER ? e + 'Drop a friend, climb back' : e + 'Drop them all!';
     }
     if (s.tick < 420) return touch ? 'Run! Smash their glass' : 'Keep moving · ' + e + 'smash a friend’s glass';
