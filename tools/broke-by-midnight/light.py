@@ -144,4 +144,4 @@ for _ in range(6):
             q = np.roll(k, step, axis); s += np.roll(fill * k[None, ..., None], step, axis + 1); c += q
     new = (k == 0) & (c > 0)
     fill[:, new] = s[:, new] / c[new][None, :, None]; k[new] = 1
-save('air', fill.reshape(AD, AW, 3), 0.44, 0.14)
+save('air', fill.reshape(AD, AW, 3), 0.44, 0.34)

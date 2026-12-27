@@ -91,7 +91,7 @@ export function carpet(half: THREE.Vector2): THREE.MeshStandardMaterial {
       float inside(float d) { float a = max(fwidth(d), .0005); return 1. - smoothstep(-a, a, d); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       {
-        const vec3 plum = vec3(.031, .0052, .0145), ink = vec3(.0062, .021, .0215), wine = vec3(.066, .0075, .021), baize = vec3(.007, .031, .0195), brass = vec3(.3, .165, .052);
+        const vec3 plum = vec3(.036, .0036, .0118), ink = vec3(.0048, .0175, .0165), wine = vec3(.07, .0055, .017), baize = vec3(.007, .031, .0195), brass = vec3(.21, .125, .044);
         vec2 mid = spot - vec2(0., 5.88);
         float disc = length(mid);
         // Runners: a loop round the pit, branching from the doors and leading up to the salon.
@@ -139,7 +139,7 @@ export function carpet(half: THREE.Vector2): THREE.MeshStandardMaterial {
 /** Emerald paper with small lanterns, two to a square. */
 export function wallpaper(): THREE.Texture {
   const t = paint(512, 512, (g, w) => {
-    g.fillStyle = '#103f36';
+    g.fillStyle = '#0d352d';
     g.fillRect(0, 0, w, w);
     const motif = (x: number, y: number) => {
       g.save();

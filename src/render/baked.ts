@@ -71,6 +71,8 @@ vec3 roomLight( vec3 p, vec3 n, out float pool ) {
   // The hall that brass mirrors is no lamp: it adds no plain light, and in dark corners there is less to mirror.
   change('lights_fragment_maps', 'irradiance += getIBLIrradiance( geometryNormal );', '');
   change('lights_fragment_maps', 'radiance += iblRadiance;', 'radiance += iblRadiance * clamp( roomPool * 2.6, roomLevels.z, roomLevels.w );');
+  // The short sums of weak machines mirror a share of all light, meant for moonlight. Under baked lamps that veils a dark carpet.
+  chunks.lights_fragment_end = chunks.lights_fragment_end.replace('reflectedLight.indirectSpecular += irradiance * mirrored;', 'reflectedLight.indirectSpecular += irradiance * mirrored * .15;');
   // Lit things stop below the threshold of the glow (Mood.glow): white print on a cloth and the edge of a brass rail stay sharp. Only what shines by itself blooms.
   chunks.lights_fragment_end += `
 	float litPeak = max3( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular );

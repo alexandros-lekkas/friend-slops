@@ -23,13 +23,13 @@ const down = (x: number, y: number, z: number, w: number, d: number, power: numb
 /** The dome lights the cards. The lip throws a softer reflection out towards every face. */
 function shade({ x, z }: typeof POKER): Lamp[] {
   return [
-    down(x, PENDANT.y - 0.09, z, 0.76, 0.72, 131, 0xffd69a, 119),
+    down(x, PENDANT.y - 0.09, z, 0.76, 0.72, 165, 0xffd49a, 112),
     ...Array.from({ length: 8 }, (_, i): Lamp => {
       const dx = Math.sin(i * Math.PI / 4), dz = Math.cos(i * Math.PI / 4);
       return {
         at: [x + 0.37 * dx, PENDANT.y - 0.12, z + 0.37 * dz],
         to: [x + 1.91 * dx, SALON.y + 1.43, z + 1.91 * dz],
-        size: [0.38, 0.18], wide: 69, color: 0xffdcad, power: 13,
+        size: [0.38, 0.18], wide: 58, color: 0xffd2a0, power: 10,
       };
     }),
   ];
@@ -49,12 +49,12 @@ export const LAMPS: Lamp[] = [
   ...[-1, 1].flatMap((side): Lamp[] => [
     { at: [side * 5.5, 4.9, -6.16], to: [side * 6.4, 2.4, -7.6], size: [0.84, 0.5], wide: 81, color: 0xffbe6e, power: 87 },
     { at: [side * 4, 4.06, 5.2], size: [0.9, 0.9], color: 0xffb665, power: 127 },
-    down(side * 4, 3.76, 5.2, 1.2, 1.2, 88, 0xffba70, 65),
+    down(side * 4, 3.76, 5.2, 1.2, 1.2, 74, 0xffba70, 65),
     down(side * 3.43, 2.66, 12.86, 0.65, 2.8, 99, 0xffbf6d, 99),
     { at: [side * 2.32, 2.55, 11.6], to: [side * 3.78, 1.25, 12.55], size: [0.87, 0.48], wide: 94, color: 0xffd286, power: 47 },
   ]),
   // Windows and gilt behind the two round tables: the goal of the view from the door.
-  ...[-1, 1].map((side): Lamp => ({ at: [side * 3.7, 4.75, -13.3], to: [side * 3.7, 2.2, -15], size: [2.8, 0.5], wide: 90, color: 0xffa956, power: 88 })),
+  ...[-1, 1].map((side): Lamp => ({ at: [side * 3.7, 4.75, -13.3], to: [side * 3.7, 2.2, -15], size: [2.8, 0.5], wide: 90, color: 0xffa04a, power: 52 })),
   // The two banks of machines cast in opposite directions.
   ...SLOTS.map(({ x, z }): Lamp => ({ at: [x + slotSide(x) * 0.72, 1.75, z], to: [x + slotSide(x) * 3.3, 0.5, z], size: [0.9, 1], wide: 134, color: 0xff5353, power: 18 })),
   ...[-7.6, -3.4].map(x => down(x, 4.3, 7.72, 0.92, 3.1, 105, 0xffc066, 96)),
@@ -88,6 +88,6 @@ export const LAMPS: Lamp[] = [
     { at: [0, 4.4, s * (HALF_Z - 1.1)], to: [0, 1.4, s * HALF_Z], size: [34, 0.3], wide: 120, color: 0xffb870, power: 78 },
     { at: [s * (HALF_X - 1.1), 4.4, 0], to: [s * HALF_X, 1.4, 0], size: [26, 0.3], wide: 120, color: 0xffb870, power: 72 },
   ]),
-  down(0, 4.4, 10.1, 2.2, 1.6, 89, 0xffca8c, 89),
+  down(0, 4.4, 10.1, 2.2, 1.6, 58, 0xffca8c, 89),
   down(0, 5.2, 0, 32, 25, 105, 0xb4c8e6, 170),
 ];

@@ -4,7 +4,7 @@ import { detail, type Kit } from '../party/kit';
 import { fabric as sheet, frond, drape, swag } from '../../../render/finery';
 import { board, crease, pane } from './deco';
 
-export const WALNUT = 0x4f3527, DEEP = 0x34221a, BRASS = 0xd9ae5e, HIDE = 0x74172c, IVORY = 0xf3e6c8;
+export const WALNUT = 0x4f3527, DEEP = 0x34221a, BRASS = 0xd9ae5e, HIDE = 0x660f22, IVORY = 0xf3e6c8;
 
 /** How finely to bend something: weak phones get the second number. */
 export const fine = (full: number, low: number) => detail.low ? low : full;
@@ -138,8 +138,8 @@ export function palm(k: Kit, seed: number, tall: number): void {
 export function velvet(k: Kit, span: number, h: number, width: number): void {
   for (const side of [-1, 1]) {
     const x = side * span / 2;
-    k.add('felt', 0x89132c, drape(side, width, h, detail.low), { x });
-    k.add('felt', 0x751027, swag(width * 1.26, 0.72, detail.low), { x: x - side * width * 0.52, y: h, z: 0.22 });
+    k.add('felt', 0x930c22, drape(side, width, h, detail.low), { x });
+    k.add('felt', 0x7c0a1f, swag(width * 1.26, 0.72, detail.low), { x: x - side * width * 0.52, y: h, z: 0.22 });
     const grip = x - side * width * 0.15;
     k.tube('metal', BRASS, 0.033, 0.033, width * 0.56, { x: grip, y: h / 3, z: 0.18, rz: Math.PI / 2 + side * 0.29 }, 7);
     k.tube('metal', BRASS, 0.025, 0.025, 0.28, { x: grip, y: h / 3 - 0.13, z: 0.2 }, 6);

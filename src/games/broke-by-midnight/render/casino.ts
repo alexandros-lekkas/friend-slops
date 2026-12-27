@@ -98,7 +98,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
     }
     for (const at of posts) {
       // Keep wall lamps and their posts out of the glass tank and bottle shelves.
-      if ((back && (Math.abs(at) < 3.4 || at > 11)) || (front && Math.abs(-at - SHOP.x) < 2.5)) continue;
+      if ((back && (Math.abs(at) < 5 || at > 11)) || (front && Math.abs(-at - SHOP.x) < 2.5)) continue;
       calm.box('wood', WALNUT, 0.42, 4.5, 0.2, { x: at, y: 2.25, z: 0.1 }, 0);
       calm.box('wood', DEEP, 0.54, 0.3, 0.27, { x: at, y: 0.15, z: 0.135 }, 0);
       calm.box('metal', BRASS, 0.5, 0.03, 0.25, { x: at, y: 0.315, z: 0.125 }, 0);
@@ -131,11 +131,17 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   dress(12.52, -12.5, -Math.PI / 2, 5);
   dress(12.52, -6.93, -Math.PI / 2, 1.92);
   dress(15.3, -6.24, 0, 5.4);
+  for (const x of [-6.2, 6.2]) {
+    sconce(calm.from(x, 0.35, -HALF_Z + 0.06), 0, 2.08, 0);
+    calm.from();
+    wash(x, 3, -HALF_Z + 0.07, 2.4, 3, 0xffb255, 0.12, 0);
+  }
   for (const z of [-10.75, -7.1]) {
-    part(root, 12.5, 0, z, (lamp) => sconce(lamp, 0, 2.08, 0), -Math.PI / 2);
+    sconce(calm.from(12.5, 0, z, -Math.PI / 2), 0, 2.08, 0);
+    calm.from();
     wash(12.49, 2.75, z, 2.6, 2.9, 0xffb255, 0.12, -Math.PI / 2);
   }
-  const paper = new THREE.Mesh(mergeGeometries(walls), new THREE.MeshStandardMaterial({ map: art.wallpaper(), roughness: 0.7 }));
+  const paper = new THREE.Mesh(mergeGeometries(walls), new THREE.MeshStandardMaterial({ map: art.wallpaper(), color: 0xc4c4c4, roughness: 0.7 }));
   paper.receiveShadow = true;
   root.add(paper);
   k.from();
@@ -188,7 +194,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
       }
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2, x1 = Math.cos(a) * r, z1 = Math.sin(a) * r;
-        calm.add('glow', 0xffc071, new THREE.IcosahedronGeometry(0.074, weak ? 0 : 1), { x: x1, y: y + 0.09, z: z1, bright: 1.35 });
+        calm.add('glow', 0xffc071, new THREE.IcosahedronGeometry(0.074), { x: x1, y: y + 0.09, z: z1, bright: 1.35 });
         if (!weak) calm.add('glow', 0xffdaa4, new THREE.OctahedronGeometry(0.03), { x: x1, y: y - 0.115, z: z1, sy: 3, bright: 0.7 });
       }
     });
@@ -291,7 +297,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
     mesh.geometry.setAttribute('uv', uv);
     mesh.material = FINISHES.metal.clone();
     mesh.material.roughnessMap = GRAIN.felt;
-    mesh.material.roughness = 0.54;
+    mesh.material.roughness = 0.42;
     mesh.material.bumpMap = GRAIN.leather;
     mesh.material.bumpScale = 0.055;
   }

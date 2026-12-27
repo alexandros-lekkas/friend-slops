@@ -14,7 +14,7 @@ import type { Spot } from './chips';
 
 export function roundTable(tables: Tables, s: number, colour = '#123329') {
   const { x, z } = PLACES[s], top = circle(1.34, 96), k = tables.side.from(x, 0, z);
-  rail(k, top, { wide: 0.21, high: 0.174, color: 0x441323, swell: ([u, v]) => {
+  rail(k, top, { wide: 0.21, high: 0.174, color: 0x360711, swell: ([u, v]) => {
     const seam = Math.max(0, -Math.cos(8 * Math.atan2(u, v))) ** 12;
     return [0, seam * 0.77];
   } });

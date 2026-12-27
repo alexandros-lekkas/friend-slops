@@ -153,11 +153,17 @@ export function nightWindows(k: Kit): THREE.Mesh {
     s.lineTo(-r - out, -out);
     return s;
   };
+  // Frames are open in the middle: nothing is drawn under the glass.
+  const frame = (out: number, hole: number) => {
+    const s = arch(out);
+    s.holes.push(new THREE.Path(arch(hole).getPoints(10)));
+    return s;
+  };
   const glass: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     k.from(side * 3.7, SALON.y + sill - 0.54, -HALF_Z);
-    k.add('wood', WALNUT, board(arch(0.15), 0.09, 0.01, 10), { z: 0.01 });
-    k.add('metal', BRASS, board(arch(0.05), 0.09, 0.01, 10), { z: 0.03 });
+    k.add('wood', WALNUT, board(frame(0.15, 0.03), 0.09, 0.01, 10), { z: 0.01 });
+    k.add('metal', BRASS, board(frame(0.05, -0.04), 0.09, 0.01, 10), { z: 0.03 });
     const g = new THREE.ShapeGeometry(arch(-0.02), 14), at = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < at.count; i++) uv.setXY(i, 0.5 + at.getX(i) / w * side, at.getY(i) / (rise + r));
     glass.push(g.translate(side * 3.7, SALON.y + sill - 0.54, 0.135 - HALF_Z));
@@ -180,8 +186,10 @@ export function nightWindows(k: Kit): THREE.Mesh {
   }
   // A gilt niche holds the brass fan.
   k.from(0, 0, -HALF_Z);
-  k.box('wood', WALNUT, 2.34, 3.02, 0.08, { y: 2.98, z: 0.05 }, 0.02);
-  k.box('metal', BRASS, 2.2, 2.88, 0.08, { y: 2.98, z: 0.07 }, 0.02);
+  for (const [finish, color, w, h, z] of [['wood', WALNUT, 2.34, 3.02, 0.05], ['metal', BRASS, 2.2, 2.88, 0.07]] as const) for (const side of [-1, 1]) {
+    k.box(finish, color, 0.09, h, 0.08, { x: side * (w / 2 - 0.045), y: 2.98, z }, 0.02);
+    k.box(finish, color, w, 0.09, 0.08, { y: 2.98 + side * (h / 2 - 0.045), z }, 0.02);
+  }
   k.box('felt', 0x133f31, 2.08, 2.76, 0.08, { y: 2.98, z: 0.085 }, 0);
   k.from();
   return new THREE.Mesh(mergeGeometries(glass), new THREE.MeshBasicMaterial({ map, color: new THREE.Color().setScalar(0.62) }));

@@ -104,6 +104,26 @@ export function alley(k: Kit, root: THREE.Group, wash: Wash): void {
     }
   }
   k.box('glow', 0xffdda2, 2.65, 0.032, 0.14, { y: 2.202, z: 0.21, bright: 2 }, 0);
+  // The other wall of the kitchen: copper pans on a rail, a shelf of jars, and crates of plates waiting below.
+  k.from(16.6, 0, -9.87);
+  k.tube('metal', BRASS, 0.018, 0.018, 2.4, { y: 2.42, z: 0.13, rz: Math.PI / 2 }, 6);
+  for (const [i, r] of [0.2, 0.15, 0.24, 0.17, 0.13].entries()) {
+    const x = -0.96 + i * 0.47;
+    k.tube('metal', 0xb5643a, r, r * 0.92, 0.07, { x, y: 2.03 - r * 0.6, z: 0.1, rx: Math.PI / 2 }, 16);
+    k.tube('metal', 0x4c2a1c, r * 0.87, r * 0.87, 0.074, { x, y: 2.03 - r * 0.6, z: 0.102, rx: Math.PI / 2 }, 16);
+    k.box('metal', 0xb5643a, 0.034, 0.4, 0.02, { x, y: 2.22, z: 0.12 }, 0);
+  }
+  k.box('wood', WALNUT, 2.5, 0.06, 0.3, { y: 2.72, z: 0.15 }, 0);
+  for (let i = 0; i < 9; i++) {
+    const h = 0.17 + (i * 7 % 5) * 0.035, x = -1.08 + i * 0.27;
+    k.tube('gloss', [0xb98b45, 0x8d3a2b, 0xd6c79c, 0x4c6b41][i % 4], 0.08, 0.085, h, { x, y: 2.75 + h / 2, z: 0.15 }, 9);
+    k.tube('metal', 0x8b8468, 0.083, 0.083, 0.03, { x, y: 2.765 + h, z: 0.15 }, 9);
+  }
+  for (const [x, y, w, turn] of [[-0.8, 0, 0.62, 0.05], [-0.1, 0, 0.62, -0.04], [-0.72, 0.42, 0.56, -0.08], [0.72, 0, 0.66, 0.06]]) {
+    for (const up of [0.08, 0.21, 0.34]) k.box('wood', 0x54402c, w, 0.095, 0.34, { x, y: y + up, z: 0.2, ry: turn }, 0);
+    k.box('matte', 0x23170f, w - 0.05, 0.36, 0.31, { x, y: y + 0.2, z: 0.2, ry: turn }, 0);
+    for (let i = -1; i <= 1; i++) k.tube('gloss', 0xe6d8ba, 0.09, 0.09, 0.05, { x: x + i * 0.17, y: y + 0.42, z: 0.2 }, 10);
+  }
   const night = paint(256, 256, (g, w, h) => {
     const sky = g.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, '#344f86'); sky.addColorStop(1, '#131b3d');

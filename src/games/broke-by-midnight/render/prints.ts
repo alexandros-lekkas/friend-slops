@@ -157,7 +157,7 @@ export function cardMaterial(d = 0.28): THREE.Material {
   const m = new THREE.MeshStandardMaterial({ map: cards(), color: 0xd2e2f4, roughness: 0.93 }), k = (4 / (d * d)).toFixed(2);
   m.onBeforeCompile = (s) => {
     // Keep ivory paper below the lamp bloom, even under the closest hanging shade.
-    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight /= 1.0 + 0.31 * max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));\n#include <opaque_fragment>');
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight /= 1.0 + 0.31 * max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));\noutgoingLight += diffuseColor.rgb * vec3(0.09, 0.1, 0.12);\n#include <opaque_fragment>');
     s.vertexShader = 'attribute vec3 cell;\n' + s.vertexShader
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = (uv.x < 0.0 ? vec2(-1.0 - uv.x, uv.y) : uv + cell.xy) / vec2(13.0, 5.0);')
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n objectNormal = normalize(objectNormal - vec3(0.0, 0.0, 2.0 * ${k} * cell.z * position.z * objectNormal.y));`)

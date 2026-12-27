@@ -97,14 +97,28 @@ function mirrors(material: THREE.MeshStandardMaterial, cut = ''): THREE.MeshStan
           }
         }
       #endif
-      // Under a lamp a person keeps the colour of skin, fur and cloth, and stays below the glow. Dark skin stays darker than pale.
+      // Under a lamp a person keeps the colour of skin, fur and cloth, and stays below the glow. A warm key from above and
+      // before them, a cool fill in the shade and a small highlight keep every head round.
       if (!glow) {
         float top = max(max3(outgoingLight), 1e-4);
-        vec3 pigment = paint * paint;
-        float deep = max3(pigment);
-        if (flesh) outgoingLight = mix(outgoingLight, pigment * mix(vec3(1.0), vec3(1.0, 0.84, 0.7), smoothstep(0.3, 0.8, deep)) * top / max(deep, 0.02), 0.72);
-        float knee = flesh ? 0.02 + 0.03 * deep : 0.1, most = flesh ? 0.15 + 0.19 * deep : 0.38;
-        if (top > knee) outgoingLight *= (knee + (most - knee) * (1.0 - exp((knee - top) / (most - knee)))) / top;
+        vec3 over = viewMatrix[1].xyz, eyeward = normalize(vViewPosition);
+        float key = smoothstep(-0.35, 1.0, dot(normal, normalize(over * 0.85 + eyeward * 0.45 + vec3(-0.35, 0.0, 0.0))));
+        if (flesh) {
+          vec3 pigment = paint * paint;
+          float deep = max3(pigment), pale = smoothstep(0.3, 0.85, deep);
+          float lamp = 1.0 - exp(-top / (0.1 + 0.32 * deep));
+          vec3 warm = pigment / max(deep, 0.02) * mix(vec3(1.0, 0.86, 0.66), vec3(1.0, 0.72, 0.54), pale);
+          warm *= mix(vec3(1.0, 0.76, 0.68), vec3(1.0), key);
+          outgoingLight = warm * (0.17 + 0.2 * deep) * lamp * mix(0.24, 1.08, key) * mix(0.62, 1.0, open);
+          outgoingLight += vec3(0.012, 0.015, 0.022) * deep * (1.0 - key) * (0.4 + lamp);
+          float shine = max(dot(normal, normalize(over * 0.8 + eyeward + vec3(-0.35, 0.0, 0.0))), 0.0);
+          shine *= shine; shine *= shine; shine *= shine; shine *= shine;
+          outgoingLight += vec3(0.1, 0.075, 0.05) * shine * lamp * open;
+        } else {
+          outgoingLight *= mix(0.6, 1.08, key);
+          top *= mix(0.6, 1.08, key);
+          if (top > 0.1) outgoingLight *= (0.1 + 0.29 * (1.0 - exp((0.1 - top) / 0.29))) / top;
+        }
       }
       #include <opaque_fragment>`);
   };
