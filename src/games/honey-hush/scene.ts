@@ -3,11 +3,12 @@ import type { Anchors } from '../game';
 import { ball, box, shape, solid, surface, tube } from '../../render/kit';
 import { WOOD_X, WOOD_Z } from '../../render/patterns';
 import { day, type LitScene, type Mood } from '../../render/light';
+import './honey.css';
 import { bear } from './bear';
-import { HOME, POTS, type HoneyWorld } from './rules';
+import { HOME, POTS, ROUND, type HoneyWorld } from './rules';
 
 export const winter: Mood = {
-  ...day, sun: ['#e3edff', 1.9], sky: ['#b8cee0', '#665241', 0.85],
+  ...day, sun: ['#c9e4ff', 1.35], sky: ['#9fbcd7', '#6c422b', 0.7],
   direction: [-0.65, 0.8, 0.55], fog: ['#879db1', 0.022], zenith: '#7c99b6',
   exposure: 1.12, lamps: [13, 2, 3], bloom: 0.12,
 };
@@ -29,7 +30,14 @@ function jar(scale = 1) {
   g.scale.setScalar(scale); return g;
 }
 
-export function scene(scene: LitScene) {
+export function scene(scene: LitScene, signal: AbortSignal) {
+  const hud = document.createElement('div'); hud.className = 'honey-hud';
+  const jars = '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M6 3h12v4H6z" fill="#f5d9a0"/><path d="M5 8h14l2 5v11q0 3-3 3H6q-3 0-3-3V13z" fill="currentColor"/><path d="M8 13h8v8H8z" fill="#ffe6a8"/></svg>';
+  hud.innerHTML = `<div class="honey-bag">${jars.repeat(3)}</div><div class="honey-bank">⌂ ${jars}<b>0</b></div><time>90</time>`;
+  const shade = document.createElement('div'); shade.className = 'honey-shade';
+  hud.hidden = shade.hidden = true;
+  document.body.append(shade, hud); signal.addEventListener('abort', () => { hud.remove(); shade.remove(); }, { once: true });
+  const held = [...hud.querySelectorAll('.honey-bag svg')], bank = hud.querySelector('b')!, time = hud.querySelector('time')!;
   const ground: BufferGeometry[] = [shape(box(100, 0.5, 100), snow, undefined, { at: [0, -0.31, 0] }),
     shape(box(12.8, 0.08, 14), '#766b5b', undefined, { at: [0, -0.045, -3] })];
   // Ragged snow fingers reach into the cave. Worn trails join the two honey shelves.
@@ -65,8 +73,8 @@ export function scene(scene: LitScene) {
   }
   scene.add(solid(cliffs, surface));
   const forest: BufferGeometry[] = [];
-  for (let i = 0; i < 24; i++) {
-    const side = i % 2 ? 1 : -1, x = side * (9 + i % 5 * 3), z = 6 + Math.floor(i / 2) * 2.5, h = 5 + i % 4;
+  for (let i = 0; i < 44; i++) {
+    const side = i % 2 ? 1 : -1, x = i < 24 ? side * (9 + i % 5 * 3) : (i - 34) * 2.8, z = i < 24 ? 6 + Math.floor(i / 2) * 2.5 : 31 + i % 4 * 2, h = 5 + i % 4;
     forest.push(shape(tube(0.12, 0.28, h, 9), '#635744', WOOD_Z, { at: [x, h / 2, z] }));
     for (let j = 0; j < 5; j++) {
       const y = h * (0.32 + j * 0.14), r = (1 - j / 6) * 2;
@@ -81,6 +89,33 @@ export function scene(scene: LitScene) {
     const a = i * 2.39996, r = 1 + (i % 13) / 13 * 2.2;
     nest.push(shape(tube(0.025, 0.04, 0.9, 5), i % 2 ? '#9a8259' : '#b39b6d', WOOD_X, { at: [Math.sin(a) * r, 0.04 + i % 3 * 0.025, -7.2 + Math.cos(a) * r * 0.6], turn: [Math.PI / 2, 0, a] }));
   }
+  // Roots wind down the rock; stolen picnics and old bones give the den a history.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 14; i++) {
+      nest.push(shape(tube(0.07, 0.14, 1.4, 7), '#65462d', WOOD_Z, { at: [side * (6.15 + Math.sin(i) * 0.25), 1.2 + i % 4, -2.5 - Math.floor(i / 4) * 1.4], turn: [0.2, 0, side * (0.2 + Math.sin(i) * 0.5)] }));
+    }
+    for (let i = 0; i < 19; i++) {
+      const y = 1.5 + i % 4 * 0.28, z = -3.8 - Math.floor(i / 4) * 0.3;
+      nest.push(shape(tube(0.18, 0.18, 0.14, 6), '#e1a33d', undefined, { at: [side * 6.12, y, z], turn: [0, 0, Math.PI / 2] }));
+      nest.push(shape(tube(0.12, 0.12, 0.15, 6), '#885120', undefined, { at: [side * 6.02, y, z], turn: [0, 0, Math.PI / 2] }));
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = (i % 2 ? 1 : -1) * (4.4 + i % 3 * 0.4), z = -2 - i * 0.45;
+    nest.push(shape(tube(0.06, 0.06, 0.65, 7), '#c8b89c', undefined, { at: [x, 0.09, z], turn: [0, 0, Math.PI / 2] }));
+    for (const end of [-1, 1]) nest.push(ell(x + end * 0.32, 0.1, z, 0.12, 0.1, 0.14, '#c8b89c'));
+  }
+  // A folded red picnic blanket, enamel cup and a basket abandoned by the bear.
+  nest.push(shape(box(1.1, 0.1, 0.85), '#8b4535', undefined, { at: [-5, 0.08, -1.8], turn: [0, 0.25, 0] }));
+  for (let i = 0; i < 4; i++) nest.push(shape(box(0.07, 0.015, 0.8), '#c3926e', undefined, { at: [-5.35 + i * 0.23, 0.14, -1.8], turn: [0, 0.25, 0] }));
+  nest.push(shape(tube(0.2, 0.18, 0.3, 12), '#a8bcc2', undefined, { at: [-4.45, 0.17, -1.65] }));
+  nest.push(shape(box(0.75, 0.45, 0.55), '#9b7143', WOOD_X, { at: [4.9, 0.23, -2.4], turn: [0, -0.2, 0.1] }));
+  // Paired footprints and sled tracks lead home through the blue snow.
+  for (let i = 0; i < 42; i++) {
+    const z = 4.7 + i * 0.42, x = -1.3 + Math.sin(i * 0.14) * 2;
+    nest.push(ell(x + (i % 2 ? -0.17 : 0.17), -0.035, z, 0.12, 0.035, 0.23, '#a1b9ca'));
+  }
+  for (const x of [-5.2, -4]) nest.push(shape(box(0.08, 0.015, 12), '#a0b7c5', undefined, { at: [x, -0.045, 12.5] }));
   scene.add(solid(nest, surface));
   const sleeper = bear(); sleeper.root.position.set(0, 0, -7.1); scene.add(sleeper.root);
   for (const x of POTS) {
@@ -102,38 +137,58 @@ export function scene(scene: LitScene) {
   }
   scene.add(solid(detail, surface));
   scene.lights.forEach((light, i) => {
-    light.color.set('#ffcc7b'); light.intensity = i < 2 ? 18 : 24;
+    light.color.set('#ffad43'); light.intensity = i < 2 ? 38 : 55;
     light.position.set(i < 2 ? POTS[i] : -0.8, i < 2 ? 2.4 : 3.8, i < 2 ? -4 : -3.7);
   });
   const ring = new Mesh(new RingGeometry(2.43, 2.5, 64), new MeshBasicMaterial({ color: '#e7be65', transparent: true, opacity: 0.75, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; scene.add(ring);
   const pebble = solid([lump(0, 0, 0, 0.1, 0.08, 0.12, '#333d47')], surface); scene.add(pebble);
-  const breaths = Array.from({ length: 3 }, () => {
-    const p = new Mesh(ball(1, 12), new MeshBasicMaterial({ color: '#d5e3e5', transparent: true, opacity: 0, depthWrite: false })); scene.add(p); return p;
-  });
   const flakes = new Float32Array(100 * 3);
   for (let i = 0; i < 100; i++) { flakes[i * 3] = Math.sin(i * 9.7) * 15; flakes[i * 3 + 1] = (i * 1.37) % 9; flakes[i * 3 + 2] = 3.5 + (i * 1.93) % 22; }
   const flakeGeo = new BufferGeometry(); flakeGeo.setAttribute('position', new Float32BufferAttribute(flakes, 3));
   const snowfall = new Points(flakeGeo, new PointsMaterial({ size: 0.045, color: '#e8f1f5', transparent: true, opacity: 0.7, depthWrite: false })); scene.add(snowfall);
   const carried: Group[] = [];
   let alert = 0;
-  return (w: HoneyWorld, dt: number, seconds: number, _me: number, people: Anchors[]) => {
-    const s = w.state, asleep = s.phase === 'sleep', target = asleep ? 0 : s.phase === 'settle' ? 0.15 : s.phase === 'stir' ? 0.65 : 1;
-    alert += (target - alert) * Math.min(1, dt * (target > alert ? 3.5 : 1.5));
-    const breath = Math.sin(seconds * 1.5);
-    sleeper.chest.scale.set(1 + breath * 0.018 * (1 - alert), 1 + breath * 0.04 * (1 - alert), 1 + breath * 0.025);
-    sleeper.chest.position.y = 1.65 + alert * 0.15;
-    sleeper.head.rotation.x = 0.2 * (1 - alert) - alert * 0.08 + breath * 0.035;
-    sleeper.head.rotation.z = -0.1 * (1 - alert);
-    sleeper.head.rotation.y = alert * (s.noise ? Math.atan2(s.noise.x, s.noise.z + 7.1) : Math.sin(seconds * 0.75) * 0.32);
-    sleeper.jaw.rotation.x = (1 - alert) * (0.09 + Math.max(0, breath) * 0.22);
-    sleeper.eyes.forEach(eye => eye.scale.y = Math.max(0.06, alert));
-    sleeper.brows.forEach((b, i) => b.rotation.z = (i ? -1 : 1) * alert * 0.18);
-    const swipe = Math.max(0, 1 - (w.clock - s.swat) / 0.75);
-    sleeper.paws.forEach((p, i) => { const active = (s.swatX < 0 ? 0 : 1) === i; p.rotation.z = (i ? 1 : -1) * (alert * 0.08 + (active ? Math.sin(swipe * Math.PI) * 1.2 : 0)); p.rotation.x = active ? -Math.sin(swipe * Math.PI) * 0.8 : 0; });
-    for (const [i, puff] of breaths.entries()) {
-      const t = ((seconds * 0.48 + i / 3) % 1); puff.position.set(-0.2 + t * 0.5, 2.6 + t * 0.45, -4.9 + t * 1.1);
-      puff.scale.setScalar(0.12 + t * 0.35); puff.material.opacity = (1 - alert) * Math.sin(t * Math.PI) * 0.16;
+  return (w: HoneyWorld, dt: number, seconds: number, me: number, people: Anchors[]) => {
+    const s = w.state, asleep = s.phase === 'sleep', target = asleep ? 0 : s.phase === 'settle' ? 0.15 : s.phase === 'stir' ? 0.38 : 1;
+    alert += (target - alert) * Math.min(1, dt * (target > alert ? 5 : 1.8));
+    const breath = Math.sin(seconds * 1.5), curl = 1 - alert;
+    sleeper.body.rotation.z = curl * 1.43;
+    sleeper.body.rotation.x = -curl * 0.16;
+    sleeper.body.position.set(curl * 1.55, curl * 1.5, alert * 0.15);
+    sleeper.body.scale.setScalar(0.94 + alert * 0.32);
+    sleeper.chest.scale.set(1 + breath * 0.035 * curl, 1 + breath * 0.055 * curl, 1 + breath * 0.06 * curl);
+    sleeper.head.rotation.x = curl * 0.32 - alert * 0.15;
+    sleeper.head.rotation.z = -curl * 0.4;
+    const moving = w.players.filter(p => p.here).sort((a, b) => Math.hypot(b.vx, b.vz) - Math.hypot(a.vx, a.vz))[0];
+    const gaze = s.noise ?? moving;
+    sleeper.head.rotation.y = alert * (gaze ? Math.atan2(gaze.x, gaze.z + 7.1) * 0.7 : 0);
+    const swipe = Math.max(0, Math.min(1, (w.clock - s.swat) / 0.85)), arc = Math.sin(swipe * Math.PI);
+    sleeper.body.rotation.y = arc * (s.swatX < 0 ? 1 : -1) * 0.35;
+    sleeper.jaw.rotation.x = alert * (0.65 + arc * 0.4) + curl * (0.09 + Math.max(0, breath) * 0.22);
+    sleeper.eyes.forEach((eye, i) => eye.scale.y = Math.max(0.035, s.phase === 'stir' && i === 1 ? 0.04 : alert));
+    sleeper.brows.forEach((b, i) => b.rotation.z = (i ? -1 : 1) * alert * 0.3);
+    sleeper.ears.forEach((ear, i) => ear.rotation.x = curl * Math.max(0, Math.sin(seconds * 2.1 + i * 4) - 0.82) * 1.5);
+    sleeper.paws.forEach((p, i) => {
+      const side = i ? 1 : -1, active = (s.swatX < 0 ? 0 : 1) === i;
+      p.rotation.z = side * (curl * 0.65 + alert * 0.15 + (active ? arc * 1.8 : 0));
+      p.rotation.x = -curl * 0.55 - (active ? arc * 1.5 : 0);
+      p.rotation.y = active ? side * Math.sin(swipe * Math.PI * 2) * 0.85 : 0;
+      if (asleep && i === 0) p.rotation.x += Math.max(0, Math.sin(seconds * 0.6) - 0.8) * Math.sin(seconds * 15) * 0.9;
+    });
+    const bubble = (seconds % 4.2) / 4.2;
+    sleeper.bubble.visible = asleep && bubble < 0.94;
+    sleeper.bubble.scale.setScalar(0.1 + bubble * 0.55);
+    sleeper.bubble.material.opacity = 0.36 * (1 - bubble * 0.4);
+    scene.lights.forEach((light, i) => { light.intensity = (i < 2 ? 38 : 55) * (1 + Math.sin(seconds * 5 + i) * 0.045) * (i < 2 ? 1 - alert * 0.52 : 1 + alert * 0.3); });
+    const playing = w.clock > 0 && w.clock < ROUND;
+    hud.hidden = shade.hidden = !playing;
+    shade.style.opacity = String(alert * 0.65);
+    const pocket = s.pockets[me];
+    if (pocket) {
+      held.forEach((jar, i) => jar.classList.toggle('full', i < pocket.honey));
+      hud.setAttribute('aria-label', `${pocket.honey} of 3 jars carried, ${pocket.bank} home, ${Math.ceil(ROUND - w.clock)} seconds left`);
+      bank.textContent = String(pocket.bank); time.textContent = `${Math.max(0, Math.ceil(ROUND - w.clock))}s`;
     }
     ring.visible = !!s.noise; pebble.visible = !!s.noise && w.clock - s.noise.at < 0.45;
     if (s.noise) {

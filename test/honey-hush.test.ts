@@ -46,11 +46,11 @@ describe('Honey Hush', () => {
     const next = honey.load!(JSON.parse(JSON.stringify(g.world)), undefined);
     ticks(g, 260); ticks(next, 260); expect(next.world).toEqual(g.world);
   });
-  it('predicts a flung guest using its seat, even when the body has no identity', () => {
+  it('predicts a flung guest using the body copied by GuestSession', () => {
     const g = setup(), me = g.world.players[0];
     g.world.clock = 2;
     Object.assign(g.world.state.pockets[0], { flight: 1.5, fromX: -3, fromZ: -4 });
-    const body = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0 };
+    const body = { ...me, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
     honey.predict(body, me, { ...idleInput(), mx: 1 }, 2, g.world);
     expect(body.y).toBeGreaterThan(2.9); expect(body.x).toBe(-3);
     expect(body.vx).toBe(0); expect(body.z).toBeGreaterThan(0);

@@ -13,7 +13,7 @@ export interface HoneyState {
 }
 export type HoneyWorld = Field<HoneyState>;
 export type Action = { k: 'pebble' };
-export type Event = { k: 'snore' | 'stir' | 'watch' | 'fling' | 'scoop' | 'bank' | 'pebble'; seat?: number };
+export type Event = { k: 'snore' | 'heart' | 'stir' | 'watch' | 'fling' | 'scoop' | 'bank' | 'pebble'; seat?: number };
 const fresh = (): Pocket => ({ honey: 0, bank: 0, scoop: 0, pebble: 0, flight: -10, fromX: 0, fromZ: 0 });
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 export const airborne = (w: HoneyWorld, seat: number) => w.clock - w.state.pockets[seat].flight < 1.15;
@@ -68,6 +68,7 @@ const walk = walking<HoneyState, Action, Event>({
       else if (s.phase === 'watch') { s.phase = 'settle'; s.until = w.clock + 0.7; }
       else { s.phase = 'sleep'; s.noise = null; s.cycle++; s.until = w.clock + 4.7 + (s.cycle % 3) * 0.55; events.push({ k: 'snore' }); }
     }
+    if ((s.phase === 'stir' || s.phase === 'watch') && Math.floor(w.clock / 0.7) > Math.floor((w.clock - TICK) / 0.7)) events.push({ k: 'heart' });
     for (const p of w.players) {
       if (!p.here) continue;
       const bag = s.pockets[p.id];
@@ -96,16 +97,7 @@ const walk = walking<HoneyState, Action, Event>({
   over: w => w.clock >= ROUND,
 });
 
-// The shared predictor receives position and velocity only. Restore the seat and
-// walking flags while moving, so an airborne guest follows the host's throw too.
-export const honey: typeof walk = {
-  ...walk,
-  predict(body, me, input, clock, world) {
-    const runner = { ...me, ...body };
-    walk.predict(runner, me, input, clock, { ...world, clock });
-    Object.assign(body, runner);
-  },
-};
+export const honey = walk;
 
 export function winner(w: HoneyWorld): number | string {
   const best = Math.max(...w.state.pockets.map(p => p.bank));
