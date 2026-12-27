@@ -239,6 +239,11 @@ export class Plaza {
     return b?.actor.key;
   }
 
+  /** Where I stand, for the others and for scripts. */
+  get at(): { x: number; z: number; room: number } | undefined {
+    const b = this.bodies[this.me];
+    return b && { x: b.x, z: b.z, room: b.room };
+  }
   /** The gate I have gone through, and who else is in there. */
   get walking(): Walker | undefined { return this.title ? undefined : this.bodies[this.me]; }
   get inside(): Gate | undefined {

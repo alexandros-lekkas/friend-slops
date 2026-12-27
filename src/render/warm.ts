@@ -219,7 +219,8 @@ export async function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     }
   }
   const programs = () => renderer.info.programs as unknown as Program[];
-  while (!programs().every((p) => p.isReady())) {
+  const readyFrom = performance.now();
+  while (!programs().every((p) => p.isReady()) && performance.now() - readyFrom < PATIENCE) {
     await new Promise((done) => setTimeout(done, 10));
     if (!alive()) return;
   }
