@@ -12,15 +12,6 @@ import { camp, crossings, falls, lagoon, spray } from './lagoon';
 import { lookout } from './lookout';
 import { GATES, HULL, TORCHES, land } from './layout';
 
-
-function prop(kind: 'rowboat' | 'torch') {
-  const mesh = new THREE.Mesh(shapeOf(kind, false), clayed);
-  slim(mesh.geometry);
-  thrifty(mesh);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
-
 export type Built = Awaited<ReturnType<typeof build>>;
 
 /** Let the page draw and answer taps between jobs, including on the way to a match. */
@@ -31,14 +22,18 @@ export async function build() {
     await breathe();
   }
   const show = await grove(root);
-  const fires = TORCHES.map(([x, z]) => {
-    const torch = prop('torch'), size = 1.17;
-    torch.scale.setScalar(size);
-    torch.position.set(x, land(x, z), z);
-    root.add(torch);
-    return { x, z, y: torch.position.y + size * 1.72, size: 0.89 };
+  const torches = new THREE.InstancedMesh(shapeOf('torch', false), clayed, TORCHES.length);
+  torches.receiveShadow = torches.castShadow = true;
+  root.add(torches);
+  const fires = TORCHES.map(([x, z], i) => {
+    const size = 1.17, y = land(x, z);
+    torches.setMatrixAt(i, new THREE.Matrix4().makeScale(size, size, size).setPosition(x, y, z));
+    return { x, z, y: y + size * 1.72, size: 0.89 };
   });
-  const boat = prop('rowboat'), totem = temple(), top = lookout();
+  const boat = new THREE.Mesh(shapeOf('rowboat', false), clayed), totem = temple(), top = lookout();
+  slim(boat.geometry);
+  thrifty(boat);
+  boat.receiveShadow = true;
   boat.position.set(HULL[0], 0, HULL[1]);
   boat.rotation.y = 1.21;
   root.add(boat, totem.root, top.root);

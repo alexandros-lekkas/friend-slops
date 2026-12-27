@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { Clay } from '../render/clay';
 import { rand } from '../render/kit';
 import { shapeOf } from '../render/land';
-import { GROUND, STONE, LIVING, WOOD_X } from '../render/patterns';
-import { tuft } from '../render/plants';
+import { FOLIAGE, GROUND, STONE, LIVING, WOOD_X } from '../render/patterns';
 import { PLAIN } from '../render/surface';
 import { draws, shades, slim, whole } from '../render/thrift';
 import { breathe } from '../render/warm';
@@ -45,7 +44,7 @@ export function island() {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), h = land(x, z);
     const patch = 0.27 + 0.21 * sin(x * 0.58 - z) + 0.24 * sin(x + z * 0.43) + 0.08 * rand(i);
-    const edge = fade((1.37 - inland(x, z) + patch * 1.01) / 1.27);
+    const edge = fade((1.14 - inland(x, z) + patch * 1.01) / 1.27);
     const path = traffic(x, z) * (1 - edge) * (0.86 + 0.19 * patch);
     p.setY(i, h);
     c.copy(grass).lerp(deep, patch + 0.27 * fade((hypot(x, z) - 6) / 6)).lerp(sand, edge).lerp(wet, fade((0.49 - h) / 0.69));
@@ -58,6 +57,29 @@ export function island() {
   const mesh = new THREE.Mesh(g, earth);
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/** Bent blades with tapered tips. The upward normals keep a patch lit as one. */
+function turf() {
+  const pos: number[] = [], colors: number[] = [], normals: number[] = [], indices: number[] = [];
+  for (let i = 0; i < (PLAIN ? 7 : 10); i++) {
+    const a = i * 2.4, r = 0.26 * Math.sqrt(rand(i)), h = 0.16 + 0.17 * rand(i + 34);
+    const n = pos.length / 3;
+    for (const [t, s] of [[0, -1], [0, 1], [0.61, -1], [0.61, 1], [1, 0]]) {
+      const along = r + t * t * (0.09 + r * 0.5), w = s * (0.052 - t * 0.027);
+      pos.push(along * sin(a) + w * cos(a), t * h - 0.074 * (1 - t), along * cos(a) - w * sin(a));
+      const l = 0.53 + 0.49 * rand(i + 89);
+      colors.push((0.024 + 0.088 * t) * l, (0.05 + 0.16 * t) * l, 0.019 + 0.006 * t, FOLIAGE + 0.28 * t);
+      normals.push(sin(a) * 0.21, 0.978, cos(a) * 0.21);
+    }
+    indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3, n + 2, n + 4, n + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  g.setIndex(indices);
+  return g;
 }
 
 function outcrop(large: boolean) {
@@ -149,7 +171,7 @@ export async function grove(root: THREE.Group) {
   for (const rock of ROCKS) add('fern', rock.x - 0.75 * rock.r, rock.z + 0.13, rock.r * 0.66, rock.top - 0.2);
 
   for (const side of [-1, 1]) {
-    if (!GATES[1]) break;
+    if (!GATES[1]) continue;
     const a = GATES[1].turn;
     for (let i = 0; i < 3; i++) {
       const x = (18.2 - i) * sin(a) + side * (6.6 - i * 0.43) * cos(a);
@@ -164,7 +186,7 @@ export async function grove(root: THREE.Group) {
       const x = -11.85 + side * (2.79 + rand(i) * 1.75), z = -6.84 - 0.58 * i;
       const h = 0.17 + i * 0.62, r = 1.01 + rand(i + 1) * 0.54;
       verge.blob([x, h, z], [r, r * 0.86, r * 1.15], { color: '#88806e', pattern: STONE, lump: 0.07, fine: 9 });
-      verge.blob([x, h + 0.63 * r, z], [0.88 * r, 0.34 * r, 0.89 * r], { color: '#7c8936', fine: 7 });
+      verge.blob([x, h + 0.69 * r, z], [0.88 * r, 0.22 * r, 0.89 * r], { color: '#7c8936', fine: 7 });
       add('fern', x - side * 0.66, z, 0.69, h + r * 0.76);
       if (i % 3 === 0) add('blossom', x - side * 0.48, z + 0.17, 0.79, h + r * 0.82);
     }
@@ -198,7 +220,7 @@ export async function grove(root: THREE.Group) {
   // Islands of soft turf follow the fork. More shoots grow in the shade and along the verge.
   for (let i = 0; i < (PLAIN ? 320 : 1000); i++) {
     const x = rand(i + 773) * 20 - 7, z = rand(i + 1199) * 28 - 15;
-    if (terraceAt(x, z) || inland(x, z) < 1.35 || traffic(x, z) > 0.59) continue;
+    if (terraceAt(x, z) || inland(x, z) < 0.86 || traffic(x, z) > 0.59) continue;
     if (i % 9 === 0 && traffic(x, z) > 0.015) add('blossom', x, z, 0.53 + 0.44 * rand(i));
     const patch = 0.5 + 0.25 * sin(x * 1.5 + z * 1.93) + 0.25 * cos(z * 0.85 - x * 1.6);
     const scale = 0.36 + 0.67 * patch + 0.12 * rand(i + 4);
@@ -210,12 +232,8 @@ export async function grove(root: THREE.Group) {
   const visible: Array<(frustum: THREE.Frustum, party: number) => void> = [], eye = new THREE.Vector3();
   await breathe();
   for (const [kind, matrices] of list) {
-    const g = kind === 'grass' ? tuft(5, 2) : kind === 'fern' ? bracken()
+    const g = kind === 'grass' ? turf() : kind === 'fern' ? bracken()
       : kind === 'blossom' ? blossom() : kind === 'shroom' ? shapeOf(kind, false) : outcrop(kind === 'boulder');
-    if (kind === 'grass') {
-      const tint = g.getAttribute('color');
-      for (let i = 0; i < tint.count; i++) tint.setXYZ(i, tint.getX(i) * 1.28, tint.getY(i) * 1.27, tint.getZ(i) * 0.69);
-    }
     slim(g);
     const mesh = new THREE.InstancedMesh(g, daylight, matrices.length);
     mesh.name = kind;
@@ -233,7 +251,7 @@ export async function grove(root: THREE.Group) {
       let n = 0;
       for (let i = 0; i < matrices.length; i++) {
         if (!frustum.intersectsSphere(bounds[i])) continue;
-        if (kind === 'fern' && i % 3 && bounds[i].center.distanceToSquared(eye) > (PLAIN ? 86 : 255) / party) continue;
+        if (kind === 'fern' && i % 3 && bounds[i].center.distanceToSquared(eye) > (PLAIN ? 86 : 255) / Math.max(1, party)) continue;
         if (kind === 'grass') {
           const reach = (PLAIN ? 94 : 234) / Math.max(1, party * 0.8);
           if (bounds[i].center.distanceToSquared(eye) > reach && i % 4) continue;

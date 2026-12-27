@@ -24,9 +24,9 @@ export async function horizon() {
   for (let i = 0; i < 13; i++) {
     const x = 132 + i * 300, y = 212 + 148 * luck(i);
     for (let k = 0; k < 17; k++) {
-      const px = x + (luck(i * 30 + k) - 0.5) * 135, py = y + 15 * luck(128 + k), r = 13 + 19 * luck(i - k);
+      const px = x + (luck(i * 30 + k) - 0.5) * 151, py = y + 11 * luck(128 + k), r = 13 + 19 * luck(i - k);
       const haze = c.createRadialGradient(px, py, 1, px, py, r);
-      haze.addColorStop(0, '#fff9e8ba');
+      haze.addColorStop(0, '#fff9e8a1');
       haze.addColorStop(0.57, '#fff7ed63');
       haze.addColorStop(1, '#fff3de00');
       c.fillStyle = haze;
@@ -65,6 +65,21 @@ export async function horizon() {
     mist.addColorStop(1, '#9fc4d2');
     c.fillStyle = mist;
     c.fillRect(0, 0, 4096, 740);
+  }
+  // The farther bank disappears into cool mist down to the waterline.
+  for (let x = 0; x < 4096; x += 8) {
+    const a = x * TAU / 4096;
+    const h = 504 + 16 * Math.sin(a * 6) + 10 * Math.cos(a * 14);
+    const bank = c.createLinearGradient(0, h, 0, 600);
+    bank.addColorStop(0, '#648486');
+    bank.addColorStop(1, '#547c85');
+    c.fillStyle = bank;
+    c.fillRect(x, h, 9, 170);
+    for (let j = 0; j < 3; j++) {
+      const r = 5 + 13 * luck(x + j);
+      c.fillStyle = ['#6c8c84', '#577976', '#628282'][j];
+      arc(x + j * 2, h + j * 6 - r * 0.48, r);
+    }
   }
   const sun = c.createRadialGradient(2770, 245, 6, 2770, 245, 361);
   sun.addColorStop(0, '#fffada');

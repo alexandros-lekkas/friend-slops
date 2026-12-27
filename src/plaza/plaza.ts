@@ -119,7 +119,7 @@ export class Plaza {
       if (this.played) slop.say('Again?', true);
       this.played = false;
     }
-    else once('gate', 'Pick a gate!');
+    else once('gate', GATES.length > 1 ? 'Pick a gate!' : 'Walk to the totem!');
   }
   /** A match has been played since one was last here. */
   played = false;
@@ -199,9 +199,7 @@ export class Plaza {
     if (b === this.bodies[this.me]) room ? this.slop.hush() : this.slop.say('Welcome back!', true);
     const nth = this.bodies.indexOf(b), from = GATES[b.room - 1], place = room || !from ? arrival(nth) : outside(from, nth);
     Object.assign(b, walker(), place, { room, heard: undefined });
-    if (b === this.bodies[this.me]) {
-      this.face(place.yaw);
-    }
+    if (b === this.bodies[this.me]) this.face(place.yaw);
   }
   /** While I am in a game's lobby the others still have to hear that I am. */
   idle(): void { this.share(performance.now() / 1000); }
@@ -316,7 +314,7 @@ export class Plaza {
     const [gx, gz] = along(hungry.turn, RADIUS + 2.6);
     const yaw = near ? atan2(sin(atan2(near.x - gx, near.z - gz) + hungry.turn), cos(atan2(near.x - gx, near.z - gz) + hungry.turn)) : 0;
     this.gaze += (max(-0.9, min(0.9, yaw * 1.6)) - this.gaze) * 0.04;
-    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.48, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
+    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.36, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
   }
   private gaze = 0;
 

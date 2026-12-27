@@ -162,8 +162,8 @@ export function lagoon() {
         vec3 water = mix(vec3(0.086,0.36,0.285), vec3(0.012,0.12,0.16), smoothstep(0.,9.,edge));
         water += vec3(.59,.79,.74) * (smoothstep(1.44,1.81,n + rip) + 0.085 * smoothstep(0.55,0.94,rip));
         water = mix(water, vec3(.41,.44,.28), (1. - smoothstep(-.45,1.05,edge)) * .78);
-        water += vec3(.77,.88,.91) * (1.-smoothstep(0.4,3.35,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.32+n);
-        water = mix(water,vec3(0.56,0.66,0.64),smoothstep(18.,46.,length(p)));
+        water += vec3(.77,.88,.91) * (1.-smoothstep(0.4,3.35,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.39+n);
+        water = mix(water,vec3(0.12,0.25,0.28),smoothstep(20.,48.,length(p)));
         gl_FragColor = vec4(water,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
