@@ -167,6 +167,17 @@ gh workflow run deploy.yml --ref main -f target=back
 
 A page opened on the newer version has its files in its own offline copy, except what only a gate or Ultra asks for. Such a page needs a reload.
 
+## What nobody has tried yet
+
+The rehearsal runs two local Workers and swaps them behind a local proxy. It shows what happens to a player's page, storage and room. It does not run `target=cutover`, `target=cutover-back` or `target=back`, because those need Cloudflare. So these can still go wrong at the real move:
+
+* **The upload is refused.** The token may lack a right, or Cloudflare may reject the settings or two uploads in a row. This happens before any traffic changes. Players notice nothing.
+* **The switch works, but the real Worker behaves differently.** Local Workers have no real domain, stored data, secrets, quotas or places around the world. A bad page would be live until the way back has run. The check afterwards only finds it. It does not go back by itself.
+* **The way back fails or is slow.** This is the worst one: players stay on a bad version. The job installs packages first, so allow a few minutes. The five minutes below are a goal, not a measurement. Keep `before`, `back` and `next` at hand, and somebody signed in to the Cloudflare dashboard, who can pick the earlier version there.
+* **Stored data does not go back.** Versions carry code and files only. Both use the same class and tables today. Check that again if `deploy/worker.js` changes.
+
+Before the move, do `target=back` and return once on friend-slops.aflekkas.com. It uses the same Cloudflare commands on a Worker with few players. That leaves the two uploads and the original's data and secrets as the untried part. Move at a quiet hour with nobody in a match.
+
 ## Roll back the original address within five minutes
 
 At a bad page, missing file, failed smoke check, split room or missing profile, stop further releases. Use the paired **back** ID from the upload step log or summary. It runs 0.58 with the new chunks included. `before` is the original unpaired version and lacks those chunks. Do not rebuild, purge caches, switch DNS or change data.
@@ -187,6 +198,8 @@ Issue the command in minute one. By minute five check the old entry, cache, save
 ## Parity and local results
 
 **Latest full run, 27 December 2026.** From the live 0.58.0 `ed05805c3` to `76e93ca6`, which is main `13932dd4` (plaza with the oak, walks and casino) with these release changes, and back. [GitHub](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52042962473) built both. Chrome ran on a machine with room to spare, against two local Workers. An open 0.58 match went on after the switch. Name, person, settings, lessons and album stayed the same in both directions, also offline. All eight old people came out right after there, back and there again. The installed app stayed an app. A 0.58 guest met a new host, and the other way round, in one room. Publishing and installing took 14 s, going back 6 s, without Cloudflare's own time. The new version has 265 offline files and 15,016,918 bytes, and 27 files that only a gate or a setting asks for. Drawing was off and no real phone took part.
+
+**The offline copy can lag.** In two of four runs one switch took about five minutes until the new offline copy was in charge (380 s going there on a busy machine, 305 s going back). The page itself came from the right version in 28 s and 1.4 s. Chrome lets a request that hangs in the old service worker run for up to five minutes, which would fit, but we have not proved it. Until then somebody who goes offline may get the version before.
 
 Earlier run, before the walks and the casino. On 27 December 2026 the two Wrangler processes served 0.58.0 `ed05805c3` and main `01e4aaf0` built together by [GitHub Actions](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52032888115). This includes the new people, migration and phone fixes. Each used its own source and Worker with empty local data. The combined build at [`b21da91a`](https://github.com/alexandros-lekkas/friend-slops/actions/runs/52032746069) passed all six test shards, typecheck, build and the local cutover Worker smoke check (261 offline files, 14,898,743 bytes). Its upload rehearsal retained 23 old chunks forward and 44 new chunks in rollback. A separate cross-origin test copied a synthetic album larger than a cookie between isolated local sites. Repeat on the exact combined release before approval.
 
