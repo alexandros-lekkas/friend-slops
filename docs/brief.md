@@ -14,14 +14,18 @@ Read this, then AGENTS.md and docs/swarm.md (its rules on style, sharing and the
 - Put anything private in the repository: home paths, mail, keys, names of people. Paintings and check pictures stay in `~/.cache/friend-slops-swarm/<piece>/`.
 - Names, characters, music or files of Nintendo or any other game. All of it is ours.
 
+## Until midnight
+The work goes on until midnight, 28 December 00:00 Athens. The account allows a fixed number of tokens a minute for all fifty agents together, so every request counts: put several commands into one call, print only what you need, never look at a file twice, let long commands run in one call. A pause of some minutes between answers is the limit, not a fault.
+There is no image generation here. Where a brief says paint, use the pictures in `~/.cache/friend-slops-swarm/bar/` and docs/style.md as the target instead. Do not look for another way to a picture generator.
+
 ## Spend with care
-- Paid credits. No subagents, except judges: at most two at a time and three rounds, only for what is looked at (`delegate_task`, provider `codexApi`, model `gpt-6.3-astra`, shared checkout, read only; they get pictures and rubric, not your view). If that tool is missing, judge yourself with a written score.
+- Paid credits. No subagents, except judges: at most two at a time and three rounds, only for what is looked at (`delegate_task`, provider `codexApi`, model `gpt-6-astra`, shared checkout, read only; they get pictures and rubric, not your view). If that tool is missing, judge yourself with a written score.
 - Do not read long logs or whole big files into your context. Wait for long commands in one call, not by asking again and again.
 - Commit and push whenever something works. If you are blocked twice by the same thing, push, say so and stop.
 
 ## A new game
 - One folder in `src/games/<name>/` and one line in `load.ts`, 2 to 8 friends, bots so that one person can try it, a round of 1 to 4 minutes, understood in ten seconds without reading. Funny because of what friends do to each other.
-- First prove the fun with plain shapes, then paint one target picture (your image generation) in the style of `docs/style.md`, then model until the game holds up beside it. Own light, own place, detail near and far; not toys on a green plate.
+- First prove the fun with plain shapes, then model it in the style of `docs/style.md` until it holds up beside the pictures in `bar/`. Own light, own place, detail near and far; not toys on a green plate.
 - The host decides, no randomness in movement, everything survives the host leaving. Tests in `test/` as for hop. Works by touch and gamepad.
 - Do not mend shared things yourself unless your game cannot run without it; write down what the guide or the kit lacked, in your last message. That list is worth as much as the game.
 - It goes to the test link and the owner picks what goes live.
