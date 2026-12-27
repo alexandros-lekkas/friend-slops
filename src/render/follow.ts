@@ -30,12 +30,12 @@ export class Follow {
   }
 
   /** Call after setting aspect. clear measures a horizontal ray going backwards from x,z. */
-  update(cam: PerspectiveCamera, p: Pick<Walker, 'x' | 'y' | 'z' | 'speed'>, { yaw, pitch }: { yaw: number; pitch: number }, dt: number, clear = open, cut = false): void {
+  update(cam: PerspectiveCamera, p: Pick<Walker, 'x' | 'y' | 'z' | 'speed'>, { yaw, pitch }: { yaw: number; pitch: number }, dt: number, clear = open, cut = false, distance = 1): void {
     cut ||= !this.height;
     const s = Math.sin(yaw), c = Math.cos(yaw), flat = Math.cos(pitch);
     const side = clear(p.x, p.z, yaw + Math.PI / 2, SIDE * shoulder(cam.aspect));
     const x = p.x - c * side, z = p.z + s * side;
-    const far = clear(x, z, yaw, BEHIND * FRAME.back * flat) / flat;
+    const far = clear(x, z, yaw, BEHIND * FRAME.back * distance * flat) / flat;
     if (cut) this.zoom = far;
     const back = this.reach(far, dt);
     this.height = lift(this.height, p.y + HIGH + FRAME.up, dt, cut);

@@ -23,6 +23,8 @@ it('sends only your own disguise, even through movement and rattle deltas', () =
   const host = new HostSession(market,hider,(peer,snap) => packets[peer].push(snap),sim);
   host.add('guest',hider);
   host.add('guard',s.guard);
+  // The raw body deliberately carries a private position and heading.
+  Object.assign(w.players[hider], {x:91.25, y:8, z:-16, vx:3, yaw:1.7});
   w.clock=4;
   for(let i=0;i<6;i++) {
     if(i===3) host.act({ do:'use' });
@@ -32,9 +34,11 @@ it('sends only your own disguise, even through movement and rattle deltas', () =
   for(const [peer, snaps] of Object.entries(packets)) {
     expect(snaps).toHaveLength(2);
     for(const snap of snaps) {
-      const state=JSON.parse((snap.w ?? snap.d)!).state;
+      const payload=JSON.parse((snap.w ?? snap.d)!);
+      if (payload.players) expect(payload.players[hider]).toMatchObject({speed:0,grounded:true});
+      const state=payload.state;
       expect(state.owners).toEqual(s.owners.map((lot,id) => peer==='guest' && id===hider ? lot : -1));
-      expect(snap.f.filter(([id])=>id!==s.guard).every(([,x,y,z])=>x===0 && y===-40 && z===0)).toBe(true);
+      expect(snap.f.filter(([id])=>id!==s.guard).every(([,x,y,z,...motion])=>x===0 && y===-40 && z===0 && motion.every(n=>n===0))).toBe(true);
     }
     expect(snaps[1].e).toEqual(['rattle']);
   }
@@ -48,9 +52,11 @@ it('charges for ordinary stock, catches a disguise and rate-limits rattles',()=>
   const p=w.players[s.guard], decoy=s.lots.findIndex((_,i)=>!s.owners.includes(i));
   Object.assign(p,{x:s.lots[decoy].x,z:s.lots[decoy].z});
   sim.act(p.id,{do:'use'}); expect(s.end).toBe(90);
+  expect(s.lots[decoy]).toMatchObject({sold:true,found:false,checkedAt:4});
   w.clock+=2;
   Object.assign(p,{x:s.lots[lot].x,z:s.lots[lot].z});
   sim.act(p.id,{do:'use'});
+  expect(s.lots[lot]).toMatchObject({sold:true,found:true,checkedAt:6});
   expect([s.left,s.owners[who],s.points[p.id]]).toEqual([6,-1,4]);
 });
 it('can finish solo and resume both kinds of host handoff',()=>{

@@ -53,7 +53,8 @@ export interface Game<W extends World, A, E> {
   prompt?(w: W, me: number): string;
   /** The point a disguised player or spectator follows. Network bodies stay public. */
   follow?(w: W, seat: number): Pick<Body, 'x' | 'y' | 'z'> | undefined;
-  buttons?: { label: string; key: string; action: A }[];
+  cameraBack?: number;
+  buttons?: { label: string | ((w: W, me: number) => string); key: string; action: A }[];
 }
 
 export function game<W extends World, A, E>(spec: Game<W, A, E>): Open {
@@ -84,6 +85,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   private reach?: ReturnType<typeof clearTo>;
   /** Who stands in the lobby, in a world of their own that never starts. */
   private idle?: { key: string; world: W };
+  private actionButtons: HTMLButtonElement[] = [];
   private labels: HTMLElement[] = [];
   private gone = new Set<number>();
   private root = element('section');
@@ -122,8 +124,9 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     this.root.append(this.menu, this.prompt, this.mic, this.hint);
     if (this.thumbs) this.root.append(this.thumbs);
     for (const [i, { label, action }] of (spec.buttons ?? []).entries()) {
-      const b = button(label, () => this.current?.act(action), 'move');
+      const b = button(typeof label === 'string' ? label : '', () => this.current?.act(action), 'move');
       b.style.setProperty('--n', String(i));
+      this.actionButtons.push(b);
       this.root.append(b);
     }
     addEventListener('keydown', (e) => {
@@ -286,6 +289,12 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     PRONE.value = 0;
     s?.frame(1);
     if (s) for (const e of s.take()) spec.event?.(e, s.me, app.sound);
+    if (s) spec.buttons?.forEach(({ label }, i) => {
+      if (typeof label !== 'function') return;
+      const button = this.actionButtons[i], text = label(s.world, s.me);
+      if (button.textContent !== text) button.textContent = text;
+      button.hidden = !text;
+    });
     const pose = s?.poses[s.me];
     const focus = s && spec.follow?.(s.world, s.me);
     const p = pose && focus ? { ...pose, ...focus } : pose;
@@ -298,7 +307,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
       camera.lookAt(0, 0.9, 0);
       camera.updateProjectionMatrix();
     } else {
-      this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, this.reach);
+      this.follow.update(camera, { ...p, speed: Math.hypot(p.vx, p.vz) }, app.controls, dt, this.reach, false, spec.cameraBack);
       if (spec.inside) freeCamera(camera.position, p, spec.inside);
       const grounded = p.y <= 0.001;
       if (grounded !== this.grounded) app.sound.effect(grounded ? 'land' : 'jump');

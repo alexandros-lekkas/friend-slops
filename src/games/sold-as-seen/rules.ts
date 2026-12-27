@@ -2,8 +2,8 @@ import { TICK } from '../../sim/stride';
 import { walking, type Field } from '../party/walking';
 import type { Input } from '../party/types';
 
-export const titles = ['lamp', 'vase', 'chair', 'box'];
-export interface Lot { x: number; z: number; kind: number; turn: number; sold: boolean }
+export const titles = ['lamp', 'vase', 'chair', 'box', 'radio', 'plant', 'umbrella stand'];
+export interface Lot { x: number; z: number; kind: number; turn: number; sold: boolean; found?: boolean; checkedAt?: number }
 interface State {
   lots: Lot[]; guard: number; owners: number[]; points: number[]; ready: number[];
   paid: boolean; end: number; left: number; soundLot: number; soundUntil: number; missUntil: number; nextCheck: number;
@@ -14,11 +14,16 @@ type Bell = 'rattle' | 'sold' | 'miss';
 
 const rounded = (n: number) => Math.round(n * 1000) / 1000;
 
+// The western loading gallery rises in eight shallow steps.
+export function marketFloor(x: number, z: number) {
+  return x <= -4.8 ? Math.min(8, Math.max(0, Math.floor((z + 3.6) / .4) + 1)) * .16 : 0;
+}
+
 function stock(): Lot[] {
   return Array.from({ length: 32 }, (_, i) => ({
     x: rounded(((i % 8) - 3.5) * 1.77 + Math.sin(i * 7) * 0.36),
     z: rounded((Math.floor(i / 8) - 1.5) * 2.3 + Math.cos(i * 3) * 0.51),
-    kind: (i + Math.floor(i / 8)) % 4, turn: rounded(Math.sin(i * 31) * 1.1), sold: false,
+    kind: (i + Math.floor(i / 8)) % titles.length, turn: rounded(Math.sin(i * 31) * 1.1), sold: false,
   }));
 }
 
@@ -87,7 +92,7 @@ function use(w: Market, seat: number, events: Bell[]) {
   if (item < 0 || w.clock < s.nextCheck) return;
   s.nextCheck = w.clock + 1;
   const who = s.owners.indexOf(item);
-  s.lots[item].sold = true;
+  Object.assign(s.lots[item], { sold: true, found: who >= 0, checkedAt: w.clock });
   if (who >= 0) {
     s.owners[who] = -1;
     s.left--;
@@ -126,9 +131,14 @@ const walk = walking<State, Act, Bell>({
     soundLot: -1, soundUntil: 0, missUntil: 0, nextCheck: 0 }),
   bots: 4,
   bot: (p, w) => p.id === w.state.guard ? patrol(w) : {},
-  fence(p) {
+  fence(p, w) {
     p.x = Math.max(-7.5, Math.min(7.5, p.x));
     p.z = Math.max(-5.5, Math.min(5.5, p.z));
+    if (p.id !== w.state.guard) return;
+    let floor = marketFloor(p.x,p.z);
+    if (floor > p.y + .19) { p.x = -4.799; floor = 0; }
+    if (p.y <= floor) { p.y = floor; p.vy = 0; p.grounded = true; }
+    else p.grounded = false;
   },
   valid: a => a?.do === 'use', act: (w, seat, _a, events) => use(w, seat, events),
   step(w, events) {
@@ -142,7 +152,10 @@ const walk = walking<State, Act, Bell>({
       } else if (s.owners[p.id] >= 0) {
         const item = s.owners[p.id];
         const phase = (w.clock + item * 3.1) % 14;
-        if (phase < 1.3) shuffle(w, p.id, Math.sin(w.clock * .4 + item), Math.cos(w.clock * .4 + item));
+        const lot = s.lots[item], guard = w.players[s.guard];
+        const dx = lot.x - guard.x, dz = lot.z - guard.z;
+        const lit = Math.hypot(dx, dz) < 8 && dx * Math.sin(guard.yaw) + dz * Math.cos(guard.yaw) > .88 * Math.hypot(dx, dz);
+        if (!lit && phase < 2.4) shuffle(w, p.id, Math.sin(w.clock * .4 + item), Math.cos(w.clock * .4 + item));
         if (phase < TICK) use(w, p.id, events);
       }
     }
@@ -158,6 +171,15 @@ const walk = walking<State, Act, Bell>({
 
 export const market: typeof walk = {
   ...walk,
+  visible(w, key, seat) {
+    if (key === 'players' && w.state.guard >= 0) {
+      return w.players.map(p => p.id === w.state.guard ? p : {
+        ...p, x: 0, y: -40, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0,
+        speed: 0, grounded: true, buffer: 0, jumpHeld: false,
+      });
+    }
+    return walk.visible!(w, key, seat);
+  },
   start(sim) {
     walk.start!(sim);
     const w = sim.world;

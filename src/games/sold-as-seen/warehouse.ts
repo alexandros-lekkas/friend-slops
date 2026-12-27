@@ -1,30 +1,35 @@
-import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { solid, surface } from '../../render/kit';
+import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, TorusGeometry, SRGBColorSpace } from 'three';
+import { shape, solid, surface, tube } from '../../render/kit';
 import type { LitScene } from '../../render/light';
-import { BRICKS, CANVAS, GLOW, IRON, PLANKS, STONE } from '../../render/patterns';
+import { SMOOTH, CANVAS, GLOW, IRON, PLANKS, STONE } from '../../render/patterns';
 import { brass, cream, furniture, metal, plank, timber } from './models';
 
 function sign(words: string, ink: string, paper: string, width: number, height: number) {
   const canvas = document.createElement('canvas');
   canvas.width = 768; canvas.height = 144;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = paper; ctx.fillRect(0, 0, 768, 144);
-  ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(10, 10, 748, 124);
-  ctx.fillStyle = ink; ctx.font = 'bold 83px Georgia'; ctx.textAlign = 'center';
-  ctx.fillText(words, 384, 101, 708);
   const map = new CanvasTexture(canvas); map.colorSpace = SRGBColorSpace;
+  const print = () => {
+    ctx.fillStyle = paper; ctx.fillRect(0, 0, 768, 144);
+    ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(10, 10, 748, 124);
+    ctx.fillStyle = ink; ctx.font = '700 83px Lexend, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(words, 384, 101, 708);
+    map.needsUpdate = true;
+  };
+  print();
+  if (!document.fonts.check('700 83px Lexend')) void document.fonts.load('700 83px Lexend').then(print);
   return new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map }));
 }
 
 export function warehouse(scene: LitScene) {
   const parts = [plank(0,-.15,0,20,.30,17,'#877b70',STONE),
-    plank(0,2.95,-7.65,19,5.9,.4,'#9c694f',BRICKS),
+    plank(0,2.95,-7.65,19,5.9,.4,'#bf9c79',SMOOTH),
     plank(0,5.8,0,20,.18,16,'#584f4a',PLANKS)];
   for (const side of [-1,1]) {
-    parts.push(plank(side*9.2,2.85,0,.35,5.7,16,'#9c694f',BRICKS),
-      plank(side*9, .65, 0,.25,1.3,16,metal,IRON));
+    parts.push(plank(side*9.2,2.85,0,.35,5.7,16,'#bf9c79',SMOOTH),
+      plank(side*9, .7, 0,.25,1.4,16,'#d0c1a7',SMOOTH));
   }
-  parts.push(plank(0,2.85,7.65,19,5.7,.35,'#9c694f',BRICKS));
+  parts.push(plank(0,2.85,7.65,19,5.7,.35,'#bf9c79',SMOOTH));
   for (const z of [-6.9,-2.4,2.2,6.8]) {
     parts.push(plank(0,5.08,z,18.5,.18,.19,metal,IRON),plank(0,5.59,z,18.5,.13,.16,metal,IRON));
     for(let i=0;i<14;i++) parts.push(plank((i-6.5)*1.3,5.33,z,1.41,.075,.11,metal,IRON,i%2 ? .38 : -.38));
@@ -53,6 +58,50 @@ export function warehouse(scene: LitScene) {
       }
     }
   }
+  // Glazed dado with visible grout, folded runners and enamel advertisements.
+  for (const side of [-1,1]) {
+    for (let row=0;row<3;row++) for (let i=0;i<19;i++) {
+      parts.push(plank(side*8.84,.24+row*.46,(i-9)*.82,.06,.435,.79,
+        row===2 ? '#517877' : ['#768c86','#84978c','#8e9b8d'][(i+row)%3],SMOOTH));
+    }
+    for (const [n,z] of [-4.7,.3,4.6].entries()) {
+      const board=sign(['AUCTION  •  8PM','RUG REPAIRS','FRESH ESTATES'][n],cream,['#3f6a68','#ac6047','#546c81'][n],2.2,1.12);
+      board.position.set(side*8.94,2.48,z); board.rotation.y=-side*Math.PI/2; scene.add(board);
+      for(let k=0;k<5;k++) parts.push(plank(side*8.15,.12+.17*k,z,1.0,.16,1.9-k*.06,k%2 ? '#b17653' : '#6b7c73',CANVAS));
+    }
+  }
+  // Bicycles hang above the auction stalls. Rims, spokes, frame and saddle read in silhouette.
+  for (const side of [-1,1]) {
+    const z=side*7.1;
+    for(const cx of [-4.4,4.4]) {
+      for(const dx of [-.67,.67]) {
+        parts.push(shape(new TorusGeometry(.42,.045,6,24),metal,IRON,{at:[cx+dx,4.34,z]}));
+        for(let i=0;i<4;i++) parts.push(plank(cx+dx,4.34,z,.018,.81,.018,cream,IRON,i*Math.PI/4));
+      }
+      for(const [x,y,tilt,len] of [[-.43,4.57,-.77,.67],[.01,4.57,.69,.66],[.34,4.57,-.89,.77],[.57,4.68,.27,.79],[0,4.83,1.57,.73]]) {
+        parts.push(plank(cx+x,y,z-.04*side,.068,len,.065,'#984f37',IRON,tilt));
+      }
+      parts.push(plank(cx-.26,4.93,z,.37,.09,.12,metal),plank(cx+.45,5.02,z,.25,.06,.11,metal));
+    }
+    parts.push(shape(tube(.51,.51,.09,36),metal,SMOOTH,{at:[0,4.46,z],turn:[Math.PI/2,0,0]}),
+      shape(tube(.44,.44,.10,36),cream,SMOOTH,{at:[0,4.46,z-side*.035],turn:[Math.PI/2,0,0]}));
+    for(let n=0;n<12;n++) parts.push(plank(Math.sin(n*Math.PI/6)*.36,4.46+Math.cos(n*Math.PI/6)*.36,z-side*.10,.032,.075,.018,metal,IRON,-n*Math.PI/6));
+    parts.push(plank(.08,4.55,z-side*.12,.04,.28,.023,metal,IRON,-.72),plank(-.13,4.47,z-side*.13,.29,.039,.022,metal,IRON,-.12));
+  }
+  // Loading stairs terminate on a shelving gallery with lit cubbies underneath.
+  const left=-6.82;
+  for(let i=0;i<8;i++) {
+    const h=(i+1)*.16, z=-3.4+i*.4;
+    parts.push(plank(left,h/2,z,4.04,h,.4,timber),plank(left,h-.022,z-.18,4.04,.042,.05,brass,IRON));
+  }
+  parts.push(plank(left,1.20,2.85,4.04,.16,6.5,timber));
+  for(let i=0;i<5;i++) {
+    const z=-.31+i*1.53;
+    parts.push(plank(-4.89,.59,z,.135,1.16,.14,metal,IRON),plank(left,.35,z,3.6,.11,.94,cream));
+    const box=furniture(i%2?3:4,i); box.position.set(-5.25,.405,z); box.scale.setScalar(.74);scene.add(box);
+    parts.push(plank(-8.6,1.73,z,.09,.91,.09,brass,IRON));
+  }
+  parts.push(plank(-8.6,2.18,2.85,.10,.10,6.6,brass,IRON));
   // A border woven into each vendor's floor rug.
   for(const x of [-4.3,4.3]) for(const z of [-2.1,2.1]) {
     const c = (x*z>0) ? '#875041' : '#4c706c';

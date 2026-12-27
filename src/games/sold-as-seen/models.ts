@@ -1,4 +1,4 @@
-import { ball, box, shape, solid, tube, type Vec3 } from '../../render/kit';
+import { arch, blade, ball, box, shape, solid, tube, type Vec3 } from '../../render/kit';
 import { CANVAS, GLOW, IRON, SMOOTH, WOOD_X } from '../../render/patterns';
 
 export const timber = '#92563a', metal = '#354c51', brass = '#bb8d55', cream = '#ffe1aa';
@@ -32,9 +32,47 @@ export function furniture(kind: number, variant: number) {
     plank(0, 1.06, -.23, .64, .16, .09, c), plank(0, .81, -.23, .54, .08, .07, timber),
     plank(0, .21, -.23, .49, .06, .06, timber), tag([.19, .46, .32]),
   ]);
+  if (kind === 4) return solid([
+    plank(0,.32,0,.84,.56,.34,c), plank(0,.34,.18,.75,.43,.03,cream),
+    ...Array.from({length:7},(_,i)=>plank(-.19,.18+i*.047,.205,.31,.018,.025,metal)),
+    plank(.16,.42,.207,.27,.08,.02,'#b45839'), plank(.19,.25,.212,.1,.09,.04,brass),
+    plank(0,.75,0,.41,.055,.06,metal), ...[-.18,.18].map(x=>plank(x,.67,0,.045,.15,.06,metal)),
+    plank(-.31,.96,-.08,.019,.8,.019,brass,IRON,.18),
+  ]);
+  if (kind === 5) return solid([
+    lathe(.21,.28,.17,.42,'#a85e49'), lathe(.4,.3,.3,.09,cream), lathe(.45,.26,.26,.02,timber),
+    ...Array.from({length:13},(_,i)=>blade(arch(i*2.4,.31+i%3*.075,.55+i%4*.15,.23,[0,.45,0]),
+      t=>Math.sin(t*Math.PI)*.095, i%2 ? '#456753' : '#64804d')),
+  ]);
+  if (kind === 6) return solid([
+    lathe(.34,.26,.2,.68,c), lathe(.65,.28,.28,.06,brass), lathe(.69,.23,.23,.016,metal),
+    ...[-.13,.02,.14].flatMap((x,i)=>[
+      shape(tube(.10,.04,.62,7),paint[i],CANVAS,{at:[x,.96,i*.07-.07],turn:[0,0,-x]}),
+      plank(x*1.4,1.35,i*.07-.07,.033,.24,.035,brass), plank(x*1.4+.038,1.47,i*.07-.07,.1,.037,.04,brass),
+    ]),
+  ]);
   return solid([
     plank(0,.31,0,.88,.62,.68,'#ab774e'), plank(0,.63,0,.91,.06,.7,'#be8c5f'),
     ...[-.27,.27].flatMap(x => [plank(x,.665,0,.082,.014,.71,'#dbba83',CANVAS),plank(x,.31,.346,.082,.62,.018,'#d3ac76',CANVAS)]),
     plank(0,.3,.355,.26,.155,.014,cream,CANVAS), ...[-.065,-.04,.01,.05,.08].map(x => plank(x,.31,.365,.014,.075,.008,metal,IRON)),
+  ]);
+}
+
+// An anonymous shopper tumbles out without revealing the seat behind the disguise.
+export function shopper() {
+  const head = '#ce916d', apron = '#487775';
+  return solid([
+    ...[-1,1].flatMap(side=>[
+      plank(side*.14,.25,0,.17,.5,.19,metal,CANVAS,side*.2),
+      plank(side*.17,.08,.055,.22,.12,.3,timber),
+      plank(side*.39,.92,0,.12,.52,.15,apron,CANVAS,-side*.9),
+      shape(ball(.095),head,SMOOTH,{at:[side*.57,1.1,0]}),
+    ]),
+    plank(0,.7,0,.46,.5,.26,apron,CANVAS), plank(.06,.68,.145,.18,.12,.024,cream,CANVAS),
+    shape(ball(.25),head,SMOOTH,{at:[0,1.14,0]}), lathe(1.34,.22,.29,.1,'#a44e38',CANVAS),
+    lathe(1.43,.145,.21,.14,'#a44e38',CANVAS),
+    ...[-.09,.09].flatMap(x=>[shape(ball(.063),cream,SMOOTH,{at:[x,1.2,.21]}),
+      shape(ball(.032),metal,SMOOTH,{at:[x,1.2,.262]})]),
+    shape(ball(.066),metal,SMOOTH,{at:[0,1.06,.232],size:[.78,1,.3]}),
   ]);
 }
