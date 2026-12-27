@@ -18,7 +18,8 @@ const out = resolve(opt('out', 'out'));
 mkdirSync(out, { recursive: true });
 const temp = mkdtempSync(join(tmpdir(), 'totem-emotes-'));
 const dist = opt('dist') ? resolve(opt('dist')) : join(temp, 'dist');
-const code = `import('vite').then(({build})=>build({configFile:false,logLevel:'error',build:{target:'es2023',outDir:${JSON.stringify(dist)},emptyOutDir:true,rollupOptions:{input:'tools/emotes.html'}}})).catch(e=>{console.error(e.message);process.exit(1)})`;
+// The shape loader reads the build ID from the page entry, just like the game (net/newpage.ts).
+const code = `import('vite').then(({build})=>build({configFile:false,logLevel:'error',build:{target:'es2023',outDir:${JSON.stringify(dist)},emptyOutDir:true,rollupOptions:{input:'tools/emotes.html',output:{entryFileNames:'assets/index-[hash].js'}}}})).catch(e=>{console.error(e.message);process.exit(1)})`;
 for (let n = 0; !opt('dist'); n++) {
   const b = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
   if (!b.status) break;
