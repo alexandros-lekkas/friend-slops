@@ -305,6 +305,20 @@ export function throughGate(x: number, z: number): Gate | undefined {
     return far > -2.37 && far < 2 && Math.abs(aside) < 1.7;
   });
 }
+/** Who has been in a doorway while its game loads keeps waiting there: until they walk away, or stand in another one. The walls push one
+ * aside, and a step back is soon made. */
+export function waitsAt(before: Gate | undefined, x: number, z: number): Gate | undefined {
+  const now = throughGate(x, z);
+  if (now || !before) return now;
+  const [gx, gz] = gatePoint(before, RADIUS), { turn } = before, dx = x - gx, dz = z - gz;
+  const far = dx * Math.sin(turn) - dz * Math.cos(turn), aside = dx * Math.cos(turn) + dz * Math.sin(turn);
+  return far > -3.6 - PAD && Math.abs(aside) < 6.5 ? before : undefined;
+}
+/** The one game that may get ready here. Two at once would only throw each other out. */
+export function nearest(x: number, z: number): Gate | undefined {
+  const far = (g: Gate) => { const [px, pz] = padOf(g); return Math.hypot(x - px, z - pz); };
+  return GATES.filter((g) => near(g, x, z)).sort((a, b) => far(a) - far(b))[0];
+}
 /** Out of it again: before the gate, with the back to it. */
 export function outside(g: Gate, nth: number): { x: number; z: number; yaw: number } {
   const { x: side, z: row } = arrival(nth);

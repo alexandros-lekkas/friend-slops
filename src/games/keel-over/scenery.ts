@@ -111,6 +111,8 @@ const dust = look(Shape.puff, '#e9d8b4', { life: [0.25, 0.45], size: [0.16, 0.34
 const chip = look(Shape.chip, '#b98d5e', { life: [0.6, 1.2], size: [0.09, 0.2], gravity: 11, spin: 9 });
 const mist = look(Shape.puff, '#eef5f2', { life: [1.4, 2.4], size: [0.8, 1.6], grow: 2, drag: 0.6, alpha: 0.3 });
 
+/** The world of a match under way. While it counts down, the clock stands at 0 as it does in the lobby. */
+export const played: { world?: Voyage } = {};
 export function fjord(scene: LitScene) {
   const water = sea(scene.direction), place = land(SEA), cargo = [cask(), cask(), cask()];
   const deckwork = new Group(), core = section(-CORE, CORE), { pole, lantern } = rig(), { log, fish, gulls } = visitors();
@@ -233,7 +235,7 @@ export function fjord(scene: LitScene) {
     const winner = s.done ? leader(w) : s.rest ? s.victor : s.last;
     if (winner >= 0 && people[winner]) people[winner].head.add(hat); else hat.removeFromParent();
     const self = w.players[me];
-    arrow.visible = !over && !!self && !s.rest;
+    arrow.visible = !s.done && w === played.world && !!self && !s.rest;
     if (arrow.visible) {
       const y = self.y + (s.wet[me] ? 2.05 : 2.2) + 0.08 * Math.sin(seconds * 5);
       arrow.position.set(self.x, y, self.z); arrow.rotation.y = seconds * 2;
