@@ -2,7 +2,7 @@ import type { Plaza } from '../plaza/plaza';
 import type { Stage } from '../render/stage';
 import type { Library, Visit } from './gate';
 import { GATES, keepGame, type GameName, type Gate, type Open } from './load';
-import { invited } from './party/match';
+import { invited, type Kept } from './party/match';
 import { settings } from '../settings';
 
 type Page = Omit<Library, 'id' | 'outside' | 'finish' | 'talking'> & {
@@ -113,6 +113,18 @@ export class Shell {
     this.cancel();
     this.ended.clear();
     this.close();
+  }
+
+  /** The host is gone, or this page was opened anew: the round goes on here. */
+  resume(kept: Partial<Kept>, alone = false): void {
+    const room = this.page.room();
+    if (!room || this.page.island()) return;
+    if (this.active?.match && (alone || this.gate?.game === kept.game)) return this.active.goOn?.(room, kept, alone);
+    const gate = GATES.find((g) => g.game === kept.game);
+    if (!gate?.load || alone) return;
+    void this.prepare(gate).then(() => {
+      if (this.page.room() === room && room.hosting && !this.page.island() && !this.active?.match) this.open(gate).goOn?.(room, kept);
+    }).catch(() => this.page.stage.plaza?.slop.say('Try again in a moment!'));
   }
 
   /** The host can end a round while the game code or the first snapshot is in flight. */

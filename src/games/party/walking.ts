@@ -20,6 +20,8 @@ interface Play<S, A, E> {
   visible?(w: Field<S>, seat: number): S;
   valid?(a: A): boolean;
   act?(w: Field<S>, seat: number, a: A, events: E[]): void;
+  /** The host vanished, and the next one knows only what `visible` showed their seat. Settle or draw anew what was hidden. */
+  mend?(w: Field<S>): void;
 }
 
 const NAMES = ['Gary', 'Linda', 'Kevin', 'Brenda', 'Todd', 'Susan', 'Craig'];
@@ -35,7 +37,7 @@ export function walking<S, A = never, E = never>(play: Play<S, A, E>): Rules<Fie
     stride(body as Runner, input, TICK, play.fence && (() => play.fence!(body as Runner, w)));
     body.pitch = input.pitch;
   };
-  return {
+  const rules: Rules<Field<S>, A, E> = {
     // The friends have their seats by now. One who comes later takes over a bot.
     start: play.bots ? ({ world: { players }, join }) => {
       while (players.length < play.bots!) {
@@ -49,6 +51,10 @@ export function walking<S, A = never, E = never>(play: Play<S, A, E>): Rules<Fie
     // Newcomers wait for the next round. Whoever was invited before the start may still arrive.
     open: (w) => w.clock ? [] : undefined,
     visible: (w, key, seat) => key === 'state' ? play.visible?.(w, seat) : undefined,
+    load(world, more) {
+      if (more === undefined) play.mend?.(world);
+      return rules.create(world);
+    },
     predict: (body, _me, input, _clock, w) => move(body, input, w),
     create(world = { players: [] as Runner[], state: play.create(), clock: 0 }) {
       return {
@@ -77,4 +83,5 @@ export function walking<S, A = never, E = never>(play: Play<S, A, E>): Rules<Fie
       };
     },
   };
+  return rules;
 }

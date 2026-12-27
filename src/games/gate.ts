@@ -2,7 +2,7 @@ import type { Lobby } from '../net/lobby';
 import type { Drawing } from '../render/drawing';
 import type { Sound } from '../audio';
 import type { Controls } from '../input';
-import { Match, invited } from './party/match';
+import { Match, invited, type Kept } from './party/match';
 import type { Session } from './party/session';
 import type { PartyWorld, Rules } from './party/types';
 
@@ -43,9 +43,11 @@ export interface Visit {
   back(): void;
   gamepad?(pad: Gamepad | undefined, now: number, dt: number): void;
   emote?(row: number, emote: number): void;
-  readonly match?: Pick<Match<PartyWorld, never, never>, 'members' | 'seatOf'>;
-  readonly current?: unknown;
+  readonly match?: Pick<Match<PartyWorld, never, never>, 'members' | 'seatOf' | 'save' | 'seated'>;
+  readonly current?: { readonly finished: boolean };
   receive(room: Lobby, peer: string, message: unknown): void;
+  /** The round goes on in this browser. See Match.takeOver. */
+  goOn?(room: Lobby, kept: Partial<Kept>, alone?: boolean): void;
   end(): void;
   tick(): void;
   frame(dt: number, seconds: number): void;
@@ -66,11 +68,14 @@ export abstract class Round<W extends PartyWorld, A, E> {
 
   abstract session(next: Session<W, A, E>): void;
   protected abstract stopped(): void;
+  /** The host has changed in the middle of a round. Nothing on the screen has to begin anew. */
+  protected moved?(): void;
 
   private make(room: Lobby): Match<W, A, E> {
-    return this.match = new Match(room, this.rules, (s) => {
+    return this.match = new Match(room, this.rules, (s, goesOn) => {
       this.current = s;
-      this.session(s);
+      if (goesOn) this.moved?.();
+      else this.session(s);
     }, (again) => {
       this.current = this.match = undefined;
       this.stopped();
@@ -93,11 +98,13 @@ export abstract class Round<W extends PartyWorld, A, E> {
   }
 
   protected pauseChoices(resume: () => void): Choice[] {
+    const room = this.app.room(), hosting = !!room?.hosting, friends = (room?.who.length ?? 1) > 1;
     return [
       { label: 'Resume', main: true, back: true, press: resume },
       { label: 'Settings', press: this.app.settings },
-      this.app.room()?.hosting ? { label: 'End game', leave: true, press: () => this.end() }
-        : { label: 'Leave room', leave: true, press: this.app.leave },
+      ...(hosting ? [{ label: friends ? 'End for all' : 'End game', leave: true, press: () => this.end() }] : []),
+      // A friend goes on hosting.
+      ...(!hosting || friends ? [{ label: 'Leave room', leave: true, press: this.app.leave }] : []),
     ];
   }
 
@@ -108,6 +115,15 @@ export abstract class Round<W extends PartyWorld, A, E> {
   receive(room: Lobby, peer: string, message: unknown): void {
     if (invited(message) && message.game === this.app.id && !room.hosting && !this.match) this.make(room).join(message);
     else this.match?.receive(peer, message);
+  }
+
+  goOn(room: Lobby, kept: Partial<Kept>, alone = false): void {
+    try {
+      (this.match ?? this.make(room)).takeOver(kept, alone);
+    } catch (error) {
+      console.warn('The round could not go on.', error);
+      this.end();
+    }
   }
 
   protected again(): void {
