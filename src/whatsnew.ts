@@ -1,4 +1,5 @@
 /** What changed since last time: a slice of wood in the corner of the menu, and a long cloth beside the camp's post, with a sign for every version. The words are in news.ts, the pictures in public/news. */
+import { el as make } from './dom';
 import './whatsnew.css';
 import { NEWS, home, release, type News } from './news';
 import { icon } from './ui';
@@ -12,7 +13,6 @@ export function dayName(day: string, now = new Date()): string {
 /** What somebody has seen once they have seen all of it. Points may still be added to an update. */
 export const latest = (news: News[]): string => (news[0] ? [news[0].name, news[0].day, ...news[0].points].join('\n') : '');
 
-const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', textContent = ''): HTMLElementTagNameMap[K] => Object.assign(document.createElement(tag), { className, textContent });
 /** In a tab of its own, so that a room stays open. */
 const link = (href: string, words: string, about = words): HTMLAnchorElement => Object.assign(make('a', '', words), { href, target: '_blank', rel: 'noopener', ariaLabel: about });
 

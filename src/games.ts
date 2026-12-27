@@ -1,4 +1,5 @@
 /** Play: the games that are open now, one tap each, and one of your own. Who is in the list comes from strangers' browsers (net/open.ts). */
+import { el as make } from './dom';
 import './games.css';
 import { checkRelease } from './net/newpage';
 import { cleanCode } from './net/lobby';
@@ -7,7 +8,6 @@ import { cleanLook, plain } from './safe';
 import { fit, whoPicture } from './screens';
 
 const $ = (id: string) => document.getElementById(id)!;
-const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', textContent = ''): HTMLElementTagNameMap[K] => Object.assign(document.createElement(tag), { className, textContent });
 
 /** More than anybody reads, and nobody can fill the page. */
 const MOST = 40;
