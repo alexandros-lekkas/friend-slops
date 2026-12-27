@@ -1,7 +1,7 @@
 /** A local action, seen from the camera. Add ActionHands to the camera, play a name (or a new
  * list of beats) on the event and call update(camera, dt). No idle pose, timers or match state. */
 import * as THREE from 'three';
-import { HELD, type Body } from './bodies';
+import type { Body } from './bodies';
 import { CAST_WRIST, filesOf } from './cast';
 import { inFront } from './foreground';
 import { fingers, POSES, sleeve, type HandPose } from './palms';
@@ -19,7 +19,7 @@ export const ACTIONS = {
   throw: [low, [0.13,'grip',0.67,-0.53,0.38,4,43,9], [0.21,'grip',0.71,-0.45,0.37,-8,57,4], [0.32,'open',0.24,-0.43,0.52,51,14,33], [0.39,'open',0.19,-0.51,0.56,70,3,44], out(0.65)],
   push: [low, [0.09,'point',0.42,-0.61,0.42,32,8,26], [0.18,'point',0.27,-0.47,0.52,57,3,33], [0.24,'point',0.27,-0.49,0.51,60,2,34], out(0.47)],
   pull: [low, [0.17,'open',0.39,-0.43,0.51,46,25,24], [0.25,'grip',0.34,-0.43,0.54,53,32,28], [0.36,'grip',0.37,-0.47,0.51,41,38,25], [0.54,'grip',0.56,-0.73,0.36,20,53,14], out(0.78)],
-  chips: [low, [0.13,'pinch',0.54,-0.54,0.39,20,33,45], [0.25,'pinch',0.44,-0.49,0.44,36,26,52], [0.37,'pinch',0.28,-0.62,0.54,64,16,38], [0.45,'palm',0.25,-0.63,0.55,66,8,41], out(0.71)],
+  chips: [low, [0.13,'pinch',0.55,-0.61,0.45,18,112,58], [0.25,'pinch',0.45,-0.52,0.46,25,104,59], [0.37,'pinch',0.28,-0.62,0.54,60,78,56], [0.45,'palm',0.33,-0.65,0.55,62,54,49], out(0.71)],
   cards: [low, [0.17,'open',0.32,-0.65,0.51,65,21,42], [0.25,'pinch',0.25,-0.69,0.54,71,22,47], [0.34,'pinch',0.38,-0.64,0.5,53,66,54], [0.44,'pinch',0.59,-0.49,0.41,12,102,64], out(0.69)],
   knock: [low, [0.12,'fist',0.41,-0.43,0.43,31,42,18], [0.2,'fist',0.37,-0.61,0.49,55,43,21], [0.285,'fist',0.38,-0.48,0.46,33,45,19], [0.36,'fist',0.36,-0.62,0.49,56,41,23], [0.43,'fist',0.4,-0.57,0.46,44,40,22], out(0.65)],
   pay: [low, [0.17,'palm',0.48,-0.56,0.41,32,156,38], [0.29,'pinch',0.29,-0.48,0.51,43,135,42], [0.41,'open',0.23,-0.52,0.53,52,146,45], out(0.7)],
@@ -27,7 +27,7 @@ export const ACTIONS = {
   dig: [low, [0.14,'open',0.43,-0.44,0.43,38,7,18], [0.25,'palm',0.31,-0.67,0.53,78,15,23], [0.35,'grip',0.33,-0.76,0.51,81,35,21], [0.5,'grip',0.59,-0.59,0.38,33,58,14], out(0.71)],
   strike: [low, [0.09,'fist',0.51,-0.7,0.34,46,32,19], [0.17,'fist',0.14,-0.43,0.54,58,11,25], [0.23,'fist',0.13,-0.44,0.53,61,7,27], out(0.49)],
   wave: [low, [0.2,'open',0.53,-0.46,0.44,10,7,21], [0.39,'open',0.6,-0.45,0.46,13,16,-7], [0.65,'open',0.45,-0.47,0.45,9,-7,31], [0.91,'open',0.57,-0.44,0.45,11,12,-4], [1.15,'open',0.48,-0.5,0.44,10,2,26],out(1.44)],
-  thumb: [low, [0.16,'fist',0.5,-0.62,0.44,30,122,57], [0.28,'thumb',0.46,-0.38,0.42,15,144,83], [0.42,'thumb',0.48,-0.52,0.46,24,142,68], [0.73,'thumb',0.46,-0.44,0.43,18,148,77],out(1.02)],
+  thumb: [low, [0.16,'fist',0.5,-0.62,0.44,30,122,57], [0.28,'thumb',0.49,-0.4,0.44,12,174,88], [0.42,'thumb',0.49,-0.5,0.45,17,163,81], [0.73,'thumb',0.49,-0.46,0.45,15,170,86],out(1.02)],
 } as const satisfies Record<string, HandAction>;
 export type HandName = keyof typeof ACTIONS;
 
@@ -37,10 +37,10 @@ const { lerp } = THREE.MathUtils;
 
 // Centres of the pads, or of what lies between them, in the sculpt's own coordinates.
 const GRASP = {
-  pinch: [-0.059, 0.139, -0.084],
+  pinch: [-0.061, 0.148, -0.093],
   grip: [0, 0.09, -0.06],
   palm: [0, 0.107, -0.048],
-  point: [-0.061, 0.218, -0.008],
+  point: [-0.053, 0.196, -0.008],
 } as const;
 
 // A turn stops one component, e.g. height at the top of an arc, while the others carry on.
@@ -62,7 +62,7 @@ export class ActionHands extends THREE.Group {
     const who = filesOf(body.key)?.who;
     if (!who || !body.ready) throw new Error('ActionHands needs a finished cast body');
     this.width = CAST_WRIST[3] * (body.outfit.build?.slim ?? 1);
-    this.palm = new THREE.SkinnedMesh(fingers(new THREE.Color(who.skin)), HELD);
+    this.palm = new THREE.SkinnedMesh(fingers(new THREE.Color(who.skin)), body.material);
     const bones = [new THREE.Bone(), new THREE.Bone()];
     this.palm.add(...bones);
     this.palm.bind(new THREE.Skeleton(bones));

@@ -559,7 +559,8 @@ export class FirstPerson {
       const gun = w === this.hug && this.loaded === 'musket';
       const x = gun ? at[0] * 1.13 : at[0] * (lamp ? 1 : 1.22);
       const y = !upright ? at[1] : gun ? at[1] + 0.15 * step(0.21, 0.49, at[0]) : lamp ? -0.28 - (this.asked ? 0.8 : 0) : -0.375;
-      w.carry(px(x, z), py(y, z), z, turn, body, dt, upright ? 0.47 : 0.72);
+      const weight = w === this.hug && !gun ? (upright ? 0.74 : 1.12) : upright ? 0.47 : 0.72;
+      w.carry(px(x, z), py(y, z), z, turn, body, dt, weight);
     };
     // The lantern waits until what you let go is out of its way.
     this.after = p.carry >= 0 ? 0.24 : max(0, this.after - dt);

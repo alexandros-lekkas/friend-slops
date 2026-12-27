@@ -80,7 +80,7 @@ export class IslandHands extends THREE.Group {
     if (point.z > -0.1) return;
     point.y -= height * thing.scale.y * 0.4;
     const palm = hand.palm;
-    pad.set(-0.027, 0.17, -0.042).multiply(palm.scale).applyQuaternion(palm.quaternion).add(palm.position);
+    pad.set(-0.005, 0.132, -0.052).multiply(palm.scale).applyQuaternion(palm.quaternion).add(palm.position);
     point.multiplyScalar(pad.z / point.z).sub(pad);
     point.z = 0;
     point.clampLength(0, 0.24 * palm.scale.y);
@@ -155,11 +155,11 @@ export class IslandHands extends THREE.Group {
     if (this.gesture > 0 && this.gesture <= Emote.thumb && t < end) {
       const up = step(0, 0.24, t) * (1 - step(end - 0.3, end, t));
       if (this.gesture === Emote.wave) {
-        const five = m.acting.five;
+        const five = step(0, 0.72, m.acting.five);
         const swing = sin(max(0, t - 0.3) * 7.4) * (1 - step(1.42, 2.4, t) * 0.6);
         const late = sin(max(0, t - 0.35) * 7.4);
-        hand.place(eye, s, (0.53 + 0.075 * swing) * (1 - five), -1.64 + 1.15 * up - 0.09 * five,
-          0.45 + 0.09 * five, 12 + 6 * five, 7 + 7 * swing, (13 - 21 * late) * (1 - five), 'palm', 'open', up);
+        hand.place(eye, s, (0.53 + 0.075 * swing) * (1 - five), -1.64 + 1.15 * up + 0.08 * five,
+          0.45 + 0.145 * five, 12 - 9 * five, 7 + 7 * swing * (1 - five), (13 - 21 * late) * (1 - five), 'palm', 'open', up);
       } else if (this.gesture === Emote.come) {
         const beat = max(0, t - 0.24) / 0.81, pull = beat < 2 ? sin(PI * (beat % 1)) ** 2 : 0;
         hand.place(eye, s, 0.49 + 0.02 * pull, -1.63 + 1.10 * up, 0.45 - 0.04 * pull, 15 - 24 * pull, 132 - 10 * pull, 27,
@@ -175,7 +175,7 @@ export class IslandHands extends THREE.Group {
       this.contact = reach;
       this.supporting = hand;
       hand.place(eye, s, 0.81 - 0.06 * reach, -1.69 + (eye.aspect < 1 ? 0.99 : 0.61) * reach,
-        0.46 + 0.06 * reach, 55 + 9 * reach, 113 + 18 * reach, 21 + 5 * reach, 'palm', 'grip', 0.18 * reach);
+        0.48 + 0.075 * reach, 60 + 15 * reach, 118 + 39 * reach, 15 + 5 * reach, 'palm', 'grip', 0.38 * reach);
     } else if (p.hold > 0) hand.sample(eye, helm ? HELM : ACTIONS.pull, p.hold, s);
   }
 }

@@ -47,6 +47,7 @@ it('uses the person’s skin and the actual sleeve of each outfit', () => {
     expect(c.getX(0) ** 2).toBeCloseTo(skin.r);
     expect(c.getY(0) ** 2).toBeCloseTo(skin.g);
     expect(c.getZ(0) ** 2).toBeCloseTo(skin.b);
+    expect(hands.palm.material).toBe(source.material);
     expect(hands.arm.material).toBe(source.material);
     for (const side of [0, 1]) {
       hands.sample(new THREE.PerspectiveCamera(), ACTIONS.wave, 0.2, side);

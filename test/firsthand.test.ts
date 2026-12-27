@@ -174,3 +174,30 @@ it('rests a load low at the side and frees the hand after the pickup', async () 
   }
   expect(showed).toBe(true);
 });
+
+it('a heavy load lags a turn, swings with the step and comes to rest', async () => {
+  const { own, m, p, go, cam } = await eyes();
+  p.carry = 0;
+  own.take('battery');
+  const at = () => own.load.clone().project(cam);
+  for (let i = 0; i < 80; i++) go();
+  const rest = at(), swing: number[] = [];
+  let phase = 0;
+  vi.spyOn(m, 'cycle', 'get').mockImplementation(() => phase);
+  p.speed = 4;
+  for (let i = 0; i < 60; i++) {
+    phase += DT;
+    go();
+    swing.push(at().x);
+  }
+  expect(Math.max(...swing) - Math.min(...swing)).toBeGreaterThan(0.04);
+  p.speed = 0;
+  for (let i = 0; i < 18; i++) {
+    cam.rotation.y += 0.045;
+    cam.updateMatrixWorld(true);
+    go();
+  }
+  expect(Math.abs(at().x - rest.x)).toBeGreaterThan(0.035);
+  for (let i = 0; i < 100; i++) go();
+  expect(Math.abs(at().x - rest.x)).toBeLessThan(0.01);
+});
