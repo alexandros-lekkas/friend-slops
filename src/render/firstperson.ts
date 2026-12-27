@@ -666,12 +666,12 @@ export class FirstPerson {
   support(thing: THREE.Object3D, parent?: THREE.Object3D): void {
     if (!this.hands || !this.eye) return;
     const { middle, long, side } = sizeOf(thing);
-    if (!parent) return this.hands.support(this.eye, thing, middle, side?.y ?? long, this.loaded === 'fuel can');
+    if (!parent) return this.hands.support(this.eye, thing, middle, side?.y ?? long, this.loaded === 'fuel can' ? 'handle' : 'base');
     const local = this.local;
     local.position.copy(thing.position).multiply(parent.scale).applyQuaternion(parent.quaternion).add(parent.position);
     local.quaternion.multiplyQuaternions(parent.quaternion, thing.quaternion);
     local.scale.copy(thing.scale).multiply(parent.scale);
-    this.hands.support(this.eye, local, middle, side?.y ?? long);
+    this.hands.support(this.eye, local, middle, side?.y ?? long, 'small');
   }
   private local = new THREE.Object3D();
   private pocket = { at: vec(), ahead: vec(), back: vec(), fist: false };

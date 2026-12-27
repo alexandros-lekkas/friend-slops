@@ -139,7 +139,7 @@ describe('Texas Hold’em', () => {
     g.world.players[1].cash = 3;
     until(g, () => K(g).round === 5, 7);
     expect(K(g).board).toHaveLength(5);
-    expect(K(g).hands.map((h) => h.all)).toEqual([3, 5]);
+    expect(K(g).hands.map((h) => h.all)).toEqual([3, smallBlind(g.world)]);
   });
   it('keeps an all-in locked if a payout arrives from another table', () => {
     const g = friends(3), [a, b, c] = K(g).hands;
