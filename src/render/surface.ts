@@ -417,10 +417,10 @@ export function rimmed(material: THREE.MeshStandardMaterial, strength = 0.5, { c
           } else {
             float wave = noise3(vec3(q.xz * vec2(0.75, 3.2), wind * 0.46));
             float ripple = noise3(vec3(q.xz * vec2(1.2, 7.0) + wave, -wind * 0.6));
-            diffuseColor.rgb *= 0.56 + wave * 0.88 + ripple * 0.26;
-            diffuseColor.rgb += vec3(0.45, 0.65, 0.7) * smoothstep(0.74, 0.9, ripple);
-            creases = 0.03 * wave + 0.012 * ripple;
-            polish = 0.94;
+            diffuseColor.rgb *= 0.8 + wave * 0.3 + ripple * 0.1;
+            diffuseColor.rgb += vec3(0.07, 0.11, 0.12) * smoothstep(0.78, 0.96, ripple);
+            creases = 0.008 * wave + 0.003 * ripple;
+            polish = 0.6;
           }
           worn = 1.0;
         } else if (worn > 13.9 && worn < 15.0) {
