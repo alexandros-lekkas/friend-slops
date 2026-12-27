@@ -289,7 +289,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
       ticket.visible = backed >= 0 && h.phase !== 'done';
       if (ticket.visible) {
         ticket.position.copy(horses[backed].position);
-        ticket.position.y += 1.54 + Math.sin(now * 5) * 0.035;
+        ticket.position.y += 1.37 + Math.sin(now * 5) * 0.025;
       }
       const says = h.phase === 'done' ? HORSES[h.result[0]].name : h.phase === 'run' ? (now - h.since > RACE * 0.72 ? 'HOME STRETCH' : 'AND THEY ARE OFF') : h.phase === 'count' ? `OFF IN ${Math.max(0, Math.ceil(h.until - now))}` : 'PLACE YOUR BETS';
       tote.show(says, (g, cw, ch) => { g.fillStyle = '#12080a'; g.fillRect(0, 0, cw, ch); g.fillStyle = '#ffcf6a'; g.font = `76px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(says.toUpperCase(), cw / 2, ch / 2 + 4); });

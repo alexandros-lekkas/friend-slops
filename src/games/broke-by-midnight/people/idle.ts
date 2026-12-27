@@ -158,8 +158,8 @@ export function dealing(b: Posing, h: House, high: number, ahead: number): void 
     const k = s ? -1 : 1;
     // At rest: fingertips on the rim, a little apart, one now and then tidying.
     const tidy = 0.03 * sin(h.now * 0.9 + s * 2 + h.own * 7) * (1 - d);
-    b.palm(s, k * (0.17 + 0.02 * sin(h.now * 0.37 + s)) * size, y, ahead + 0.07 + tidy, 1, 0.04, 0.3);
-    b.elbow(s, 0.95);
+    b.palm(s, k * (0.14 + s * 0.044 + 0.02 * sin(h.now * 0.37 + s)) * size, y, ahead + 0.033 - s * 0.102 + tidy, 1, 0.04, 0.34 + s * 0.44, 0.21 * s);
+    b.elbow(s, 1.2 + s * 0.54);
     // The house pays: both palms go out over the felt and come back.
     b.palm(s, k * lerp(0.13, 0.24, wipe) * size, y + 0.01, ahead + 0.07 + 0.2 * wipe, wipe, 0.02, 0.1);
   }
@@ -167,18 +167,14 @@ export function dealing(b: Posing, h: House, high: number, ahead: number): void 
   b.palm(1, lerp(0.05, to, out) * size, y + 0.02 + 0.05 * sin(PI * clamp(u * 1.6, 0, 1)), ahead + lerp(0.13, 0.31, out), d, lerp(0.1, -0.15, out), lerp(0.7, -to * 0.8, out)); b.grip(1, lerp(0.8, 0.1, step(0.4, 0.55, u)), d);
 }
 
-/** The shark counts, taps his ring and waits. */
-export function lending(b: Posing, now: number, high: number, ahead: number, near: number): void {
-  const { size } = b;
-  const y = high + 0.035 * size;
-  b.add(C.hp, -0.03 + 0.09 * near); b.add(C.cp, 0.05 + 0.09 * near); b.add(C.np, 0.05 * sin(now * 0.31));
-  const u = frac(now / 7) * 7;
-  // Fingers together, or one hand tapping.
-  const steeple = swell(u, 0.2, 1, 3.4, 4.2);
-  for (const s of [0, 1]) {
-    const k = s ? -1 : 1;
-    b.palm(s, k * lerp(0.27, 0.05, steeple) * size, y + 0.035 * steeple, ahead + 0.12 * size, 1, 0, lerp(0.35, 0.75, steeple), 0.35 * steeple);
-    b.elbow(s, 1.1); b.grip(s, lerp(0.2, 0.55, steeple));
+/** He sits with his fists folded together at the back edge of the desk. */
+export function lending(b: Posing, now: number, near: number): void {
+  // The chair sits 12 cm below the floor origin. The shark is twice as tall.
+  const desk = (0.91 + 0.12) / 2, breath = sin(now * 1.45);
+  b.add(C.hp, 0.075 + 0.04 * near); b.add(C.cp, 0.085 + 0.045 * near + 0.013 * breath);
+  b.add(C.np, 0.024 * sin(now * 0.45) - 0.015 * breath);
+  for (const i of [0, 1]) {
+    b.palm(i, (i ? -1 : 1) * 0.08, desk + 0.108, 0.288 + 0.012 * i, 1, -0.04, 0.82, -1.65);
+    b.elbow(i, 1.65); b.grip(i, 0.62);
   }
-  b.grip(1, 0.12 + 0.3 * max(0, sin(u * 13)), swell(u, 4.6, 4.8, 6.2, 6.5));
 }

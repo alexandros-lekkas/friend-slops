@@ -56,7 +56,7 @@ export const cards = () => paint(13 * 120, 5 * 168, (g) => {
       g.fillStyle = suit % 2 ? '#b3182c' : '#1c1820';
       // Rank and suit stand at the left edge, where the next card of a hand does not cover them.
       const face = FACES[c % 13], art = new Path2D(ART[SUIT_ART[suit]][0]);
-      g.save(); g.translate(39, 42); if (face === '10') g.scale(0.78, 1); g.font = `62px ${DISPLAY}`; g.fillText(face, 0, 3); g.restore();
+      g.save(); g.translate(38, 42); if (face === '10') g.scale(0.78, 1); g.font = `70px ${DISPLAY}`; g.fillText(face, 0, 3); g.restore();
       for (const [x, y, size] of [[17, 78, 1.8], [52, 98, 2.45]]) { g.save(); g.translate(x, y); g.scale(size, size); g.fill(art); g.restore(); }
     }
     g.restore();
@@ -122,7 +122,7 @@ export function card(w = 0.2, d = 0.28, thick = 0.012, r = 0.018): THREE.BufferG
   return g;
 }
 export function cardMaterial(d = 0.28): THREE.Material {
-  const m = new THREE.MeshStandardMaterial({ map: cards(), color: 0xd8d2c6, roughness: 0.75 }), k = (4 / (d * d)).toFixed(2);
+  const m = new THREE.MeshStandardMaterial({ map: cards(), color: 0xb9b5b2, roughness: 0.93 }), k = (4 / (d * d)).toFixed(2);
   m.onBeforeCompile = (s) => {
     s.vertexShader = 'attribute vec3 cell;\n' + s.vertexShader
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = (uv.x < 0.0 ? vec2(-1.0 - uv.x, uv.y) : uv + cell.xy) / vec2(13.0, 5.0);')

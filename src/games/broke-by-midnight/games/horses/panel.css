@@ -2,13 +2,15 @@
 .runner { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 9px; background: #3a1a22; border-left: 8px solid var(--c); }
 .runner:hover:not(.shut) { background: #55262f; }
 .runner.shut { opacity: 0.75; cursor: default; }
-.runner.refused { background: #7a1626; opacity: 1; }
+#panel[data-kind=horses] .line { position: relative; }
+.refusal:not(:empty) { position: absolute; inset: 0; display: grid; place-items: center; background: #481720; color: #ffe3a2; border-radius: 12px; pointer-events: none; }
 .runner b { color: var(--gold); min-width: 30px; text-align: right; }
 .friends { display: flex; margin-left: auto; padding-left: 4px; }
 .friends .who + .who { margin-left: -5px; }
 .runner.won { opacity: 1; background: var(--gold); color: #2a1408; }
 .runner.won b { color: inherit; }
-.runner.lost { opacity: 0.4; }
+.runner.lost { opacity: 0.5; }
+.runner.lost.backed { opacity: 0.9; box-shadow: inset 0 0 0 1px var(--c); }
 @media (max-height: 520px) {
   .runners { gap: 2px; width: 300px; }
   #panel[data-kind=horses] .runner { padding: 2px 12px; min-height: 34px; }
@@ -16,5 +18,10 @@
 #panel .runner { min-height: 44px; padding-block: 4px; border-left-width: 12px; box-shadow: inset 0 1px 0 #fbc28938, 0 2px 3px #160605; }
 #panel .runner.backed:not(.lost, .won) { opacity: 1; background: #663626; box-shadow: inset 0 0 0 2px #f4c578; }
 #panel .runner em { position: static; margin-left: auto; font-size: 14px; }
-.runner.backed .friends { margin-left: 0; }
+.runner em + .friends { margin-left: 0; }
 @media (max-height: 520px) { #panel[data-kind=horses] .runner { min-height: 38px; } }
+@media (max-height: 680px) and (orientation: portrait) {
+  #panel[data-kind=horses] { gap: 5px; padding: 3px 10px 9px; }
+  .runners { gap: 3px; }
+  #panel[data-kind=horses] .runner { min-height: 38px; padding-block: 2px; }
+}

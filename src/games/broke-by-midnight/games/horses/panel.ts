@@ -19,14 +19,17 @@ export const panel = (): Panel => ({
     ui.live.push((n) => { now = n; });
     // With everything on one horse there is no money left, but it can still change horses.
     const moves = t.phase === 'count' && mine.length > 0;
-    /** The row that was clicked says why not, in place of its name. */
+    const bank = line(open);
+    const notice = el('span', 'refusal');
+    notice.setAttribute('role', 'status');
+    bank.append(notice);
+    let timer: number;
+    /** Keep every horse and its odds in place when a bet is refused. */
     const refuse = (b: HTMLElement, text: string) => {
-      const line = b.firstElementChild as HTMLElement, name = line.dataset.name ??= line.textContent!;
-      line.textContent = text;
-      b.classList.add('refused');
+      notice.textContent = text;
       b.animate([{ translate: '-5px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], 200);
-      clearTimeout(Number(b.dataset.timer));
-      b.dataset.timer = String(setTimeout(() => { line.textContent = name; b.classList.remove('refused'); }, 1800));
+      clearTimeout(timer);
+      timer = window.setTimeout(() => { notice.textContent = ''; }, 1500);
     };
     /** One horse each: another click there adds, a click on another horse takes everything along. */
     const back = (b: HTMLElement, i: number) => {
@@ -46,7 +49,6 @@ export const panel = (): Panel => ({
       const friends = el('span', 'friends');
       for (const bet of t.bets) if (bet.pick === i && bet.p !== p.id) friends.append(who(w, bet.p));
       const name = el('span', '', h.name);
-      name.setAttribute('aria-live', 'polite');
       b.append(name, friends, el('b', '', `${h.pay}×`));
       const on = mine.find((m) => m.pick === i);
       if (on) {
@@ -56,7 +58,6 @@ export const panel = (): Panel => ({
       b.classList.toggle('shut', !open && !moves);
       list.append(b);
     });
-    const bank = line(open);
     if (!p.cash && !mine.length && w.phase !== 'last') bank.append(el('span', 'closed', 'No cash'));
     body.push(list, bank);
     wait();

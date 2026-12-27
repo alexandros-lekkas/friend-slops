@@ -20,3 +20,6 @@ node tools/emotes-sheet.mjs "$work/plates"
 node tools/runners.mjs "$work/run"
 node tools/runners.mjs "$work/run" --built --loop
 sh tools/runloop.sh "$work/run"
+if [ "${1:-}" = --pictures ]; then exit; fi
+npx vite build --outDir "$work/dist"
+node tools/still.mjs --dist "$work/dist"

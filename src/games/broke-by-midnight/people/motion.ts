@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 import type { Kind } from '../sim/room';
 import { ACTS, LASTS, stance as footing, type Act, type Doing } from './acts';
-import { ARM, CHEST, FINGERS, FOOT, FORE, HAIR, HAND, HEAD, HIPS, SHIN, SKIRT, THIGH, TIE, handOf } from './bones';
+import { ARM, CHEST, FINGERS, FOOT, FORE, HAND, HEAD, HIPS, SHIN, SKIRT, THIGH, handOf } from './bones';
 import { clearWay, falling, FALL, RISE, rising } from './floor';
-import { holding, type Hold } from './holds';
+import { holding, peek, type Hold } from './holds';
 import type { Manner } from './manners';
 import { bounce, dealing, lending, glance, sitting, standing, talking, washing, type House, type Idle } from './idle';
 import { Posing, turn } from './posing';
@@ -20,7 +20,7 @@ import { Steps, W } from './steps';
 const { abs, atan2, cos, exp, hypot, max, min, PI, sin } = Math;
 
 /** The top of every stool, and of the shark's chair from where his feet are drawn. */
-const SEAT = 0.6, THRONE = 0.74;
+const SEAT = 0.6, THRONE = 0.42;
 
 export type Job = 'dealer' | 'boss' | 'pawn';
 /** What somebody is doing, as the world says it. The place of the body itself is that of `root`. */
@@ -54,6 +54,8 @@ export interface Stance {
   climb?: number;
   /** A pose kept for a picture (holds.ts), and where the rail is from the feet: how high, how far ahead. */
   hold?: Hold;
+  /** A public table action and the game clock when it started. */
+  move?: { act: Act; at: number };
   rail?: readonly [high: number, ahead: number];
   phase?: 'open' | 'count' | 'run' | 'deal' | 'done';
   since: number;
@@ -80,6 +82,11 @@ export class Motion {
   private blend = 12;
   private mode: Mode = '';
   private act?: Act;
+  private move?: Stance['move'];
+  /** The table draws the revealed cards after the first 0.4 seconds. */
+  release?: { show: boolean; t: number };
+  piles = 1;
+  gathering?: number;
   private hold?: Hold;
   private since = 0;
   private turning = false;
@@ -103,29 +110,21 @@ export class Motion {
   private dip = new Spring(0, 14, 0.62);
   private lookW = new Spring(0, 9, 0.88);
   private lookP = new Spring(0, 9, 0.9);
-  /** Loose things: cloth ahead and aside, what hangs from the neck, hair. */
+  /** Cloth ahead and aside. */
   private cloth = [new Spring(0, 11, 0.32), new Spring(0, 11, 0.32)];
-  private tie = [new Spring(0, 12, 0.24), new Spring(0, 12, 0.24)];
-  private hair = [new Spring(0, 17, 0.28), new Spring(0, 17, 0.28)];
   private slow = { x: 0, z: 0 };
   private lastVy = 0;
   private free = [1, 1];
   private flats: THREE.Quaternion[] = [];
   private curls: THREE.Vector3[] = [];
   /** How thick the trunk is where hands hang: aside and ahead. */
-  girth = { wide: 0.235, deep: 0.19 };
+  private readonly girth: { wide: number; deep: number };
 
   /** `own`, 0 to 1, sets apart how people fidget, `manner` how they walk and what they do with luck. */
   constructor(private rig: Rig, private own: number, private manner: Manner) {
     this.b = new Posing(rig.frame);
     this.steps = new Steps(rig.frame, own, manner);
-    this.fit();
-  }
-  /** The rig has taken on another body. */
-  fit(): void {
-    const f = this.rig.frame;
-    this.b.fit(f);
-    this.steps.fit(f);
+    const f = rig.frame;
     this.girth = { wide: 0.215 * this.b.size, deep: 0.168 * this.b.size };
     const [reach] = handOf(f);
     for (const s of [0, 1]) {
@@ -146,10 +145,8 @@ export class Motion {
     this.since = -delay;
     this.carry(act === 'shove' || act === 'throw' ? 30 : 13);
   }
-  get doing(): Act | undefined { return this.act; }
-  /** Lying down, 0 to 1. */
-  get lying(): number { return this.mode === 'fall' || this.mode === 'rise' ? clamp(1 - this.pose[C.hy] / this.b.tall, 0, 1) : 0; }
-
+  /** The hand holding chips until the fingers open. */
+  chip?: number;
   update(dt: number, root: THREE.Object3D, s: Stance): void {
     const { b, steps } = this;
     const { w, size } = b;
@@ -157,6 +154,11 @@ export class Motion {
     if (dt > 0.25 || !this.mode) this.mode = '';
     const fresh = !this.mode;
     if (fresh) { this.heading = s.yaw; this.slow = { x: s.vx, z: s.vz }; }
+    if (s.move && (this.move?.act !== s.move.act || this.move.at !== s.move.at)) {
+      const elapsed = Math.max(0, s.now - s.move.at);
+      if (elapsed < LASTS[s.move.act]) this.does(s.move.act, -elapsed);
+    }
+    this.move = s.move;
     if (this.act && (this.since += dt) > LASTS[this.act]) this.act = undefined;
 
     // --- What they are at -------------------------------------------------------------------------------
@@ -187,13 +189,21 @@ export class Motion {
     const lean = this.lean.step(clamp(pushA * 0.035, -0.17, 0.17), dt), roll = this.roll.step(clamp(-pushS * 0.022 - this.spin * speed * 0.004, -0.13, 0.13), dt), dip = this.dip.step(0, dt);
 
     // --- The pose ---------------------------------------------------------------------------------------
-    const doing: Doing = { t: this.since, seated: mode === 'seat', lead: 1, own: this.own, table: false, manner: this.manner };
+    const doing: Doing = { t: this.since, seated: mode === 'seat', lead: 1, own: this.own, table: undefined, manner: this.manner };
     const rests = [0, 1].map((i) => (s.at && !((s.climb ?? 1) < 0.45) ? restAt(s.at, s.seat, i) : undefined));
-    doing.table = rests.some(Boolean);
     // Hands find the table, they are not suddenly on it.
     const resting = (rests[0] ? 1 : 0) + (rests[1] ? 2 : 0);
     if (resting !== this.resting) { this.resting = resting; if (!fresh) this.carry(11); }
-    if (rests[0] && !rests[1]) doing.lead = 0;
+    if (rests[0] && !rests[1] && s.hold !== 'cards') doing.lead = 0;
+    doing.table = rests[doing.lead] ?? (s.at && this.act === 'bet' ? restAt(s.at, s.seat, doing.lead, true) : undefined);
+    const push = this.act === 'allin';
+    const betting = (this.act === 'bet' || push) && doing.table && doing.t >= 0 && !s.down;
+    this.chip = betting && doing.t < (push ? 0.56 : 0.39) ? doing.lead : undefined;
+    this.piles = push ? 3 : 1;
+    this.gathering = this.act === 'rake' && !s.down && s.at === 'poker' && doing.t > 0.21 && doing.t < 1.14
+      ? step(0.35, 1.04, doing.t) : undefined;
+    this.release = (this.act === 'fold' || this.act === 'show') && doing.t < 0.4 && doing.t >= 0 && !s.down && s.at === 'poker'
+      ? { show: this.act === 'show', t: doing.t } : undefined;
     const idle: Idle = { now: s.now, own: this.own, calm: this.calm, tense: this.tense, rests: rests.map(Boolean) };
     b.phase = 0;
     b.stand();
@@ -211,7 +221,7 @@ export class Motion {
         if (mode === 'seat') this.sit(s, rests, idle);
         else this.walk(lean, roll, dip, s.now, rests, post);
         if (s.job) this.work(s, dt);
-        else if (s.hold) holding(b, s.hold, s.now, this.own, s.rail?.[0] ?? (rests[0]?.high ?? 0.96) + this.manner.palm * 0.7, s.rail?.[1] ?? rests[0]?.ahead ?? 0.42);
+        else if (s.hold || this.release) holding(b, this.release ? 'cards' : s.hold!, s.now, this.own, s.rail?.[0] ?? (rests[0]?.high ?? 0.96) + this.manner.palm * 0.7, s.rail?.[1] ?? rests[0]?.ahead ?? 0.42);
         else if (s.at === 'sink') washing(b, s.now, this.own);
         else if (mode === 'seat' || s.at) sitting(b, idle);
         else standing(b, idle);
@@ -227,7 +237,7 @@ export class Motion {
       if (fresh) { this.pose.set(w); this.gap.fill(0); this.gapV.fill(0); } else this.carry(mode === 'fall' ? 26 : was === 'air' ? 20 : mode === 'seat' ? 10 : 11);
     }
     this.settle(dt, mode === 'foot' && was === 'foot');
-    this.loose(pushA, pushS, walk, s.vy, dt);
+    this.loose(pushA, pushS, walk, dt);
     this.bend(mode);
   }
 
@@ -284,6 +294,11 @@ export class Motion {
     const [aside, down] = glance(s.now, this.own), idle = this.calm * (s.look ? 0.3 : 1) * (this.act || s.hold ? 0 : 1);
     b.add(C.nw, this.lookW.step(clamp(to + aside * idle, -1.2, 1.2), dt));
     b.add(C.np, this.lookP.step(tip + down * idle, dt));
+    if (s.hold === 'cards') {
+      const inspecting = peek(s.now, this.own);
+      b.w[C.nw] += (0.25 - b.w[C.nw]) * inspecting;
+      b.w[C.np] = clamp(b.w[C.np], -0.12, 0.16) + 0.19 * inspecting;
+    }
     // The chest goes some of the way.
     b.add(C.cw, this.lookW.x * 0.22 * (1 - this.going));
   }
@@ -302,18 +317,19 @@ export class Motion {
       // 0 when the body passes over a foot, half way to the next at 0.5. Weight drops fast and rises slowly.
       const q = frac(2 * steps.cycle - duty + 0.06), q2 = q - 0.045 * sin(PI * 2 * q);
       const flight = (max(0, 0.5 - duty) * way[W.stride]) / max(steps.pace, 0.6), soar = step(0.5, 0.36, duty);
-      const bob = m * size * (soar > 0 ? -cos(PI * 2 * q2) * lerp(-0.008, min(0.03, 0.75 * flight * flight) + 0.008, soar) : cos(PI * 2 * q2) * 0.009);
+      const bob = m * size * (soar > 0 ? -cos(PI * 2 * q2) * lerp(-0.008, min(0.03, 0.75 * flight * flight) + 0.008, soar) : cos(PI * 2 * q2) * 0.023);
       const over = cos(a - PI * duty) * m;
       const { sway } = this.manner;
-      w[C.hx] = over * lerp(0.026, 0.012, soar) * sway * size - roll * 0.12;
-      w[C.hy] = tall - way[W.crouch] * size + bob * this.manner.bounce - dip + breath * 0.005 * still;
+      w[C.hx] = over * lerp(0.054, 0.023, soar) * sway * size - roll * 0.12;
+      const land = m * size * step(0.52, 0.65, q) * step(0.95, 0.65, q);
+      w[C.hy] = tall - way[W.crouch] * size - 0.017 * land + bob * this.manner.bounce - dip + breath * 0.005 * still;
       w[C.hz] = post - dip * 0.15;
       w[C.hp] = way[W.lean] * m + lean + dip * 0.5;
       w[C.hw] = -lead * way[W.hips] - this.spin * 0.02;
-      w[C.hr] = over * 0.032 * sway + roll;
-      w[C.cp] = way[W.hunch] + breath * 0.028 + dip * 1.3 - bob * 0.5;
-      w[C.cw] = lead * (way[W.hips] + way[W.chest] * 0.7) + this.spin * 0.024;
-      w[C.cr] = -over * 0.034 * sway - roll * 0.4;
+      w[C.hr] = over * 0.065 * sway + roll;
+      w[C.cp] = way[W.hunch] + breath * 0.028 + dip * 1.3 - bob * 1.05;
+      w[C.cw] = lead * (way[W.hips] + way[W.chest] * 1.72) + this.spin * 0.024;
+      w[C.cr] = -over * 0.17 * sway - roll * 0.4;
       w[C.np] = way[W.lean] * 0.2 * m + dip * 0.7 + breath * 0.006;
       w[C.nr] = roll * 0.3;
       if (rests[0] || rests[1]) { w[C.hp] += 0.12; w[C.cp] += 0.12; }
@@ -352,6 +368,11 @@ export class Motion {
       const reach = far ? clamp((far - 0.36 * size) / 0.32, 0, 1) : 0;
       w[C.hy] = hip + (b.tall - f.hip[1]); w[C.hz] = -0.05 * size + 0.05 * reach;
       w[C.hp] = 0.04 + 0.2 * reach + (far ? 0 : 0.05); w[C.cp] = 0.09 + 0.17 * reach + breath * 0.028 + this.manner.hunch * 0.6; w[C.np] = 0.02;
+      if (!s.job) {
+        w[C.hp] += 0.085 * this.tense;
+        w[C.cp] += 0.055 * this.tense;
+        w[C.np] -= 0.07 * this.tense;
+      }
       // Up on one hip, over, and down into the leather.
       if (s.climb !== undefined && s.climb < 1) { const up = sin(PI * step(0, 0.85, s.climb)); w[C.hy] += 0.075 * size * up; w[C.hp] += 0.22 * up; w[C.hr] += 0.1 * up; }
       // Whoever reaches with one hand turns that shoulder to it.
@@ -394,7 +415,7 @@ export class Motion {
     const { b } = this;
     if (s.job === 'boss') {
       if (!b.phase) this.near += ((s.look ? 1 : 0) - this.near) * ease(2, dt);
-      return lending(b, s.now, 1.035, 0.35, this.near);
+      return lending(b, s.now, this.near);
     }
     if (s.job === 'pawn') {
       b.add(C.hp, 0.06); b.add(C.cp, 0.05);
@@ -446,17 +467,13 @@ export class Motion {
     for (const s of [0, 1]) this.free[s] = 1 - 0.6 * w[C.flat + s];
   }
 
-  /** Cloth and hair come a little after the body. */
-  private loose(pushA: number, pushS: number, walk: { vx: number; vz: number }, vy: number, dt: number): void {
+  /** Hems come a little after the body. */
+  private loose(pushA: number, pushS: number, walk: { vx: number; vz: number }, dt: number): void {
     const { speedOf, heading } = this;
     const ahead = walk.vx * sin(heading) + walk.vz * cos(heading), side = walk.vx * cos(heading) - walk.vz * sin(heading);
     const beat = speedOf[C.hy];
     this.cloth[0].step(clamp(ahead * 0.03 + pushA * 0.06 + beat * 0.12, -0.4, 0.45), dt);
     this.cloth[1].step(clamp(-side * 0.03 - pushS * 0.06 - speedOf[C.hx] * 0.25, -0.35, 0.35), dt);
-    this.tie[0].step(clamp(pushA * 0.08 + beat * 0.2 + vy * 0.03, -0.3, 0.5), dt);
-    this.tie[1].step(clamp(-pushS * 0.07 - speedOf[C.hx] * 0.3 - speedOf[C.cw] * 0.05, -0.35, 0.35), dt);
-    this.hair[0].step(clamp(-pushA * 0.018 - beat * 0.07 - speedOf[C.np] * 0.012, -0.09, 0.09), dt);
-    this.hair[1].step(clamp(pushS * 0.018 + speedOf[C.nw] * 0.01, -0.09, 0.09), dt);
   }
 
   // --- From the row to the bones --------------------------------------------------------------------------
@@ -475,9 +492,6 @@ export class Motion {
     // Cloth hangs down whatever the hips do, except over knees.
     const sits = mode === 'seat' ? 1 : 0;
     bones[SKIRT].quaternion.copy(turn(TMP, lerp(-w[C.hp] * 0.5 + this.cloth[0].x, -0.5, sits), 0, -w[C.hr] * 0.7 + this.cloth[1].x));
-    const hang = clamp(-(w[C.hp] + w[C.cp]), -1.1, 0.02);
-    bones[TIE].quaternion.copy(turn(TMP, min(0.02, (this.lying > 0.5 ? 0 : hang) - max(0, this.tie[0].x)), 0, -(w[C.hr] + w[C.cr]) + this.tie[1].x));
-    bones[HAIR].quaternion.copy(turn(TMP, this.hair[0].x, 0, this.hair[1].x));
 
     const lying = mode === 'fall' || mode === 'rise';
     for (const s of [0, 1]) {

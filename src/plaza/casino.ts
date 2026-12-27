@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { watch } from '../games/broke-by-midnight/render/watch';
-import { drape, swag } from '../games/broke-by-midnight/render/finery';
+import { watch } from '../render/watch';
+import { drape, swag } from '../render/finery';
 import { shape, solid, blade } from '../render/kit';
 import { IRON, LEAF, SMOOTH, WOOD_X, WORN } from '../render/patterns';
 import { RADIUS, along, type Gate } from './layout';

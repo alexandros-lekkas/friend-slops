@@ -11,9 +11,8 @@ import { wearing } from '../render/cast';
 import { Fires } from '../render/effects';
 import { cleanLook } from '../safe';
 import type { Glow } from '../render/post';
-import { quality } from '../render/quality';
-import { FOLK, folk } from '../render/shade';
-import { onScreen } from '../render/smooth';
+import { LitScene } from '../render/light';
+import { shadeUnder } from '../render/shade';
 import { Actor, Place } from '../render/stage';
 import { PRONE, SEEN, WIND } from '../render/surface';
 import type { View } from '../render/view';
@@ -32,27 +31,23 @@ export interface Spot { x: number; y: number; feet: number; id: number; /** Behi
 const { sin, cos, exp, min, max, hypot, atan2 } = Math;
 const ease = (rate: number, dt: number) => 1 - exp(-rate * dt);
 const WARM = new THREE.Color('#ffb670');
-/** From behind whoever arrives, over their left shoulder. */
-const SUN = new THREE.Vector3(-37, 46, 30).normalize();
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
 interface Body extends Walker { /** 0 is the plaza, and then the gates from 1. */ room: number; actor: Actor; key: string; peer: string; /** Theirs, as last heard, and when. */ heard?: Walker & { room: number }; at: number; before?: Actor }
 
 export class Plaza {
-  private scene = new THREE.Scene();
+  private scene = new LitScene({
+    direction: [-37, 46, 30], sun: ['#ffe6bd', 4.11], sky: ['#d3ebff', '#d1ab85', 1.33],
+    fog: ['#505e64', 0.0045], zenith: false, exposure: 1.34, air: 0.012, glow: 1.1,
+  });
   private camera = new THREE.PerspectiveCamera(60, 1, 0.1, 160);
   private place = new Place(X, Z, 0);
   private sky = heaven();
-  private moon: THREE.DirectionalLight;
-  private fill: THREE.HemisphereLight;
-  private fog: THREE.FogExp2;
   private glare: Glow[] = [];
   private fires?: Fires;
   private built?: Built;
   private bodies: Body[] = [];
   private me = 0;
-  private exposure: number;
-  private beat = 0;
   private told = 0;
   private lastTold = '';
   private from = new THREE.Vector3();
@@ -71,24 +66,7 @@ export class Plaza {
   ready: (gate: Gate) => boolean = () => false;
 
   constructor(private view: View) {
-    const { renderer, moon, ambient, fog } = view.tools;
-    this.exposure = renderer.toneMappingExposure;
-    this.moon = moon.clone();
-    this.moon.shadow = moon.shadow.clone();
-    this.moon.color.set('#ffe6bd');
-    this.moon.intensity = 4.11;
-    this.fill = ambient.clone();
-    this.fill.color.set('#d3ebff');
-    this.fill.groundColor.set('#d1ab85');
-    this.fill.intensity = 1.33;
-    this.fog = fog.clone() as THREE.FogExp2;
-    // The island shader also lights the underside of every leaf with fogColor.
-    // In daylight the hemisphere does that, so leave a trace of blue in the far shadows.
-    this.fog.color.set('#505e64');
-    // The air is clear here, on phones too, where the haze would be drawn over the lawn.
-    this.fog.density = 0.0045;
-    this.scene.fog = this.fog;
-    this.scene.add(this.sky, this.fill, this.moon, this.moon.target, this.place.root, this.slop.root);
+    this.scene.add(this.sky, this.place.root, this.slop.root);
     addEventListener('pointerup', (e) => this.touched(e));
   }
 
@@ -378,9 +356,7 @@ export class Plaza {
     if (!built) return;
     const me = this.bodies[this.me] ?? { x: 0, z: 9 };
     const centre = place.out(me.x * 0.75, 0, me.z * 0.75);
-    this.moon.position.copy(centre).addScaledVector(SUN, 60);
-    this.moon.target.position.copy(centre);
-    this.moon.target.updateMatrixWorld();
+    this.scene.aim(centre.x, centre.y, centre.z);
     const hungry = GATES[0], [px, pz] = padOf(hungry);
     this.glare = built.fires.map((f) => { const p = place.out(f.x, f.y + 0.4, f.z); return { x: p.x, y: p.y, z: p.z, color: WARM, tight: 0.6, power: 0.004 }; });
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
@@ -402,17 +378,14 @@ export class Plaza {
   private gaze = 0;
 
   private shadeUnder(): void {
-    const at = new THREE.Vector3(), { camera } = this;
+    const { camera } = this;
     const list = this.bodies.map((b) => b.actor).filter((a) => a.person.root.visible).sort((a, b) => a.spot.distanceTo(camera.position) - b.spot.distanceTo(camera.position));
-    for (let i = 0; i < FOLK; i++) {
-      const a = list[i];
-      if (a) at.set(a.p.x, a.p.y, a.p.z).applyMatrix4(camera.matrixWorldInverse).toArray(folk, i * 4);
-      folk[i * 4 + 3] = a ? 1.65 : 0;
-    }
+    shadeUnder(camera, list);
   }
 
   render(dt: number, time: number): void {
-    const { renderer, post } = this.view.tools, { scene, camera } = this;
+    const { scene, camera } = this;
+    this.view.fit.update(scene, dt, 0, this.title);
     WIND.value = time;
     PRONE.value = 0;
     const step = min(0.1, dt);
@@ -425,18 +398,7 @@ export class Plaza {
     this.slop.place(camera, innerWidth, pictureHeight());
     this.light(time);
     this.shadeUnder();
-    this.view.redress(scene, camera, this.view.tuning);
-    renderer.toneMappingExposure = 1.34 * 1.3 ** settings.light;
-    renderer.info.reset();
-    renderer.shadowMap.autoUpdate = this.beat++ % quality.now.every === 0;
-    if (!post) onScreen(renderer, () => renderer.render(scene, camera));
-    else {
-      renderer.setRenderTarget(post.scene);
-      renderer.render(scene, camera);
-      post.draw(camera, this.moon, this.glare, { mist: this.fog.color, time, red: 0, dread: 0, hunter: new THREE.Vector4(), fine: quality.now.fine, camp: true, clear: true });
-    }
-    renderer.shadowMap.autoUpdate = true;
-    renderer.toneMappingExposure = this.exposure;
+    this.view.draw(scene, camera, time, { glows: this.glare });
   }
 
   /** Where names hang, in CSS pixels, in the order of the list. */

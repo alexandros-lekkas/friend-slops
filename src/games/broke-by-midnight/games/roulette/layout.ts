@@ -27,12 +27,12 @@ export const SPOTS: [u: number, v: number][] = BETS.map((covers, pick) => {
 const inside = new Map(SPOTS.map(([u, v], pick) => [`${u},${v}`, pick]));
 
 /** How near to a line still counts as on it, as a part of a box. */
-const NEAR = 0.27;
 /** The bet at a point on the felt, or -1. */
-export function pickAt(u: number, v: number): number {
+export function pickAt(u: number, v: number, touch = false): number {
+  const near = touch ? 0.16 : 0.27;
   if (u < 0 || u > LONG || v < 0 || v > WIDE) return -1;
-  const snap = (n: number) => (Math.abs(n - Math.round(n)) < NEAR ? Math.round(n) : Math.floor(n) + 0.5);
-  if (u > 1 - NEAR / 2 && u < 13 && v < 3 + NEAR / 2) {
+  const snap = (n: number) => (Math.abs(n - Math.round(n)) < near ? Math.round(n) : Math.floor(n) + 0.5);
+  if (u > 1 - near / 2 && u < 13 && v < 3 + near / 2) {
     const pick = inside.get(`${snap(u)},${Math.min(3, snap(v))}`);
     if (pick !== undefined) return pick;
     if (v < 3 && u > 1) return inside.get(`${Math.floor(u) + 0.5},${Math.floor(v) + 0.5}`) ?? -1;

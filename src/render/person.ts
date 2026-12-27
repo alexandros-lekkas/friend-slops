@@ -2,7 +2,7 @@
 import { makeGarland } from './flowers';
 import { Mark } from './weight';
 import * as THREE from 'three';
-import type { ItemKind, Player } from '../sim/game';
+import { atHelm, type ItemKind, type Player } from '../sim/game';
 import { PERSON, Pose, angleBetween, climbing, radiusOf } from '../sim/move';
 import { clamp, floorHeight, landHeight, pushOut, type LooseKind } from '../sim/island';
 import { UP as CLIMBS, perchOf } from '../sim/trees';
@@ -318,6 +318,7 @@ export class Person {
 
   /** Before this person is dropped: their own shapes leave the graphics card. */
   dispose(): void {
+    this.own?.dispose();
     this.face.dispose();
     this.lamp?.dispose();
     this.mark?.dispose();
@@ -470,7 +471,7 @@ export class Person {
       this.own.away = this.hookOut;
       if (this.unpacks) this.own.unpacks = true;
       this.unpacks = false;
-      this.own.update(p, this.motion, this.root, this.view, dt, time, this.snack);
+      this.own.update(p, this.motion, this.root, this.view, dt, time, this.snack, p.hold > 0 && !!mood.world?.sailing && !mood.tend && atHelm(p));
       this.lampOut = this.own.lit;
       settle(this.root);
       this.handAt.copy(this.own.lantern).applyMatrix4(this.root.matrixWorld);
@@ -679,6 +680,7 @@ export class Person {
     const { belly, toe, steps, gun, girth } = this.motion;
     this.motion = Object.assign(new Motion(this.f, this.body.key, this.size), { belly, toe, steps, gun, girth });
     this.gun = new GunHold();
+    this.own?.dispose();
     if (this.own) this.root.remove(this.own.root);
     this.own = undefined;
     this.started = false;
@@ -720,6 +722,9 @@ export class Person {
   }
   /** Your own fist lands. */
   lands(): void { this.own?.lands(); }
+  get lampScale(): number { return this.first && this.own ? this.own.lampScale : 1; }
+  release(hard: boolean): void { this.own?.release(hard); }
+  support(thing: THREE.Object3D): void { this.own?.support(thing); }
 
   /** Something small comes into your hand, or leaves it for a mouth, through your own eyes. */
   pass(...how: Parameters<FirstPerson['pass']>): void { this.own?.pass(...how); }
