@@ -1,5 +1,6 @@
 @import './bank.css';
 @import './results.css';
+@import './stake.css';
 @import './counters.css';
 :host { --ink: #fff4dc; --dim: #cdb9a0; --gold: #ffd23c; --red: #ff5a5a; --board: #1a0b10f2; --line: #d9a24a55; --brass: #e0a83c; --head: Nunito, sans-serif; }
 * { box-sizing: border-box; margin: 0; }

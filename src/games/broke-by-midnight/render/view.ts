@@ -23,6 +23,7 @@ import { buildCasino, WATCH_AT, WATCH_SIZE } from './casino';
 import { Effects } from './effects';
 import { Crown } from './crown';
 import { props } from './props';
+import { Finale } from './finale';
 import { Stage, type Cast } from './stage';
 import { Tonight } from './tonight';
 import { flight } from '../flight';
@@ -60,6 +61,7 @@ export class View {
   private effects = new Effects(this.scene);
   private tonight = new Tonight();
   private stage?: Stage;
+  private finale?: Finale;
   private clock = watch();
   private gates = new Gates();
   private mist: ReturnType<typeof haze>;
@@ -116,6 +118,7 @@ export class View {
   dispose(): void {
     // A blink or a held object may already have left the scene.
     this.stage?.hide();
+    this.finale?.hide();
     this.regulars.dispose();
     for (const { human } of this.staff) human.dispose();
     for (const { human } of this.people.values()) human.dispose();
@@ -207,7 +210,8 @@ export class View {
     camera.aspect = innerWidth / pictureHeight();
     const w = session?.world;
     if (cast) this.following = false;
-    else this.stage?.hide();
+    if (!cast || cast.last) this.stage?.hide();
+    if (!cast?.last) this.finale?.hide();
     if (w && session && !cast) {
       this.watch(dt, w, session, yaw, pitch);
       const mySeat = w.players[session.me]?.at ?? -1;
@@ -259,7 +263,8 @@ export class View {
       this.tables.frame(w ?? IDLE(performance.now() / 1000));
       this.tonight.frame();
       for (const { human, tag, wave } of this.people.values()) human.root.visible = tag.visible = wave.visible = false;
-      if (cast) (this.stage ??= new Stage(this.scene, this.weak, this.wardrobe)).frame(dt, cast, this.camera, this.mouse);
+      if (cast?.last) (this.finale ??= new Finale(this.scene, this.weak, this.wardrobe, (...a) => this.burst(...a))).frame(dt, w!, cast.crew, cast.last.free, camera, cast.last.sign);
+      else if (cast) (this.stage ??= new Stage(this.scene, this.weak, this.wardrobe)).frame(dt, cast, this.camera, this.mouse);
     }
     if (!calm.matches) this.mist.time.value += dt;
     const time = w?.clock ?? this.mist.time.value;
