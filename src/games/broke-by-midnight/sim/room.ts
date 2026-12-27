@@ -69,7 +69,7 @@ export const PLACES: Place[] = [
   { kind: 'horses', name: 'Horses', ...TRACK, look: [TRACK.x + 0.3, 0.4, TRACK.z], seats: row(-3.7, 1.48, 6, (z) => facing(12.5, z, TRACK.x, z * 0.5)) },
   { kind: 'craps', name: 'Street Craps', ...CRAPS, look: [CRAPS.x, 0.88, CRAPS.z - 0.4], seats: arc(CRAPS.x, CRAPS.z) },
   { kind: 'wheel', name: 'Money Wheel', ...MONEY_WHEEL_AT, look: [MONEY_WHEEL_AT.x, 1.9, MONEY_WHEEL_AT.z],
-    seats: row(MONEY_WHEEL_AT.x - 2.35, 0.94, 6, (x) => facing(x, MONEY_WHEEL_AT.z + 2.74, MONEY_WHEEL_AT.x, MONEY_WHEEL_AT.z)) },
+    seats: row(MONEY_WHEEL_AT.x - 2.35, 0.94, 6, (x) => facing(x, MONEY_WHEEL_AT.z + 2.74 - 0.18 * (x - MONEY_WHEEL_AT.x) ** 2, MONEY_WHEEL_AT.x, MONEY_WHEEL_AT.z)) },
   { kind: 'hilo', name: 'Hi-Lo', ...HILO, look: [HILO.x, 0.88, HILO.z - 0.4], seats: arc(HILO.x, HILO.z) },
   { kind: 'sink', name: 'Wash up', ...SINK, look: [SINK.x, 0.95, SINK.z], seats: [0, -1, 1].map((x) => ({ x: SINK.x + x, z: 10.9, yaw: 0 })) },
   { kind: 'shop', name: 'Shop', ...SHOP, look: [SHOP.x, 1.35, SHOP.z + 0.9], seats: row(SHOP.x - 1.5, 1, 4, (x) => ({ x, z: 9.95, yaw: 0 })) },
