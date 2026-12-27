@@ -46,6 +46,8 @@ vi.mock('../src/loading', () => ({ Loading: class { constructor() { return dumb(
 vi.mock('../src/net/session', () => ({ HostSession: class { game = { world: { phase: 'play', time: 0 } }; world = { players: [{ role: 'survivor', aim: 0 }], killerLook: 'clown' }; me = 0; mayCallOff = true; crowd = false; kegs() { return this; } nooses() {} soften() {} takeEvents() { return []; } frame() {} end() {} teach() { now.lessons++; return this; } } }));
 vi.mock('../src/net/lobby', async (real) => ({ ...(await real<object>()), codeReady: Promise.resolve(), newCode: () => 'MAKER', Lobby: class { who = []; me = 0; constructor(readonly code: string, public hosting: boolean, _me: unknown, readonly on: any) { now.rooms.push(this); } close() {} choose() {} prepare() {} change() {} start() {} ahead() { return [1, 1]; } handOver() { return Promise.resolve(false); } } }));
 // An island is there when the test says so.
+// The mock island never supplies heights for a real collider.
+vi.mock('../src/sim/physics', async (real) => ({ ...(await real<object>()), prepareLand: function* () {} }));
 vi.mock('../src/sim/island', async (real) => ({ ...(await real<object>()), prepareIsland: () => new Promise<void>((done) => now.built.push(done)) }));
 
 const box = () => { const kept = new Map<string, string>(); return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }; };
@@ -58,7 +60,11 @@ const soon = async () => {
   }
 };
 afterEach(() => void vi.useRealTimers());
-const press = async (id: string) => { $(id).onclick(); await soon(); };
+const press = async (id: string) => {
+  $(id).onclick();
+  if (id === 'make') (now as any).drawn();
+  await soon();
+};
 let heard: Record<string, ((e?: unknown) => void)[]>;
 let roles: any[];
 const link = async (code: string) => { (globalThis as any).location.hash = `#${code}`; heard.hashchange.forEach((f) => f()); await soon(); };
@@ -72,7 +78,7 @@ beforeEach(async () => {
   heard = {};
   const all = new Map<string, any>();
   const thing = (id = '') => dumb({
-    id, hidden: new RegExp(`id="${id}"[^>]* hidden`).test(page), value: '', textContent: '', innerHTML: '', dataset: {}, children: [], style: dumb(),
+    id, getAnimations: () => [], hidden: new RegExp(`id="${id}"[^>]* hidden`).test(page), value: '', textContent: '', innerHTML: '', dataset: {}, children: [], style: dumb(),
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, querySelectorAll: () => [], querySelector: () => dumb(), matches: () => false,
   });
   roles = ['survivor', 'killer'].map((role) => Object.assign(thing(), { dataset: { role } }));
@@ -268,14 +274,27 @@ it('the pause has no place to write a name, the room has', () => {
   expect(page).toContain('id="name"');
 });
 
+it('waits for the opening picture and its fade before hosting', async () => {
+  await press('host');
+  let finish!: () => void;
+  const finished = new Promise<void>((done) => { finish = done; });
+  $('scene').getAnimations = () => [{ finished }];
+  const made = $('make').onclick();
+  await soon();
+  expect(now.rooms).toHaveLength(0);
+  (now as any).drawn();
+  await soon();
+  expect(now.rooms).toHaveLength(0);
+  finish();
+  await made;
+  expect(now.rooms).toHaveLength(1);
+});
+
 it('the host builds the next island while the room waits, as the friends do', async () => {
   await press('host'); await press('make');
   const [room] = now.rooms;
   const { HostSession } = await import('../src/net/session') as any;
   room.on.start(new HostSession());
-  await soon();
-  // Nothing is built ahead before the menu's own picture is there.
-  (now as any).drawn();
   await soon();
   now.built.length = 0;
   // As in lobby.ts: it tells the next island before the menu is back.
