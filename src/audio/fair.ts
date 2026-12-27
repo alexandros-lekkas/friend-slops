@@ -63,7 +63,7 @@ function temple(rng: Rng) {
   const x = blank(5.3);
   mix(x, breathe(rng, 1.67, false, 0.43), 0.05, 0.46);
   mix(x, breathe(rng, 3.1, true, 0.49), 1.89, 0.81);
-  const hum = tone(line([0, 85], [0.8, 91], [3.1, 72]), 3.1, [0.46, 0.81, 0.35, 0.13, 0.24, 0.09, 0.18]);
+  const hum = tone(line([0, 85], [0.8, 91], [3.1, 72]), 3.1, [0.46, 0.81, 0.35, 0.13, 0.34, 0.09, 0.24]);
   mix(x, shape(hum, swell(0.86, 3.1)), 1.92, 0.34);
   return room(x, 0.65, 0.46);
 }
@@ -113,10 +113,10 @@ function midnight(rng: Rng) {
 }
 
 export const FAIR: Record<string, Recipe> = {
-  'plaza-hover': { lufs: -36, make: () => button(988, 0.09) },
+  'plaza-hover': { lufs: -34, make: () => blend(0.09, [button(988, 0.09)], [strike([[2080, 1, 0.032]], 0.04, 0.002), 0, 0.55]) },
   'plaza-click': { lufs: -32, make: () => button(587, 0.19) },
   'plaza-join': { lufs: -28, make: () => blend(0.68, [button(440, 0.24)], [button(659, 0.26), 0.09], [button(1047, 0.42), 0.2]) },
-  'plaza-leave': { lufs: -28, make: () => blend(0.74, [button(1047, 0.22)], [button(659, 0.26), 0.11], [button(440, 0.5), 0.23]) },
+  'plaza-leave': { lufs: -28, make: () => blend(0.74, [button(1047, 0.22)], [button(659, 0.26), 0.11], [button(440, 0.5), 0.23], [button(880, 0.28), 0.24, 0.19]) },
   'plaza-shut': { lufs: -29, make: (rng) => blend(0.4, [shape(level(whoosh(rng, 0.34, 310, 2400, 1.2, 0.7)), (t) => Math.min(1, t / 0.08))],
     [shape(tone(line([0, 225], [0.31, 760]), 0.32), swell(0.25, 0.32)), 0, 0.24], [bubble(930, 0.065), 0.304, 0.45]) },
   'plaza-open': { lufs: -30, make: (rng) => blend(0.5, [level(whoosh(rng, 0.4, 200, 1850, 0.7, 0.22))], [button(587, 0.32), 0.04, 0.32], [button(880, 0.32), 0.13, 0.22]) },
@@ -132,7 +132,7 @@ export const FAIR: Record<string, Recipe> = {
   'plaza-step-grass': { lufs: -32, takes: 3, make: (rng) => blend(0.16,
     [contact('grass', rng, false)], [puff(rng, 1500, 4800, 0.002, 0.055), 0.03, 0.7]) },
   'plaza-step-planks': { lufs: -32, takes: 3, make: (rng) => blend(0.27,
-    [contact('planks', rng, false)], [strike(jitter(rng, [[510, 1, 0.17], [1330, 0.6, 0.095], [2250, 0.52, 0.065]]), 0.18), 0.047, 1.12]) },
+    [contact('planks', rng, false)], [strike(jitter(rng, [[580, 0.82, 0.18], [1280, 1, 0.16], [2460, 0.86, 0.11]]), 0.2, 0.002), 0.042, 1.85]) },
   'plaza-step-water': { lufs: -30, takes: 3, make: (rng) => {
     const x = blend(0.235, [splash(rng, 0.16, 0.45)], [thump(160, 95, 0.08), 0, 0.31],
       [level(puff(rng, 950, 4850, 0.004, 0.046)), 0.006, 0.56]);
@@ -144,8 +144,8 @@ export const FAIR: Record<string, Recipe> = {
   'plaza-bird': { lufs: -37, takes: 3, make: songbird },
   'plaza-woodpecker': { lufs: -38, takes: 2, make: woodpecker },
   'plaza-leaves': { lufs: -36, takes: 2, make: gust },
-  'plaza-creak': { lufs: -32, takes: 2, make: (rng) => blend(1.42,
-    [creak(rng, 0.79, 85, 42, 0.75)], [creak(rng, 0.55, 43, 67, 0.94), 0.8, 0.55]) },
+  'plaza-creak': { lufs: -29, takes: 2, make: (rng) => blend(1.42,
+    [creak(rng, 0.79, 85, 42, 0.88)], [creak(rng, 0.55, 43, 67, 0.94), 0.8, 0.55]) },
   'plaza-temple': { lufs: -32, loop: true, dull: true, narrow: true, make: temple },
   'plaza-midnight': { lufs: -30, loop: true, dull: true, narrow: true, make: midnight },
   'plaza-chips': { lufs: -33, loop: true, dull: true, make: chips },

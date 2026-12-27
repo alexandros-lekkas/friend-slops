@@ -521,7 +521,9 @@ export class Sound {
   private chirped = -1;
   chirp(name: string, take: number, rate: number): void {
     const { mix } = this;
-    if (!mix || !this.chosen[0] || !mix.play(name, { bus: 'ui', take, rate, gain: this.low < 0.8 ? 0.38 : 0.55 })) return;
+    const chatting = this.low < 0.8;
+    if (!mix || !this.chosen[0] || (chatting && mix.now - this.chirped < 0.16)) return;
+    if (!mix.play(name, { bus: 'ui', take, rate, gain: chatting ? 0.38 : 0.55 })) return;
     if (mix.now - this.chirped > 0.12) {
       mix.duck(0.65, 0.34);
       this.chirped = mix.now;

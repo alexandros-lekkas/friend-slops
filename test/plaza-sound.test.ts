@@ -5,7 +5,7 @@ import { bright, loudness, peak, seeded, thinned } from '../src/audio/dsp';
 import { FAIR } from '../src/audio/fair';
 import type { Mixer, Options } from '../src/audio/mixer';
 import { Park } from '../src/audio/park';
-import { ARRIVE, BRIDGES, FALLS, GATES, LADDER, ROCKS, SEATS, TERRACES, padOf } from '../src/plaza/layout';
+import { ARRIVE, BRIDGES, FALLS, GATES, LADDER, ROCKS, SEATS, TERRACES, padOf, soil } from '../src/plaza/layout';
 import { gateSources, SOUNDMAP, type SoundMap, type Surface } from '../src/plaza/soundmap';
 
 const body = (peer: string) => ({ peer, room: 0, x: 0, z: ARRIVE, speed: 4, grounded: true, actor: { person: { steps: 0 } } });
@@ -31,6 +31,10 @@ function park(surface = SOUNDMAP.surface, sources: SoundMap['sources'] = SOUNDMA
 
 it('matches the worn ways, grass, lagoon and everything above the water', () => {
   const { surface } = SOUNDMAP;
+  for (let x = -9; x <= 9; x++) for (let z = -12; z <= 12; z++) {
+    const mark = soil(x, z);
+    if (mark) expect(surface(x, z)).toBe(mark === 'path' ? 'dirt' : 'grass');
+  }
   expect(surface(0, ARRIVE)).toBe('dirt');
   expect(surface(4, 8)).toBe('grass');
   expect(surface(-11, 0)).toBe('water');
@@ -97,7 +101,7 @@ it('makes room for a friend cue even on the same frame, then restores normal foo
   const gains = heard.filter((v) => v.name.startsWith('plaza-step')).map((v) => v.opts.gain!);
   expect(gains).toHaveLength(3);
   expect(gains[0]).toBeLessThan(gains[1] / 2);
-  expect(gains[2]).toBe(gains[0]);
+  expect(gains[2]).toBeLessThan(gains[1] / 2);
 });
 
 it('keeps my own jump and only the closest two in a crowd, including ties', () => {
@@ -142,8 +146,10 @@ it('turns towards the falls, hears only the nearest door and leaves the clearing
     const casino = gate.game === 'broke-by-midnight';
     expect(live().filter((name) => !['falls', 'plaza-fair'].includes(name))).toEqual(
       casino ? ['plaza-midnight', 'plaza-chips'] : ['fire', 'plaza-temple']);
-    expect(p.music).toBeCloseTo(casino ? 0.43 : 0.71);
+    expect(p.music).toBeCloseTo(casino ? 0.43 : 0.65);
   }
+  expect(names()).not.toContain('plaza-laugh');
+  for (let i = 0; i < 6; i++) step();
   expect(names()).toContain('plaza-laugh');
   expect(heard.find((v) => v.name === 'plaza-midnight')?.opts.bus).toBe('music');
   for (let i = 0; i < 114; i++) step();
@@ -166,7 +172,7 @@ it('answers the treehouse creak quietly only if the listener stays nearby', () =
     for (let i = 0; i < 20; i++) step();
     const wood = heard.filter((v) => v.name === 'plaza-creak');
     expect(wood).toHaveLength(stay ? 2 : 1);
-    if (stay) expect(wood[1].opts.gain!).toBeLessThan(wood[0].opts.gain! / 2);
+    if (stay) expect(wood[1].opts.gain!).toBeLessThan(wood[0].opts.gain!);
   }
 });
 
@@ -203,6 +209,8 @@ it('ducks music through a word, honours muted effects and leaves the deeper voic
   sound.dip(0.36);
   mix.now = 0.2;
   sound.chirp('chirp-o', 1, 1);
+  mix.now = 0.27;
+  sound.chirp('chirp-e', 1, 1);
   expect(mix.duck).toHaveBeenCalledTimes(2);
   expect(mix.duck).toHaveBeenCalledWith(0.65, 0.34);
   expect(mix.play).toHaveBeenLastCalledWith('chirp-o', expect.objectContaining({ gain: 0.38 }));

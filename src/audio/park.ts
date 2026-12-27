@@ -117,9 +117,10 @@ export class Park {
       if (jump) this.play(w.grounded ? 'plaza-land' : 'plaza-hop', { gain, pan, rate: 0.94 + Math.random() * 0.12 });
       if (!w.grounded) continue;
       const surface = this.map.surface(w.x, w.z);
-      const strength = jump ? 1.04 : (steps % 2 ? 0.63 : 0.87) * (w.speed > 5 ? 1.1 : 1);
+      const pressure = Math.random();
+      const strength = jump ? 1.04 : (steps % 2 ? 0.63 : 0.87) * (w.speed > 5 ? 1.1 : 1) * (0.92 + 0.16 * pressure);
       this.play(`plaza-step-${surface}`, {
-        gain: gain * strength * underGreeting, pan, rate: (jump ? 0.86 : 1.04) + Math.random() * 0.12,
+        gain: gain * strength * underGreeting, pan, rate: (jump ? 0.86 : 1.04) + pressure * 0.12,
       });
     }
   }
@@ -161,17 +162,22 @@ export class Park {
       if (sound === 'treehouse') {
         if (!gain) this.reply = false;
         if (gain > 0.5 && now >= this.creak) {
-          this.play('plaza-creak', { gain: this.reply ? 0.45 * gain : gain, pan, rate: (this.reply ? 1.06 : 0.85) + Math.random() * 0.12 });
-          this.creak = now + (this.reply ? 7 + Math.random() * 8 : 2.2 + Math.random() * 1.3);
+          this.play('plaza-creak', { gain: this.reply ? 0.74 * gain : gain, pan, rate: (this.reply ? 1.06 : 0.85) + Math.random() * 0.12 });
+          this.creak = now + (this.reply ? 7 + Math.random() * 8 : 1.9 + Math.random() * 1.8);
           this.reply = !this.reply;
         }
       }
-      if (sound === 'midnight' && gain > 0.65 && now >= this.laugh) {
-        this.play('plaza-laugh', { gain, pan, rate: 0.93 + Math.random() * 0.16 });
-        this.laugh = now + 7 + Math.random() * 9;
+      if (sound === 'midnight') {
+        // Let the curtain part and the band settle before someone laughs.
+        if (gain <= 0.65) this.laugh = 0;
+        else if (!this.laugh) this.laugh = now + 0.9;
+        else if (now >= this.laugh) {
+          this.play('plaza-laugh', { gain, pan, rate: 0.93 + Math.random() * 0.16 });
+          this.laugh = now + 7 + Math.random() * 9;
+        }
       }
       if (sound === 'totem' || sound === 'midnight') {
-        this.music = Math.min(this.music, 1 - (sound === 'totem' ? 0.29 : 0.57) * gain);
+        this.music = Math.min(this.music, 1 - (sound === 'totem' ? 0.35 : 0.57) * gain);
       }
       for (const name of layers[sound]) {
         const band = name === 'plaza-midnight';
