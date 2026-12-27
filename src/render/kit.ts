@@ -1,9 +1,8 @@
 /** Tools for building models in code, shared by plants.ts and models.ts. */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { BRICKS, GLOW, IRON, PLANKS, PLASTER, SHINGLES, TRUNK, WOOD_X, WOOD_Z } from './patterns';
+import { BRICKS, GLASS, GLOW, IRON, METAL, PLANKS, PLASTER, SHINGLES, SMOOTH, SNOW, TILES, TRUNK, WATER, WOOD_X, WOOD_Z, WORN } from './patterns';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SMOOTH, WORN } from './patterns';
 import { grow, rand, tone, type Shape, type V } from './sculpt';
 import { rimmed } from './surface';
 
@@ -127,7 +126,7 @@ export function wall(w: number, h: number, finish: keyof typeof finishes = 'plas
 /** Mount on the outer face of a wall. */
 export function windowFrame(w = 1.2, h = 1.4, lit = true, wood: Paint = trim) {
   const pieces = [
-    block(w, h, 0.09, lit ? '#ffbd62' : '#628293', lit ? GLOW : SMOOTH, 0.025).translate(0, h / 2, 0.04),
+    block(w, h, 0.09, lit ? '#ffbd62' : '#628293', lit ? GLOW : GLASS, 0.025).translate(0, h / 2, 0.04),
     block(w + 0.34, 0.13, 0.36, oak, WOOD_X).translate(0, 0, 0.12),
     block(w + 0.2, 0.13, 0.21, wood, WOOD_X).translate(0, h, 0.08),
     block(w, 0.055, 0.085, wood, WOOD_X).translate(0, h * 0.62, 0.105),
@@ -202,10 +201,18 @@ export function rope(a: Vec3, b: Vec3, sag = 0.3, thickness = 0.035) {
   return shape(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, mid, to), 16, thickness, 7), '#bb925c', WORN);
 }
 export function lamp(lit = true) {
-  const pieces = [shape(tube(0.15, 0.12, 0.36, 8), lit ? '#ffce75' : '#769396', lit ? GLOW : SMOOTH).translate(0, 0.26, 0),
+  const pieces = [shape(tube(0.15, 0.12, 0.36, 8), lit ? '#ffce75' : '#769396', lit ? GLOW : GLASS).translate(0, 0.26, 0),
     shape(tube(0.16, 0.18, 0.085, 8), iron, IRON).translate(0, 0.043, 0),
     shape(tube(0.055, 0.22, 0.14, 8), iron, IRON).translate(0, 0.5, 0),
     shape(new THREE.TorusGeometry(0.071, 0.015, 5, 12), iron, IRON).translate(0, 0.63, 0)];
   for (const s of [-1, 1]) for (const t of [-1, 1]) pieces.push(shape(tube(0.016, 0.016, 0.4, 6), iron, IRON).translate(s * 0.103, 0.26, t * 0.103));
   return join(pieces);
 }
+
+export const metal = (w: number, h: number, d: number, color: Paint = '#829098') => block(w, h, d, color, METAL);
+export const glass = (w: number, h: number, d = 0.06, color: Paint = '#497792') => block(w, h, d, color, GLASS);
+/** The walking surface is at y=0. */
+export const tiles = (w: number, d: number, color: Paint = '#bc8961') => block(w, 0.15, d, color, TILES).translate(0, -0.075, 0);
+export const snow = (w: number, d: number, h = 0.24) => block(w, h, d, '#dceafa', SNOW, h / 2).translate(0, -h / 2, 0);
+/** Opaque water for a pond, canal or distant sea. Uses the same clock as the grass. */
+export const water = (w: number, d: number, color: Paint = '#266e80') => shape(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), color, WATER);
