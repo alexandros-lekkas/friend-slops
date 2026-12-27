@@ -2,6 +2,9 @@
  * The round place everybody stands on between two games: what is where, and how one walks about on it.
  * x goes right, z towards you as you arrive. The middle is 0, 0. No three.js, so tests can walk here too.
  */
+import { RUN, slide, stride, TICK, type Walker } from '../sim/stride';
+export { WALK, RUN, type Walker } from '../sim/stride';
+
 export const RADIUS = 19;
 /** Of the round floor in the middle. */
 export const FLOOR = 7.4;
@@ -33,10 +36,8 @@ export const BLOCKS: Block[] = GATES.flatMap((g) => [
   at(along(g.turn, RADIUS - 3, -3.5), 0.35),
 ]);
 
-export interface Walker { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; speed: number; grounded: boolean }
 /** Where to, at most 1 long, on the place's own axes. */
 export interface Push { x: number; z: number; run: boolean; jump: boolean }
-export const [WALK, RUN] = [4.4, 7];
 /** Half as wide as somebody is. */
 const BODY = 0.32;
 
@@ -47,24 +48,13 @@ export function arrival(nth: number): { x: number; z: number; yaw: number } {
 }
 
 export function walk(w: Walker, push: Push, dt: number): void {
-  const size = Math.min(1, Math.hypot(push.x, push.z)), top = push.run ? RUN : WALK;
-  const k = 1 - Math.exp(-(w.grounded ? 11 : 3) * dt);
-  w.vx += (push.x * top - w.vx) * k;
-  w.vz += (push.z * top - w.vz) * k;
-  if (push.jump && w.grounded) {
-    w.vy = 5.4;
-    w.grounded = false;
-  }
-  if (!w.grounded) {
-    w.vy -= 15 * dt;
-    w.y += w.vy * dt;
-    if (w.y <= 0) {
-      w.y = w.vy = 0;
-      w.grounded = true;
-    }
-  }
-  w.x += w.vx * dt;
-  w.z += w.vz * dt;
+  // Split slow pictures so a jump keeps its height and nobody steps across a post.
+  const steps = Math.max(1, Math.ceil(dt / TICK));
+  const input = { mx: push.x, mz: push.z, sprint: push.run, jump: push.jump };
+  for (let i = 0; i < steps; i++) stride(w, input, dt / steps, fence);
+}
+
+function fence(w: Walker): void {
   // Round things: out along the shortest way, so one slides along them.
   for (const b of BLOCKS) {
     const [dx, dz] = [w.x - b.x, w.z - b.z], far = Math.hypot(dx, dz), least = b.r + BODY;
@@ -72,24 +62,25 @@ export function walk(w: Walker, push: Push, dt: number): void {
     const [nx, nz] = far ? [dx / far, dz / far] : [0, 1];
     w.x = b.x + nx * least;
     w.z = b.z + nz * least;
+    slide(w, nx, nz);
   }
   const out = Math.hypot(w.x, w.z), most = RADIUS - BODY;
   if (out > most) {
+    slide(w, -w.x / out, -w.z / out);
     w.x *= most / out;
     w.z *= most / out;
-  }
-  w.speed = Math.hypot(w.vx, w.vz);
-  if (size > 0.05) {
-    const to = Math.atan2(push.x, push.z), off = Math.atan2(Math.sin(to - w.yaw), Math.cos(to - w.yaw));
-    w.yaw += off * (1 - Math.exp(-12 * dt));
   }
 }
 
 /** How far the camera may stand behind somebody at x, z, looking along `yaw`, without being inside anything tall. */
 export function clearBehind(x: number, z: number, yaw: number, most: number): number {
   const [bx, bz] = [-Math.sin(yaw), -Math.cos(yaw)];
-  for (let far = 0.6; far <= most; far += 0.2) {
-    if (BLOCKS.some((b) => b.tall && Math.hypot(x + bx * far - b.x, z + bz * far - b.z) < b.r + 0.25)) return Math.max(0.6, far - 0.2);
+  for (const b of BLOCKS) {
+    if (!b.tall) continue;
+    const dx = b.x - x, dz = b.z - z, ahead = bx * dx + bz * dz;
+    if (ahead <= 0) continue;
+    const chord = (b.r + 0.25) ** 2 - (bx * dz - bz * dx) ** 2;
+    if (chord > 0) most = Math.min(most, Math.max(0, ahead - Math.sqrt(chord)));
   }
   return most;
 }
