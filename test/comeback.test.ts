@@ -89,9 +89,9 @@ async function flow(tabs: Tab[], seconds: number, until?: () => unknown): Promis
   }
   return seconds;
 }
-function match(guests: number) {
+function match(guests: number, keepLog = false) {
   const net = new FakeNet({ delay: 20, jitter: 10 });
-  net.keep = true;
+  net.keep = keepLog;
   const host = new Tab(net, 'Host', true);
   const all = [host, ...Array.from({ length: guests }, (_, i) => new Tab(net, `G${i + 1}`))];
   run(all, 1);
@@ -383,7 +383,7 @@ describe('the match moves to a friend', () => {
   });
 
   it('gives a guest nothing to read: fewer shares than needed open nothing, and with a host nobody gives theirs away', async () => {
-    const { net, all, g } = match(4);
+    const { net, all, g } = match(4, true);
     await flow(all, 5);
     const sent = net.log.filter((m) => m.sure).map((m) => ({ ...m, message: m.message as any }));
     // One of the friends who get it, put together again from its parts.
