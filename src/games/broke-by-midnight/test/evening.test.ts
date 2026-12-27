@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { buyIn, chips, inAlley, isOpen, lightCap, mayPlay, perkCap, WELCOME } from '../sim/evening';
+import { buyIn, canLight, chips, inAlley, isOpen, lightCap, mayPlay, perkCap, WELCOME } from '../sim/evening';
 import { shares } from '../sim/final';
 import { Game } from '../sim/game';
 import { PLACES } from '../sim/room';
@@ -108,7 +108,7 @@ it('applies each choice once and caps the extra from the light across tables', (
   next(g);
   expect(c.cash).toBe(loan(2) + chips(2));
   w.golden = 1e6;
-  for (const s of [0, 1]) {
+  for (const s of [at('wheel'), at('roulette')]) {
     payRound(w, s, [0, 1].map((p) => ({ s, bet: { p, amt: 100, pick: 0, pay: p * 200 } })));
   }
   expect(a.cash).toBe(loan(2) + perkCap(2));
@@ -163,4 +163,9 @@ it('ends when every ticket expires instead of playing three nights with nobody l
   expect(g.world.phase).toBe('over');
   expect(g.world.final).toBeUndefined();
   expect(leader(g.world)).toBe(-1);
+});
+
+it('never doubles a recirculated coin or a transfer between friends', () => {
+  for (const kind of ['pusher', 'liars', 'poker', 'cups']) expect(canLight(kind)).toBe(false);
+  for (const kind of ['slots', 'wheel', 'hilo', 'plinko']) expect(canLight(kind)).toBe(true);
 });

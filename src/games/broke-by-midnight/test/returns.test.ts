@@ -13,7 +13,7 @@ import { MONEY_WHEEL, moneyWheelPay } from '../games/wheel/rules';
 import { TICK } from '../sim/move';
 import { payRound } from '../sim/settle';
 import { chips, type Perk } from '../sim/evening';
-import { dice, started } from './helpers';
+import { at, dice, started } from './helpers';
 
 // Flat $100 bets away from the light. The short tests check individual rules and exact odds.
 it.runIf(import.meta.env.MODE === 'long')('compares base returns to the light and morning choices on the same deals', () => {
@@ -21,7 +21,7 @@ it.runIf(import.meta.env.MODE === 'long')('compares base returns to the light an
   const paid: Record<string, number> = {};
   // Each repeat is one ten-bet visit on night three. Compare the same outcomes
   // with continuous light and the three single-use choices, including the cap.
-  const visits = 100_000;
+  const visits = 100_000, s = at('wheel');
   const reports = new Map<string, { total: number; w: ReturnType<typeof started>['world']; perk?: Perk }[]>();
   let i = 0;
   const pay = (name: string, multiple: number) => {
@@ -31,7 +31,7 @@ it.runIf(import.meta.env.MODE === 'long')('compares base returns to the light an
     if (!reports.has(name)) reports.set(name, ([undefined, 'chips', 'refund', 'double'] as const).map((perk) => {
       const w = started().world;
       w.day = 3;
-      w.tonight.spot = 0;
+      w.tonight.spot = s;
       return { w, total: 0, perk };
     }));
     for (const report of reports.get(name)!) {
@@ -42,7 +42,7 @@ it.runIf(import.meta.env.MODE === 'long')('compares base returns to the light an
         if (p.perk === 'chips') report.total += chips(3);
       }
       const before = p.cash;
-      payRound(report.w, 0, [{ s: 0, bet: { p: 0, amt: 100, pick: 0, pay: value } }]);
+      payRound(report.w, s, [{ s, bet: { p: 0, amt: 100, pick: 0, pay: value } }]);
       report.total += p.cash - before;
     }
   };
