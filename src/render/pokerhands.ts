@@ -76,7 +76,7 @@ export class PokerHands extends THREE.Group {
     const scale = Math.min(1, eye.aspect * 1.28) / (0.73 * eye.projectionMatrix.elements[5]);
     const depth = Math.max(eye.near + 0.3 * scale, 0.55 - 0.092 * peek - 0.036 * wind + 0.15 * reach);
     const x = -0.06 * wind + 0.07 * reach;
-    const y = (portrait ? -0.61 : eye.aspect > 2 ? -0.43 : -0.61) + 0.24 * peek
+    const y = (portrait ? -0.645 : eye.aspect > 2 ? -0.48 : -0.635) + 0.24 * peek
       - 1.12 * (1 - enter) + 0.042 * Math.sin(this.deal * Math.PI) - 0.07 * wind + 0.17 * reach;
     // Register the pinch in the frame, so the two corners clear both the rail and the buttons.
     const e = eye.projectionMatrix.elements;
@@ -89,13 +89,13 @@ export class PokerHands extends THREE.Group {
     this.left.arm.position.add(delta);
     for (const [i, card] of this.cards.entries()) {
       const s = i ? 1 : -1;
-      const spread = lerp(0.17 + 0.038 * peek, fold ? 0.05 : 0.02, fly);
-      const k = scale * (portrait ? 0.88 : 0.78);
+      const spread = lerp(0.223 + 0.018 * peek, fold ? 0.05 : 0.02, fly);
+      const k = scale * (portrait ? 0.9 : 0.91);
       card.scale.setScalar(k);
-      card.rotation.set(-0.31 + 0.19 * peek - (fold ? 2.45 : 0.6) * fly, 0.13 - 0.1 * peek,
+      card.rotation.set(lerp(portrait ? -0.31 : -0.51, -0.12, peek) - (fold ? 2.45 : 0.6) * fly, 0.13 - 0.1 * peek,
         -0.05 - s * spread + 0.12 * wind + (fold ? -1.08 : 0.05) * fly, 'YXZ');
-      card.position.set((0.045 + s * (0.052 + (fold ? -0.033 : 0.06) * fly)) * k,
-        0.074 * k, s * 0.007 * k).applyQuaternion(card.quaternion).add(anchor);
+      card.position.set((0.045 + s * (lerp(portrait ? 0.058 : 0.074, fold ? 0.018 : 0.112, fly))) * k,
+        0.112 * k, s * 0.007 * k).applyQuaternion(card.quaternion).add(anchor);
       card.position.x += (fold ? 0.22 : 0.01) * fly * depth / e[0];
       card.position.y += (0.26 * fly + (fold ? 0.18 : 0.045) * Math.sin(fly * Math.PI)) * depth / e[5];
       card.position.z -= (fold ? 0.88 : 0.33) * fly;

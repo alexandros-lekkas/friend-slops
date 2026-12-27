@@ -26,7 +26,7 @@ const tap: HandAction = [
 hand.play(tap);
 ```
 
-Each row gives increasing seconds, pose, wrist x and y, distance in metres, then pitch, palm turn and inward roll in degrees. The centre is zero, the outer edge is x = 1 and the bottom is y = −1. Portrait framing keeps the gesture near the lower edge. Use `open`, `grip`, `pinch`, `fist`, `point`, `palm` or `thumb`. Turn the wrist to show the palm. The four prop contact points are `grip`, `pinch`, `palm` and `point`.
+Each row gives increasing seconds, pose, wrist x and y, distance in metres, then pitch, palm turn and inward roll in degrees. The centre is zero, the outer edge is x = 1 and the bottom is y = −1. Portrait framing keeps the gesture near the lower edge. Use `open`, `grip`, `pinch`, `fist`, `point`, `palm`, `thumb` or `fan`. Turn the wrist to show the palm. The prop contact points are `fan`, `grip`, `pinch`, `palm` and `point`.
 
 ## Shared actions
 
@@ -71,3 +71,29 @@ Island actions follow the existing player, item and emote clocks. The shared mov
 | Dive, slide, get up, illness, cough, dying, ghost | No extra hand layer. The camera, effects and outside poses carry these moments. Hiding, shivering, sitting, dancing and the killer's own emote already use the outside camera. |
 | Fisherman, hermit, clown and junkman | Keep the custom weapons, hook cast and return, hammer, snare and bush rake on their existing clocks. Bring the mechanical claw up only to act. |
 | Digging | The island's digging belongs to animals. The shared scoop is available to games with a player dig action. |
+
+## Poker
+
+The player keeps one hand in view while holding private cards. Attach the table's own card meshes to the two sockets. Each card is 0.2 × 0.28 with the face towards +Z and its top towards +Y. Use `inFront(mesh, true)` from `foreground.ts` so fingers and cards share a depth range.
+
+```ts
+const seat = new PokerHands(body);
+camera.add(seat);
+seat.cards[0].add(firstCard);
+seat.cards[1].add(secondCard);
+seat.play('push'); // once on the bet
+seat.update(camera, dt, hasPrivateCards, lookingCloser);
+```
+
+On fold or showdown, call `play('fold')` or `play('open')` before updating with an empty hand. Keep the two faces for the 720 ms release. The table owns the chips and the final resting cards. Cancel on leaving the seat, dispose on changing person.
+
+| Action | Entry | Contact | Follow-through and exit |
+|---|---|---|---|
+| Hold two cards | Draw up in 340 ms | Left thumb rests on the lower corners | Stay fanned above the controls while held |
+| Lift to look | Lift and spread for 260 ms | Turn the faces toward the eye | Lower in 220 ms on release |
+| Fold | Wind left for 120 ms | Let go over 260–360 | Flick faces down, withdraw by 720 |
+| Knock | Fist raised at 120 ms | Tap at 200 and 360 | Rebound, withdraw by 650 |
+| Push chips | Cup at 160 ms | Push from 240 to 410 | Fingers trail to 490, out by 780 |
+| Push all | Sweep wide at 220 ms | Gather at 360, push to 640 | Reach across to 750, out by 1050 |
+| Lay open | Draw back for 120 ms | Let go over 260–360 | Spread face up over the felt, out by 720 |
+| Rake in | Reach over at 260 ms | Hook fingers by 360 | Draw back to 720, out by 940 |
