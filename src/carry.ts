@@ -1,10 +1,10 @@
-import { PERSON } from './safe';
-
 /**
  * The app on an iPhone's home screen has a memory of its own, apart from Safari's. Cookies are the one thing iOS copies into it
  * when it is added (since iOS 17.2). So the guide in whole.ts leaves a note there: who you are, how you look, what you chose.
  * The app reads it once and throws it away. Import this right after `kept`, before anything looks at what is remembered.
  */
+import { PERSON } from './safe';
+
 /** The most important first: what does not fit stays behind. */
 export const KEYS = ['name', PERSON, 'look', 'dealt', 'practised', 'taught', 'school', 'nights', 'settings', 'voice', 'silenced', 'quality2', 'learned', 'signs', 'filmed', 'met', 'news', 'deck', 'house', 'listed', 'slop'];
 /** What else is remembered and stays behind, because it only matters to this page. A new thing to remember goes into one of the two lists. */
