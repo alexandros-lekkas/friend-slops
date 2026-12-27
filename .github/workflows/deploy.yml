@@ -5,8 +5,8 @@ on:
     inputs:
       target:
         type: choice
-        description: "live for Friend Slops alone, back to an earlier Friend Slops, cutover for Hungry Totem after live"
-        options: [live, back, cutover]
+        description: "live for Friend Slops alone, back to an earlier Friend Slops, cutover for Hungry Totem after live, cutover-back to undo that"
+        options: [live, back, cutover, cutover-back]
         required: true
         default: live
       first_launch:
@@ -15,7 +15,7 @@ on:
         default: false
       version:
         type: string
-        description: For back only, a Worker version ID. Empty means the one before, so the same command twice comes back
+        description: The Worker version ID to go back to. cutover-back needs the one the move printed. For back empty means the one before, so the same command twice comes back
         required: false
       previous:
         type: string
@@ -30,12 +30,12 @@ env:
   WRANGLER_SEND_METRICS: 'false'
 jobs:
   check:
-    if: github.ref == 'refs/heads/main' && inputs.target != 'back'
+    if: github.ref == 'refs/heads/main' && !endsWith(inputs.target, 'back')
     uses: ./.github/workflows/check.yml
   # The built site runs once in the real Worker on this machine. It has no key and no address on the internet.
   prepare:
     needs: check
-    if: github.ref == 'refs/heads/main' && inputs.target != 'back'
+    if: github.ref == 'refs/heads/main' && !endsWith(inputs.target, 'back')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -151,9 +151,9 @@ jobs:
           node tools/cutover-check.mjs "$address" --dist dist --retry
         timeout-minutes: 3
   back:
-    if: inputs.target == 'back' && github.ref == 'refs/heads/main'
+    if: endsWith(inputs.target, 'back') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: live
+    environment: ${{ inputs.target == 'back' && 'live' || 'cutover' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -164,17 +164,21 @@ jobs:
       - name: Give all visitors an earlier version, without a new build
         env:
           VERSION: ${{ inputs.version }}
+          PLACE: ${{ inputs.target == 'back' && 'live' || 'cutover' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          now=$(npx wrangler deployments status --env live --json | jq -er '.versions[0].version_id')
-          if [[ -z "$VERSION" ]]; then
-            VERSION=$(npx wrangler deployments list --env live --json |
+          now=$(npx wrangler deployments status --env "$PLACE" --json | jq -er '.versions[0].version_id')
+          if [[ -z "$VERSION" && "$PLACE" == live ]]; then
+            VERSION=$(npx wrangler deployments list --env "$PLACE" --json |
               jq -er --arg now "$now" 'sort_by(.created_on) | map(.versions[0].version_id | select(. != $now)) | last // empty')
           fi
           [[ "$VERSION" =~ ^[a-f0-9-]{36}$ && "$VERSION" != "$now" ]]
-          npx wrangler versions deploy "$VERSION@100%" --env live --yes --message "Back from $now"
-          npx wrangler deployments status --env live --json |
+          npx wrangler versions deploy "$VERSION@100%" --env "$PLACE" --yes --message "Back from $now"
+          npx wrangler deployments status --env "$PLACE" --json |
             jq -e --arg id "$VERSION" '.versions | length == 1 and .[0].version_id == $id and .[0].percentage == 100'
           echo "from $now to $VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
-      - run: node tools/cutover-check.mjs "$SITE" --retry
+      - if: inputs.target == 'back'
+        run: node tools/cutover-check.mjs "$SITE" --retry
+      - if: inputs.target == 'cutover-back'
+        run: node tools/cutover-check.mjs "$ORIGINAL" --old --retry
