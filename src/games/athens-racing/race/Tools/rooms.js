@@ -120,7 +120,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   <div class="room-body sheet">
     <section id="peer-lobby">
       <strong id="peer-key"></strong>
-      <nav class="tower">${button('action','check','Ready')}${button('watch','eye','Watch')}${button('retire','close','Retire')}${button('mode','ghost','Ghosts')}${button('copy','link','Invite')}${button('mic','mic','Mic')}${button('leave','exit','Plaza')}</nav>
+      <nav class="tower">${button('action','check','Ready')}${button('watch','eye','Watch')}${button('retire','close','Retire')}${button('mode','ghost','Ghosts')}${button('next','start','Next game')}${button('copy','link','Invite')}${button('mic','mic','Mic')}${button('leave','exit','Plaza')}</nav>
       <div id="peer-drivers"></div>
     </section>
     <nav class="tower">${button('close','back','Back')}</nav>
@@ -287,6 +287,10 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
     const midRace=!!r.round&&!r.done&&!over;
     action.classList.toggle('big',!alone&&el('watch').hidden&&!midRace);
     el('copy').classList.toggle('big',alone);
+    // The vote of the plaza, for everybody in the room.
+    el('next').hidden=!r.done||!friends.next;
+    if(r.done)action.disabled=!!friends.holding?.();
+    else action.disabled=false;
     el('mic').setAttribute('aria-pressed',String(friends.speaking()));el('mic').classList.toggle('sel',friends.speaking());
     // Whoever leaves as host takes everybody back to the plaza, so that asks once more too.
     if(!room||!r.leader||!r.friends)leaveArmed=0;
@@ -361,6 +365,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
     if(room?.leader&&room.friends&&leaveArmed<=performance.now()){leaveArmed=performance.now()+3000;render();setTimeout(render,3050);return;}
     friends?.leave();
   };
+  el('next').onclick=()=>friends.next();
   el('watch').onclick=()=>show.watch();
   el('retire').onclick=()=>{room?.retire();trial.menu();open();};
   el('mode').onclick=()=>{

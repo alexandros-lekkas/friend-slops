@@ -1,5 +1,5 @@
 // Two browsers race in one room: who comes along, who waits for whom, where each sees the other, and what is left when the host goes.
-// node tools/athens-racing/friends.mjs <folder> [chrome|firefox] [quality] [leave]
+// node tools/athens-racing/friends.mjs <folder> [chrome|firefox] [quality] [leave|next]
 import { mkdirSync } from 'node:fs';
 import { enter, last, open, race, ready, site, start, trouble } from './visit.mjs';
 
@@ -42,7 +42,20 @@ try {
   say('host', one, 'guest', two);
   await Promise.all([host.screenshot({ path: `${out}/friends-host.png` }), guest.screenshot({ path: `${out}/friends-guest.png` })]);
   await host.keyboard.up('ArrowUp'); await guest.keyboard.up('ArrowUp');
-  if (leave) {
+  if (leave === 'next') {
+    // Both finish, vote inside the race and stand in the casino.
+    await race(host).evaluate(() => { window.game.trial.game.rooms.room.finish(301.5); });
+    await race(guest).evaluate(() => { window.game.trial.game.rooms.room.finish(305.25); });
+    await Promise.all([host, guest].map((p) => p.waitForFunction(() => window.game().gate.friends.room.done)));
+    await race(guest).evaluate(() => { window.game.trial.menu(); window.game.trial.game.rooms.open(); document.getElementById('peer-next').click(); });
+    const pick = (p) => p.locator('#next-game').getByRole('button', { name: 'Casino', exact: true }).click();
+    await pick(guest);
+    await host.waitForFunction(() => document.getElementById('next-game').open);
+    await host.screenshot({ path: `${out}/friends-vote.png` });
+    await pick(host);
+    await Promise.all([host, guest].map((p) => p.waitForFunction(() => window.game().stage.plaza.inside?.game === 'broke-by-midnight' && window.game().gate?.visible && !document.querySelector('iframe'), undefined, { timeout: 60_000 })));
+    say('both in the casino');
+  } else if (leave) {
     await host.close();
     await guest.waitForFunction(() => window.game().gate?.friends.room.leader, undefined, { timeout: 40_000 });
     say('the guest hosts', await room(guest), await state(guest));
