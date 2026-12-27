@@ -29,7 +29,7 @@
 .gate-play > span.speaks, .gate-play .mic[aria-pressed=true] { background: #95f2b7; color: #233856; border-color: white; }
 .gate-play > strong { position: absolute; left: 50%; translate: -50%; top: var(--safe); text-align: center; }
 .gate-play > strong:empty, .gate-play:not([data-screen=play]) .move { display: none; }
-.gate-play .count { position: absolute; left: 50%; top: 35%; translate: -50% -50%; font: 900 clamp(72px, 15vw, 150px)/1 var(--font, sans-serif); color: #fff9df; text-shadow: 0 4px 0 #5e3b33, 0 8px 18px #24183088; }
+.gate-play .count { position: absolute; z-index: 1; left: 50%; top: 35%; translate: -50% -50%; font: 900 clamp(72px, 15vw, 150px)/1 var(--font, sans-serif); color: #fff9df; text-shadow: 0 4px 0 #5e3b33, 0 8px 18px #24183088; }
 .gate-play .count[hidden] { display: none; }
 .gate-play .move { position: absolute; right: 16px; bottom: calc(132px + 60px * var(--n)); }
 #gate-menu { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 12px; padding: max(4vh, var(--safe)) 10px max(6vh, env(safe-area-inset-bottom)); }

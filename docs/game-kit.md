@@ -231,7 +231,7 @@ There are also `'sparks'` and `'leaves'`. A fifth argument to `burst` is its str
 
 With less motion (Camera shake in the settings, or else what the device asks for) the camera stays still, the finish is not slowed, nobody squashes and a burst has a third of its pieces. The countdown, sounds and events stay, so never let an effect be the only sign of something. It is all local: nothing goes over the line and the rules never hear of it.
 
-COST
+It costs little: up to three draw calls while something is in the air or somebody walks, none otherwise. On an RTX 3060 Ti at the size of a phone (585 × 1266), eight people running and hopping took 0.2 ms more for a picture than without any effects, and 0.7 to 2 ms with three double bursts ten times a second. With the processor slowed to a quarter, running was within the noise of ±1 ms. That is one busy machine, not a real phone. `node tools/juice.mjs <directory outside the repository>` measures it again, and `--film` saves pictures of a round.
 
 ## Carry, throw, catch and shove
 
