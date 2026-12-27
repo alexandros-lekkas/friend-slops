@@ -36,7 +36,11 @@ it('expiry eliminates the holder even if they touch somebody on that tick', () =
   const game = aboard(2), w = game.world;
   Object.assign(w.players[0], { x: 0, z: 0 }); Object.assign(w.players[1], { x: .2, z: 0 });
   w.clock = w.state.deadline; game.step();
-  expect(w.state.out).toEqual([0]); expect(w.state.winner).toBe(1); expect(parcel.over(w)).toBe(true);
+  expect(w.state.out).toEqual([0]); expect(w.state.winner).toBe(1);
+  // The last bang is worth watching.
+  expect(parcel.over(w)).toBe(false);
+  for (let i = 0; i < 60 * 3 && !parcel.over(w); i++) game.step();
+  expect(parcel.over(w)).toBe(true); expect(w.state.out).toEqual([0]);
 });
 it('keeps guests and hosts on the same faster movement and solid furniture', () => {
   const game = aboard(), w = game.world, p = w.players[0];
@@ -96,4 +100,22 @@ it('continues the fuse, soot and bot seats when a guest becomes host', () => {
   for (let i = 0; i < 60; i++) if (guest.ready()) b.tick(idleInput());
   expect(b.world.state.deadline).toBe(state.deadline);
   expect(b.world.state.holder).not.toBe(0);
+});
+
+it('keeps people from walking through each other, and lets a pass knock them apart', () => {
+  const game = aboard(), w = game.world, [a, b] = w.players;
+  Object.assign(a, { x: 0, z: 1.5 }); Object.assign(b, { x: 0, z: 0 });
+  w.state.safeUntil = 99;
+  for (let i = 0; i < 60; i++) { game.drive(0, { ...idleInput(), mz: -1 }); game.drive(1, idleInput()); }
+  expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(.55);
+  w.state.safeUntil = 0; game.step();
+  expect(w.state.holder).toBe(1); expect(a.vz * b.vz).toBeLessThan(0);
+});
+it('leans everybody the same way in a bend, on the host and on a guest', () => {
+  const game = aboard(), w = game.world, p = w.players[2];
+  Object.assign(p, { x: 0, z: 0 }); Object.assign(w.players[0], { x: -2, z: 7 });
+  for (const q of [w.players[1], w.players[3]]) Object.assign(q, { x: 0, z: -4 });
+  w.clock = 9.5; const drawn = { ...p };
+  for (let i = 0; i < 30; i++) { game.drive(2, idleInput()); parcel.predict(drawn, p, idleInput(), w.clock, w); }
+  expect(p.x).toBeLessThan(-.2); expect(drawn.x).toBe(p.x);
 });
