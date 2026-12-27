@@ -7,7 +7,7 @@ import { note } from '../note';
 import { setClock } from './clock';
 import { hasIce, iceSoon, wayOf, withIce } from './ice';
 import { lineOf, prove, proves } from './proof';
-import { freshStart } from './stale';
+import './stale';
 import { Loud } from './wire';
 
 export interface LinkEvents {
@@ -123,7 +123,6 @@ export const connect: Connect = (code, hosting, on) => {
       return super.setRemoteDescription(to);
     }
   }
-  freshStart();
   // 'none': two tabs in one browser count as two players.
   const room = joinRoom({
     appId: APP, identity: 'none', maxUsers: MOST_LINES, maxReceiveBytes: MOST_BYTES, rtcPolyfill: Line as typeof RTCPeerConnection,
