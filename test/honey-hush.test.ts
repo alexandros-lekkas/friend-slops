@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { honey, ROUND, winner } from '../src/games/honey-hush/rules';
 import { idleInput } from '../src/games/party/types';
+import { GuestSession, HostSession, type Snap } from '../src/games/party/session';
 
 const setup = () => { const g = honey.create(); g.join('Friend', 0); g.join('Pal', 1); return g; };
 const ticks = (g: ReturnType<typeof setup>, n: number) => { for (let i = 0; i < n; i++) { for (const p of g.world.players) if (!p.bot) g.drive(p.id, idleInput()); g.step(); } };
@@ -59,5 +60,30 @@ describe('Honey Hush', () => {
     ticks(g, ROUND * 60 + 1); expect(honey.over(g.world)).toBe(true);
     expect(g.world.players).toHaveLength(4); expect(g.world.state.pockets.some(p => p.bank > 0)).toBe(true);
     expect(g.world.state.pockets.every(p => Number.isFinite(p.bank))).toBe(true);
+  });
+  it('carries eight human seats, guest pebbles, flings and final scores through snapshots', () => {
+    const messages = new Map<string, Snap>();
+    const host = new HostSession(honey, 0, (peer, snap) => messages.set(peer, snap));
+    for (let i = 0; i < 8; i++) { host.game.join(`Friend ${i}`, i); if (i) host.add(`peer${i}`, i); }
+    honey.start!(host.game);
+    const advance = () => { for (let i = 0; i < 3; i++) host.tick(idleInput()); };
+    advance();
+    const guest = new GuestSession(honey, 7, messages.get('peer7')!, m => {
+      if (m.t === 'act') host.actFrom('peer7', m.a); else host.receive('peer7', m.keys);
+    });
+    expect(guest.world.players).toHaveLength(8);
+    expect(guest.world.players.every(p => !p.bot)).toBe(true);
+    host.world.players[6].z = 0;
+    guest.act({ k: 'pebble' }); advance(); guest.receive(messages.get('peer7')!);
+    expect(guest.world.state.noise?.seat).toBe(7);
+    Object.assign(host.world.state, { phase: 'watch', until: 10 });
+    Object.assign(host.world.players[6], { vx: 1 });
+    advance(); guest.receive(messages.get('peer7')!);
+    expect(guest.world.state.pockets[6].flight).toBeGreaterThan(0);
+    expect(guest.take().some(e => e.k === 'fling')).toBe(true);
+    host.world.state.pockets[7].bank = 5;
+    host.world.clock = ROUND;
+    advance(); guest.receive(messages.get('peer7')!);
+    expect(guest.finished).toBe(true); expect(winner(guest.world)).toBe(7);
   });
 });

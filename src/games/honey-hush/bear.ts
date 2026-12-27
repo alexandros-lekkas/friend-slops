@@ -2,7 +2,7 @@ import { Group, type BufferGeometry } from 'three';
 import { ball, shape, solid, surface, tube } from '../../render/kit';
 
 const FUR = '#655043', DARK = '#382d29', LIGHT = '#98775b';
-const ell = (color: string, at: [number, number, number], size: [number, number, number], detail = 20) => shape(ball(1, detail), color, undefined, { at, size });
+const ell = (color: string, at: [number, number, number], size: [number, number, number], detail = 20) => shape(ball(1, detail), color, 0.38, { at, size });
 
 /** A heavy pear-shaped sleeper. The face, ears and paws are separate moving masses. */
 export function bear() {

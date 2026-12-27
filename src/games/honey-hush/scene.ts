@@ -9,11 +9,11 @@ import { HOME, POTS, type HoneyWorld } from './rules';
 export const winter: Mood = {
   ...day, sun: ['#e3edff', 1.9], sky: ['#b8cee0', '#665241', 0.85],
   direction: [-0.65, 0.8, 0.55], fog: ['#879db1', 0.022], zenith: '#7c99b6',
-  exposure: 1.12, lamps: [13, 2, 2], bloom: 0.12,
+  exposure: 1.12, lamps: [13, 2, 3], bloom: 0.12,
 };
 const snow = '#d5e2e7', stone = '#65717a';
 const lump = (x: number, y: number, z: number, sx: number, sy: number, sz: number, color = stone, seed = 0) =>
-  shape(new IcosahedronGeometry(1, 1), color, undefined, { at: [x, y, z], size: [sx, sy, sz], turn: [seed * 0.7, seed, seed * 0.13] });
+  shape(new IcosahedronGeometry(1, 1), color, 0.32, { at: [x, y, z], size: [sx, sy, sz], turn: [seed * 0.7, seed, seed * 0.13] });
 const ell = (x: number, y: number, z: number, sx: number, sy: number, sz: number, color: string) =>
   shape(ball(1, 14), color, undefined, { at: [x, y, z], size: [sx, sy, sz] });
 
@@ -101,7 +101,10 @@ export function scene(scene: LitScene) {
     if (i % 4 === 0) detail.push(shape(tube(0.01, 0.025, 0.5, 5), '#968b76', undefined, { at: [x, 0.23, z], turn: [0.3, i, 0.3] }));
   }
   scene.add(solid(detail, surface));
-  scene.lights.forEach((light, i) => { light.color.set('#ffcc7b'); light.intensity = 16; light.position.set(POTS[i], 2.4, -4); });
+  scene.lights.forEach((light, i) => {
+    light.color.set('#ffcc7b'); light.intensity = i < 2 ? 18 : 24;
+    light.position.set(i < 2 ? POTS[i] : -0.8, i < 2 ? 2.4 : 3.8, i < 2 ? -4 : -3.7);
+  });
   const ring = new Mesh(new RingGeometry(2.43, 2.5, 64), new MeshBasicMaterial({ color: '#e7be65', transparent: true, opacity: 0.75, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; scene.add(ring);
   const pebble = solid([lump(0, 0, 0, 0.1, 0.08, 0.12, '#333d47')], surface); scene.add(pebble);
