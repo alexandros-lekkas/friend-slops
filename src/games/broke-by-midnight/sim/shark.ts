@@ -15,8 +15,8 @@ export function shortest(w: World): number {
 }
 
 /** One step along the way round the furniture. Gives back what is left to go. */
-function step(it: { x: number; z: number }, to: { x: number; z: number }, far: number): { yaw: number; left: number } {
-  const way = route(it, to);
+function step(it: { x: number; z: number }, to: { x: number; z: number }, far: number, w?: World): { yaw: number; left: number } {
+  const way = route(it, to, w);
   // The first corner that is not where he stands already, or he never gets out from between two stools.
   let i = 2;
   while (i + 3 < way.length && Math.hypot(way[i] - it.x, way[i + 1] - it.z) < 0.3) i += 2;
@@ -40,7 +40,7 @@ export function prowl(g: Game, dt: number): void {
   const to = w.players[s.to] ?? DOOR;
   const far = Math.hypot(to.x - s.x, to.z - s.z);
   if (far < (s.to < 0 ? 0.1 : BESIDE)) { if (s.to >= 0) s.yaw = Math.atan2(to.x - s.x, to.z - s.z); return; }
-  s.yaw = step(s, to, STRIDE * dt).yaw;
+  s.yaw = step(s, to, STRIDE * dt, w).yaw;
 }
 
 /** Midnight. Everybody pays, or loses their seat. No debt survives the bell. True if somebody has to be dragged off. */

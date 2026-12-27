@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { Kit } from '../party/kit';
 import { isOpen } from '../sim/evening';
-import { BARRIERS, CUPS, gated, HALF_X, HALF_Z, PIT, PLACES, RAILS, SALON, SHARK, TRACK, type Box } from '../sim/room';
+import { BARRIERS, gated, HALF_X, HALF_Z, PIT, PLACES, RAILS, SALON, SHARK, TRACK, type Box } from '../sim/room';
 import type { World } from '../sim/world';
 import { BRASS, DEEP, HIDE, panel, WALNUT } from './fittings';
+import { kitchenDoor } from './afterhours';
 import { moving, pipe } from './deco';
 
 /** One continuous weave across three levels. Vertical risers are finished separately. */
@@ -42,6 +43,8 @@ function rope(k: Kit, b: Box) {
 /** Sink the rope into the nosing when a room opens. No separate animation state on the wire. */
 export class Gates {
   readonly root = new THREE.Group();
+  private door = kitchenDoor();
+  constructor() { this.root.add(this.door); }
   private runs = gated.map(area => {
     const kit = new Kit();
     for (const b of BARRIERS[area]) {
@@ -56,6 +59,7 @@ export class Gates {
     return { mesh, area };
   });
   frame(dt: number, w?: World) {
+    this.door.rotation.y = THREE.MathUtils.damp(this.door.rotation.y, w?.dragging ? 0 : -Math.PI / 2, 6, dt);
     for (const { area, mesh } of this.runs) {
       const open = !w || isOpen(w, area);
       mesh.scale.y = open ? Math.max(0.001, mesh.scale.y - dt * 1.8) : 1;
@@ -190,17 +194,10 @@ export function rooms(k: Kit): void {
 
   for (const x of [-2.4, 2.4]) k.box('wood', DEEP, 0.23, 4.65, 2.6, { x, y: 2.32, z: -0.92 }, 0);
   k.box('wood', DEEP, 5, 1.5, 0.36, { y: 3.94, z: -0.1 }, 0);
-  k.from();
-  for (const [x, z, w, d] of [[12.65, -12.5, 0.24, 5.25], [16.62, -10, 2.76, 0.25], [12.73, -10, 0.26, 0.25], [12.65, -6.94, 0.24, 1.9], [15.35, -6.35, 5.3, 0.2]]) {
-    k.box('matte', 0x655b54, w, 5.6, d, { x, z, y: 2.8 }, 0);
-  }
-  k.box('wood', 0x134039, 0.15, 2.85, 2.08, { x: 12.65, z: -8.97, y: 1.425 }, 0);
-  k.box('wood', DEEP, 0.25, 2.75, 2.2, { x: 12.65, z: -8.97, y: 4.22 }, 0);
-  k.box('matte', 0x273650, 5.2, 0.04, 5, { x: 15.3, z: -12.5 }, 0);
-  k.box('glow', 0xff2369, 1.9, 0.12, 0.12, { x: CUPS.x, z: -14.6, y: 2.5, bright: 3 }, 0);
   k.from(-17.54, 0, TRACK.z, Math.PI / 2);
   for (let i = -2; i <= 2; i++) {
     k.box('wood', DEEP, 2.24, 1.44, 0.13, { x: i * 2.25, y: 2.63 }, 0);
-    k.box('glow', 0x6bb2b4, 2.08, 1.24, 0.04, { x: i * 2.25, y: 2.63, z: 0.08, bright: 0.6 }, 0);
+    k.box('metal', BRASS, 0.08, 1.41, 0.11, { x: i * 2.25 - 1.12, y: 2.63, z: 0.128 }, 0);
+    k.box('glow', 0xffc169, 1.84, 0.033, 0.12, { x: i * 2.25, y: 1.96, z: 0.16, bright: 1.65 }, 0);
   }
 }

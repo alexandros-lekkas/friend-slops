@@ -142,6 +142,7 @@ export const BOXES: Box[] = [
   wall(PUSHER.x, PUSHER.z, 3.2, 1.8, 2.6),
   wall(CUPS.x, CUPS.z, 2.2, 1.3, 0.92),
   ...roundBoxes(LIARS),
+  wall(13.38, -13.49, 0.79, 1.67, 1.22), wall(17.12, -13.86, 0.78, 0.79, 1.22),
   // Cloakroom, cage, kitchen, alley and the two sides of the raised salon.
   ...[-3.78, 3.78].map(x => wall(x, 12.88, 2.1, 3.8, 2.94)),
   wall(12.65, -12.5, 0.24, 5.25), wall(16.62, -10, 2.76, 0.25), wall(12.73, -10, 0.26, 0.25),

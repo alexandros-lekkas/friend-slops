@@ -1,4 +1,5 @@
 import { tableHands } from '../reach';
+import { televisions } from '../../render/afterhours';
 import { backed } from './panel';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -207,6 +208,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
   for (const h of horses) h.updateMatrixWorld(true);
   tables.root.add(boned(parts, bones));
 
+  const tv = televisions(), runners = HORSES.map(() => 0);
+  tables.root.add(tv.mesh);
   const tote = new Screen(2.86, 0.36, 1024, 128);
   tables.add(tote.mesh, TRACK.x, 2.36, TRACK.z - 4.885);
   const ticket = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.19, 5), new THREE.MeshBasicMaterial({ color: 0xffde6b }));
@@ -270,6 +273,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         const running = h.phase === 'run' || h.phase === 'done';
         const t = h.phase === 'run' ? now - h.since : RACE;
         const at = running ? horseAt(i, h.result[0], h.result[1 + i], t) : 0;
+        runners[i] = running ? at : 0.44;
         const gallop = h.phase === 'run' && t < RACE;
         const wins = h.phase === 'done' && i === h.result[0];
         const beat = now * 11 + i * 1.3, sway = now * 1.4 + i * 1.9;
@@ -294,6 +298,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
         ticket.position.copy(horses[backed].position);
         ticket.position.y += 1.37 + Math.sin(now * 5) * 0.025;
       }
+      tv.draw(runners, h.phase === 'run' ? now : 0);
       const says = h.phase === 'done' ? HORSES[h.result[0]].name : h.phase === 'run' ? (now - h.since > RACE * 0.72 ? 'HOME STRETCH' : 'AND THEY ARE OFF') : h.phase === 'count' ? `OFF IN ${Math.max(0, Math.ceil(h.until - now))}` : 'PLACE YOUR BETS';
       tote.show(says, (g, cw, ch) => { g.fillStyle = '#12080a'; g.fillRect(0, 0, cw, ch); g.fillStyle = '#ffcf6a'; g.font = `76px ${art.DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(says.toUpperCase(), cw / 2, ch / 2 + 4); });
     },

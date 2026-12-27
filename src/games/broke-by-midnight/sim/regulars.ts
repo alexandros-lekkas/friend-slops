@@ -2,7 +2,7 @@
  * The other guests: whoever the crew did not pick wanders about, plays a little and gets up when a player wants the seat.
  * Their money is in rivals.ts. A walk is one line in the world, and where they are on it follows from the clock.
  */
-import { BOXES, HALF_X, HALF_Z, PLACES, type Kind } from './room';
+import { barriers, BOXES, HALF_X, HALF_Z, PLACES, type Box, type Kind } from './room';
 import { DAY, GUESTS, LIMITS, PRACTICE, newcomer, type World } from './world';
 import { mayPlay, type Entry } from './evening';
 import type { Game } from './game';
@@ -64,22 +64,42 @@ const FREE = Array.from({ length: WIDE * DEEP }, (_, c) => {
   const [x, z] = middle(c);
   return Math.abs(x) < HALF_X - 0.4 && Math.abs(z) < HALF_Z - 0.4 && !inside(x, z) && !STOOLS.some((s) => Math.hypot(x - s.x, z - s.z) < 0.5);
 });
-const clear = (ax: number, az: number, bx: number, bz: number) => {
-  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.15);
-  for (let i = 0; i <= n; i++) if (!FREE[cell(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)]) return false;
+// A closed rope always blocks a cell, even next to a stool. The runs are shared by all
+// guests for the entire night. A walk without a world is the shark's way out at midnight.
+const closed = new WeakMap<Box[], boolean[]>();
+function cordons(w: World) {
+  const runs = barriers(w);
+  let blocked = closed.get(runs);
+  if (!blocked) {
+    blocked = FREE.map((_, c) => {
+      const [x, z] = middle(c);
+      return runs.some(b => Math.abs(x - b.x) < b.w / 2 + 0.3 && Math.abs(z - b.z) < b.d / 2 + 0.3);
+    });
+    closed.set(runs, blocked);
+  }
+  return blocked;
+}
+const clear = (blocked: boolean[] | undefined, ax: number, az: number, bx: number, bz: number) => {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.15));
+  for (let i = 0; i <= n; i++) {
+    const c = cell(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n);
+    if (!FREE[c] || blocked?.[c]) return false;
+  }
   return true;
 };
 const near = (c: number, d: number) => Math.max(Math.abs((c % WIDE) - (d % WIDE)), Math.abs(Math.floor(c / WIDE) - Math.floor(d / WIDE))) <= 2;
 
 /** Round the furniture and between the stools, with as few corners as possible. Empty if there is no way. */
-export function route(from: { x: number; z: number }, to: { x: number; z: number }): number[] {
+export function route(from: { x: number; z: number }, to: { x: number; z: number }, w?: World): number[] {
+  const blocked = w && cordons(w);
   const start = cell(from.x, from.z), goal = cell(to.x, to.z);
+  if (blocked?.[goal]) return [];
   const back = new Int16Array(FREE.length).fill(-1), queue = [goal];
   back[goal] = goal;
   for (let i = 0; i < queue.length && back[start] < 0; i++) {
     const c = queue[i];
     for (const n of [c % WIDE ? c - 1 : -1, (c + 1) % WIDE ? c + 1 : -1, c - WIDE, c + WIDE]) {
-      if (n < 0 || n >= FREE.length || back[n] >= 0) continue;
+      if (n < 0 || n >= FREE.length || back[n] >= 0 || (blocked?.[n] && n !== start)) continue;
       // Stools are the only thing in the way at both ends.
       if (!FREE[n] && !((near(n, start) || near(n, goal)) && !inside(...middle(n), 0.05))) continue;
       back[n] = c;
@@ -93,7 +113,7 @@ export function route(from: { x: number; z: number }, to: { x: number; z: number
   const way = [...points[0]];
   for (let i = 0; i < points.length - 1;) {
     let j = points.length - 1;
-    while (j > i + 1 && !clear(...points[i], ...points[j])) j--;
+    while (j > i + 1 && !clear(blocked, ...points[i], ...points[j])) j--;
     way.push(...points[j]);
     i = j;
   }
@@ -144,7 +164,7 @@ function wanted(w: World, r: Regular): boolean {
 }
 
 function walk(w: World, r: Regular, to: { x: number; z: number }, at: number, seat: number, stay: number, pace?: number): boolean {
-  const way = route(whereabouts(r, w.clock), to);
+  const way = route(whereabouts(r, w.clock), to, w);
   if (!way.length) return false;
   Object.assign(r, { way: way.map((v) => Math.round(v * 100) / 100), since: w.clock, at, seat, until: w.clock + lasts(way, pace) + stay, pace });
   return true;

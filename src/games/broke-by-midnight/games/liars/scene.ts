@@ -3,7 +3,7 @@ import { detail } from '../../party/kit';
 import { TOP } from '../../render/furniture';
 import { GUESTS, Human } from '../../render/people';
 import type { Scene, Tables } from '../../render/tables';
-import { PLACES } from '../../sim/room';
+import { ground, PLACES } from '../../sim/room';
 import { $ } from '../../ui/dom';
 import { chipColor, ease, pile } from '../chips';
 import { roundTable, roundCamera } from '../roundtable';
@@ -59,7 +59,7 @@ export function scene(tables: Tables, [s]: number[]): Scene {
             tables.add(guest.root);
           }
           guest.root.visible = true;
-          guest.root.position.set(seat.x, 0, seat.z);
+          guest.root.position.set(seat.x, ground(seat.x, seat.z), seat.z);
           guest.live(dt, { now: w.clock, yaw: seat.yaw, pitch: 0.12, at: 'liars', seat: h.seat, tense: i === r?.turn });
         }
         const shaking = t.phase === 'run' ? 1 - ease(0.12, 0.83, age) : 0;

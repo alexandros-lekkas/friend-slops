@@ -7,6 +7,7 @@ import { stool } from './chairs';
 import { PENDANT } from './lamps';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BRASS, curtain, DEEP, doors, framed, palm, panel, plant, velvet, sconce, sofa, WALNUT } from './fittings';
+import { alley } from './afterhours';
 import { floorPlan, rooms } from './rooms';
 import * as art from './art';
 
@@ -61,6 +62,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   carpet.rotation.x = -Math.PI / 2;
   carpet.receiveShadow = true;
   // The colour it throws back into the room.
+  carpet.userData.isCarpet = true;
   carpet.userData.bounce = [0.05, 0.022, 0.034];
   root.add(carpet);
   for (const scene of scenes) scene.rug?.(flat);
@@ -115,7 +117,11 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   k.from();
   const sky = art.coffer();
   sky.repeat.set(HALF_X / 3, HALF_Z / 3.25);
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), new THREE.MeshBasicMaterial({ map: sky, color: 0xbfbfbf }));
+  // Leave the last coffer open to the night above the service alley.
+  const roof = new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2, 6, 6);
+  roof.setIndex(Array.from(roof.index!.array.slice(0, -6)));
+  for (const i of [40, 47]) roof.attributes.position.setX(i, 12.65);
+  const ceiling = new THREE.Mesh(roof, new THREE.MeshBasicMaterial({ map: sky, color: 0xbfbfbf }));
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = TALL;
   ceiling.userData.bounce = [0.02, 0.07, 0.055];
@@ -160,6 +166,7 @@ export function buildCasino(weak: boolean, tables: Tables): THREE.Group {
   }
   k.on();
   rooms(k);
+  alley(k, root);
   pokerLamp(k, PENDANT);
   pokerLamp(k, LIARS);
   pokerLamp(k, { x: CRAPS.x, z: CRAPS.z - 0.4 }, 3.35);
