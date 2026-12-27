@@ -1,4 +1,5 @@
 /** The ordinary gate. The host owns the rules, each visitor owns its scenery and the room owns the friends. */
+import { closest } from '../render/company';
 import { Box3, Group, MathUtils, Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { pictureHeight } from '../glass';
 import { wearing, type Wear } from '../render/cast';
@@ -328,6 +329,10 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     scene.aim(stage ? 0 : p!.x, stage ? 0 : p!.y, stage ? 0 : p!.z);
     for (const a of actors.splice(people.length)) a.dispose();
     for (const label of this.labels.splice(people.length)) label.remove();
+    const company = actors.flatMap((a, id) => {
+      a.p.id = id;
+      return s && (!s.world.players[id].here || spec.visible?.(s.world, id, s.me) === false) ? [] : [a.p];
+    });
     people.forEach((f, id) => {
       const key = wearing(spec.outfit ?? 'plaza', f.look);
       if (actors[id]?.key !== key) {
@@ -341,6 +346,9 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
         : { ...pose, grounded: spec.floor || pose.y <= 0.001, speed: Math.hypot(pose.vx, pose.vz) };
       if (!stage) spec.pose?.(id, people.length, body);
       const away = s && (!s.world.players[id].here || spec.visible?.(s.world, id, s.me) === false);
+      actor.mood.company = company;
+      actor.mood.look = talking.size ? closest(actor.p, company, talking) : undefined;
+      actor.mood.start = !!actor.mood.look;
       actor.mood.act = this.winner === id ? 'win' : undefined;
       actor.walk(body, dt, seconds, away);
       if (!this.labels[id]) this.root.append(this.labels[id] = element('span'));

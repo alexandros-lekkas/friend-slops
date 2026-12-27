@@ -33,3 +33,10 @@ body:has(#emotes.free:not([hidden])) #hud #thumbs { visibility: hidden; }
 #thumbs .say { --s: 46px; right: calc(var(--r) + 168px); top: var(--t); }
 #thumbs .say[hidden] { display: none; }
 #thumbs .say > span { --fill: 0.53; }
+#emotes { --s: min(82px, 15vmin); --far: min(222px, 40.6vmin); }
+#emotes button:nth-of-type(n+10) > span::before, #show .cheer.gesture {
+  inset: 0; background: url(./ui/gestures.webp) calc((var(--n) - 9) * 100% / 6) 0 / 700% 100% no-repeat;
+}
+#gate-wave { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 16%; z-index: 6; width: 46px; height: 46px;
+  padding: 7px; border: 2px solid currentColor; border-radius: 50%; background: #26364ae6; color: white; cursor: pointer; }
+#gate-wave svg { display: block; width: 100%; }

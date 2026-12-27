@@ -14,6 +14,8 @@ import type { Act } from '../people/acts';
 import { Arrive } from '../people/arrive';
 import { manner } from '../people/manners';
 import { Motion, STILL, type Stance } from '../people/motion';
+import { Gestures } from '../people/gestures';
+import type { Friend } from '../../../render/company';
 import { Rig } from '../people/rig';
 import { JACK, LIARS, POKER } from '../sim/room';
 import { Prop, Puff } from './props';
@@ -214,7 +216,19 @@ export class Human {
     this.face.ahead(LIDS);
   }
 
-  live(dt: number, stance: Partial<Stance>): void {
+  get emote(): number { return this.motion.gestures?.emote ?? 0; }
+
+  play(n: number): void {
+    (this.motion.gestures ??= new Gestures(this.rig.frame, this.s.key)).play(n);
+  }
+
+  live(dt: number, stance: Partial<Stance>, id = 0, company?: Friend[]): void {
+    if (this.motion.gestures) {
+      const p = company?.find((q) => q.id === id) ?? { ...this.root.position, id, yaw: stance.yaw ?? 0, aim: stance.yaw ?? 0, tilt: 0, status: 'up', hiding: -1, speed: 0, emote: this.emote };
+      const at = this.motion.gestures.place(p, company ?? [], dt);
+      this.root.position.set(at.x, at.y, at.z);
+      stance.yaw = at.yaw;
+    }
     if (!this.face && this.body.ready) this.dress();
     const { position } = this.root, now = this.arrive.step(dt, position.x, position.z, { ...STILL, ...stance });
     if (now.at === 'bar' && !now.hold && (now.climb ?? 1) > 0.95) now.hold = 'drink';
@@ -242,7 +256,7 @@ export class Human {
       const far = Math.hypot(AT.x, AT.z), turn = Math.atan2(AT.x, AT.z);
       if (Math.abs(turn) < 1.7) gaze = { x: Math.max(-1, Math.min(1, turn / 0.7)), y: Math.max(-1, Math.min(1, Math.atan2(AT.y, far) / 0.5)) };
     }
-    const l = this.feeling.update(dt, time, { mood: this.mood, loud: this.loud, gaze });
+    const l = this.feeling.update(dt, time, { mood: this.motion.gestures?.feeling ?? this.mood, loud: this.loud, gaze });
     this.face!.express(l, time);
   }
 

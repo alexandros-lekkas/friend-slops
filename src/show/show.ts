@@ -553,6 +553,7 @@ export class ShowTime {
     const who = sheetOf(p, this.session.world.killerLook);
     const b = Object.assign(document.createElement('i'), { className: 'cheer' });
     putSheet(b, who);
+    if (emote >= Emote.laugh) b.classList.add('gesture');
     b.style.setProperty('--n', String(emote - 1));
     // Beside the words, never on them.
     b.style.right = `${3 + ((seat * 7 + this.cheers++ * 5) % 17)}%`;

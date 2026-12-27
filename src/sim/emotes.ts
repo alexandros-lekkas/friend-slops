@@ -6,13 +6,13 @@ import { masked } from './gimmick';
 import { Pose } from './move';
 import type { Input, Player } from './game';
 
-export const Emote = { none: 0, wave: 1, point: 2, come: 3, hush: 4, thumb: 5, shiver: 6, sit: 7, dance: 8, own: 9 } as const;
+export const Emote = { none: 0, wave: 1, point: 2, come: 3, hush: 4, thumb: 5, shiver: 6, sit: 7, dance: 8, own: 9, laugh: 10, facepalm: 11, clap: 12, bow: 13, five: 14, hug: 15, ride: 16 } as const;
 /** In the order of the keys. The ninth is the killer's own, and not for a borrowed face: no friend can do it. */
-export const EMOTES = ['wave', 'point', 'come', 'hush', 'thumb', 'shiver', 'sit', 'dance', 'own'] as const;
+export const EMOTES = ['wave', 'point', 'come', 'hush', 'thumb', 'shiver', 'sit', 'dance', 'own', 'laugh', 'facepalm', 'clap', 'bow', 'five', 'hug', 'ride'] as const;
 export type EmoteName = (typeof EMOTES)[number];
 
 /** Seconds each one lasts. Sitting and dancing go on until you do something else. */
-export const EMOTE_TIME = [0, 2.4, 2.8, 2.5, 2.7, 2.2, 3.4, Infinity, Infinity, 4.2];
+export const EMOTE_TIME = [0, 2.4, 2.8, 2.5, 2.7, 2.2, 3.4, Infinity, Infinity, 4.2, 2.9, 2.8, 2.6, 2.5, 4, 4.5, 4.5];
 /** Seconds from the start of one to the start of the next. */
 export const EMOTE_PAUSE = 1;
 /** Between two of them everybody has to see a moment of nothing. */
@@ -57,7 +57,7 @@ export class Emotes {
     if (!p.emote && !input.emote && !this.people.get(p.id)?.want) return;
     const m = this.of(p);
     const asked = Math.trunc(input.emote) || 0;
-    if (asked > 0 && asked < (p.role === 'killer' && !masked(p) ? Emote.own + 1 : Emote.own)) {
+    if (asked > 0 && asked <= EMOTES.length && (asked !== Emote.own || p.role === 'killer' && !masked(p))) {
       // The same again: stand up, or stop dancing.
       if (asked === p.emote && EMOTE_TIME[asked] === Infinity) {
         if (now - m.from > GAP) this.stop(p, m, now);
