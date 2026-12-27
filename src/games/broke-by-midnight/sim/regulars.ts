@@ -31,7 +31,7 @@ export interface Regular {
 /** With one player there are as many people in the room as with six. */
 export const REGULARS = 5;
 export const STROLL = 1.5;
-const HURRY = 2.5;
+const HURRY = 3.2;
 /** So many sit at the poker table as soon as one player does. */
 export const TABLE = 4;
 const DOOR = { x: 0, z: 11.8 };
