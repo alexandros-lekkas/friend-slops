@@ -228,12 +228,14 @@ body.fingers #slop span + span { opacity: .76; }
 body:not([data-plaza]) #slop { display: none; }
 @keyframes voice-hint { 0%, 85% { opacity: 1; } to { visibility: hidden; opacity: 0; } }
 @keyframes slop { from { scale: .8; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #slop { animation: none; } }
 /* Through a gate and back. */
 #wipe { position: fixed; z-index: 9; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
 #wipe::before { content: ''; position: absolute; width: 160vmax; height: 160vmax; border-radius: 50%; translate: -50% -50%; box-shadow: 0 0 0 100vmax var(--wipe); transition: width 0.34s cubic-bezier(0.5, 0, 0.3, 1), height 0.34s cubic-bezier(0.5, 0, 0.3, 1); }
 #wipe.shut::before { width: 0; height: 0; }
 #wipe.shut { pointer-events: auto; }
 #wipe[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #wipe::before { transition: none; } }
 
 /* These are in camp. Keep the carved buttons, mark the choice separately from focus. */
 #roles .btn[aria-checked=true] { position: relative; }

@@ -1,5 +1,5 @@
 import { MONEY_PRIZES, MONEY_WHEEL, moneyWheelPay } from '../games/wheel/rules';
-import { FINAL, REVEAL } from './evening';
+import { FINAL, LAST_SPIN, REVEAL } from './evening';
 import type { Game } from './game';
 import { standings, type Player, type World } from './world';
 
@@ -10,6 +10,11 @@ export function offer(w: World, p: Player, amt: number, pick: number) {
   // Only the last choice counts. Cash stays in the purse until the single shared spin.
   f.bets[p.id] = { amt, pick };
 }
+
+/** Seconds since the last wheel was let go. Below zero it stands and waits for the stakes. */
+export const turning = (w: World) => w.phase === 'over' ? REVEAL : w.final?.result === undefined ? w.clock - w.until : w.clock - (w.until - REVEAL);
+/** It has stopped, so everybody may see who won. */
+export const stands = (w: World) => w.final?.result !== undefined && turning(w) >= LAST_SPIN;
 
 /** A thrown-out friend still sits the two-player duel, with this much to stake. */
 export const DUEL = 800;

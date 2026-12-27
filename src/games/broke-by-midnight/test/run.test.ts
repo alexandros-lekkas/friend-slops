@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { FINAL, REVEAL } from '../sim/evening';
 import { Game, RULES } from '../sim/game';
 import { move } from '../sim/move';
 import { BOXES, PLACES, SHARK } from '../sim/room';
 import { DROPS, SPOTS } from '../sim/tonight';
-import { DAY, DAYS, DOWN, GUESTS, LIMITS, NO_LIMIT, PARCEL, PARCEL_GAP, PILE, RECOVER, SPILL, SPILT, SPOT, debt, leader, limit, loan, most, plateWorth, share, standings, worth, type World } from '../sim/world';
+import { DAY, DAYS, DOWN, DRAG, GUESTS, LIMITS, NO_LIMIT, PARCEL, PARCEL_GAP, PILE, RECOVER, SPILL, SPILT, SPOT, debt, leader, limit, loan, most, plateWorth, share, standings, worth, type World } from '../sim/world';
 import { BLACK, RED } from '../games/roulette/rules';
 import { idleInput } from '../../party/types';
 import { at, dice, goTo, run, started } from './helpers';
@@ -305,7 +306,7 @@ describe('the ranking', () => {
   it('ends after the last night, and a new game starts even', () => {
     const g = night(DAYS, 2), w = g.world;
     w.players[1].cash = 90000;
-    run(g, DAY + 26);
+    run(g, DAY + DRAG + FINAL + REVEAL + 3);
     expect(w.phase).toBe('over');
     expect(leader(w)).toBe(1);
     w.players[0].down = w.clock + DOWN; // The host can still be down from the collection.

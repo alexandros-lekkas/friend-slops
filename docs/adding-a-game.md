@@ -160,10 +160,28 @@ Ready scenery is in `src/render/`: palms, bushes, ferns and rocks in `plants.ts`
 | `valid(a)` | Whether an action from a button has the right shape | every action is refused |
 | `act(w, seat, a, events)` | Do it, after checking whose turn it is | nothing |
 | `visible(w, seat)` | The state this seat may see, for secrets | everything |
+| `mend(w)` | The host vanished and the next one knows only what `visible` showed them: call off what hangs on a hidden part, and give stakes back | the state stays as they saw it |
 
 For bots of your own, call `join(name, look)` in `start` of the [Rules](../src/games/party/types.ts) and move them with `stride` from `src/sim/stride.ts` in `step`.
 
 A player's `id` is their seat and stays theirs. Skip those with `here` false: they left, and get their seat back when they return. Players and events are public, so secrets belong in the state. Whoever comes during a round plays the next one.
+
+## When the host leaves
+
+Another friend's browser goes on with the round: same clock, same seats, same state. With `walking` that is there already, as everything is in the world. If you write your own Rules and they know more than the world, fill in two functions:
+
+- `save(game)` returns the rest as plain JSON: what is planned, hidden, on its way or not yet paid.
+- `load(world, more)` builds the game again from both.
+
+| The host | What the next one has |
+|---|---|
+| presses Leave, closes or reloads the tab | Everything as it was at that moment. |
+| vanishes, two or more friends stay | Everything of at most about a second before. It was sealed, and each friend has a share of the key (`src/net/heir.ts`). |
+| vanishes, one friend stays | What that friend saw last. `more` is `undefined`. |
+
+The last row is the honest rule for one: a single friend with the key could read your cards while you play, so they never get a sealed copy, only the room and who sits where. `load` must not invent what is hidden. The casino gives the stakes of such a poker hand back and plays everything else on.
+
+Whoever left comes back by the same link, into their own seat, as a guest. If only one person is left, they play on alone.
 
 ## If walking is not enough
 
@@ -184,4 +202,4 @@ npm run typecheck
 npx vitest run src/games/hop test/plaza.test.ts test/newgate.test.ts
 ```
 
-Then play it in two windows: reload one in the middle of a round, press Again, go back to the plaza. Look at it on a phone too.
+Then play it in two windows: reload one in the middle of a round, let the host leave, press Again, go back to the plaza. Look at it on a phone too.

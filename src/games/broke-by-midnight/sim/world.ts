@@ -5,8 +5,9 @@ import { PLACES } from './room';
 import type { Regular } from './regulars';
 
 export const MOST = 8;
-/** The guests of the house, by look. */
-export const GUESTS = ['Mickey', 'Lola', 'Vince', 'Dot', 'Roxy', 'Earl'];
+/** The guests of the house, by look. The first HOUSE of them play the evening, all others only come in off the street. */
+export const GUESTS = ['Mickey', 'Lola', 'Vince', 'Dot', 'Roxy', 'Earl', 'Pip', 'Ziggy', 'Gus', 'Pearl'];
+export const HOUSE = 6;
 export const LOANS = NIGHTS.map((n) => n.stake);
 export const GOLDEN = 60;
 /** The table in the light pays double: this much more on what somebody wins. In golden hour every table is lit. */
@@ -34,7 +35,7 @@ export const PILES = 3;
 export const SPILT = 45;
 /** The shark is on his feet for the last seconds before midnight, and has this long to drag people off. */
 export const PROWL = 30;
-export const DRAG = 3.5;
+export const DRAG = 4.2;
 /** Seconds on your back, then seconds nobody can knock you over again. */
 export const DOWN = 1.5;
 export const RECOVER = 2;
@@ -283,7 +284,7 @@ const pledged = (w: World, p: number): number => w.tables.reduce((n, t) => n + (
 export function standings(w: World): Stand[] {
   if (w.receipt) return w.receipt;
   const all: Stand[] = w.players.filter((p) => p.here).map((p) => ({ p: p.id, out: p.out, look: p.look, name: p.name, cash: p.cash, worth: worth(p) + riding(w, p.id) }));
-  if (w.final?.solo ?? (all.length < 2)) for (const r of w.regulars ?? []) all.push({ p: -1 - r.look, out: r.out, look: r.look, name: GUESTS[r.look], cash: r.cash, worth: worth(r) + pledged(w, -1 - r.look) });
+  if (w.final?.solo ?? (all.length < 2)) for (const r of w.regulars ?? []) if (!r.street) all.push({ p: -1 - r.look, out: r.out, look: r.look, name: GUESTS[r.look], cash: r.cash, worth: worth(r) + pledged(w, -1 - r.look) });
   return all.sort((a, b) => Number(!!a.out) - Number(!!b.out) || b.worth - a.worth);
 }
 /** Who wears the crown: a player, or -1 for a guest, a tie or nobody yet. */

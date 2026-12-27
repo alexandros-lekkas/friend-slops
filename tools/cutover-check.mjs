@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { namedTitle } from './cutover-title.mjs';
+import { games } from './packs.mjs';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   dist: { type: 'string' }, old: { type: 'boolean' }, baseline: { type: 'boolean' }, retry: { type: 'boolean' },
@@ -73,19 +74,26 @@ async function check() {
   assert.equal(index(await (await get(invite)).text()), entry, 'Invite loads a different page');
   const sw = (await file('/sw.js')).toString();
   if (values.dist) assert(sw === readFileSync(join(values.dist, 'sw.js'), 'utf8'), 'Wrong service worker');
-  const version = /(?:hungry-totem|friend-slops)-\$\{"([a-f0-9]{12})"\}/.exec(sw)?.[1];
-  const files = JSON.parse(/const FILES = (\[.*?\]);/.exec(sw)?.[1] ?? '[]');
-  assert(version && files[0] === '/' && files.includes(entry) && files.includes('/playlog.js') && files.includes('/manifest.webmanifest'), 'Incomplete service worker');
+  const version = /(?:hungry-totem|friend-slops)-\$\{"([a-f0-9]{12}|[a-f0-9]{16})"\}/.exec(sw)?.[1];
+  const first = JSON.parse(/const FILES = (\[.*?\]);/.exec(sw)?.[1] ?? '[]');
+  // Since 27 December 2026 the page, the plaza, the people and each game are packs with a version each (tools/packs.mjs).
+  // A site from before, also the one `back` returns to, has one list and one hash.
+  const packs = JSON.parse(/const PACKS = (\{.*\});/.exec(sw)?.[1] ?? 'null');
+  if (packs) for (const id of ['plaza', 'people', ...values.dist ? Object.keys(games) : []]) assert(packs[id]?.files.length && /^[a-f0-9]{16}$/.test(packs[id].version), 'No pack ' + id);
+  else assert(first[0] === '/', 'The page is not first in the list');
+  const files = [...first, ...Object.values(packs ?? {}).flatMap((pack) => pack.files)];
+  assert(version && first.includes('/') && first.includes(entry) && first.includes('/playlog.js') && first.includes('/manifest.webmanifest'), 'Incomplete service worker');
   assert(files.length < 2000 && files.length === new Set(files).size && files.some((f) => f.endsWith('.wasm')), 'Bad offline file list');
-  for (const [, path] of page.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g)) assert(files.includes(path), 'Missing offline file ' + path);
-  // Replay the build hash in vite.config.ts, including the order of the files.
-  const digest = hash();
+  for (const [, path] of page.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g)) assert(first.includes(path) || packs?.plaza.files.includes(path), 'Missing offline file ' + path);
+  // Fetch everything, then replay the build's hashes, including the order of the files.
+  const got = new Map([['/', Buffer.from(page)]]);
   let bytes = Buffer.byteLength(page), manifest;
-  for (let i = 1; i < files.length; i += 8) {
-    const batch = files.slice(i, i + 8);
+  const rest = files.filter((path) => path !== '/');
+  for (let i = 0; i < rest.length; i += 8) {
+    const batch = rest.slice(i, i + 8);
     const bodies = await Promise.all(batch.map(file));
     for (const [j, body] of bodies.entries()) {
-      digest.update(body);
+      got.set(batch[j], body);
       bytes += body.length;
       if (batch[j] === '/manifest.webmanifest') manifest = JSON.parse(body);
       if (batch[j] === entry) {
@@ -95,7 +103,15 @@ async function check() {
       }
     }
   }
-  assert.equal(digest.update(page).digest('hex').slice(0, 12), version, 'Mixed or modified assets');
+  if (packs) for (const [id, pack] of Object.entries({ page: { version, files: first }, ...packs })) {
+    const digest = hash();
+    for (const path of pack.files) digest.update(path === '/' ? 'index.html' : path.slice(1)).update('\0').update(got.get(path));
+    assert.equal(digest.digest('hex').slice(0, 16), pack.version, 'Mixed or modified assets in ' + id);
+  } else {
+    const digest = hash();
+    for (const path of rest) digest.update(got.get(path));
+    assert.equal(digest.update(page).digest('hex').slice(0, 12), version, 'Mixed or modified assets');
+  }
   // Cloudflare may add its own lines to robots.txt. The file is not in the offline copy, and our lines must still be there.
   if (!values.old) {
     if (values.dist) assert(!files.includes('/robots.txt'), 'robots.txt is in the offline copy');
@@ -127,9 +143,9 @@ async function check() {
     assert.match((await get('/art/cover.mp4')).headers.get('content-type') ?? '', /video\/mp4/);
   }
 
-  // The casino is not in the offline copy and must still be there at its gate.
+  // The casino is not in the first page's pack and must still be there at its gate.
   if (!values.old && !values.baseline) {
-    const assets = JSON.parse(await file('/assets.json')), gate = assets.filter((path) => !files.includes(path));
+    const assets = JSON.parse(await file('/assets.json')), gate = assets.filter((path) => !first.includes(path));
     assert(gate.some((path) => /^\/assets\/entrance-[\w-]+\.js$/.test(path)), 'No casino files');
     assert(!page.includes('/assets/entrance-'), 'The start screen links the casino');
     for (const path of gate) {

@@ -24,6 +24,8 @@ It began on 26 December 2026 as a copy of Hungry Totem 0.57.0, which is its firs
 - With the dev server running, `sh tools/cast.sh http://localhost:5173` bakes the cast and all its pictures on a GPU. It uses Chrome, Playwright, Pillow, ImageMagick, ffmpeg and the WebP tools. For just the models run `npm run people -- --cast`. For the portraits, HUD heads, emotes and runners from existing models, run `sh tools/cast.sh --pictures http://localhost:5173`. Check the lineup at `/tools/cast.html`.
 - After a change to the plaza, Slop, the light or a person, `npm run home:stills` builds in a temporary directory and retakes every home picture in all four sizes. It needs the GPU and no dev server. Use `npm run home:stills -- --check` to compare a sample without writing pictures.
 - `reference/` holds films and pictures to look at, on one machine only. Git ignores it and it must stay so: the repository is public. `fetch.sh` in it gets them again.
+- `src/games/load.ts` is the one way a game is loaded: the plaza comes first, each game at its gate, through `bring()`. `tools/packs.mjs` holds the size limits of each part.
+- `src/start/photo.ts` and the first script in `index.html` show one picture of the title before anything else runs; the living plaza fades in under it. The first moment of the title must therefore be the same every time: no chance, no counting of frames. After changing the plaza, a body, the light or that camera, run `node tools/still.mjs` (with a graphics card) and commit the pictures.
 - `src/main.ts` ties menus, clock and matches together. `src/hud.ts` is the overlay.
 
 ## Rules

@@ -159,6 +159,17 @@ function end(g: Game, t: Table): void {
   g.go(t, 'deal', shown ? SHOWN : 2.2);
 }
 
+/** The host vanished and some cards are known to nobody. Never deal them anew: everybody takes back what they put in. */
+export function callOff(g: Game, t: Table): void {
+  const k = t.poker;
+  if (!k || k.round === 5 || !k.hands.some((h) => !h.out && h.cards.some((c) => c > 51))) return;
+  for (const h of k.hands) {
+    const from = purse(g.world, h.p);
+    if (from) from.cash += h.all;
+  }
+  close(g, t);
+}
+
 function close(g: Game, t: Table): void {
   const k = t.poker!, more = g.world.phase === 'day' || g.world.phase === 'lobby';
   Object.assign(k, { hands: [], board: [], round: 0, showing: false, turn: -1 });
@@ -186,8 +197,8 @@ export const rules: TableRules = {
     if ((w.phase !== 'day' && w.phase !== 'lobby') || !k.in.length) return g.go(t, 'open', 0);
     const guests = (w.regulars ?? []).filter((r) => r.at === s && r.cash >= cost).map((r) => -1 - r.look);
     const all = [...k.in, ...guests.filter((p) => sits(w, s, p))];
-    // Guests on their way are worth a short wait.
-    if (all.length < 2 || (all.length < 4 && all.length < k.in.length + guests.length && w.clock - t.since < 8)) { t.until = w.clock + 0.3; return; }
+    // Guests on their way are worth a short wait, but nobody sits there for three seconds without cards.
+    if (all.length < 2 || (all.length < 4 && all.length < k.in.length + guests.length && w.clock - t.since < 2.6)) { t.until = w.clock + 0.1; return; }
     const seats = all.map((p) => ({ p, seat: seatOf(w, p) })).sort((a, b) => a.seat - b.seat);
     const button = (seats.find((q) => q.seat > (t.button ?? -1)) ?? seats[0]).seat;
     t.button = button;

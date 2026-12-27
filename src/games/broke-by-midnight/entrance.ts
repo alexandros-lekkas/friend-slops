@@ -7,6 +7,7 @@ import type { Session } from '../party/session';
 import { RULES } from './sim/game';
 import type { World, Act, Event } from './sim/world';
 import { Results } from './ui/results';
+import { Stake } from './ui/stake';
 import { Controls } from './party/input';
 import { idleInput } from '../party/types';
 import type { Actor } from './render/stage';
@@ -15,7 +16,7 @@ import { leaveTables } from './games/leave';
 import { closeHall, hall, openHall, screen } from './screen';
 import { queued } from './games/sink/rules';
 import { sitHint } from './hint';
-import { shares } from './sim/final';
+import { shares, stands } from './sim/final';
 import { PLACES } from './sim/room';
 import { standings } from './sim/world';
 import { $, button, el, icon } from './ui/dom';
@@ -38,6 +39,7 @@ class Casino extends Round<World, Act, Event> {
   readonly controls: Controls;
   private hud: Hud;
   private results = new Results((a) => this.act(a));
+  private stake: Stake;
   private audio?: Sound;
   private wasBusy = false;
   private board = '';
@@ -50,6 +52,7 @@ class Casino extends Round<World, Act, Event> {
         <button class="btn" id="back">Plaza</button><div id="front"></div>
       </section>${play}
       <div id="pause" hidden><div id="actions"></div></div>`;
+    this.stake = new Stake((a) => this.act(a));
     const signal = openHall();
     const floor = $('view');
     this.view = new View(app.drawing, PLAIN);
@@ -146,6 +149,7 @@ class Casino extends Round<World, Act, Event> {
     this.view.dispose();
   }
   private act(a: Act): void { this.audio?.click(); this.current?.act(a); }
+  protected moved(): void { if (this.paused) this.pause(); }
   protected stopped(): void { this.audio?.clear(); this.controls.unlock(); }
   session(_next: Session<World, Act, Event>): void {
     this.wake();
@@ -191,7 +195,7 @@ class Casino extends Round<World, Act, Event> {
         if (code === 'PadA') this.hud.panels.press();
         else this.hud.panels.tab(code === 'Up');
       } else if (!this.current || this.current.world.phase === 'lobby' || this.paused || this.intermission) {
-        const layer = this.paused ? '#pause' : this.intermission ? '#receipt' : '#door';
+        const layer = this.paused ? '#pause' : this.intermission ? (this.current?.world.phase === 'final' ? '#stake' : '#receipt') : '#door';
         const buttons = [...screen.querySelectorAll<HTMLButtonElement>(layer + ' button:enabled')].filter(b => b.offsetWidth);
         if (!buttons.length) return;
         const at = buttons.findIndex(b => b === screen.activeElement);
@@ -233,8 +237,10 @@ class Casino extends Round<World, Act, Event> {
     const s = this.current, w = s?.world;
     const over = w?.phase === 'over', night = w?.phase === 'night' || w?.phase === 'final';
     const ranks = w && (night || over) ? standings(w) : [];
-    const crew = ranks.length ? ranks.map((a): Actor => {
-      const crown = shares(w!, ranks, a.p);
+    // The last wheel stands before everybody still in, also while the receipt is read.
+    const last = Boolean(w?.final && ranks.some((a) => !a.out)), seen = !last || stands(w!);
+    const crew = ranks.length ? ranks.filter((a) => !last || !a.out).map((a): Actor => {
+      const crown = seen && shares(w!, ranks, a.p);
       const sad = !crown && (a.out || a.worth < 0);
       return { id: a.p < 0 ? 200 + a.look : a.p, look: a.look, crown, mood: sad ? 'sad' : crown ? 'glad' : undefined };
     }) : room.who.map(({ look }, id) => ({ id, look }));
@@ -242,9 +248,11 @@ class Casino extends Round<World, Act, Event> {
       $('pause').hidden = $('door').hidden = true;
       $('hud').inert = false;
       this.board = '';
-      this.results.frame(w, s.me, room.hosting, ranks);
+      if (w.phase === 'final') { this.results.hide(); this.stake.frame(w, s.me, ranks); }
+      else { this.stake.hide(); this.results.frame(w, s.me, room.hosting, ranks); }
     } else {
       this.results.hide();
+      this.stake.hide();
       const key = JSON.stringify([room.hosting, room.who.length, !!this.match]);
       if (key !== this.board) {
         this.board = key;
@@ -258,7 +266,7 @@ class Casino extends Round<World, Act, Event> {
         }
       }
     }
-    this.view.frame(dt, s, new Set(), 0, 0, { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, podium: !!ranks.length && ranks[0].worth !== ranks[1]?.worth });
+    this.view.frame(dt, s, new Set(), 0, 0, { rail: ranks.length ? 0.51 : 0.68, choosing: false, crew, last: last ? { free: this.stake.free, sign: this.stake.sign } : undefined, podium: !!ranks.length && ranks[0].worth !== ranks[1]?.worth });
     this.audio?.frame(w?.phase === 'lobby' ? undefined : w, s?.poses, s?.me);
   }
 
@@ -282,8 +290,10 @@ class Casino extends Round<World, Act, Event> {
       else if (!this.paused) { controls.yaw = poses[me].yaw; controls.pitch = 0; void controls.lock(); }
     }
     $('hud').hidden = this.intermission;
+    hall.classList.toggle('film', w.dragging);
     if (this.intermission) return this.lobby(dt, now);
     this.results.hide();
+    this.stake.hide();
     $('door').hidden = true;
     // Chrome can grant the lock a frame after Start or after leaving a table.
     if (!controls.active && !controls.locking && !busy && !this.paused) this.pause();

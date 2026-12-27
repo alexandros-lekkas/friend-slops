@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
-import { HostSession, GuestSession, type Snap } from '../src/games/party/session';
+import { Match } from '../src/games/party/match';
+import { HostSession, GuestSession, type Session, type Snap } from '../src/games/party/session';
 import { idleInput } from '../src/games/party/types';
-import { walking } from '../src/games/party/walking';
+import { walking, type Field } from '../src/games/party/walking';
 import { Pace } from '../src/pace';
 import { TICK } from '../src/sim/stride';
 import { Steering } from '../src/steering';
@@ -90,4 +91,32 @@ it('Hop the Line can be lost to a bot', () => {
   hop.start!(game);
   while (!hop.over(game.world)) game.step();
   expect(game.world.state.winner).toBe(1);
+});
+
+it('goes on with the next host without a line of its own, bots and all', () => {
+  const who = [{ peer: '', name: 'A', look: 0 }, { peer: 'b', name: 'B', look: 1 }];
+  const wire = { a: [] as object[], b: [] as object[] };
+  const room = { hosting: true, who, me: 0, gate: (_: string, m: object) => wire.b.push(m), playerKey: (p: string) => p || 'a' };
+  const theirs = { hosting: false, who, me: 1, gate: (_: string, m: object) => wire.a.push(m), playerKey: (p: string) => p || 'b' };
+  type Run = Session<Field<{ winner: number }>, never, never>;
+  let a!: Run, b!: Run;
+  const starts: (boolean | undefined)[] = [];
+  const host = new Match(room as never, hop, (s) => (a = s), () => undefined, 'hop');
+  const guest = new Match(theirs as never, hop, (s, goesOn) => { b = s; starts.push(goesOn); }, () => undefined, 'hop');
+  host.start();
+  guest.join(wire.b.shift() as never);
+  host.receive('b', wire.a.shift());
+  for (let i = 0; i < 90; i++) { host.ready(); a.tick(idleInput()); for (const m of wire.b.splice(0)) guest.receive('', m); }
+  const kept = JSON.parse(JSON.stringify(host.save(true)));
+  const spots = a.world.players.map(({ name, x, z, bot }) => ({ name, x, z, bot }));
+  theirs.hosting = true;
+  theirs.who = [who[1]];
+  guest.takeOver(kept);
+  expect(b.me).toBe(1);
+  expect(b.world.players.map(({ name, x, z, bot }) => ({ name, x, z, bot }))).toEqual(spots);
+  expect(b.world.players.map((p) => p.here)).toEqual([false, true, true, true]);
+  const { clock } = b.world;
+  for (let i = 0; i < 60; i++) if (guest.ready()) b.tick(idleInput());
+  expect(b.world.clock).toBeCloseTo(clock + 1, 1);
+  expect(starts).toEqual([false, true]);
 });

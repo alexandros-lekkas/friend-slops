@@ -14,14 +14,18 @@ const mine = (g: Game, p = 0) => K(g).hands.find((h) => h.p === p)!;
 const until = (g: Game, what: () => unknown, most = 60) => { for (let t = 0; t < most * 60 && !what(); t++) g.step(); expect(what()).toBeTruthy(); };
 /** All money there is, on people, in pots and on the floor. */
 const all = (w: World) => [...w.players, ...w.regulars!].reduce((n, p) => n + p.cash, 0) + w.tables.reduce((n, t) => n + (t.poker?.hands.some((h) => h.won !== undefined) ? 0 : t.poker?.hands.reduce((m, h) => m + h.all, 0) ?? 0), 0);
+/** The guests lie on the floor with their money, so no hand has them in it and no stranger is needed. */
+const alone = (g: Game) => {
+  run(g, 0.3);
+  g.world.regulars!.forEach((r) => Object.assign(r, { at: -1, down: 1e9, cash: 2500 }));
+};
 /** Friends only, so that nothing is left to the guests. */
 const friends = (n: number, seed = 5) => {
   const g = started(seed, n);
   for (const p of g.world.players) p.cash = 2500;
-  g.world.regulars = [];
+  alone(g);
   for (let i = 0; i < n; i++) { goTo(g, i, S); g.act(i, { k: 'again' }); }
-  g.world.regulars!.forEach((r) => { r.cash = 0; });
-  until(g, () => { g.world.regulars!.forEach((r) => { r.cash = 0; }); return K(g).turn >= 0; });
+  until(g, () => K(g).turn >= 0);
   return g;
 };
 const turn = (g: Game) => K(g).hands[K(g).turn];
@@ -134,7 +138,7 @@ describe('Texas Hold’em', () => {
   });
   it('runs out the board without asking for an unmatched bet when the big blind is short', () => {
     const g = started(71, 2);
-    g.world.regulars = [];
+    alone(g);
     for (const id of [0, 1]) { goTo(g, id, S); g.act(id, { k: 'again' }); }
     g.world.players[1].cash = 3;
     until(g, () => K(g).round === 5, 7);

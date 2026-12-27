@@ -12,7 +12,9 @@ import { ballAt } from './games/roulette/ball';
 import { slotsPay } from './games/slots/rules';
 import { lay } from './games/sounds';
 import { travel } from './games/wheel/motion';
-import { MONEY_PRIZES, MONEY_SPIN, MONEY_WHEEL, moneyWheelPay } from './games/wheel/rules';
+import { LAST_SPIN } from './sim/evening';
+import { stands, turning } from './sim/final';
+import { MONEY_SPIN, MONEY_WHEEL, moneyWheelPay } from './games/wheel/rules';
 
 type Own = (name: string, o?: Play) => void;
 /** What belongs to the state of a table, so that a change of it is heard once. */
@@ -167,19 +169,20 @@ export function tableSounds(sound: Sound): (w: World | undefined, poses?: Body[]
     sound.at(it.x, it.z, () => own('shark-step', { gain: f.foot ? 1.1 : 0.9, rate: f.foot ? 1 : 0.94 }));
   };
 
-  /** The last spin is on everybody's screen, not in the room. */
+  /** The last wheel stands before everybody, wherever they were in the room. */
   const lastSpin = (w: World, me: number) => {
-    const f = w.phase === 'final' ? w.final : undefined, key = f ? String(f.result) : '';
-    if (f && f.result === undefined && w.clock > pegs) {
-      // It gets heavier towards the end.
-      const left = Math.max(0, w.until - w.clock);
-      pegs = w.clock + 0.17 + 0.3 * Math.max(0, 1 - left / 5) + Math.random() * 0.02;
-      own('peg', { gain: 0.35 + 0.5 * Math.max(0, 1 - left / 6), rate: 0.9 });
+    const f = w.phase === 'final' ? w.final : undefined, key = !f || f.result === undefined ? '' : stands(w) ? 'stands' : 'turns';
+    if (f && key === 'turns') {
+      const since = turning(w), n = travel({ result: [f.result!] }, since * MONEY_SPIN / LAST_SPIN).passed;
+      if (final !== 'turns') own('push-shelf', { rate: 0.8, vary: 0 });
+      else if (n > pegs) own('peg', { gain: 0.7 + 0.5 * since / LAST_SPIN, rate: 1.1 - 0.35 * since / LAST_SPIN });
+      pegs = n;
     }
-    if (key !== final && f?.result !== undefined) {
+    if (f && key === 'stands' && final === 'turns') {
       const bet = f.bets[me];
       own('wheel-stop', { vary: 0 });
-      if (bet?.amt) own(moneyWheelPay(bet.pick, f.result) ? 'jackpot' : 'lost', { at: 0.5, vary: 0, rate: 1 + 0.03 * MONEY_PRIZES.indexOf(MONEY_PRIZES[MONEY_WHEEL[f.result]]) });
+      own('coins', { at: 0.9 });
+      if (bet?.amt) own(moneyWheelPay(bet.pick, f.result!) ? 'jackpot' : 'lost', { at: 0.5, vary: 0, rate: 1 + 0.03 * MONEY_WHEEL[f.result!] });
     }
     final = key;
   };

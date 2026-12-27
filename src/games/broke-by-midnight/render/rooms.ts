@@ -6,7 +6,8 @@ import { isOpen } from '../sim/evening';
 import { BARRIERS, gated, HALF_X, HALF_Z, PIT, PLACES, RAILS, SALON, SHARK, TRACK, type Box } from '../sim/room';
 import type { World } from '../sim/world';
 import { BRASS, DEEP, HIDE, panel, velvet, WALNUT } from './fittings';
-import { kitchenDoor } from './afterhours';
+import { backDoor, kitchenDoor } from './afterhours';
+import { evicted, hauled, slams } from '../sim/shark';
 import { board, moving, outline, pipe } from './deco';
 import { paint } from '../party/kit';
 
@@ -46,7 +47,8 @@ function rope(k: Kit, b: Box) {
 export class Gates {
   readonly root = new THREE.Group();
   private door = kitchenDoor();
-  constructor() { this.root.add(this.door); }
+  private back = backDoor();
+  constructor() { this.root.add(this.door, this.back); }
   private runs = gated.map(area => {
     const kit = new Kit();
     for (const b of BARRIERS[area]) {
@@ -61,7 +63,12 @@ export class Gates {
     return { mesh, area };
   });
   frame(dt: number, w?: World) {
-    this.door.rotation.y = THREE.MathUtils.damp(this.door.rotation.y, w?.dragging ? 0 : -Math.PI / 2, 6, dt);
+    const t = w?.dragging ? hauled(w) : -1;
+    this.door.rotation.y = THREE.MathUtils.damp(this.door.rotation.y, t > 0.9 && t < slams(evicted(w!).length) - 0.2 ? -Math.PI * 0.97 : -Math.PI / 2, 9, dt);
+    // Kicked open, and slammed behind them.
+    const kick = Math.min(1, Math.max(0, (t - 2.2) / 0.26)), slam = Math.min(1, Math.max(0, (t - slams(w ? evicted(w).length : 1)) / 0.2));
+    this.back.visible = t >= 0;
+    this.back.rotation.y = 1.45 * (1 - (1 - kick) ** 2) * (1 - slam * slam);
     for (const { area, mesh } of this.runs) {
       const open = !w || isOpen(w, area);
       mesh.scale.y = open ? Math.max(0.001, mesh.scale.y - dt * 1.8) : 1;

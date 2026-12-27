@@ -508,6 +508,8 @@ export function reweigh(m: Mould, o: Outfit, killer: boolean, key: string, again
   const armed = spreadAll(g, few, arm, 0.065 * scale * (killer ? 1.35 : 1), headed);
   const legged = spreadAll(g, few, leg, 0.07 * scale * (killer ? 1.3 : 1), headed);
 
+  if (o.follows) for (let i = 0; i < n; i++) if (!headed[i]) legged[i] = min(legged[i], o.follows(...(g.at[i] as unknown as V)));
+
   // --- Rows of weights ---
   const bend = (row: Map<number, number>, share: number, u: number, a: number, b: number, half: number) => {
     const add = (bone: number, w: number) => { if (w > 0) row.set(bone, (row.get(bone) ?? 0) + w * share); };

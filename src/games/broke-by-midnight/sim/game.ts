@@ -8,9 +8,11 @@ import { TICK, move } from './move';
 import { finishPlate, startPlate } from '../games/sink/rules';
 import * as rules from '../games/rules';
 import type { Luck, TableRules } from '../games/types';
+import { balls, placeBalls, type Balls } from '../games/cups/rules';
+import { callOff } from '../games/poker/rules';
 import { payRound, type Due } from './settle';
 import { drop, tonight } from './tonight';
-import { bump, makeRoom, regulars, whereabouts } from './regulars';
+import { bump, makeRoom, regulars, roll, whereabouts } from './regulars';
 import { rivals } from './rivals';
 import { pickUp, spill, sweep } from './floor';
 import { collect, drag, prowl } from './shark';
@@ -49,6 +51,16 @@ export function openSeats(w: World): number[] {
   return vacant;
 }
 
+/** All the host knows beside the world. */
+interface Secrets {
+  cool: [number, number][];
+  goldenAt: number;
+  /** A bet by its place on its table, as it is the same thing there. */
+  due: [table: number, bet: number | Bet][];
+  shoes: { land: number; from: number; hit: number }[];
+  balls: Balls;
+}
+
 export class Game {
   events: Event[] = [];
   private cool = new Map<number, number>();
@@ -61,6 +73,32 @@ export class Game {
 
   constructor(readonly world: World = freshWorld(), readonly luck: Luck = Math.random) {
     if (world.phase === 'day') this.planGolden();
+  }
+
+  // --- Another host -----------------------------------------------------------------
+
+  /** Luck is not in it: nobody has thrown it yet, and the next host throws their own. */
+  save(): Secrets {
+    const { tables } = this.world;
+    const due = this.due.map(({ s, bet }): Secrets['due'][number] => {
+      const at = tables[s].bets.indexOf(bet);
+      return [s, at < 0 ? bet : at];
+    });
+    return { cool: [...this.cool], goldenAt: this.goldenAt, due, shoes: this.shoes, balls: balls(this.world) };
+  }
+
+  /** `more` as `save` gave it. Without it this is what one guest was shown: a hand with cards nobody knows is off, and its
+   *  stakes go back. Liar's dice and the cups see to that themselves, and golden hour is planned anew (`planGolden`). */
+  static load(world: World, more?: Secrets, luck?: Luck): Game {
+    const g = new Game(world, luck);
+    if (more) {
+      g.cool = new Map(more.cool);
+      g.goldenAt = more.goldenAt;
+      g.due = more.due.map(([s, bet]) => ({ s, bet: typeof bet === 'number' ? world.tables[s].bets[bet] : bet }));
+      g.shoes = more.shoes;
+      placeBalls(world, more.balls);
+    } else for (const t of world.tables) callOff(g, t);
+    return g;
   }
 
   // --- People ---------------------------------------------------------------------
@@ -396,7 +434,9 @@ export class Game {
     if (day === 1) delete w.demo;
     this.shoes = [];
     w.tables = PLACES.map(freshTable);
+    if (day === 1) w.regulars = w.regulars?.filter((r) => !r.street);
     for (const p of [...w.players, ...(w.regulars ?? [])]) {
+      if ('street' in p) { p.cash = roll(day); continue; }
       if (day === 1) {
         delete p.out;
         delete p.returned;
@@ -452,6 +492,7 @@ export class Game {
     if (!collect(this)) return this.evening();
     w.dragging = true;
     w.until = w.clock + DRAG;
+    drag(this, TICK);
   }
 
   private evening(): void {
@@ -551,6 +592,8 @@ export const RULES: Rules<World, Act, Event> = {
   open: openSeats,
   returnAfter: 12,
   create: (world) => new Game(world),
+  save: (game) => (game as Game).save(),
+  load: (world, more) => Game.load(world, more as ReturnType<Game['save']> | undefined),
   visible(w, key, seat) {
     if (key !== 'tables' || !w.tables.some((t) => t.liars || t.poker?.hands.length)) return;
     return w.tables.map((t) => {

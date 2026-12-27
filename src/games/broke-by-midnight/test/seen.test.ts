@@ -1,4 +1,6 @@
 /** What a guest's browser is sent, read from the host's own messages. */
+import { LAST_SPIN } from '../sim/evening';
+import { stands, turning } from '../sim/final';
 import { expect, it } from 'vitest';
 import { HostSession, type Snap } from '../../party/session';
 import { idleInput } from '../../party/types';
@@ -267,6 +269,11 @@ it('sends the final wheel only after the last bets are locked', () => {
   until(() => g.world.final?.result !== undefined);
   tick();
   expect(world().final?.result).toBe(g.world.final!.result);
+  // The result travels at once, but nobody is told before the wheel stands.
+  expect(stands(g.world)).toBe(false);
+  until(() => stands(g.world));
+  expect(turning(g.world)).toBeCloseTo(LAST_SPIN, 1);
+  expect(g.world.phase).toBe('final');
   const cash = g.world.players[1].cash;
   g.act(1, { k: 'final', amt: 40, pick: 2 });
   expect(g.world.players[1].cash).toBe(cash);

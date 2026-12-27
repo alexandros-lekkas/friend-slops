@@ -15,6 +15,8 @@ import type { Controls } from '../input';
 import type { Voice } from '../voice';
 import type { Sound } from '../audio';
 import { thingsReady } from '../render/things';
+/** For the island that stands ready behind the room. */
+export { Game } from '../sim/game';
 
 export function setUp(display: Drawing, sound: Sound, voice: Voice, controls: Controls) {
   void thingsReady();

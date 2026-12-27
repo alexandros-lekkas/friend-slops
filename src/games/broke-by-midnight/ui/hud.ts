@@ -165,7 +165,7 @@ export class Hud {
       if (my) this.gain(e.amt, e.of === me ? 'Your own again' : e.of < 0 ? 'Off the floor' : `Was ${w.players[e.of].name}’s`);
       else if (e.of === me) this.say(e.p, w, `has ${money(e.amt)} of yours`, '', 'lose');
     }
-    if (e.k === 'paid') { if (my) this.gain(-e.amt, 'The shark is paid'); else this.say(e.p, w, 'paid the shark'); }
+    if (e.k === 'paid') { if (my) this.gain(-e.amt, 'The shark is paid'); else if (!w.dragging) this.say(e.p, w, 'paid the shark'); }
     if (e.k === 'dragged') {
       if (my) {
         this.news.clear();

@@ -461,3 +461,13 @@ it('entering a gate from a gamepad needs no mouse lock and Start pauses immediat
   draw(0.1);
   expect(c.active).toBe(false);
 });
+
+it('leaves the letters to a text box, also with ?test, where the game always has the keys', async () => {
+  const { c } = await start(false);
+  c.forced = true;
+  const typed = vi.fn(), walked = vi.fn();
+  fire('keydown', { code: 'KeyW', target: { matches: () => true }, preventDefault: typed });
+  expect(typed).not.toHaveBeenCalled();
+  fire('keydown', { code: 'KeyW', target: { matches: () => false }, preventDefault: walked });
+  expect(walked).toHaveBeenCalled();
+});
