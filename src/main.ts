@@ -465,6 +465,7 @@ let asked = 0;
 let raising = false;
 /** Builds an island a few milliseconds at a time, so that the page never stands still. The match that follows finds it ready. */
 async function raiseIsland(isle: number, size: number): Promise<void> {
+  keepGame('hungry-totem');
   let from = performance.now();
   return prepareIsland(isle, size, async () => {
     // Behind the loading picture only a rope burns, and the island may take longer turns.
@@ -909,7 +910,7 @@ function signs(): void {
       const far = (gate: Gate) => { const [x, z] = padOf(gate); return Math.hypot(x - walking.x, z - walking.z); };
       const near = GATES.reduce((a, b) => (far(b) < far(a) ? b : a));
       const approaching = far(near) < 8 ? near : undefined;
-      if (approaching && approaching.game in doors && !doors[approaching.game as GameName].here()) void approach(approaching.game as GameName);
+      if (approaching && !here(approaching.game)) void approach(approaching.game as GameName);
       if (approaching?.game !== 'hungry-totem') {
         const wait = $('wait');
         if (gates.called) wait.textContent ||= gateWait;
@@ -1492,16 +1493,18 @@ const totem: GateGame<Session> = {
   end: finish,
 };
 /** Coming near a gate brings its game. Only crossing the threshold or joining a round opens it. */
-const doors: Record<GameName, { come(): Promise<unknown>; here(): boolean }> = {
-  'hungry-totem': { come: () => { if (lobby?.hosting) void engine().catch(() => undefined); return hungry(); }, here: () => stage.camped },
-  'broke-by-midnight': { come: () => bring('broke-by-midnight'), here: () => false },
+const come = (game: GameName): Promise<unknown> => {
+  if (game !== 'hungry-totem') return bring(game);
+  if (lobby?.hosting) void engine().catch(() => undefined);
+  return hungry();
 };
+const here = (game: string) => game === 'hungry-totem' && stage.camped;
 let retryGate = 0;
 function approach(game: GameName): Promise<unknown> {
   if (performance.now() < retryGate) return Promise.resolve();
-  return doors[game].come().catch(() => {
+  return come(game).catch(() => {
     retryGate = performance.now() + 3000;
-    if (game === 'broke-by-midnight') stage.plaza?.slop.say('Try again in a moment!');
+    if (game !== 'hungry-totem') stage.plaza?.slop.say('Try again in a moment!');
   });
 }
 // The camp stands in for a plaza that would not come.
@@ -1528,7 +1531,7 @@ stage.onFound = (plaza) => {
   const afterShell = plaza.ready;
   plaza.ready = (gate) => {
     if (!gate.load) {
-      if (doors[gate.game as GameName]?.here()) return true;
+      if (here(gate.game)) return true;
       void approach(gate.game as GameName);
       if (gate.game === 'hungry-totem' && !$('wait').textContent) $('wait').textContent = gateWait;
       return false;
