@@ -1,4 +1,4 @@
-import { Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry } from 'three';
+import { Group, MathUtils, Mesh, MeshBasicMaterial, RingGeometry, Shape as Outline, ShapeGeometry, Vector2 } from 'three';
 import { look, Particles, Shape } from '../../render/particles';
 import { swaying } from '../../settings';
 import { game } from '../game';
@@ -139,11 +139,10 @@ const open: Open = (app) => {
       tilt.add(...pieces);
       carried.add(tilt);
       const arrow = new Group(), bright = new MeshBasicMaterial({ color: '#fff2be', transparent: true, opacity: 0.95, depthTest: false, depthWrite: false });
-      const mark = new PlaneGeometry(0.17, 0.6);
-      for (const row of [0, 1]) for (const side of [-1, 1]) {
+      const mark = new ShapeGeometry(new Outline([[-0.42, -0.2], [0, 0.18], [0.42, -0.2], [0.42, 0.02], [0, 0.4], [-0.42, 0.02]].map(([x, y]) => new Vector2(x, y))));
+      for (const row of [0, 1]) {
         const m = new Mesh(mark, bright);
-        m.position.set(side * 0.19, row * 0.4, 0);
-        m.rotation.z = side * 0.72;
+        m.position.y = row * 0.38;
         m.renderOrder = 3;
         arrow.add(m);
       }
@@ -199,9 +198,10 @@ const open: Open = (app) => {
           }
         }
         if (!arrow.visible) return;
-        // Before the friend in front, over whatever stands there.
-        const reach = 3.9 + Math.sin(seconds * 4) * 0.14, spotAhead = along(s, reach), before = along(s, reach - 0.4);
-        arrow.position.set(spotAhead.x, height(spotAhead.x, spotAhead.z) + 0.2, spotAhead.z);
+        // Clear of the friend in front, who stands taller on the screen when they walk away from the camera.
+        const away = Math.max(0, s.z - along(s, 2.9).z) / 2.9, reach = 2.7 + away * 2 + Math.sin(seconds * 4) * 0.14;
+        const spotAhead = along(s, reach), before = along(s, reach - 0.4);
+        arrow.position.set(spotAhead.x, MathUtils.lerp(height(spotAhead.x, spotAhead.z), lift.y, away) + 0.2, spotAhead.z);
         arrow.rotation.order = 'YXZ';
         arrow.rotation.set(-Math.PI / 2, heading(before.x - spotAhead.x, before.z - spotAhead.z), 0);
       };
