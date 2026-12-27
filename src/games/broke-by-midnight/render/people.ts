@@ -193,7 +193,7 @@ export class Human {
       for (const i of [HAND, HAND + 1]) this.rig.bones[i].scale.set(1.45, 1.03, 1.47);
       this.head.add((this.puff = new Puff()));
     }
-    this.motion = new Motion(this.rig, s.own, manner(s.key));
+    this.motion = new Motion(this.rig, s.own, manner(s.key), this.body.outfit.hemDepth);
     this.feeling = new Feeling(s.own * 23);
   }
 

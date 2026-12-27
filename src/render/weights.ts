@@ -480,7 +480,7 @@ export function reweigh(m: Mould, o: Outfit, killer: boolean, key: string, again
   const leg = new Float64Array(n);
   const crotch = f.hip[1] - f.hip[0] * 0.55;
   // A dress, a coat and rags hang round both legs. Shorts must not: their legs only touch in the middle. Nor does what goes down into the shoes.
-  const skirted = o.skirted || key === '5' || key === '7' || key === 'fisherman';
+  const skirted = o.hemDepth || key === '5' || key === '7' || key === 'fisherman';
   const foot = new Float64Array(g.parts).fill(Infinity);
   const middle = new Float64Array(g.parts).fill(Infinity);
   for (let i = 0; i < n; i++) {
@@ -565,9 +565,13 @@ export function reweigh(m: Mould, o: Outfit, killer: boolean, key: string, again
         if (cloth) {
           // A skirt or the tail of a coat hangs from the hips, swings, and is pushed by both legs. No more bones than four, or it would jump.
           const left = smooth(-f.hip[0] * 2.2, f.hip[0] * 2.2, x);
-          add(SKIRT, legs * 0.4);
-          add(THIGH, legs * 0.6 * left);
-          add(THIGH + 1, legs * 0.6 * (1 - left));
+          // Carry the lap on both thighs, then let one continuous hem hang
+          // from the skirt bone. Following individual shins splits it mid-stride.
+          const fall = o.hemDepth ? step(f.knee[1] + 0.16, f.knee[1] - 0.035, y) : 0;
+          const share = 0.6 * (1 - fall);
+          add(SKIRT, legs * (1 - share));
+          add(THIGH, legs * share * left);
+          add(THIGH + 1, legs * share * (1 - left));
           add(HIPS, (1 - legs) * (1 - up));
           add(CHEST, (1 - legs) * up);
           if (key === '7') flap(row, x, z, f.hip[0]);
