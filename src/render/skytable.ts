@@ -1,3 +1,4 @@
+import { reducedMotion } from '../settings';
 /**
  * The observatory (sim/observatory.ts): the dome with its long glass, the table with the island on it, and the light that shows the killer there.
  * The island lies on the table as it lies under your feet: what is that way on it is that way outside.
@@ -175,9 +176,9 @@ export class SkyTable {
     const t = TABLES[0];
     const far = Math.hypot(camera.position.x - t.x, camera.position.z - t.z);
     const lit = burns(world);
-    // It flickers before it gives up, and glows red until it has cooled.
+    // It dims before it gives up, and glows red until it has cooled.
     const old = lit && world.sky ? world.sky.lit - world.time : 0;
-    const goal = lit ? (old < 1.2 ? 0.45 + 0.4 * Math.abs(Math.sin(time * 23)) : 1) : 0;
+    const goal = lit ? (old < 1.2 ? reducedMotion() ? 0.65 : 0.65 + 0.2 * Math.sin(time * 3) : 1) : 0;
     this.light = soft(this.light, goal, lit ? 7 : 5, dt);
     this.root.visible = far < 130 || this.light > 0.01;
     if (!this.root.visible) return;

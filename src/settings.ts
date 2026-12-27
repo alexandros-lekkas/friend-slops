@@ -14,6 +14,12 @@ export interface Settings {
   first: boolean;
   /** Steps, landings and blows move the picture. Undecided, it is as the system asks. */
   sway?: boolean;
+  /** System follows the device; reduced also stops camera movement. */
+  motion: 'system' | 'reduced' | 'full';
+  /** Menu and overlay lettering. */
+  text: number;
+  /** Short signs for important sounds, including when muted. */
+  captions: boolean;
   /** Faces pop up at big moments. */
   faces: boolean;
   /** Loudness, from 0 to 1. */
@@ -34,13 +40,13 @@ export interface Settings {
   keys: Record<string, string>;
 }
 
-const FRESH: Settings = { look: 1, finger: 1, flip: false, fov: 72, first: false, sway: undefined, faces: true, sounds: 1, music: 1, back: [1, 1], voices: 1, push: false, mic: '', clips: true, light: 0, keys: {} };
+const FRESH: Settings = { look: 1, finger: 1, flip: false, fov: 72, first: false, sway: undefined, motion: 'system', text: 1, captions: true, faces: true, sounds: 1, music: 1, back: [1, 1], voices: 1, push: false, mic: '', clips: true, light: 0, keys: {} };
 
 const within = (low: number, high: number) => (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : undefined);
 const yes = (v: unknown) => (typeof v === 'boolean' ? v : undefined);
 export const RANGE = { look: [0.2, 3], finger: [0.3, 2.5], fov: [60, 85], light: [-1, 1], sounds: [0, 1], music: [0, 1], voices: [0, 1] } as const;
 const CHECK: { [K in keyof Settings]-?: (v: unknown) => Settings[K] | undefined } = {
-  look: within(...RANGE.look), finger: within(...RANGE.finger), flip: yes, fov: within(...RANGE.fov), first: yes, sway: yes, faces: yes,
+  look: within(...RANGE.look), finger: within(...RANGE.finger), flip: yes, fov: within(...RANGE.fov), first: yes, sway: yes, motion: (v) => v === 'system' || v === 'reduced' || v === 'full' ? v : undefined, text: within(1, 1.3), captions: yes, faces: yes,
   sounds: within(...RANGE.sounds), music: within(...RANGE.music), back: (v) => (Array.isArray(v) && v.length === 2 && v.every((n) => within(0, 1)(n) === n) && v.some((n) => n > 0) ? v : undefined), voices: within(...RANGE.voices), push: yes,
   clips: yes,
   mic: (v) => (typeof v === 'string' && v.length < 300 ? v : undefined), light: within(...RANGE.light),
@@ -186,8 +192,15 @@ export function reset(what?: 'keys' | 'rest'): void {
 }
 
 const steady = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
-/** Do steps, landings and blows move the picture? */
-export const swaying = () => settings.sway ?? !steady?.matches;
+/** Read at use time, so changing the system preference works without reloading. */
+export const reducedMotion = () => settings.motion === 'reduced' || settings.motion === 'system' && !!steady?.matches;
+/** Reduced motion always takes precedence over an older shake preference. */
+export const swaying = () => !reducedMotion() && (settings.sway ?? true);
+steady?.addEventListener?.('change', () => { for (const f of told) f(); });
+if (typeof document !== 'undefined') follow(() => {
+  document.documentElement.dataset.motion = reducedMotion() ? 'reduced' : 'full';
+  document.documentElement.style.setProperty('--text-scale', String(settings.text));
+});
 
 // --- No sound at all --------------------------------------------------------------------------------------------------
 

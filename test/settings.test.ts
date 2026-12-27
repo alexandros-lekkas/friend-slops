@@ -9,6 +9,8 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
 });
 
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
 describe('what is stored', () => {
   it.each(['', 'null', '[]', '7', '{"look":"fast","fov":null,"keys":[1],"music":{},"first":0}', '{"look":', '{"keys":{"KeyW":"F5","KeyE":"ControlLeft"}}'])('falls back to how the game comes: %s', async (text) => {
     store.set('settings', text);
@@ -198,4 +200,39 @@ it('gives the sound back as loud as it was', async () => {
   expect([settings.sounds, settings.music]).toEqual([0, 0]);
   hush(false);
   expect([settings.sounds, settings.music]).toEqual([1, 0.4]);
+});
+
+
+describe('comfort', () => {
+  it('follows system motion live and allows an explicit choice', async () => {
+    let changed = () => {};
+    const media = { matches: false, addEventListener: (_: string, f: () => void) => { changed = f; } };
+    vi.stubGlobal('matchMedia', () => media);
+    const s = await load(), seen = vi.fn();
+    s.follow(seen);
+    expect(s.settings.motion).toBe('system');
+    expect(s.swaying()).toBe(true);
+    media.matches = true; changed();
+    expect(seen).toHaveBeenCalledTimes(2);
+    expect(s.reducedMotion()).toBe(true);
+    expect(s.swaying()).toBe(false);
+    s.choose('motion', 'full');
+    expect(s.reducedMotion()).toBe(false);
+    s.choose('sway', false);
+    expect(s.swaying()).toBe(false);
+    s.choose('sway', true); s.choose('motion', 'reduced');
+    media.matches = false; changed();
+    expect(s.swaying()).toBe(false);
+  });
+  it('validates and remembers text, motion and sound signs, and resets them', async () => {
+    store.set('settings', '{"motion":"fast","text":99,"captions":"no"}');
+    const s = await load();
+    expect(s.settings).toMatchObject({ motion: 'system', text: 1.3, captions: true });
+    s.choose('text', 0); expect(s.settings.text).toBe(1);
+    s.choose('text', 1.3); s.choose('motion', 'reduced'); s.choose('captions', false);
+    vi.runAllTimers();
+    expect((await load()).settings).toMatchObject({ text: 1.3, motion: 'reduced', captions: false });
+    s.reset('rest');
+    expect(s.settings).toMatchObject({ text: 1, motion: 'system', captions: true });
+  });
 });

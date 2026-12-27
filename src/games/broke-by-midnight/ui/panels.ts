@@ -69,6 +69,7 @@ export class Panels {
     const less = top < w.players[this.me].cash;
     if (can > 0) row.append(button(less ? `Max ${money(can)}` : 'All in', `chip all${this.all ? ' on' : ''}`, pick(() => { this.all = !this.all; })));
     else if (less) row.append(el('span', 'limit', `Limit ${money(top)}`));
+    for (const chip of row.querySelectorAll('button')) chip.ariaPressed = String(chip.classList.contains('on'));
     return row;
   }
   /** What I can still put on this table. */

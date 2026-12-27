@@ -7,6 +7,7 @@
  *   music ----------> /
  */
 import { clearLine, landHeight } from '../sim/island';
+import { caption } from '../captions';
 import { BANK } from './bank';
 import { desk, felt } from './desk';
 import { RATE, clamp01, type Wave } from './dsp';
@@ -353,10 +354,21 @@ export class Mixer {
   }
 
   play(name: string, o: Options = {}): Playing | undefined {
+    this.sign(name, o);
     const takes = this.buffers.get(name)?.filter(Boolean);
     if (!takes?.length) return undefined;
     const r = BANK[name];
     return this.start(name, takes[this.turnOf(name, takes.length, o.take)], r.lufs, { loop: r.loop, near: r.near, far: r.far, ...o });
+  }
+
+  /** Uses the very same walls, range and hearing threshold as playback, even with sound off. */
+  sign(name: string, o: Options = {}): void {
+    const r = BANK[name];
+    if (!r || (o.loop ?? r.loop) || o.bus === 'music' || o.gain === 0) return;
+    const v = { name, near: o.near ?? r.near ?? 4, far: o.far ?? r.far ?? 40, at: o.at,
+      dull: o.dull ?? 15000, loop: false, wall: 0, wallAt: -1 } as Voice;
+    const here = this.place(v);
+    if (r.lufs + 20 * Math.log10((o.gain ?? 1) * here.gain + 1e-6) >= FLOOR) caption(name, o.pan ?? here.pan, here.ahead);
   }
 
   /** One ear's half of a layer that has no place in the world. It starts silent. */

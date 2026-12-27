@@ -1,3 +1,4 @@
+import { reducedMotion } from '../../../settings';
 /** The scene, the camera and everybody in it. */
 import * as THREE from 'three';
 import { Wardrobe } from '../../../render/bodies';
@@ -56,7 +57,7 @@ const pace = () => new Promise<number>((done) => {
   const late = setTimeout(() => done(0), 3000);
   requestAnimationFrame((a) => requestAnimationFrame((b) => (clearTimeout(late), done(b - a))));
 });
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
 
 export class View {
   private wardrobe = new Wardrobe(['casino', 'guest', 'staff']);
@@ -351,7 +352,7 @@ export class View {
       if (cast?.last) this.stageLast().frame(dt, w!, cast.crew, cast.last.free, camera, cast.last.sign);
       else if (cast) (this.stage ??= new Stage(this.scene, this.weak, this.wardrobe)).frame(dt, cast, this.camera, this.mouse);
     }
-    if (!calm.matches) this.mist.time.value += dt;
+    if (!reducedMotion()) this.mist.time.value += dt;
     const time = w?.clock ?? this.mist.time.value;
     // One minute on the wall for each minute on the HUD. In the lobby it is always five to.
     const left = !w || w.phase === 'lobby' ? 5 : w.phase === 'day' ? Math.ceil(Math.max(0, w.until - time) * 240 / DAY) : 0;
@@ -474,12 +475,12 @@ export class View {
       at.set(him.x, 1.25, him.z);
       half = tall ? 0.44 : 0.26;
     }
-    const quick = cut || calm.matches ? 1 : 1 - Math.exp(-7 * dt);
+    const quick = cut || reducedMotion() ? 1 : 1 - Math.exp(-7 * dt);
     cam.position.lerp(eye, quick);
     this.look.lerp(at.sub(cam.position).normalize(), quick).normalize();
     cam.lookAt(eye.copy(cam.position).add(this.look));
     // The door shuts, and the picture shakes with it.
-    const slam = mine && options.shake && !calm.matches ? Math.max(0, 1 - Math.abs(t - slams(evicted(w).length) - 0.26) / 0.16) : 0;
+    const slam = mine && options.shake && !reducedMotion() ? Math.max(0, 1 - Math.abs(t - slams(evicted(w).length) - 0.26) / 0.16) : 0;
     if (slam) cam.rotateX(Math.sin(t * 90) * 0.012 * slam);
     cam.fov = 2 * Math.atan(half) * 180 / Math.PI;
   }
@@ -526,7 +527,7 @@ export class View {
     }
     this.following = false;
     this.bob += speed * dt * 2.3;
-    this.lean += ((down ? 0.3 : 0) - this.lean) * (1 - Math.exp(-10 * dt));
+    this.lean += ((down && options.shake ? 0.3 : 0) - this.lean) * (1 - Math.exp(-10 * dt));
     const eye = down ? 0.8 : HIGH - this.seatedness * 0.08;
     const want = new THREE.Vector3(pose.x, pose.y + eye + (options.shake ? Math.cos(this.bob) ** 2 * 0.03 * Math.min(1, speed / 4) : 0), pose.z);
     const framing = place && !down ? frameTable(place, want, this.tables.byKind.get(place.kind)!.camera, this.mouse, this.glance) : undefined;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reducedMotion } from '../../../../settings';
 import { detail } from '../../party/kit';
 import { TOP } from '../../render/furniture';
 import { GUESTS, Human } from '../../render/people';
@@ -64,7 +65,7 @@ export function scene(tables: Tables, [s]: number[]): Scene {
         const mine = h.p === viewer && w.players[h.p]?.at === s;
         const seen = r && order(r, i) < r.shown;
         const up = !seen ? 0 : t.phase === 'done' || order(r, i) + 1 < r.shown ? 1 : ease(0, 0.28, w.clock - t.until + LIFT);
-        const shaking = t.phase === 'run' ? 1 - ease(0.12, 0.83, age) : 0;
+        const shaking = t.phase === 'run' && !reducedMotion() ? 1 - ease(0.12, 0.83, age) : 0;
         const [x, z] = before(h.seat, 1.2, (mine ? 0.53 : 0.18) * up + 0.052 * shaking * Math.sin(age * 38 + i));
         const mesh = cups[i];
         mesh.visible = !mine || t.phase === 'deal' && age > 0.52 || t.phase === 'done';

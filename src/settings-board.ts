@@ -33,6 +33,8 @@ export class SettingsBoard {
   private wood?: HTMLImageElement[];
 
   constructor(private touch: boolean, whole: Whole) {
+    this.box.setAttribute('role', 'dialog');
+    this.box.ariaLabel = 'Settings';
     // A single group fits even when the phone is held sideways.
     const tabs = make('div', 'categories');
     const [sees, hears, display] = ['Camera', 'Audio', 'Display'].map((name, index) => {
@@ -60,9 +62,11 @@ export class SettingsBoard {
       this.toggle('Invert up and down', () => settings.flip, (on) => choose('flip', on)),
       this.pick('View', [['no', 'Third person'], ['yes', 'First person']], () => (settings.first ? 'yes' : 'no'), (v) => choose('first', v === 'yes')),
       this.slider('fov', 'Field of view'),
+      this.pick('Motion', [['system', 'System'], ['reduced', 'Reduced'], ['full', 'Full']], () => settings.motion, (v) => choose('motion', v as typeof settings.motion)),
       this.toggle('Camera shake', swaying, (on) => choose('sway', on)),
     );
     display.append(
+      this.pick('Text size', [['1', 'Normal'], ['1.3', 'Large']], () => String(settings.text), (v) => choose('text', Number(v))),
       this.slider('light', 'Brightness'),
       ...(PHONE || LEVEL !== 'high' ? [] : [this.toggle('Reactions', () => settings.faces, (on) => choose('faces', on))]),
       this.steady(),
@@ -70,7 +74,7 @@ export class SettingsBoard {
     // In a game this is a button of its own.
     const all = this.toggle('All sound', () => !silent(), (on) => hush(!on));
     all.classList.add('all');
-    hears.append(all, this.slider('sounds', 'Sounds'), this.slider('music', 'Music'), this.slider('voices', 'Voices'), this.talk(), this.microphone(), this.toggle('Voice and name in clips', () => settings.clips === true, (on) => choose('clips', on)));
+    hears.append(this.toggle('Sound signs', () => settings.captions, (on) => choose('captions', on)), all, this.slider('sounds', 'Sounds'), this.slider('music', 'Music'), this.slider('voices', 'Voices'), this.talk(), this.microphone(), this.toggle('Voice and name in clips', () => settings.clips === true, (on) => choose('clips', on)));
     // An iPhone needs its home screen for that, and gets the guide.
     if (whole.way === 'safari' || whole.way === 'chrome') {
       const row = make('div', 'set', '<span>Full screen</span>');

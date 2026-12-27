@@ -1,7 +1,7 @@
 .danger, .danger span { display: flex; justify-content: center; }
 .danger span { gap: 7px; }
 .danger svg[viewBox] { width: clamp(36px, 7dvh, 60px); filter: drop-shadow(0 3px 2px #1a080b); }
-#panel[data-kind=mines] .timer { font-size: 19px; font-variant-numeric: tabular-nums; color: #ffdf97; }
+#panel[data-kind=mines] .timer { font-size: calc((19px) * var(--text-scale, 1)); font-variant-numeric: tabular-nums; color: #ffdf97; }
 #panel[data-kind=mines] .soon { color: var(--red); animation: beat 0.4s infinite alternate; }
 @media (max-width: 640px) and (max-height: 690px) {
   #hud:has(#panel[data-kind=mines]:not([hidden])) #ranks { visibility: hidden; }
