@@ -1,4 +1,4 @@
-import { TICK } from './sim/game';
+import { TICK } from './sim/stride';
 
 /** So much is made good at once, in seconds: a few late pictures. */
 const AT_ONCE = 0.25;
