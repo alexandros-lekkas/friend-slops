@@ -1,15 +1,31 @@
-[data-inside=last-gasket] .gate-play > strong {
-  white-space: pre-line;
-  font-size: clamp(14px, 2.4vmin, 19px);
-  line-height: 1.28;
-  border-radius: 14px;
-  width: max-content;
-  max-width: calc(100vw - 140px);
+/* What to press, low in the picture where the hands are. */
+[data-inside=last-gasket] .gate-play > strong { top: auto; bottom: max(4vh, env(safe-area-inset-bottom)); white-space: pre; padding: 7px 20px; font-size: clamp(20px, 3.4vmin, 30px); z-index: 2; }
+[data-inside=last-gasket][data-gasket=squid] .gate-play > strong, [data-inside=last-gasket][data-gasket=crew] .gate-play > strong { animation: gasket-now 0.5s infinite alternate ease-in-out; }
+@keyframes gasket-now { to { scale: 1.18; background: var(--gold); color: var(--plate); } }
+
+/* An eye to the scope: a round picture in the dark, in a brass ring, with a cross and marks. */
+[data-inside=last-gasket]:is([data-gasket=scope], [data-gasket=squid]) .gate-play[data-screen=play]::before {
+  content: ''; position: absolute; inset: 0; --r: min(46vh, 47vw);
+  background:
+    linear-gradient(#ffe9bd70 0 0) center / 2px calc(var(--r) * 1.7) no-repeat, linear-gradient(#ffe9bd70 0 0) center / calc(var(--r) * 1.7) 2px no-repeat,
+    repeating-linear-gradient(90deg, #ffe9bd90 0 2px, transparent 2px calc(var(--r) * 0.17)) center / calc(var(--r) * 1.53) 12px no-repeat,
+    radial-gradient(circle, transparent calc(var(--r) * 0.72), #04181cb0 calc(var(--r) * 0.985), #3a2415 calc(var(--r) * 0.99), #e0a350 calc(var(--r) * 1.005), #8b5a2a calc(var(--r) * 1.035), #120d0b calc(var(--r) * 1.05), #0b0a0a 100%);
 }
-[data-inside=last-gasket]:not([data-gasket=helm]) .gate-play .move:nth-of-type(n+3),
-[data-inside=last-gasket][data-gasket=away] .gate-play .move {
-  display: none;
-}
-@media (pointer: fine) {
-  [data-inside=last-gasket] .gate-play .move { display: none; }
-}
+/* No names swim about in it. */
+[data-inside=last-gasket]:is([data-gasket=scope], [data-gasket=squid]) .gate-play > span { visibility: hidden; }
+/* What was rung last, in the top of the picture. */
+[data-inside=last-gasket][data-gasket=scope] .gate-play[data-screen=play]::after { position: absolute; left: 50%; top: calc(50% - min(39vh, 40vw)); translate: -50%; color: #ffb43c; font-size: 44px; text-shadow: 0 0 18px #ff8a00; }
+[data-gasket=scope][data-call='-1'] .gate-play::after { content: '◀'; }
+[data-gasket=scope][data-call='0'] .gate-play::after { content: '▲'; }
+[data-gasket=scope][data-call='1'] .gate-play::after { content: '▶'; }
+
+/* Thumbs: three arrows in a row, or one round button if there is something to do. */
+[data-inside=last-gasket] .gate-play .move { width: 74px; height: 74px; padding: 0; border-radius: 50%; font: 900 28px/1 sans-serif; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 2; }
+[data-inside=last-gasket] .gate-play .move:nth-child(1 of .move) { right: 100px; }
+[data-inside=last-gasket] .gate-play .move:nth-child(2 of .move) { right: 184px; }
+[data-inside=last-gasket] .gate-play .move:nth-child(3 of .move) { right: 16px; }
+[data-inside=last-gasket]:is([data-gasket=crew], [data-gasket=squid]) .gate-play .move:nth-child(1 of .move) { width: 96px; height: 96px; right: 22px; font-size: 0; animation: gasket-now 0.5s infinite alternate ease-in-out; }
+[data-inside=last-gasket]:is([data-gasket=crew], [data-gasket=squid]) .gate-play .move:nth-child(1 of .move)::before { content: '!'; font: 900 58px/1 Nunito, sans-serif; }
+[data-inside=last-gasket]:is([data-gasket=crew], [data-gasket=squid]) .gate-play .move:nth-child(n+2 of .move), [data-inside=last-gasket][data-gasket=away] .gate-play .move { display: none; }
+[data-inside=last-gasket][data-call='-1'] .gate-play .move:nth-child(2 of .move), [data-inside=last-gasket][data-call='0']:not([data-gasket=crew]) .gate-play .move:nth-child(1 of .move), [data-inside=last-gasket][data-call='1'] .gate-play .move:nth-child(3 of .move) { background: var(--gold); color: var(--plate); }
+@media (pointer: fine) { [data-inside=last-gasket] .gate-play .move { display: none; } }
