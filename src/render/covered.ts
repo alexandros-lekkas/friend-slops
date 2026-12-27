@@ -38,6 +38,12 @@ export class Covered {
   }
   private gl?: WebGL2RenderingContext;
 
+  dispose(): void {
+    if (this.query) this.gl?.deleteQuery(this.query);
+    this.query = null;
+    this.asked = false;
+  }
+
   /** Every picture. `wanted`: the name would be shown if nothing were in the way. True when it is whole. */
   whole(wanted: boolean, dt: number): boolean {
     this.plate.visible = wanted;
@@ -53,8 +59,7 @@ export class Covered {
       this.clear = covered ? 0 : Math.max(this.clear, 1e-6);
     } else if (++this.pictures > PATIENCE) {
       // Also after the card was reset: the old question is lost.
-      this.query = null;
-      this.asked = false;
+      this.dispose();
       this.pictures = 0;
       this.clear = CALM;
     }
