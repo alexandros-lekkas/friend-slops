@@ -2,7 +2,7 @@
  * list of beats) on the event and call update(camera, dt). No idle pose, timers or match state. */
 import * as THREE from 'three';
 import type { Body } from './bodies';
-import { CAST_WRIST, filesOf } from './cast';
+import { filesOf, wristOf } from './cast';
 import { inFront } from './foreground';
 import { fingers, POSES, sleeve, type HandPose } from './palms';
 
@@ -61,7 +61,7 @@ export class ActionHands extends THREE.Group {
     super();
     const who = filesOf(body.key)?.who;
     if (!who || !body.ready) throw new Error('ActionHands needs a finished cast body');
-    this.width = CAST_WRIST[3] * (body.outfit.build?.slim ?? 1);
+    this.width = wristOf(body.key)[3] * (body.outfit.build?.slim ?? 1);
     this.palm = new THREE.SkinnedMesh(fingers(new THREE.Color(who.skin)), body.material);
     const bones = [new THREE.Bone(), new THREE.Bone()];
     this.palm.add(...bones);
@@ -113,11 +113,12 @@ export class ActionHands extends THREE.Group {
     const e = eye.projectionMatrix.elements;
     const fit = Math.min(1, eye.aspect * 1.34);
     const scale = worldScale ?? fit / (0.73 * e[5]);
-    const depth = Math.max(z, eye.near + 0.24 * scale);
+    // The longest stroke must clear the near plane even at the broadest wrist.
+    const k = this.width * scale / 0.043;
+    const depth = Math.max(z, eye.near + 0.24 * Math.max(scale, k));
     this.visible = true;
     palm.position.set((x * dir + e[8]) * depth / e[0], (y * fit + fit - 1 + e[9]) * depth / e[5], -depth);
     palm.quaternion.setFromEuler(turn.set(-pitch * rad, twist * dir * rad, roll * dir * rad, 'ZXY'));
-    const k = this.width * scale / 0.043;
     palm.scale.set(dir * k, k, k);
     const weights = palm.morphTargetInfluences!;
     weights.fill(0);
