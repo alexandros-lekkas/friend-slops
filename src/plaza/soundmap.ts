@@ -1,5 +1,5 @@
 /** The same ground as the walkers and the same paths as the grass. No renderer needed. */
-import { FALLS, GATES, LADDER, PAD, ROCKS, TREES, ground, inland, land, padOf, terraceAt, traffic } from './layout';
+import { FALLS, GATES, LADDER, PAD, ROCKS, TREES, ground, inland, land, padOf, terraceAt, traffic, type Gate } from './layout';
 
 export type Surface = 'stone' | 'dirt' | 'grass' | 'planks' | 'water';
 type Source = { at: [number, number]; near: number; far: number; sound: 'falls' | 'treehouse' | 'totem' | 'midnight' | 'hammer' };
@@ -10,6 +10,13 @@ export interface SoundMap {
 }
 
 const doors: Record<string, Source['sound']> = { 'hungry-totem': 'totem', 'broke-by-midnight': 'midnight' };
+export function gateSources(gates: readonly Gate[]): Source[] {
+  return gates.flatMap((gate): Source[] => {
+    const sound = doors[gate.game];
+    return sound ? [{ at: padOf(gate), near: PAD, far: 6, sound }] : [];
+  });
+}
+
 export const SOUNDMAP: SoundMap = {
   surface(x, z) {
     const height = ground(x, z);
@@ -24,9 +31,6 @@ export const SOUNDMAP: SoundMap = {
   sources: [
     { at: FALLS, near: 3, far: 20, sound: 'falls' },
     { at: [LADDER.x, LADDER.z - LADDER.run * LADDER.steps], near: 2, far: 5, sound: 'treehouse' },
-    ...GATES.flatMap((gate): Source[] => {
-      const sound = doors[gate.game];
-      return sound ? [{ at: padOf(gate), near: PAD, far: 6, sound }] : [];
-    }),
+    ...gateSources(GATES),
   ],
 };

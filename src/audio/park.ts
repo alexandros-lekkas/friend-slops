@@ -102,7 +102,9 @@ export class Park {
       if (!w.grounded) continue;
       const surface = this.map.surface(w.x, w.z);
       const strength = jump ? 1.04 : (steps % 2 ? 0.63 : 0.87) * (w.speed > 5 ? 1.1 : 1);
-      this.play(surface === 'stone' || surface === 'dirt' ? `step-${surface}` : `plaza-step-${surface}`, { gain: gain * strength * (surface === 'water' ? 0.75 : 1), pan, rate: (jump ? 0.86 : 1.04) + Math.random() * 0.12 });
+      this.play(`plaza-step-${surface}`, {
+        gain: gain * strength * (surface === 'water' ? 0.75 : 1), pan, rate: (jump ? 0.86 : 1.04) + Math.random() * 0.12,
+      });
     }
     for (const [id, feet] of this.feet) if (feet.seen !== this.frame) {
       this.feet.delete(id);
@@ -145,6 +147,8 @@ export class Park {
       const gain = t * t * (3 - 2 * t);
       if (gain > (hear.get(sound)?.gain ?? 0.01)) hear.set(sound, { gain, pan: side(dx, dz, yaw) });
     }
+    // The treehouse is high above the pool. Leave room for the timbers in the shelter of its roof.
+    const shelter = hear.get('treehouse')?.gain ?? 0;
     for (const sound of Object.keys(layers) as (keyof typeof layers)[]) {
       const { gain = 0, pan = 0 } = hear.get(sound) ?? {};
       if (sound === 'treehouse' && gain > 0.5 && now >= this.creak) {
@@ -155,12 +159,17 @@ export class Park {
         this.play('plaza-laugh', { gain, pan, rate: 0.93 + Math.random() * 0.16 });
         this.laugh = now + 7 + Math.random() * 9;
       }
+      if (sound === 'totem' || sound === 'midnight') {
+        this.music = Math.min(this.music, 1 - (sound === 'totem' ? 0.29 : 0.46) * gain);
+      }
       for (const name of layers[sound]) {
         const band = name === 'plaza-midnight';
         // Share the island's water and embers, set further back here.
-        const level = name === 'fire' ? 0.38 : name === 'falls' ? 0.46 : 1;
-        this.loop(name, gain * level, pan, band ? now - this.band.plazaStart + 8 : now, band);
-        if (band) this.music = 1 - 0.46 * gain;
+        let level = gain;
+        if (name === 'fire') level *= 0.38;
+        if (name === 'falls') level *= 0.46 * (1 - 0.77 * shelter);
+        if (name === 'plaza-chips') level *= gain;
+        this.loop(name, level, pan, band ? now - this.band.plazaStart + 8 : now, band);
       }
     }
   }

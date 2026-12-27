@@ -1,12 +1,12 @@
 import { expect, it, vi } from 'vitest';
 import { Sound } from '../src/audio';
 import { BANK, order, render } from '../src/audio/bank';
-import { loudness, peak, seeded, thinned } from '../src/audio/dsp';
+import { bright, loudness, peak, seeded, thinned } from '../src/audio/dsp';
 import { FAIR } from '../src/audio/fair';
 import type { Mixer, Options } from '../src/audio/mixer';
 import { Park } from '../src/audio/park';
 import { ARRIVE, BRIDGES, FALLS, GATES, LADDER, ROCKS, SEATS, TERRACES, padOf } from '../src/plaza/layout';
-import { SOUNDMAP, type SoundMap, type Surface } from '../src/plaza/soundmap';
+import { gateSources, SOUNDMAP, type SoundMap, type Surface } from '../src/plaza/soundmap';
 
 const body = (peer: string) => ({ peer, room: 0, x: 0, z: ARRIVE, speed: 4, grounded: true, actor: { person: { steps: 0 } } });
 function park(surface = SOUNDMAP.surface, sources: SoundMap['sources'] = SOUNDMAP.sources, trees = SOUNDMAP.trees) {
@@ -58,7 +58,7 @@ it('hears each surface at the actual footfalls', () => {
   step();
   step();
   expect(names().filter((n) => /step-|hop|land/.test(n))).toEqual([
-    'step-dirt', 'step-stone', 'plaza-step-grass', 'plaza-step-planks', 'plaza-step-water', 'plaza-hop', 'plaza-land', 'plaza-step-water',
+    'plaza-step-dirt', 'plaza-step-stone', 'plaza-step-grass', 'plaza-step-planks', 'plaza-step-water', 'plaza-hop', 'plaza-land', 'plaza-step-water',
   ]);
 });
 
@@ -93,7 +93,11 @@ it('keeps my own jump and only the closest two in a crowd, including ties', () =
 });
 
 it('turns towards the falls, hears only the nearest door and leaves the clearing silent on exit', () => {
-  const { me, step, heard, p, names } = park();
+  const gates = [GATES[0], { game: 'broke-by-midnight' as const, turn: 0.84, color: '#8f2d32' }];
+  expect(SOUNDMAP.sources.some((s) => s.sound === 'midnight')).toBe(GATES.some((g) => g.game === 'broke-by-midnight'));
+  const { me, step, heard, p, names } = park(undefined, [
+    ...SOUNDMAP.sources.filter((s) => s.sound === 'falls' || s.sound === 'treehouse'), ...gateSources(gates),
+  ]);
   step([], Math.PI, true);
   expect(names()).toEqual(['plaza-fair']);
   me.x = 0; me.z = 0;
@@ -105,11 +109,13 @@ it('turns towards the falls, hears only the nearest door and leaves the clearing
   step([], 0);
   expect(water.opts.pan).toBeGreaterThan(0);
   expect(water.opts.gain).toBeGreaterThan(before);
+  const pool = water.opts.gain!;
   me.x = LADDER.x; me.z = LADDER.z - 2;
   step();
   expect(names()).toContain('plaza-creak');
+  expect(water.opts.gain!).toBeLessThan(pool / 3);
   const live = () => heard.filter((v) => BANK[v.name].loop && !v.stop.mock.calls.length).map((v) => v.name);
-  for (const gate of GATES) {
+  for (const gate of gates) {
     const [x, z] = padOf(gate);
     me.x = x / 2; me.z = z / 2;
     step();
@@ -119,7 +125,7 @@ it('turns towards the falls, hears only the nearest door and leaves the clearing
     const casino = gate.game === 'broke-by-midnight';
     expect(live().filter((name) => !['falls', 'plaza-fair'].includes(name))).toEqual(
       casino ? ['plaza-midnight', 'plaza-chips'] : ['fire', 'plaza-temple']);
-    expect(p.music < 1).toBe(casino);
+    expect(p.music).toBeCloseTo(casino ? 0.54 : 0.71);
   }
   expect(names()).toContain('plaza-laugh');
   expect(heard.find((v) => v.name === 'plaza-midnight')?.opts.bus).toBe('music');
@@ -169,6 +175,7 @@ it('ducks music through a word, honours muted effects and leaves the deeper voic
   sound.chirp('chirp-o', 1, 1);
   expect(mix.duck).toHaveBeenCalledTimes(2);
   expect(mix.duck).toHaveBeenCalledWith(0.65, 0.34);
+  expect(mix.play).toHaveBeenLastCalledWith('chirp-o', expect.objectContaining({ gain: 0.38 }));
   expect(mix.lean).toHaveBeenLastCalledWith(0.75);
   expect(mix.beneath).toHaveBeenLastCalledWith(0.36);
   Object.assign(sound, { chosen: [0, 1] });
@@ -178,7 +185,7 @@ it('ducks music through a word, honours muted effects and leaves the deeper voic
   expect(mix.play).toHaveBeenCalledTimes(3);
 });
 
-it('keeps the plaza below Slop and its loops continuous at both sample rates', () => {
+it('keeps the plaza under the chirp reference with continuous loops at every playback rate', () => {
   const phone = new Set(order(2).map(([n]) => n));
   for (const [name, recipe] of Object.entries({ ...FAIR, falls: BANK.falls, fire: BANK.fire })) {
     expect(phone.has(name), name).toBe(true);
@@ -188,7 +195,9 @@ it('keeps the plaza below Slop and its loops continuous at both sample rates', (
     expect(loudness(x) + 20 * Math.log10(gain), name).toBeLessThan(BANK['chirp-a'].lufs - 2);
     expect(loudness(x), name).toBeCloseTo(recipe.lufs, 0);
     if (!recipe.loop) continue;
-    for (const y of [x, thinned(x, 2, true)]) {
+    const compact = recipe.dull || !bright(x);
+    for (const by of new Set([1, compact ? 2 : 1, recipe.narrow ? 4 : compact ? 2 : 1.5])) {
+      const y = thinned(x, by, true);
       let power = 0;
       for (let i = 1; i < y.length; i++) power += (y[i] - y[i - 1]) ** 2;
       const seam = Math.abs(y[0] - y[y.length - 1]);
