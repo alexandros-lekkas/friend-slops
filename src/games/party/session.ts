@@ -163,7 +163,7 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
         const news = publicNews ?? changed(now, remote.told ?? new Map());
         const fields = remote.fresh || this.finished ? [...now] : news;
         const data = fields.length ? join(fields) : undefined;
-        this.send(peer, { t: 'snap', c: r(w.clock), f, a: remote.last, countdown: this.countdown, ...(this.finished && { final: true }), ...(remote.fresh || this.finished ? { w: data } : data && { d: data }), ...(this.out.length && { e: this.out }) });
+        this.send(peer, { t: 'snap', c: r(w.clock), f, a: remote.last, ...(this.countdown && { countdown: this.countdown }), ...(this.finished && { final: true }), ...(remote.fresh || this.finished ? { w: data } : data && { d: data }), ...(this.out.length && { e: this.out }) });
         remote.fresh = false;
         if (!publicNow) remote.told = now;
       }

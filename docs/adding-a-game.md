@@ -131,7 +131,7 @@ export default game({
 | `players` | `[fewest, most]`, up to 8 | needed |
 | `rules` | From rules.ts | needed |
 | `winner(w)` | The seat that won, or words such as `'Draw'` | needed |
-| `scene(scene, signal)` | Build the place once. Return `(w, dt, seconds, me, people) => { … }` to move things in every picture, in the lobby too, where `w` is a world that has not begun. `people[seat].head`, `.chest` and `.hand` carry whatever you `add` to them. Give `signal` to listeners and downloads | needed |
+| `scene(scene, signal, juice)` | Build the place once. Return `(w, dt, seconds, me, people) => { … }` to move things in every picture, in the lobby too, where `w` is a world that has not begun. `people[seat].head`, `.chest` and `.hand` carry whatever you `add` to them. Give `signal` to listeners and downloads | needed |
 | `mood` | Light, sky and fog: `day` or `night` from `src/render/light.ts`, or your own, as below | `day`, the light of the plaza |
 | `color` | Of the main button | `'#ffc044'` |
 | `style` | `{ letters, plate, font? }`: colours of the writing and of the plate under it, and a CSS font | dark on cream |
@@ -142,7 +142,7 @@ export default game({
 | `outfit` | Clothes for everybody, a name from `WEARS` in `src/render/cast.ts` | `'plaza'`, their own |
 | `prompt(w, me)` | One short line at the top | none |
 | `buttons` | `[{ label: 'Push', key: 'KeyE', action: { k: 'push' } }]`. KeyE, KeyF and KeyG are X, Y and B on a gamepad | none |
-| `event(e, me, sound)` | What to do with an event from the rules, such as `sound.effect('knock')`. The names are in `effects` in `src/audio.ts` | nothing |
+| `event(e, me, sound, juice)` | What to do with an event from the rules, such as `sound.effect('knock')`. The names are in `effects` in `src/audio.ts` | nothing |
 
 The light is `{ ...day, … }` with any of these. `sun: [colour, strength]` and the `direction: [x, y, z]` it comes from. `sky: [above, below, strength]` is the soft light, `fog: [colour, density]`, `zenith` the top of the sky, or `false` indoors. `lamps: [reach, decay, count]` makes `scene.lights`, which you place and give an `intensity`. `exposure`, `saturation` and `contrast` are of the whole picture, and `glow` (from how bright on) and `bloom` (how much) of what shines. `skin: [r, g, b]` multiplies the light on faces: `[0.82, 1.08, 1.12]` keeps them from turning orange in a sunset.
 
@@ -185,6 +185,8 @@ event(e, me, sound, juice) {
 ```
 
 Call only the effects that fit the event. A fifth argument to `burst` changes its strength. `scene(scene, signal, juice)` also gets the pool; emit a burst once when something happens, not in every picture. Shake and kick respect the motion setting and reduced motion. These effects are local pictures, never rules or network state.
+
+The pool shares the island's particle renderer and keeps up to 64 footprints. In a Chrome sample with all five bursts and footprints, it added two draw calls; the scene used three calls and at most 15,146 triangles including the ground.
 
 ## When the host leaves
 
