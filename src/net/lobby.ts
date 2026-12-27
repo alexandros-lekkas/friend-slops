@@ -61,9 +61,11 @@ type FromHost =
   | { t: 'info'; match: number; info: Info }
   /** full: no room. old: not the same version of the game. bye: the host closed the room on purpose. twin: another tab has your key, as a copy of a tab does. */
   | { t: 'full' | 'twin' }
-  | { t: 'old'; playing?: boolean }
+  | { t: 'old'; playing?: boolean; build?: string }
   /** `heir`: one of the others goes on hosting. */
-  | { t: 'bye'; heir?: boolean };
+  | { t: 'bye'; heir?: boolean }
+  /** Only the room changes hands, with whose turn it is and which nights it has had. Nobody waiting outside a match gets the match or its secrets. */
+  | { t: 'room'; room?: string; turns?: string; rounds?: string; deck?: string; welcome?: string[] };
 /** `key` is how someone who reloads gets their own place back. */
 type FromGuest =
   /** `rest`: left the match and sits in the menu, but wants to hear whether it still runs. */
@@ -157,7 +159,7 @@ export interface LobbyEvents {
   /** The room is mine to host now, or somebody else's. */
   moved?(hosting: boolean): void;
   /** Somebody here has another version of the game. For a guest that is the host, who may be in a match, and it is said `again` until one of the two has a new page. */
-  other?(playing: boolean, again: boolean): void;
+  other?(playing: boolean, again: boolean, build?: string): void;
 }
 
 const FIND_TIME = 30000;
@@ -210,7 +212,7 @@ const DUEL_REST = 9000;
 const DUEL_FILM = 4000;
 const WHY = {
   lost: 'Could not reach that room. Check the code, or both reload the page.',
-  blocked: 'Your networks do not let you connect. Try the same Wi-Fi, or one phone\'s hotspot.',
+  blocked: 'Could not connect. Try another network or share a hotspot.',
   offline: 'Could not get online. Check your connection.',
   full: 'That room is full. Press Play to open your own.',
   old: 'You and your friend have different versions. Both reload the page.',
@@ -338,7 +340,7 @@ export class Lobby {
     if (hosting) queueMicrotask(() => { if (this.closed || this.revive(resume)) return; if (!resume) this.on.keep?.(undefined); this.announce(); });
     else {
       if (resume) this.lookFirst(resume);
-      else this.giveUpAfter(FIND_TIME);
+      else this.waitForRoom(FIND_TIME);
       this.watch();
     }
   }
@@ -384,7 +386,7 @@ export class Lobby {
           // Gone to get the new page, I hope.
           if (this.differs && !this.playing) {
             // On a slow phone that takes far longer than a reload, and it is no reason to send me home.
-            this.giveUpAfter(ROOM_TIME, WHY.left);
+            this.waitForRoom(ROOM_TIME, WHY.left);
             this.on.waiting?.();
             // Their new page finds me by itself. Coming in anew just then would cut that short.
             clearTimeout(this.seeker);
@@ -507,6 +509,17 @@ export class Lobby {
     this.giveUpAfter(8000);
   }
 
+  /** A former host still has the room proof in this tab. Try the relays again before using it. */
+  private waitForRoom(ms: number, why?: string): void {
+    this.giveUpAfter(ms, why);
+    if (this.resting || !roomSecret(this.code)) return;
+    clearTimeout(this.successor);
+    this.successor = setTimeout(() => {
+      if (this.closed || this.hosting || this.hostPeer || this.proved || this.playing || this.first || this.sawEnd || !roomSecret(this.code)) return;
+      this.become(undefined, 0);
+    }, ALONE_AFTER) as unknown as number;
+  }
+
   private giveUpAfter(ms: number, why?: string): void {
     clearTimeout(this.timer);
     this.timer = globalThis.setTimeout(() => {
@@ -569,7 +582,7 @@ export class Lobby {
     if (message.t !== 'hello' || !this.limit(peer).hello.ok()) return;
     if (message.build !== BUILD) {
       this.on.other?.(false, false);
-      return this.tell(peer, { t: 'old', playing: !!this.host });
+      return this.tell(peer, { t: 'old', playing: !!this.host, ...(this.host && { build: BUILD }) });
     }
     // Who read the results with me is settled before anybody comes back: they may still be playing with somebody else.
     this.noteEnd();
@@ -852,6 +865,17 @@ export class Lobby {
     return JSON.stringify(pack);
   }
 
+  /** The evening goes on: whose turn it is, the score and the nights so far. */
+  private goOnWith({ turns, rounds, deck }: { turns?: string; rounds?: string; deck?: string }): void {
+    this.turns = new Turns(turns);
+    this.rounds = new Rounds(rounds);
+    this.deal(deck);
+    // A reload in the waiting room knows only what this tab has kept.
+    this.shelve(`turns ${this.code}`, this.turns.saved);
+    this.shelve(`rounds ${this.code}`, this.rounds.saved);
+    this.shelve(`deck ${this.code}`, this.deck.saved);
+  }
+
   /** The match of before the reload goes on once the others are back. The first night begins again. `seen`: what I saw of it as a guest, for when the pack is no good. */
   private revive(resume?: string, seen?: GuestSession): boolean {
     if (!resume) return false;
@@ -861,13 +885,7 @@ export class Lobby {
       this.places = new Map(pack.places);
       this.late = new Set(pack.late);
       this.left = new Set(pack.left);
-      this.turns = new Turns(pack.turns);
-      this.rounds = new Rounds(pack.rounds);
-      this.deal(pack.deck);
-      // A reload in the waiting room knows only what this tab has kept.
-      this.shelve(`turns ${this.code}`, this.turns.saved);
-      this.shelve(`rounds ${this.code}`, this.rounds.saved);
-      this.shelve(`deck ${this.code}`, this.deck.saved);
+      this.goOnWith(pack);
       if (pack.match && !isIsland(pack.match.game.map, pack.match.game.size)) throw new Error('no such island');
       const { duel } = pack;
       this.duel = isDuel(duel) && isIsland(pack.ground, DUEL_SIZE) && this.key !== this.foeKey() ? duel : undefined;
@@ -1034,12 +1052,20 @@ export class Lobby {
     this.leaving = false;
     // Not to somebody whose phone is locked, while another is awake: nobody would run it.
     const asleep = (peer: string) => !!this.host?.silent(peer);
-    const [heir, ...rest] = [...this.next].sort((a, b) => +asleep(a) - +asleep(b));
-    if (!this.hosting || !pack || !heir) return false;
+    const next = this.next;
+    const roomOnly = !pack || !next.length;
+    const [heir, ...rest] = (roomOnly ? [...this.guests.keys()] : next).sort((a, b) => +asleep(a) - +asleep(b));
+    if (!this.hosting || !heir) return false;
     if (this.host) this.host.paused = true;
-    const data = base64(await squeeze(pack));
-    const parts = cut(data);
+    const parts = roomOnly ? [] : cut(base64(await squeeze(pack)));
     if (this.closed || !this.guests.has(heir) || !parts) return false;
+    if (roomOnly) {
+      // Whose turn it was last is who the killer is, as long as that match runs.
+      const turns = this.running ? JSON.stringify((JSON.parse(this.turns.saved) as string[]).slice(0, -1)) : this.turns.saved;
+      // A closed room still admits the old host and friends who were away, but nobody sent away.
+      const welcome = this.shut ? [this.key, ...this.welcome].filter((key) => !this.barred.has(key)) : undefined;
+      this.tell(heir, { t: 'room', room: roomSecret(this.code), turns, rounds: this.rounds.saved, deck: this.deck.saved, welcome });
+    }
     for (const part of parts) this.tell(heir, { t: 'yours', ...part });
     for (const peer of rest) this.tell(peer, { t: 'bye', heir: true });
     // Nothing I still say or keep counts from here.
@@ -1050,7 +1076,7 @@ export class Lobby {
     this.on.keep?.(undefined);
     this.on.moved?.(false);
     // Closing the line loses what is still on its way.
-    await new Promise((done) => setTimeout(done, 400 + 200 * (parts.length - 1)));
+    await new Promise((done) => setTimeout(done, 400 + 200 * Math.max(0, parts.length - 1)));
     this.link.close();
     return true;
   }
@@ -1113,8 +1139,8 @@ export class Lobby {
   private reading = false;
 
   /** I run the match from here. `more`: it changes hands. */
-  private become(pack: string, more: number): void {
-    try {
+  private become(pack: string | undefined, more: number): void {
+    if (pack) try {
       const all = JSON.parse(pack) as Pack;
       // A duel cannot change hands: one of the two is gone.
       if (more && (all.duel || this.dueling)) pack = JSON.stringify(Object.assign(all, { match: undefined, duel: undefined, over: true }));
@@ -1146,7 +1172,8 @@ export class Lobby {
     else this.call();
     this.on.moved?.(true);
     if (gone !== undefined) this.on.off?.(gone);
-    this.revive(pack, gone === undefined ? seen : undefined);
+    if (pack) this.revive(pack, gone === undefined ? seen : undefined);
+    else this.on.keep?.(undefined);
     this.term += more;
     // A phone may close this page without a word. Its browser has to know by then that the room is mine.
     if (this.reading) this.keepUp();
@@ -1678,7 +1705,14 @@ export class Lobby {
         this.looking = false;
         this.on.moved?.(false);
       }
-      return this.on.other!(message.playing === true, again);
+      return this.on.other!(message.playing === true, again, message.build);
+    }
+    if (message.t === 'room' && this.hostPeer && !this.resting && !this.playing && !this.first) {
+      setRoomSecret(message.room);
+      this.shut = Array.isArray(message.welcome);
+      this.welcome = new Set(this.shut ? message.welcome : []);
+      this.goOnWith(message);
+      return this.become(undefined, 1);
     }
     if (message.t === 'bye' && this.hostPeer) {
       if ((!this.playing || this.dueling) && !this.first && message.heir !== true) return this.close(WHY.left);
@@ -1891,10 +1925,14 @@ export class Lobby {
       return this.on.waiting?.();
     }
     this.on.waiting?.();
-    this.giveUpAfter(this.sawEnd ? STAY_TIME : ROOM_TIME, WHY.left);
     clearTimeout(this.successor);
-    if (this.sawEnd) this.successor = setTimeout(() => this.succeed(performance.now()), ALONE_AFTER) as unknown as number;
-    else this.guest = undefined;
+    if (this.sawEnd) {
+      this.giveUpAfter(STAY_TIME, WHY.left);
+      this.successor = setTimeout(() => this.succeed(performance.now()), ALONE_AFTER) as unknown as number;
+    } else {
+      this.guest = undefined;
+      this.waitForRoom(ROOM_TIME, WHY.left);
+    }
   }
 
   /** `returning`: the page is only being reloaded, so friends should wait a moment. */

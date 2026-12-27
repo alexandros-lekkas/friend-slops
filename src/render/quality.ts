@@ -302,13 +302,27 @@ class Quality {
     return Math.max(Math.min(screen, 1, Math.sqrt((few ? LEAST_FEW : LEAST) / area)), size * Math.min(screen, sharp, Math.sqrt(pixels / area)));
   }
 
+  /** A fast graphics card can hide a very slow processor from the menu probe. */
+  private firstFrames = 0;
+  private overloaded = 0;
   /** Call once for each frame of a match: seconds since the last one, and how many of them the page itself was busy with it. */
   frame(dt: number, busy = 0): void {
     if (!this.free || (page && document.hidden)) return;
     const { governor } = this;
     this.played = true;
     this.gap = Math.max(dt, 0.004);
-    if (governor.frame(dt, Math.max(busy, this.worked))) this.apply();
+    const work = Math.max(busy, this.worked);
+    // At ten pictures a second the usual three-second trial costs most of the opening.
+    // Ignore isolated stalls and a slow display where the page itself has time to spare.
+    if (this.drawn === 'auto' && this.firstFrames < 10) {
+      this.firstFrames++;
+      if (dt >= 0.05 && work >= 0.035 && ++this.overloaded === 6 && this.step < this.rungs.length - 1) {
+        governor.step = this.rungs.length - 1;
+        governor.calm(0.6);
+        this.apply();
+      }
+    }
+    if (governor.frame(dt, work)) this.apply();
     this.remember(dt);
   }
   /** Seconds the page worked for the last picture in all: the match, the signs and the sounds too. */
@@ -367,7 +381,7 @@ class Quality {
   private seen: number[] = [];
   private gap = 1;
   /** The same for the set behind the menu, with the millions of pixels it had. What it says is known before the first match. */
-  get asks(): boolean { return this.free && !this.asked; }
+  get asks(): boolean { return this.free && !this.asked && !this.played && !(kept.choice === 'auto' && (this.loose ? kept.loose : kept.step)); }
   private asked = false;
   menu(seconds: number, pixels: number): void {
     if (!this.free || this.played || (kept.choice === 'auto' && (this.loose ? kept.loose : kept.step)) || seconds <= 0) return;
@@ -383,6 +397,7 @@ class Quality {
   }
   /** Another island: the first moments after loading say nothing. */
   between(): void {
+    this.firstFrames = this.overloaded = 0;
     this.worked = 0;
     this.seen = [];
     this.governor.calm(0.4, true);

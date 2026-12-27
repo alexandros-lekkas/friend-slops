@@ -1,4 +1,5 @@
 /** The screens around a match: name signs over the live scene, the room, pause and results. */
+import { oneName, type NameBox, type Spot } from './render/onename';
 import { cleanLook } from './safe';
 import { pictureHeight } from './glass';
 import { mark } from './still';
@@ -41,7 +42,6 @@ export const fit = (name: string, room: number): string => String(Math.max(0.6, 
 
 // --- Signs over people --------------------------------------------------------------------------------------
 
-export interface Spot { x: number; y: number; feet: number; id: number }
 const sizes = new WeakMap<HTMLElement, [w: number, h: number]>();
 const measure = new ResizeObserver((list) => list.forEach(({ target }) => sizes.set(target as HTMLElement, [(target as HTMLElement).offsetWidth, (target as HTMLElement).offsetHeight])));
 
@@ -126,18 +126,25 @@ function inspectCamper(e: MouseEvent): void {
     }
   });
 }
-/** Hang each sign over its head, inside the screen, never on a button and never one on top of another. */
-export function hangOnPlaza(rows: HTMLElement[], spots: (Spot & { hidden?: boolean })[]): void {
-  rows.forEach((row, i) => {
-    const s = spots[i];
-    const away = !s || !!s.hidden || row.classList.contains('mine');
-    row.classList.toggle('off', away);
-    if (away) return;
-    // Smaller far away, but always legible.
-    row.style.scale = Math.max(0.62, Math.min(1, (s.feet - s.y) / 190)).toFixed(2);
+/** When two friends line up, keep the nearer name, as in a match. */
+const gone = new Set<number>();
+export function hangOnPlaza(rows: HTMLElement[], spots: Spot[]): void {
+  const names: NameBox[] = [];
+  rows.forEach((row, id) => {
+    const s = spots[id];
+    if (!s || s.hidden || row.classList.contains('mine')) return;
+    const scale = Math.max(0.62, Math.min(1, (s.feet - s.y) / 190));
+    const [wide, high] = sizes.get(row) ?? [0, 0];
+    const w = wide * scale / 2, h = high * scale / 2;
+    if (s.x - w < 4 || s.x + w > innerWidth - 4 || s.y - 2 * h < 0 || s.y > pictureHeight()) return;
+    names.push({ id, x: s.x, y: s.y - h, w, h, far: s.y - s.feet });
+    row.style.scale = scale.toFixed(2);
     row.style.translate = `${s.x.toFixed(1)}px ${s.y.toFixed(1)}px`;
   });
+  oneName(names, gone);
+  rows.forEach((row, i) => row.classList.toggle('off', gone.has(i) || !names.some(n => n.id === i)));
 }
+/** Hang each sign over its head, inside the screen, never on a button and never one on top of another. */
 export function hangSigns(rows: (HTMLElement | undefined)[], spots: Spot[]): void {
   // The home sign sits between the fire and Play on a tall phone.
   if (innerWidth <= pictureHeight() * 1.1 && rows.length === 1 && rows[0]?.id === 'self' && !$('home').hidden && spots[0]) {

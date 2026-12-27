@@ -2,6 +2,7 @@
 import { idleInput, type Input } from './sim/game';
 import { clamp } from './sim/island';
 import { choose, meant, settings, usable } from './settings';
+import { Steering } from './steering';
 import { Touch } from './touch';
 
 /** Q let go sooner than this, in ms, was a tap. */
@@ -11,21 +12,13 @@ const PAD: [button: number, key: string][] = [
   [0, 'Space'], [1, 'KeyG'], [2, 'KeyE'], [3, 'KeyF'], [4, 'KeyQ'], [6, 'Grab'], [5, 'Click'], [7, 'Click'],
   [10, 'ShiftLeft'], [11, 'KeyV'], [12, 'KeyL'], [13, 'KeyB'], [15, 'KeyR'], [8, 'Tab'], [9, 'Escape'],
 ];
-/** Nothing until the stick has really moved, then a gentle start. */
-const bend = (x: number, y: number) => {
-  const size = Math.hypot(x, y);
-  const pull = clamp((size - 0.16) / 0.78, 0, 1);
-  return size ? { x: (x / size) * pull, y: (y / size) * pull } : { x: 0, y: 0 };
-};
 
-export class Controls {
-  yaw = 0;
-  pitch = 0.05;
+export class Controls extends Steering {
   /** From behind, your body aims a little beside the camera, so that the dot is true: render/camera.ts. */
   lead = { yaw: 0, pitch: 0 };
   /** Through your own eyes. V switches. */
   get first(): boolean { return settings.first; }
-  set first(on: boolean) { choose('first', on); }
+  set first(on: boolean) { choose('first', on); this.tilt(0); }
   /** How far the view turns for a move of the mouse, the stick or a finger. 1 is normal. */
   get sense(): number { return (this.touch ? settings.finger : settings.look) * this.slow; }
   /** Less than 1 while you aim (render/camera.ts). */
@@ -44,7 +37,6 @@ export class Controls {
   }
   private lastMove = 0;
   private lastTime = 0;
-  private down = new Set<string>();
   private taps = new Set<string>();
   /** What the mouse holds down. */
   private clicked = new Set<string>();
@@ -75,24 +67,24 @@ export class Controls {
   pocketed = false;
 
   constructor(private canvas: HTMLCanvasElement, private onLock: (locked: boolean) => void) {
+    super();
     addEventListener('keydown', (e) => {
       if (!this.active || e.metaKey) return;
       // Many crouch with Control out of habit. That must not swallow the other keys.
-      if (e.ctrlKey) e.preventDefault();
+      if (e.ctrlKey || (usable(e.code) && !e.altKey)) e.preventDefault();
       if (e.code === 'Escape' && (this.padded || this.loose)) return this.pause();
-      if (usable(e.code) && !e.altKey) e.preventDefault();
       const key = meant(e);
-      if (key === 'KeyV' && !e.repeat) this.setFirst(!this.first);
-      if (!e.repeat) this.tap(key);
-      if (key === 'KeyQ' && !e.repeat) {
+      if (e.repeat) return void this.down.add(key);
+      this.press(key);
+      if (key === 'KeyQ') {
         this.raisedAt = this.armed && !this.sighted ? e.timeStamp : -1;
         this.sighted = false;
       }
-      this.down.add(key);
     });
     addEventListener('keyup', (e) => {
-      this.down.delete(meant(e));
-      if (meant(e) === 'KeyQ') {
+      const key = meant(e);
+      this.lift(key);
+      if (key === 'KeyQ') {
         this.sighted = this.active && this.armed && this.raisedAt >= 0 && e.timeStamp - this.raisedAt < TAP;
         this.raisedAt = -1;
       }
@@ -103,7 +95,7 @@ export class Controls {
       // As when a lock is lost.
       if (this.loose) this.pause();
       this.down.clear();
-      this.padWalk = { x: 0, y: 0 };
+      this.pad(undefined, 0, 0);
     });
     addEventListener('mousedown', (e) => {
       if (!this.active || this.touch) return;
@@ -114,14 +106,14 @@ export class Controls {
       // The buttons at the side would go back a page, the wheel would scroll.
       if (e.button) e.preventDefault();
       const key = meant(e);
-      if (key === 'KeyV') this.setFirst(!this.first);
       this.clicked.add(key);
       this.press(key);
     });
     addEventListener('mouseup', (e) => {
       if (e.button > 2 && this.playing) e.preventDefault();
-      this.lift(meant(e));
-      this.clicked.delete(meant(e));
+      const key = meant(e);
+      this.lift(key);
+      this.clicked.delete(key);
       // A trackpad has one button, and Control or a second finger decide which one it is. Once it is up, nothing of it stays down.
       if (e.buttons) return;
       for (const key of this.clicked) this.lift(key);
@@ -142,8 +134,7 @@ export class Controls {
       this.lastTime = e.timeStamp;
       if (jumped) return;
       if (this.wheel?.open) return this.wheel.steer(e.movementX, e.movementY);
-      this.yaw -= e.movementX * 0.0022 * this.sense;
-      this.tilt(e.movementY * 0.0022 * this.sense);
+      this.mouse(e.movementX, e.movementY);
     });
     addEventListener('gamepadconnected', () => {
       cancelAnimationFrame(this.padLoop);
@@ -156,42 +147,30 @@ export class Controls {
       this.padded = false;
       if (document.pointerLockElement) this.denied = false;
       this.setLoose(false);
-      if (!goesOn) {
-        this.down.clear();
-        this.taps.clear();
-      }
+      if (!goesOn) this.clear();
       this.onLock(this.active);
     });
     if (this.touch) this.fingers = new Touch(canvas, this);
   }
 
-  tilt(by: number): void {
-    this.pitch = clamp(this.pitch + (settings.flip ? -by : by), this.first ? -1.35 : -0.6, this.first ? 1.4 : 1.1);
-  }
-
-  /** Of two opposite keys, the one pressed last counts. */
-  private axis(plus: string[], minus: string[]): number {
-    let way = 0;
-    for (const key of this.down) way = plus.includes(key) ? 1 : minus.includes(key) ? -1 : way;
-    return way;
-  }
-
   private holding = false;
   private jumped = false;
   private twice = false;
-  private tap(key: string): void {
+  /** Keys, mouse, thumbs and pad all go through here. */
+  press(key: string): void {
+    // Remote keyboards can send another keydown without marking it as a repeat.
+    if (key === 'KeyF' && this.down.has(key)) return;
+    this.down.add(key);
     this.taps.add(key);
-    // Let go and pressed again since the last read: the game has to see the gap, or a quick double tap is no dive.
+    if (key === 'KeyV') this.first = !this.first;
+    // The game must see a gap between quick taps or the second cannot start a dive.
     if (key === 'Space' && this.jumped) this.twice = true;
   }
-
-  /** For buttons on screen: they press the keys of the keyboard. */
-  press(key: string): void {
-    this.tap(key);
-    this.down.add(key);
-  }
-  lift(key: string): void {
-    this.down.delete(key);
+  lift(key: string): void { this.down.delete(key); }
+  private clear(): void {
+    this.down.clear();
+    this.taps.clear();
+    this.twice = this.jumped = false;
   }
 
   get active(): boolean {
@@ -260,73 +239,45 @@ export class Controls {
     if (this.touching || this.padded || this.loose) {
       this.touching = this.padded = false;
       this.setLoose(false);
-      this.down.clear();
-      this.taps.clear();
+      this.clear();
       this.fingers?.stop();
       this.onLock(false);
     }
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
-  setFirst(on: boolean): void {
-    this.first = on;
-    // From behind you cannot look as far up and down.
-    this.tilt(0);
-  }
-
-  /** Is this key down right now? */
-  held(code: string): boolean {
-    return this.active && this.down.has(code);
-  }
+  held(code: string): boolean { return this.active && this.down.has(code); }
 
   /** What a gamepad does while nobody plays: padmenu.ts. */
-  onMenu?: (pad: Gamepad | undefined, now: number) => void;
+  onMenu?: (pad: Gamepad | undefined, now: number, dt: number) => void;
 
   private padLoop = 0;
   private padDown = new Set<number>();
-  private padRun = false;
-  private padMoved = 0;
-  private padWalk = { x: 0, y: 0 };
-
   /** Gamepads have to be asked, once for every picture so that looking round is smooth. Their buttons press the same keys as everything else. */
   private readPad(now: number, before: number): void {
     const pad = navigator.getGamepads().filter((g) => g?.connected && g.mapping === 'standard')
       // The one in use, not the one asleep on the shelf.
       .sort((a, b) => b!.timestamp - a!.timestamp)[0];
-    const pressed = new Set(PAD.map(([n]) => n).filter((n) => pad?.buttons[n]?.pressed));
+    // Two buttons can hold Click. Only release it when both come up.
+    const pressed = new Set(PAD.map(([n]) => n).filter(n => pad?.buttons[n]?.pressed));
     for (const [n, key] of PAD) {
-      const was = this.padDown.has(n);
-      if (pressed.has(n) && !was) {
-        if (key === 'Escape') this.padPause();
-        else if (this.active) {
-          this.press(key);
-          if (key === 'KeyV') this.setFirst(!this.first);
-        }
-      } else if (was && !pressed.has(n) && !PAD.some(([o, same]) => same === key && pressed.has(o))) this.lift(key);
+      if (pressed.has(n) === this.padDown.has(n)) continue;
+      if (!pressed.has(n)) {
+        if (!PAD.some(([o, same]) => same === key && pressed.has(o))) this.lift(key);
+      } else if (key === 'Escape') this.padPause();
+      else if (this.active) this.press(key);
     }
     this.padDown = pressed;
     // The pages before a match are pressed like a menu, though the mouse is already caught.
-    if (!this.active || !document.getElementById('card')?.hidden) this.onMenu?.(pad ?? undefined, now);
-    this.padWalk = pad && this.active ? bend(pad.axes[0], pad.axes[1]) : { x: 0, y: 0 };
-    // Click the stick once to run until you stop.
-    if (pressed.has(10)) this.padRun = true;
-    // Flicking the stick right round passes the middle for a moment.
-    if (Math.hypot(this.padWalk.x, this.padWalk.y) >= 0.3) this.padMoved = now;
-    else if (now - this.padMoved > 150) this.padRun = false;
+    const dt = (now - before) / 1000;
+    if (!this.active || !document.getElementById('card')?.hidden) this.onMenu?.(pad ?? undefined, now, dt);
+    this.pad(this.active ? pad ?? undefined : undefined, now, dt, !this.wheel?.open);
     if (!pad) {
       // Unplugged in the middle of a match.
       if (this.padded) this.pause();
       return;
     }
-    if (this.active && this.wheel?.open) {
-      if (Math.hypot(pad.axes[2], pad.axes[3]) > 0.5) this.wheel.aim(pad.axes[2] * 74, pad.axes[3] * 74);
-    } else if (this.active) {
-      const look = bend(pad.axes[2], pad.axes[3]);
-      // Slow near the middle for aiming, quick at the rim for turning round.
-      const turn = (0.7 + 4.5 * Math.hypot(look.x, look.y) ** 2) * this.sense * Math.min(0.05, (now - before) / 1000);
-      this.yaw -= look.x * turn;
-      this.tilt(look.y * turn * 0.7);
-    }
+    if (this.active && this.wheel?.open && Math.hypot(pad.axes[2], pad.axes[3]) > 0.5) this.wheel.aim(pad.axes[2] * 74, pad.axes[3] * 74);
     this.padLoop = requestAnimationFrame((next) => this.readPad(next, now));
   }
 
@@ -341,24 +292,17 @@ export class Controls {
   }
 
   read(): Input {
-    const pad = this.padWalk;
     const on = (...codes: string[]) => codes.some((c) => this.down.has(c));
     const tapped = (code: string) => this.taps.has(code);
     const input = idleInput(this.yaw + (this.first ? 0 : this.lead.yaw));
     // Paused too: a musket that is lit still goes off where it was aimed.
     input.pitch = this.pitch + (this.first ? 0 : this.lead.pitch);
     this.pushes = false;
-    const stick = this.fingers?.stick ?? { x: 0, y: 0, run: false };
     if (this.active) {
-      const ahead = this.axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) - stick.y - pad.y;
-      const side = this.axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) + stick.x + pad.x;
-      const size = Math.max(1, Math.hypot(ahead, side));
-      this.pushes = !!(ahead || side);
-      input.mx = (Math.sin(this.yaw) * ahead - Math.cos(this.yaw) * side) / size;
-      input.mz = (Math.cos(this.yaw) * ahead + Math.sin(this.yaw) * side) / size;
-      input.sprint = on('ShiftLeft', 'ShiftRight') || this.padRun || stick.run;
+      Object.assign(input, this.direction(this.fingers?.stick));
+      this.pushes = !!(input.mx || input.mz);
       // A tap can start and end between two reads.
-      input.jump = !this.twice && (on('Space') || tapped('Space'));
+      input.jump = !this.twice && (input.jump || tapped('Space'));
       input.use = on('KeyE');
       input.tapUse = tapped('KeyE');
       input.feed = tapped('KeyF');

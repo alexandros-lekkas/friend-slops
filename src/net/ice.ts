@@ -14,18 +14,21 @@ let asked = -Infinity;
 let gotAt = -Infinity;
 let asking: Promise<void> | undefined;
 const now = () => performance.now();
+export const hasIce = (): boolean => servers.length > 0 && now() - gotAt < LASTS;
 
 /** Sees to it that the relay is known and lasts for an evening. Costs nothing when it is. */
 export function askIce(): void {
-  if (asking || now() - asked < (servers.length ? FRESH : AGAIN)) return;
+  if (asking || now() - asked < (hasIce() ? FRESH : AGAIN)) return;
   asked = now();
   asking = (async () => {
     try {
       const res = await fetch('/ice', { signal: AbortSignal.timeout(8000) });
       const said = res.ok ? await res.json() as { iceServers?: RTCIceServer[] } : {};
       const got = Array.isArray(said.iceServers) ? said.iceServers : [];
-      if (got.length) gotAt = asked;
-      if (got.length || asked - gotAt > LASTS) servers = got;
+      if (got.length) {
+        gotAt = asked;
+        servers = got;
+      }
     } catch {
       // Offline, or somewhere without our Worker.
     }
@@ -36,17 +39,16 @@ export function askIce(): void {
 export function iceSoon(): Promise<unknown> | undefined {
   askIce();
   const left = WAIT - (now() - asked);
-  if (!asking || servers.length || left <= 0) return undefined;
+  if (!asking || hasIce() || left <= 0) return undefined;
   return Promise.race([asking, new Promise((done) => setTimeout(done, left))]);
 }
-export const hasIce = (): boolean => servers.length > 0;
 
 /** For tests, `?test&relay`: nothing but the relay, even where a direct line would do. */
 const only = typeof location !== 'undefined' && /[?&]test\b/.test(location.search ?? '') && /[?&]relay\b/.test(location.search ?? '');
 /** A line's settings with the relay in them. One of the library's four ways to learn one's own address is enough then: each server more makes the search slower. */
 export const withIce = (config: RTCConfiguration = {}): RTCConfiguration => ({
   ...config, ...(only && { iceTransportPolicy: 'relay' as const }),
-  ...(servers.length && { iceServers: [...(config.iceServers ?? []).slice(0, 1), ...servers] }),
+  ...(hasIce() && { iceServers: [...(config.iceServers ?? []).slice(0, 1), ...servers] }),
 });
 
 /** Which way a line goes, for the log. Only that: the addresses stay here. */
