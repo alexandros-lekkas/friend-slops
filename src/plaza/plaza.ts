@@ -141,6 +141,10 @@ export class Plaza {
   private watch(dt: number): void {
     const { slop } = this, mine = this.bodies[this.me];
     if (this.title || !mine || mine.room) return;
+    if (!this.said.has('waiting') && this.bodies.some(b => GATES[b.room - 1]?.game === 'hungry-totem')) {
+      this.said.add('waiting');
+      slop.say('A friend’s in the totem!');
+    }
     if (this.bodies.length > 1 || this.said.has('alone')) return;
     if ((this.lonely -= dt) > 0) return;
     this.said.add('alone');

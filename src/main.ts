@@ -258,6 +258,7 @@ function show(screen: Screen, why = ''): void {
 
 /** Whoever left a room has told the others and handed the match on. */
 let gone: Promise<unknown> = Promise.resolve();
+let leavingCode = '';
 /** Ultra was chosen or given up in the match: it comes and goes with the page. */
 async function swap(): Promise<void> {
   await gone;
@@ -1028,6 +1029,12 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
   const turn = ++entering;
   checkCode = checkRelease();
   comeback.stop();
+  // A quick return through the same link must let the goodbye leave first.
+  // Trystero rejects a second join while the previous room is still open.
+  if (code === leavingCode) {
+    await gone;
+    if (turn !== entering) return;
+  }
   const key = await claimKey(code);
   if (turn !== entering) return;
   // Whoever made the room and closed the tab makes it again, with the match that was on.
@@ -1131,7 +1138,14 @@ async function openRoom(code: string, made: boolean, picked?: { host?: string })
       $('wait').textContent = off ? 'Trying to connect. Check your internet.' : lobby.hosting ? '' : 'Finding your friend';
       $('wait').classList.toggle('busy', off || !lobby.hosting);
     },
+    found() {
+      if (!seeking) return;
+      seek();
+      $('wait').textContent = '';
+      $('wait').classList.remove('busy');
+    },
     slow() {
+      if (!seeking) return;
       $('wait').textContent = noAnswer();
       $('wait').classList.remove('busy');
     },
@@ -1210,6 +1224,7 @@ function leaveRoom(): void {
   // Offer a way back on the menu only while a match is on.
   const on = !!lobby && playing && !finished;
   const left = lobby;
+  leavingCode = left?.code ?? '';
   // A friend goes on hosting. With nobody there, the match waits for me here.
   gone = (left ? left.handOver() : Promise.resolve(true)).then(async (taken) => {
     if (!taken) left!.close('', on);
