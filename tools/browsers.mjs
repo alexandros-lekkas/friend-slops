@@ -219,10 +219,11 @@ async function throughGate(tab) {
     look();
     setTimeout(() => { obs.disconnect(); done(!wipe.hidden || document.body.dataset.inside !== undefined); }, 480000);
   }));
-  const turn = -0.72;
+  // Hungry Totem stands straight ahead of whoever arrives (games/load.ts).
+  const turn = 0;
   const pad = [Math.sin(turn) * (19 - 3.6), -Math.cos(turn) * (19 - 3.6)];
   const gate = [Math.sin(turn) * 19.6, -Math.cos(turn) * 19.6];
-  const goals = [[-11, 9], pad, gate];
+  const goals = [[0, 4], pad, gate];
   const end = Date.now() + 480000;
   await tab.page.keyboard.down('KeyW');
   let goal = 0;
