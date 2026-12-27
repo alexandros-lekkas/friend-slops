@@ -92,7 +92,6 @@ export class Match {
       const old = [...this.owners].find(([, owner]) => owner === key)?.[0];
       const seat = old !== undefined && host.game.back(old) ? old : host.game.join(name, look);
       if (seat < 0) continue;
-      if (seat >= MOST) { host.game.leave(seat); continue; }
       this.owners.set(seat, key);
       this.seats.set(peer, seat);
       this.loading.add(peer);
@@ -129,6 +128,7 @@ export class Match {
     const host = this.host;
     if (!host) return !!this.guest;
     if (++this.retry % 60 === 0) {
+      if (this.seats.size < this.room.who.length - 1) this.members();
       for (const peer of this.loading) this.room.gate(peer, { t: 'come', round: this.round, seat: this.seats.get(peer)! });
     }
     if (host.world.phase === 'lobby') {
