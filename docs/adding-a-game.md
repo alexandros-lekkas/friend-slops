@@ -141,7 +141,7 @@ Write [Rules](../src/games/party/types.ts) yourself for another way of moving, w
 ## What needs a second place
 
 - **New clothes**: a builder in `CLOTHES` in `src/render/cast.ts`, then the bake described in [AGENTS.md](../AGENTS.md), and a pattern for the files in `tools/packs.mjs` so only your players download them.
-- **New sounds**: the bank in `src/audio/bank.ts`.
+- **New sounds**: the bank in `src/audio/bank.ts`. Let `only` give them the name of your gate, and they are made when somebody walks up to it.
 - **A fifth game**: the plaza has four places, `PLACES` in `src/games/load.ts`. Another one needs more plaza.
 
 ## Check

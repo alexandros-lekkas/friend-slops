@@ -131,7 +131,7 @@ it('turns towards the falls, hears only the nearest door and leaves the clearing
   expect(water.opts.pan).toBeGreaterThan(0);
   expect(water.opts.gain).toBeGreaterThan(before);
   const pool = water.opts.gain!;
-  me.x = LADDER.x; me.z = LADDER.z - 2;
+  me.x = LADDER.x; me.z = LADDER.z - 2; me.speed = 0;
   step();
   expect(names()).toContain('plaza-creak');
   expect(p.music).toBeCloseTo(0.46);
@@ -168,6 +168,10 @@ it('answers the treehouse creak quietly only if the listener stays nearby', () =
   for (const stay of [true, false]) {
     const { me, step, heard } = park();
     me.x = LADDER.x; me.z = LADDER.z - 2;
+    step();
+    // My own steps would cover it.
+    expect(heard.some((v) => v.name === 'plaza-creak')).toBe(false);
+    me.speed = 0;
     step();
     if (!stay) me.x = 0;
     for (let i = 0; i < 20; i++) step();

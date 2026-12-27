@@ -25,6 +25,8 @@ export class Park {
   private woodpecker = 0;
   private creak = 0;
   private reply = false;
+  /** Since when I have been under the timber roof. */
+  private under = 0;
   private laugh = 0;
   private changed = -1;
   /** Make room for a band on the other side of a gate. */
@@ -42,7 +44,7 @@ export class Park {
     this.shots.clear();
     this.feet.clear();
     this.frame = this.next = 0;
-    this.creak = this.laugh = 0;
+    this.creak = this.laugh = this.under = 0;
     this.reply = false;
     this.changed = -1;
     this.music = 1;
@@ -164,7 +166,10 @@ export class Park {
       if (sound === 'treehouse') {
         this.music = Math.min(this.music, 1 - 0.54 * gain);
         if (!gain) this.reply = false;
-        if (gain > 0.8 && now >= this.creak) {
+        if (gain <= 0.8) this.under = 0;
+        else this.under ||= now;
+        // My own steps on the boards are louder than they are: the first one waits until I stand, but not for long.
+        if (gain > 0.8 && now >= this.creak && (this.reply || me.speed < 1 || now - this.under > 1.8)) {
           this.play('plaza-creak', { gain: this.reply ? 0.74 * gain : gain, pan, rate: (this.reply ? 1.06 : 0.85) + Math.random() * 0.12 });
           this.creak = now + (this.reply ? 7 + Math.random() * 8 : 1.9 + Math.random() * 1.8);
           this.reply = !this.reply;
