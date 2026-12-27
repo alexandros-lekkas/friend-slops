@@ -9,13 +9,13 @@ export default async function weigh(bodies, root) {
   const { pack, unpack } = await server.ssrLoadModule('/src/render/pack.ts');
   const { reweigh } = await server.ssrLoadModule('/src/render/weights.ts');
   const { outfitFor } = await server.ssrLoadModule('/src/render/mould.ts');
-  const { WEARS } = await server.ssrLoadModule('/src/render/cast.ts');
+  const { WEARS, filesOf, wearing, BAKED } = await server.ssrLoadModule('/src/render/cast.ts');
   // The head is rigid at bake time. All people share the weights in their outfit.
-  for (const key of new Set(bodies.flatMap((id) => /^\d+$/.test(id) ? WEARS : [id]))) {
+  for (const key of new Set(bodies.flatMap((id) => /^\d+$/.test(id) ? WEARS.map(wear => filesOf(wearing(wear, Number(id))).clothes) : [id]))) {
     const path = join(root, 'src/people', `${key}.bin`);
     const made = unpack(new Uint8Array(inflateRawSync(readFileSync(path))));
     const t = performance.now();
-    reweigh(made.body, outfitFor(key), !WEARS.includes(key), key);
+    reweigh(made.body, outfitFor(key), !BAKED.includes(key), key);
     const file = deflateRawSync(pack(made), { level: 9 });
     writeFileSync(path, file);
     console.log(key.padEnd(10), `${Math.round(file.length / 1024)} KB, ${((performance.now() - t) / 1000).toFixed(1)} s`);
