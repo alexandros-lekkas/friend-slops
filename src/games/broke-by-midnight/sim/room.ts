@@ -98,7 +98,7 @@ const sites: Site[] = [
   { kind: 'horses', name: 'Horses', ...TRACK, look: [TRACK.x - 0.3, 0.4, TRACK.z], seats: row(TRACK.z - 3.7, 1.48, 6, (z) => facing(TRACK.x + 2.9, z, TRACK.x, (z + TRACK.z) / 2)) },
   { kind: 'craps', name: 'Street Craps', ...CRAPS, look: [CRAPS.x, 0.88, CRAPS.z - 0.4], seats: arc(CRAPS.x, CRAPS.z) },
   { kind: 'wheel', name: 'Money Wheel', ...MONEY_WHEEL_AT, look: [MONEY_WHEEL_AT.x, 1.9, MONEY_WHEEL_AT.z],
-    seats: row(MONEY_WHEEL_AT.x - 2.35, 0.94, 6, (x) => facing(x, MONEY_WHEEL_AT.z + 1.55, MONEY_WHEEL_AT.x, MONEY_WHEEL_AT.z)) },
+    seats: row(MONEY_WHEEL_AT.x - 2.35, 0.94, 6, (x) => facing(x, MONEY_WHEEL_AT.z + 2.74 - 0.18 * (x - MONEY_WHEEL_AT.x) ** 2, MONEY_WHEEL_AT.x, MONEY_WHEEL_AT.z)) },
   { kind: 'hilo', name: 'Hi-Lo', ...HILO, look: [HILO.x, 0.88, HILO.z - 0.4], seats: arc(HILO.x, HILO.z) },
   { kind: 'sink', name: 'Wash up', ...SINK, look: [SINK.x, 0.95, SINK.z], seats: [0, -1, 1].map((x) => ({ x: SINK.x + x, z: SINK.z - 1.3, yaw: 0 })) },
   { kind: 'shop', name: 'Shop', ...SHOP, look: [SHOP.x, 1.35, SHOP.z - 0.9], seats: row(SHOP.x - 1.5, 1, 4, (x) => ({ x, z: SHOP.z + 1.45, yaw: Math.PI })) },
@@ -117,9 +117,9 @@ export const BOXES: Box[] = [
   ...SLOTS.map(({ x, z }) => wall(x, z, 1.3, 1.5, 2.2)),
   ...MINES_Z.map((z) => ({ x: -17.1, z, w: 1.7, d: 1.7, h: 1.9 })),
   { ...ROULETTE, w: 4.2, d: 2.1, h: 0.86 },
-  // Narrow the front strip where the blackjack rail curves away from the two outer chairs.
-  wall(JACK.x, JACK.z - 0.79, 3.65, 1.49, 0.86),
-  wall(JACK.x, JACK.z + 0.19, 2.45, 0.72, 0.86),
+  // Two steps follow the half moon, leaving the seats at 41 degrees clear.
+  { x: JACK.x, z: JACK.z - 0.8, w: 3.5, d: 1.12, h: 0.86 },
+  { x: JACK.x, z: JACK.z + 0.1, w: 2.4, d: 0.9, h: 0.86 },
   table(CRAPS), table(HILO),
   ...roundBoxes(POKER),
   { ...MONEY_WHEEL_AT, w: 3, d: 1.4, h: 3.3 },

@@ -254,7 +254,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
     },
     camera({ x, eye, target, portrait, box }) {
       const raceZ = horses.reduce((sum, horse) => sum + horse.position.z, 0) / horses.length;
-      eye.set(x + (portrait ? 4.4 : 3.8), portrait ? 4.25 : 4.05, raceZ + 2.45);
+      // Lean over the rail to see the runners, then follow them along it to the finish.
+      eye.set(x + 3.18, portrait ? 2.12 : 1.94, raceZ + 1.75);
       target.set(x, 1, raceZ);
       box(x, 1, raceZ, 3, 1.3, 3.55);
       if (raceZ < TRACK.z - 2.5) box(x, 2.36, Math.max(TRACK.z - 5, raceZ - 0.9), 3.1, 0.25, 0);

@@ -68,7 +68,9 @@ export class Holding implements Held {
     const holding = !show && !h.out && (k.round !== 1 || w.clock - k.since >= 0.28);
     if (holding) this.faces.forEach((face, i) => face.set(h.cards[i]));
     // Leave a narrow strip of felt between the fan and the last row of pips, even sideways.
-    hands.position.y = -(camera.aspect < 0.8 ? 0.018 : camera.aspect > 2 ? 0.079 : 0.065) / camera.projectionMatrix.elements[5];
+    const portrait = camera.aspect < 0.8;
+    hands.scale.set(portrait ? 1 : 0.89, portrait ? 1 : 0.89, 1);
+    hands.position.y = -(portrait ? 0.018 : camera.aspect > 2 ? 0.072 : 0.057) / camera.projectionMatrix.elements[5];
     hands.update(camera, dt, holding, this.peek);
   }
 }

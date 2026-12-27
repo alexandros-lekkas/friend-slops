@@ -307,7 +307,9 @@ describe('the ranking', () => {
     run(g, DAY + 26);
     expect(w.phase).toBe('over');
     expect(leader(w)).toBe(1);
+    w.players[0].down = w.clock + DOWN; // The host can still be down from the collection.
     g.act(0, { k: 'start' });
+    expect(w.players[0].down).toBe(0);
     expect(w).toMatchObject({ phase: 'day', day: 1 });
     expect(new Set(w.players.map(worth))).toEqual(new Set([loan(1) - debt(1)]));
   });
