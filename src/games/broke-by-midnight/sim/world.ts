@@ -84,6 +84,7 @@ export interface Player extends Body, Entry {
   from: number;
   /** Scrubs on the plate in my hands. */
   scrub: number;
+  plateAt?: number;
 }
 
 export interface Bet { p: number; amt: number; pick: number; cards?: number[]; stood?: boolean; out?: number; pay?: number; keep?: number;

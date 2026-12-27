@@ -13,6 +13,7 @@ import type { Actor } from './render/stage';
 import { View } from './render/view';
 import { leaveTables } from './games/leave';
 import { closeHall, hall, openHall, screen } from './screen';
+import { queued } from './games/sink/rules';
 import { mayPlay } from './sim/evening';
 import { shares } from './sim/final';
 import { PLACES } from './sim/room';
@@ -218,6 +219,7 @@ export class Casino implements GateGame<TableSession> {
       const value = Math.hypot(seat.x - me.x, seat.z - me.z) + (1 - facing) * 0.7;
       if (value < score) [best, score] = [s, value];
     }));
+    if (best < 0 && queued(w, p)) this.guide = p.plateAt ? 'Washing…' : 'Wash a plate';
     return best;
   }
   private key(code: string): void {
@@ -246,6 +248,7 @@ export class Casino implements GateGame<TableSession> {
       const s = this.reach();
       if (this.seated) this.act({ k: 'leave' });
       else if (s >= 0) this.act({ k: 'sit', s });
+      else if (queued(this.current.world, this.current.world.players[this.current.me])) this.act({ k: 'scrub' });
     }
     if (code === 'Click' && !this.seated) this.act({ k: 'shove' });
     if ((code === 'KeyF' || code === 'Grab') && !this.seated) this.act({ k: 'throw' });
@@ -342,7 +345,9 @@ export class Casino implements GateGame<TableSession> {
       $('talk').setAttribute('aria-pressed', String(this.lastVoice));
     }
     $('talk').classList.toggle('loud', talking.has(me));
-    $('t-use').classList.toggle('on', seat >= 0);
+    const wash = seat < 0 && w.players[me] && queued(w, w.players[me]);
+    $('t-use').classList.toggle('on', seat >= 0 || wash);
+    if (controls.touch) $('t-use').textContent = wash ? 'Wash' : 'Sit';
     const mine = poses[me];
     if (mine && !this.seated && mine.y < 0.05) {
       this.walked += Math.hypot(mine.vx, mine.vz) * dt;

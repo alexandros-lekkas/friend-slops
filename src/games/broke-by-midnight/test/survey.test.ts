@@ -60,7 +60,7 @@ function round(s: number, luck: Luck, bold: boolean, amt: number) {
 
 function survey(size: number, n: number) {
   const out = Array<number>(DAYS).fill(0);
-  let any = 0, careful = 0, safe = 0, tickets = 0, returns = 0, evictions = 0, held = 0, leaders = 0, empty = 0, seconds = 0;
+  let early = 0, any = 0, careful = 0, safe = 0, tickets = 0, returns = 0, evictions = 0, held = 0, leaders = 0, empty = 0, seconds = 0;
   const choices = perks.map(() => [0, 0]);
   for (let sample = 0; sample < n; sample++) {
     const seed = 8191 * size + sample, luck = dice(seed), g = new Game(undefined, dice(seed * 71)), w = g.world;
@@ -148,6 +148,11 @@ function survey(size: number, n: number) {
       if (w.dragging) advance();
       const alive = standings(w).filter((s) => !s.out);
       if (day === 3 && alive[0] && alive[0].cash !== alive[1]?.cash) { third = alive[0].p; leaders++; }
+      if (w.phase === 'over') {
+        empty++;
+        if (day < DAYS) early++;
+        break;
+      }
       if (day === DAYS) {
         for (const p of w.players) if (!p.out) g.act(p.id, { k: 'final', amt: Math.floor(p.cash * [0.2, 0.8, 0.5][style(p.id)]), pick: pick(3, luck) });
         advance(); advance();
@@ -165,7 +170,7 @@ function survey(size: number, n: number) {
   }
   const pct = (a: number, b = n) => +(100 * a / b).toFixed(1);
   return { size, later: pct(any), safe: pct(safe, careful), eviction: out.map((a) => pct(a)), returned: pct(returns, tickets),
-    allOuts: pct(returns, evictions), held: pct(held, leaders), empty: pct(empty), seconds: Math.round(seconds / n),
+    allOuts: pct(returns, evictions), held: pct(held, leaders), empty: pct(empty), early: pct(early), seconds: Math.round(seconds / n),
     perks: choices.map(([a, b]) => pct(b, a)) };
 }
 
