@@ -45,3 +45,15 @@ it('keeps a deliberate point and never follows hidden or inaudible friends', () 
   c.status = 'ghost';
   expect(closest(a, people, new Set([2]))).toBeUndefined();
 });
+
+it('releases a hug when pointing directly at the same friend', () => {
+  const a = friend(0, 0), b = friend(1, 1);
+  const act = new Duet();
+  act.step(a, [a, b], 1);
+  a.emote = Emote.point;
+  b.x = 0.1;
+  const pose = act.step(a, [a, b], 0.05);
+  expect(act.t).toBe(0);
+  expect(pose.aim).toBeCloseTo(Math.atan2(0.1, 1));
+  expect(pose.z).toBeLessThan(0.27);
+});

@@ -50,19 +50,19 @@ export class Duet {
   t = 0;
   rider = false;
 
-  step<T extends Friend>(p: T, people: readonly Friend[] | undefined, dt: number): T {
+  step<T extends Friend>(p: T, people: readonly Friend[] | undefined, dt: number, clear?: (a: Friend, b: Friend) => boolean): T {
     if (p.emote === Emote.point && people) {
       const q = indicated(p, people);
-      if (q) return { ...p, aim: atan2(q.x - p.x, q.z - p.z), tilt: atan2(p.y - q.y, hypot(q.x - p.x, q.z - p.z)) };
+      if (q && (!clear || clear(p, q))) p = { ...p, aim: atan2(q.x - p.x, q.z - p.z), tilt: atan2(p.y - q.y, hypot(q.x - p.x, q.z - p.z)) };
     }
     const q = people && p.speed <= 0.6 && p.emote >= Emote.five && closest(p, people);
-    if (q && closest(q, people!)?.id === p.id) {
+    if (q && closest(q, people!)?.id === p.id && (!clear || clear(p, q))) {
       this.t = this.partner === q.id && this.move === p.emote ? this.t + dt : dt;
       this.partner = q.id;
       this.move = p.emote;
       const yaw = atan2(q.x - p.x, q.z - p.z);
       this.rider = p.emote === Emote.ride && p.id > q.id;
-      const half = p.emote === Emote.five ? 0.51 : p.emote === Emote.hug ? 0.23 : 0.215;
+      const half = p.emote === Emote.five ? 0.46 : p.emote === Emote.hug ? 0.23 : 0.215;
       const across = p.emote === Emote.hug ? 0.145 : 0;
       const ease = 1 - Math.exp(-10 * dt);
       this.x += ((q.x - p.x) / 2 - half * sin(yaw) + across * cos(yaw) - this.x) * ease;
@@ -79,6 +79,6 @@ export class Duet {
       this.z *= ease;
       this.turn = angleBetween(0, this.turn) * ease;
     }
-    return { ...p, x: p.x + this.x, z: p.z + this.z, yaw: p.yaw + this.turn, aim: p.yaw + this.turn };
+    return { ...p, x: p.x + this.x, z: p.z + this.z, yaw: p.yaw + this.turn, aim: p.emote === Emote.point ? p.aim : p.yaw + this.turn };
   }
 }

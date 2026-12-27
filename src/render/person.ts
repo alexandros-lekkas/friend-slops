@@ -4,7 +4,8 @@ import { Mark } from './weight';
 import * as THREE from 'three';
 import { atHelm, type ItemKind, type Player } from '../sim/game';
 import { PERSON, Pose, angleBetween, climbing, radiusOf } from '../sim/move';
-import { clamp, floorHeight, landHeight, pushOut, type LooseKind } from '../sim/island';
+import { Emote } from '../sim/emotes';
+import { clearLine, clamp, floorHeight, landHeight, pushOut, type LooseKind } from '../sim/island';
 import { UP as CLIMBS, perchOf } from '../sim/trees';
 import { deckAt } from './bridges';
 import { ARM, CHEST, FOOT, FORE, HEAD, HIPS, KILLER_SCALE, SHIN, THIGH } from './mould';
@@ -375,7 +376,7 @@ export class Person {
     // Speeds are divided by it.
     dt = Math.max(0.0005, Math.min(dt, most));
     const given = p;
-    p = this.motion.acting.duet.step(p, mood.company ?? mood.world?.players, dt);
+    p = this.motion.acting.duet.step(p, mood.company ?? mood.world?.players, dt, mood.world ? clearLine : undefined);
     const tree = perchOf(p.hiding);
     if (tree) {
       // Up a tree they are there for everybody to see, as far as the leaves let them.
@@ -493,7 +494,9 @@ export class Person {
     } else {
       this.own?.hide();
       this.lampOut = p.lantern && !this.killer && p.status === 'up' && (p.carry < 0 || labour.lamp !== 'hand') && p.grip < 0 && !loose;
-      this.pose(p, dt, loose);
+      // With both hands busy the lit lantern hangs from the belt.
+      const belt = this.lampOut && (p.emote === Emote.clap || p.emote === Emote.hug || p.emote === Emote.ride);
+      this.pose(p, dt, loose, belt);
       if (this.fold || this.folded) {
         this.folded = !!this.fold;
         this.root.updateMatrixWorld();
@@ -502,6 +505,7 @@ export class Person {
       }
       settle(this.root);
       this.palm(1, this.handAt).applyMatrix4(this.root.matrixWorld);
+      if (belt) this.handAt.set(-0.31, 0.7, -0.06).applyMatrix4(this.root.matrixWorld);
       if (labour.lamp !== 'hand') this.handAt.lerp(labour.spot, labour.rests);
       this.pull(mood, p);
       const { grip } = this;
@@ -1064,7 +1068,7 @@ export class Person {
   private lay = NaN;
 
   /** From the row of numbers to bones. */
-  private pose(p: Player, dt: number, loose: boolean): void {
+  private pose(p: Player, dt: number, loose: boolean, belt = false): void {
     const { f, rest, motion: m } = this;
     // Your own view starts afresh.
     this.swing = this.first || this.wasFirst ? 99 : SWING * dt;
@@ -1136,7 +1140,7 @@ export class Person {
       if (this.wasFirst || !Number.isFinite(hand.x)) hand.copy(TO);
       else hand.lerp(TO, loose ? 1 : ease(m.swingTime(p) < 0.3 || m.punch < 0.3 ? 110 : follow, dt));
       this.shoulder(s, hand);
-      if (s && this.lampOut && !loose && m.labour.lamp === 'hand' && !m.labour.picks) {
+      if (s && !belt && this.lampOut && !loose && m.labour.lamp === 'hand' && !m.labour.picks) {
         // A lantern is heavy: its arm hangs with a soft bend, also where it is longer than most.
         const long = LAMP_ARM * (this.along[ARM].long + this.along[FORE].long);
         const [flat, drop] = [Math.hypot(hand.x - SHOULDER.x, hand.z - SHOULDER.z), SHOULDER.y - hand.y];

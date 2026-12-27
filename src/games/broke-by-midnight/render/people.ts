@@ -219,13 +219,13 @@ export class Human {
   get emote(): number { return this.motion.gestures?.emote ?? 0; }
 
   play(n: number): void {
-    (this.motion.gestures ??= new Gestures(this.rig.frame, this.s.key, 1)).play(n);
+    (this.motion.gestures ??= new Gestures(this.rig.frame, this.s.key)).play(n);
   }
 
-  live(dt: number, stance: Partial<Stance>, id = 0, company: Friend[] = []): void {
+  live(dt: number, stance: Partial<Stance>, id = 0, company?: Friend[]): void {
     if (this.motion.gestures) {
-      const p = company.find((q) => q.id === id) ?? { ...this.root.position, id, yaw: stance.yaw ?? 0, aim: stance.yaw ?? 0, tilt: 0, status: 'up', hiding: -1, speed: 0, emote: this.emote };
-      const at = this.motion.gestures.place(p, company, dt);
+      const p = company?.find((q) => q.id === id) ?? { ...this.root.position, id, yaw: stance.yaw ?? 0, aim: stance.yaw ?? 0, tilt: 0, status: 'up', hiding: -1, speed: 0, emote: this.emote };
+      const at = this.motion.gestures.place(p, company ?? [], dt);
       this.root.position.set(at.x, at.y, at.z);
       stance.yaw = at.yaw;
     }

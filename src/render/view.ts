@@ -636,7 +636,7 @@ export class View {
         const mood = moodOf(world, p, this.talk > 0);
         if (!this.still && this.talkers.size && !mood.scared && !mood.start && !p.hold && !p.emote) {
           const speaker = closest(p, world.players, this.talkers);
-          if (speaker) { mood.look = speaker; mood.start = true; }
+          if (speaker && clearLine(p, speaker)) { mood.look = speaker; mood.start = true; }
         }
         mood.own = i === me && !this.still;
         if (this.talkers.has(i) && !this.still) speaking(mood, p, this.levels[i]);

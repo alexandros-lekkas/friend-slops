@@ -211,7 +211,7 @@ export class Acting {
         w[C.hy] -= 0.035 * open;
         w[C.np] = -0.1 + 0.12 * (1 - open);
         w[C.cr] += 0.07 * sin(4 * t);
-        for (const side of killer || p.lantern ? [s] : [0, 1]) {
+        for (const side of killer ? [s] : [0, 1]) {
           hand((0.016 - f.shoulder[0]) / L + 0.72 * open, high, 0.78 - 0.17 * open, side);
           w[side ? C.er : C.el] = 0.9;
           this.say(side, 'open', [-0.12, 0.86, 0.55], [1, 0, 0], 0.05);
@@ -237,7 +237,7 @@ export class Acting {
         w[C.hy] -= 0.09 * dip;
         w[C.hp] += 0.18 * hit;
         w[C.np] = -0.13;
-        b.handTo(s, k * (f.shoulder[0] + L * 0.43) * (1 - hit), f.shoulder[1] + 0.47 - 0.15 * hit, 0.09 + 0.42 * hit);
+        b.handTo(s, k * (f.shoulder[0] + L * 0.43) * (1 - hit), f.shoulder[1] + 0.51 - 0.09 * hit, 0.09 + 0.37 * hit);
         w[EL] = 1.2;
         this.show(s, 1);
         if (both > 1.16) { hand(0.33, 0.47, 0.35); this.say(s, 'thumb', [0, 0, 1], [1, 0, 0]); }
@@ -265,7 +265,7 @@ export class Acting {
             w[a + 2] += (0.39 + 0.06 * sin(6 * both + a)) * lift;
           }
         }
-        for (const side of killer || p.lantern ? [s] : [0, 1]) {
+        for (const side of killer ? [s] : [0, 1]) {
           if (ride && rider) hand(0.18, -0.32, 0.89, side);
           else if (ride) hand(0.39, -0.63, 0.5 - 1.11 * close, side);
           else hand(0.82 - 0.57 * close, (side ? -0.23 : 0.12) + 0.06 * breath, 0.38 + 0.58 * close, side);

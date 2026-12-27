@@ -4,6 +4,7 @@
  * so nothing snaps. Feet are placed in the world (steps.ts). The rest is in acts.ts, idle.ts and floor.ts.
  */
 import * as THREE from 'three';
+import { balance } from '../../../render/motion';
 import type { Kind } from '../sim/room';
 import { ACTS, LASTS, stance as footing, type Act, type Doing } from './acts';
 import { ARM, CHEST, FINGERS, FOOT, FORE, HAND, HEAD, HIPS, SHIN, SKIRT, THIGH, handOf } from './bones';
@@ -71,6 +72,7 @@ const [M, N] = [new THREE.Matrix4(), new THREE.Matrix4()];
 const ROUND = new Set([C.hp, C.hw, C.hr, C.np, C.nw, C.nr, C.toe, C.toe + 1, C.turn, C.turn + 1]);
 
 export class Motion {
+  private stumble = 2;
   gestures?: import('./gestures').Gestures;
   /** Which way the body faces. The head turns first. */
   heading = NaN;
@@ -242,7 +244,9 @@ export class Motion {
       if (!b.phase && mode !== 'fall' && mode !== 'rise') this.gaze(s, root, dt);
       if (!b.phase && mode === 'foot') steps.reachDown(w, dt);
     }
-    this.gestures?.overlay(w, dt, s.now, mode === 'foot' && !this.act && !s.at && (!s.hold || s.hold === 'rail'));
+    const free = mode === 'foot' && !this.act && !s.at && !s.job && (!s.hold || s.hold === 'rail');
+    this.stumble = free && !s.stiff && !this.gestures?.emote ? balance(w, dt, this.spin, step(1, 4, speed), speed, pushA, this.stumble) : 2;
+    this.gestures?.overlay(w, dt, s.now, free);
     if (mode !== was) {
       this.mode = mode;
       if (fresh) { this.pose.set(w); this.gap.fill(0); this.gapV.fill(0); } else this.carry(mode === 'fall' ? 26 : was === 'air' ? 20 : mode === 'seat' ? 10 : 11);

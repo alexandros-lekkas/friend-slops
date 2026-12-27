@@ -1,17 +1,25 @@
 import { Emote, EMOTE_TIME } from '../../../sim/emotes';
-import { Motion as Body, C } from '../../../render/motion';
+import type { Frame } from '../../../render/dress';
+import { Acting } from '../../../render/emotes';
+import { PoseWriter, C } from '../../../render/motion';
 import type { Friend } from '../../../render/company';
 import type { FeelingName } from './feelings';
 import { C as Table, type Row } from './row';
 
 /** Same bones as outside. The table rig omits the weapon and adds fingers after the elbows. */
-export class Gestures extends Body {
+export class Gestures extends PoseWriter {
+  private acting: Acting;
   emote = 0;
   private remaining = 0;
   private weight = 0;
   private actor?: Friend;
 
-  override floor(): number { return 0; }
+  constructor(f: Frame, key: string) {
+    super(f);
+    this.acting = new Acting(f, key, false);
+  }
+
+  floor(): number { return 0; }
 
   play(n: number): void {
     if (!EMOTE_TIME[n] || n === Emote.own) return;
