@@ -23,6 +23,8 @@ export class Hud {
   constructor(signal: AbortSignal) {
     this.bar.append(this.time, ...this.counts);
     this.home.innerHTML = ARROW + SHEEP;
+    // The scene is made while everybody is still on the plaza.
+    this.bar.hidden = this.home.hidden = this.key.hidden = true;
     document.body.append(this.bar, this.home, this.key);
     signal.addEventListener('abort', () => { for (const e of [this.bar, this.home, this.key]) e.remove(); delete document.body.dataset.sheep; }, { once: true });
   }
