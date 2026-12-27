@@ -47,6 +47,8 @@ export function call(w: World, id: number, events: Cue[]) {
   events.push({ k: 'call', id });
   // A whistle carries across the field, but into a pen only through its open gate.
   const near = state.flock.filter((s, i) => s.owner !== id && (i || clock >= state.charge)
+    // Just called, they are too happy to listen to anybody else.
+    && (s.lead < 0 || s.lead === id || clock > s.joy)
     && !s.sitting && (s.owner < 0 || state.gates[s.owner] || distance(p, pen(s.owner, players.length)) < PEN)
     && distance(s, p) < (s.owner >= 0 ? 3.3 : HEARS));
   near.sort((a, b) => distance(a, p) - distance(b, p));
@@ -177,7 +179,7 @@ function flock(w: World, events: Cue[]) {
         s.until=Math.max(s.until,clock+1);
       }
       const d = distance(aim, s) || 0.01;
-      const pull = home ? Math.max(0, d - 0.85) * 4 : Math.min(rush ? 8 : i ? 6.2 : 4.6, (d - (routing?0:.75)) * 5);
+      const pull = home ? Math.max(0, d - 0.85) * 4 : Math.min(rush ? 8 : i ? 6.2 : 4.6, (d - (routing?0:1.15)) * 5);
       dx += (aim.x - s.x) * pull / d;
       dz += (aim.z - s.z) * pull / d;
     } else {
@@ -202,6 +204,8 @@ function flock(w: World, events: Cue[]) {
         state.charge = clock;
         events.push({ k: 'butt', id: p.id });
       }
+      // Nobody disappears in the wool.
+      if (!home && !rush && d < 1.05) { dx += (s.x - p.x) * (1.05 - d) * 14 / d; dz += (s.z - p.z) * (1.05 - d) * 14 / d; }
       if (home || p === leader || d > 4) continue;
       if(leader && d<2){s.panic=clock+.75;}
       if(leader && d>=2)continue;

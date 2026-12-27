@@ -35,7 +35,7 @@ export default game({
     const x = Math.max(-8.5, Math.min(8.5, p.x)), z = Math.max(-9, Math.min(8, p.z)), k = eye.fresh ? 1 : 1 - Math.exp(-dt * 6);
     eye.fresh = false;
     eye.at.x += (x - eye.at.x) * k; eye.at.z += (z - eye.at.z) * k; eye.at.y = 0;
-    const tall = Math.max(0, Math.min(1, (1.35 - camera.aspect) / .85)), back = 10.6 + tall * 4.2, up = 7 + tall * 4.4;
+    const tall = Math.max(0, Math.min(1, (1.35 - camera.aspect) / .85)), back = 9.9 + tall * 4.6, up = 6.7 + tall * 4.6;
     if (camera.view?.enabled) camera.clearViewOffset();
     camera.position.set(eye.at.x, up, eye.at.z + back);
     camera.lookAt(eye.at.x, .5 + tall * .4, eye.at.z - 1.6);
@@ -75,23 +75,23 @@ export default game({
     const coast = landscape(), hud = new Hud(signal), bits = new Particles();
     bits.ambient.setScalar(1); scene.add(coast.root, bits.mesh);
     eye.w = undefined; eye.now = []; eye.fresh = true;
-    let camera: Camera | undefined, seeds = 0;
+    let camera: Camera | undefined, seeds = 0, cleared = 0;
     scene.onBeforeRender = (_r, _s, c) => { camera = c; };
     const flock = Array.from({ length: 19 }, (_, i) => animal(!i));
     const coats = flock.map(s => { const coat = new Mesh(dye(0), s.body.material); coat.visible = false; s.body.add(coat); return coat; });
     flock.forEach((s, i) => { s.root.scale.setScalar(i ? .94 + i % 5 * .025 : 1.12); scene.add(s.root); });
     const pens = COLORS.map(enclosure); pens.forEach(p => scene.add(p.root));
-    const flat = (color: string, inner: number, order = 1) => { const m = new Mesh(new RingGeometry(inner, 1, 56).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false })); m.renderOrder = order; scene.add(m); return m; };
+    const flat = (color: string, inner: number, order = 1) => { const m = new Mesh(new RingGeometry(inner, 1, 56).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -60 })); m.renderOrder = order; scene.add(m); return m; };
     const calls = COLORS.map(c => flat(c, .93)), feet = COLORS.map(c => flat(c, .74));
     // Footsteps of light from me to my gate.
     const chevron = new Shape([[-.34, -.12], [0, .2], [.34, -.12], [.34, .12], [0, .44], [-.34, .12]].map(([x, y]) => new Vector2(x, y)));
-    const way = Array.from({ length: 7 }, () => { const m = new Mesh(new ShapeGeometry(chevron).rotateX(-Math.PI / 2).rotateY(Math.PI), new MeshBasicMaterial({ transparent: true, depthWrite: false })); m.renderOrder = 2; scene.add(m); return m; });
+    const way = Array.from({ length: 7 }, () => { const m = new Mesh(new ShapeGeometry(chevron).rotateX(-Math.PI / 2).rotateY(Math.PI), new MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -60 })); m.renderOrder = 2; scene.add(m); return m; });
     const scarves = COLORS.map(kerchief), spots = COLORS.map(() => new Vector3()), body = new Vector3(), home = new Vector3();
 
     const spark = (e: Cue, w: World) => {
       const n = w.players.length, r = Math.random;
       const burst = (l: typeof DUST, x: number, y: number, z: number, count: number, speed: number, rise: number) => { for (let i = 0; i < count; i++) { const a = r() * 6.28, v = speed * (.4 + r()); bits.spawn(l, x, y, z, Math.sin(a) * v, rise * (.4 + r()), Math.cos(a) * v, 1, .04); } };
-      if (e.k === 'bell') { const h = pen(e.id, n); burst(HEART, h.x, 1.4, h.z, 5, 1, 1.6); burst(STAR, h.x, 1, h.z, 8, 2, 3); }
+      if (e.k === 'bell') { const h = pen(e.id, n); burst(HEART, h.x, 1.5, h.z, 2, 2, 2.2); burst(STAR, h.x, 1, h.z, 4, 2.4, 3); }
       else if (e.k === 'gate') { const h = mouth(e.id, n); burst(DUST, h.x, .15, h.z, 3, .8, .4); }
       else if (e.k === 'hit' || e.k === 'butt') { const p = w.players[e.id]; bits.spawn(POW, p.x, 1, p.z); burst(DUST, p.x, .2, p.z, 9, 2.6, .8); burst(GRASS, p.x, .2, p.z, 10, 3, 4); if (e.k === 'butt') burst(STAR, p.x, 1, p.z, 12, 4, 5); }
       else if (e.k === 'lost') { const h = pen(e.id, n); burst(WOOL, h.x, 1, h.z, 5, 1.5, 2); if (e.id === eye.me) hud.alarm = w.clock + 2.5; }
@@ -105,6 +105,7 @@ export default game({
       for (const e of eye.now.splice(0)) spark(e, w);
       if ((seeds += dt) > .22) { seeds = 0; bits.spawn(SEED, eye.at.x + (Math.random() - .5) * 18, .4 + Math.random() * 2.2, eye.at.z + 3 - Math.random() * 14, .3, .05, .1); }
       const seats = stage ? Math.max(n, SEATS) : n;
+      if (cleared !== seats) coast.clear(Array.from({ length: cleared = seats }, (_, i) => pen(i, seats)));
       pens.forEach((p, i) => {
         p.root.visible = i < seats; if (!p.root.visible) return;
         const { x, z, angle } = pen(i, seats);
@@ -115,14 +116,14 @@ export default game({
       body.copy(spots[me]); const ground = height(body.x, body.z);
       feet.forEach((ring, i) => {
         ring.visible = begun && i < n && w.players[i].here; if (!ring.visible) return;
-        const { x, z } = spots[i]; ring.position.set(x, height(x, z) + .05, z);
+        const { x, z } = spots[i]; ring.position.set(x, height(x, z) + .07, z);
         ring.scale.setScalar(i === me ? .62 + Math.sin(seconds * 5) * .03 : .46); (ring.material as MeshBasicMaterial).opacity = i === me ? .95 : .7;
       });
       const winner = scores(w), best = w.clock >= ROUND ? Math.max(...winner) : -1;
       flock.forEach((a, i) => {
         const f = s.flock[i], root = a.root, speed = stage ? 0 : Math.hypot(f.vx, f.vz);
         // Before and after a round they stand about behind everybody.
-        const row = Math.floor(i / 6), x = stage ? (i % 6 - 2.5) * 1.75 + (row % 2 ? .6 : -.3) + Math.sin(seconds * .5 + i) * .1 : f.x, z = stage ? -2.1 - row * 1.7 - noiseOf(i) * .7 : f.z;
+        const row = Math.floor(i / 6), x = stage ? ((i + 3) % 6 - 2.5) * 1.75 + (row % 2 ? .6 : -.3) + Math.sin(seconds * .5 + i) * .1 : f.x, z = stage ? -2.1 - row * 1.7 - noiseOf(i) * .7 : f.z;
         const k = Math.min(1, dt * 16);
         root.position.x += (x - root.position.x) * k; root.position.z += (z - root.position.z) * k;
         const yaw = speed > .1 ? Math.atan2(f.vx, f.vz) : stage ? Math.sin(i * 2.4 + seconds * .2) * .9 : root.rotation.y;

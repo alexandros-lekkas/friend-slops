@@ -6,7 +6,7 @@
 .sheep-score .me { background: var(--own); color: white; text-shadow: 0 1px 2px #0006; }
 .sheep-score .me svg { color: white; }
 .sheep-score .first { position: relative; }
-.sheep-score .first::before { content: ''; position: absolute; left: 13px; top: -5px; width: 19px; height: 12px; background: #f1b52e; clip-path: polygon(0 100%, 0 15%, 28% 55%, 50% 0, 72% 55%, 100% 15%, 100% 100%); filter: drop-shadow(0 1px 0 #7d5714); }
+.sheep-score .first::before { content: ''; position: absolute; left: 15px; top: -9px; width: 18px; height: 11px; background: #f1b52e; clip-path: polygon(0 100%, 0 15%, 28% 55%, 50% 0, 72% 55%, 100% 15%, 100% 100%); filter: drop-shadow(0 0 1px #6d4a0c) drop-shadow(0 0 1px #6d4a0c); }
 :is(.sheep-score, .sheep-home, .sheep-key)[hidden], .sheep-score [hidden] { display: none; }
 .sheep-home { position: fixed; left: 0; top: 0; z-index: 4; display: grid; place-items: center; width: 60px; height: 60px; pointer-events: none; color: white; }
 .sheep-home::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: var(--own); border: 3px solid white; box-shadow: 0 3px 8px #24355766; }
@@ -23,8 +23,8 @@
 [data-sheep=whistle] .gate-play .move:not(.move ~ .move) { animation: sheep-glow .9s infinite; }
 @media (pointer: coarse) { .sheep-key { display: none; } [data-inside=sheep] .gate-play .move::after, [data-inside=sheep] .gate-play .move ~ .move::after { content: none; } }
 @media (max-width: 600px) {
-  .sheep-score { top: calc(max(14px, env(safe-area-inset-top)) + 62px); gap: 2px; padding: 4px 6px 4px 11px; font-size: 17px; }
-  .sheep-score > b { font-size: 21px; } .sheep-score span { padding: 4px 6px; } .sheep-score svg { width: 23px; height: 18px; }
+  .sheep-score { top: calc(max(14px, env(safe-area-inset-top)) + 62px); left: calc(50% - 30px); flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 86px); gap: 0; padding: 4px 5px 4px 9px; font-size: 16px; }
+  .sheep-score > b { font-size: 21px; } .sheep-score span { padding: 4px 6px; gap: 3px; } .sheep-score svg { width: 21px; height: 17px; } .sheep-score .first::before { left: 7px; }
 }
 @media (prefers-reduced-motion: reduce) { .sheep-score > b, .sheep-home, .sheep-key::before, [data-sheep=whistle] .gate-play .move { animation: none !important; } }
 @keyframes sheep-beat { 50% { scale: 1.13; } }

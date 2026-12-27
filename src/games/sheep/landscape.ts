@@ -1,6 +1,6 @@
 import { Color, Group, InstancedMesh, Mesh, Object3D, PlaneGeometry, type BufferGeometry } from 'three';
-import { ball, block, box, lamp, roof, rope, shape, solid, surface, tube, wall, water, windowFrame } from '../../render/kit';
-import { CANVAS, GROUND, MOSSY, PLASTER, STONE, WOOD_X, WOOD_Z } from '../../render/patterns';
+import { ball, block, box, join, lamp, roof, rope, shape, solid, surface, tube, wall, water, windowFrame } from '../../render/kit';
+import { CANVAS, GROUND, MOSSY, PLASTER, STONE, TRUNK, WOOD_X, WOOD_Z } from '../../render/patterns';
 import { bush, pebbles, rock, tree, tuft } from '../../render/plants';
 import { PLAIN } from '../../render/surface';
 import { blossom, bracken } from '../../plaza/meadow';
@@ -19,7 +19,7 @@ export function worn(x: number, z: number) {
 }
 
 function ground() {
-  const n = PLAIN ? 100 : 168, plane = new PlaneGeometry(2, 2, n, n).rotateX(-Math.PI / 2), at = plane.attributes.position;
+  const n = PLAIN ? 90 : 132, plane = new PlaneGeometry(2, 2, n, n).rotateX(-Math.PI / 2), at = plane.attributes.position;
   // Fine where people walk, coarse over the hills.
   for (let i = 0; i < at.count; i++) {
     const u = at.getX(i), v = at.getZ(i);
@@ -115,47 +115,58 @@ function farm() {
   return { root, sails };
 }
 
+/** A round, wind-leaned field tree. Its boughs are the hedge's own leaves. */
+function oak() {
+  const crowns = [[0, 4.6, 0, 1.9], [1.5, 3.9, .3, 1.5], [-1.5, 4, -.2, 1.55], [.3, 3.7, 1.4, 1.4], [-.2, 3.8, -1.4, 1.4], [.6, 5.5, -.3, 1.35], [-.8, 5.2, .5, 1.3]];
+  return join([
+    shape(tube(.24, .5, 3.4, 9), '#6e5336', TRUNK, { at: [0, 1.6, 0], turn: [0, 0, .05] }),
+    ...[-1, 1].map(s => shape(tube(.1, .19, 2, 7), '#6e5336', TRUNK, { at: [s * .65, 3.3, .1], turn: [0, 0, -s * .75] })),
+    ...crowns.map(([x, y, z, s], i) => bush(true).clone().rotateY(i * 2.2).scale(s, s, s).translate(x, y - .55 * s, z)),
+  ]);
+}
+
 export default function landscape() {
   const root = new Group(), dummy = new Object3D(), tint = new Color();
-  function grow(geo: BufferGeometry, n: number, place: (i: number) => [x: number, z: number, size: number, shade?: string] | undefined, shadow = false) {
+  function grow(geo: BufferGeometry, n: number, place: (i: number) => [x: number, z: number, size: number, shade?: string] | undefined, shadow = false, bright = 1.9) {
     const batch = new InstancedMesh(geo, surface, n); let k = 0;
     for (let i = 0; i < n; i++) {
       const spot = place(i); if (!spot) continue;
       const [x, z, size, shade] = spot;
       dummy.position.set(x, land(x, z), z); dummy.rotation.set(0, noise(i + 140) * 6.28, 0); dummy.scale.setScalar(size); dummy.updateMatrix();
-      batch.setMatrixAt(k, dummy.matrix); batch.setColorAt(k++, tint.set(shade ?? '#ffffff').multiplyScalar(shade ? 1.9 : 1));
+      batch.setMatrixAt(k, dummy.matrix); batch.setColorAt(k++, tint.set(shade ?? '#ffffff').multiplyScalar(shade ? bright : 1));
     }
-    batch.count = k; batch.castShadow = shadow; batch.receiveShadow = true; batch.computeBoundingSphere(); root.add(batch);
+    batch.count = k; batch.castShadow = shadow; batch.receiveShadow = true; batch.computeBoundingSphere(); root.add(batch); return batch;
   }
   const { root: buildings, sails } = farm();
   root.add(ground(), boundary(), buildings);
   const greens = ['#c6d86a', '#a9cf62', '#dcd97a', '#93bf57'];
   // Cropped short by the flock, but not at the edges, nor on the path where nothing grows.
   const field = (i: number, far: number): [number, number] => { const a = noise(i + 33) * 6.283, r = Math.sqrt(noise(i + 4000)) * far; return [Math.sin(a) * r, Math.cos(a) * r]; };
-  grow(tuft(5, 3), PLAIN ? 1000 : 2600, i => {
+  const grass = tuft(5, 2);
+  const lawn = grow(grass, PLAIN ? 1100 : 3400, i => {
     const [x, z] = field(i, 13.6), r = Math.hypot(x, z);
     if (worn(x, z) > .25 + noise(i + 7) * .4 || patch(x, z) + noise(i + 9) * 1.5 < -.1) return;
-    return [x, z, (r > 12.4 ? 1.15 : .5) + noise(i + 5) * .4, greens[i % 4]];
-  });
-  grow(tuft(5, 3), PLAIN ? 300 : 900, i => {
+    return [x, z, (r > 12.4 ? 1.1 : .42) + noise(i + 5) * .38, greens[i % 4]];
+  }, false, 3.3);
+  grow(grass, PLAIN ? 300 : 900, i => {
     const a = (noise(i + 11) - .5) * 4.6, r = 14.5 + noise(i + 12) ** 2 * 13;
     return bay(Math.sin(a) * r, -Math.cos(a) * r) > .2 ? undefined : [Math.sin(a) * r, -Math.cos(a) * r, 1.1 + noise(i + 13) * .9, greens[i % 4]];
-  });
+  }, false, 3);
   const verge = (i: number, spread: number, clumps: number): [number, number] => { const a = Math.floor(noise(i + 50) * clumps) / clumps * 6.283 + (noise(i + 51) - .5) * .22, r = 13.35 - noise(i + 52) * spread; return [Math.sin(a) * r, Math.cos(a) * r]; };
-  grow(blossom(), PLAIN ? 40 : 110, i => { const [x, z] = i % 3 ? verge(i, .8, 17) : field(i + 900, 12); return worn(x, z) > .2 ? undefined : [x, z, .6 + noise(i) * .4]; });
+  const flowers = grow(blossom(), PLAIN ? 40 : 110, i => { const [x, z] = i < 12 ? [(i % 2 ? 1 : -1) * (2 + noise(i) * 2.4), 1.4 + noise(i + 3) * 2.2] : i % 3 ? verge(i, .8, 17) : field(i + 900, 12); return worn(x, z) > .2 ? undefined : [x, z, .6 + noise(i) * .4]; });
   grow(bracken(), PLAIN ? 24 : 56, i => { const [x, z] = verge(i + 300, .3, 13); return z > 11 ? undefined : [x, z, .5 + noise(i) * .35]; });
   grow(pebbles(), 34, i => { const a = noise(i + 60) * 6.283, r = 6.9 + (noise(i + 61) - .5) * 3; return [Math.sin(a) * r, Math.cos(a) * r, .7 + noise(i)]; });
   grow(rock(), 11, i => { const a = i * 2.4 + .5, r = 13.5 + noise(i) * 3.5, x = Math.sin(a) * r, z = -Math.abs(Math.cos(a) * r) - .5; return Math.hypot(x, z) < 12.9 ? undefined : [x, z, .35 + noise(i + 2) * .45]; }, true);
   // A wood behind the farm, two trees leaning over the wall, and hedges between the fields.
-  const oaks = [[-15.8, -8.6], [-17.8, -3], [15.2, -10.4], [-7, -18.6], [-20, 2.5]];
-  grow(tree(PLAIN ? 1 : .75), PLAIN ? 30 : 58, i => {
-    if (i < oaks.length) return [oaks[i][0], oaks[i][1], .92 + noise(i) * .25, '#b8c987'];
+  const oaks = [[-16.2, -8.6], [-18.6, -1.5], [15.6, -10.2], [-5.5, -19.5]];
+  grow(oak(), oaks.length, i => [oaks[i][0], oaks[i][1], .95 + noise(i) * .3, '#c3cf84'], true, 2.7);
+  grow(tree(PLAIN ? 1 : .75), PLAIN ? 26 : 52, i => {
     const x = (noise(i + 70) - .5) * 116, z = -31 - noise(i + 71) * 52;
     return bay(x, z) > .1 || Math.hypot(x + 11, z + 24) < 7 || Math.hypot(x - 5.5, z + 27) < 8 ? undefined : [x, z, 1 + noise(i + 72) * .8, i % 3 ? '#a3b878' : '#c4c37c'];
   }, true);
-  grow(bush(true), PLAIN ? 90 : 210, i => {
+  grow(bush(true), PLAIN ? 50 : 95, i => {
     const row = i % 3, x = -52 + noise(i + 90) * 82, z = -[19.5, 33, 48][row] - 2.5 * Math.sin(x * .09 + row);
-    return bay(x, z) > .15 || (row === 0 && x > -13 && x < 9) ? undefined : [x, z, .9 + noise(i + 91) * .8, '#a7bb74'];
+    return bay(x, z) > .15 || (row === 0 && x > -13 && x < 9) ? undefined : [x, z, 1.1 + noise(i + 91) * .9, '#a7bb74'];
   });
   const sea = solid([water(260, 240, '#3f97a4')], surface); sea.position.set(60, -3.1, -90); sea.castShadow = false;
   root.add(sea);
@@ -166,7 +177,15 @@ export default function landscape() {
     root.add(one); one.children.forEach(o => { (o as Mesh).castShadow = false; });
     return one;
   });
-  return { root, update(seconds: number) {
+  // Nothing grows through the straw.
+  const beds = [lawn, flowers].map(batch => ({ batch, was: batch.instanceMatrix.array.slice() }));
+  return { root, clear(pens: { x: number; z: number }[]) {
+    for (const { batch, was } of beds) {
+      const m = batch.instanceMatrix.array; m.set(was);
+      for (let k = 0; k < batch.count; k++) if (pens.some(p => Math.hypot(p.x - was[k * 16 + 12], p.z - was[k * 16 + 14]) < 2.75)) for (let j = 0; j < 12; j++) m[k * 16 + j] = 0;
+      batch.instanceMatrix.needsUpdate = true;
+    }
+  }, update(seconds: number) {
     sails.rotation.z = -seconds * .35;
     butterflies.forEach((b, i) => {
       const t = seconds * .23 + i * 2.1, x = Math.sin(t) * (5 + i) + Math.sin(t * 3.1) * .8, z = Math.cos(t * .8 + i) * 9;

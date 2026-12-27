@@ -47,9 +47,11 @@ export function bot(p: Runner, w: World) {
 export function decide(p: Runner, w: World, events: Cue[]) {
   const { state, clock } = w, turn = Math.floor(clock * 60) % 12 === p.id;
   if (!turn || clock < 1 + p.id * .35) return;
+  // They let a newcomer bring home a first train.
+  const kind = (id: number) => clock < 20 && id >= 0 && !w.players[id].bot;
   const near = target(w, p);
-  if (near && clock > state.shoves[p.id] + 5 && (led(w, near.id) || state.by[p.id] === near.id)) return shove(w, p.id, events);
-  const free = state.flock.filter((s, i) => s.lead !== p.id && s.owner !== p.id && !s.sitting && (i || clock >= state.charge)
+  if (near && !kind(near.id) && clock > state.shoves[p.id] + 5 && (led(w, near.id) || state.by[p.id] === near.id)) return shove(w, p.id, events);
+  const free = state.flock.filter((s, i) => !kind(s.lead) && !kind(s.owner) && s.lead !== p.id && s.owner !== p.id && !s.sitting && (i || clock >= state.charge)
     && (s.owner < 0 || state.gates[s.owner]) && distance(s, p) < (s.owner >= 0 ? 3.1 : HEARS - 2)).length;
   if (free && clock > state.calls[p.id] + 3.2 && (led(w, p.id) < 2 || free > 2)) call(w, p.id, events);
 }

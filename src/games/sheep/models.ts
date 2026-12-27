@@ -1,6 +1,6 @@
 import { CatmullRomCurve3, Group, Mesh, PlaneGeometry, RingGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
 import { ball, block, box, shape, solid, surface, tube } from '../../render/kit';
-import { CANVAS, WORN, WOOD_X, WOOD_Z } from '../../render/patterns';
+import { CANVAS, GROUND, WORN, WOOD_X, WOOD_Z } from '../../render/patterns';
 
 export const COLORS = ['#ee6a2c', '#2f9fd0', '#c4479f', '#f2c230', '#4f62d6', '#7fbf3a', '#d8374a', '#8d62d8'];
 const fleece = (black: boolean) => {
@@ -59,7 +59,7 @@ export function enclosure(color: string) {
   // Straw, trodden flat.
   const straw = new RingGeometry(0, 2.28, 40, 6), p = straw.attributes.position;
   for (let i = 0; i < p.count; i++) p.setZ(i, .02 + .03 * Math.abs(Math.sin(i * 7.3)));
-  parts.push(shape(straw, '#c8a350', WOOD_X, { turn: [-Math.PI / 2, 0, 0] }));
+  parts.push(shape(straw, '#c8a350', GROUND, { turn: [-Math.PI / 2, 0, 0] }));
   for (let i = 0; i < 90; i++) {
     const a = i * 2.4, r = 2.2 * Math.sqrt((i + .5) / 90);
     parts.push(shape(box(.34, .018, .028), ['#e2c06b', '#b98f3e', '#f0d68c'][i % 3], WOOD_X, { at: [Math.sin(a) * r, .06, Math.cos(a) * r], turn: [0, i * 1.7, .05] }));
@@ -68,9 +68,9 @@ export function enclosure(color: string) {
   parts.push(block(1.3, .26, .42, '#8a6743', WOOD_X, .04, { at: [.3, .2, -1.85] }), block(1.14, .05, .28, '#7fc0cc', WORN, .02, { at: [.3, .33, -1.85] }));
   parts.push(shape(tube(.045, .065, 3.5, 8), '#8a6743', WOOD_Z, { at: [-1.35, 1.75, -1.98] }), shape(ball(.1, 10), '#f3d98d', WORN, { at: [-1.35, 3.55, -1.98] }));
   const root = new Group(); root.add(solid(parts, surface));
-  const cloth = new PlaneGeometry(1.5, .95, 12, 2).translate(.75, 0, 0);
+  const cloth = new PlaneGeometry(1.5, .95, 12, 2).translate(-.75, 0, 0);
   const flag = solid([shape(cloth, color, CANVAS)], surface), rest = Float32Array.from(flag.geometry.attributes.position.array);
-  flag.position.set(-1.31, 2.98, -1.98); root.add(flag);
+  flag.position.set(-1.39, 2.98, -1.98); root.add(flag);
   const rim = solid([shape(new RingGeometry(2.45, 2.72, 56), color, WORN, { turn: [-Math.PI / 2, 0, 0], at: [0, .03, 0] })], surface);
   rim.castShadow = false; root.add(rim);
   const gate = new Group(); gate.position.set(-1.067, 0, 2.094);
@@ -81,14 +81,14 @@ export function enclosure(color: string) {
   ], surface)); root.add(gate);
   return { root, gate, wave(seconds: number) {
     const at = flag.geometry.attributes.position;
-    for (let i = 0; i < at.count; i++) { const x = rest[i * 3]; at.setZ(i, Math.sin(x * 4.2 - seconds * 5) * .1 * x); at.setY(i, rest[i * 3 + 1] - x * x * .06); }
+    for (let i = 0; i < at.count; i++) { const x = -rest[i * 3]; at.setZ(i, Math.sin(x * 4.2 - seconds * 5) * .1 * x); at.setY(i, rest[i * 3 + 1] - x * x * .06); }
     at.needsUpdate = true;
   } };
 }
 
 /** A neckerchief, knotted in front, with its point down the back. */
 export function kerchief(color: string) {
-  const point = new PlaneGeometry(.5, .36, 6, 3), p = point.attributes.position;
-  for (let i = 0; i < p.count; i++) { const y = (p.getY(i) + .18) / .36, x = p.getX(i) * y; p.setXYZ(i, x, p.getY(i), -.27 + x * x * 1.1 - (1 - y) * .035); }
-  return solid([shape(new TorusGeometry(.2, .062, 8, 20), color, CANVAS, { turn: [Math.PI / 2 - .12, 0, 0], at: [0, .17, 0], size: [1.1, .92, .9] }), shape(point, color, CANVAS, { at: [0, 0, 0] })], surface);
+  const point = new PlaneGeometry(.42, .34, 6, 3), p = point.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = (p.getY(i) + .17) / .34, x = p.getX(i) * y; p.setXYZ(i, x, p.getY(i), -.17 + x * x * 1.1 - (1 - y) * .09); }
+  return solid([shape(new TorusGeometry(.145, .05, 8, 20), color, CANVAS, { turn: [Math.PI / 2 - .12, 0, 0], at: [0, .3, .01], size: [1.12, .95, .9] }), shape(point, color, CANVAS, { at: [0, .13, 0] })], surface);
 }
