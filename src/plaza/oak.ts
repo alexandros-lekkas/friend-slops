@@ -18,11 +18,11 @@ const { sin, cos, PI } = Math;
 function spray() {
   const canvas = document.createElement('canvas'), c = canvas.getContext('2d')!;
   canvas.width = canvas.height = 256;
-  const colors = Array.from({ length: 64 }, (_, i) => '#' + mixed('#172e22', '#ffe568', (i / 63) ** 2.45).getHexString());
+  const colors = Array.from({ length: 64 }, (_, i) => '#' + mixed('#172e22', '#c8df54', (i / 63) ** 2.45).getHexString());
   for (let i = 0; i < 114; i++) {
     const a = i * 2.4, r = 104 * Math.sqrt(roll(i));
     const x = 128 + r * cos(a), y = 128 + r * sin(a);
-    const light = 0.39 + 0.28 * roll(i + 86) - 0.0025 * (y - 128) - 0.0016 * (x - 128);
+    const light = 0.37 + 0.33 * roll(i + 86) - 0.0025 * (y - 128) - 0.0016 * (x - 128);
     for (let j = 0; j < 19; j++) {
       const t = j * 2.4 + a, d = Math.sqrt(roll(i * 83 + j)) * 20;
       const k = light + 0.24 * roll(i + j) - 0.19 * sin(t) - 0.12;
@@ -34,7 +34,7 @@ function spray() {
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.29, vertexColors: true });
+  const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.38, vertexColors: true });
   mat.onBeforeCompile = (s) => {
     s.uniforms.wind = WIND;
     s.vertexShader = 'attribute float radius; uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `
@@ -47,7 +47,7 @@ function spray() {
     `);
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
       #ifdef USE_FOG
-      float air = smoothstep(19.,55.,length(vFogWay));
+      float air = smoothstep(24.,60.,length(vFogWay));
       outgoingLight = mix(outgoingLight,vec3(.32,.51,.68),air*.49);
       #endif
       #include <opaque_fragment>
@@ -72,7 +72,7 @@ export async function woods() {
   }
   function tree(x: number, y: number, z: number, size: number, kind: 'oak' | 'birch' | 'far' | 'great') {
     const birch = kind === 'birch', far = kind === 'far', great = kind === 'great';
-    const seed = x * 7 + z;
+    const seed = x * 7 + z, first = x < 0 && z > 9 && kind === 'oak';
     const limb = (path: Point[], width: number, end: number, sides: number) => {
       const points = path.map(([u, h, v]): Point => [x + u * size, y + h * size, z + v * size]);
       bark.push(stem(points,
@@ -89,7 +89,17 @@ export async function woods() {
       const a = i * 1.26 + angle;
       limb([[dx, 1.94, dz], [0.71 * cos(a), 0.48, 0.71 * sin(a)], [1.73 * cos(a), 0.06, 1.73 * sin(a)], [2.41 * cos(a + 0.17), -0.18, 2.41 * sin(a + 0.17)]], 0.39, 0.08, 6);
     }
-    const tone = mixed('#cdda92', '#fffacf', roll(seed + 12)).multiplyScalar(birch ? 1.98 : 1.55);
+    if (first) {
+      // This low limb reaches across the strand, below the crown.
+      limb([[0, 2.45, 0], [1.01, 3.38, -0.64], [2.41, 3.86, -1.27], [3.18, 3.81, -1.6], [4.1, 4.65, -2.2]], 0.54, 0.105, 10);
+      limb([[2.39, 3.83, -1.26], [2.87, 4.5, -0.93], [3.73, 4.8, -0.41]], 0.27, 0.064, 7);
+      for (let i = 0; i < 13; i++) {
+        const a = i * 2.4, r = 0.42 + roll(i) * 0.55;
+        tuft(x + 4.13 + cos(a) * r, y + 5.08 + 0.47 * sin(i), z - (i % 2 ? 2.24 : 0.53) + r * sin(a),
+          0.45 + 0.45 * roll(i + 6), mixed('#a7ba61', '#fffbaa', roll(i)).multiplyScalar(2.35));
+      }
+    }
+    const tone = mixed('#cdda92', '#fffacf', roll(seed + 12)).multiplyScalar(birch ? 1.84 : 1.67);
     const count = far ? 4 : birch ? 6 : 8;
     for (let i = 0; i < count; i++) {
       const a = angle + i * 2.4, reach = (birch ? 1.67 : 2.97) * (0.7 + 0.52 * roll(seed + i));
@@ -98,16 +108,16 @@ export async function woods() {
       const inward = temple && x * cos(a) < 0;
       const u = cos(a) * (inward ? Math.min(reach, (Math.abs(x) - 5.85) / size) : reach);
       const v = sin(a) * reach * (great && sin(a) > 0 ? 0.29 : 1);
-      const h = 3.05 + i * 0.43 + 0.63 * roll(seed + i * 17) + (inward ? 0.77 : 0) + (birch ? 1.1 + 0.76 * sin(seed) : 0);
+      const h = (first ? 3.74 : 3.05) + i * 0.43 + 0.63 * roll(seed + i * 17) + (inward ? 0.77 : 0) + (birch ? 1.1 + 0.76 * sin(seed) : 0);
       limb([[dx * 0.3, h - 0.41, dz * 0.3], [u * 0.34, h + 0.8, v * 0.32], [u * 0.81 - 0.21, h + 1.07, v * 0.65], [u, h + 2.34, v]], width * 0.51, birch ? 0.032 : 0.11, far || birch ? 4 : 7);
       const n = far ? 6 : birch ? 8 : PLAIN ? 10 : 14;
-      const radius = birch ? 0.91 : far ? 1.87 : inward ? 1.11 : 1.61;
+      const radius = first ? 0.91 : birch ? 0.88 : far ? 1.74 : inward ? 1.11 : 1.44;
       for (let j = 0; j < n; j++) {
         const b = j * 2.4 + a, lift = 2 * roll(seed + j * 43 + i) - 1;
-        const spread = j ? radius * Math.sqrt(1 - lift * lift) * (0.53 + 0.68 * roll(j + seed)) : 0;
+        const spread = j ? radius * Math.sqrt(1 - lift * lift) * (0.64 + 0.77 * roll(j + seed)) : 0;
         const side = spread * cos(b), rise = j ? radius * lift * 0.91 : 0;
         const light = 0.74 + 0.064 * i + (rise - side * 0.51) * 0.31 / radius;
-        const r = radius * (j ? 0.44 + 0.42 * roll(seed + j * 11 + i) : 1.03);
+        const r = radius * (j ? 0.32 + 0.49 * roll(seed + j * 11 + i) : 1.03);
         tuft(x + (u + side) * size, y + (h + 2.38 + rise) * size,
           z + (v + spread * sin(b)) * size, r * size, tone.clone().multiplyScalar(light));
       }

@@ -24,9 +24,10 @@ export async function horizon() {
   for (let i = 0; i < 13; i++) {
     const x = 132 + i * 300, y = 212 + 148 * luck(i);
     for (let k = 0; k < 17; k++) {
-      const px = x + (luck(i * 30 + k) - 0.5) * 274, py = y + 38 * luck(128 + k), r = 12 + 29 * luck(i - k);
+      const px = x + (luck(i * 30 + k) - 0.5) * 135, py = y + 15 * luck(128 + k), r = 13 + 19 * luck(i - k);
       const haze = c.createRadialGradient(px, py, 1, px, py, r);
-      haze.addColorStop(0, '#fff9e898');
+      haze.addColorStop(0, '#fff9e8ba');
+      haze.addColorStop(0.57, '#fff7ed63');
       haze.addColorStop(1, '#fff3de00');
       c.fillStyle = haze;
       arc(px, py, r);

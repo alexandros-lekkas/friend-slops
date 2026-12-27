@@ -19,16 +19,17 @@ function lit(land: boolean) {
       .replace('#include <common>', '#include <common>\nuniform float wind;').replace('#include <opaque_fragment>', `
       #ifdef USE_FOG
         vec3 garden = cameraPosition + vFogWay - vec3(${X}.0,0.,${Z}.0);
-        vec2 under = garden.xz - garden.y*vec2(-1.24,.59) + .09*sin(wind*1.6 + garden.zx*.89);
+        vec2 under = garden.xz - garden.y*vec2(-1.18,.79) + .09*sin(wind*1.6 + garden.zx*.89);
         float dap = noise3(vec3(under*vec2(.51,.91),2.4)) + .66*noise3(vec3(under*vec2(1.47,2.52),3.8))
                   + .57*noise3(vec3(under*vec2(3.2,5.9),8.35));
         float openSky = 1.-smoothstep(4.,12.,length(garden.xz));
         float pool = mix(smoothstep(1.01,1.29,dap),1.,.31*openSky);
-        float shade = mix(.59+1.25*pool,1.,smoothstep(5.,12.,garden.y));
+        pool = max(pool, .87 * (1.-smoothstep(.72,2.38,length(garden.xz-vec2(.36,11.44)))));
+        float shade = mix(.62+1.13*pool,1.,smoothstep(5.,12.,garden.y));
         vec3 sun = mix(vec3(.89,.95,1.06),vec3(1.18,1.08,.94),pool);
         outgoingLight *= mix(sun * shade,vec3(1.),shine);
         #ifdef LAND
-          outgoingLight *= mix(vec3(.94,1.,.98),vec3(1.44,1.17,1.08),vSoil.x);
+          outgoingLight *= mix(vec3(.94,1.,.98),vec3(1.53,1.15,.99),vSoil.x);
           outgoingLight += vec3(.034,.026,.008)*pool*openSky;
         #else
           if (vColor.a > 12.95 && vColor.a < 13.45) {
@@ -41,7 +42,7 @@ function lit(land: boolean) {
             outgoingLight *= .48 + split*.86;
           }
         #endif
-        float air = 1.-exp(-.00021 * pow(max(0.,length(vFogWay)-28.),2.));
+        float air = 1.-exp(-.00021 * pow(max(0.,length(vFogWay)-35.),2.));
         outgoingLight = mix(outgoingLight,vec3(.29,.42,.49),air*.68);
       #endif
       #include <opaque_fragment>

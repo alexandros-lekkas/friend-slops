@@ -31,8 +31,8 @@ export interface Friend { look: number; name: string; peer?: string }
 const { sin, cos, min, max, hypot, atan2 } = Math;
 const DEEP = new THREE.Color('#ff7a2c');
 const day: Mood = {
-  direction: [-46, 37, 22], sun: ['#ffdfad', 4.65], sky: ['#d3eaff', '#d2ab89', 1.35],
-  fog: ['#bbd6dd', 0.0045], zenith: '#488fc2', lamps: [26, 1.5, 1], exposure: 1.34, air: 0.025, glow: 0.95,
+  direction: [-46, 39, 31], sun: ['#ffdfad', 5.2], sky: ['#d3eaff', '#d2ab89', 1.52],
+  fog: ['#859db2', 0.0028], zenith: '#488fc2', lamps: [26, 1.5, 1], exposure: 1.34, air: 0, glow: 0.66,
 };
 /** Times a second that others hear where I am, and when I stand still. */
 const [TELLS, IDLES] = [15, 1.5];
@@ -274,9 +274,9 @@ export class Plaza {
     if (this.title) {
       // On the first screen one sees oneself from the front, with the park behind.
       const wide = w > h, off = wide ? -0.37 : -1.32, back = wide ? 4.82 : 5.92, sway = sin(performance.now() / 4000) * 0.12;
-      camera.fov = wide ? 56 : 61;
+      camera.fov = wide ? 56 : 68;
       this.place.out(me.x + off + sway, ground(me.x, me.z) + 2.37, me.z + back, camera.position);
-      camera.lookAt(this.place.out(me.x + (wide ? -2.46 : 0.62), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
+      camera.lookAt(this.place.out(me.x + (wide ? -2.46 : 0.12), ground(me.x, me.z) + (wide ? (h < 480 ? 0.92 : 1.27) : 0.52), me.z - 4, this.eye));
       if (camera.view?.enabled) camera.clearViewOffset();
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
@@ -301,7 +301,7 @@ export class Plaza {
     lamp.intensity = 14 * (1 + sin(time * 11) * 0.06 + sin(time * 23) * 0.04);
     lamp.color.copy(DEEP);
     place.out(mx, 2.3, mz, lamp.position);
-    this.glare = built.fires.map((f) => { const p = place.out(f.x, f.y + 0.4, f.z); return { x: p.x, y: p.y, z: p.z, color: WARM, tight: 0.6, power: 0.004 }; });
+    this.glare = built.fires.map((f) => { const p = place.out(f.x, f.y + 0.4, f.z); return { x: p.x, y: p.y, z: p.z, color: WARM, tight: 1.16, power: 0.051 }; });
     if (this.fires) this.fires.mesh.material.uniforms.time.value = time;
     let party = 0, hop = 0;
     for (const b of this.bodies) if (!b.room) {
@@ -316,7 +316,7 @@ export class Plaza {
     const [gx, gz] = along(hungry.turn, RADIUS + 2.6);
     const yaw = near ? atan2(sin(atan2(near.x - gx, near.z - gz) + hungry.turn), cos(atan2(near.x - gx, near.z - gz) + hungry.turn)) : 0;
     this.gaze += (max(-0.9, min(0.9, yaw * 1.6)) - this.gaze) * 0.04;
-    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
+    built.totem.update({ belly: gap < 6 ? 14 : 30, talk: 0, keen: 0.48, bloodMoon: false, gaze: { x: this.gaze, y: -0.35 }, maw: gap < 6 ? 1.72 : 1.55 }, 1 / 60, time);
   }
   private gaze = 0;
 

@@ -82,7 +82,7 @@ export function camp() {
     const x = -17 + i * 0.98;
     const z = -8.13 - (i - 5) ** 2 * 0.061;
     const y = 4.56 - 0.44 * Math.cos(i * 1.4);
-    c.box([x, y / 2 - 0.63, z - 1.6], [1.73, y + 0.94, 3.2], { color: '#717168', pattern: STONE, bevel: 0.31, rough: 0.15, turn: [0.1, i / 7, 0] });
+    c.blob([x, y / 2 - 0.54, z - 1.39], [1.41, y * 0.59, 1.94], { color: '#817b6e', pattern: STONE, lump: 0.067, fine: 11, turn: [0.09, i / 7, 0.17 * Math.sin(i * 5)] });
     c.blob([x, y - 0.24, z - 0.95], [1.25, 0.37, 1.45], { color: '#556e31' });
   }
   return c.mesh();
@@ -162,7 +162,7 @@ export function lagoon() {
         vec3 water = mix(vec3(0.086,0.36,0.285), vec3(0.012,0.12,0.16), smoothstep(0.,9.,edge));
         water += vec3(.59,.79,.74) * (smoothstep(1.44,1.81,n + rip) + 0.085 * smoothstep(0.55,0.94,rip));
         water = mix(water, vec3(.41,.44,.28), (1. - smoothstep(-.45,1.05,edge)) * .78);
-        water += vec3(.67,.78,.81) * (1.-smoothstep(0.2,2.9,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.32+n);
+        water += vec3(.77,.88,.91) * (1.-smoothstep(0.4,3.35,length((p-vec2(-11.85,-5.7))*vec2(.73,1.4)))) * (0.32+n);
         water = mix(water,vec3(0.56,0.66,0.64),smoothstep(18.,46.,length(p)));
         gl_FragColor = vec4(water,1.);
         #include <tonemapping_fragment>

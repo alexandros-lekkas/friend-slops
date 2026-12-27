@@ -8,12 +8,12 @@ import { PLAIN } from '../render/surface';
 
 const { sin, cos } = Math;
 
-export function bracken(small: boolean) {
+export function bracken() {
   const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < (small ? 5 : 8); i++) {
-    const a = i * 2.4, h = 0.63 + i * 0.074;
-    parts.push(leaf(bow(a, 1.04 - i * 0.075, h * 0.72, h * 0.34), oval(0.136), i % 2 ? '#49682b' : '#385424',
-      { splits: small ? (PLAIN ? 4 : 6) : 12, deep: 0.95, sweep: 0.52, fold: 0.36, root: 0.48, tip: '#a4be46' }));
+  for (let i = 0; i < (PLAIN ? 4 : 5); i++) {
+    const a = i * 2.4, h = 0.75 + i * 0.094;
+    parts.push(leaf(bow(a, 1.04 - i * 0.075, h * 0.72, h * 0.34), oval(0.152), i % 2 ? '#49682b' : '#385424',
+      { splits: PLAIN ? 4 : 6, deep: 0.95, sweep: 0.52, fold: 0.36, root: 0.48, tip: '#a4be46' }));
   }
   return bundle(parts);
 }
@@ -50,6 +50,10 @@ export function deadfall(c: Clay) {
     c.sheet((u, v) => shell(u, end(u * Math.PI * 2) - v * 1.12, 0.247 - 0.24 * v), 32, 3,
       { color: '#45271a', round: true, light: (_, v) => 0.75 - 0.73 * v });
     c.tube([[-0.58, 0.14, 0.29], [-0.74, 0.45, 0.44], [-0.81, 0.67, 0.39]], (t) => 0.18 - 0.11 * t, { color: '#74442b', pattern: LIVING });
+    for (let i = 0; i < 8; i++) {
+      const t = i * 0.23 - 0.98;
+      c.blob([t, 0.36 - 0.06 * t, 0.19 + 0.064 * sin(i)], [0.26, 0.093, 0.17], { color: '#819135', fine: 6 });
+    }
     c.moss([-1, 0.42, 0.015], [0.87, 0.37, 0.012], 0.14, 0.09);
     c.moss([-0.5, 0.3, 0.28], [0.51, 0.29, 0.27], 0.14);
   });

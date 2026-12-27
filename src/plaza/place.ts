@@ -36,7 +36,7 @@ export async function build() {
     torch.scale.setScalar(size);
     torch.position.set(x, land(x, z), z);
     root.add(torch);
-    return { x, z, y: torch.position.y + size * 1.72, size: 0.67 };
+    return { x, z, y: torch.position.y + size * 1.72, size: 0.89 };
   });
   const boat = prop('rowboat'), totem = temple(), top = lookout();
   boat.position.set(HULL[0], 0, HULL[1]);
