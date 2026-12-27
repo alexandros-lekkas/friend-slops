@@ -46,12 +46,12 @@ export type Connect = (code: string, hosting: boolean, on: LinkEvents) => Link;
 
 /**
  * Public relays that introduce browsers to each other. They never see the game itself.
- * The eight fastest of Trystero's thirty on 22 Dec 2026, each asked twice from connecting to hearing itself:
- * 140 to 450 ms. Seven of the thirty were down. More than a few have to fail before anyone notices.
+ * On 26 Dec 2026 each echoed 20 of 20 signed events in Chrome from one network.
+ * Median time from opening a new socket to hearing the event: 114 to 213 ms.
  */
 export const RELAYS = [
   'wss://relay.snort.social', 'wss://nostrelay.circum.space', 'wss://nostr.sathoarder.com', 'wss://nostr.hifish.org',
-  'wss://nostr.azzamo.net', 'wss://relay.minibolt.info', 'wss://relay.primal.net', 'wss://relay.mostro.network',
+  'wss://nostr.azzamo.net', 'wss://relay.minibolt.info', 'wss://relay.primal.net', 'wss://relay.nostrhub.fr',
 ];
 /**
  * Pages with another name never meet. So leave it when the game changes: `BUILD` keeps other versions out of a match already, and

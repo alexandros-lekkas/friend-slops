@@ -46,3 +46,35 @@ export async function lost(): Promise<void> {
 }
 // For the physics engine, whose loader is written by vite.config.ts.
 Object.assign(globalThis, { lostFile: lost });
+
+/** After a release a player may have reloaded while their friends still play the previous version. */
+export function rememberPage(code: string): void {
+  try {
+    sessionStorage.setItem('match page', JSON.stringify([code, BUILD]));
+    sessionStorage.removeItem('return page');
+  } catch {
+    // No saved page to return to.
+  }
+}
+
+/** Only a page this tab played in this room, from our own offline copy. A peer can never supply a URL or code. */
+export async function roomPage(code: string, build: string): Promise<string | undefined> {
+  try {
+    if (!navigator.serviceWorker.controller || build === BUILD || !/^index-[\w-]+\.js$/.test(build)) return;
+    const match = JSON.stringify([code, build]);
+    if (sessionStorage.getItem('match page') !== match || sessionStorage.getItem('return page') === match) return;
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('hungry-totem-')) continue;
+      const cache = await caches.open(name);
+      const page = await cache.match('/');
+      if (!page || !(await cache.match(`/assets/${build}`)) || !(await page.clone().text()).includes(`src="/assets/${build}"`)) continue;
+      const url = new URL(location.href);
+      url.searchParams.set('resume', crypto.randomUUID());
+      await cache.put(url, page);
+      sessionStorage.setItem('return page', match);
+      return url.href;
+    }
+  } catch {
+    // No worker, or the previous version has already gone.
+  }
+}
