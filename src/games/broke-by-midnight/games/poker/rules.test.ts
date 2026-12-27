@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { at, dice, goTo, run, started } from '../../test/helpers';
 import { decide } from '../../sim/bluff';
 import type { Game } from '../../sim/game';
-import { HANDS, kind, strength, bestFive, title } from '../../sim/hands';
+import { HANDS, kind, strength, bestFive, grouped, title } from '../../sim/hands';
 import { whereabouts } from '../../sim/regulars';
 import { GUESTS, worth, type Hand, type Poker, type World } from '../../sim/world';
 import { smallBlind, canRaise, holding, live, pot, share } from './rules';
@@ -53,6 +53,7 @@ describe('hands', () => {
     expect(title(bestFive([0, 9, 10, 11, 12, 13, 14]))).toBe('Royal flush');
     expect(strength(bestFive([0, 13, 26, 12, 25, 38, 4]))).toBe(strength([0, 13, 26, 12, 25]));
     expect(title(bestFive([0, 14, 2, 3, 4, 17, 26]))).toBe('Straight');
+    expect(grouped([9, 22, 12, 25, 35])).toEqual([9, 22, 35, 12, 25]);
     expect(title([9, 22])).toBe('Pair of Tens');
     expect(title([11, 7])).toBe('Queen high');
   });

@@ -9,7 +9,8 @@
 .friends .who + .who { margin-left: -5px; }
 .runner.won { opacity: 1; background: var(--gold); color: #2a1408; }
 .runner.won b { color: inherit; }
-.runner.lost { opacity: 0.4; }
+.runner.lost { opacity: 0.5; }
+.runner.lost.backed { opacity: 0.9; box-shadow: inset 0 0 0 1px var(--c); }
 @media (max-height: 520px) {
   .runners { gap: 2px; width: 300px; }
   #panel[data-kind=horses] .runner { padding: 2px 12px; min-height: 34px; }

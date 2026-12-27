@@ -80,8 +80,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
     camera({ eye, target, box, portrait }) {
       eye.set(x, 3.25, z + 2.26);
       target.set(x, TOP, z + 0.96);
-      box(x, TOP, z + 0.98, portrait ? 1.53 : 2.85, 0.1, 1.69);
-      return 0;
+      box(x, TOP, z + 0.98, portrait ? 1.61 : 2.85, 0.1, 1.69);
     },
     hide(pose) { return pose.z > z + 0.5 && Math.abs(pose.x - x) < 1.8; },
     frame(w) {
@@ -131,11 +130,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
         const show = k.round === 5 ? 2 : (since - left.indexOf(h) * TURN - 0.2) / 0.36;
         if (k.showing && show > 1.15) turned.add(h.p);
         h.cards.forEach((c, j) => {
-          const side = j ? 1 : -1, scale = mineNow ? LARGE : 0.9;
+          const side = j ? 1 : -1, scale = mineNow ? LARGE : 0.83;
           // Leave a full pair's width clear in front of the viewer, even at an eight-way showdown.
           const turn = mineNow ? side * -0.07 : around;
           const at: Spot = mineNow ? [x + side * 0.138, z + 1.34] :
-            [x + 1.44 * Math.sin(turn) + side * 0.094 * Math.cos(turn), z + 1.44 * Math.cos(turn) - side * 0.094 * Math.sin(turn)];
+            [x + 1.46 * Math.sin(turn) + side * 0.088 * Math.cos(turn), z + 1.46 * Math.cos(turn) - side * 0.088 * Math.sin(turn)];
           const age = k.round === 1 ? since - (j * k.hands.length + i) * 0.045 : 2;
           const up = h.won && lit.has(c) ? ease(0, 0.32, since) : 0, y = 0.91 + j * 0.004 + up * 0.04;
           if (h.out) {

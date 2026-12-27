@@ -1,6 +1,6 @@
 import type { Panel } from '../../ui/panels';
 import { money } from '../../money';
-import { bestFive, title } from '../../sim/hands';
+import { bestFive, grouped, title } from '../../sim/hands';
 import type { Hand, Poker, World } from '../../sim/world';
 import { button, cards, el } from '../../ui/dom';
 import { nameOf, who } from '../friends';
@@ -68,7 +68,7 @@ export function panel(): Panel {
       } else if (k?.round === 5 && k.showing) {
         const winner = h?.won ? h : k.hands.reduce((a, b) => (a.won ?? 0) >= (b.won ?? 0) ? a : b);
         const show = el('div', 'showdown');
-        show.append(cards(winner.best!), el('span', '', title(winner.best!)));
+        show.append(cards(grouped(winner.best!)), el('span', '', title(winner.best!)));
         moves.append(show);
         line.textContent = result(w, k, h);
       } else if (k && h && !h.out && k.round < 5) {
