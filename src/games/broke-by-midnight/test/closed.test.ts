@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { HostSession } from '../party/session';
+import { HostSession } from '../../party/session';
 import { RULES } from '../sim/game';
 import { PLACES } from '../sim/room';
 import { at, goTo, started } from './helpers';

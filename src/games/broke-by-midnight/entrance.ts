@@ -4,15 +4,19 @@ import { settings } from '../../settings';
 import type { Lobby } from '../../net/lobby';
 import type { GateGame } from '../gate';
 import { Sound } from './audio';
-import { invited, Match, type TableSession } from './match';
+import { Match, invited } from '../party/match';
+import type { Session } from '../party/session';
+import { RULES } from './sim/game';
+import type { World, Act, Event } from './sim/world';
+type TableSession = Session<World, Act, Event>;
 import { Results } from './ui/results';
 import { Controls } from './party/input';
-import { idleInput } from './party/types';
+import { idleInput } from '../party/types';
 import type { Actor } from './render/stage';
 import { View } from './render/view';
 import { closeHall, hall, openHall, screen } from './screen';
 import { PLACES } from './sim/room';
-import { standings, type Act } from './sim/world';
+import { standings } from './sim/world';
 import { $, button, el, icon } from './ui/dom';
 import { Hud } from './ui/hud';
 import { WORDMARK } from '../../plaza/wordmark';
@@ -45,7 +49,7 @@ export class Casino implements GateGame<TableSession> {
   private wasBusy = false;
   private board = '';
   private lastVoice?: boolean;
-  match?: Match;
+  match?: Match<World, Act, Event>;
   current?: TableSession;
 
   constructor(private app: Library) {
@@ -152,12 +156,12 @@ export class Casino implements GateGame<TableSession> {
     this.match = this.make(room);
     this.match.start();
   }
-  private make(room: Lobby): Match {
-    return new Match(room, (s) => this.session(s), () => {
+  private make(room: Lobby): Match<World, Act, Event> {
+    return new Match(room, RULES, (s) => this.session(s), () => {
       this.current = this.match = undefined;
       this.controls.unlock();
       this.app.finish();
-    });
+    }, 'broke-by-midnight');
   }
   receive(room: Lobby, peer: string, message: unknown): void {
     if (invited(message) && !room.hosting && !this.match) {

@@ -142,9 +142,9 @@ describe('Texas Hold’em', () => {
     }
   });
   it('sends each guest only their two cards in a fresh snapshot and subsequent updates', async () => {
-    const { HostSession } = await import('../../party/session');
+    const { HostSession } = await import('../../../party/session');
     const { RULES } = await import('../../sim/game');
-    const { idleInput } = await import('../../party/types');
+    const { idleInput } = await import('../../../party/types');
     const g = friends(3);
     const packets = new Map<string, Poker>();
     const full = new Set<string>();

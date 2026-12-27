@@ -1,4 +1,4 @@
-import type { Body } from '../party/types';
+import type { Body } from '../../party/types';
 import { PLACES } from './room';
 import type { Regular } from './regulars';
 

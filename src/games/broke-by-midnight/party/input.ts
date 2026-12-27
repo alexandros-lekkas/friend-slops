@@ -1,7 +1,7 @@
 /** Keyboard and mouse, or fingers. */
 import { screen } from '../screen';
 import { settings, meant } from '../../../settings';
-import { idleInput, type Input } from './types';
+import { idleInput, type Input } from '../../party/types';
 
 const STICK = 56;
 

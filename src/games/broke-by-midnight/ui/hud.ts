@@ -1,6 +1,6 @@
 import type { Sound } from '../audio';
 import { money } from '../money';
-import type { Session } from '../party/session';
+import type { Session } from '../../party/session';
 import { BOOST, DAY, GOLDEN, ITEMS, price, due, share, type Act, type Event, type World } from '../sim/world';
 import { $, el, icon } from './dom';
 import { PLACES } from '../sim/room';

@@ -1,5 +1,5 @@
 /** How a body moves. The host and the guest's own browser both run this, so it must not use luck. */
-import type { Body, Input } from '../party/types';
+import type { Body, Input } from '../../party/types';
 import { BOXES, HALF_X, HALF_Z } from './room';
 
 export const TICK = 1 / 60;
