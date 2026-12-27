@@ -91,30 +91,12 @@ export const laces = (color: string): Part => ({
     ...[0, 1, 2].map((i) => limb([0.066, 0.148 - i * 0.014, 0.062 + i * 0.027], [0.146, 0.148 - i * 0.014, 0.062 + i * 0.027], 0.0095)),
     limb([0.105, 0.158, 0.055], [0.062, 0.162, 0.082], 0.0095), limb([0.105, 0.158, 0.055], [0.148, 0.162, 0.082], 0.0095))),
 });
-/** Bare feet with toes in flip-flops. */
-export const flipflops = (color: string, bottom: string, strap: string): Part[] => [
-  { color, stuff: 'skin', on: 'legs', shape: mirror(melt(0.012, melt(0.05, egg([0.107, 0.066, 0.05], [0.07, 0.05, 0.115]), limb([0.104, 0.07, -0.012], [0.104, 0.12, -0.012], 0.07)), ...[0, 1, 2, 3, 4].map((i) => egg([0.063 + i * 0.0225, 0.052, 0.168 - i * i * 0.0036], [i ? 0.0125 : 0.018, 0.018, 0.026])))), fine: 0.6 },
-  { color: bottom, on: 'legs', shape: sole(0.085, 0.092, 0.017) },
-  { color: strap, on: 'legs', shape: mirror(join(limb([0.084, 0.062, 0.156], [0.088, 0.105, 0.112], 0.012), limb([0.088, 0.106, 0.112], [0.044, 0.062, 0.05], 0.014, 0.012), limb([0.088, 0.106, 0.112], [0.172, 0.062, 0.05], 0.014, 0.012))), fine: 0.55 },
-];
 export const boots = (color: string, bottom: string, tie: string, high = 0.175): Part[] => [
   { color, stuff: 'leather', on: 'legs', shape: melt(0.012, shoe(0.07, 0.088), band(mirror(limb([0.102, 0.05, 0], [0.102, 0.3, 0], 0.092)), high - 0.05, 0.05, 0), mirror(put(ring([0, 0, 0], 0.09, 0.014), [0.102, high, 0]))) },
   { color: bottom, on: 'legs', shape: sole(0.07, 0.098, 0.022) }, laces(tie),
 ];
 export const socks = (color: string, y: number): Part => ({ color, on: 'legs', shape: mirror(melt(0.012, limb([0.102, 0.1, 0], [0.101, y, 0], 0.083, 0.088), put(ring([0, 0, 0], 0.083, 0.013), [0.101, y, 0]), put(ring([0, 0, 0], 0.083, 0.012), [0.101, y - 0.026, 0]))) });
 
-/** Hair or a cap following the skull, above a line that is `front` high at the forehead and `back` high at the nape. */
-export const scalp = (front: number, back: number, by = 0.02): Shape => {
-  const s = grow(SKULL, by);
-  return (x, y, z) => {
-    const t = Math.max(0, Math.min(1, (z + 0.12) / 0.3));
-    const line = back + (front - back) * t * t * (3 - 2 * t);
-    const d = s(x, y, z);
-    const c = line - y;
-    const h = Math.max(0.03 - Math.abs(d - c), 0);
-    return Math.max(d, c) + h * h * 8.3;
-  };
-};
 /** Big soft lumps of hair. */
 export const lumps = (list: readonly (readonly [number, number, number, number])[], k = 0.02): Shape => melt(k, ...list.map(([x, y, z, r]) => orb([x, y, z], r)));
 export const cloud = (n: number, r: number, wide: number, tall: number, y0: number, from: number, to: number): [number, number, number, number][] => Array.from({ length: n }, (_, i) => {
@@ -140,10 +122,6 @@ export const pack = (color: string, roll: string, strap = '#5b3a24'): Part[] => 
     mirror(join(...[0, 1, 2, 3].map((i) => limb([0.132 + [0, 0.008, 0.016, 0.026][i], [0.985, 0.95, 0.84, 0.7][i], [0.0, 0.125, 0.168, 0.15][i]], [0.132 + [0.008, 0.016, 0.026, 0.04][i], [0.95, 0.84, 0.7, 0.62][i], [0.125, 0.168, 0.15, 0][i]], 0.02))))) },
   { color: roll, on: 'chest', worn: 0.25, shape: melt(0.006, limb([-0.205, 1.015, -0.235], [0.205, 1.015, -0.235], 0.076), mirror(put(ring([0, 0, 0], 0.045, 0.012), [0.272, 1.015, -0.235], [0, 0, Math.PI / 2]))) },
   { color: strap, on: 'chest', shape: mirror(put(ring([0, 0, 0], 0.076, 0.012), [0.1, 1.015, -0.235], [0, 0, Math.PI / 2])), fine: 0.7 },
-];
-export const hipbag = (color: string, dark: string, fat: number, x = 0): Part[] => [
-  { color, on: 'body', worn: 0.2, fine: 0.7, shape: put(melt(0.01, brick([0, 0, 0], [0.112, 0.056, 0.05], 0.036), brick([0, -0.014, 0.046], [0.08, 0.032, 0.02], 0.018)), [x, 0.592, 0.2 + fat], [0, x * 2.4, -0.04]) },
-  { color: dark, on: 'body', worn: 0.2, fine: 0.7, shape: join(both(grow(torso(fat), 0.022), brick([0, 0.6, 0], [0.5, 0.019, 0.5], 0.008)), put(brick([0, 0.026, 0.05], [0.088, 0.005, 0.006], 0.004), [x, 0.592, 0.202 + fat], [0, x * 2.4, -0.04])) },
 ];
 export const belt = (color: string, buckle: string, fat = 0): Part[] => [
   { color, stuff: 'leather', on: 'body', worn: 0.2, fine: 0.7, shape: both(grow(melt(0.08, torso(fat), egg([0, 0.55, 0.004], [0.213, 0.1, 0.167])), 0.013), brick([0, 0.582, 0], [0.5, 0.021, 0.5], 0.008)) },
