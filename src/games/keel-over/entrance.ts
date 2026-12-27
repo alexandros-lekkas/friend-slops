@@ -11,6 +11,8 @@ function tip(root: Object3D, x: number, z: number, angle: number, middle = 0.8) 
   root.position.add(MIDDLE.set(0, middle, 0)).sub(new Vector3(0, middle, 0).applyQuaternion(TURN));
   root.quaternion.premultiply(TURN);
 }
+/** A raft on the tilt over a wave, for a phone's button. */
+const ROCK = '<svg class="ui-icon" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 27L40 13" stroke-width="8"/><path d="M5 39q5-6 9.500 0t9.500 0 9.500 0 9.500 0" stroke-width="5"/></g></svg>';
 /** Who this browser plays. `follow` is asked before `view`, which does not say. */
 let mine = 0, zoom = 1, pan = 0;
 
@@ -78,6 +80,7 @@ export default game({
   },
   buttons: [{
     label: (w, me) => w.state.rest ? '' : !w.state.wet[me] ? 'Shove' : ankle(w, me) ? 'Pull' : 'Rock',
+    icon: (w, me) => !w.state.wet[me] ? 'push' : ankle(w, me) ? 'pull' : ROCK,
     key: 'KeyE', action: { k: 'shove' }, ready: rested,
   }],
   event(e, me, audio, juice) {
