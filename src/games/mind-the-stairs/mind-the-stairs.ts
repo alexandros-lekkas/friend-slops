@@ -24,7 +24,7 @@ function rest(s: State) {
 }
 
 const open: Open = (app) => {
-  let shown: State | undefined, lastClock = 0, age = 0, mine = 0, count = 2, now = 0, pressed = -9;
+  let shown: State | undefined, lastClock = 0, age = 0, mine = 0, count = 2, now = 0, pressed = -9, tall = false;
   const lift = { y: 0, roll: 0, pitch: 0 };
   /** Where a blow has thrown the load, on a spring. */
   const kick = { y: 0, v: 0, roll: 0, w: 0 };
@@ -114,7 +114,7 @@ const open: Open = (app) => {
       const step = Math.min(dt, 0.04);
       kick.v += (-kick.y * 190 - kick.v * 13) * step; kick.y += kick.v * step;
       kick.w += (-kick.roll * 150 - kick.w * 9) * step; kick.roll += kick.w * step;
-      const narrow = camera.aspect < 1, wide = camera.aspect > 1.95;
+      const narrow = tall = camera.aspect < 1, wide = camera.aspect > 1.95;
       camera.fov = narrow ? 50 : wide ? 38 : 40;
       const px = shown.x, py = lift.y;
       camera.position.set(px, py + (narrow ? 8.1 : 6.4), shown.z + (narrow ? 6 : 5.8));
@@ -199,7 +199,7 @@ const open: Open = (app) => {
         }
         if (!arrow.visible) return;
         // Clear of the friend in front, who stands taller on the screen when they walk away from the camera.
-        const away = Math.max(0, s.z - along(s, 2.9).z) / 2.9, reach = 2.7 + away * 2 + Math.sin(seconds * 4) * 0.14;
+        const away = Math.max(0, s.z - along(s, 2.9).z) / 2.9, reach = 2.7 + away * (tall ? 2 : 1.1) + Math.sin(seconds * 4) * 0.14;
         const spotAhead = along(s, reach), before = along(s, reach - 0.4);
         arrow.position.set(spotAhead.x, MathUtils.lerp(height(spotAhead.x, spotAhead.z), lift.y, away) + 0.2, spotAhead.z);
         arrow.rotation.order = 'YXZ';
