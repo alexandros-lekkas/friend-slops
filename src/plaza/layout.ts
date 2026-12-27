@@ -26,12 +26,17 @@ export const onPad = (g: Gate, x: number, z: number): boolean => { const [px, pz
 export interface Block { x: number; z: number; r: number; tall?: boolean }
 const at = ([x, z]: [number, number], r: number, tall = false): Block => ({ x, z, r, tall });
 export const TORCHES = [[-4.5, -14.9], [4.5, -14.9]];
+/** Whether a gate, its walls or its path need this spot. Hungry Totem's shrine grew up among its trees. */
+const cleared = ([x, z, r]: number[]) => GATES.slice(1).some(({ turn }) => {
+  const far = x * Math.sin(turn) - z * Math.cos(turn), aside = Math.abs(x * Math.cos(turn) + z * Math.sin(turn));
+  return far > 0 && aside < (far < 12 ? 1.6 : r > 1 ? 6.7 : 4.2);
+});
 /** Position and girth. Slender silver birches grow in pairs at the wood's edge. */
 export const TREES = [
   [-6.38, 10.77, 1.05], [7.03, 12.64, 0.84], [13.7, 3.2, 1.42], [14, 8, 0.83], [9, 14, 1.19],
   [-6.65, -15.1, 0.79], [-7.13, -14.2, 0.69], [8.44, -19.75, 0.82], [6.85, -14.2, 0.84],
   [6.06, -13.7, 0.74], [17.12, -4.43, 0.79], [14.2, 9.91, 0.71],
-];
+].filter((tree) => !cleared(tree));
 export const HULL = [-7.6, 13.92];
 export const BLOCKS: Block[] = [
   at([-3.62, 11.51], 0.67),
@@ -60,7 +65,13 @@ const fade = (value: number) => {
 
 /** A sandy tongue runs out from the clearing. Negative beyond the waterline. */
 export function inland(x: number, z: number) {
-  return min(14.1 + 1.25 * sin(x * 0.57) - z, x + 8.2 - 1.3 * cos(z * 0.46) - 1.24 * fade((z - 1) / 3) * fade((9 - z) / 3) + 0.12 * z * z * fade(-z / 12));
+  let dry = min(14.1 + 1.25 * sin(x * 0.57) - z, x + 8.2 - 1.3 * cos(z * 0.46) - 1.24 * fade((z - 1) / 3) * fade((9 - z) / 3) + 0.12 * z * z * fade(-z / 12));
+  // A gate by the beach stands on a headland of its own.
+  for (const [s, c] of paths) {
+    const far = x * s - z * c;
+    if (far > 9) dry += max(0, 4.5 - dry) * fade((far - 9) / 4) * fade((23 - far) / 3) * fade((6 - abs(x * c + z * s)) / 3);
+  }
+  return dry;
 }
 export const LEVEL = 1.39;
 export function land(x: number, z: number): number {
