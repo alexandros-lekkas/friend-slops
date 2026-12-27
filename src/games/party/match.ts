@@ -33,14 +33,14 @@ export class Match<W extends PartyWorld, A, E> {
   private started = false;
 
   constructor(readonly room: Room, private rules: Rules<W, A, E>, private play: (s: Session<W, A, E>) => void,
-    private back: (again: boolean) => void, readonly game: string) {}
+    private back: (again: boolean) => void, readonly game: string, private max = 8) {}
 
   private send(peer: string, packet: object): void {
     this.room.gate(peer, { ...packet, game: this.game, round: this.round });
   }
 
   start(): void {
-    if (this.closed || !this.room.hosting || this.host || this.room.who.length < 1 || this.room.who.length > 8) return;
+    if (this.closed || !this.room.hosting || this.host || this.room.who.length < 1 || this.room.who.length > this.max) return;
     this.round = crypto.getRandomValues(new Uint32Array(1))[0];
     const host = this.host = new HostSession(this.rules, 0, (peer, s) => {
       const seats = this.changed.delete(peer) || s.w ? [...this.seats] : undefined;
@@ -67,7 +67,7 @@ export class Match<W extends PartyWorld, A, E> {
 
   members(): void {
     const host = this.host;
-    if (!host || this.closed) return;
+    if (!host || this.closed || host.finished) return;
     for (const [peer, seat] of this.seats) {
       if (this.room.who.some((p) => p.peer === peer)) continue;
       if (this.loading.delete(peer)) host.game.leave(seat);
@@ -78,7 +78,7 @@ export class Match<W extends PartyWorld, A, E> {
     }
     if (this.rules.over(host.world)) return;
     for (const { peer, name, look } of this.room.who.slice(1)) {
-      if (this.seats.has(peer)) continue;
+      if (this.seats.has(peer) || this.seats.size >= this.max - 1) continue;
       const key = this.room.playerKey(peer);
       if (!key) continue;
       const old = [...this.owners].find(([, owner]) => owner === key)?.[0];
@@ -102,7 +102,7 @@ export class Match<W extends PartyWorld, A, E> {
       if (m.t === 'keys') this.host.receive(peer, m.keys);
       if (m.t === 'act') this.host.actFrom(peer, m.a);
     } else if (!this.room.hosting) {
-      if (m.t === 'come' && !this.guest) this.join(m);
+      if (invited(m) && !this.guest) this.join(m);
       if (m.t === 'end') return this.end(m.again === true);
       if (m.t !== 'snap' || !Array.isArray(m.f) || !Number.isFinite(m.c)) return;
       try {

@@ -1,5 +1,4 @@
 import type { Lobby } from '../net/lobby';
-
 import type { Drawing } from '../render/drawing';
 import type { Sound } from '../audio';
 import type { Controls } from '../input';
@@ -52,12 +51,14 @@ export interface Visit {
   dispose(): void;
 }
 
+interface Choice { label: string; press?: () => void; main?: boolean; back?: boolean; leave?: boolean }
+
 /** One visit can play several rounds. The lobby survives them all, with the same room and microphone. */
 export abstract class Round<W extends PartyWorld, A, E> {
   match?: Match<W, A, E>;
   current?: Session<W, A, E>;
 
-  constructor(protected app: Library, private rules: Rules<W, A, E>) {}
+  constructor(protected app: Library, private rules: Rules<W, A, E>, private players: [number, number] = [1, 8]) {}
 
   abstract session(next: Session<W, A, E>): void;
   protected abstract stopped(): void;
@@ -70,21 +71,44 @@ export abstract class Round<W extends PartyWorld, A, E> {
       this.current = this.match = undefined;
       this.stopped();
       if (!again) this.app.finish();
-    }, this.app.id);
+    }, this.app.id, this.players[1]);
+  }
+
+  private enough(room: Lobby): boolean {
+    const n = room.who.length;
+    return n >= this.players[0] && n <= this.players[1];
+  }
+
+  protected lobbyChoices(room: Lobby, result = false): Choice[] {
+    const list: Choice[] = [];
+    if (!result) list.push({ label: 'Invite · ' + room.code, press: this.app.invite });
+    if (!room.hosting) list.push({ label: 'Waiting for ' + (room.who[0]?.name ?? 'host') });
+    else if (!this.enough(room)) list.push({ label: this.players.join('–') + ' players' });
+    else list.push({ label: result ? 'Again' : 'Start', main: true, press: () => result ? this.again() : this.start(room) });
+    return list;
+  }
+
+  protected pauseChoices(resume: () => void): Choice[] {
+    return [
+      { label: 'Resume', main: true, back: true, press: resume },
+      { label: 'Settings', press: this.app.settings },
+      this.app.room()?.hosting ? { label: 'End game', leave: true, press: () => this.end() }
+        : { label: 'Leave room', leave: true, press: this.app.leave },
+    ];
   }
 
   start(room: Lobby): void {
-    if (!this.match && room.hosting && room.who.length) this.make(room).start();
+    if (!this.match && room.hosting && this.enough(room)) this.make(room).start();
   }
 
   receive(room: Lobby, peer: string, message: unknown): void {
-    if (invited(message) && !room.hosting && !this.match) this.make(room).join(message);
+    if (invited(message) && message.game === this.app.id && !room.hosting && !this.match) this.make(room).join(message);
     else this.match?.receive(peer, message);
   }
 
   protected again(): void {
     const room = this.app.room();
-    if (!room?.hosting || !this.current?.finished) return;
+    if (!room?.hosting || !this.current?.finished || !this.enough(room)) return;
     this.match?.end(true);
     this.start(room);
   }

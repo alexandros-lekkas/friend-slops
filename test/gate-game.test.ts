@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Shell } from '../src/games/shell';
 import { GATES } from '../src/games/load';
-import type { Library, Visit } from '../src/games/gate';
+import { Round, type Library, type Visit } from '../src/games/gate';
 import type { Lobby } from '../src/net/lobby';
 import type { Plaza } from '../src/plaza/plaza';
 import { Match, invited } from '../src/games/party/match';
@@ -75,4 +75,43 @@ it('two gates or rounds never accept each other’s packets, even with the same 
   host.end(true);
   guest.receive('', tell.mock.calls.at(-1)![1]);
   expect(back.mock.calls).toEqual([[true], [true]]);
+});
+
+it('a player whose download outlasts the round still sees the final score', () => {
+  const who = [{ peer: '', name: 'A', look: 0 }, { peer: 'b', name: 'B', look: 1 }];
+  const tell = vi.fn();
+  const room = { hosting: true, who, gate: tell, playerKey: (id: string) => id } as unknown as Lobby;
+  const host = new Match(room, hop, s => { s.world.state.winner = 0; }, vi.fn(), 'hop');
+  host.start();
+  for (let i = 0; i < 1200; i++) expect(host.ready()).toBe(false);
+  const { round } = tell.mock.calls[0][1];
+  host.receive('b', { t: 'here', game: 'hop', round });
+  const result = tell.mock.calls.at(-1)![1];
+  expect(result).toMatchObject({ t: 'snap', final: true, round });
+  expect(JSON.parse(result.w).state.winner).toBe(0);
+});
+
+it('rechecks the player limit even when a friend leaves or joins just before Start', () => {
+  const who = [{ peer: '', name: 'A', look: 0 }, { peer: 'b', name: 'B', look: 1 }];
+  const room = { hosting: true, who, gate: vi.fn(), playerKey: (id: string) => id } as unknown as Lobby;
+  class Pair extends Round<Field<{ winner: number }>, never, never> {
+    session = vi.fn();
+    stopped = vi.fn();
+    startButton() { return this.lobbyChoices(room).find(b => b.main)?.press; }
+  }
+  const game = new Pair({ id: 'hop' } as Library, hop, [2, 2]);
+  const start = game.startButton()!;
+  const friend = who.pop()!;
+  start();
+  expect(game.match).toBeUndefined();
+  who.push(friend, { peer: 'c', name: 'C', look: 2 });
+  start();
+  expect(game.match).toBeUndefined();
+  who.pop();
+  start();
+  start();
+  expect(game.session).toHaveBeenCalledOnce();
+  who.push({ peer: 'c', name: 'C', look: 2 });
+  game.match!.members();
+  expect(game.current!.world.players).toHaveLength(2);
 });

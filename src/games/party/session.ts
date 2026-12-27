@@ -63,6 +63,8 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
 
   add(peer: string, id: number): void {
     this.remotes.set(peer, { id, queue: [], last: 0, credit: 0, paid: performance.now(), fresh: true });
+    // The guest may have finished downloading after a short round ended.
+    if (this.finished) this.broadcast();
   }
   refresh(peer: string): void {
     const remote = this.remotes.get(peer);
@@ -90,6 +92,7 @@ export class HostSession<W extends PartyWorld, A, E> implements Session<W, A, E>
   act(a: A): void { if (!this.finished) this.game.act(this.me, a); }
 
   tick(input: Input): void {
+    if (this.finished) return;
     const { game } = this;
     this.before = game.world.players.map(bodyOf);
     game.drive(this.me, input);

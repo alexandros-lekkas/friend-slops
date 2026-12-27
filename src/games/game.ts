@@ -70,7 +70,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
   visible = false;
 
   constructor(app: Library, private spec: Game<W, A, E>) {
-    super(app, spec.rules);
+    super(app, spec.rules, spec.players);
     const { signal } = this.visit;
     this.scene = new LitScene(spec.mood ?? day, signal);
     this.draw = spec.scene(this.scene, signal);
@@ -143,7 +143,7 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
 
   private screen(room: NonNullable<ReturnType<Library['room']>>, state: string): void {
     const { app, spec, menu, current } = this;
-    const [min, max] = spec.players, n = room.who.length;
+    const n = room.who.length;
     const key = JSON.stringify([state, room.hosting, n, room.who[0]?.name]);
     if (this.page === key) return;
     this.page = key;
@@ -154,35 +154,28 @@ class Play<W extends World, A, E> extends Round<W, A, E> implements Visit {
     if (menu.hidden) return;
     const actions = element('div'), title = element('h1', spec.title);
     menu.append(title, actions);
-    const back = (text: string, run: () => void) => {
-      const b = button(text, run);
-      b.dataset.back = '';
-      actions.append(b);
-    };
-    if (state === 'pause') {
-      title.textContent = 'Paused';
-      back('Resume', () => this.resume());
-      actions.firstElementChild!.className = 'main';
-      actions.append(button('Settings', app.settings), room.hosting ? button('End game', () => this.end()) : button('Leave room', app.leave));
-      return;
-    }
     if (state === 'wait') {
       actions.append(element('b', 'Waiting for friends…'));
-      if (room.hosting) back('Cancel', () => this.end());
+      if (room.hosting) actions.append(button('Cancel', () => this.end()));
       return;
     }
     const result = state === 'results';
+    if (state === 'pause') title.textContent = 'Paused';
     if (result && current) {
       const win = spec.winner(current.world);
       if (typeof win === 'number') this.winner = win;
       title.textContent = typeof win === 'number' ? current.world.players[win].name + ' wins!' : win;
       this.stopped();
     }
-    if (!result || room.hosting) back('Plaza', result ? () => this.end() : app.outside);
-    if (!result) actions.append(button('Invite · ' + room.code, app.invite));
-    if (!room.hosting) actions.append(element('b', 'Waiting for ' + (room.who[0]?.name ?? 'host')));
-    else if (n < min || n > max) actions.append(element('b', min + '–' + max + ' players'));
-    else actions.append(button(result ? 'Again' : 'Start', () => result ? this.again() : this.start(room), 'main'));
+    const choices = state === 'pause' ? this.pauseChoices(() => this.resume()) : this.lobbyChoices(room, result);
+    if (state !== 'pause' && (!result || room.hosting)) {
+      choices.unshift({ label: 'Plaza', back: true, press: result ? () => this.end() : app.outside });
+    }
+    for (const { label, main, press, back, leave } of choices) {
+      const item = press ? button(label, press, main ? 'main' : leave ? 'leave' : '') : element('b', label);
+      if (back) item.dataset.back = '';
+      actions.append(item);
+    }
   }
 
   frame(dt: number, seconds: number): void {

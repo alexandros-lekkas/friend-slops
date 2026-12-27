@@ -114,11 +114,8 @@ class Casino extends Round<World, Act, Event> {
     if (!this.match || this.intermission) return;
     $('pause').hidden = false;
     this.controls.unlock();
-    $('actions').replaceChildren(
-      button('Resume', 'btn main', () => this.resume()),
-      button('Settings', 'btn', this.app.settings),
-      this.app.room()?.hosting ? button('End game', 'btn', () => this.end()) : button('Leave room', 'btn', this.app.leave),
-    );
+    $('actions').replaceChildren(...this.pauseChoices(() => this.resume()).map(({ label, main, press }) =>
+      button(label, main ? 'btn main' : 'btn', press!)));
   }
   private resume(): void {
     $('pause').hidden = true;
@@ -242,10 +239,8 @@ class Casino extends Round<World, Act, Event> {
         const front = $('front');
         front.replaceChildren();
         if (this.match) front.append(el('strong', '', 'Waiting for friends…'));
-        else {
-          front.append(button(`Invite · ${room.code}`, 'btn', this.app.invite));
-          if (room.hosting) front.append(button('Start', 'btn main', () => this.start(room)));
-          else front.append(el('strong', '', `Waiting for ${room.who[0]?.name ?? 'host'}`));
+        else for (const { label, main, press } of this.lobbyChoices(room)) {
+          front.append(press ? button(label, main ? 'btn main' : 'btn', press) : el('strong', '', label));
         }
       }
     }
