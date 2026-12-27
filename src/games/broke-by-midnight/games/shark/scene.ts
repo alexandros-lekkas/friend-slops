@@ -138,8 +138,8 @@ export function scene(tables: Tables, ids: number[]): Scene {
       k.turned('gloss', 0x0e2a28, [[0.05, 0], [0.085, 0.004], [0.09, 0.03], [0.075, 0.032], [0.06, 0.012], [0, 0.01]], { x: -0.68, y: 0.911, z: 0.2 }, 20);
       k.pill('matte', 0x5a3018, 0.012, 0.09, { x: -0.62, y: 0.95, z: 0.2, rz: 1.35 });
       // His chair: a high crowned back with a stitched panel.
-      k.add('leather', HIDE, board(pane(1.16, 1.42, 0.2), 0.2, 0.06, 7), { y: 1.13, z: -1.48 });
-      k.add('leather', 0x6e1a2c, board(pane(0.92, 1.16, 0.14), 0.045, 0.03, 6), { y: 1.15, z: -1.29 });
+      k.add('leather', 0x8c1f34, board(pane(1.54, 1.69, 0.23), 0.2, 0.06, 7), { y: 1.265, z: -1.48 });
+      k.add('leather', 0x6e1a2c, board(pane(1.38, 1.54, 0.2), 0.045, 0.03, 6), { y: 1.29, z: -1.29 });
       for (const x of [-0.2, 0.2]) for (const y of [1.2, 1.5]) k.ball('metal', BRASS, 0.018, { x, y, z: -1.243 }, 8);
       k.add('leather', 0x6e1a2c, cushion(1.05, 0.2, 0.9, 0.07, 0.03), { y: 0.5, z: -0.95 });
       // A stepped brass proscenium and a lit fan above the aquarium.

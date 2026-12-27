@@ -8,21 +8,6 @@ import { Kit } from '../party/kit';
 
 const AT = new THREE.Vector3(), ONE = new THREE.Vector3();
 const Q = new THREE.Quaternion(), E = new THREE.Euler();
-let signet: THREE.Group | undefined;
-/** The band and stone turn with the palm. */
-export function rings(rig: Rig): void {
-  signet ??= new Kit()
-    .add('satin', 0xffc240, new THREE.TorusGeometry(0.055, 0.011, 5, 12).rotateX(Math.PI / 2))
-    .ball('satin', 0xffc240, 0.031, { x: 0.056, sx: 0.52 }, 8)
-    .ball('satin', 0xb51b30, 0.021, { x: 0.065, sx: 0.63 }, 7).build(false);
-  for (const i of [0, 1]) {
-    const ring = signet.clone(), side = i ? -1 : 1;
-    ring.position.set(side * 0.013, -0.062, 0.01);
-    ring.rotation.set(-0.15, i * Math.PI, 0.19 * side);
-    rig.bones[HAND + i].add(ring);
-  }
-}
-
 let stack: THREE.Group | undefined;
 /** All chips in the stack share one material and one draw call. */
 function chips(): THREE.Group {
@@ -107,4 +92,37 @@ export class Prop {
     AT.add(ONE.applyQuaternion(Q));
   }
   dispose(): void { this.mesh?.removeFromParent(); this.stack?.removeFromParent(); }
+}
+
+/** A little smoke curls up from the proprietor's cigar, well clear of his spectacles. */
+export class Puff extends THREE.Sprite {
+  constructor() {
+    const n = 48, pixels = new Uint8Array(4 * n * n);
+    for (let i = 0; i < n * n; i++) {
+      const y = Math.floor(i / n) / n - 0.5;
+      const x = i % n / n - 0.5 - 0.085 * Math.sin(10 * (y + 0.5));
+      const alpha = Math.max(0, 1 - 4 * y * y - (x / (0.25 + 0.34 * y)) ** 2);
+      pixels.set([255, 255, 255, 255 * alpha ** 2], i * 4);
+    }
+    const map = new THREE.DataTexture(pixels, n, n);
+    map.magFilter = map.minFilter = THREE.LinearFilter;
+    map.needsUpdate = true;
+    super(new THREE.SpriteMaterial({ map, color: 0xfff5e1, transparent: true, depthWrite: false }));
+  }
+
+  rise(now: number, head: number): void {
+    const u = (now % 5.7) / 2.6;
+    this.visible = u < 1;
+    if (!this.visible) return;
+    this.position.set(head * 0.222, head * 0.018, 0.333 * head);
+    this.center.set(0.5, 0.035);
+    this.scale.set(0.085 + 0.085 * u, 0.09 + 0.29 * u, 1);
+    this.material.rotation = -0.18 + 0.13 * Math.sin(6 * u);
+    this.material.opacity = 0.52 * Math.sin(Math.PI * u) * (1 - u);
+  }
+
+  dispose(): void {
+    this.material.map!.dispose();
+    this.material.dispose();
+  }
 }

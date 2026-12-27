@@ -67,7 +67,7 @@ export class Rig {
     const { position, color, skinIndex, skinWeight } = geometry.attributes;
     for (let i = 0; i < position.count; i++) {
       if (boss) {
-        // Pad the pinstripes, the lapels and the chain together. The collar and hat stay put.
+        // Round the waist and lapels together. Keep the arms and collar free.
         const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
         const round = Math.max(0, 1 - ((y - 0.742) / 0.27) ** 2) * (1 - THREE.MathUtils.smoothstep(Math.abs(x), 0.175, 0.235));
         position.setXYZ(i, x * (1 + 0.19 * round), y, z * (1 + 0.53 * round));

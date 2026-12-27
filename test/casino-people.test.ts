@@ -73,7 +73,20 @@ describe('the casino cast', () => {
     actor.dispose();
   });
 
-  it('plants both palms on the loan desk between taps', () => {
+  it('leaves no skin under the elbows of full-length suit jackets', () => {
+    for (const { key } of [LOOKS[0], LOOKS[1], LOOKS[5], LOOKS[7], BOSS]) {
+      const { color, position } = makeBody(key).geometry.attributes;
+      let exposed = 0;
+      for (let i = 0; i < position.count; i++) {
+        const y = position.getY(i);
+        if (y < 0.67 || y > 0.85 || Math.abs(position.getX(i)) < 0.18) continue;
+        if (Math.floor(color.getW(i) / 2 + 0.02) === 1) exposed++;
+      }
+      expect(exposed, key).toBe(0);
+    }
+  });
+
+  it('rests both folded hands on the loan desk', () => {
     const actor = new Human(BOSS);
     actor.root.position.y = -0.12;
     for (let frame = 0; frame < 60; frame++) actor.live(1 / 60, { job: 'boss', now: 2 + frame / 60 });

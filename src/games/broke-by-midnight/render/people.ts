@@ -8,14 +8,14 @@ import { EYE } from '../../../render/person';
 import { skinned } from '../../../render/skin';
 import { roomFor, thrifty } from '../../../render/thrift';
 import { finished } from '../../../render/weights';
-import { HEAD } from '../people/bones';
+import { HAND, HEAD } from '../people/bones';
 import { Feeling, type FeelingName } from '../people/feelings';
 import type { Act } from '../people/acts';
 import { Arrive } from '../people/arrive';
 import { manner } from '../people/manners';
 import { Motion, STILL, type Stance } from '../people/motion';
 import { Rig } from '../people/rig';
-import { Prop, rings } from './props';
+import { Prop, Puff } from './props';
 
 export interface Style { key: string; own: number }
 const style = (wear: 'casino' | 'guest' | 'staff', look: number): Style => ({ key: wearing(wear, look), own: (look * 0.618 + 0.17) % 1 });
@@ -86,6 +86,7 @@ export class Human {
   private motion: Motion;
   private arrive = new Arrive();
   private prop = new Prop();
+  private puff?: Puff;
   private feeling: Feeling;
   private face?: Face;
   mood: FeelingName = 'calm';
@@ -100,9 +101,11 @@ export class Human {
     this.rig = new Rig(this.root, finished(this.body.outfit));
     if (s === BOSS) {
       this.root.scale.set(2.94, 2, 2.12);
-      this.head.scale.set(0.47, 0.67, 0.65);
+      this.head.scale.set(0.49, 0.7, 0.66);
+      this.head.position.z += 0.027;
       this.head.position.y -= 0.039;
-      rings(this.rig);
+      for (const i of [HAND, HAND + 1]) this.rig.bones[i].scale.set(1.45, 1.03, 1.47);
+      this.head.add((this.puff = new Puff()));
     }
     this.motion = new Motion(this.rig, s.own, manner(s.key));
     this.feeling = new Feeling(s.own * 23);
@@ -134,6 +137,7 @@ export class Human {
     this.root.rotation.y = this.motion.heading;
     if (!this.face) return;
     this.prop.frame(this.root, this.rig, now.down > 0 ? undefined : now.hold, now.now, this.s.own, this.motion.chip);
+    this.puff?.rise(now.now, this.body.outfit.build!.head);
     this.look(dt, now.now);
   }
 
@@ -154,6 +158,7 @@ export class Human {
 
   dispose(): void {
     this.face?.dispose();
+    this.puff?.dispose();
     this.prop.dispose();
     this.rig.skeleton.dispose();
   }
