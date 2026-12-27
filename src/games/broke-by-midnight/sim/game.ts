@@ -416,7 +416,9 @@ export class Game {
   private bell(): void {
     const w = this.world;
     w.phase = 'last';
-    for (const t of w.tables) {
+    for (const [s, t] of w.tables.entries()) {
+      // A regular's decorative reels carry no stakes. Never hold up the shark for them.
+      if (PLACES[s].kind === 'slots' && t.phase === 'run' && !t.bets.length) t.phase = 'done';
       if (t.phase === 'count') t.until = w.clock;
       if (t.poker) {
         t.poker.deadline = w.clock + 5;
