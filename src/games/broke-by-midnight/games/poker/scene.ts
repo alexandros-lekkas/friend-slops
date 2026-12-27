@@ -38,7 +38,7 @@ export function scene(tables: Tables, ids: number[]): Scene {
 
   return {
     camera: roundCamera,
-    held: (canvas) => new Holding(canvas),
+    held: (canvas, wardrobe) => new Holding(canvas, wardrobe),
     frame(w) {
       light.count = 0;
       const t = w.tables[ids[0]], k = t.poker, now = w.clock, my = me();

@@ -1,6 +1,6 @@
 /** The same rail, sightline and local prop mount for Hold’em and Liar's Dice. */
 import * as THREE from 'three';
-import { makeBody } from '../../../render/bodies';
+import type { Body, Wardrobe } from '../../../render/bodies';
 import { LOOKS } from '../render/people';
 import { TOP, base, rail } from '../render/furniture';
 import { circle, moved } from '../render/joinery';
@@ -50,12 +50,12 @@ export interface Held {
   frame(camera: THREE.PerspectiveCamera, dt: number, w: World, id: number): void;
   cancel(): void;
 }
-export function attach<T extends THREE.Group & { dispose(): void }>(make: (body: ReturnType<typeof makeBody>) => T) {
+export function attach<T extends THREE.Group & { dispose(): void }>(make: (body: Body) => T) {
   let key = '', held: T | undefined;
-  return (eye: THREE.PerspectiveCamera, look: number) => {
+  return (eye: THREE.PerspectiveCamera, look: number, wardrobe: Wardrobe) => {
     const next = LOOKS[look % LOOKS.length].key;
     if (key !== next) {
-      const body = makeBody(next);
+      const body = wardrobe.body(next);
       if (!body.ready) return;
       held?.removeFromParent();
       held?.dispose();

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, globSync, readFileSync, writeFileSync } from 'node:fs';
 import { addons } from 'three-speedrun/vite';
 import { defineConfig, type Plugin } from 'vite';
+import { games } from './tools/packs.mjs';
 import { lean } from './tools/lean.mjs';
 import { lighten } from './tools/lighten.mjs';
 
@@ -23,21 +24,13 @@ const rootIcon: Plugin = {
 const UNUSED = /\.mp4$|\.woff$|^news\/|^assets\/ultra-.*\.js$|^(licences\.txt|favicon-lit\.svg|apple-touch-icon\.png)$|^art\/(share\.jpg|icon-(192|mask)\.png|start-\d+\.png|load-[a-z]+(-tall)?\.webp|home-[a-z]+-\d+\.webp|(run|go)-\d+\.webp|emotes-[a-z\d]+\.webp)$/;
 
 /** Tells the service worker which files to save, so one visit is enough to play offline. */
-const atGate = new Set<string>();
+const atGate = Object.values(games).flatMap((game) => game.files);
 const offlineFiles: Plugin = {
-  name: 'offline-files',
-  // Games behind an experimental gate should never be fetched by a first visit.
-  generateBundle(_, bundle) {
-    for (const file of Object.values(bundle)) {
-      const paths = file.type === 'asset' ? file.originalFileNames : [file.facadeModuleId ?? ''];
-      if (paths.some((path) => /src\/(games\/broke-by-midnight\/|plaza\/casino.ts|people\/(?:casino|staff|guest|personHouse)\w+\.bin)/.test(path))) atGate.add(file.fileName);
-    }
-  },
   apply: 'build',
   closeBundle() {
     // A failed build leaves no page. Say nothing, so the real error shows.
     if (!existsSync(`${out}/index.html`)) return;
-    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'index.html' && !atGate.has(f) && !UNUSED.test(f)).sort();
+    const files = globSync('**/*.*', { cwd: out }).filter((f) => f !== 'sw.js' && f !== 'index.html' && !atGate.some((pattern) => pattern.test(f)) && !UNUSED.test(f)).sort();
     const hash = createHash('sha256');
     for (const f of [...files, 'index.html']) hash.update(readFileSync(`${out}/${f}`));
     const worker = readFileSync('public/sw.js', 'utf8')

@@ -1,5 +1,10 @@
-.danger { display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 24px; }
-.danger span { display: flex; gap: 3px; color: #ff6a5a; }
-.danger svg { width: 22px; height: 22px; }
-.danger b { font: 900 20px/1 var(--head); font-variant-numeric: tabular-nums; min-width: 52px; }
-.danger .soon { color: var(--red); animation: beat 0.4s infinite alternate; }
+.danger, .danger span { display: flex; justify-content: center; }
+.danger span { gap: 7px; }
+.danger svg[viewBox] { width: clamp(36px, 7dvh, 60px); filter: drop-shadow(0 3px 2px #1a080b); }
+#panel[data-kind=mines] .timer { font-size: 19px; font-variant-numeric: tabular-nums; color: #ffdf97; }
+#panel[data-kind=mines] .soon { color: var(--red); animation: beat 0.4s infinite alternate; }
+@media (max-width: 640px) and (max-height: 690px) {
+  #hud:has(#panel[data-kind=mines]:not([hidden])) #ranks { visibility: hidden; }
+}
+#panel[data-kind=mines] .prospect { color: #83e9ff; font: 900 20px var(--head); margin-left: 16px; }
+#panel[data-kind=mines] .big[data-pad]:enabled::before { content: 'Ⓨ '; font-family: sans-serif; }

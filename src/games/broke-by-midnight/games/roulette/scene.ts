@@ -141,7 +141,11 @@ export function scene(tables: Tables, ids: number[]): Scene {
     frame(w) {
       world = w;
       const tall = innerWidth < innerHeight;
-      if (tall !== felt3d.tall) { felt3d.tall = tall; (table.material as THREE.MeshLambertMaterial).map = print(tall); }
+      if (tall !== felt3d.tall) {
+        felt3d.tall = tall;
+        table.material.map?.dispose();
+        table.material.map = print(tall);
+      }
       const lit = aim.pick < 0 ? [] : aim.covers;
       glow.count = lit.length;
       lit.forEach((n, i) => {

@@ -1,6 +1,7 @@
 /** Draws the guests of the house. They have no name plate, so nobody takes them for a friend. */
 import * as THREE from 'three';
 import { pokerPose } from './stances';
+import type { Wardrobe } from '../../../render/bodies';
 import type { World } from '../sim/world';
 import { stroll } from '../people/stroll';
 import { PLACES } from '../sim/room';
@@ -9,7 +10,12 @@ import { Human, GUESTS } from './people';
 export class Regulars {
   readonly root = new THREE.Group();
   private people = new Map<number, Human>();
-  constructor(private weak: boolean) {}
+  constructor(private weak: boolean, private wardrobe: Wardrobe) {}
+
+  dispose(): void {
+    for (const human of this.people.values()) human.dispose();
+    this.people.clear();
+  }
 
   human(look: number): Human | undefined { return this.people.get(look); }
 
@@ -24,7 +30,7 @@ export class Regulars {
     for (const r of w?.regulars ?? []) {
       let human = this.people.get(r.look);
       if (!human) {
-        this.people.set(r.look, (human = new Human(GUESTS[r.look], this.weak)));
+        this.people.set(r.look, (human = new Human(GUESTS[r.look], this.weak, this.wardrobe)));
         this.root.add(human.root);
       }
       const { x, z, vx, vz, yaw, there } = stroll(r, w!.clock);

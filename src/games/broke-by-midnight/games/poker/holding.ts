@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Wardrobe } from '../../../../render/bodies';
 import { attach, type Held } from '../roundtable';
 import { inFront } from '../../../../render/foreground';
 import { PokerHands } from '../../../../render/pokerhands';
@@ -33,7 +34,7 @@ export class Holding implements Held {
     } };
   });
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLElement, private wardrobe: Wardrobe) {
     const point = (e: PointerEvent) => {
       this.peek = Math.abs(e.clientX / innerWidth - 0.5) < Math.min(0.43, 0.24 * innerHeight / innerWidth) && e.clientY > innerHeight * 0.62;
     };
@@ -52,7 +53,7 @@ export class Holding implements Held {
     const p = w.players[id], k = w.tables[p.at].poker;
     const h = k?.hands.find((q) => q.p === id);
     if (!k || !h) return this.cancel();
-    const hands = this.hands = this.mount(camera, p.look);
+    const hands = this.hands = this.mount(camera, p.look, this.wardrobe);
     if (!hands) return;
     const show = k.showing && (k.round === 5 || w.clock - k.since >= live(k).indexOf(h) * TURN);
     if (h.last && h.at !== this.action && w.clock - h.at < 0.5 && !h.out) {
