@@ -64,7 +64,16 @@ function take(w: Hall, p: Runner, events: Cue[]) {
 function patrol(w: Hall) {
   w.state.guards.forEach((g, i) => {
     const t = w.clock + 6 * i, q = w.players[g.target];
-    g.x = 7 * sin(t * 0.33);
+    if (g.alert > w.clock && q?.here) {
+      const dx = q.x - g.x, dz = q.z - g.z, far = hypot(dx, dz);
+      if (far > 0.8) {
+        g.x = clamp(g.x + dx / far * 0.055, -9, 9);
+        g.z = clamp(g.z + dz / far * 0.055, -17, 5);
+      }
+    } else {
+      g.x = 7 * sin(t * 0.33);
+      g.z = [-5, -11][i];
+    }
     g.asleep = g.alert <= w.clock && t % 13 > 9;
     g.yaw = g.alert > w.clock && q?.here ? atan2(q.x - g.x, q.z - g.z) :
       (cos(t * 0.33) > 0 ? 1 : -1) * 1.57 + 0.95 * sin(t * 1.4);
