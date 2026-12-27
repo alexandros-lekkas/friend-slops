@@ -12,7 +12,7 @@ export function ground(z: number): number { const d = -z; return d <= 4 ? 0 : d 
 const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 export interface Lantern { held: boolean; x: number; z: number; until: number; safe: number }
 export interface World { players: Runner[]; clock: number; state: {
-  ghost: number; lit: boolean[]; doors: number[]; lanterns: Lantern[]; ready: number[][]; points: number[];
+  ghost: number; lit: boolean[]; /** A wick just put out smokes until then and takes no light. */ smoke: number[]; doors: number[]; lanterns: Lantern[]; ready: number[][]; points: number[];
   winner: '' | 'friends' | 'ghost' | 'draw'; hold: number; started: boolean;
 } }
 export type Act = { k: 'lamp' | 'boo' | 'door' };
@@ -49,6 +49,8 @@ export function movePlayer(body: Body, input: Input, w: World): void {
   });
   p.y += ground(p.z); p.pitch = input.pitch;
 }
+const SNUFF = (n: number) => (globalThis as any).C;
+const SMOKE = 1.5;
 function action(w: World, id: number, a: Act, events: Event[]): void {
   const p = w.players[id], s = w.state;
   if (!p?.here || !s.started || s.winner) return;
@@ -60,9 +62,11 @@ function action(w: World, id: number, a: Act, events: Event[]): void {
       if (distance(p, held) < 1.7 && w.clock >= held.until - 7) { held.held = true; held.safe = w.clock + 3; events.push({ k: 'pick' }); }
       return;
     }
-    const i = LAMPS.findIndex((l, n) => floorAt(p.z) === l.floor && distance(p, l) < 2 && s.lit[n] === ghost);
+    const i = LAMPS.findIndex((l, n) => floorAt(p.z) === l.floor && distance(p, l) < 2 && s.lit[n] === ghost && (ghost || s.smoke[n] <= w.clock));
     if (i < 0) return;
-    s.lit[i] = !ghost; s.points[id]++; s.ready[id][0] = w.clock + (ghost ? 6.6 / Math.max(3, w.players.length - 1) : .6);
+    s.lit[i] = !ghost; s.points[id]++; s.ready[id][0] = w.clock + (ghost ? SNUFF(w.players.length - 1) : .6);
+    // Counted here: a friend with a later seat may light it again within the same tick.
+    if (ghost) { s.smoke[i] = w.clock + SMOKE; s.hold = 0; }
     events.push({ k: ghost ? 'snuff' : 'light' });
   } else if (ghost && a.k === 'boo') {
     let hit = false;
@@ -103,7 +107,7 @@ function botInput(w: World, p: Runner): Input {
   const d = Math.hypot(x - p.x, z - p.z);
   return { ...idleInput(), mx: d > .3 ? (x - p.x) / d : 0, mz: d > .3 ? (z - p.z) / d : 0, yaw: atan2(x - p.x, z - p.z), sprint: false };
 }
-const fresh = (): World => ({ players: [], clock: 0, state: { ghost: -1, lit: LAMPS.map((_, i) => i % 4 === 0), doors: [0, 0, 0], lanterns: [], ready: [], points: [], winner: '', hold: 0, started: false } });
+const fresh = (): World => ({ players: [], clock: 0, state: { ghost: -1, lit: LAMPS.map((_, i) => i % 4 === 0), smoke: LAMPS.map(() => 0), doors: [0, 0, 0], lanterns: [], ready: [], points: [], winner: '', hold: 0, started: false } });
 export const inn: Rules<World, Act, Event> = {
   over: (w) => !!w.state.winner,
   open: (w) => w.state.started ? [] : undefined,
