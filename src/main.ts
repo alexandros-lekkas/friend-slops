@@ -1665,7 +1665,13 @@ follow(() => {
 document.querySelector('#lobby .voice')?.classList.add('round');
 watchSelf();
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && finished && !$('end').hidden) return leaveMatch();
+  if (e.key === 'Escape' && finished && !$('end').hidden) {
+    // Many still press it from the match. It goes back to the room once the buttons are there, and never out of a friend's room.
+    if (!$('home2').checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) return;
+    if (!lobby) leaveMatch();
+    else if (!$('again').hidden) toRoom(lobby);
+    return;
+  }
   if (e.key === 'Escape' && !$('menu').hidden && $('home').hidden && (seeking || $('lobby').hidden)) back();
 });
 // A host who reloads opens the same room again.

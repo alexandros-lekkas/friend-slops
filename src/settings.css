@@ -78,7 +78,8 @@ body:has(#settings:not([hidden])) :is(#pause, #menu > :not(#scene)) { visibility
   #options-Display .picks:has(label:nth-child(4)) { flex: 1 0 100%; justify-content: space-between; }
   #options-Display .picks:has(label:nth-child(4)) span { min-width: 46px; justify-content: center; }
   .categories { gap: 2px; }
-  .categories button { min-height: 48px; font-size: calc((clamp(16px,5cqi,21px)) * var(--text-scale, 1)); }
+  /* Four names side by side: large letters grow only as far as they fit. */
+  .categories button { flex: 1 1 auto; min-height: 48px; font-size: min(calc(clamp(16px, 4.6cqi, 21px) * var(--text-scale, 1)), 5cqi); }
   .sets:not(.keys) .set { min-height: 56px; font-size: calc((17px) * var(--text-scale, 1)); gap: 0 6px; }
   .sets:not(.keys) .picks span { font-size: calc((16px) * var(--text-scale, 1)); padding-inline: 6px; }
   .sets .row .btn.quiet { font-size: calc((17px) * var(--text-scale, 1)); }
@@ -139,3 +140,5 @@ body:not([data-plaza]) #settings .all { display: none; }
 .set > span { white-space: normal; }
 .set .picks { max-width: 100%; }
 .picks span { min-height: 46px; height: auto; padding-block: 10px; }
+/* Never wider than its board, however large the letters. */
+.sets:not(.keys) > * { min-width: 0; }

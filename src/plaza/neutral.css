@@ -227,7 +227,8 @@ body[data-plaza] {
     #settings .sets { padding: 14px; }
     #settings .category .set { min-height: clamp(50px, 8vh, 60px); }
     #settings .category { min-height: clamp(300px, 48vh, 360px); }
-    #settings .categories button { font-size: calc((16px) * var(--text-scale, 1)); }
+    #settings .categories { gap: 4px; padding-inline: 0; }
+    #settings .categories button { flex: 1 1 auto; font-size: min(calc(16px * var(--text-scale, 1)), 4.7cqi); }
   }
   @media (max-height: 560px) {
     #settings { padding: var(--t) calc(var(--r) + var(--step) + 12px) var(--b) calc(var(--l) + 6px); }

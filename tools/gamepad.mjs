@@ -75,6 +75,9 @@ async function boot(first = true) {
   if (first) await press(13);
 }
 async function make() { await choose('#host'); await choose('#make'); await until(() => window.game().stage.plaza?.walking && window.game().lobby); await wait(400); }
+/** The curtain is off the picture. */
+async function told() { await until(() => document.querySelector('#home2')?.checkVisibility({ opacityProperty: true, visibilityProperty: true })); await wait(900); }
+async function open() { await until(() => { const w = document.querySelector('#wipe'); return !w || w.hidden || !w.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }); await wait(500); }
 /** Along the paths with the left stick, through the gate. */
 async function walkTo(game) {
   await page.evaluate(async (game) => {
@@ -172,7 +175,7 @@ async function casinoRecord(name, layer = '#panel') {
   log.push({ part: who, name, ...await shadowState(layer) }); await seen(name);
 }
 async function record(name) { log.push({ part: who, name, ...(await state()) }); await seen(name); }
-return { page, context, press, go, choose, state, record, seen, wait, until, boot, make, walkTo, shadowState, shadowChoose, casinoRecord };
+return { page, context, press, go, choose, state, record, seen, wait, until, boot, make, open, told, walkTo, shadowState, shadowChoose, casinoRecord };
 }
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -211,13 +214,13 @@ async function tables(half) {
 const parts = {
   /** Name, person and settings. */
   async home() {
-    const a = await sit('home'), { page, press, choose, go, record } = a;
+    const a = await sit('home'), { page, press, choose, go, record, until } = a;
     await a.boot(); await record('home');
     await choose('#name'); await spell(a, 'PAD'); await a.seen('letters');
     await choose('#pad-keys .pad-key-actions .main');
     assert.equal(await page.locator('#name').inputValue(), 'PAD');
-    const look = () => page.evaluate(() => JSON.stringify(localStorage)), before = await look();
-    await choose('[data-look="1"]'); assert.notEqual(await look(), before, 'Another person');
+    const look = () => page.evaluate(() => localStorage.getItem('friend-slops person')), before = await look();
+    await choose('[data-look="1"]'); await until((was) => localStorage.getItem('friend-slops person') !== was, before, 4000);
     await choose('#gear'); await choose('[aria-controls=options-Audio]'); await go('#set-sounds'); await press(14); await press(15);
     await choose('[aria-controls=options-Comfort]'); await record('comfort');
     await choose('#options-Comfort .set:nth-child(1) input[value=on]');
@@ -253,22 +256,26 @@ const parts = {
     await page.evaluate(() => { window.padTest.buttons = []; window.padTest.axes = [0, 0, 0, 0]; }); await until(() => document.querySelector('#emotes').hidden);
     // Together through the gate, a round, the results and out again.
     await Promise.all([a.walkTo('hungry-totem'), b.walkTo('hungry-totem')]);
-    await until(() => document.querySelector('#start')?.checkVisibility()); await wait(1200); await record('camp-together');
+    await until(() => document.querySelector('#start')?.checkVisibility()); await a.open(); await record('camp-together');
     await choose('#start');
     await Promise.all([a, b].map((p) => p.until(() => window.game().session && window.game().doing === 'match', null, 90000)));
-    await page.evaluate(() => { const s = window.game().session; s.game.world.phase = 'play'; s.callOff(); });
-    await Promise.all([a, b].map((p) => p.until(() => window.game().doing === 'results')));
-    await b.record('results-guest'); await record('results-host');
-    await Promise.all([press(1), b.press(1)]); await wait(1200);
+    await Promise.all([a.open(), b.open()]); await b.record('match-guest');
+    // Whoever is not ready yet holds the opening, so it is asked until it is done.
+    await until(() => { const g = window.game(), s = g.session; if (g.doing === 'match' && s?.game) { s.game.world.phase = 'play'; s.callOff(); } return g.doing === 'results'; });
+    await b.until(() => window.game().doing === 'results');
+    await Promise.all([a.told(), b.told()]); await b.record('results-guest'); await record('results-host');
+    await b.press(1); assert(await b.page.evaluate(() => !!window.game().lobby && window.game().doing === 'results'), 'B keeps a guest in the room');
+    await press(1); await Promise.all([a, b].map((p) => p.until(() => document.querySelector('#outside')?.checkVisibility() && window.game().doing === 'menu')));
+    await b.record('camp-again');
     await b.choose('#leave'); await b.until(() => !window.game().lobby); await b.record('left');
     // Button pictures only while the pad is used.
     assert(await page.evaluate(() => document.body.hasAttribute('data-pad')));
     await page.mouse.click(640, 5); assert(!await page.evaluate(() => document.body.hasAttribute('data-pad')), 'The mouse hides the signs');
   },
   async totem() {
-    const p = await sit('totem', { name: 'Tom', taught: '1' }), { page, press, choose, record, wait, until } = p;
+    const p = await sit('totem', { name: 'Tom', taught: '1' }), { page, press, choose, record, open, until } = p;
     await p.boot(); await p.make(); await p.walkTo('hungry-totem');
-    await until(() => document.querySelector('#learn')?.checkVisibility()); await wait(1200); await record('totem-camp');
+    await until(() => document.querySelector('#learn')?.checkVisibility()); await open(); await record('totem-camp');
     await choose('#learn'); await record('totem-school');
     await choose('#controls'); await record('totem-manual'); await press(1);
     await choose('#practice'); await record('totem-roles');
@@ -280,7 +287,7 @@ const parts = {
   await choose('[data-role="survivor"]');
   await until(() => window.game().session && window.game().doing === 'match', null, 90000);
   await page.evaluate(() => { window.game().controls.forced = false; });
-  await record('totem-match');
+  await p.open(); await record('totem-match');
   await press(9); await wait(500); await record('totem-pause');
   await choose('#tune'); await record('pause-settings'); await press(1);
   await choose('#resume'); await wait(300);
@@ -295,7 +302,7 @@ const parts = {
   await choose('#resume');
   await page.evaluate(() => { const s=window.game().session; s.game.world.phase='play'; s.callOff(); });
   await until(() => window.game().doing === 'results', null, 15000);
-  await record('totem-results'); await press(1); await wait(1500);
+  await p.told(); await record('totem-results'); await press(1); await wait(1500);
   await record('totem-return');
   await choose('#outside'); await wait(900); await record('totem-out');
   },
