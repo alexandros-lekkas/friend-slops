@@ -24,7 +24,8 @@ const BADGE_STRIDE = 1 << 3;
 const oldPerson = (value: unknown) => [0, 1, 2, 3, 4, 7, 6, 5][nth(value, BADGE_STRIDE)];
 export const cleanLook = (value: unknown): number => {
   const n = Math.trunc(Number(value));
-  return n >= 0 && n < LOOKS ? n : oldPerson(n);
+  if (!Number.isSafeInteger(n) || n < 0) return nth(n, BADGE_STRIDE);
+  return n < LOOKS ? n : oldPerson(n);
 };
 
 /** The old page must be able to read its own choice after a rollback. */
